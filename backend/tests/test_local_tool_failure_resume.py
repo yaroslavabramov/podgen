@@ -43,3 +43,4 @@ def test_failed_tool_code_resumes_only_the_failed_call(repo, scope, producer, mo
     # The turn whose call failed was answered once; only later turns and stages are new.
     assert len(turns) == len(set(turns))
     assert resumed and stage in [b["metadata"]["podgen_stage"] for b in models.requests[: len(stopped)]]
+

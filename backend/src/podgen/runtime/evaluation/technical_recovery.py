@@ -163,6 +163,12 @@ def authorize_technical_recovery(
             return journal.transition(target, "tool_running")
     if allow_create and rows[-1]["invocation_id"] == target_id and interrupted_tool_call(journal, target):
         guard()
+        from . import model_turns
+
+        last = model_turns.rows(journal, target)[-1]
+        if last["status"] == "validation_failed":  # its response was received; only our tool code failed
+            view = model_turns.TurnJournal(journal, target, last["turn_index"])
+            view.transition(view._row(), "response_completed")
         journal.event(
             target,
             "technical_reconciliation_completed",
@@ -282,7 +288,12 @@ def interrupted_tool_call(journal, row):
     if len(kinds) < 2 or kinds[-2:] != ["source_tool_call", "failure"] or "output_validation_error" in kinds:
         return False
     turns = model_turns.rows(journal, row)
-    if not turns or any(turn["status"] != "response_completed" for turn in turns):
+    if (
+        not turns
+        or any(turn["status"] != "response_completed" for turn in turns[:-1])
+        or turns[-1]["status"] not in ("response_completed", "validation_failed")
+        or not turns[-1].get("provider_response_id")
+    ):
         return False
     history = model_turns.EventHistory(journal, row)
     calls = {record["data"]["call_index"] for record in history.of_kind("source_tool_call")}
