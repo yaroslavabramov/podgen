@@ -1,53 +1,54 @@
-# Разговор двух ведущих: что пробовали и что сработало
+# Two-host conversation: what was tried and what worked
 
-**Итог: на одном куске «кабеля» (618 слов рассказа, экспедиция 1858 года) приемлемо на слух звучит схема «готовый рассказ → разговор двух отдельных агентов». Пользователь: «звучит сильно лучше того что было». На целом выпуске и на другой теме эта версия не проверена; в продукт ничего не встроено.**
+**Outcome: a full 30-minute Atlantic cable episode recorded as a conversation between two host agents, working from the accepted plan and research without a prepared narrative or a speech sample, then put through the production reading cycle, was judged "quite listenable" by the user.** The production fact-check found twelve factual errors in the recording; the targeted revision fixed them and both rereadings returned `keep`. The resulting design is specified in [recorded conversation](../../../docs/podcast-production/dialogue-recording.md). Nothing is integrated into the episode pipeline yet.
 
-Все прогоны — временные скрипты в `tmp/dialogue-light-2026-11-23/`, `tmp/dialogue-recorded-2026-11-23/` и `tmp/dialogue-register/` (в репозиторий не входят). Оценка — только слух пользователя: модель-слушатель проблем формы диалога не находила.
+All runs used temporary scripts under `tmp/dialogue-*` (not in the repository). Audio: `tmp/dialogue-long/voice-before.mp3` (30:06, before the first listener revision) and `voice-after.mp3` (29:05). Final script after the production cycle: `tmp/dialogue-factcheck/export/final.txt`.
 
-## Рабочая схема (вариант O)
+## Recording
 
-1. Одиночный рассказ проходит обычный путь: план, автор, слушатель, фактчек.
-2. Разговор записывают два отдельных агента на Claude Opus, по запросу на реплику:
-   - **Павел** получает проверенный рассказ этой части, отобранные планом материалы исследования и ведёт рассказ законченными кусками — [pavel-system.md](pavel-system.md).
-   - **Анна** видит только уже сказанное и после каждого куска говорит или отвечает `ПРОПУСК` — [anna-system.md](anna-system.md).
-   - Обоим в конец системного сообщения добавлен образец устной речи: расшифровка 8 минут подкаста «Нейрочай» (выпуск 8), только ради манеры. Это чужая запись; в продукте нужен свой набор образцов с понятными правами, расшифровка в репозиторий не положена.
-3. Озвучка Gemini `gemini-3.8-flash-tts` двумя голосами в одном запросе (`ru-ru-concierge-1`, `ru-ru-podcaster-1`), части по целым репликам.
+Two separate Claude Opus agents speak in turns.
 
-Замер варианта O: 21 запрос, $0,32 (системное сообщение и история читаются из кеша со второго запроса каждого агента), 1 031 слово против 618 в рассказе, Анна говорит в 9 паузах из 10, озвучка 7:07 за ≈ $0,10.
+- **Pavel** prepared the story. He receives the plan without its `promises_opened/addressed` fields, the research notes and a studio clock, and speaks a few paragraphs ahead. The program releases them one at a time.
+- **Anna** hears the story for the first time. She sees the conversation so far and after each paragraph either speaks or stays silent. If she stays silent, the next prepared paragraph plays without a new request; if she speaks, the remainder is discarded and Pavel continues from her words.
+- Their instructions describe the show and the people rather than rules of turn length or frequency. The captured early versions are [pavel-system.md](pavel-system.md) and [anna-system.md](anna-system.md).
+- Synthesis: Gemini `gemini-3.8-flash-tts`, voices `ru-ru-concierge-1` and `ru-ru-podcaster-1`, parts split at whole utterances.
 
-## Что не сработало и почему
+**Length.** Before each turn Pavel sees the budget of the current act (midpoint of the plan's seconds × 2.5 words per second, the rate measured on five voiced conversations of this voice pair), how much has been said in the act and in the episode, and the budgets ahead. Without the clock he inflated acts 1.5–3 times; with it the episode came to 4,505 words against 4,270 (+5%), ordinary acts within ±10%. The first act is too tight for its content for the solo writer as well; that is a property of the plan.
 
-| Попытка | Результат |
+## Production reading cycle on the recording
+
+The recording was imported as the initial script of a writing run (`96b29672`) on dialogue materials that reuse the episode's research and accepted plan. This required accepting a plan and admitted sources across formats when only the format and hosts differ (`391fd110`).
+
+| Reading | Findings |
 |---|---|
-| Автор сразу пишет диалог (`9904bf95`, два прогона по ≈ $1) | Лекция с подводками: вопросы ради передачи слова, похвала в каждом ответе. Диалоговые правки промптов сняли подводки, похвала осталась. |
-| Две модели «записывают» разговор, монтаж третьей (два прогона, $0,63 и $2,18) | Жёсткое чередование реплик, список действий у ведущей, рассказчику дан старый сценарий вместо материалов. Вывод о негодности подхода был сделан на плохой постановке. |
-| Один автор превращает рассказ в разговор (D–I, ≈ $0,1 за кусок) | Лучший вариант (I) компактен и без тиков, но ведущая не задаёт настоящих вопросов и угадывает ход рассказа. |
-| Два агента до переписывания инструкций (J–M) | Ведущая приносила факты из своих знаний, рассказчик оправдывался «не проверял», отвечал абзацем на каждую реплику; после запрета — ведущая почти молчала. |
+| Listener | 6: Anna opens seven turns with "подожди"; a repeated telegraph joke; a redundant turn; an inaccurate explanation of the worsening signal; a restatement after the Valentia reply; a repeated ending about the price of a telegram |
+| Fact-check | 12: route length confused with cable quantity (1,696 nautical miles between stations); the "live eels" comparison attributed to Henry Field instead of the Illustrated London News; the directors' message attributed to the Queen; Whitehouse's dismissal placed after the September failure instead of 20 August; the 1865 recovery described as nearly reaching the surface instead of about a mile off the bottom; and smaller points |
+| Revision | 27 targeted edits; "подожди/погоди" 6 → 0; length 4,496 → 4,513 words |
+| Rereadings | listener `keep`, fact-check `keep` |
 
-## Чему это научило
+The cycle cost $1.40. The fact-check took 54 minutes, mostly in local source search: reranking ran on one CPU thread. With all cores a new query takes about 5 seconds instead of 15 (`b756fe52`).
 
-- Любое правило о поведении в инструкции исполняется в каждой реплике: «ей важны люди» дало «по-человечески» в каждой второй реплике, биография — ссылки на биографию, «говори коротко» — три слова, «принеси своё» — абзац. Работает описание шоу, людей и того, зачем ведущая в студии.
-- Отдельная ведущая без текста рассказа задаёт вопросы, на которые рассказчику нужно больше, чем рассказ: без материалов исследования он выглядит неподготовленным.
-- Ведущей нужно прямо сказать, кто она и чего не знает; иначе модель говорит как специалист.
-- Проверять надо одну сцену за ≈ $0,3 и на слух, а не целый выпуск.
+## What did not work
 
-## Открытые вопросы
+| Attempt | Result |
+|---|---|
+| One writer composes the dialogue directly | A lecture with hand-over questions and praise in every answer. |
+| One writer turns a prepared narrative into dialogue | Compact, but the second host asks no real questions and anticipates the story. |
+| Agents with behaviour rules ("she cares about people", a biography, "speak briefly", "bring something of your own") | Every rule was executed in every turn and became a tic. |
+| Anna without a knowledge boundary | She brought specialist facts of her own. |
+| Pavel without research notes | He answered real questions with "I have not checked". |
+| A prepared narrative before recording | On half an episode no audible gain over working from the plan; it costs a separate writing cycle and lengthens the conversation. |
+| A speech sample of another podcast | Same echoes and "подожди" with, without and with a different sample; dropped, which also removes the rights question. |
+| A hosted reranker (Jina) for source search | The key hit its tokens-per-minute limit after four queries (429); not pursued. |
 
-- **Длина.** Разговор длиннее рассказа в 1,7 раза (в неудачных вариантах до 3). В варианте O на Анну приходится 170 слов, а Павел говорит 861 слово вместо 618: основной рост даёт его устный пересказ и ответы, а не реплики Анны. Способ управления длиной не выбран.
-- **Фактчек.** Ответы Павла из материалов и его пересказ не проверялись.
-- **Тики.** «Подожди» в четырёх репликах Анны из девяти; Павел повторяет её слова («Упрямый, да»).
-- **Целый выпуск.** Не проверено, держится ли качество на получасе.
-- **Ошибки постановки, стоившие денег:** потеряны 37 оплаченных реплик без сохранения (≈ $1), прогон без кеша ($2,18 вместо ≈ $0,9), остановленный прогон с очередной заплаткой ($0,13).
+## Lessons
 
-## Продолжение: целый выпуск по плану, без рассказа и без образца
+- Recurring manners (an opening word, echoing the other speaker, confirming before answering, deferring answers) are not visible in a single turn. The listener finds them when told to compare how each speaker begins and ends turns across the whole conversation (`listener-dialogue.md`); the targeted revision removes them without making speech written.
+- The plan, not the format, defines the story. A plan accepted for a solo episode can be retold by two hosts.
+- The fact-check is essential: a confident host answering from research makes mistakes a listener cannot hear.
 
-**Итог: запись целого «кабеля» (семь актов) по плану и материалам, без готового рассказа и без образца устной речи, после одного круга точечной правки пользователь оценил как «вполне себе слушабельно».** Звук: `tmp/dialogue-long/voice-before.mp3` (30:06) и `voice-after.mp3` (29:05).
+## Not verified
 
-- **Готовый рассказ не нужен.** На половине выпуска варианты «по плану» и «по рассказу» на слух равны, рассказ стоит лишних $2–2,5 и удлиняет разговор.
-- **Длина держится бюджетом акта и часами.** Павел перед каждым ходом видит бюджет акта (секунды плана × 2,5 слова в секунду, темп измерен на пяти озвучках) и сколько уже сказано. Без этого на длинной записи он раздувал акты в полтора–три раза; с часами весь выпуск вышел 4 505 слов при бюджете 4 270 (+5%), обычные акты в пределах ±10%. Первый акт тесен и у одиночного автора: это свойство плана.
-- **Обещания «расскажу позже» убраны у источника:** из того, что видит Павел, удалены поля плана `promises_opened/addressed`, а на вопрос Анны он отвечает сразу.
-- **Образец речи не причина и не лекарство тиков.** Акт A3 с «Нейрочаем», без образца и с «Тремя историями» дал одинаковые эхо и «подожди»; без образца речь не стала письменной. Образец убран, вопрос с правами на чужую запись снят.
-- **Тики Анны («подожди», эхо, «то есть») и подхваты Павла снимает цикл проверок продукта.** Слушатель (продуктовая инструкция, раздел про диалог из `tmp/dialogue-long/listener-dialogue.proposed.md`, столбец начал реплик в данных) нашёл подхваты Павла, лишние «но главное…» и две смысловые ошибки; перепись в точечном режиме (продуктовые `target_catalog` и `materialize`, промпт `author-revision.md`) убрала их, не сделав речь письменной. Повторное чтение нашло «подожди» у Анны и новый сломанный стык.
-- **Стоимость целого выпуска:** запись $1,55, слушатель $0,07, перепись $0,20, повторное чтение $0,07, озвучка ≈ $0,4.
-
-Ещё не сделано: фактчек разговора, второй круг правки, у автора переписи не было инструментов источников, всё запускалось временными скриптами, в продукт ничего не встроено.
+- One topic, one voice pair, Russian, about thirty minutes.
+- Anna speaks in almost every pause; acceptable by ear, not measured.
+- The revised final script has not been voiced.

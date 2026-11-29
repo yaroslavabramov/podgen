@@ -1,141 +1,82 @@
-# Разговор двух ведущих
+# Recorded two-host conversation
 
-Диалоговый выпуск пишется не автором, а записью разговора: два агента по очереди
-говорят за постоянных ведущих шоу. Остальной путь выпуска общий с сольным: план с
-рецензией, слушатель и фактчек, точечная перепись, повторные чтения, синтез,
-проверка звука и принятие. Основания и замеры — в
-[отчёте эксперимента](../../evals/reports/2026-11-24-dialogue-recording/README.md).
+A dialogue episode is not written by the author. It is recorded as a conversation in which two agents take turns speaking for the show's permanent hosts. The rest of the episode path is shared with solo episodes: a plan with its review, the listener and fact-check readings, targeted revision, rereadings, synthesis, audio verification and acceptance. Evidence and measurements are in the [evaluation report](../../evals/reports/2026-11-24-dialogue-recording/README.md).
 
-## Почему запись, а не автор
+## Why record rather than write
 
-Автор, пишущий обе роли сразу, даёт пинг-понг: реплики чередуются по схеме, второй
-голос пересказывает первый или подаёт заранее известные вопросы. Отдельные агенты
-не знают следующей реплики собеседника и реагируют на сказанное. Готовый сольный
-рассказ как промежуточный этап не нужен: на половине выпуска варианты «по плану» и
-«по рассказу» на слух равны, рассказ стоит отдельного написания с проверками и
-удлиняет разговор.
+A writer who composes both parts at once produces ping-pong: turns alternate by pattern, the second voice restates the first or asks questions it already knows the answers to. Separate agents do not know the other's next turn and respond to what was actually said. A prepared solo narrative as an intermediate stage is unnecessary: on half an episode, recordings from the plan and from a narrative sound equal, while the narrative costs its own writing cycle and lengthens the conversation.
 
-## Ведущие шоу
+## Show hosts
 
-Ведущие — часть настроек шоу, а не выпуска. `ShowHosts` — неизменяемая ревизия:
+Hosts belong to the show's settings, not to an episode. `ShowHosts` is an immutable revision:
 
 ```text
 ShowHosts {
   hosts: [{speaker_id, display_name, role: teller|listener, character, knowledge_boundary,
            voice_profile_ref}],
-  situation,            # кто кому рассказывает и почему слушателю интересно быть третьим
+  situation,            # who tells whom, and why a listener enjoys being the third person
   revision_id, content_hash
 }
 ```
 
-- `character` описывает манеру человека, без биографии и тематических интересов: в
-  экспериментах любая биография становилась повторяющимся приёмом.
-- `knowledge_boundary` обязателен для слушающего ведущего: он знает то, что знает
-  образованный человек, и слышит историю впервые. Без границы второй агент добавляет
-  непроверенные факты.
-- Инструкции агентов описывают ситуацию и отношения, а не правила частоты, длины или
-  обязательных реакций. Такие правила исполняются одинаково в каждой реплике и
-  становятся тиком.
-- Образец чужой речи не используется: он не влияет на тики и создаёт вопрос прав.
+- `character` describes a person's manner without a biography or topical interests. In evaluation every biography turned into a recurring device.
+- `knowledge_boundary` is required for the listening host: she knows what an educated person knows and hears the story for the first time. Without it the second agent adds unverified facts.
+- Agent instructions describe the situation and the relationship, not rules of frequency, length or required reactions. Such rules are executed identically in every turn and become tics.
+- No speech sample from another recording is used: it does not affect tics and raises a rights question.
 
-Выпуск ссылается на точную ревизию `ShowHosts`; `Assignment.speakers` строится из неё.
-Замена ведущих или их описаний — новая ревизия и новый выпуск, не правка
-запущенного.
+An episode refers to an exact `ShowHosts` revision, and `Assignment.speakers` is built from it. Changing hosts or their descriptions creates a new revision and requires a new episode; a started episode is never edited.
 
-## План
+## Plan
 
-План строится обычным планированием на тех же исследованиях и принимается
-рецензией. От числа рассказчиков история не зависит: принятый план и допущенные
-источники остаются действительными для другого формата на тех же исследованиях
-(`same_story_input`), меняются только `format`, `speakers` и оценка длительности.
-`host_functions` плана рассказчику-агенту не передаются как правила реплик.
+The plan comes from ordinary planning on the same research and is accepted by its review. The story does not depend on the number of narrators: an accepted plan and its admitted sources stay valid for another format on the same research (`same_story_input`); only `format`, `speakers` and the duration estimate change. The plan's `host_functions` are not passed to the agents as turn rules.
 
-Поля плана об открытых и закрытых ожиданиях (`promises_opened`,
-`promises_addressed`) — учёт планировщика. Агентам они не показываются: рассказчик
-проговаривал их вслух («расскажу позже», «запомни»).
+The plan's fields about opened and addressed expectations (`promises_opened`, `promises_addressed`) are the planner's bookkeeping. Agents do not see them: the teller announced them aloud ("I'll tell you later", "remember this").
 
-## Запись
+## Recording
 
-Стадия `record` заменяет стадию автора для диалога. Вход: принятый план, материалы
-исследования, `ShowHosts`, бюджет. Выход: `WriteOutput` с репликами ведущих, тот же
-контракт, что у автора.
+The `record` stage replaces the writer stage for dialogue. Input: the accepted plan, the research materials, `ShowHosts` and the budget. Output: a `WriteOutput` of the hosts' utterances, the same contract the writer produces.
 
-Ход записи:
+A recording proceeds as follows:
 
-1. Рассказчик получает план, материалы и часы и говорит наперёд несколько абзацев.
-   Программа отдаёт их по одному.
-2. После каждого абзаца ход переходит к слушающему ведущему. Он видит весь разговор и
-   либо говорит, либо молчит (явный маркер молчания).
-3. Если слушатель промолчал, звучит следующий заготовленный абзац без нового запроса.
-   Если заговорил, остаток заготовки отбрасывается, и рассказчик продолжает от его
-   слов.
-4. Рассказчик отмечает начало акта меткой `[A3]`; метка не произносится и служит
-   часам. Конец выпуска отмечает он же.
+1. The teller receives the plan, the materials and the clock and speaks several paragraphs ahead. The program releases them one at a time.
+2. After each paragraph the turn passes to the listening host. She sees the whole conversation and either speaks or stays silent (an explicit silence marker).
+3. If she stays silent, the next prepared paragraph plays without a new request. If she speaks, the rest of the preparation is discarded and the teller continues from her words.
+4. The teller marks the start of each act with a label such as `[A3]`. The label is not spoken; it drives the clock. The teller also marks the end of the episode.
 
-Часы. Бюджет акта — середина диапазона секунд плана × темп речи профиля голосов
-(слов в секунду), считая обоих ведущих. Темп — измеренное свойство пары
-`VoiceProfile`, а не константа: для Gemini `ru-ru-concierge-1` + `ru-ru-podcaster-1`
-он 2,5 слова в секунду по пяти озвучкам. Перед каждым ходом рассказчик видит бюджет
-текущего акта, сколько сказано в нём и во всём выпуске и бюджеты оставшихся актов.
-Часы — служебный блок после кешируемой истории; в историю разговора они не входят.
-Слушающему ведущему часы не показываются, его время не урезается.
+The clock. An act's budget is the midpoint of the plan's seconds for the act times the speech rate of the voice pair (words per second), counting both hosts. The rate is a measured property of the `VoiceProfile` pair, not a constant: Gemini `ru-ru-concierge-1` with `ru-ru-podcaster-1` speaks 2.5 words per second over five voiced conversations. Before each turn the teller sees the current act's budget, how much has been said in it and in the episode, and the budgets of the acts ahead. The clock is a service block after the cached history and never enters the conversation history. The listening host does not see the clock, and her time is not cut.
 
-Ограничения записи: число ходов, потолок стоимости, лимиты токенов на ответ с запасом
-под размышления модели. Обрыв ответа по лимиту — ошибка хода, а не реплика.
+Recording limits: number of turns, a cost ceiling, and per-response token limits with room for model reasoning. A response cut by its limit is a failed turn, not an utterance.
 
-## Хранение, повтор и учёт
+## Persistence, retries and accounting
 
-- Каждый ход — отдельная запись журнала: запрос, точный ответ провайдера, учёт
-  токенов и кеша, итоговая реплика и метка акта. Заготовленные и отброшенные абзацы
-  сохраняются в ответе рассказчика; в разговор попадают только произнесённые.
-- Повторный запуск продолжает с последнего сохранённого хода и не повторяет
-  оплаченные запросы. Неопределённый исход хода разрешается так же, как у других
-  стадий, а не повторной отправкой.
-- Готовая запись фиксируется одной записью с хешем `WriteOutput`, ссылками на все
-  ходы, ревизию `ShowHosts`, план и материалы. Дальше она — начальный сценарий
-  обычного цикла чтения (`initial_script_ref`).
-- Расходы записи входят в бюджет выпуска наравне со стадиями письма; отчёт выпуска
-  показывает их отдельной строкой.
+- Each turn is its own journal record: the request, the exact provider response, token and cache accounting, the resulting utterance and its act label. Prepared and discarded paragraphs remain in the teller's response; only spoken ones enter the conversation.
+- A rerun continues from the last saved turn and does not repeat paid requests. An uncertain turn outcome is resolved like other stages, never by resubmission.
+- The finished recording is fixed by one record with the `WriteOutput` hash and references to every turn, the `ShowHosts` revision, the plan and the materials. It then becomes the initial script of the ordinary reading cycle (`initial_script_ref`).
+- Recording cost counts against the episode budget together with the writing stages; the episode report shows it on its own line.
 
-## Проверки и правка
+## Readings and revision
 
-Готовая запись проходит действующий цикл: слушатель и фактчек, перепись, повторные
-чтения, не больше двух кругов.
+The finished recording goes through the existing cycle: listener and fact-check, revision, rereadings, at most two rounds.
 
-- Слушатель читает разговор и как последовательность реплик, и целиком: сравнивает,
-  как каждый ведущий начинает и заканчивает реплики, и называет повторяющиеся манеры
-  одним замечанием с перечнем мест (`listener-dialogue.md`).
-- Фактчек обязателен: рассказчик говорит уверенно и отвечает из материалов; в
-  эксперименте фактчек нашёл двенадцать ошибок на тридцатиминутном выпуске.
-- Точечная и связная перепись выполняется существующим этапом с описаниями ведущих.
-  Перепись связного куска одним автором превращает речь в письменную; когда
-  рецензия требует пересобрать весь выпуск, выпуск записывается заново, а не
-  переписывается.
+- The listener reads the conversation both turn by turn and as a whole: it compares how each host begins and ends turns and reports a recurring manner as one finding listing its places (`listener-dialogue.md`).
+- The fact-check is required. The teller speaks confidently and answers from the materials; in evaluation the fact-check found twelve errors in a thirty-minute episode.
+- Targeted and sequence revisions use the existing stage with the host descriptions. A connected passage rewritten by one writer turns speech into prose; when a review requires recomposing the whole episode, the episode is recorded again rather than rewritten.
 
-## Озвучка
+## Synthesis
 
-`speaker_bindings` связывают каждого ведущего с его `VoiceProfile`. Синтез частями
-по целым репликам, части не разрезают реплику. Проверка звука и замена фраз
-работают по говорящему: найденное расхождение озвучивается голосом того ведущего,
-чья реплика заменяется, с соседними репликами для интонации. Проверяется, что
-каждая реплика звучит голосом своего ведущего.
+`speaker_bindings` bind each host to its `VoiceProfile`. Synthesis parts are cut at whole utterances and never split one. Audio verification and phrase replacement work per speaker: a replacement is rendered in the voice of the host whose utterance it replaces, with neighbouring utterances for intonation. Verification confirms that every utterance sounds in its host's voice.
 
-## Порядок реализации
+## Implementation order
 
-1. `ShowHosts` и диалоговый `Assignment` из него; настройки выпуска ссылаются на
-   ревизию.
-2. Стадия `record` с журналом ходов, часами, восстановлением и учётом; тесты на
-   продолжение после обрыва, отказ провайдера и обрыв ответа по лимиту.
-3. Подключение записи к выпуску: план → запись → цикл чтения с
-   `initial_script_ref`.
-4. Двухголосный синтез, проверка звука и замена фраз по говорящему.
-5. Живой выпуск на новой теме целиком, с прослушиванием.
+1. `ShowHosts` and a dialogue `Assignment` built from it; episode settings refer to the revision.
+2. The `record` stage with its turn journal, clock, recovery and accounting; tests for resuming after interruption, provider rejection and a response cut by its limit.
+3. Connecting the recording to the episode: plan → recording → reading cycle with `initial_script_ref`.
+4. Two-voice synthesis, audio verification and per-speaker phrase replacement.
+5. A live episode on a new topic from start to finish, with listening.
 
-## Что не доказано
+## Not established
 
-- Проверены одна тема и одна пара голосов, русский язык, около тридцати минут.
-- Первый акт плана тесен и у сольного автора; часы его не исправляют.
-- Слушающий ведущий говорит почти в каждой паузе; на слух это приемлемо, но
-  естественность молчания не измерена.
-- Повторяющиеся манеры убираются правкой, а не записью; часть может остаться после
-  двух кругов.
+- Evidence covers one topic, one voice pair, Russian and about thirty minutes.
+- The plan's first act is tight for the solo writer as well; the clock does not fix it.
+- The listening host speaks in almost every pause; acceptable by ear, but natural silence is not measured.
+- Recurring manners are removed by revision rather than by recording; some may survive two rounds.

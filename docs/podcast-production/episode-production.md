@@ -1,76 +1,56 @@
-# Выпуск из темы
+# Running an episode from a topic
 
-Координатор использует действующие hosted research, получение источников,
-план с отдельной рецензией, автора, две независимые проверки, синтез и сборку.
-Модели, инструкции и голос задаются точными сохранёнными профилями в settings.
+The [episode CLI](../../backend/src/podgen/episode_cli.py) manages a solo episode from initial research to a WAV master. It requires an initialized PostgreSQL repository, the actor and project that own the episode, the object store for that project and a settings file referencing existing authorized profile revisions. The chosen voice must support the requested language. Setup and dependencies are in the [backend guide](../../backend/README.md).
 
-Из корня репозитория, после восстановления рабочего подключения и загрузки
-ключей провайдеров в окружение:
+From the repository root, activate the backend environment and export `PODGEN_DATABASE_URL`. Keep provider credentials in the environment or use the CLI’s global `--env-file` option. Set `PROJECT_ID`, `ACTOR_ID`, `OBJECT_STORE`, `SETTINGS_FILE` and `EPISODE_RUN_ID` to the project UUID, actor UUID, object-store directory, settings file and a new episode UUID. The [settings model](../../backend/src/podgen/episodes/production/contracts.py) defines the required fields. For example, after provisioning those inputs:
 
 ```sh
-PODGEN_DATABASE_URL='<рабочее подключение>' backend/.venv/bin/alembic -c backend/alembic.ini upgrade head
-
-backend/.venv/bin/python -m podgen.episode_cli \
-  --reference-state tmp/hieroglyphs-production-2026-11-14/reference-state.json \
-  --run-id 63f3265a-1ff4-5526-85c7-92f723f435e7 \
-  start --topic 'Как расшифровали египетские иероглифы' \
-  --settings tmp/hieroglyphs-production-2026-11-14/settings.json \
-  --export-dir tmp/hieroglyphs-production-2026-11-14/export
+python -m podgen.episode_cli \
+  --project "$PROJECT_ID" --actor "$ACTOR_ID" --objects "$OBJECT_STORE" \
+  --run-id "$EPISODE_RUN_ID" prepare \
+  --topic 'How engineers laid the Atlantic telegraph cable' \
+  --output-language ru --min-seconds 1800 --target-seconds 1800 --max-seconds 1980 \
+  --settings "$SETTINGS_FILE"
 ```
 
-`start` сначала проверяет и сохраняет неизменяемую конфигурацию, затем выполняет
-весь путь. `prepare` выполняет только бесплатную подготовку. Для новой темы
-нужен новый `run-id`; менять входы уже подготовленного запуска нельзя.
+`prepare` is provider-free. It validates and saves the exact configuration, including the language, voice and duration. To execute that saved run, use the same global arguments followed by `run --export-dir tmp/episode-export`. This step can incur research, writing and synthesis charges. Alternatively, `start` takes the same topic and settings as `prepare`, requires `--export-dir` and performs both operations. A reference-state file may supply the project, actor, database and object-store settings through `--reference-state`. It belongs to the installation that created it.
 
-С теми же глобальными параметрами вместо `start …`:
+| Command | Effect |
+| --- | --- |
+| `status` | Return the current phase, review count and reason for any stop in a bounded read. |
+| `pause` | Persist a stop before the next external action. The current response can still be recorded. |
+| `run` | Continue saved work, respecting a pause. |
+| `resume` | Clear a pause and continue saved work. Uncertain paid submissions require reconciliation. |
+| `export --export-dir DIRECTORY` | Export retained research and writing artifacts, and the master if it has been assembled. |
 
-| Команда | Результат |
-|---|---|
-| `status` | Один ограниченный запрос состояния; без провайдеров и записей истории. |
-| `pause` | Сохранённая остановка перед следующим внешним действием. Уже полученный ответ сохраняется. |
-| `resume` | Снимает остановку и продолжает сохранённые операции. |
-| `run` | Продолжает, сохраняя действующую остановку. |
-| `export --export-dir PATH` | Выгружает исследования, сценарии, проверки и собранный `audio/master.wav`. |
+Research is polled every 15 seconds by default. `--step` returns control when the coordinator must wait for another poll. Reuse the episode UUID to inspect or resume that episode. A different topic or configuration requires a new UUID.
 
-Опрос исследования выполняется раз в 15 секунд; `--step` возвращает управление,
-когда нужен следующий опрос. Неопределённый исход платной отправки автоматически
-не повторяется. `needs_attention` содержит точную причину остановки.
+## Ownership and terminal states
 
-## Владение и ограничения
+The parent saves the configuration, phase and deterministic child identities before dispatch. Each child owns its request, response, charges and recovery history. A project-scoped lock and conditional state transitions prevent two executors from adopting conflicting work. Access is checked at external actions and public reads.
 
-Родитель хранит конфигурацию, фазу, детерминированные ID дочерних операций и
-ограниченный прогресс. CAS и отдельная блокировка исключают двух исполнителей.
-Дочерние журналы остаются владельцами запросов, ответов, затрат и восстановления.
-Проверки доступа выполняются заново перед внешним действием и чтением результата.
+Supplemental research continues the same accepted plan. The ordinary process permits two completed script rewrites in total across material continuations. The settings pin the research-job allowance and the audio budget. A stop exposes the failed stage and reason. Replaying an uncertain paid operation as a new submission can bill it twice.
 
-Дополнительные материалы используют тот же принятый план. Две реальные правки
-сценария считаются суммарно, включая продолжения. Известные вопросы завершённых
-рецензий объединяются в одно исследование без потери формулировок. Лимит заданий
-research и бюджет аудио задаются явно; расширение лимитов не происходит само.
+The synthesizer covers every utterance in order. Oversize utterances are split on sentence boundaries, then words. The assembler checks full character coverage against the exact source script. Under `ffmpeg-assembly-input/1`, local preprocessing retains the decoded PCM and applies loudness adjustment to the assembled master. A new processing revision may reuse a verified provider response without another TTS call.
 
-Аудио охватывает все реплики по порядку. Обычные реплики остаются целыми;
-слишком длинные делятся по предложениям, затем словам. Сборка проверяет точное
-покрытие символов и исходную версию сценария; темп не подгоняется.
-Части полного рендера обрабатываются по `ffmpeg-assembly-input/1`: сохраняется
-исходный decoded PCM, громкость меняется один раз после сборки мастера. При
-смене версии локальной обработки сохранённый успешный HTTP-ответ можно обработать
-новой ревизией без повторного TTS; прежние ошибки и PCM остаются в архиве.
+Audio covers every utterance in order. Ordinary utterances stay whole; overlong ones are split by sentence, then by word. Assembly checks exact character coverage against the script version and never adjusts tempo. Full-render parts are processed under `ffmpeg-assembly-input/1`: the decoded PCM is kept as received and loudness is changed once, after the master is assembled. A saved successful TTS response can be reprocessed by a new local revision without new synthesis; earlier errors and PCM stay in the archive.
 
-`assembled` означает собранный мастер с ожидающей акустической проверкой.
-`production_ready` остаётся `false`. Это не разрешение на публикацию.
+`assembled` means the master exists and acoustic review is pending. `production_ready` remains false until the product’s release requirements have been satisfied.
 
-## Проверка собранного звука
+## Assembled audio verification
 
-Новый выпуск (`prepare`/`start`) получает `audio_verification` по умолчанию: Fish `transcribe-1-pro`, $0,006 за минуту (проверено 2026-11-12), `max_repair_rounds=2`; ключ `FISH_API_KEY` проверяется вместе с остальными до первой оплаты. Выпуски без настройки и уже сохранённые конфигурации озвучиваются как раньше (`audio-render/1`).
+New episodes (`prepare`/`start`) receive `audio_verification` by default: Fish `transcribe-1-pro` at $0.006 per minute (checked 2026-11-12) and `max_repair_rounds=2`. `FISH_API_KEY` is checked with the other credentials before the first paid call. Saved configurations without the setting render as before (`audio-render/1`).
 
-С настройкой озвучка идёт как `audio-render/2`: на часть заложено `1 + max_repair_rounds` попыток синтеза. Первый собранный мастер распознаётся целиком один раз (`audio-verification/1:0`). Находки `automatic_repair` (запись добавила или потеряла не меньше трёх слов) пересинтезируют части, которых касаются произнесённые слова находки по `frame_map`; запас клипа (`margin_frames`) не расширяет выбор частей. Новый мастер собирается из повторных дублей. Распознаются только пересинтезированные части (`audio-verification/1:<круг>:part:<номер>`); распознавание нового мастера составляется без запроса (`audio-fidelity-derived-processing/1`, `audio-derived-recognition/1`): слова и времена неизменённых частей берутся из распознавания прежнего мастера со сдвигом на новую позицию части, слова пересинтезированных частей — из их распознавания. Источники записаны в `sources`. По этому составленному распознаванию строятся находки, страница проверки и замены по находке, поэтому на неизменённых частях не появляется новый шум распознавателя. Повторный запуск находит сделанные пересинтезы по причине и ничего не оплачивает повторно. Если чужой текст остался после последнего круга, этап останавливается с `episode_audio_repair_exhausted`. Итог — `progress.audio_verification` (`episode-audio-verification/3`): проверки, итоговый audit, мастер, число кругов и находки по маршрутам.
+With the setting, rendering uses `audio-render/2` and reserves `1 + max_repair_rounds` synthesis attempts per part. The first assembled master is transcribed once (`audio-verification/1:0`). An `automatic_repair` finding (the recording added or lost at least three words) re-synthesises the parts that contain the finding’s spoken words according to `frame_map`; the review clip margin never widens the selection. The new master is assembled from the new takes. Only re-synthesised parts are transcribed (`audio-verification/1:<round>:part:<n>`). The new master’s recognition is composed without a request (`audio-fidelity-derived-processing/1`, `audio-derived-recognition/1`): unchanged parts keep their earlier words, shifted to their new position, and re-synthesised parts contribute their own recognition; `sources` records both. Findings, the review page and finding-based replacements use this composed recognition, so unchanged audio gains no new recogniser noise. A rerun finds completed re-synthesis by its reason and pays nothing again. Inserted text that survives the last round stops the stage with `episode_audio_repair_exhausted`. The result is `progress.audio_verification` (`episode-audio-verification/3`).
 
-## Проверка пользователем, замены и принятие
+A complete provider rejection of recognition (for example HTTP 402, insufficient API credit) stops the stage. `retry-recognition --reason TEXT --max-requests N --max-cost-usd X` records an explicit authorisation and retries only that rejected recognition, reusing the existing audio; it never synthesises again.
 
-После `assembled` автоматическая работа закончена, дальше — команды пользователя:
+## User review, replacements and acceptance
 
-- `review --export-dir DIR` — страница `index.html` с находками итогового распознавания: клип, текст сценария с выделенным местом, распознанное. Находки распознавателя (та же лемма, имя латиницей) свёрнуты отдельно.
-- `repair --candidate-id ID [--candidate-id ID …] --export-dir DIR` — запуск команды и есть подтверждение пользователя. Для каждой находки строится замена `/3` по её словам в сценарии, подтверждается, синтезируется с соседним контекстом, локализуется; все замены вклеиваются одним новым мастером (`local_master`). В `progress.audio_repairs` сохраняются тексты замен и `target_check` вклеенных фраз. Повторный `repair` по находкам старого мастера отклоняется: их распознавание относится к другому звуку.
-- `accept --reason TEXT --export-dir DIR` — пользователь принимает ровно тот мастер, который слушал: сохраняется `episode-audio-acceptance/1` (актор, мастер, sha256 звука, причина, время), статус становится `accepted`. Повторное принятие того же мастера ничего не меняет; после принятия замены запрещены. В `DIR` пишутся `master.wav`, `script.txt` и `acceptance.json`.
+After `assembled` the automatic work is finished; the user continues with commands:
 
-`accepted` для автоматики равнозначен `assembled`: `run`/`resume` ничего не запускают. Это ещё не `ReleaseManifest`: show notes, их проверка, отдельный transcript и AudioQA не созданы.
+- `review --export-dir DIR` writes `index.html` with the findings of the final recognition: a clip, the script text with the place marked, and what was recognised. Recogniser artefacts (same lemma, a name in Latin script) are folded separately.
+- `repair --candidate-id ID [--candidate-id ID …] --export-dir DIR` is itself the user’s confirmation. Each finding gets a `/3` replacement selected by its words in the script, synthesised with neighbouring context and localised; all replacements go into one new master (`local_master`). `progress.audio_repairs` stores the replacement texts and the `target_check` of each inserted phrase; the full master is not transcribed again. A `repair` that cites findings of an earlier master is rejected because their recognition belongs to other audio.
+- `accept --reason TEXT --export-dir DIR` accepts exactly the master the user heard: `episode-audio-acceptance/1` records the actor, master, audio sha256, reason and time, and the status becomes `accepted`. Accepting the same master again changes nothing; replacements are refused after acceptance. `DIR` receives `master.wav`, `script.txt` and `acceptance.json`.
+
+For automation `accepted` is equivalent to `assembled`: `run`/`resume` start nothing. It is not yet a `ReleaseManifest`: show notes, their review, a separate transcript and AudioQA do not exist.

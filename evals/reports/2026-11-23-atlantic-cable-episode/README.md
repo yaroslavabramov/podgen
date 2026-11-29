@@ -1,50 +1,50 @@
-# «Как проложили телеграфный кабель через Атлантику»: первый выпуск от темы до проверенного звука
+# Laying the Atlantic telegraph cable: the first episode from topic to checked audio
 
-**Итог: запись 28:33 (1 713,3 с) прослушана пользователем и принята.** Текст прошёл две независимые проверки (`keep`), звук — распознавание всего мастера, автоматический пересинтез части с чужим текстом и две локальные замены по находкам, подтверждённым на слух. Это evaluation-выпуск, а не `ReleaseManifest`: комплекта из спецификации (show notes и их проверка, отдельный transcript, AudioQA и acceptance-записи) в коде пока нет.
+**Outcome: a 28:33 (1,713.3 s) master was heard by the user and accepted.** The script passed two independent readings (`keep`). The audio passed recognition of the whole master, automatic re-synthesis of a part that contained foreign text, and two local replacements for findings the user confirmed by ear. This is an evaluation episode, not a `ReleaseManifest`: the code does not yet produce the specified set of show notes and their review, a separate transcript, AudioQA and acceptance records.
 
-Файлы лежат в `tmp/atlantic-cable-release-2026-11-23/` (в репозиторий не входят):
+The files are in `tmp/atlantic-cable-release-2026-11-23/` and are not part of the repository:
 
-| Файл | Что это |
+| File | Contents |
 |---|---|
-| `atlantic-cable.wav` | мастер, PCM 48 кГц, sha256 `7c70de2834bde6683b9e85cc8182858b41b2cc0726e9d59b76ca9551f3ef487f` — тот же звук, что проверен распознаванием |
-| `atlantic-cable.mp3` | 128 кбит/с для прослушивания |
-| `script.txt` | итоговый текст, 74 реплики, 3 887 слов |
-| `sources.md` | 59 источников исследования со статусами загрузки |
+| `atlantic-cable.wav` | master, 48 kHz PCM, sha256 `7c70de2834bde6683b9e85cc8182858b41b2cc0726e9d59b76ca9551f3ef487f`, the audio that recognition checked |
+| `atlantic-cable.mp3` | 128 kbit/s for listening |
+| `script.txt` | final script, 74 utterances, 3,887 words |
+| `sources.md` | the 59 research sources with their acquisition status |
 
-## Путь
+## Path
 
-1. Исследование Gemini по теме: 59 источников, 54 доступны. Пять из «доступных» оказались страницами блокировки или техработ; после этого исправлена классификация загрузчика (`e5994839`).
-2. Сценарий (запуск `d753a374`, [отчёт](../2026-11-23-atlantic-cost-budget/README.md)): план и две рецензии, черновик, слушатель и фактчек, одна перепись по четырём фактическим ошибкам, повторные проверки `keep`. 57 генераций, около $2,39.
-3. Озвучка Gemini `gemini-3.8-flash-tts`, голос `ru-ru-concierge-1`, пять частей по 6 000 символов (аудио-запуск `7106ab42`).
-4. Распознавание всего мастера (Fish `transcribe-1-pro`) нашло вставку, которой не было в отправленном тексте: «Всё осложняется тем, что крюка надо два… Это победа» (26:17–26:36). Часть 5 пересинтезирована, мастер пересобран из нового дубля.
-5. Пользователь прослушал находки и подтвердил два артефакта: «Мэтью» (4:19) и «Теперь о весе. Миля…» (7:12). Обе фразы заменены локально с соседним контекстом; распознанный текст вклеенных фраз совпал со сценарием.
-6. Пользователь прослушал обе замены и новую часть 5: «нормально стало».
+1. Gemini research on the topic: 59 sources, 54 available. Five of the "available" ones were block or maintenance pages; the acquisition classifier was corrected afterwards (`e5994839`).
+2. Script (run `d753a374`, [report](../2026-11-23-atlantic-cost-budget/README.md)): plan with two reviews, draft, listener and fact-check, one revision for four factual errors, rereadings returned `keep`. 57 generations, about $2.39.
+3. Synthesis with Gemini `gemini-3.8-flash-tts`, voice `ru-ru-concierge-1`, five parts of 6,000 characters (audio run `7106ab42`).
+4. Recognition of the whole master (Fish `transcribe-1-pro`) found an insertion absent from the submitted text: "Всё осложняется тем, что крюка надо два… Это победа" (26:17–26:36). Part 5 was re-synthesised and the master reassembled from the new take.
+5. The user listened to the findings and confirmed two artefacts: "Мэтью" (4:19) and "Теперь о весе. Миля…" (7:12). Both phrases were replaced locally with neighbouring context; the recognised text of each inserted phrase matched the script.
+6. The user listened to both replacements and the new part 5 and found them acceptable.
 
-## Стоимость
+## Cost
 
-Суммы — по квитанциям и опубликованным тарифам, не счёт провайдеров.
+Amounts come from receipts and published rates, not provider invoices.
 
-| Этап | USD |
+| Stage | USD |
 |---|---:|
-| Сценарий | ≈ 2,39 |
-| Синтез: 5 частей + пересинтез части 5 | 0,437 |
-| Локальные замены, синтез двух фраз | 0,007 |
-| Распознавание полного мастера, 3 раза по ≈ 28,6 мин | ≈ 0,51 |
-| Распознавание для локализации двух замен | < 0,01 |
-| **Итого на этот выпуск** | **≈ 3,35** |
-| Лишнее: полная переозвучка `ecbe1304` и её распознавание | ≈ 0,56 |
+| Script | ≈ 2.39 |
+| Synthesis: 5 parts + re-synthesis of part 5 | 0.437 |
+| Local replacements, synthesis of two phrases | 0.007 |
+| Recognition of the full master, 3 × ≈ 28.6 min | ≈ 0.51 |
+| Recognition to localise the two replacements | < 0.01 |
+| **Total for this episode** | **≈ 3.35** |
+| Avoidable: full re-synthesis `ecbe1304` and its recognition | ≈ 0.56 |
 
-Исследование Gemini сумму не вернуло и в итог не входит. Два из трёх полных распознаваний после правок больше не нужны: проверка теперь распознаёт только пересинтезированные части (`d0a65f56`) и вклеенную фразу (`84265708`).
+Gemini research returned no amount and is excluded. Two of the three full recognitions are no longer needed after later changes: verification now transcribes only re-synthesised parts (`d0a65f56`) and the inserted phrase (`84265708`).
 
-## Что исправлено в продукте по ходу
+## Product fixes made along the way
 
-- Числа цифрами и словами сравниваются через `num2words` (`b6b7a35d`), находки получают маршрут: автоматическая починка, человек или только технический отчёт (`f7f3c99c`).
-- Выпуск сам пересинтезирует части с чужим текстом и собирает мастер из повторного дубля (`03c4e9d3`, `6c63fb1f`).
-- Локальная замена выбирается по находке, а не по времени клипа, который начинается на 1,5 с раньше слова (`2880bc50`).
+- Numbers written as digits and as words are compared through `num2words` (`b6b7a35d`); findings receive a route: automatic repair, user review or technical report only (`f7f3c99c`).
+- The episode re-synthesises parts with foreign text itself and assembles the master from the new take (`03c4e9d3`, `6c63fb1f`).
+- A local replacement is selected by its finding rather than by the review clip time, which starts 1.5 s before the word (`2880bc50`).
 
-## Не проверено и не сделано
+## Not verified or not done
 
-- Нет show notes, их проверки, отдельного transcript-артефакта, AudioQA и записи принятия — всего, что требует `ReleaseManifest`. Принятие на слух записано только этим отчётом.
-- Детектор искажённого звука в верно распознанных словах отсутствует: артефакт на «Теперь» нашёл человек.
-- Длительность на 1:27 меньше заказанного минимума 30:00, хотя обе финальные проверки текста вернули `keep`.
-- Починка части проверена на этом выпуске через временный скрипт с одной дополнительной попыткой; встроенный цикл выпуска проверен тестом.
+- There are no show notes, show-notes review, transcript artefact, AudioQA or acceptance record, all of which `ReleaseManifest` requires. Acceptance by ear is recorded only in this report; the native `accept` command was added later.
+- No detector covers distorted audio in correctly recognised words: a person found the artefact on "Теперь".
+- The duration is 1:27 below the requested 30:00 minimum, although both final script readings returned `keep`.
+- Part repair was exercised on this episode through a temporary script with one extra attempt; the built-in episode loop is covered by tests.
