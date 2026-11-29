@@ -161,6 +161,14 @@ def authorize_technical_recovery(
                 data=dict(policy=VERSION, previous_status=target["status"], origin="archived_physical_turns"),
             )
             return journal.transition(target, "tool_running")
+    if allow_create and rows[-1]["invocation_id"] == target_id and interrupted_tool_call(journal, target):
+        guard()
+        journal.event(
+            target,
+            "technical_reconciliation_completed",
+            data=dict(policy=VERSION, previous_status=target["status"], origin="interrupted_local_tool_call"),
+        )
+        return journal.transition(target, "tool_running")
     receipt = evidence(journal, target)
     if not allow_create or rows[-1]["invocation_id"] != target_id:
         raise RunFailure("technical_recovery_not_current", run_id=command.run_id, invocation_id=target_id)
@@ -234,7 +242,7 @@ def resume_current(journal, command, *, gateway, load_profile, guard):
         current = rows[-1]
         if current["status"] == "completed":
             continue
-        if current["status"] not in STATES:
+        if current["status"] not in STATES and not interrupted_tool_call(journal, current):
             return None
         try:
             # A durable intent alone says nothing about the remote outcome.
@@ -257,3 +265,26 @@ def resume_current(journal, command, *, gateway, load_profile, guard):
                 return None
             raise
     return None
+
+
+def interrupted_tool_call(journal, row):
+    """A role whose model turns all completed but whose own tool code failed on a recorded call.
+
+    Such a stop was recorded as a validation failure before local tool failures were kept resumable.
+    The model's output was never rejected, so the call can run again from the saved responses.
+    """
+    from . import model_turns
+
+    if row["status"] != "validation_failed" or row["operation_kind"] != "role":
+        return False
+    events = journal.events(row)
+    kinds = [event["event_kind"] for event in events]
+    if len(kinds) < 2 or kinds[-2:] != ["source_tool_call", "failure"] or "output_validation_error" in kinds:
+        return False
+    turns = model_turns.rows(journal, row)
+    if not turns or any(turn["status"] != "response_completed" for turn in turns):
+        return False
+    history = model_turns.EventHistory(journal, row)
+    calls = {record["data"]["call_index"] for record in history.of_kind("source_tool_call")}
+    results = {record["data"]["call_index"] for record in history.of_kind("source_tool_result")}
+    return bool(calls - results)

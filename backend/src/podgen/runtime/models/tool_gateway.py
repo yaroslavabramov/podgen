@@ -173,6 +173,17 @@ def _execute(journal, root, corpus, contract, call, index, turn, guard, history)
                 raise RunFailure(
                     str(error), run_id=root["run_id"], invocation_id=root["invocation_id"]
                 ) from None
+            except Conflict:
+                raise
+            except ContractError as error:
+                # Our own tool code failed, not the model: keep the saved response and the unfinished
+                # call resumable, so a corrected rerun executes only this call again.
+                journal.event(
+                    root, "source_tool_execution_failed", data=dict(call_index=index, code=error.code)
+                )
+                raise RunFailure(
+                    error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]
+                ) from None
 
     if (
         isinstance(result, dict)
