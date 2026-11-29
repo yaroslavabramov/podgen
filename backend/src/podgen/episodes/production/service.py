@@ -17,6 +17,10 @@ from .control import ProductionPaused, ProductionSuperseded, bind
 from .journal import ProductionJournal
 from .topic import assignment, initial_research
 
+# One local rewrite with both rechecks used about 170k input and 19k output tokens on a 30-minute episode.
+FINAL_REPAIR_INPUT_TOKENS = 600000
+FINAL_REPAIR_OUTPUT_TOKENS = 60000
+
 
 class EpisodeProduction:
     def __init__(
@@ -100,7 +104,9 @@ class EpisodeProduction:
             journal, command.run_id
         )
         self.progress["revisions_used"] = sum(self.progress["revisions_by_run"].values())
-        if self.progress["revisions_used"] > 2:
+        # Two rewrites, plus one final local repair of a missed wording issue when it was granted.
+        allowance = 3 if self.progress.get("final_local_repair_run_id") else 2
+        if self.progress["revisions_used"] > allowance:
             raise ContractError("episode_revision_allowance_exhausted")
         if result.get("review_status") == "keep":
             from podgen.runtime.evaluation.reading_outcome import read_outcome
@@ -111,6 +117,8 @@ class EpisodeProduction:
             self.progress["outcome_ref"] = result["outcome_ref"]
             self._save("audio")
             return
+        if self._final_local_repair(journal, command):
+            return
         questions, script = writing.material_questions(journal, result)
         if not questions:
             raise ContractError(result.get("failure_code") or "episode_writing_not_kept")
@@ -118,6 +126,28 @@ class EpisodeProduction:
         self.progress["material_question_index"] = 0
         self.progress["continuation_script_ref"] = script
         self._save("terminal_materials")
+
+    def _final_local_repair(self, journal, command):
+        """Continue once when both readings left only late, local findings in the last allowed round."""
+        from podgen.runtime.evaluation.final_local_repair import eligible
+
+        if self.progress.get("final_local_repair_run_id") or not eligible(journal, command.run_id):
+            return False
+        from podgen.runtime.evaluation.editorial_continuation.source import build_command
+
+        repair = build_command(
+            journal,
+            command.run_id,
+            additional_input=FINAL_REPAIR_INPUT_TOKENS,
+            additional_output=FINAL_REPAIR_OUTPUT_TOKENS,
+        )
+        run_id = str(repair.run_id)
+        self.progress["writing_runs"].append(run_id)
+        self.progress["writing_commands"][run_id] = command_payload(repair)
+        self.progress["writing_run_id"] = run_id
+        self.progress["final_local_repair_run_id"] = run_id
+        self._save("writing")  # The repair identity is durable before its first paid action.
+        return True
 
     def _terminal_materials(self):
         index = self.progress["material_question_index"]

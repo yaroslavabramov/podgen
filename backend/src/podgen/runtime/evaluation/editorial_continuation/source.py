@@ -58,6 +58,7 @@ def _command(source, parent, ceiling, additional_input, additional_output):
         editorial_additional_output_tokens=additional_output,
         max_script_revisions=1,
         initial_script_ref=None,
+        recording=None,  # the continuation revises the saved recording; it never records again
         planning_parent_run_id=None,
         planning_continuation_limit=None,
         limits=dict(
