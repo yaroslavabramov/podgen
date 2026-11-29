@@ -11,23 +11,25 @@ from uuid import uuid5
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.writing import author_plan, prompt_cache, source_passages
+from podgen.writing import author_plan, source_passages
 from podgen.writing.plan_selection import from_manifest as selection_from_manifest
 from podgen.writing.projection_versions import manifest_version
 from podgen.writing.projections import role_payload
 from podgen.writing.recording import (
+    END,
     LISTENER,
-    LISTENER_SCHEMA,
+    SILENT,
     TELLER,
-    TELLER_SCHEMA,
     Conversation,
     RecordingSpec,
-    payload,
+    data,
+    parse_listener,
+    parse_teller,
     teller_plan,
 )
 
 from . import model_turns
-from .compiler import COMPILER_VERSION, response_request
+from .compiler import COMPILER_VERSION, validate_profile
 from .contracts import RunFailure
 from .profiles import load_profile
 from .scripts import script_view
@@ -36,30 +38,36 @@ from .usage import attempt_usage
 from .validation import validate_output
 
 KEY = "conversation_recording"
-SCHEMAS = {TELLER: TELLER_SCHEMA, LISTENER: LISTENER_SCHEMA}
+# Turns are plain speech by role; the markers are the only structure.
+WIRE = dict(version="recorded-turns/1", end=END, silent=SILENT)
 
 
 def pin(spec, prompt_refs):
+    return dict(spec=spec.model_dump(mode="json"), prompt_refs=prompt_refs, wire=dict(WIRE))
+
+
+def turn_request(run_id, profile, instructions, messages, metadata):
+    """A plain-speech turn: no response schema, no tools, the speaker's conversation by roles."""
+    validate_profile(profile, "draft")
+    parameters = deepcopy(profile.generation_parameters)
+    text = parameters.pop("text", {})
+    text.pop("format", None)
     return dict(
-        spec=spec.model_dump(mode="json"), prompt_refs=prompt_refs, response_schemas=deepcopy(SCHEMAS)
+        model=profile.model_revision_or_alias,
+        instructions=instructions,
+        input=messages,
+        max_output_tokens=profile.output_limit,
+        text=text,
+        tools=[],
+        tool_choice="none",
+        parallel_tool_calls=False,
+        truncation="disabled",
+        stream=False,
+        metadata=dict(
+            podgen_run_id=str(run_id), podgen_stage="draft", compiler_version=COMPILER_VERSION, **metadata
+        ),
+        **parameters,
     )
-
-
-def _parse(role, text):
-    try:
-        value = json.loads(text)
-    except (TypeError, ValueError):
-        raise ContractError("recording_output_not_json") from None
-    keys = set(SCHEMAS[role]["required"])
-    if not isinstance(value, dict) or set(value) != keys:
-        raise ContractError("recording_output_shape_mismatch")
-    if role == TELLER and (
-        not isinstance(value["paragraphs"], list)
-        or not value["paragraphs"]
-        or any(not isinstance(p, dict) or not str(p.get("text", "")).strip() for p in value["paragraphs"])
-    ):
-        raise ContractError("recording_teller_paragraphs_invalid")
-    return value
 
 
 def execute_recording(*, journal, gateway, generation, command, manifest, materials, totals, guard, own_plan):
@@ -67,8 +75,8 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
 
     pinned = manifest[KEY]
     spec = RecordingSpec.model_validate(pinned["spec"])
-    if pinned["response_schemas"] != SCHEMAS:
-        raise ContractError("recording_schema_changed")
+    if pinned["wire"] != WIRE:
+        raise ContractError("recording_wire_changed")
     profile = load_profile(generation, command.project_id, command.writer_profile_ref, "draft")
     prompts = {
         role: generation.get(command.project_id, ArtifactRef.model_validate(ref)).payload["template"]
@@ -84,24 +92,19 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
         author_plan_handoff=author_plan.from_manifest(manifest),
         author_source_excerpts=source_passages.from_manifest(manifest),
     )
-    listener_base = dict(output_language=materials.output_language)
-    layout = prompt_cache.from_manifest(manifest)
+    views = {
+        TELLER: data(teller_base, spec),
+        LISTENER: data(dict(output_language=materials.output_language), spec),
+    }
 
     def request(role, conversation, index, root_id):
-        base = teller_base if role == TELLER else listener_base
-        body = response_request(
-            command.run_id,
-            "draft",
-            profile,
-            payload(base, spec, conversation, role),
-            prompts[role],
-            SCHEMAS[role],
-            prompt_cache_layout=layout if role == TELLER else None,
+        metadata = dict(
+            podgen_invocation_id=str(uuid5(root_id, f"recording-turn:{index}")),
+            podgen_source_turn=str(index),
+            podgen_recording_role=role,
         )
-        body["metadata"]["podgen_invocation_id"] = str(uuid5(root_id, f"recording-turn:{index}"))
-        body["metadata"]["podgen_source_turn"] = str(index)
-        body["metadata"]["podgen_recording_role"] = role
-        return body
+        messages = conversation.messages(role, views[role])
+        return turn_request(command.run_id, profile, prompts[role], messages, metadata)
 
     root = journal.invocation(command.run_id, "draft")
     if root is None:
@@ -219,12 +222,12 @@ def _record(journal, gateway, command, profile, spec, plan, root, request, total
         if response.get("incomplete_details") or response.get("status") not in (None, "completed"):
             gateway._fail(root, "recording_turn_incomplete", status="validation_failed")
         try:
-            output = _parse(role, gateway._output_text(root, response))
+            text = gateway._output_text(root, response)
             if role == TELLER:
-                conversation.teller_output(output)
+                conversation.teller_output(parse_teller(text, conversation.budgets))
                 needs_teller = False
             else:
-                needs_teller = conversation.listener_output(output)
+                needs_teller = conversation.listener_output(parse_listener(text))
         except (ContractError, ValueError) as error:
             gateway._fail(root, getattr(error, "code", str(error)), status="validation_failed")
         if conversation.finished:
@@ -255,5 +258,5 @@ def _record(journal, gateway, command, profile, spec, plan, root, request, total
             )
             phase.commit()
             return script
-        role = TELLER if needs_teller else LISTENER if conversation.listener_due else TELLER
+        role = TELLER if needs_teller or not conversation.listener_due else LISTENER
     gateway._fail(root, "recording_turn_limit_exceeded", status="validation_failed")

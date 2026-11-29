@@ -36,6 +36,8 @@ The plan's fields about opened and addressed expectations (`promises_opened`, `p
 
 For a dialogue episode the writing run's `draft` stage is recorded instead of written (`WritingRunCommand.recording`, `conversation-recording/1`). Input: the accepted plan, the research materials, `ShowHosts` and the budget. Output: a `WriteOutput` of the hosts' utterances, the same contract the writer produces, so the reading cycle that follows is unchanged. The run pins the teller and listener instructions (`record-teller.md`, `record-listener.md`) and their response schemas in the manifest under `conversation_recording`.
 
+Each agent receives the conversation by roles, as it was verified in evaluation: one first message with the stable data (`situation`, `hosts`, and for the teller `story` and the research materials), then its own earlier words as its own turns and the other host's words, or a silence note, as incoming turns. A cache point follows the latest incoming turn; the teller's clock comes after it. Agents answer in plain speech without a response schema (`recorded-turns/1`): act labels such as `[A3]`, `[END]` and the listener's `[SILENT]` are the only markers.
+
 A recording proceeds as follows:
 
 1. The teller receives the plan, the materials and the clock and speaks several paragraphs ahead. The program releases them one at a time.

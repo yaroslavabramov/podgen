@@ -1,5 +1,12 @@
-"""A dialogue recorded turn by turn: model-facing views, the studio clock and the spoken script."""
+"""A dialogue recorded turn by turn: speakers' role views, the studio clock and the spoken script.
 
+Each agent sees its own earlier words as its own (assistant) turns and the other host's words as the
+incoming side of the conversation, and answers in plain speech. Stable data comes first and the clock
+last, so the cached prefix grows with the conversation.
+"""
+
+import json
+import re
 from copy import deepcopy
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
@@ -12,33 +19,13 @@ from .hosts import ShowHosts
 
 VERSION = "conversation-recording/1"
 TELLER, LISTENER = "record-teller", "record-listener"
+END, SILENT = "[END]", "[SILENT]"
+OPENING = "[The recording starts. Your co-host sits across the table.]"
+SILENCE_NOTE = "[Your co-host stays silent and listens.]"
+BREAKPOINT = {"mode": "explicit"}
 # The planner's bookkeeping of opened and addressed expectations; a teller would announce it aloud.
 PLANNER_BOOKKEEPING = ("promises_opened", "promises_addressed")
-
-TELLER_SCHEMA = dict(
-    type="object",
-    additionalProperties=False,
-    required=["paragraphs", "episode_complete"],
-    properties=dict(
-        paragraphs=dict(
-            type="array",
-            minItems=1,
-            items=dict(
-                type="object",
-                additionalProperties=False,
-                required=["act", "text"],
-                properties=dict(act=dict(type=["string", "null"]), text=dict(type="string", minLength=1)),
-            ),
-        ),
-        episode_complete=dict(type="boolean"),
-    ),
-)
-LISTENER_SCHEMA = dict(
-    type="object",
-    additionalProperties=False,
-    required=["speak", "text"],
-    properties=dict(speak=dict(type="boolean"), text=dict(type="string")),
-)
+LABEL = re.compile(r"^\[([^\]\s]+)\]$")
 
 
 class RecordingSpec(Contract):
@@ -70,8 +57,46 @@ def words(text):
     return len(text.split())
 
 
+def parse_teller(text, acts):
+    """Paragraphs separated by blank lines; `[A3]` on its own line starts an act; `[END]` closes the episode."""
+    paragraphs, act, complete = [], None, False
+    for block in (b.strip() for b in re.split(r"\n\s*\n", text.strip())):
+        ended = complete
+        lines = block.splitlines()
+        while lines and LABEL.match(lines[0].strip()):
+            label = LABEL.match(lines[0].strip()).group(1)
+            if "[" + label + "]" == END:
+                complete = True
+            elif label in acts:
+                act = label
+            else:
+                raise ValueError("recording_unknown_act")
+            lines = lines[1:]
+        body = "\n".join(lines).strip()
+        if body.endswith(END):
+            complete, body = True, body[: -len(END)].strip()
+        if not body:
+            continue
+        if ended:
+            raise ValueError("recording_speech_after_end")
+        paragraphs.append(dict(act=act, text=body))
+        act = None
+    if not paragraphs:
+        raise ValueError("recording_teller_said_nothing")
+    return dict(paragraphs=paragraphs, episode_complete=complete)
+
+
+def parse_listener(text):
+    value = text.strip()
+    if value == SILENT:
+        return dict(speak=False, text="")
+    if SILENT in value or not value:
+        raise ValueError("recording_listener_marker_mixed_with_speech")
+    return dict(speak=True, text=value)
+
+
 class Conversation:
-    """Spoken turns rebuilt deterministically from saved model outputs; queued paragraphs are not spoken."""
+    """Turns rebuilt deterministically from saved outputs; queued paragraphs are not spoken."""
 
     def __init__(self, spec, accepted_plan):
         self.spec = spec
@@ -79,18 +104,13 @@ class Conversation:
         self.listener = spec.hosts.host("listener")
         self.budgets = budgets(accepted_plan, spec.hosts.words_per_second)
         self.acts = list(self.budgets)
-        self.spoken = []  # dict(speaker, text, act)
+        self.rows = []  # dict(speaker, text|None for silence, act, starts)
         self.queue = []
         self.complete_after_queue = False
         self.act = self.acts[0]
         self.listener_due = False
 
     def teller_output(self, output):
-        unknown = [
-            p["act"] for p in output["paragraphs"] if p["act"] is not None and p["act"] not in self.budgets
-        ]
-        if unknown:
-            raise ValueError("recording_unknown_act")
         self.queue = [dict(p) for p in output["paragraphs"]]
         self.complete_after_queue = output["episode_complete"]
         self.release()
@@ -99,56 +119,97 @@ class Conversation:
         paragraph = self.queue.pop(0)
         if paragraph["act"] is not None:
             self.act = paragraph["act"]
-        self.spoken.append(dict(speaker=self.teller.speaker_id, text=paragraph["text"], act=self.act))
+        self.rows.append(
+            dict(
+                speaker=self.teller.speaker_id, text=paragraph["text"], act=self.act, starts=paragraph["act"]
+            )
+        )
         self.listener_due = not self.finished
 
     def listener_output(self, output):
+        """Return True when the teller must be asked again."""
         self.listener_due = False
-        if output["speak"] and output["text"].strip():
-            self.spoken.append(
-                dict(speaker=self.listener.speaker_id, text=output["text"].strip(), act=self.act)
+        if output["speak"]:
+            self.rows.append(
+                dict(speaker=self.listener.speaker_id, text=output["text"], act=self.act, starts=None)
             )
-            self.queue = []  # the teller continues from her words, not from a prepared paragraph
-            self.complete_after_queue = False
-            return False
+            self.queue, self.complete_after_queue = [], False  # the teller continues from her words
+            return True
+        self.rows.append(dict(speaker=self.listener.speaker_id, text=None, act=self.act, starts=None))
         if self.queue:
             self.release()
             return False
-        return True  # the teller needs a new request
+        return True
 
     @property
     def finished(self):
         return self.complete_after_queue and not self.queue
 
+    def spoken(self):
+        return [row for row in self.rows if row["text"] is not None]
+
     def clock(self):
-        spoken = lambda rows: sum(words(row["text"]) for row in rows)  # noqa: E731
+        def said(rows):
+            return sum(words(row["text"]) for row in rows)
+
+        spoken = self.spoken()
         ahead = self.acts[self.acts.index(self.act) + 1 :]
         return dict(
             current_act=self.act,
             act_shares=self.budgets,
-            spoken_in_current_act=spoken([row for row in self.spoken if row["act"] == self.act]),
-            spoken_in_episode=spoken(self.spoken),
+            spoken_in_current_act=said([row for row in spoken if row["act"] == self.act]),
+            spoken_in_episode=said(spoken),
             episode_share=sum(self.budgets.values()),
             acts_ahead=ahead,
         )
 
-    def turns(self):
-        return [dict(speaker=row["speaker"], text=row["text"]) for row in self.spoken]
-
     def script(self):
         utterances = []
-        for row in self.spoken:
+        for row in self.spoken():
             if utterances and utterances[-1]["speaker"] == row["speaker"]:
                 utterances[-1]["text"] += "\n\n" + row["text"]
             else:
                 utterances.append(dict(speaker=row["speaker"], text=row["text"]))
         return dict(utterances=utterances)
 
+    def messages(self, role, data):
+        """The speaker's view: stable data, the conversation by roles, a cache point, then the clock."""
+        own = self.teller.speaker_id if role == TELLER else self.listener.speaker_id
+        items = [
+            dict(role="user", content=[_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))])
+        ]
+        if role == TELLER:
+            items[0]["content"].append(_text(OPENING))
+        for row in self.rows:
+            mine = row["speaker"] == own
+            if row["text"] is None:
+                text = SILENT if mine else SILENCE_NOTE
+            else:
+                text = ("[" + row["starts"] + "]\n" if mine and row["starts"] else "") + row["text"]
+            speaker = "assistant" if mine else "user"
+            piece = (_said if mine else _text)(text)
+            if items[-1]["role"] == speaker:
+                items[-1]["content"].append(piece)
+            else:
+                items.append(dict(role=speaker, content=[piece]))
+        if items[-1]["role"] != "user":
+            raise ValueError("recording_turn_without_incoming_speech")
+        items[-1]["content"][-1]["prompt_cache_breakpoint"] = BREAKPOINT.copy()
+        if role == TELLER:
+            items[-1]["content"].append(
+                _text("[Studio clock] " + json.dumps(self.clock(), ensure_ascii=False))
+            )
+        return items
 
-def payload(base, spec, conversation, role):
-    """The stable role input first; the growing conversation and the clock last."""
+
+def _text(text):
+    return dict(type="input_text", text=text)
+
+
+def _said(text):
+    return dict(type="output_text", text=text)
+
+
+def data(base, spec):
     hosts = [host.model_dump(mode="json", exclude={"voice_id"}) for host in spec.hosts.hosts]
-    value = dict(base, situation=spec.hosts.situation, hosts=hosts, conversation=conversation.turns())
-    if role == TELLER:
-        value["clock"] = conversation.clock()
-    return value
+    return dict(base, situation=spec.hosts.situation, hosts=hosts)

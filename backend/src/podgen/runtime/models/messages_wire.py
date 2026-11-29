@@ -79,6 +79,17 @@ def messages_request(body, *, counting=False):
             else:
                 messages.append(dict(role="user", content=[block]))
             continue
+        if message["role"] == "assistant":
+            # A recorded speaker's own earlier words, replayed as plain assistant text.
+            if any(piece.get("type") != "output_text" for piece in message["content"]):
+                raise ProviderFault("unsupported_anthropic_input")
+            messages.append(
+                dict(
+                    role="assistant",
+                    content=[dict(type="text", text=piece["text"]) for piece in message["content"]],
+                )
+            )
+            continue
         if message["role"] != "user":
             raise ProviderFault("unsupported_anthropic_input")
         messages.append(
@@ -92,13 +103,12 @@ def messages_request(body, *, counting=False):
         system=body["instructions"],
         messages=messages,
         thinking={"type": "adaptive"},
-        output_config=dict(
-            effort=body["reasoning"]["effort"],
-            format=dict(
-                type="json_schema", schema=_native_schema(body["text"]["format"]["schema"], output=True)
-            ),
-        ),
+        output_config=dict(effort=body["reasoning"]["effort"]),
     )
+    if "format" in body["text"]:  # spoken turns of a recording are plain text
+        result["output_config"]["format"] = dict(
+            type="json_schema", schema=_native_schema(body["text"]["format"]["schema"], output=True)
+        )
     if body.get("tools"):
         if body["tool_choice"] not in ("auto", "none"):
             raise ProviderFault("unsupported_anthropic_tool_configuration")

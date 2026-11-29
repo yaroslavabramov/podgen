@@ -36,9 +36,9 @@ def validate_manifest_budget(manifest):
 
 
 def visible_sizes(body):
-    values = dict(
-        instructions=body["instructions"], input=body["input"], schema=body["text"]["format"]["schema"]
-    )
+    values = dict(instructions=body["instructions"], input=body["input"])
+    if "format" in body["text"]:
+        values["schema"] = body["text"]["format"]["schema"]
     if body.get("tools"):
         values["tools"] = body["tools"]
     sizes = {
