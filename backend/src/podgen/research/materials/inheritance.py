@@ -32,7 +32,9 @@ def freeze(journal, store, materials, guard, parent_run_ids=()):
             source = ResearchJournal(store.repo, store.project, parent)
             for row in entries(source):
                 guard()
-                if row["shared_input_ref"] != materials.shared_ref.model_dump(mode="json"):
+                if row["shared_input_ref"] != materials.shared_ref.model_dump(mode="json") and not retold(
+                    store, row["shared_input_ref"], materials
+                ):
                     raise ContractError("research_inherited_source_input_mismatch")
                 source_id = row["source"]["source_id"]
                 ref = row["_admission_ref"]
@@ -43,3 +45,13 @@ def freeze(journal, store, materials, guard, parent_run_ids=()):
             "material-inheritance",
             dict(parent_run_ids=[str(parent) for parent in parents], admission_refs=list(rows.values())),
         )
+
+
+def retold(store, shared_input_ref, materials):
+    """Sources admitted for the same research remain valid when only who tells the story changed."""
+    from podgen.domain.contracts.common import RuntimeRef
+    from podgen.runtime.evaluation.reusable_plan import same_story_input
+
+    return same_story_input(
+        store.repo, store.project, RuntimeRef.model_validate(shared_input_ref), materials.packet
+    )

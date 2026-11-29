@@ -56,7 +56,7 @@ class ResearchMaterialResolver:
 
     def restore(self, *, run_id, guard):
         store = self.store(run_id)
-        from .inheritance import freeze
+        from .inheritance import freeze, retold
 
         # Freeze may publish inheritance. Finish it before the read-only batch.
         guard()
@@ -66,7 +66,9 @@ class ResearchMaterialResolver:
         with read_operation(self.journal.repo):
             admissions, references = [], [self.materials.shared_ref]
             for row in entries(store):
-                if row["shared_input_ref"] != self.materials.shared_ref.model_dump(mode="json"):
+                if row["shared_input_ref"] != self.materials.shared_ref.model_dump(
+                    mode="json"
+                ) and not retold(store, row["shared_input_ref"], self.materials):
                     raise ContractError("research_added_source_input_mismatch")
                 admissions.append(load_admission(store, row))
                 from podgen.domain.contracts.common import RuntimeRef
