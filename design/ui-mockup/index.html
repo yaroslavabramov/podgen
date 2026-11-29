@@ -6,299 +6,340 @@
 <title>Podgen — interface mockup</title>
 <style>
 :root {
-  --bg: #f6f4ef;
-  --surface: #ffffff;
-  --sunken: #efece5;
-  --ink: #1d1c1a;
-  --ink-2: #3d3a35;
-  --muted: #77726a;
-  --line: #e4dfd5;
-  --line-2: #d6d0c4;
-  --accent: #d24a1c;
-  --accent-ink: #a8380f;
-  --accent-soft: #fbe9df;
-  --ok: #2d7a4c;
-  --ok-soft: #e3f1e8;
-  --warn: #a96a12;
-  --warn-soft: #fbf0dc;
-  --info: #3b5bb5;
-  --info-soft: #e6ebf8;
-  --serif: "Iowan Old Style", "Charter", "Palatino", Georgia, serif;
-  --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+  --bg: #0c0c0f;
+  --s1: #141418;
+  --s2: #1b1b21;
+  --s3: #24242c;
+  --line: rgba(255, 255, 255, .07);
+  --line-2: rgba(255, 255, 255, .12);
+  --text: #f1f1f4;
+  --text-2: #c5c5cf;
+  --muted: #85858f;
+  --faint: #55555e;
+  --a1: #ff7a3d;
+  --a2: #ff3d7a;
+  --grad: linear-gradient(100deg, var(--a1), var(--a2));
+  --accent: #ff5a5a;
+  --ok: #3ddc97;
+  --ok-bg: rgba(61, 220, 151, .12);
+  --warn: #ffb547;
+  --warn-bg: rgba(255, 181, 71, .1);
+  --info: #8aa8ff;
+  --info-bg: rgba(138, 168, 255, .12);
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --r: 12px;
-  --shadow: 0 1px 2px rgba(30, 25, 15, .05), 0 4px 16px rgba(30, 25, 15, .05);
+  --r: 16px;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+body { background: var(--bg); color: var(--text); font: 14.5px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: fixed; inset: -20% -10% auto; height: 520px; background: radial-gradient(ellipse at 30% 0%, rgba(255, 106, 61, .10), transparent 60%), radial-gradient(ellipse at 80% 0%, rgba(122, 61, 255, .08), transparent 55%); pointer-events: none; z-index: 0; }
 button, input, textarea, select { font: inherit; color: inherit; }
-a { color: inherit; }
-h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; margin: 0; }
-h1 { font-size: 32px; line-height: 1.15; }
-h2 { font-size: 21px; }
-h3 { font-size: 16px; font-family: var(--sans); letter-spacing: 0; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -.02em; }
+h1 { font-size: 34px; line-height: 1.12; letter-spacing: -.03em; }
+h2 { font-size: 18px; }
+h3 { font-size: 14.5px; letter-spacing: -.01em; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
-.mono { font-family: var(--mono); font-size: 12.5px; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.label { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 
 /* Top bar */
-.topbar { position: sticky; top: 0; z-index: 10; background: rgba(246, 244, 239, .86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-.topbar-in { max-width: 1160px; margin: 0 auto; padding: 0 28px; height: 60px; display: flex; align-items: center; gap: 28px; }
-.logo { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 20px; font-weight: 600; text-decoration: none; }
-.logo-mark { width: 26px; height: 26px; border-radius: 8px; background: var(--ink); display: grid; place-items: center; }
-.logo-mark i { display: block; width: 3px; background: var(--bg); border-radius: 2px; margin: 0 1px; }
-.nav { display: flex; gap: 4px; }
-.nav a { text-decoration: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); }
-.nav a.on { color: var(--ink); background: var(--sunken); }
+.topbar { position: sticky; top: 0; z-index: 20; background: rgba(12, 12, 15, .75); backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--line); }
+.topbar-in { max-width: 1200px; margin: 0 auto; padding: 0 32px; height: 64px; display: flex; align-items: center; gap: 28px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -.02em; }
+.logo-mark { width: 28px; height: 28px; border-radius: 9px; background: var(--grad); display: flex; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 4px 16px rgba(255, 80, 80, .35); }
+.logo-mark i { display: block; width: 3px; background: #fff; border-radius: 2px; }
+.nav a { padding: 7px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; }
+.nav a.on { color: var(--text); background: var(--s2); }
 .spacer { flex: 1; }
-.avatar { width: 30px; height: 30px; border-radius: 50%; background: #cfc7b8; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #3a3a46, #24242c); border: 1px solid var(--line-2); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
 
-.page { max-width: 1160px; margin: 0 auto; padding: 36px 28px 120px; }
+.page { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 44px 32px 140px; }
 
 /* Buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background .15s, border-color .15s; }
-.btn:hover { background: var(--sunken); }
-.btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-.btn.primary:hover { background: #000; }
-.btn.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.accent:hover { background: var(--accent-ink); }
-.btn.ghost { border-color: transparent; background: transparent; }
-.btn.ghost:hover { background: var(--sunken); }
-.btn.lg { height: 46px; padding: 0 22px; font-size: 16px; border-radius: 12px; }
-.btn.sm { height: 30px; padding: 0 11px; font-size: 13px; border-radius: 8px; }
-.btn[disabled] { opacity: .45; pointer-events: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 11px; border: 1px solid var(--line-2); background: var(--s2); cursor: pointer; font-weight: 550; white-space: nowrap; transition: background .15s, transform .1s, box-shadow .15s; }
+.btn:hover { background: var(--s3); }
+.btn:active { transform: translateY(1px); }
+.btn.grad { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 6px 24px rgba(255, 70, 90, .28); }
+.btn.grad:hover { box-shadow: 0 8px 30px rgba(255, 70, 90, .42); filter: brightness(1.05); }
+.btn.white { background: var(--text); color: #111; border-color: var(--text); }
+.btn.white:hover { background: #fff; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+.btn.ghost:hover { background: var(--s2); }
+.btn.lg { height: 50px; padding: 0 26px; font-size: 15.5px; border-radius: 14px; }
+.btn.sm { height: 30px; padding: 0 12px; font-size: 13px; border-radius: 9px; }
+.btn[disabled] { opacity: .35; pointer-events: none; box-shadow: none; }
 
-/* Cards & layout */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
-.pad { padding: 22px 24px; }
+/* Surfaces */
+.card { background: var(--s1); border: 1px solid var(--line); border-radius: var(--r); }
+.pad { padding: 24px; }
 .row { display: flex; align-items: center; gap: 12px; }
-.stack > * + * { margin-top: 16px; }
-.grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
+.stack > * + * { margin-top: 20px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
 .divider { height: 1px; background: var(--line); margin: 18px 0; }
+.sticky { position: sticky; top: 88px; }
 
-/* Pills */
-.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 500; background: var(--sunken); color: var(--ink-2); white-space: nowrap; }
-.pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.pill.ok { background: var(--ok-soft); color: var(--ok); }
-.pill.warn { background: var(--warn-soft); color: var(--warn); }
-.pill.info { background: var(--info-soft); color: var(--info); }
-.pill.accent { background: var(--accent-soft); color: var(--accent-ink); }
-.pill.live .dot { animation: pulse 1.4s infinite; }
-@keyframes pulse { 50% { opacity: .25; } }
+/* Chips */
+.chip { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 99px; font-size: 12.5px; font-weight: 550; background: var(--s3); color: var(--text-2); white-space: nowrap; }
+.chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.chip.ok { background: var(--ok-bg); color: var(--ok); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.info { background: var(--info-bg); color: var(--info); }
+.chip.accent { background: rgba(255, 90, 90, .14); color: #ff8a7a; }
+.chip.live .dot { animation: pulse 1.4s infinite; }
+.chip.glass { background: rgba(0, 0, 0, .45); backdrop-filter: blur(8px); color: #fff; }
+@keyframes pulse { 50% { opacity: .2; } }
 
-/* Episode list */
-.list-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: 24px; }
-.ep-list { overflow: hidden; }
-.ep-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 210px 90px; gap: 18px; align-items: center; padding: 16px 22px; border-top: 1px solid var(--line); text-decoration: none; }
-.ep-row:first-child { border-top: 0; }
-.ep-row:hover { background: #fbfaf7; }
-.cover { width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; font-family: var(--serif); font-size: 22px; color: #fff; }
-.ep-title { font-family: var(--serif); font-size: 17px; font-weight: 600; }
-.ep-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+/* Covers */
+.cover { position: relative; overflow: hidden; border-radius: 14px; background: #1a1a22; display: grid; place-items: center; color: rgba(255, 255, 255, .92); font-weight: 700; flex: none; }
+.cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, .35)); }
+.cover span { position: relative; z-index: 1; text-shadow: 0 2px 20px rgba(0, 0, 0, .25); }
 
-/* Episode header + tracker */
-.ep-head { display: flex; gap: 22px; align-items: flex-start; margin-bottom: 28px; }
-.ep-head .cover { width: 72px; height: 72px; font-size: 30px; border-radius: 14px; flex: none; }
-.ep-head .meta { color: var(--muted); margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.tracker { display: flex; gap: 0; margin-bottom: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 6px; }
-.tracker .t { flex: 1; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; color: var(--muted); font-weight: 500; font-size: 14px; }
-.tracker .t .n { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-2); display: grid; place-items: center; font-size: 12px; flex: none; }
-.tracker .t.done { color: var(--ink-2); }
-.tracker .t.done .n { background: var(--ink); border-color: var(--ink); color: #fff; }
-.tracker .t.cur { background: var(--sunken); color: var(--ink); }
-.tracker .t.cur .n { border-color: var(--accent); color: var(--accent); font-weight: 700; }
-.tracker .t.attn .n { border-color: var(--warn); background: var(--warn); color: #fff; }
-.tracker .t small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+/* Episode grid */
+.list-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: 30px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+.tile { display: block; }
+.tile .cover { aspect-ratio: 1; width: 100%; font-size: 64px; border-radius: 18px; transition: transform .2s; }
+.tile:hover .cover { transform: translateY(-3px); }
+.tile .chip { position: absolute; top: 12px; left: 12px; z-index: 2; }
+.tile-title { font-weight: 600; font-size: 15.5px; margin-top: 12px; letter-spacing: -.01em; line-height: 1.35; }
+.tile-meta { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.tile.new .cover { background: transparent; border: 1.5px dashed var(--line-2); color: var(--muted); font-size: 15px; font-weight: 550; }
+.tile.new .cover::after { display: none; }
+.tile.new:hover .cover { border-color: var(--a1); color: var(--text); }
+.plus { width: 48px; height: 48px; border-radius: 50%; background: var(--grad); color: #fff; display: grid; place-items: center; font-size: 26px; font-weight: 400; margin: 0 auto 12px; box-shadow: 0 6px 24px rgba(255, 70, 90, .35); }
 
-/* New episode form */
-.field-label { font-weight: 600; margin-bottom: 8px; display: block; }
-.hint { color: var(--muted); font-size: 13px; }
-.topic { width: 100%; min-height: 120px; resize: vertical; border: 1px solid var(--line-2); border-radius: 12px; padding: 16px 18px; font-family: var(--serif); font-size: 21px; line-height: 1.4; background: var(--surface); outline: none; }
-.topic:focus, .input:focus, select:focus { border-color: var(--ink-2); box-shadow: 0 0 0 3px rgba(29, 28, 26, .08); }
-.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.chip { border: 1px dashed var(--line-2); background: transparent; border-radius: 99px; padding: 5px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
-.chip:hover { color: var(--ink); border-style: solid; }
-.seg { display: inline-flex; background: var(--sunken); border-radius: 10px; padding: 3px; }
-.seg button { border: 0; background: transparent; padding: 7px 16px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 500; }
-.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
-.choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.choice { border: 1px solid var(--line-2); border-radius: 12px; padding: 14px 16px; cursor: pointer; background: var(--surface); text-align: left; }
-.choice.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.choice b { display: block; margin-bottom: 2px; }
-.voices { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-.voice { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 3px 9px 3px 4px; border-radius: 99px; background: var(--sunken); }
-.voice .play-mini { width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 8px; }
-.input, select.input { width: 100%; height: 40px; border: 1px solid var(--line-2); border-radius: 10px; padding: 0 12px; background: var(--surface); outline: none; }
-.drop { border: 1.5px dashed var(--line-2); border-radius: 12px; padding: 18px; display: flex; align-items: center; gap: 14px; color: var(--muted); }
-.drop .ico { width: 38px; height: 38px; border-radius: 10px; background: var(--sunken); display: grid; place-items: center; font-size: 18px; color: var(--ink-2); }
-.file { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; margin-top: 8px; }
-.file .x { margin-left: auto; color: var(--muted); cursor: pointer; }
-details.more { border-top: 1px solid var(--line); padding-top: 16px; }
-details.more summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
-details.more summary::before { content: "›"; display: inline-block; transition: transform .15s; font-size: 18px; color: var(--muted); }
-details.more[open] summary::before { transform: rotate(90deg); }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+/* New episode */
+.composer { max-width: 760px; margin: 0 auto; }
+.composer h1 { text-align: center; font-size: 40px; }
+.composer .sub { text-align: center; color: var(--muted); margin: 10px 0 30px; font-size: 15.5px; }
+.ask { background: var(--s1); border: 1px solid var(--line-2); border-radius: 22px; padding: 6px; transition: border-color .15s, box-shadow .15s; }
+.ask:focus-within { border-color: rgba(255, 106, 80, .55); box-shadow: 0 0 0 5px rgba(255, 90, 90, .1); }
+.ask textarea { width: 100%; min-height: 130px; border: 0; background: transparent; resize: none; outline: none; padding: 18px 20px 8px; font-size: 22px; line-height: 1.4; letter-spacing: -.01em; }
+.ask textarea::placeholder { color: var(--faint); }
+.ask-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; flex-wrap: wrap; }
+.attach { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 10px; color: var(--text-2); cursor: pointer; border: 1px solid var(--line-2); background: transparent; font-size: 13px; }
+.attach:hover { background: var(--s2); }
+.file { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 12px; border-radius: 10px; background: var(--s2); font-size: 13px; max-width: 320px; }
+.file b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file .x { color: var(--muted); cursor: pointer; padding: 0 4px; }
+.examples { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
+.example { border: 1px solid var(--line); background: transparent; border-radius: 99px; padding: 6px 13px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.example:hover { color: var(--text); border-color: var(--line-2); background: var(--s1); }
+.settings { display: grid; grid-template-columns: 1fr 1.25fr; gap: 14px; margin-top: 28px; }
+.setting { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.setting .label { margin-bottom: 10px; display: block; }
+.seg { display: flex; background: var(--bg); border-radius: 11px; padding: 3px; border: 1px solid var(--line); }
+.seg button { flex: 1; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 550; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.seg button.on { background: var(--s3); color: var(--text); box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset; }
+.faces { display: inline-flex; }
+.face { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--s3); font-size: 9px; font-weight: 700; display: grid; place-items: center; color: #fff; }
+.face + .face { margin-left: -6px; }
+.more-link { display: block; text-align: center; margin-top: 16px; color: var(--muted); font-size: 13.5px; cursor: pointer; background: none; border: 0; width: 100%; }
+.more-link:hover { color: var(--text); }
+.more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.input, select.input { width: 100%; height: 40px; border: 1px solid var(--line-2); border-radius: 10px; padding: 0 12px; background: var(--bg); outline: none; }
+.input:focus { border-color: rgba(255, 106, 80, .55); }
+.toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; color: var(--text-2); }
 .toggle input { display: none; }
-.toggle .sw { width: 34px; height: 20px; border-radius: 99px; background: var(--line-2); position: relative; transition: background .15s; flex: none; }
-.toggle .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
-.toggle input:checked + .sw { background: var(--ink); }
+.toggle .sw { width: 34px; height: 20px; border-radius: 99px; background: var(--s3); position: relative; transition: background .15s; flex: none; }
+.toggle .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.toggle input:checked + .sw { background: var(--a2); }
 .toggle input:checked + .sw::after { transform: translateX(14px); }
-.summary-card { position: sticky; top: 84px; }
-.sum-line { display: flex; justify-content: space-between; padding: 7px 0; font-size: 14px; }
-.sum-line span:first-child { color: var(--muted); }
-.deliver { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; }
-.deliver li { padding: 4px 0 4px 22px; position: relative; }
-.deliver li::before { content: "✓"; position: absolute; left: 0; color: var(--ok); font-weight: 700; }
+.launch { display: flex; align-items: center; gap: 18px; margin-top: 28px; padding: 18px 18px 18px 24px; background: var(--s1); border: 1px solid var(--line); border-radius: 18px; }
+.launch .grow { flex: 1; }
+.launch b { font-weight: 600; }
 
-/* Production */
-.stages { padding: 8px; }
-.stage { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 12px 14px; border-radius: 10px; position: relative; }
-.stage .ic { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line-2); display: grid; place-items: center; font-size: 12px; background: var(--surface); position: relative; z-index: 1; }
-.stage:not(:last-child)::after { content: ""; position: absolute; left: 25px; top: 38px; bottom: -10px; width: 1.5px; background: var(--line); }
-.stage.done .ic { background: var(--ink); border-color: var(--ink); color: #fff; }
-.stage.active { background: var(--sunken); }
-.stage.active .ic { border-color: var(--accent); }
-.stage.active .ic::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s infinite; }
-.stage.attn .ic { background: var(--warn); border-color: var(--warn); color: #fff; }
-.stage b { font-weight: 600; }
-.stage .d { font-size: 13px; color: var(--muted); margin-top: 1px; }
-.stage.todo b { color: var(--muted); font-weight: 500; }
-.loop { font-size: 12px; color: var(--info); margin-top: 4px; display: flex; gap: 6px; align-items: center; }
+/* Episode header */
+.ep-head { display: flex; gap: 22px; align-items: center; margin-bottom: 30px; }
+.ep-head .cover { width: 88px; height: 88px; font-size: 38px; border-radius: 18px; }
+.ep-head h1 { font-size: 30px; }
+.ep-head .meta { color: var(--muted); margin-top: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ep-head .meta a { color: var(--muted); border-bottom: 1px solid var(--line-2); }
+.ep-head .meta a:hover { color: var(--text); }
 
-.now { border-left: 3px solid var(--accent); }
-.now-title { font-family: var(--serif); font-size: 22px; font-weight: 600; margin: 6px 0 4px; }
-.bar { height: 6px; background: var(--sunken); border-radius: 99px; overflow: hidden; margin-top: 14px; }
-.bar i { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
-.bar-legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
-.bar-legend b { color: var(--ink); font-weight: 600; }
+/* Pipeline */
+.pipe { display: grid; grid-template-columns: repeat(6, 1fr) 18px repeat(2, 1fr); margin-bottom: 26px; padding: 18px 22px 16px; }
+.pipe .grp { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); padding-bottom: 12px; }
+.pipe .sep { grid-row: span 2; }
+.node { position: relative; padding-top: 2px; }
+.node .bar { height: 4px; border-radius: 99px; background: var(--s3); margin-right: 6px; overflow: hidden; }
+.node.done .bar { background: var(--text-2); }
+.node.cur .bar { background: var(--s3); }
+.node.cur .bar::after { content: ""; display: block; height: 100%; width: 55%; background: var(--grad); border-radius: 99px; box-shadow: 0 0 12px rgba(255, 80, 90, .7); animation: grow 2.4s ease-in-out infinite alternate; }
+.node.attn .bar { background: var(--warn); box-shadow: 0 0 12px rgba(255, 181, 71, .6); }
+@keyframes grow { from { width: 25%; } to { width: 85%; } }
+.node .nm { margin-top: 10px; font-size: 13px; font-weight: 550; color: var(--faint); display: flex; align-items: center; gap: 6px; }
+.node.done .nm { color: var(--text-2); }
+.node.cur .nm, .node.attn .nm { color: var(--text); }
+.node .nm .ck { color: var(--ok); font-size: 12px; }
+.node .loop { font-size: 11.5px; color: var(--info); margin-top: 2px; }
+
+/* Now hero */
+.hero { position: relative; overflow: hidden; padding: 30px 30px 26px; }
+.hero::before { content: ""; position: absolute; right: -80px; top: -120px; width: 360px; height: 360px; background: radial-gradient(circle, rgba(255, 90, 90, .16), transparent 65%); pointer-events: none; }
+.hero-title { font-size: 28px; font-weight: 650; letter-spacing: -.03em; margin: 14px 0 6px; }
+.hero p { margin: 0; color: var(--text-2); max-width: 560px; }
+.stats { display: flex; gap: 36px; margin-top: 24px; flex-wrap: wrap; }
+.stat b { display: block; font-size: 28px; font-weight: 650; letter-spacing: -.03em; line-height: 1.1; }
+.stat span { font-size: 12.5px; color: var(--muted); }
+.progress { height: 6px; border-radius: 99px; background: var(--s3); overflow: hidden; margin-top: 22px; display: flex; }
+.progress i { display: block; height: 100%; }
 .feed { list-style: none; margin: 0; padding: 0; }
-.feed li { display: grid; grid-template-columns: 52px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
-.feed li:first-child { border-top: 0; }
-.feed time { color: var(--muted); font-family: var(--mono); font-size: 12px; padding-top: 2px; }
-.feed .tag { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-right: 6px; }
-.preview { font-family: var(--serif); font-size: 16.5px; line-height: 1.65; }
-.preview .sp { font-family: var(--sans); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: block; margin-top: 14px; }
-.claim { border-bottom: 2px solid; padding-bottom: 1px; }
-.claim.ok { border-color: #9fd0b2; }
-.claim.chk { border-color: #f2c48c; background: var(--warn-soft); }
-.claim.pend { border-color: var(--line-2); border-bottom-style: dashed; }
-.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); }
-.legend span::before { content: ""; display: inline-block; width: 14px; height: 0; border-bottom: 2px solid; margin-right: 6px; vertical-align: middle; }
-.legend .l1::before { border-color: #9fd0b2; }
-.legend .l2::before { border-color: #f2c48c; }
-.legend .l3::before { border-color: var(--line-2); border-bottom-style: dashed; }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 0 16px; }
-.tabs button { border: 0; background: transparent; padding: 13px 12px 11px; cursor: pointer; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.tabs button.on { color: var(--ink); border-color: var(--ink); }
-.tabs .count { font-size: 12px; color: var(--muted); margin-left: 4px; }
-.acts { counter-reset: act; list-style: none; margin: 0; padding: 0; }
-.acts li { counter-increment: act; display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
-.acts li:first-child { border-top: 0; }
-.acts li::before { content: counter(act); font-family: var(--serif); font-size: 18px; color: var(--muted); }
-.acts b { font-family: var(--serif); font-size: 16px; }
+.feed li { position: relative; padding: 0 0 18px 22px; font-size: 13.5px; color: var(--text-2); }
+.feed li::before { content: ""; position: absolute; left: 4px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--s3); border: 1px solid var(--line-2); }
+.feed li:first-child::before { background: var(--a2); border-color: var(--a2); box-shadow: 0 0 10px var(--a2); }
+.feed li::after { content: ""; position: absolute; left: 7px; top: 18px; bottom: 2px; width: 1px; background: var(--line); }
+.feed li:last-child::after { display: none; }
+.feed .when { font-size: 11.5px; color: var(--muted); display: block; margin-bottom: 1px; }
+.feed .when b { color: var(--text-2); font-weight: 600; margin-right: 6px; }
+.loopnote { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--info-bg); color: #c3d2ff; font-size: 13px; }
 
-.attention { background: var(--warn-soft); border: 1px solid #efd6a8; border-radius: var(--r); padding: 22px 24px; }
-.attention h2 { color: #6e4405; }
-.options { display: grid; gap: 10px; margin-top: 16px; }
-.option { display: flex; gap: 14px; align-items: center; background: var(--surface); border: 1px solid #efd6a8; border-radius: 10px; padding: 14px 16px; }
+/* Tabs & preview */
+.tabs { display: flex; gap: 4px; padding: 10px 12px 0; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; background: transparent; padding: 9px 12px 12px; cursor: pointer; color: var(--muted); font-weight: 550; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button:hover { color: var(--text-2); }
+.tabs button.on { color: var(--text); border-color: var(--a2); }
+.tabs .count { font-size: 12px; color: var(--faint); margin-left: 5px; }
+.script { font-size: 16px; line-height: 1.75; color: var(--text-2); }
+.script .sp { display: block; margin-top: 16px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.script .sp:first-child { margin-top: 0; }
+.claim { border-bottom: 2px solid; padding-bottom: 1px; }
+.claim.ok { border-color: rgba(61, 220, 151, .55); }
+.claim.chk { border-color: var(--warn); background: var(--warn-bg); color: var(--text); border-radius: 3px 3px 0 0; }
+.claim.pend { border-color: var(--faint); border-bottom-style: dashed; }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 14px; border-bottom: 2px solid; margin-right: 6px; vertical-align: middle; }
+.legend .l1::before { border-color: var(--ok); }
+.legend .l2::before { border-color: var(--warn); }
+.legend .l3::before { border-color: var(--faint); border-bottom-style: dashed; }
+.acts { list-style: none; margin: 0; padding: 0; counter-reset: a; }
+.acts li { counter-increment: a; display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+.acts li:first-child { border-top: 0; }
+.acts li::before { content: counter(a, decimal-leading-zero); font-family: var(--mono); font-size: 12px; color: var(--faint); }
+.acts b { font-weight: 600; }
+.empty { padding: 48px 24px; text-align: center; color: var(--muted); }
+
+/* Attention */
+.attention { position: relative; overflow: hidden; border-color: rgba(255, 181, 71, .3); background: linear-gradient(180deg, rgba(255, 181, 71, .08), var(--s1) 60%); }
+.attention .icon { width: 40px; height: 40px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+.options { display: grid; gap: 10px; margin-top: 22px; }
+.option { display: flex; gap: 16px; align-items: center; padding: 16px 18px; border-radius: 14px; background: var(--s2); border: 1px solid var(--line); }
 .option .grow { flex: 1; }
+.option b { font-weight: 600; }
 
 /* Player */
-.player { padding: 22px 24px 18px; }
-.player-top { display: flex; align-items: center; gap: 18px; }
-.play { width: 54px; height: 54px; border-radius: 50%; background: var(--ink); color: #fff; border: 0; cursor: pointer; display: grid; place-items: center; flex: none; }
-.play:hover { background: #000; }
+.player { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: center; padding: 24px 26px; margin-bottom: 24px; position: relative; overflow: hidden; }
+.player .cover { width: 132px; height: 132px; font-size: 54px; border-radius: 18px; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
+.player-top { display: flex; align-items: center; gap: 16px; }
+.play { width: 52px; height: 52px; border-radius: 50%; background: var(--text); color: #111; border: 0; cursor: pointer; display: grid; place-items: center; flex: none; transition: transform .1s; }
+.play:hover { transform: scale(1.05); }
 .play svg { width: 20px; height: 20px; }
-.time { font-family: var(--mono); font-size: 13px; color: var(--muted); }
-.now-act { font-family: var(--serif); font-size: 18px; font-weight: 600; }
-.wave { position: relative; height: 64px; margin-top: 18px; cursor: pointer; display: flex; align-items: center; gap: 2px; }
-.wave i { flex: 1; background: var(--line-2); border-radius: 2px; min-width: 1px; }
-.wave i.p { background: var(--ink-2); }
-.wave .mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--warn); opacity: .9; }
-.wave .mark.fixed { background: var(--ok); }
-.wave .head { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--accent); pointer-events: none; }
-.chapters { display: flex; margin-top: 10px; gap: 2px; }
-.chapters button { border: 0; background: transparent; text-align: left; padding: 6px 4px 0; border-top: 2px solid var(--line); font-size: 12px; color: var(--muted); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.chapters button.on { border-color: var(--ink); color: var(--ink); }
-.speed { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.now-act { font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
+.time { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.ctrls { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.wave { position: relative; height: 56px; margin-top: 18px; cursor: pointer; display: flex; align-items: center; gap: 2px; }
+.wave i { flex: 1; background: rgba(255, 255, 255, .14); border-radius: 2px; min-width: 1px; }
+.wave i.p { background: linear-gradient(180deg, var(--a1), var(--a2)); }
+.wave .mark { position: absolute; top: -6px; width: 9px; height: 9px; margin-left: -4px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 3px var(--s1), 0 0 10px var(--warn); }
+.wave .mark.fixed { background: var(--ok); box-shadow: 0 0 0 3px var(--s1), 0 0 10px var(--ok); }
+.wave .head { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff; border-radius: 2px; pointer-events: none; }
+.chapters { display: flex; margin-top: 12px; gap: 3px; }
+.chapters button { border: 0; background: transparent; text-align: left; padding: 7px 2px 0; border-top: 2px solid var(--s3); font-size: 11.5px; color: var(--faint); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chapters button:hover { color: var(--text-2); }
+.chapters button.on { border-color: var(--text-2); color: var(--text); }
 
-.transcript { max-height: 520px; overflow: auto; padding: 8px 24px 20px; }
-.tl { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: 10px 10px; margin: 0 -10px; border-radius: 10px; cursor: pointer; }
-.tl:hover { background: #faf8f4; }
-.tl.on { background: var(--accent-soft); }
-.tl time { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 4px; }
-.tl .who { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.tl p { margin: 2px 0 0; font-family: var(--serif); font-size: 16.5px; line-height: 1.6; }
-.tl .chapter-h { grid-column: 1 / -1; font-family: var(--serif); font-weight: 600; font-size: 15px; color: var(--muted); padding-top: 10px; border-top: 1px solid var(--line); margin-top: 6px; }
-sup.ref { font-family: var(--sans); font-size: 10.5px; font-weight: 600; color: var(--info); background: var(--info-soft); border-radius: 4px; padding: 0 4px; margin-left: 2px; cursor: pointer; }
+/* Transcript */
+.transcript { max-height: 560px; overflow: auto; padding: 8px 24px 22px; }
+.tl { display: grid; grid-template-columns: 54px 1fr; gap: 14px; padding: 11px 12px; margin: 0 -12px; border-radius: 12px; cursor: pointer; transition: background .15s; }
+.tl:hover { background: var(--s2); }
+.tl.on { background: linear-gradient(90deg, rgba(255, 90, 90, .12), rgba(255, 90, 90, .02)); }
+.tl.on p { color: var(--text); }
+.tl time { font-family: var(--mono); font-size: 12px; color: var(--faint); padding-top: 3px; }
+.tl .who { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.tl p { margin: 3px 0 0; font-size: 15.5px; line-height: 1.65; color: var(--text-2); }
+.ch-h { font-size: 12px; font-weight: 600; color: var(--muted); padding: 18px 0 4px; letter-spacing: .02em; }
+.ch-h:first-child { padding-top: 10px; }
+sup.ref { font-size: 10px; font-weight: 700; color: var(--info); background: var(--info-bg); border-radius: 5px; padding: 1px 5px; margin-left: 3px; cursor: pointer; }
 
-/* Review findings */
-.finding { display: grid; grid-template-columns: 22px 1fr auto; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); align-items: start; }
+/* Findings */
+.finding { display: grid; grid-template-columns: 22px 1fr auto; gap: 14px; padding: 18px 0; border-top: 1px solid var(--line); align-items: start; }
 .finding:first-child { border-top: 0; }
-.finding input[type=checkbox] { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--ink); }
-.cmp { display: grid; grid-template-columns: 64px 1fr; gap: 4px 10px; font-size: 14.5px; margin-top: 8px; }
-.cmp span:nth-child(odd) { color: var(--muted); font-size: 12.5px; padding-top: 1px; }
-.cmp .s { font-family: var(--serif); }
-.cmp mark { background: #f8d9b6; border-radius: 3px; padding: 0 2px; }
-.cmp del { color: var(--accent-ink); background: var(--accent-soft); text-decoration: line-through; border-radius: 3px; padding: 0 2px; }
-.cmp ins { text-decoration: none; background: #fde2a7; border-radius: 3px; padding: 0 2px; }
-.clip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--surface); border-radius: 99px; height: 28px; padding: 0 11px 0 8px; font-size: 13px; cursor: pointer; }
-.clip:hover { background: var(--sunken); }
-.clip .tri { width: 0; height: 0; border-left: 7px solid var(--ink); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
-details.fold summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 14px 0 4px; list-style: none; }
-details.fold summary::before { content: "›  "; }
-details.fold[open] summary::before { content: "⌄  "; }
-.minor { display: flex; gap: 10px; align-items: center; font-size: 14px; padding: 7px 0; color: var(--ink-2); }
-.minor .arrow { color: var(--muted); }
-.check-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
-.check-sum > div { padding: 14px 18px; border-left: 1px solid var(--line); }
-.check-sum > div:first-child { border-left: 0; }
-.check-sum b { display: block; font-size: 20px; font-family: var(--serif); }
-.check-sum span { font-size: 13px; color: var(--muted); }
-.callout { display: flex; gap: 12px; padding: 14px 16px; border-radius: 10px; background: var(--info-soft); color: #23397a; font-size: 14px; }
-.callout.ok { background: var(--ok-soft); color: #1e5535; }
+.cb { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line-2); display: grid; place-items: center; cursor: pointer; margin-top: 1px; font-size: 12px; color: #111; font-weight: 800; }
+.cb.on { background: var(--text); border-color: var(--text); }
+.cb.fixed { background: var(--ok); border-color: var(--ok); }
+.cmp { display: grid; grid-template-columns: 52px 1fr; gap: 6px 12px; margin-top: 10px; font-size: 14.5px; }
+.cmp .k { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); padding-top: 3px; }
+.cmp .v { color: var(--text-2); }
+.cmp mark { background: rgba(255, 181, 71, .22); color: var(--warn); border-radius: 4px; padding: 0 3px; }
+.cmp del { color: #ff8a8a; background: rgba(255, 90, 90, .14); border-radius: 4px; padding: 0 3px; }
+.cmp ins { text-decoration: none; color: var(--warn); background: rgba(255, 181, 71, .18); border-radius: 4px; padding: 0 3px; }
+.clip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-2); background: var(--s2); border-radius: 99px; height: 30px; padding: 0 12px 0 10px; font-size: 12.5px; cursor: pointer; font-weight: 550; }
+.clip:hover { background: var(--s3); }
+.clip .tri { width: 0; height: 0; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+details.fold summary { cursor: pointer; color: var(--muted); font-size: 13.5px; padding: 14px 0 6px; list-style: none; border-top: 1px solid var(--line); }
+details.fold summary:hover { color: var(--text-2); }
+details.fold summary::before { content: "+  "; }
+details.fold[open] summary::before { content: "−  "; }
+.minor { display: flex; gap: 12px; align-items: center; font-size: 13.5px; padding: 8px 0; color: var(--text-2); }
+.checks { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.checks > div { background: var(--s2); border-radius: 12px; padding: 12px 14px; }
+.checks b { display: block; font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
+.checks span { font-size: 12px; color: var(--muted); }
+.note { padding: 12px 14px; border-radius: 12px; font-size: 13px; background: var(--warn-bg); color: #ffd79a; }
+.note.ok { background: var(--ok-bg); color: #a9f0cf; }
 
-/* Sources */
-.src { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+/* Sources / exports / versions */
+.src { display: grid; grid-template-columns: 30px 1fr auto; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); align-items: start; }
 .src:first-child { border-top: 0; }
-.src .num { font-size: 12px; font-weight: 600; color: var(--info); background: var(--info-soft); border-radius: 6px; height: 22px; display: grid; place-items: center; }
+.src .num { font-size: 12px; font-weight: 700; color: var(--info); background: var(--info-bg); border-radius: 8px; height: 26px; display: grid; place-items: center; }
 .src b { font-weight: 600; }
-.src .kind { font-size: 12px; color: var(--muted); }
-.caveat { padding: 12px 14px; border-radius: 10px; background: var(--warn-soft); font-size: 14px; margin-top: 10px; }
-.caveat b { color: #6e4405; }
-.exports .ex { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
-.exports .ex:first-child { border-top: 0; }
-.exports .ex .ft { width: 40px; height: 40px; border-radius: 9px; background: var(--sunken); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--ink-2); }
-.exports .ex .grow { flex: 1; }
-.ver { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.caveat { padding: 13px 15px; border-radius: 12px; background: var(--warn-bg); font-size: 13.5px; color: var(--text-2); margin-bottom: 8px; }
+.caveat b { color: var(--warn); font-weight: 600; }
+.ex { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.ex:first-child { border-top: 0; }
+.ex .ft { width: 44px; height: 44px; border-radius: 12px; background: var(--s3); display: grid; place-items: center; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: var(--text-2); }
+.ex .grow { flex: 1; }
+.ver { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
 .ver:first-child { border-top: 0; }
-.notes { font-family: var(--serif); font-size: 16px; line-height: 1.65; }
-.notes p { margin: 0 0 12px; }
-.notes ul { padding-left: 20px; margin: 0; }
+.notes { font-size: 15px; line-height: 1.7; color: var(--text-2); }
+.notes p { margin: 0 0 14px; }
+.notes ul { list-style: none; padding: 0; margin: 0 0 14px; }
+.notes li { padding: 3px 0; }
+.kv { display: flex; justify-content: space-between; padding: 8px 0; font-size: 13.5px; border-top: 1px solid var(--line); }
+.kv:first-of-type { border-top: 0; }
+.kv span:first-child { color: var(--muted); }
+.ready-badge { width: 44px; height: 44px; border-radius: 14px; background: var(--ok-bg); color: var(--ok); display: grid; place-items: center; font-size: 20px; font-weight: 800; margin-bottom: 14px; }
 
-/* Modal & toast */
-.scrim { position: fixed; inset: 0; background: rgba(29, 28, 26, .38); display: grid; place-items: center; z-index: 50; animation: fade .15s; }
-.modal { width: min(560px, calc(100vw - 32px)); background: var(--surface); border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, .25); padding: 26px 28px; }
-.modal textarea { width: 100%; min-height: 84px; border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 12px; resize: vertical; outline: none; }
-.modal .foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+/* Modal, toast, proto */
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 50; animation: fade .15s; }
+.modal { width: min(540px, calc(100vw - 32px)); background: var(--s1); border: 1px solid var(--line-2); border-radius: 20px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); padding: 28px; }
+.modal p { color: var(--text-2); }
+.modal textarea { width: 100%; min-height: 90px; border: 1px solid var(--line-2); background: var(--bg); border-radius: 12px; padding: 12px 14px; resize: vertical; outline: none; }
+.modal .foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.pick button { text-align: left; border: 1px solid var(--line-2); background: var(--s2); border-radius: 14px; padding: 14px 16px; cursor: pointer; }
+.pick button.on { border-color: var(--a2); box-shadow: 0 0 0 3px rgba(255, 61, 122, .15); }
+.pick b { display: block; font-weight: 600; }
+blockquote.q { margin: 0; padding: 14px 18px; border-left: 3px solid var(--info); background: var(--info-bg); border-radius: 0 12px 12px 0; color: var(--text); font-size: 15px; line-height: 1.6; }
 @keyframes fade { from { opacity: 0; } }
-.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 10px; font-size: 14px; z-index: 60; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); animation: fade .2s; }
+.toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: var(--text); color: #111; padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 550; z-index: 60; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); animation: fade .2s; }
+.proto { position: fixed; right: 18px; bottom: 18px; z-index: 40; background: rgba(20, 20, 24, .92); backdrop-filter: blur(10px); border: 1px solid var(--line-2); border-radius: 14px; padding: 8px; font-size: 12.5px; min-width: 150px; }
+.proto-h { color: var(--faint); padding: 2px 8px 6px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+.proto button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 9px; border-radius: 8px; cursor: pointer; color: var(--text-2); }
+.proto button:hover { background: var(--s3); }
+.proto button.on { background: var(--s3); color: var(--text); }
+.proto button.next { margin-top: 6px; background: var(--grad); color: #fff; font-weight: 600; text-align: center; }
 
-/* Prototype switcher */
-.proto { position: fixed; right: 18px; bottom: 18px; z-index: 40; background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow); padding: 8px; font-size: 12.5px; }
-.proto-h { color: var(--muted); padding: 2px 6px 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px; }
-.proto button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
-.proto button:hover { background: var(--sunken); }
-.proto button.on { background: var(--ink); color: #fff; }
-
-@media (max-width: 920px) {
-  .grid-2 { grid-template-columns: 1fr; }
-  .summary-card { position: static; }
-  .ep-row { grid-template-columns: 44px 1fr; }
-  .ep-row > :nth-child(n+3) { display: none; }
-  .tracker .t small { display: none; }
+@media (max-width: 980px) {
+  .grid { grid-template-columns: repeat(2, 1fr); }
+  .cols, .settings { grid-template-columns: 1fr; }
+  .sticky { position: static; }
+  .pipe .nm { font-size: 11px; }
+  .player { grid-template-columns: 1fr; }
+  .player .cover { display: none; }
   .proto { display: none; }
 }
 </style>
@@ -306,10 +347,10 @@ details.fold[open] summary::before { content: "⌄  "; }
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <a class="logo" href="#/"><span class="logo-mark"><i style="height:8px"></i><i style="height:14px"></i><i style="height:10px"></i></span>Podgen</a>
+    <a class="logo" href="#/"><span class="logo-mark"><i style="height:8px"></i><i style="height:15px"></i><i style="height:11px"></i></span>Podgen</a>
     <nav class="nav" id="nav"></nav>
     <div class="spacer"></div>
-    <a class="btn sm" href="#/new">+ New episode</a>
+    <a class="btn sm grad" href="#/new">New episode</a>
     <div class="avatar">YA</div>
   </div>
 </header>
@@ -319,7 +360,15 @@ details.fold[open] summary::before { content: "⌄  "; }
 
 <script>
 /* ---------- Data ---------- */
-const COLORS = ['#b4532a', '#2f5d62', '#6b4e9b', '#7a6a2f', '#33547d'];
+const PALETTES = [
+  ['#ff8a3d', '#c2185b', '#2a1033'],
+  ['#ffd166', '#ef476f', '#2b0f22'],
+  ['#7c5cff', '#22d3ee', '#0d1030'],
+  ['#3ddc97', '#1e6bff', '#071a24'],
+  ['#c6ff6b', '#00a389', '#0a1f16'],
+];
+const coverStyle = i => { const [a, b, c] = PALETTES[i]; return `background:radial-gradient(circle at 22% 18%, ${a}, transparent 58%),radial-gradient(circle at 85% 88%, ${b}, transparent 60%),${c}`; };
+const cover = (e, cls = '') => `<div class="cover ${cls}" style="${coverStyle(e.color)}"><span>${e.glyph}</span></div>`;
 
 const CHAPTERS = [
   { t: 0, title: 'A stone nobody could read' },
@@ -340,21 +389,21 @@ const TRANSCRIPT = [
   { t: 236, who: 'Maya', text: 'Greek was the easy part. Scholars could read it within weeks. The trap was assuming the other two simply said the same thing word for word.' },
   { t: 495, who: 'Daniel', text: 'Thomas Young was a physician, a physicist, and frankly a bit of a show-off.' },
   { t: 503, who: 'Maya', text: 'He worked out that the oval rings, the cartouches, held royal names, and that some signs stood for sounds.', refs: [3, 4] },
-  { t: 532, who: 'Daniel', text: 'Young published his findings anonymously in the 1819 supplement to the Encyclopaedia Britannica.', refs: [3], flag: 0 },
-  { t: 782, who: 'Maya', text: 'Champollion had a different weapon: he spoke Coptic, the last stage of the Egyptian language.', refs: [4], flag: 1 },
+  { t: 532, who: 'Daniel', text: 'Young published his findings anonymously in the 1819 supplement to the Encyclopaedia Britannica.', refs: [3] },
+  { t: 782, who: 'Maya', text: 'Champollion had a different weapon: he spoke Coptic, the last stage of the Egyptian language.', refs: [4] },
   { t: 805, who: 'Daniel', text: 'So when he saw a sign that looked like a sun, he could ask: what is "sun" in Coptic? Ra.' },
   { t: 1110, who: 'Maya', text: 'On 27 September 1822 he read his letter to Monsieur Dacier at the Académie in Paris.', refs: [2] },
-  { t: 1128, who: 'Daniel', text: 'There\'s a famous story that he ran to his brother, shouted "Je tiens l\'affaire!", and fainted. Worth saying: that comes from a family account written later.', refs: [4], caveat: true },
+  { t: 1128, who: 'Daniel', text: 'There\'s a famous story that he ran to his brother, shouted "Je tiens l\'affaire!", and fainted. Worth saying: that comes from a family account written later.', refs: [4] },
   { t: 1390, who: 'Maya', text: 'What he solved in 1822 was a system, not a dictionary. Reading full texts took decades more.', refs: [1, 4] },
   { t: 1625, who: 'Daniel', text: 'And the real lesson is the one Young missed: the script was mixed. Sounds and meanings, side by side.' },
   { t: 1660, who: 'Maya', text: 'Which is why a stone with a translation still needed someone who could hear the language behind it.' },
 ];
 
 const SOURCES = [
-  { n: 1, title: 'Cracking Codes: The Rosetta Stone and Decipherment', by: 'R. B. Parkinson · British Museum Press, 1999', kind: 'Book · scholarly', claims: 14 },
-  { n: 2, title: 'Lettre à M. Dacier relative à l\'alphabet des hiéroglyphes phonétiques', by: 'J.-F. Champollion · Paris, 1822', kind: 'Primary source', claims: 6 },
+  { n: 1, title: 'Cracking Codes: The Rosetta Stone and Decipherment', by: 'R. B. Parkinson · British Museum Press, 1999', kind: 'Scholarly book', claims: 14 },
+  { n: 2, title: "Lettre à M. Dacier relative à l'alphabet des hiéroglyphes phonétiques", by: 'J.-F. Champollion · Paris, 1822', kind: 'Primary source', claims: 6 },
   { n: 3, title: '"Egypt", Supplement to the Encyclopaedia Britannica, vol. 4', by: 'T. Young · 1819', kind: 'Primary source', claims: 4 },
-  { n: 4, title: 'Cracking the Egyptian Code: The Revolutionary Life of Jean-François Champollion', by: 'A. Robinson · Oxford University Press, 2012', kind: 'Book · biography', claims: 9 },
+  { n: 4, title: 'Cracking the Egyptian Code: The Revolutionary Life of Jean-François Champollion', by: 'A. Robinson · Oxford University Press, 2012', kind: 'Biography · your upload', claims: 9 },
   { n: 5, title: 'Rosetta Stone (EA24), collection record', by: 'The British Museum', kind: 'Museum record', claims: 3 },
 ];
 
@@ -362,60 +411,69 @@ const FINDINGS = [
   { id: 0, t: 532, label: 'Dropped words', script: 'Young published his findings anonymously in the <mark>1819</mark> supplement to the Encyclopaedia Britannica.', heard: 'Young published his findings anonymously in the <del>1819</del> supplement to the Encyclopaedia Britannica.' },
   { id: 1, t: 787, label: 'Repeated words', script: 'Champollion had a different weapon: he spoke Coptic, the last stage of the Egyptian language.', heard: 'Champollion had a different weapon: he spoke Coptic, the last stage of the Egyptian, <ins>the Egyptian</ins> language.' },
 ];
-const MINOR = [
-  ['Ramesses', 'Ramses', '21:07'],
-  ['Åkerblad', 'Akerblad', '06:41'],
-  ['Dacier', 'Daysier', '18:34'],
-  ['demotic', 'demonic', '03:58'],
-];
+const MINOR = [['Ramesses', 'Ramses', '21:07'], ['Åkerblad', 'Akerblad', '06:41'], ['Dacier', 'Daysier', '18:34'], ['demotic', 'demonic', '03:58']];
 
 const EPISODES = [
   { id: 'hieroglyphs', title: 'How the Egyptian hieroglyphs were deciphered', question: 'How did scholars actually crack hieroglyphs, and why did it take 23 years after the Rosetta Stone was found?', minutes: 30, format: 'Conversation', hosts: 'Maya & Daniel', lang: 'English', color: 0, glyph: '𓂀', updated: '2 min ago' },
-  { id: 'gps', title: 'Why GPS needs relativity', question: 'Why would GPS drift by kilometres a day without Einstein?', minutes: 15, format: 'Conversation', hosts: 'Maya & Daniel', lang: 'English', color: 4, glyph: 'G', updated: 'Nov 14', status: ['ok', 'Ready · v2'], stage: 'release' },
-  { id: 'broad-street', title: 'The Broad Street pump', question: 'How did one map change what London believed about cholera?', minutes: 30, format: 'Solo', hosts: 'Maya', lang: 'English', color: 1, glyph: 'B', updated: 'Nov 9', status: ['ok', 'Ready'], stage: 'release' },
-  { id: 'containers', title: 'How the shipping container emptied the docks', question: 'What happened to port cities when the box arrived?', minutes: 45, format: 'Solo', hosts: 'Daniel', lang: 'English', color: 3, glyph: 'C', updated: 'Nov 21', status: ['warn', 'Needs your decision'], stage: 'attention' },
+  { id: 'containers', title: 'How the shipping container emptied the docks', question: 'What happened to port cities when the box arrived?', minutes: 45, format: 'Solo', hosts: 'Daniel', lang: 'English', color: 1, glyph: '▦', updated: 'Nov 21', stage: 'attention', strict: true },
+  { id: 'gps', title: 'Why GPS needs relativity', question: 'Why would GPS drift by kilometres a day without Einstein?', minutes: 15, format: 'Conversation', hosts: 'Maya & Daniel', lang: 'English', color: 2, glyph: '◎', updated: 'Nov 14', status: ['ok', 'Ready · v2'], stage: 'release' },
+  { id: 'broad-street', title: 'The Broad Street pump', question: 'How did one map change what London believed about cholera?', minutes: 30, format: 'Solo', hosts: 'Maya', lang: 'English', color: 3, glyph: '✚', updated: 'Nov 9', stage: 'release' },
 ];
 
 const STAGES = [
-  { key: 'research', name: 'Research', done: '38 sources read · 112 notes', active: 'Reading sources' },
-  { key: 'plan', name: 'Story plan', done: '7 acts · reviewed by editor', active: 'Drafting the story plan' },
-  { key: 'script', name: 'Script', done: 'Draft 2 · ~29 min read-through', active: 'Writing the script' },
-  { key: 'factcheck', name: 'Fact-check', done: '64 claims checked', active: 'Checking claims against sources' },
-  { key: 'record', name: 'Recording', done: '214 lines recorded', active: 'Recording voices' },
-  { key: 'listen', name: 'Listening check', done: 'Speech matches the script', active: 'Comparing audio to the script' },
+  { name: 'Research', active: 'Reading sources', done: '38 sources · 112 notes' },
+  { name: 'Story plan', active: 'Drafting the story plan', done: '7 acts' },
+  { name: 'Script', active: 'Writing the script', done: 'Draft 2' },
+  { name: 'Fact-check', active: 'Checking claims', done: '64 claims' },
+  { name: 'Recording', active: 'Recording voices', done: '214 lines' },
+  { name: 'Listening check', active: 'Listening back', done: 'Matches script' },
 ];
+
+const NOW = [
+  { title: 'Reading sources', text: 'Searching museum records and scholarly histories. Uploaded materials are read first.', stats: [[14, 'sources read'], [41, 'notes'], [6, 'open questions']] },
+  { title: 'Drafting the story plan', text: 'Choosing the central question and the order of reveals. A separate editor reviews the plan before writing starts.', stats: [[5, 'acts drafted'], ['6/6', 'questions answered']] },
+  { title: 'Writing the script', text: 'Writing act 4 of 7. The writer tracks what the listener already knows, so nothing is explained twice.', stats: [['3/7', 'acts written'], ['~13 min', 'so far']] },
+  { title: 'Checking every claim against its source', text: 'Each factual claim in the script is matched to the exact passage that supports it.', stats: [[51, 'confirmed'], [9, 'checking'], [1, 'sent back to research']], bar: [51, 9, 1, 64] },
+  { title: 'Recording voices', text: 'Recording line by line with Maya and Daniel. Names follow the pronunciation list.', stats: [['128/214', 'lines recorded']] },
+  { title: 'Listening back', text: 'Transcribing the whole recording and re-recording any line where words were lost or added.', stats: [[3, 'lines re-recorded'], ['1/2', 'round']] },
+];
+const FEED = [
+  ['14:02', 'Fact-check', '51 of 64 claims confirmed'],
+  ['14:01', 'Fact-check', 'Asked research: when exactly was the letter read to the Académie?'],
+  ['13:58', 'Research', 'Found the British Museum record for the stone (EA24)'],
+  ['13:44', 'Script', 'Draft 2 finished · ~29 min read-through'],
+  ['13:20', 'Editor', 'Tighten act 3, drop a repeated reveal about cartouches'],
+  ['12:51', 'Script', 'Draft 1 finished · ~33 min read-through'],
+  ['12:07', 'Plan', 'Story plan approved: 7 acts'],
+];
+const ACT_NOTES = ['A slab in a wall, and a 23-year silence', 'Why a translation was not enough', 'Royal names and the phonetic idea', 'Hearing the language behind the signs', 'The letter to Dacier', 'A system, not a dictionary', 'Mixed scripts and the lesson Young missed'];
 
 /* ---------- State ---------- */
 const S = {
-  hier: 'production',      // production | attention | review | release
-  progress: 3,             // active stage index for production
-  master: 1,
-  fixed: [],
-  selected: new Set([0, 1]),
-  accepted: null,
-  version: 1,
+  hier: 'production', progress: 3,
+  master: 1, fixed: [], selected: new Set([0, 1]), version: 1,
   tab: { prod: 'script', rel: 'transcript' },
-  form: { topic: '', minutes: 30, format: 'Conversation', files: ['Robinson — Cracking the Egyptian Code.pdf'] },
+  form: { topic: '', minutes: 30, format: 'Conversation', files: ['Robinson — Cracking the Egyptian Code.pdf'], more: false },
   player: { t: 532, playing: false },
   custom: null,
 };
-let timer = null;
+let timer = null, advanceTimer = null;
 
 /* ---------- Helpers ---------- */
 const $ = s => document.querySelector(s);
 const fmt = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 const chapterAt = t => CHAPTERS.reduce((a, c, i) => (t >= c.t ? i : a), 0);
 const lineAt = t => TRANSCRIPT.reduce((a, l, i) => (t >= l.t ? i : a), 0);
-const ep = id => id === 'new' && S.custom ? S.custom : EPISODES.find(e => e.id === id);
-function toast(msg) {
-  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
-  document.body.appendChild(el); setTimeout(() => el.remove(), 2600);
-}
+const ep = id => id === 'new' ? S.custom : EPISODES.find(e => e.id === id);
+const curId = () => location.hash.split('/')[2];
+const chip = ([cls, label]) => `<span class="chip ${cls}"><span class="dot"></span>${label}</span>`;
+const faces = names => `<span class="faces">${names.map((n, i) => `<span class="face" style="background:${['#ff6a5a', '#7c5cff'][i]}">${n[0]}</span>`).join('')}</span>`;
+function toast(msg) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 2600); }
 function modal(html) { $('#overlay').innerHTML = `<div class="scrim" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`; }
 function closeModal() { $('#overlay').innerHTML = ''; }
 const icon = {
-  play: '<svg viewBox="0 0 20 20"><path d="M6 3.5v13l11-6.5z" fill="currentColor"/></svg>',
-  pause: '<svg viewBox="0 0 20 20"><rect x="4.5" y="3.5" width="4" height="13" rx="1" fill="currentColor"/><rect x="11.5" y="3.5" width="4" height="13" rx="1" fill="currentColor"/></svg>',
+  play: '<svg viewBox="0 0 20 20"><path d="M6.5 3.8v12.4L16.5 10z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 20 20"><rect x="5" y="4" width="3.5" height="12" rx="1" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" rx="1" fill="currentColor"/></svg>',
 };
 
 function getStage(id) {
@@ -435,49 +493,44 @@ function statusFor(id) {
   if (id === 'hieroglyphs') return ['ok', S.version > 1 ? `Ready · v${S.version}` : 'Ready'];
   return ep(id).status || ['ok', 'Ready'];
 }
-const curId = () => location.hash.split('/')[2];
 function nextStep(id) {
   const [stage, p] = getStage(id);
   if (stage === 'production' && p < STAGES.length - 1) setStage(id, 'production', p + 1);
-  else if (stage === 'production') { setStage(id, 'review'); toast('The episode is recorded and ready for your review'); }
+  else if (stage === 'production') { setStage(id, 'review'); toast('Recorded and ready for your review'); }
   else if (stage === 'attention') setStage(id, 'production', 2);
   else if (stage === 'review') setStage(id, 'release');
   if (curId() === id) route();
 }
-let advanceTimer = null;
 
 /* ---------- Router ---------- */
 function route() {
   stopPlayback();
   clearTimeout(advanceTimer);
-  const h = location.hash.replace(/^#\/?/, '');
-  const [a, b] = h.split('/');
-  $('#nav').innerHTML = `<a href="#/" class="${!a ? 'on' : ''}">Episodes</a>`;
+  const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  $('#nav').innerHTML = `<a href="#/" class="${!a || a === 'e' ? 'on' : ''}">Episodes</a>`;
   if (a === 'new') renderNew();
-  else if (a === 'e') renderEpisode(b);
+  else if (a === 'e' && ep(b)) renderEpisode(b);
   else renderList();
   renderProto();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
 
-/* ---------- Episodes list ---------- */
+/* ---------- Episodes ---------- */
 function renderList() {
-  const rows = [S.custom, ...EPISODES].filter(Boolean).map(e => {
-    const [cls, label] = statusFor(e.id);
-    return `<a class="ep-row" href="#/e/${e.id}">
-      <div class="cover" style="background:${COLORS[e.color]}">${e.glyph}</div>
-      <div><div class="ep-title">${e.title}</div><div class="ep-meta">${e.minutes} min · ${e.format} · ${e.lang}</div></div>
-      <div><span class="pill ${cls}"><span class="dot"></span>${label}</span></div>
-      <div class="muted small" style="text-align:right">${e.updated}</div>
-    </a>`;
-  }).join('');
+  const all = [S.custom, ...EPISODES].filter(Boolean);
   $('#app').innerHTML = `
     <div class="list-head">
-      <div><h1>Episodes</h1><div class="muted" style="margin-top:6px">Ask a question. Podgen researches, writes, checks and records the episode.</div></div>
-      <a class="btn primary lg" href="#/new">New episode</a>
+      <div><h1>Episodes</h1><div class="muted" style="margin-top:8px;font-size:15px">Ask a question. Podgen researches, writes, fact-checks and records it.</div></div>
     </div>
-    <div class="card ep-list">${rows}</div>`;
+    <div class="grid">
+      <a class="tile new" href="#/new"><div class="cover"><span><div class="plus">+</div>New episode</span></div></a>
+      ${all.map(e => `<a class="tile" href="#/e/${e.id}">
+        <div style="position:relative">${cover(e)}${chip(statusFor(e.id)).replace('chip ', 'chip glass ')}</div>
+        <div class="tile-title">${e.title}</div>
+        <div class="tile-meta">${e.minutes} min · ${e.hosts} · ${e.updated}</div>
+      </a>`).join('')}
+    </div>`;
 }
 
 /* ---------- New episode ---------- */
@@ -487,279 +540,216 @@ function renderNew() {
   const est = { 15: '$2–4', 30: '$4–7', 45: '$6–10', 60: '$8–13' }[f.minutes];
   const limit = { 15: 6, 30: 10, 45: 15, 60: 20 }[f.minutes];
   $('#app').innerHTML = `
-    <div style="margin-bottom:28px"><h1>New episode</h1><div class="muted" style="margin-top:6px">Start with the question the episode should answer. Everything else has a sensible default.</div></div>
-    <div class="grid-2">
-      <div class="card pad stack">
-        <div>
-          <label class="field-label" for="topic">What should the episode answer?</label>
-          <textarea id="topic" class="topic" placeholder="e.g. How did scholars crack Egyptian hieroglyphs, and why did it take so long?" oninput="S.form.topic=this.value;syncStart()">${f.topic}</textarea>
-          <div class="chips">${examples.map(x => `<button class="chip" onclick="S.form.topic='${x.replace(/'/g, "\\'")}';renderNew()">${x}</button>`).join('')}</div>
+    <div class="composer">
+      <h1>What should the episode answer?</h1>
+      <div class="sub">One clear question works best. Podgen does the research, writing and recording.</div>
+      <div class="ask">
+        <textarea id="topic" placeholder="How did scholars crack Egyptian hieroglyphs, and why did it take so long?" oninput="S.form.topic=this.value;syncStart()">${f.topic}</textarea>
+        <div class="ask-foot">
+          <button class="attach" onclick="S.form.files.push('Notes from the archive.pdf');renderNew()">＋ Add your materials</button>
+          ${f.files.map((x, i) => `<span class="file">📄 <b>${x}</b><span class="x" onclick="S.form.files.splice(${i},1);renderNew()">✕</span></span>`).join('')}
         </div>
-        <div class="divider"></div>
-        <div>
-          <span class="field-label">Length</span>
-          <div class="seg">${[15, 30, 45, 60].map(m => `<button class="${f.minutes === m ? 'on' : ''}" onclick="S.form.minutes=${m};renderNew()">${m} min</button>`).join('')}</div>
-          <div class="hint" style="margin-top:8px">A target, not a quota. The editor may suggest a little more or less if the story needs it, and will ask you first.</div>
+      </div>
+      <div class="examples">${examples.map(x => `<button class="example" onclick="S.form.topic='${x.replace(/'/g, "\\'")}';renderNew()">${x}</button>`).join('')}</div>
+
+      <div class="settings">
+        <div class="setting"><span class="label">Length</span>
+          <div class="seg">${[15, 30, 45, 60].map(m => `<button class="${f.minutes === m ? 'on' : ''}" onclick="S.form.minutes=${m};renderNew()">${m}<span class="muted" style="font-weight:400">min</span></button>`).join('')}</div>
         </div>
-        <div>
-          <span class="field-label">Format</span>
-          <div class="choice-grid">
-            ${[['Solo', 'One host tells the story', ['Maya']], ['Conversation', 'Two hosts talk it through', ['Maya', 'Daniel']]].map(([k, d, v]) => `
-              <button class="choice ${f.format === k ? 'on' : ''}" onclick="S.form.format='${k}';renderNew()">
-                <b>${k}</b><span class="muted small">${d}</span>
-                <div class="voices">${v.map(n => `<span class="voice"><span class="play-mini">▶</span>${n}</span>`).join('')}</div>
-              </button>`).join('')}
+        <div class="setting"><span class="label">Hosts</span>
+          <div class="seg">
+            <button class="${f.format === 'Solo' ? 'on' : ''}" onclick="S.form.format='Solo';renderNew()">${faces(['Maya'])} Solo · Maya</button>
+            <button class="${f.format === 'Conversation' ? 'on' : ''}" onclick="S.form.format='Conversation';renderNew()">${faces(['Maya', 'Daniel'])} Maya & Daniel</button>
           </div>
         </div>
-        <div>
-          <span class="field-label">Your materials <span class="muted" style="font-weight:400">· optional</span></span>
-          <div class="drop"><div class="ico">↑</div><div><div style="color:var(--ink)">Drop PDFs, documents or links</div><div class="small">Podgen reads them first and cites them like any other source.</div></div></div>
-          ${f.files.map((x, i) => `<div class="file"><span>📄</span>${x}<span class="muted small">· 412 pages</span><span class="x" onclick="S.form.files.splice(${i},1);renderNew()">✕</span></div>`).join('')}
-        </div>
-        <details class="more">
-          <summary>More options</summary>
-          <div class="stack" style="margin-top:16px">
-            <div class="form-row">
-              <div><label class="field-label small">Language</label><select class="input"><option>English</option><option>Russian</option><option>German</option><option>Spanish</option></select></div>
-              <div><label class="field-label small">Audience</label><input class="input" placeholder="Curious adults, no background"></div>
-            </div>
-            <div>
-              <label class="field-label small">Point in time</label>
-              <select class="input">
-                <option>What we know today</option>
-                <option>As it was known on a date…</option>
-                <option>Looking back at a period…</option>
-              </select>
-            </div>
-            <label class="toggle"><input type="checkbox" checked><span class="sw"></span>Search the web for sources</label>
-            <label class="toggle"><input type="checkbox"><span class="sw"></span>Keep the length strict <span class="muted small">· stop and ask instead of going over</span></label>
-          </div>
-        </details>
       </div>
 
-      <div class="card pad summary-card">
-        <h2>Summary</h2>
-        <div style="margin-top:10px">
-          <div class="sum-line"><span>Length</span><span>~${f.minutes} min</span></div>
-          <div class="sum-line"><span>Format</span><span>${f.format === 'Solo' ? 'Solo · Maya' : 'Maya & Daniel'}</span></div>
-          <div class="sum-line"><span>Language</span><span>English</span></div>
-          <div class="sum-line"><span>Sources</span><span>Web + ${f.files.length} file${f.files.length === 1 ? '' : 's'}</span></div>
-          <div class="sum-line"><span>Estimated cost</span><span>${est}</span></div>
-          <div class="sum-line"><span>Spend limit</span><span>$${limit} <a href="javascript:void 0" class="small muted">edit</a></span></div>
+      <button class="more-link" onclick="S.form.more=!S.form.more;renderNew()">${f.more ? 'Hide options' : 'Language, audience, time frame…'}</button>
+      ${f.more ? `<div class="setting" style="margin-top:12px"><div class="more-grid">
+        <div><span class="label">Language</span><select class="input"><option>English</option><option>Russian</option><option>German</option><option>Spanish</option></select></div>
+        <div><span class="label">Audience</span><input class="input" placeholder="Curious adults, no background"></div>
+        <div><span class="label">Point in time</span><select class="input"><option>What we know today</option><option>As it was known on a date…</option><option>Looking back at a period…</option></select></div>
+        <div style="display:flex;flex-direction:column;gap:12px;justify-content:flex-end;padding-bottom:4px">
+          <label class="toggle"><input type="checkbox" checked><span class="sw"></span>Search the web for sources</label>
+          <label class="toggle"><input type="checkbox"><span class="sw"></span>Strict length: ask before going over</label>
         </div>
-        <div class="divider"></div>
-        <div class="small muted">You'll get</div>
-        <ul class="deliver">
-          <li>Recorded episode, checked against the script</li>
-          <li>Transcript with sources for every claim</li>
-          <li>Show notes and export files</li>
-        </ul>
-        <button id="startBtn" class="btn accent lg" style="width:100%;margin-top:20px" onclick="startEpisode()" ${f.topic.trim() ? '' : 'disabled'}>Start production</button>
-        <div class="hint" style="margin-top:10px;text-align:center">You'll listen and approve before anything is final. Nothing is published automatically.</div>
+      </div></div>` : ''}
+
+      <div class="launch">
+        <div class="grow">
+          <b>~${f.minutes} min · ${f.format === 'Solo' ? 'Maya' : 'Maya & Daniel'} · English</b>
+          <div class="small muted">Estimated ${est}, capped at $${limit}. You listen and approve before anything is final.</div>
+        </div>
+        <button id="startBtn" class="btn grad lg" onclick="startEpisode()" ${f.topic.trim() ? '' : 'disabled'}>Start production</button>
       </div>
     </div>`;
 }
 function syncStart() { $('#startBtn').disabled = !S.form.topic.trim(); }
 function startEpisode() {
   const t = S.form.topic.trim();
-  S.custom = { id: 'new', title: t.length > 70 ? t.slice(0, 67) + '…' : t, question: t, minutes: S.form.minutes, format: S.form.format, hosts: S.form.format === 'Solo' ? 'Maya' : 'Maya & Daniel', lang: 'English', color: 2, glyph: t[0].toUpperCase(), updated: 'just now', progress: 0 };
+  S.custom = { id: 'new', title: t.length > 80 ? t.slice(0, 77) + '…' : t, question: t, minutes: S.form.minutes, format: S.form.format, hosts: S.form.format === 'Solo' ? 'Maya' : 'Maya & Daniel', lang: 'English', color: 2, glyph: t[0].toUpperCase(), updated: 'just now', stage: 'production', progress: 0 };
   location.hash = '#/e/new';
 }
 
 /* ---------- Episode page ---------- */
+function pipeline(stage, p, id) {
+  const cur = stage === 'production' ? p : stage === 'attention' ? 2 : stage === 'review' ? 6 : 8;
+  const names = [...STAGES.map(s => s.name), 'Your review', 'Release'];
+  const node = i => {
+    const st = i < cur ? 'done' : i === cur ? (stage === 'attention' ? 'attn' : 'cur') : '';
+    const loop = id === 'hieroglyphs' && i === 0 && stage === 'production' && p === 3 ? '<div class="loop">↺ reopened by fact-check</div>' : '';
+    return `<div class="node ${st}"><div class="bar"></div><div class="nm">${st === 'done' ? '<span class="ck">✓</span>' : ''}${names[i]}</div>${loop}</div>`;
+  };
+  return `<div class="card pipe">
+    <div class="grp" style="grid-column:1/7">Podgen</div><div class="sep"></div><div class="grp" style="grid-column:8/10">You</div>
+    ${[0, 1, 2, 3, 4, 5].map(node).join('')}${[6, 7].map(node).join('')}
+  </div>`;
+}
+
 function renderEpisode(id) {
   const e = ep(id);
-  if (!e) return renderList();
   const [stage, progress] = getStage(id);
-  const status = statusFor(id);
-
-  const steps = [
-    ['Brief', `${e.minutes} min · ${e.format}`],
-    ['Production', stage === 'production' ? STAGES[progress].name : stage === 'attention' ? 'Waiting for you' : 'Done'],
-    ['Your review', stage === 'review' ? `Master ${S.master}` : stage === 'release' ? 'Accepted' : 'Listen and approve'],
-    ['Release', stage === 'release' ? 'Export & share' : '—'],
-  ];
-  const cur = { production: 1, attention: 1, review: 2, release: 3 }[stage];
-  const tracker = steps.map(([n, s], i) => `
-    <div class="t ${i < cur || stage === 'release' ? 'done' : ''} ${i === cur && stage !== 'release' ? 'cur' : ''} ${i === cur && stage === 'attention' ? 'attn' : ''}">
-      <span class="n">${i < cur || stage === 'release' ? '✓' : i === cur && stage === 'attention' ? '!' : i + 1}</span>
-      <div>${n}<small>${s}</small></div>
-    </div>`).join('');
-
   const actions = stage === 'production'
     ? `<button class="btn" onclick="toast('Paused before the next step. Finished work is kept.')">Pause</button><button class="btn ghost" onclick="confirmCancel()">Cancel</button>`
-    : stage === 'release' ? `<button class="btn" onclick="openRevise()">Revise</button><button class="btn primary" onclick="setTab('rel','export')">Export</button>` : '';
-
+    : stage === 'release' ? `<button class="btn" onclick="openRevise()">Revise</button><button class="btn white" onclick="setTab('rel','export')">Export</button>` : '';
   $('#app').innerHTML = `
     <div class="ep-head">
-      <div class="cover" style="background:${COLORS[e.color]}">${e.glyph}</div>
+      ${cover(e)}
       <div style="flex:1;min-width:0">
         <h1>${e.title}</h1>
-        <div class="meta"><span class="pill ${status[0]}"><span class="dot"></span>${status[1]}</span><span>${e.hosts}</span><span>·</span><span>${e.lang}</span><span>·</span><a href="javascript:void 0" onclick="showBrief('${id}')" class="muted">Brief</a></div>
+        <div class="meta">${chip(statusFor(id))}<span>${e.minutes} min</span><span>·</span><span>${e.hosts}</span><span>·</span><a href="javascript:void 0" onclick="showBrief('${id}')">Brief</a></div>
       </div>
       <div class="row">${actions}</div>
     </div>
-    <div class="tracker">${tracker}</div>
+    ${pipeline(stage, progress, id)}
     <div id="body"></div>`;
-
-  if (stage === 'production') renderProduction(progress, id);
-  else if (stage === 'attention') renderAttention(id);
-  else if (stage === 'review') renderReview();
-  else renderRelease();
+  ({ production: () => renderProduction(progress, id), attention: () => renderAttention(id), review: () => renderReview(e), release: () => renderRelease(e) })[stage]();
 }
 
 function showBrief(id) {
   const e = ep(id);
-  modal(`<h2>Brief</h2>
-    <p class="preview" style="margin:14px 0 18px">${e.question}</p>
-    <div class="sum-line"><span class="muted">Length</span><span>~${e.minutes} min (${(id === 'hieroglyphs' && S.hier === 'attention') || id === 'containers' ? 'strict' : 'target'})</span></div>
-    <div class="sum-line"><span class="muted">Format</span><span>${e.format} · ${e.hosts}</span></div>
-    <div class="sum-line"><span class="muted">Language</span><span>${e.lang}</span></div>
-    <div class="sum-line"><span class="muted">Point in time</span><span>What we know today · Nov 14, 2026</span></div>
-    <div class="sum-line"><span class="muted">Sources</span><span>Web + 1 file</span></div>
-    <div class="foot"><button class="btn" onclick="closeModal()">Close</button><button class="btn primary" onclick="closeModal();openRevise()">Change brief…</button></div>`);
+  const strict = e.strict || (id === 'hieroglyphs' && S.hier === 'attention');
+  modal(`<span class="label">Brief</span>
+    <h2 style="margin:10px 0 18px;font-size:21px;line-height:1.35">${e.question}</h2>
+    <div class="kv"><span>Length</span><span>~${e.minutes} min · ${strict ? 'strict' : 'target'}</span></div>
+    <div class="kv"><span>Hosts</span><span>${e.hosts}</span></div>
+    <div class="kv"><span>Language</span><span>${e.lang}</span></div>
+    <div class="kv"><span>Point in time</span><span>What we know today</span></div>
+    <div class="kv"><span>Sources</span><span>Web + 1 file</span></div>
+    <div class="foot"><button class="btn" onclick="closeModal()">Close</button><button class="btn white" onclick="closeModal();openRevise()">Change brief</button></div>`);
 }
-
 function confirmCancel() {
   modal(`<h2>Cancel production?</h2>
-    <p class="muted">Work in progress stops. Everything finished so far (sources, plan, script) is kept, and you can start again from it later.</p>
-    <div class="foot"><button class="btn" onclick="closeModal()">Keep going</button><button class="btn accent" onclick="closeModal();toast('Cancelling… waiting for running steps to stop')">Cancel production</button></div>`);
+    <p>Running work stops. Everything finished so far is kept, and you can pick up from it later.</p>
+    <div class="foot"><button class="btn" onclick="closeModal()">Keep going</button><button class="btn grad" onclick="closeModal();toast('Cancelling… waiting for running steps to stop')">Cancel production</button></div>`);
 }
+function setTab(group, k) { S.tab[group] = k; route(); }
 
 /* ---------- Production ---------- */
-const NOW = [
-  { title: 'Reading sources', text: 'Searching museum records and scholarly histories. Your uploaded book is read first.', stats: [['Sources read', 14], ['Notes', 41], ['Open questions', 6]], pct: 30 },
-  { title: 'Drafting the story plan', text: 'Choosing the central question and the order of reveals. A separate editor reviews the plan before writing starts.', stats: [['Acts drafted', 5], ['Questions answered', '6 of 6']], pct: 60 },
-  { title: 'Writing the script', text: 'Writing act 4 of 7. The writer keeps track of what the listener already knows.', stats: [['Acts written', '3 of 7'], ['Est. length', '~13 min so far']], pct: 45 },
-  { title: 'Checking claims against sources', text: 'Every factual claim in the script is matched to the exact passage that supports it.', stats: [['Confirmed', 51], ['Being checked', 9], ['Sent back to research', 1]], pct: 80, total: 64 },
-  { title: 'Recording voices', text: 'Recording line by line with Maya and Daniel. Names are pronounced from the pronunciation list.', stats: [['Lines recorded', '128 of 214']], pct: 60 },
-  { title: 'Comparing audio to the script', text: 'Transcribing the full recording and re-recording any line where words were lost or added.', stats: [['Lines re-recorded', 3], ['Round', '1 of 2']], pct: 70 },
-];
-const FEED = [
-  ['14:02', 'Fact-check', '51 of 64 claims confirmed'],
-  ['14:01', 'Fact-check', 'Sent one question back to research: <i>when exactly was the letter read to the Académie?</i>'],
-  ['13:58', 'Research', 'Found the British Museum record for the stone (EA24)'],
-  ['13:44', 'Script', 'Draft 2 finished · ~29 min read-through'],
-  ['13:20', 'Editor', 'Asked to tighten act 3 and remove a repeated reveal about cartouches'],
-  ['12:51', 'Script', 'Draft 1 finished · ~33 min read-through'],
-  ['12:07', 'Plan', 'Story plan approved by editor: 7 acts'],
-];
-
 function renderProduction(p, id) {
   const now = NOW[p];
   const isHier = id === 'hieroglyphs';
   if (id === 'new') advanceTimer = setTimeout(() => nextStep('new'), 3500);
-  const stages = STAGES.map((s, i) => {
-    const cls = i < p ? 'done' : i === p ? 'active' : 'todo';
-    const loop = isHier && i === 0 && p === 3 ? `<div class="loop">↺ Reopened once by fact-check</div>` : '';
-    return `<div class="stage ${cls}"><span class="ic">${i < p ? '✓' : ''}</span><div><b>${s.name}</b><div class="d">${i < p ? s.done : i === p ? s.active + '…' : ''}</div>${loop}</div></div>`;
-  }).join('');
-
   const tab = S.tab.prod;
-  const tabs = [['script', 'Script', p >= 3 ? 'Draft 2' : ''], ['plan', 'Plan', p >= 2 ? '7 acts' : ''], ['sources', 'Sources', p >= 1 ? '38' : '14']];
+  const tabs = [['script', 'Script', p >= 3 ? 'Draft 2' : ''], ['plan', 'Plan', p >= 2 ? '7 acts' : ''], ['sources', 'Sources', p >= 1 ? 38 : 14]];
   let preview;
-  if (p < 2 && tab !== 'sources') preview = `<div class="pad muted">The ${tab} appears here as soon as the first draft exists.</div>`;
-  else if (tab === 'plan') preview = `<div class="pad"><ol class="acts">${CHAPTERS.map((c, i) => `<li><div><b>${c.title}</b><div class="small muted">${['Hook: a slab in a wall, and a 23-year silence', 'Why a translation was not enough', 'Royal names and the phonetic idea', 'Hearing the language behind the signs', 'The letter to Dacier', 'A system, not a dictionary', 'Mixed scripts and the lesson Young missed'][i]}</div></div><span class="small muted">~${[4, 4, 5, 5, 4, 4, 3][i]} min</span></li>`).join('')}</ol></div>`;
-  else if (tab === 'sources') preview = `<div class="pad">${SOURCES.map(s => `<div class="src"><span class="num">${s.n}</span><div><b>${s.title}</b><div class="small muted">${s.by}</div></div><span class="kind">${s.kind}</span></div>`).join('')}<div class="small muted" style="padding-top:10px">+ 33 more sources read</div></div>`;
+  if (p < 2 && tab !== 'sources') preview = `<div class="empty">The ${tab} shows up here as soon as the first draft exists.</div>`;
+  else if (tab === 'plan') preview = `<div class="pad"><ol class="acts">${CHAPTERS.map((c, i) => `<li><div><b>${c.title}</b><div class="small muted">${ACT_NOTES[i]}</div></div><span class="small muted">~${[4, 4, 5, 5, 4, 4, 3][i]} min</span></li>`).join('')}</ol></div>`;
+  else if (tab === 'sources') preview = `<div class="pad">${SOURCES.map(s => `<div class="src"><span class="num">${s.n}</span><div><b>${s.title}</b><div class="small muted">${s.by}</div></div><span class="small muted">${s.kind}</span></div>`).join('')}<div class="small muted" style="padding-top:12px">+ 33 more sources read</div></div>`;
   else preview = `<div class="pad">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="small muted">Act 3 · Young's half-solution</span><div class="legend"><span class="l1">Confirmed</span><span class="l2">Checking</span><span class="l3">Queued</span></div></div>
-      <div class="preview">
+      <div class="row" style="justify-content:space-between;margin-bottom:18px"><span class="label">Act 3 · Young's half-solution</span>${p === 3 ? '<div class="legend"><span class="l1">Confirmed</span><span class="l2">Checking</span><span class="l3">Queued</span></div>' : ''}</div>
+      <div class="script">
         <span class="sp">Daniel</span>Thomas Young was a physician, a physicist, and frankly a bit of a show-off.
         <span class="sp">Maya</span>He worked out that <span class="claim ok">the oval rings, the cartouches, held royal names</span>, and that <span class="claim ok">some signs stood for sounds</span>.
         <span class="sp">Daniel</span><span class="claim chk">Young published his findings anonymously in the 1819 supplement to the Encyclopaedia Britannica.</span>
         <span class="sp">Maya</span>But <span class="claim pend">he believed the phonetic signs were only used for foreign names</span>, and that belief stopped him.
       </div></div>`;
 
-  const showFeed = isHier && p === 3;
+  const bar = now.bar ? `<div class="progress"><i style="width:${now.bar[0] / now.bar[3] * 100}%;background:var(--ok)"></i><i style="width:${now.bar[1] / now.bar[3] * 100}%;background:var(--warn);opacity:.7"></i><i style="width:${now.bar[2] / now.bar[3] * 100}%;background:var(--info)"></i></div>` : '';
+  const feed = isHier ? FEED : FEED.slice(-1).map(([, tag]) => ['now', 'Research', 'Started reading sources']);
   $('#body').innerHTML = `
-    <div class="grid-2" style="grid-template-columns:300px minmax(0,1fr)">
+    <div class="cols">
       <div class="stack">
-        <div class="card stages">${stages}</div>
-        <div class="small muted" style="padding:0 6px">Steps can loop back. When fact-check finds a gap, research fills it and the affected text is checked again.</div>
-      </div>
-      <div class="stack">
-        <div class="card pad now">
-          <span class="pill live info"><span class="dot"></span>Now</span>
-          <div class="now-title">${now.title}</div>
-          <div class="muted">${now.text}</div>
-          ${now.total ? `<div class="bar"><i style="width:${Math.round(51 / 64 * 100)}%"></i></div>` : ''}
-          ${id === 'new' ? `<div class="hint" style="margin-top:10px">Prototype: steps advance on their own every few seconds, or use <b>Next step</b> at the bottom right.</div>` : ''}
-          <div class="bar-legend">${now.stats.map(([k, v]) => `<span><b>${v}</b> ${k.toLowerCase()}</span>`).join('')}${now.total ? `<span>of <b>${now.total}</b></span>` : ''}</div>
+        <div class="card hero">
+          ${chip(['live info', 'Now'])}
+          <div class="hero-title">${now.title}</div>
+          <p>${now.text}</p>
+          <div class="stats">${now.stats.map(([v, k]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('')}${now.bar ? `<div class="stat"><b class="muted">${now.bar[3]}</b><span>claims total</span></div>` : ''}</div>
+          ${bar}
         </div>
         <div class="card">
           <div class="tabs">${tabs.map(([k, n, c]) => `<button class="${tab === k ? 'on' : ''}" onclick="setTab('prod','${k}')">${n}${c ? `<span class="count">${c}</span>` : ''}</button>`).join('')}</div>
           ${preview}
         </div>
-        ${showFeed ? `<div class="card pad"><h3 style="margin-bottom:8px">Activity</h3><ul class="feed">${FEED.map(([t, tag, x]) => `<li><time>${t}</time><div><span class="tag">${tag}</span>${x}</div></li>`).join('')}</ul></div>` : ''}
+      </div>
+      <div class="stack sticky">
+        <div class="card pad">
+          <h3 style="margin-bottom:18px">Activity</h3>
+          <ul class="feed">${feed.map(([t, tag, x]) => `<li><span class="when"><b>${tag}</b>${t}</span>${x}</li>`).join('')}</ul>
+        </div>
+        <div class="loopnote"><span>↺</span><span>Steps can loop back. If fact-check finds a gap, research fills it and the changed text is checked again.</span></div>
+        ${id === 'new' ? '<div class="small muted" style="padding:0 4px">Prototype: steps advance by themselves every few seconds.</div>' : ''}
       </div>
     </div>`;
 }
-function setTab(group, k) { S.tab[group] = k; route(); }
 
-/* ---------- Needs attention ---------- */
+/* ---------- Needs decision ---------- */
 function renderAttention(id) {
   const isHier = id === 'hieroglyphs';
-  const stages = STAGES.map((s, i) => `<div class="stage ${i < 2 ? 'done' : i === 2 ? 'attn' : 'todo'}"><span class="ic">${i < 2 ? '✓' : i === 2 ? '!' : ''}</span><div><b>${s.name}</b><div class="d">${i < 2 ? s.done : i === 2 ? 'Stopped: length' : ''}</div></div></div>`).join('');
+  const target = isHier ? 30 : 45, need = isHier ? 38 : 56;
   $('#body').innerHTML = `
-    <div class="grid-2" style="grid-template-columns:300px minmax(0,1fr)">
-      <div class="card stages">${stages}</div>
-      <div class="stack">
-        <div class="attention">
-          <h2>The story doesn't fit ${isHier ? 30 : 45} minutes</h2>
-          <p style="margin:8px 0 0;color:#6e4405">You asked for a strict length. The checked material needs about <b>${isHier ? 38 : 56} minutes</b> to answer the question without skipping steps. Podgen won't pad, cut mid-argument or speed up the voices, so it stopped here. Research, plan and draft are saved.</p>
-          <div class="options">
-            <div class="option"><div class="grow"><b>Allow ${isHier ? 38 : 56} minutes</b><div class="small muted">Keep the full story. Adds about $2 to the estimate.</div></div><button class="btn primary" onclick="resolveAttention('Length set to ${isHier ? 38 : 56} min. Continuing with the script.')">Allow</button></div>
-            <div class="option"><div class="grow"><b>Narrow the question</b><div class="small muted">${isHier ? 'Focus on Champollion’s breakthrough; mention Young briefly.' : 'Focus on New York and Felixstowe; drop the Rotterdam detour.'} Fits in ~${isHier ? 30 : 45} min.</div></div><button class="btn" onclick="resolveAttention('Scope narrowed. Re-planning acts 3–5.')">Narrow</button></div>
-            <div class="option"><div class="grow"><b>Edit the brief yourself</b><div class="small muted">Change the question, length or format.</div></div><button class="btn ghost" onclick="openRevise()">Edit brief</button></div>
-          </div>
+    <div class="cols">
+      <div class="card hero attention">
+        <div class="row" style="gap:14px"><div class="icon">!</div><span class="label" style="color:var(--warn)">Production is waiting for you</span></div>
+        <div class="hero-title">The story doesn't fit ${target} minutes</div>
+        <p>You asked for a strict length. The checked material needs about <b style="color:var(--text)">${need} minutes</b> to answer the question without skipping steps. Podgen won't pad, cut mid-argument or speed up the voices, so it stopped. Research, plan and draft are saved.</p>
+        <div class="options">
+          <div class="option"><div class="grow"><b>Allow ${need} minutes</b><div class="small muted">Keep the full story · about $2 more</div></div><button class="btn white" onclick="resolveAttention('Length set to ${need} min. Continuing.')">Allow</button></div>
+          <div class="option"><div class="grow"><b>Narrow the question</b><div class="small muted">${isHier ? 'Focus on Champollion’s breakthrough, keep Young brief' : 'Focus on New York and Felixstowe, drop Rotterdam'} · fits ~${target} min</div></div><button class="btn" onclick="resolveAttention('Scope narrowed. Re-planning acts 3–5.')">Narrow</button></div>
+          <div class="option"><div class="grow"><b>Edit the brief yourself</b><div class="small muted">Change the question, length or hosts</div></div><button class="btn ghost" onclick="openRevise()">Edit brief</button></div>
         </div>
-        <div class="card pad">
-          <h3>Where the time goes</h3>
-          <ol class="acts" style="margin-top:8px">${CHAPTERS.map((c, i) => `<li><div><b>${c.title}</b></div><span class="small muted">~${[5, 5, 7, 7, 5, 5, 4][i]} min</span></li>`).join('')}</ol>
-        </div>
+      </div>
+      <div class="card pad sticky">
+        <h3 style="margin-bottom:6px">Where the time goes</h3>
+        <ol class="acts">${CHAPTERS.map((c, i) => `<li><b style="font-weight:500">${c.title}</b><span class="small muted">~${[5, 5, 7, 7, 5, 5, 4][i]} min</span></li>`).join('')}</ol>
       </div>
     </div>`;
 }
-function resolveAttention(msg) {
-  closeModal();
-  setStage(curId(), 'production', 2);
-  toast(msg); route();
-}
+function resolveAttention(msg) { closeModal(); setStage(curId(), 'production', 2); toast(msg); route(); }
 
 /* ---------- Player ---------- */
-const BARS = Array.from({ length: 180 }, (_, i) => 18 + Math.abs(Math.sin(i * 0.37) * 34 + Math.sin(i * 1.7) * 16 + Math.sin(i * 0.05) * 10));
-function playerHTML(marks) {
+const BARS = Array.from({ length: 200 }, (_, i) => 10 + Math.abs(Math.sin(i * 0.37) * 26 + Math.sin(i * 1.7) * 12 + Math.sin(i * 0.05) * 8));
+function playerHTML(e, marks = []) {
   const t = S.player.t, ci = chapterAt(t);
   return `<div class="card player">
-    <div class="player-top">
-      <button class="play" id="playBtn" onclick="togglePlay()">${S.player.playing ? icon.pause : icon.play}</button>
-      <div style="min-width:0">
-        <div class="small muted">Chapter ${ci + 1} of ${CHAPTERS.length}</div>
-        <div class="now-act" id="nowAct">${CHAPTERS[ci].title}</div>
+    ${cover(e)}
+    <div style="min-width:0">
+      <div class="player-top">
+        <button class="play" id="playBtn" onclick="togglePlay()">${S.player.playing ? icon.pause : icon.play}</button>
+        <div style="min-width:0"><div class="small muted">Chapter ${ci + 1} of ${CHAPTERS.length}</div><div class="now-act" id="nowAct">${CHAPTERS[ci].title}</div></div>
+        <div class="ctrls"><span class="time" id="tm">${fmt(t)} / ${fmt(DURATION)}</span><button class="btn sm ghost" onclick="seek(S.player.t-15)">−15</button><button class="btn sm ghost" onclick="seek(S.player.t+15)">+15</button><button class="btn sm ghost">1×</button></div>
       </div>
-      <div class="speed"><span class="time" id="tm">${fmt(t)} / ${fmt(DURATION)}</span><button class="btn sm ghost" onclick="seek(S.player.t-15)">−15s</button><button class="btn sm ghost" onclick="seek(S.player.t+15)">+15s</button><button class="btn sm">1×</button></div>
+      <div class="wave" id="wave" onclick="seekWave(event)">
+        ${BARS.map((h, i) => `<i style="height:${Math.min(h, 54)}px" class="${i / BARS.length < t / DURATION ? 'p' : ''}"></i>`).join('')}
+        ${marks.map(m => `<span class="mark ${m.fixed ? 'fixed' : ''}" style="left:${m.t / DURATION * 100}%"></span>`).join('')}
+        <span class="head" id="head" style="left:${t / DURATION * 100}%"></span>
+      </div>
+      <div class="chapters">${CHAPTERS.map((c, i) => { const end = (CHAPTERS[i + 1] || { t: DURATION }).t; return `<button style="flex:${end - c.t}" class="${i === ci ? 'on' : ''}" onclick="seek(${c.t})" title="${c.title}">${c.title}</button>`; }).join('')}</div>
     </div>
-    <div class="wave" id="wave" onclick="seekWave(event)">
-      ${BARS.map((h, i) => `<i style="height:${Math.min(h, 62)}px" class="${i / BARS.length < t / DURATION ? 'p' : ''}"></i>`).join('')}
-      ${(marks || []).map(m => `<span class="mark ${m.fixed ? 'fixed' : ''}" style="left:${m.t / DURATION * 100}%" title="${fmt(m.t)}"></span>`).join('')}
-      <span class="head" id="head" style="left:${t / DURATION * 100}%"></span>
-    </div>
-    <div class="chapters">${CHAPTERS.map((c, i) => { const end = (CHAPTERS[i + 1] || { t: DURATION }).t; return `<button style="flex:${end - c.t}" class="${i === ci ? 'on' : ''}" onclick="seek(${c.t})" title="${c.title}">${c.title}</button>`; }).join('')}</div>
   </div>`;
 }
 function transcriptHTML() {
   const cur = lineAt(S.player.t);
-  let lastCh = -1;
+  let last = -1;
   return TRANSCRIPT.map((l, i) => {
     const ch = chapterAt(l.t);
-    const head = ch !== lastCh ? `<div class="chapter-h">${ch + 1}. ${CHAPTERS[ch].title}</div>` : '';
-    lastCh = ch;
+    const head = ch !== last ? `<div class="ch-h">${String(ch + 1).padStart(2, '0')} · ${CHAPTERS[ch].title}</div>` : '';
+    last = ch;
     return `${head}<div class="tl ${i === cur ? 'on' : ''}" data-i="${i}" onclick="seek(${l.t})"><time>${fmt(l.t)}</time><div><div class="who">${l.who}</div><p>${l.text}${(l.refs || []).map(r => `<sup class="ref" onclick="event.stopPropagation();showSource(${r})">${r}</sup>`).join('')}</p></div></div>`;
   }).join('');
 }
 function updatePlayer() {
-  const t = S.player.t;
-  const tm = $('#tm'); if (!tm) return;
+  const t = S.player.t, tm = $('#tm'); if (!tm) return;
   tm.textContent = `${fmt(t)} / ${fmt(DURATION)}`;
   $('#head').style.left = (t / DURATION * 100) + '%';
   document.querySelectorAll('#wave i').forEach((b, i) => b.classList.toggle('p', i / BARS.length < t / DURATION));
@@ -774,7 +764,7 @@ function updatePlayer() {
   });
 }
 function seek(t) { S.player.t = Math.min(DURATION, Math.max(0, t)); updatePlayer(); }
-function seekWave(e) { const r = $('#wave').getBoundingClientRect(); seek((e.clientX - r.left) / r.width * DURATION); }
+function seekWave(ev) { const r = $('#wave').getBoundingClientRect(); seek((ev.clientX - r.left) / r.width * DURATION); }
 function togglePlay() {
   S.player.playing = !S.player.playing;
   $('#playBtn').innerHTML = S.player.playing ? icon.pause : icon.play;
@@ -782,158 +772,151 @@ function togglePlay() {
   if (S.player.playing) timer = setInterval(() => { S.player.t += 1; if (S.player.t >= DURATION) stopPlayback(); updatePlayer(); }, 250);
 }
 function stopPlayback() { clearInterval(timer); S.player.playing = false; }
-function playClip(t) { seek(t - 3); if (!S.player.playing) togglePlay(); toast(`Playing clip at ${fmt(t)}`); }
+function playClip(t) { seek(t - 3); if (!S.player.playing) togglePlay(); toast(`Playing from ${fmt(t - 3)}`); }
 function showSource(n) {
   const s = SOURCES.find(x => x.n === n);
-  modal(`<span class="pill info">Source ${n}</span><h2 style="margin-top:10px">${s.title}</h2><div class="muted" style="margin-top:4px">${s.by}</div>
+  modal(`${chip(['info', 'Source ' + n])}<h2 style="margin-top:12px;font-size:20px;line-height:1.3">${s.title}</h2><div class="muted" style="margin-top:4px">${s.by}</div>
     <div class="divider"></div>
-    <div class="small muted" style="margin-bottom:6px">Passage that supports this line</div>
-    <blockquote class="preview" style="margin:0;padding:12px 16px;border-left:3px solid var(--info);background:var(--info-soft);border-radius:0 10px 10px 0">“…the decipherment proceeded not from the Greek alone but from the recognition that the hieroglyphic script combined phonetic and semantic signs…”</blockquote>
-    <div class="small muted" style="margin-top:8px">p. 34 · saved copy from Nov 14, 2026 · supports ${s.claims} claims in this episode</div>
-    <div class="foot"><button class="btn" onclick="closeModal()">Close</button><button class="btn primary">Open saved copy</button></div>`);
+    <span class="label">Supporting passage</span>
+    <blockquote class="q" style="margin-top:10px">“…the decipherment proceeded not from the Greek alone but from the recognition that the hieroglyphic script combined phonetic and semantic signs…”</blockquote>
+    <div class="small muted" style="margin-top:10px">p. 34 · saved copy from Nov 14, 2026 · supports ${s.claims} claims in this episode</div>
+    <div class="foot"><button class="btn" onclick="closeModal()">Close</button><button class="btn white">Open saved copy</button></div>`);
 }
 
 /* ---------- Review ---------- */
-function renderReview() {
+function renderReview(e) {
   const open = FINDINGS.filter(f => !S.fixed.includes(f.id));
   const sel = [...S.selected].filter(id => open.some(f => f.id === id));
   const marks = FINDINGS.map(f => ({ t: f.t, fixed: S.fixed.includes(f.id) }));
   const findings = FINDINGS.map(f => {
-    const fixed = S.fixed.includes(f.id);
+    const fixed = S.fixed.includes(f.id), on = S.selected.has(f.id);
     return `<div class="finding">
-      ${fixed ? '<span style="color:var(--ok);font-weight:700">✓</span>' : `<input type="checkbox" ${S.selected.has(f.id) ? 'checked' : ''} onchange="toggleSel(${f.id},this.checked)">`}
+      ${fixed ? '<span class="cb fixed">✓</span>' : `<span class="cb ${on ? 'on' : ''}" onclick="toggleSel(${f.id})">${on ? '✓' : ''}</span>`}
       <div>
-        <div class="row" style="gap:8px"><b>${fmt(f.t)}</b><span class="pill ${fixed ? 'ok' : 'warn'}">${fixed ? `Re-recorded in master ${S.master}` : f.label}</span></div>
-        <div class="cmp"><span>Script</span><span class="s">${f.script}</span><span>Heard</span><span class="s">${fixed ? f.script.replace(/<\/?mark>/g, '') : f.heard}</span></div>
+        <div class="row" style="gap:10px"><span class="mono" style="font-size:13px;color:var(--text)">${fmt(f.t)}</span>${chip(fixed ? ['ok', `Re-recorded · master ${S.master}`] : ['warn', f.label])}</div>
+        <div class="cmp"><span class="k">Script</span><span class="v">${f.script}</span><span class="k">Heard</span><span class="v">${fixed ? f.script.replace(/<\/?mark>/g, '') : f.heard}</span></div>
       </div>
       <button class="clip" onclick="playClip(${f.t})"><span class="tri"></span>${fixed ? 'After' : 'Listen'}</button>
     </div>`;
   }).join('');
-
   $('#body').innerHTML = `
-    <div class="grid-2">
+    ${playerHTML(e, marks)}
+    <div class="cols">
       <div class="stack">
-        ${playerHTML(marks)}
         <div class="card">
-          <div class="pad" style="padding-bottom:6px">
-            <div class="row" style="justify-content:space-between">
-              <div><h2>Spots worth a listen</h2><div class="muted small" style="margin-top:2px">Where the recording doesn't match the script word for word.</div></div>
-              <button class="btn primary" ${sel.length ? '' : 'disabled'} onclick="reRecord()">Re-record ${sel.length || ''} selected</button>
+          <div class="pad" style="padding-bottom:4px">
+            <div class="row" style="justify-content:space-between;align-items:flex-start">
+              <div><h2>Spots worth a listen</h2><div class="muted small" style="margin-top:3px">Where the recording doesn't match the script word for word.</div></div>
+              <button class="btn white" ${sel.length ? '' : 'disabled'} onclick="reRecord()">Re-record${sel.length ? ' ' + sel.length : ''}</button>
             </div>
           </div>
-          <div style="padding:0 24px 8px">${findings}
-            <details class="fold"><summary>${MINOR.length} recognizer differences in names and spelling — most likely fine</summary>
-              ${MINOR.map(([a, b, t]) => `<div class="minor"><span class="mono muted">${t}</span><span>${a}</span><span class="arrow">→ heard “${b}”</span><button class="clip" style="margin-left:auto" onclick="playClip(${+t.split(':')[0] * 60 + +t.split(':')[1]})"><span class="tri"></span>Listen</button></div>`).join('')}
+          <div style="padding:4px 24px 12px">${findings}
+            <details class="fold"><summary>${MINOR.length} spelling differences in names. Most likely fine.</summary>
+              ${MINOR.map(([a, b, t]) => `<div class="minor"><span class="mono muted">${t}</span><span>${a}</span><span class="muted">heard “${b}”</span><button class="clip" style="margin-left:auto" onclick="playClip(${+t.split(':')[0] * 60 + +t.split(':')[1]})"><span class="tri"></span>Listen</button></div>`).join('')}
             </details>
           </div>
         </div>
         <div class="card"><div class="tabs"><button class="on">Transcript</button></div><div class="transcript">${transcriptHTML()}</div></div>
       </div>
-
-      <div class="stack summary-card">
-        <div class="card">
-          <div class="pad" style="padding-bottom:14px"><h2>Automatic checks</h2></div>
-          <div class="check-sum" style="border-top:1px solid var(--line)">
-            <div><b>64/64</b><span>claims sourced</span></div>
-            <div><b>29:48</b><span>measured length</span></div>
-            <div><b>3</b><span>lines fixed automatically</span></div>
-          </div>
-        </div>
+      <div class="stack sticky">
         <div class="card pad">
           <h2>Accept the episode</h2>
-          <p class="muted small" style="margin:8px 0 16px">You accept exactly the recording you listened to: <b style="color:var(--ink)">master ${S.master}</b>. Remaining spots don't block acceptance; it's your call.</p>
-          ${open.length ? `<div class="callout" style="margin-bottom:14px">${open.length} spot${open.length > 1 ? 's' : ''} still open</div>` : `<div class="callout ok" style="margin-bottom:14px">All spots resolved</div>`}
-          <button class="btn accent lg" style="width:100%" onclick="openAccept()">Accept master ${S.master}</button>
+          <p class="muted small" style="margin:8px 0 18px">You accept exactly the recording you heard: <b style="color:var(--text)">master ${S.master}</b>. Open spots don't block you. It's your call.</p>
+          <div class="checks" style="margin-bottom:16px">
+            <div><b>64</b><span>claims sourced</span></div>
+            <div><b>29:48</b><span>length</span></div>
+            <div><b>${3 + S.fixed.length}</b><span>lines fixed</span></div>
+          </div>
+          ${open.length ? `<div class="note" style="margin-bottom:14px">${open.length} spot${open.length > 1 ? 's' : ''} still open</div>` : `<div class="note ok" style="margin-bottom:14px">All spots resolved</div>`}
+          <button class="btn grad lg" style="width:100%" onclick="openAccept()">Accept master ${S.master}</button>
         </div>
       </div>
     </div>`;
 }
-function toggleSel(id, on) { on ? S.selected.add(id) : S.selected.delete(id); route(); }
+function toggleSel(id) { S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); route(); }
 function reRecord() {
-  const ids = [...S.selected].filter(id => !S.fixed.includes(id));
-  modal(`<h2>Re-record ${ids.length} spot${ids.length > 1 ? 's' : ''}?</h2>
-    <p class="muted">Only these lines are recorded again, with a little context on each side so they blend in. The rest of the episode stays untouched. You'll get master ${S.master + 1} to listen to.</p>
-    <div class="sum-line"><span class="muted">Estimated cost</span><span>$0.04</span></div>
-    <div class="foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="doReRecord()">Re-record</button></div>`);
+  const n = [...S.selected].filter(id => !S.fixed.includes(id)).length;
+  modal(`<h2>Re-record ${n} spot${n > 1 ? 's' : ''}?</h2>
+    <p>Only these lines are recorded again, with a little context on each side so they blend in. The rest stays untouched. You'll get master ${S.master + 1} to listen to.</p>
+    <div class="kv"><span>Estimated cost</span><span>$0.04</span></div>
+    <div class="foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn white" onclick="doReRecord()">Re-record</button></div>`);
 }
 function doReRecord() {
-  closeModal(); toast('Re-recording… splicing into a new master');
-  setTimeout(() => { S.fixed.push(...[...S.selected].filter(id => !S.fixed.includes(id))); S.master += 1; route(); toast(`Master ${S.master} is ready. Listen to the fixed spots.`); }, 1100);
+  closeModal(); toast('Re-recording and splicing a new master…');
+  setTimeout(() => { S.fixed.push(...[...S.selected].filter(id => !S.fixed.includes(id))); S.master += 1; route(); toast(`Master ${S.master} is ready`); }, 1100);
 }
 function openAccept() {
   modal(`<h2>Accept master ${S.master}?</h2>
-    <p class="muted">This locks the recording you heard. Show notes and export files are built from it. To change it later, you create a new version; this one stays available.</p>
-    <label class="field-label small" style="margin-top:14px">Note <span class="muted" style="font-weight:400">· optional</span></label>
-    <textarea placeholder="e.g. Listened in full, sounds good"></textarea>
-    <div class="foot"><button class="btn" onclick="closeModal()">Not yet</button><button class="btn accent" onclick="closeModal();setStage(curId(),'release');S.tab.rel='transcript';toast('Accepted. Show notes are ready.');route()">Accept</button></div>`);
+    <p>This locks the recording you heard. Show notes and exports are built from it. Later changes create a new version; this one stays available.</p>
+    <span class="label" style="display:block;margin:16px 0 8px">Note · optional</span>
+    <textarea placeholder="Listened in full, sounds good"></textarea>
+    <div class="foot"><button class="btn" onclick="closeModal()">Not yet</button><button class="btn grad" onclick="closeModal();setStage(curId(),'release');S.tab.rel='transcript';toast('Accepted. Show notes are ready.');route()">Accept</button></div>`);
 }
 
 /* ---------- Release ---------- */
-function renderRelease() {
+function renderRelease(e) {
   const tab = S.tab.rel;
-  const tabs = [['transcript', 'Transcript'], ['sources', 'Sources', SOURCES.length + 33], ['notes', 'Show notes'], ['versions', 'Versions', S.version]];
+  const tabs = [['transcript', 'Transcript'], ['sources', 'Sources', SOURCES.length], ['notes', 'Show notes'], ['versions', 'Versions', S.version], ['export', 'Export']];
   let content;
   if (tab === 'transcript') content = `<div class="transcript">${transcriptHTML()}</div>`;
   else if (tab === 'sources') content = `<div class="pad">
-      <div class="caveat"><b>Caveat said on air ·</b> The “Je tiens l'affaire!” story comes from a later family account. The episode presents it as such (18:48).</div>
-      <div class="caveat"><b>Caveat said on air ·</b> Sources disagree on how much Champollion owed to Young. The episode gives both views (22:10).</div>
-      <div style="margin-top:12px">${SOURCES.map(s => `<div class="src"><span class="num">${s.n}</span><div><b>${s.title}</b><div class="small muted">${s.by}</div><div class="kind" style="margin-top:4px">${s.kind}</div></div><span class="small muted">${s.claims} claims</span></div>`).join('')}</div>
-      <div class="small muted" style="padding-top:10px">+ 33 sources read during research but not cited on air</div></div>`;
+      <div class="caveat"><b>Said on air · 18:48</b> The “Je tiens l'affaire!” story comes from a later family account. The episode says so.</div>
+      <div class="caveat" style="margin-bottom:16px"><b>Said on air · 22:10</b> Sources disagree on how much Champollion owed to Young. Both views are given.</div>
+      ${SOURCES.map(s => `<div class="src"><span class="num">${s.n}</span><div><b>${s.title}</b><div class="small muted">${s.by} · ${s.kind}</div></div><span class="small muted">${s.claims} claims</span></div>`).join('')}
+      <div class="small muted" style="padding-top:12px">+ 33 sources read but not cited on air</div></div>`;
   else if (tab === 'notes') content = `<div class="pad notes">
       <p>The Rosetta Stone came with a translation, yet it took twenty-three years to read its hieroglyphs. Maya and Daniel follow Thomas Young's half-solution and Jean-François Champollion's bet on Coptic, up to the letter of 27 September 1822, and explain what was actually solved that day.</p>
-      <ul>${CHAPTERS.map(c => `<li><span class="mono muted">${fmt(c.t)}</span> ${c.title}</li>`).join('')}</ul>
-      <p style="margin-top:12px" class="small muted">Sources: ${SOURCES.length} cited · full list included in export</p>
-      <button class="btn sm" style="margin-top:4px">Copy show notes</button></div>`;
+      <ul>${CHAPTERS.map(c => `<li><span class="mono muted">${fmt(c.t)}</span>&nbsp;&nbsp;${c.title}</li>`).join('')}</ul>
+      <button class="btn sm">Copy show notes</button></div>`;
   else if (tab === 'versions') content = `<div class="pad">
-      ${S.version > 1 ? `<div class="ver"><b>Version ${S.version} <span class="pill ok">Current</span></b><span class="small muted">just now</span><span class="small muted">Script edit in act 3 · re-checked 6 claims · re-recorded 4 lines</span></div>` : ''}
-      <div class="ver"><b>Version 1 ${S.version === 1 ? '<span class="pill ok">Current</span>' : ''}</b><span class="small muted">Nov 14, 14:40</span><span class="small muted">Master ${S.master} accepted${S.fixed.length ? ` · ${S.fixed.length} spots re-recorded` : ''} · 29:48</span></div>
-      <div class="divider"></div>
-      <a href="javascript:void 0" class="small muted">View production log</a></div>`;
-  else content = `<div class="pad exports">
-      ${[['MP3', 'Episode audio', '29:48 · 128 kbps · 28.6 MB'], ['WAV', 'Master audio', '29:48 · 48 kHz · 343 MB'], ['SRT', 'Transcript', 'Timed captions + plain text'], ['MD', 'Show notes', 'Description, chapters, sources'], ['ZIP', 'Everything', 'All of the above + source list']].map(([ft, n, d]) => `<div class="ex"><span class="ft">${ft}</span><div class="grow"><b>${n}</b><div class="small muted">${d}</div></div><button class="btn sm" onclick="toast('Preparing ${n.toLowerCase()}…')">Download</button></div>`).join('')}</div>`;
-
+      ${S.version > 1 ? `<div class="ver"><div><b>Version ${S.version}</b> ${chip(['ok', 'Current'])}<div class="small muted">Edit in act 3 · 6 claims re-checked · 4 lines re-recorded</div></div><span class="small muted">just now</span></div>` : ''}
+      <div class="ver"><div><b>Version 1</b> ${S.version === 1 ? chip(['ok', 'Current']) : ''}<div class="small muted">Master ${S.master} accepted${S.fixed.length ? ` · ${S.fixed.length} spots re-recorded` : ''} · 29:48</div></div><span class="small muted">Nov 14, 14:40</span></div>
+      <div class="divider"></div><a href="javascript:void 0" class="small muted">View production log →</a></div>`;
+  else content = `<div class="pad">
+      ${[['MP3', 'Episode audio', '29:48 · 128 kbps · 28.6 MB'], ['WAV', 'Master audio', '29:48 · 48 kHz · 343 MB'], ['SRT', 'Transcript', 'Timed captions and plain text'], ['MD', 'Show notes', 'Description, chapters, sources'], ['ZIP', 'Everything', 'All of the above']].map(([ft, n, d]) => `<div class="ex"><span class="ft">${ft}</span><div class="grow"><b>${n}</b><div class="small muted">${d}</div></div><button class="btn sm" onclick="toast('Preparing ${n.toLowerCase()}…')">Download</button></div>`).join('')}</div>`;
   $('#body').innerHTML = `
-    <div class="grid-2">
-      <div class="stack">
-        ${playerHTML()}
-        <div class="card">
-          <div class="tabs">${[...tabs, ['export', 'Export']].map(([k, n, c]) => `<button class="${tab === k ? 'on' : ''}" onclick="setTab('rel','${k}')">${n}${c ? `<span class="count">${c}</span>` : ''}</button>`).join('')}</div>
-          ${content}
-        </div>
+    ${playerHTML(e)}
+    <div class="cols">
+      <div class="card">
+        <div class="tabs">${tabs.map(([k, n, c]) => `<button class="${tab === k ? 'on' : ''}" onclick="setTab('rel','${k}')">${n}${c ? `<span class="count">${c}</span>` : ''}</button>`).join('')}</div>
+        ${content}
       </div>
-      <div class="stack summary-card">
+      <div class="stack sticky">
         <div class="card pad">
-          <h2>Ready</h2>
-          <p class="muted small" style="margin:6px 0 12px">Every claim is sourced, the recording matches the script, and you accepted it.</p>
-          <div class="sum-line"><span>Length</span><span>29:48</span></div>
-          <div class="sum-line"><span>Claims checked</span><span>64</span></div>
-          <div class="sum-line"><span>Sources cited</span><span>${SOURCES.length}</span></div>
-          <div class="sum-line"><span>Version</span><span>${S.version} · master ${S.master}</span></div>
-          <div class="sum-line"><span>Cost</span><span>$5.82</span></div>
-          <button class="btn primary" style="width:100%;margin-top:14px" onclick="setTab('rel','export')">Export</button>
+          <div class="ready-badge">✓</div>
+          <h2>Ready to publish</h2>
+          <p class="muted small" style="margin:6px 0 14px">Every claim is sourced, the recording matches the script, and you accepted it.</p>
+          <div class="kv"><span>Length</span><span>29:48</span></div>
+          <div class="kv"><span>Claims checked</span><span>64</span></div>
+          <div class="kv"><span>Sources cited</span><span>${SOURCES.length}</span></div>
+          <div class="kv"><span>Version</span><span>${S.version} · master ${S.master}</span></div>
+          <div class="kv"><span>Cost</span><span>$5.82</span></div>
+          <button class="btn white" style="width:100%;margin-top:16px" onclick="setTab('rel','export')">Export</button>
         </div>
         <div class="card pad">
           <h3>Need a change?</h3>
-          <p class="muted small" style="margin:6px 0 12px">Edit a line or the brief. Only affected parts are re-checked and re-recorded. This version stays available.</p>
+          <p class="muted small" style="margin:6px 0 14px">Only affected parts are re-checked and re-recorded. This version stays available.</p>
           <button class="btn" style="width:100%" onclick="openRevise()">Revise episode</button>
         </div>
       </div>
     </div>`;
 }
 function openRevise() {
+  const v = S.version + 1;
   modal(`<h2>Revise episode</h2>
-    <p class="muted">Changes create version ${S.version + 1}. The current version stays available until the new one is checked and accepted.</p>
-    <div class="choice-grid" style="margin-top:14px">
-      <button class="choice on" onclick="this.parentNode.querySelectorAll('.choice').forEach(c=>c.classList.remove('on'));this.classList.add('on')"><b>Tell the editor</b><span class="muted small">Describe what to change</span></button>
-      <button class="choice" onclick="this.parentNode.querySelectorAll('.choice').forEach(c=>c.classList.remove('on'));this.classList.add('on')"><b>Change the brief</b><span class="muted small">Question, length, format</span></button>
+    <p>Changes create version ${v}. The current one stays available until the new one is checked and accepted.</p>
+    <div class="pick">
+      <button class="on" onclick="this.parentNode.querySelectorAll('button').forEach(c=>c.classList.remove('on'));this.classList.add('on')"><b>Tell the editor</b><span class="muted small">Describe what to change</span></button>
+      <button onclick="this.parentNode.querySelectorAll('button').forEach(c=>c.classList.remove('on'));this.classList.add('on')"><b>Change the brief</b><span class="muted small">Question, length, hosts</span></button>
     </div>
-    <textarea style="margin-top:14px" placeholder="e.g. Act 3 is too long. Say more about Åkerblad's work on demotic."></textarea>
-    <div class="callout" style="margin-top:14px">Changed parts go through fact-check, recording and your review again.</div>
-    <div class="foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="closeModal();if(curId()==='hieroglyphs')S.version+=1;setStage(curId(),'production',2);toast('Version ${S.version + 1} started');route()">Start revision</button></div>`);
+    <textarea style="margin-top:14px" placeholder="Act 3 runs long. Say more about Åkerblad's work on demotic."></textarea>
+    <div class="foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn grad" onclick="closeModal();if(curId()==='hieroglyphs')S.version+=1;setStage(curId(),'production',2);toast('Version ${v} started');route()">Start revision</button></div>`);
 }
 
 /* ---------- Prototype switcher ---------- */
 function renderProto() {
+  const onHier = s => location.hash.includes('/e/hieroglyphs') && S.hier === s;
+  const go = () => { if (location.hash === '#/e/hieroglyphs') route(); else location.hash = '#/e/hieroglyphs'; };
   const items = [
     ['Episodes', () => { location.hash = '#/'; }, () => !location.hash.replace(/^#\/?/, '')],
     ['New episode', () => { location.hash = '#/new'; }, () => location.hash.startsWith('#/new')],
@@ -943,12 +926,10 @@ function renderProto() {
     ['Release', () => { S.hier = 'release'; go(); }, () => onHier('release')],
   ];
   const id = location.hash.startsWith('#/e/') && curId();
-  if (id && ep(id) && getStage(id)[0] !== 'release') items.push(['Next step →', () => nextStep(id), () => false]);
+  const next = id && ep(id) && getStage(id)[0] !== 'release';
   window._proto = items;
-  $('#proto').innerHTML = `<div class="proto-h">Prototype</div>${items.map(([n, , on], i) => `<button class="${on() ? 'on' : ''}" onclick="_proto[${i}][1]()">${n}</button>`).join('')}`;
+  $('#proto').innerHTML = `<div class="proto-h">Prototype</div>${items.map(([n, , on], i) => `<button class="${on() ? 'on' : ''}" onclick="_proto[${i}][1]()">${n}</button>`).join('')}${next ? `<button class="next" onclick="nextStep('${id}')">Next step →</button>` : ''}`;
 }
-function onHier(s) { return location.hash.includes('/e/hieroglyphs') && S.hier === s; }
-function go() { if (location.hash === '#/e/hieroglyphs') route(); else location.hash = '#/e/hieroglyphs'; }
 
 const initial = new URLSearchParams(location.search).get('state');
 if (['production', 'attention', 'review', 'release'].includes(initial)) S.hier = initial;
