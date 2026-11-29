@@ -26,7 +26,7 @@ class Network:
                 raise ValueError("missing pad token")
             self.tokenizer.enable_padding(pad_id=pad_id)
             options = ort.SessionOptions()
-            options.intra_op_num_threads = 1
+            options.intra_op_num_threads = 0  # all cores; results do not depend on threading
             options.inter_op_num_threads = 1
             options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
             filename = next(name for name in spec["files"] if name.endswith(".onnx"))
