@@ -78,13 +78,47 @@ class ProductionSettings(Contract):
         return self
 
 
+class ShowHost(Contract):
+    """A permanent host: manner and knowledge, never a topical biography or turn rules."""
+
+    speaker_id: Text
+    display_name: Text
+    role: Literal["teller", "listener"]
+    character: Text
+    knowledge_boundary: Text | None = None
+    voice_id: Text
+
+
+class ShowHosts(Contract):
+    """Immutable show-level hosts of a recorded conversation; a change is a new revision."""
+
+    contract: Literal["show-hosts/1"] = "show-hosts/1"
+    revision_id: UUID
+    situation: Text
+    hosts: list[ShowHost] = Field(min_length=2, max_length=2)
+
+    @model_validator(mode="after")
+    def one_teller_one_listener(self):
+        if sorted(host.role for host in self.hosts) != ["listener", "teller"]:
+            raise ValueError("show_hosts_require_one_teller_and_one_listener")
+        if len({host.speaker_id for host in self.hosts}) != len(self.hosts):
+            raise ValueError("show_host_speaker_ids_must_be_unique")
+        if any(host.role == "listener" and not host.knowledge_boundary for host in self.hosts):
+            raise ValueError("listening_host_requires_knowledge_boundary")
+        return self
+
+    def host(self, role):
+        return next(host for host in self.hosts if host.role == role)
+
+
 class ProductionConfig(Contract):
     contract: Literal["episode-production/1"] = "episode-production/1"
     run_id: UUID
     topic: Text
     output_language: Text = "ru"
-    format: Literal["solo"] = "solo"
+    format: Literal["solo", "dialogue"] = "solo"
     speaker_label: Text = "РАССКАЗЧИК"
+    hosts: ShowHosts | None = None
     audience: Text = "Любознательный взрослый слушатель без специальной подготовки."
     knowledge_cutoff: Text = Field(default_factory=lambda: datetime.now(timezone.utc).date().isoformat())
     min_seconds: int = Field(default=720, gt=0)
@@ -92,8 +126,17 @@ class ProductionConfig(Contract):
     max_seconds: int = Field(default=900, gt=0)
     settings: ProductionSettings
 
+    @model_serializer(mode="wrap")
+    def preserve_solo_shape(self, handler):
+        data = handler(self)
+        if data.get("hosts") is None:
+            data.pop("hosts", None)
+        return data
+
     @model_validator(mode="after")
     def ordered_duration(self):
+        if (self.format == "dialogue") != (self.hosts is not None):
+            raise ValueError("dialogue_episode_requires_show_hosts")
         if not self.min_seconds <= self.target_seconds <= self.max_seconds:
             raise ValueError("episode_duration_out_of_order")
         if self.settings.audio_profile.synthesis.output_language != self.output_language:

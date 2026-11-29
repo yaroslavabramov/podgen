@@ -6,6 +6,15 @@ from podgen.research.hosted.contracts import ResearchConfig
 from podgen.writing.editorial_contract import Assignment
 
 
+def speakers(config):
+    if config.hosts is None:
+        return [dict(label=config.speaker_label, function="Рассказчик", speech_register="Разговорный")]
+    return [
+        dict(label=host.speaker_id, function=host.character, speech_register="Разговорный")
+        for host in config.hosts.hosts
+    ]
+
+
 def assignment(config):
     return Assignment(
         key=str(config.run_id),
@@ -15,7 +24,7 @@ def assignment(config):
         listener_outcome=config.topic,
         format=config.format,
         output_language=config.output_language,
-        speakers=[dict(label=config.speaker_label, function="Рассказчик", speech_register="Разговорный")],
+        speakers=speakers(config),
         duration=dict(
             target_seconds=config.target_seconds,
             min_seconds=config.min_seconds,

@@ -11,7 +11,12 @@ from pydantic import ValidationError
 
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
-from podgen.episodes.production.contracts import AudioVerification, ProductionConfig, ProductionSettings
+from podgen.episodes.production.contracts import (
+    AudioVerification,
+    ProductionConfig,
+    ProductionSettings,
+    ShowHosts,
+)
 from podgen.episodes.production.export import export, status
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.episodes.production.prepare import prepare
@@ -64,6 +69,9 @@ def parser():
             child.add_argument("--audio-template", type=Path)
             child.add_argument("--max-research-jobs", type=int)
             child.add_argument("--audio-budget-usd")
+            child.add_argument(
+                "--hosts", type=Path, help="ShowHosts JSON; records the episode as a two-host conversation"
+            )
         if name in ("start", "run", "resume"):
             child.add_argument("--step", action="store_true", help="Return when research needs another poll")
             child.add_argument("--poll-seconds", type=float, default=15)
@@ -129,6 +137,11 @@ def configuration(args, repo, project):
         target_seconds=args.target_seconds,
         max_seconds=args.max_seconds,
         settings=settings,
+        **(
+            dict(format="dialogue", hosts=ShowHosts.model_validate_json(args.hosts.read_text()))
+            if args.hosts
+            else {}
+        ),
     )
 
 
