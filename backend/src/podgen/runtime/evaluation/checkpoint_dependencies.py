@@ -6,6 +6,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.references import walk_values
 from podgen.persistence.database import query
 from podgen.persistence.private_journal.contracts import PrivateObjectUse
+from podgen.persistence.private_journal.lineage import lineage
 from podgen.persistence.read_authorization import _read_connection
 
 
@@ -31,9 +32,9 @@ def resolve(phase, kind, data, by_kind):
             rows = query(
                 tx,
                 """SELECT entry_id,archive_ids FROM execution_entries
-                WHERE project_id=:p AND run_id=:r AND archive_ids && CAST(:ids AS uuid[])""",
+                WHERE project_id=:p AND run_id=ANY(CAST(:runs AS uuid[])) AND archive_ids && CAST(:ids AS uuid[])""",
                 p=journal.project,
-                r=phase.run_id,
+                runs=lineage(tx, journal.project, phase.run_id),
                 ids=missing,
             ).mappings()
             by_alias.update({str(alias): row["entry_id"] for row in rows for alias in row["archive_ids"]})

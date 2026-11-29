@@ -82,6 +82,10 @@ def publish(repo, tx, project, command):
         raise ContractError("invalid_semantic_execution_sources")
     if command.entry_id not in sources:
         raise ContractError("semantic_result_missing_own_checkpoint")
+    from .lineage import lineage
+
+    # A continuation may cite reads retained by the runs it continues, under their own access.
+    runs = lineage(tx, project, command.run_id)
     # A complete audit may cite many earlier reads. Its semantic provenance is
     # separate from the few control parents of an individual external operation.
     for offset in range(0, len(sources), 64):
@@ -90,9 +94,9 @@ def publish(repo, tx, project, command):
             query(
                 tx,
                 """SELECT entry_id,run_id,input_set_id FROM execution_entries
-            WHERE project_id=:p AND run_id=:r AND entry_id=ANY(CAST(:ids AS uuid[]))""",
+            WHERE project_id=:p AND run_id=ANY(CAST(:runs AS uuid[])) AND entry_id=ANY(CAST(:ids AS uuid[]))""",
                 p=project,
-                r=command.run_id,
+                runs=runs,
                 ids=list(batch),
             ).mappings()
         )
