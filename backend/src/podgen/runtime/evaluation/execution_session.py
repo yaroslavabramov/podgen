@@ -1,5 +1,7 @@
 """One run's prepared inputs and expected coordinator revision; no permission cache."""
 
+from uuid import UUID
+
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.references import walk_values
@@ -17,6 +19,7 @@ class ExecutionSession:
         self._receipt = None
         self._continuation = None
         self._bindings = {}
+        self._lineage = {}
         self._generic_inputs = {}
         self._head_run, self._head = None, None
         self._charge_run, self._charge_step, self._charges = None, None, {}
@@ -41,11 +44,12 @@ class ExecutionSession:
                 )
                 private = {str(identity) for row in rows for identity in row["archive_ids"]}
                 for row in rows:
-                    if row["run_id"] != run_id:
+                    # A continuation may cite evidence retained by the runs it continues, under their access.
+                    if row["run_id"] != run_id and row["run_id"] not in self._ancestors(run_id):
                         from podgen.domain.errors import AccessDenied
 
                         raise AccessDenied()
-                    access.inputs(self.repo, tx, self.project, run_id, row["input_set_id"])
+                    access.inputs(self.repo, tx, self.project, row["run_id"], row["input_set_id"])
             roots = [root for root in roots if root["ref"].get("record_id") not in private]
         known = self.sets.get(run_id)
         if known and not roots:
@@ -82,6 +86,22 @@ class ExecutionSession:
         self.sets[run_id] = bind(self.repo, self.project, run_id, roots)
         self.remember_input_roots(run_id)
         return self.sets[run_id]
+
+    def _ancestors(self, run_id):
+        """Runs whose saved work this run explicitly continues; immutable manifest data."""
+        if run_id not in self._lineage:
+            from .journal import EvaluationJournal
+
+            journal, found, pending = EvaluationJournal(self.repo, self.project), [], [run_id]
+            while pending:
+                command = journal.manifest(pending.pop())["command"]
+                for key in ("editorial_parent_run_id", "material_parent_run_id", "planning_parent_run_id"):
+                    parent = command.get(key)
+                    if parent is not None and UUID(parent) not in found:
+                        found.append(UUID(parent))
+                        pending.append(UUID(parent))
+            self._lineage[run_id] = frozenset(found)
+        return self._lineage[run_id]
 
     def prepare_context(self, run_id, context):
         return self.prepare(run_id, evaluation=[ref for _, _, ref in walk_values(context)])
