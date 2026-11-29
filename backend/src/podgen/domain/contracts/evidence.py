@@ -57,7 +57,7 @@ class SourceRevision(Contract):
     published_at: SourceDate | None = None
     modified_at: SourceDate | None = None
     applicability: Applicability | None = None
-    acquisition_kind: Literal["http", "browser_snapshot", "upload", "connector"]
+    acquisition_kind: Literal["http", "browser_snapshot", "browser_download", "upload", "connector"]
     acquisition_record_ref: RuntimeRef
     rights: SourceRights
     source_metadata_evidence: list[dict[str, JsonValue]]
