@@ -12,6 +12,7 @@ from uuid import uuid5
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.writing import author_plan, source_passages
+from podgen.writing.model_references import run_references
 from podgen.writing.plan_selection import from_manifest as selection_from_manifest
 from podgen.writing.projection_versions import manifest_version
 from podgen.writing.projections import role_payload
@@ -83,6 +84,14 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
         for role, ref in pinned["prompt_refs"].items()
     }
     plan = own_plan["accepted_plan"] if own_plan else materials.fixed.plan.model_dump(mode="json")
+    # The teller receives the writer's draft view of the research; it has no tools to page further.
+    from . import source_tool_contract
+    from .research_annex import attach as attach_annex
+    from .research_annex import restore as restore_annex
+
+    tools = source_tool_contract.from_manifest(manifest)
+    durable = bool(tools and tools["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8"))
+    restore_annex(journal, command.run_id, materials)
     teller_base = role_payload(
         "draft",
         materials,
@@ -91,7 +100,13 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
         plan_selection_contract=selection_from_manifest(manifest),
         author_plan_handoff=author_plan.from_manifest(manifest),
         author_source_excerpts=source_passages.from_manifest(manifest),
+        research_navigation=durable,
     )
+    if durable:
+        attach_annex(teller_base, materials, plan)
+    references = run_references(materials, manifest)
+    if references is not None:  # model-facing labels replace technical identities, as for the writer
+        teller_base = references.translate(teller_base)
     views = {
         TELLER: data(teller_base, spec),
         LISTENER: data(dict(output_language=materials.output_language), spec),
