@@ -29,7 +29,7 @@ class Speech:
         return audio_response(request.provider, signal(seconds=3))
 
 
-def setup_episode(repo, scope, producer, monkeypatch):
+def setup_episode(repo, scope, producer, monkeypatch, *, hosts=None, models=None):
     request, _ = setup(repo, scope, producer)
     monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
     monkeypatch.setenv("TEST_RESEARCH_KEY", "fixture")
@@ -68,7 +68,10 @@ def setup_episode(repo, scope, producer, monkeypatch):
         accepts_variable_research_cost=True,
     )
     config = ProductionConfig(
-        run_id=uuid4(), topic="Как расшифровали египетские иероглифы", settings=settings
+        run_id=uuid4(),
+        topic="Как расшифровали египетские иероглифы",
+        settings=settings,
+        **(dict(format="dialogue", hosts=hosts) if hosts is not None else {}),
     )
     fetcher = Fetcher()
 
@@ -78,7 +81,7 @@ def setup_episode(repo, scope, producer, monkeypatch):
     hosted = Provider(
         response("completed", steps=[dict(type="model_output", content=[dict(type="text", text=REPORT)])])
     )
-    models, speech = ResearchProvider(), Speech()
+    models, speech = models or ResearchProvider(), Speech()
     runner = EpisodeProduction(
         repo,
         scope[0],

@@ -52,6 +52,10 @@ def command(config, journal, progress):
         max_plan_revisions=1,
         max_script_revisions=2 - progress.get("revisions_used", 0),
         initial_script_ref=progress.get("continuation_script_ref"),
+        # The first run records the dialogue; a material continuation revises the saved recording.
+        recording=dict(hosts=config.hosts.model_dump(mode="json"))
+        if config.hosts is not None and progress.get("continuation_script_ref") is None
+        else None,
         material_parent_run_id=parent,
         limits=original
         if budgeted

@@ -50,8 +50,18 @@ def freeze(journal, store, materials, guard, parent_run_ids=()):
 def retold(store, shared_input_ref, materials):
     """Sources admitted for the same research remain valid when only who tells the story changed."""
     from podgen.domain.contracts.common import RuntimeRef
+    from podgen.domain.errors import AccessDenied
     from podgen.runtime.evaluation.reusable_plan import same_story_input
 
-    return same_story_input(
-        store.repo, store.project, RuntimeRef.model_validate(shared_input_ref), materials.packet
-    )
+    try:
+        from .contracts import ResearchPacket
+
+        # Compare the saved inputs themselves, never an in-memory view that may not belong to the reference.
+        current = ResearchPacket.model_validate(
+            store.repo.get_runtime(store.project, materials.shared_ref)["content"]
+        )
+        return same_story_input(
+            store.repo, store.project, RuntimeRef.model_validate(shared_input_ref), current
+        )
+    except AccessDenied:
+        return False  # an input this actor cannot read is never treated as the same research

@@ -44,7 +44,11 @@ def import_fragment(journal, fragment, cache):
             SynthesisUtterance(utterance_id=uid, speaker=row["speaker"], text=row["text"][start:end])
         )
         selectors.append(dict(utterance_id=str(uid), utterance_index=index, char_start=start, char_end=end))
-    source = SynthesisInput(utterances=utterances, direction=fragment.direction)
+    speakers = {utterance.speaker for utterance in utterances}
+    voices = {speaker: voice for speaker, voice in fragment.speaker_voices.items() if speaker in speakers}
+    if fragment.speaker_voices and set(voices) != speakers:
+        raise ContractError("audio_fragment_speaker_voice_missing")
+    source = SynthesisInput(utterances=utterances, direction=fragment.direction, speaker_voices=voices)
     return dict(
         contract="evaluation-audio-source/1",
         purpose="evaluation",

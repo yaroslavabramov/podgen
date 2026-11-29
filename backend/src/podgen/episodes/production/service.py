@@ -73,9 +73,6 @@ class EpisodeProduction:
         self._save("writing")
 
     def _writing(self):
-        if self.config.format == "dialogue":
-            # The writer never composes a dialogue; the recording stage is connected separately.
-            raise ContractError("episode_dialogue_recording_not_connected")
         journal = EvaluationJournal(self.repo, self.project)
         run_id = self.progress.get("writing_run_id")
         if run_id is None:

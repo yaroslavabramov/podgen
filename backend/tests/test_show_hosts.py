@@ -3,14 +3,16 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from podgen.episodes.production.contracts import ProductionConfig, ProductionSettings, ShowHosts
+from podgen.episodes.production.contracts import ProductionConfig, ProductionSettings
 from podgen.episodes.production.topic import speakers
+from podgen.writing.hosts import ShowHosts
 from tests.audio_cases import config as audio_config
 
 
 def hosts(**changes):
     value = dict(
         revision_id=str(uuid4()),
+        words_per_second="2.5",
         situation="Pavel prepared today's story and tells it to Anna, who hears it for the first time.",
         hosts=[
             dict(speaker_id="ПАВЕЛ", display_name="Павел", role="teller", character="calm", voice_id="v1"),

@@ -31,7 +31,7 @@ class FullRenderConfig(TargetedComparisonConfig):
         return ASSEMBLY_INPUT
 
 
-def partition(script, outcome_ref, limit):
+def partition(script, outcome_ref, limit, speaker_voices=None):
     fragments, selections, size = [], [], 0
 
     def flush():
@@ -42,6 +42,7 @@ def partition(script, outcome_ref, limit):
                     fragment_id=f"part-{len(fragments) + 1:04d}",
                     outcome_ref=outcome_ref,
                     selections=selections,
+                    **(dict(speaker_voices=speaker_voices) if speaker_voices else {}),
                 )
             )
             selections, size = [], 0
@@ -81,7 +82,8 @@ def partition(script, outcome_ref, limit):
 def configuration(config, outcome, script):
     profile = config.settings.audio_profile
     provider = profile.synthesis.provider
-    parts = partition(script, outcome, config.settings.audio_max_part_characters)
+    voices = {host.speaker_id: host.voice_id for host in config.hosts.hosts} if config.hosts else None
+    parts = partition(script, outcome, config.settings.audio_max_part_characters, voices)
     verification = config.settings.audio_verification
     # A verified render may retake every part once per repair round.
     return FullRenderConfig(

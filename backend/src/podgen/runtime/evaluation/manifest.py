@@ -185,6 +185,30 @@ def create_manifest(repo, generation, command, journal, materials):
             "technical script versions; canonical EpisodeSpec/StoryPlan/ScriptRevision mapping remains open",
         ],
     )
+    if command.recording is not None:
+        from podgen.writing.prompts.composition import read as read_prompt
+        from podgen.writing.recording import LISTENER, TELLER
+
+        from .recording_stage import KEY as RECORDING_KEY
+        from .recording_stage import pin as recording_pin
+
+        recording_prompts = {}
+        for role in (TELLER, LISTENER):
+            prompt = repo.create(
+                command.project_id,
+                "PromptDefinition",
+                dict(
+                    role=role,
+                    template=read_prompt(role + ".md"),
+                    placeholders=[],
+                    examples=[],
+                    compiler_version=COMPILER_VERSION,
+                ),
+                producer=producer,
+                operation_id=uuid5(command.run_id, "prompt:" + role),
+            )
+            recording_prompts[role] = prompt.ref.model_dump(mode="json")
+        manifest[RECORDING_KEY] = recording_pin(command.recording, recording_prompts)
     from podgen.writing.research_materials.pinning import KEY as RESEARCH_KEY
     from podgen.writing.research_materials.pinning import pin as research_pin
 

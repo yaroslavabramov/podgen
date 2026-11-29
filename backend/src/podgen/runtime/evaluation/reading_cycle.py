@@ -94,7 +94,12 @@ def execute_reading_cycle(
             raise RunFailure("initial_script_changed", run_id=command.run_id)
         outputs["draft"], records["draft"] = script, script_ref
     else:
-        initial = execute_stage("draft", **common, outputs=outputs, records=records, own_plan=own_plan)
+        if command.recording is not None:
+            from .recording_stage import execute_recording
+
+            initial = execute_recording(**common, own_plan=own_plan)
+        else:
+            initial = execute_stage("draft", **common, outputs=outputs, records=records, own_plan=own_plan)
         script, script_ref = initial.output, initial.ref.model_dump(mode="json")
         outputs["draft"], records["draft"] = script, script_ref
         totals["input"] += initial.input_tokens

@@ -4,6 +4,7 @@ from pydantic import Field, field_validator, model_validator
 
 from podgen.domain.contracts.common import UUID, ArtifactRef, Contract, PositiveInt, RuntimeRef
 from podgen.writing.behavior import CANDIDATES, NARRATIVES, PRODUCTION, ProfileName
+from podgen.writing.recording import RecordingSpec
 
 Stage = Literal[
     "draft",
@@ -63,6 +64,8 @@ class WritingRunCommand(Contract):
     repeat_index: int = Field(default=0, ge=0)
     review_anchor_policy: Literal["strict", "bounded-selection-v1"] = "strict"
     limits: RunLimits = Field(default_factory=RunLimits)
+    # A dialogue draft recorded as a conversation of the show hosts instead of written by the author.
+    recording: RecordingSpec | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -97,6 +100,13 @@ class WritingRunCommand(Contract):
 
     @model_validator(mode="after")
     def planning_profiles(self):
+        if self.recording is not None and (
+            self.input_contract != "editorial-role-packets/1"
+            or self.review_mode != "independent-readings/1"
+            or self.initial_script_ref is not None
+            or self.editorial_parent_run_id is not None
+        ):
+            raise ValueError("recording_requires_editorial_inputs_and_independent_readings")
         if self.material_parent_run_id is not None and (
             self.material_parent_run_id == self.run_id
             or self.plan_mode != "fixed-plan"
@@ -172,6 +182,8 @@ class RunFailure(Exception):
 def command_payload(command):
     """Keep fingerprints of pre-policy strict commands stable."""
     payload = command.model_dump(mode="json")
+    if command.recording is None:
+        payload.pop("recording")
     if command.material_parent_run_id is None:
         payload.pop("material_parent_run_id")
     if command.behavior_profile is None:

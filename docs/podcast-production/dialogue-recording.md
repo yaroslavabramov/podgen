@@ -34,7 +34,7 @@ The plan's fields about opened and addressed expectations (`promises_opened`, `p
 
 ## Recording
 
-The `record` stage replaces the writer stage for dialogue. Input: the accepted plan, the research materials, `ShowHosts` and the budget. Output: a `WriteOutput` of the hosts' utterances, the same contract the writer produces.
+For a dialogue episode the writing run's `draft` stage is recorded instead of written (`WritingRunCommand.recording`, `conversation-recording/1`). Input: the accepted plan, the research materials, `ShowHosts` and the budget. Output: a `WriteOutput` of the hosts' utterances, the same contract the writer produces, so the reading cycle that follows is unchanged. The run pins the teller and listener instructions (`record-teller.md`, `record-listener.md`) and their response schemas in the manifest under `conversation_recording`.
 
 A recording proceeds as follows:
 
@@ -49,9 +49,9 @@ Recording limits: number of turns, a cost ceiling, and per-response token limits
 
 ## Persistence, retries and accounting
 
-- Each turn is its own journal record: the request, the exact provider response, token and cache accounting, the resulting utterance and its act label. Prepared and discarded paragraphs remain in the teller's response; only spoken ones enter the conversation.
-- A rerun continues from the last saved turn and does not repeat paid requests. An uncertain turn outcome is resolved like other stages, never by resubmission.
-- The finished recording is fixed by one record with the `WriteOutput` hash and references to every turn, the `ShowHosts` revision, the plan and the materials. It then becomes the initial script of the ordinary reading cycle (`initial_script_ref`).
+- Each request is a durable physical turn of the `draft` invocation, with its own request, count receipt, provider response and usage. Prepared and discarded paragraphs remain in the teller's response; only spoken ones enter the conversation.
+- A rerun rebuilds the conversation from the saved turns; a submitted turn reuses its archived response, so completed paid work is not repeated. An uncertain turn outcome is resolved like other stages, never by resubmission.
+- The finished recording is the `draft` output record (`writing-evaluation-output-v1`) with the `ShowHosts` revision and the accepted plan reference. A material continuation revises that saved recording and does not record again.
 - Recording cost counts against the episode budget together with the writing stages; the episode report shows it on its own line.
 
 ## Readings and revision
@@ -64,17 +64,17 @@ The finished recording goes through the existing cycle: listener and fact-check,
 
 ## Synthesis
 
-`speaker_bindings` bind each host to its `VoiceProfile`. Synthesis parts are cut at whole utterances and never split one. Audio verification and phrase replacement work per speaker: a replacement is rendered in the voice of the host whose utterance it replaces, with neighbouring utterances for intonation. Verification confirms that every utterance sounds in its host's voice.
+Each host's `voice_id` binds its speaker to a voice of the episode's synthesis profile; every synthesis part carries `speaker_voices` for the speakers it contains. Parts are cut at whole utterances. Recognition checks the words of a dialogue part as of a solo one, and a phrase replacement is rendered in the voice of the speaker whose utterance it replaces, with neighbouring utterances for intonation.
 
-## Implementation order
+## Operating
 
-1. `ShowHosts` and a dialogue `Assignment` built from it; episode settings refer to the revision.
-2. The `record` stage with its turn journal, clock, recovery and accounting; tests for resuming after interruption, provider rejection and a response cut by its limit.
-3. Connecting the recording to the episode: plan → recording → reading cycle with `initial_script_ref`.
-4. Two-voice synthesis, audio verification and per-speaker phrase replacement.
-5. A live episode on a new topic from start to finish, with listening.
+`episode_cli prepare|start --hosts hosts.json` records the episode as a conversation of the given `ShowHosts`. Without `--hosts` an episode stays solo and its saved configuration keeps its shape.
 
 ## Not established
+
+- No live episode has run through the integrated path yet; the evidence comes from the evaluation scripts.
+- Audio verification does not check that each utterance sounds in its host's voice; that needs speaker attribution or listening.
+- A turn cut by its output limit fails the recording instead of retrying with a larger limit.
 
 - Evidence covers one topic, one voice pair, Russian and about thirty minutes.
 - The plan's first act is tight for the solo writer as well; the clock does not fix it.

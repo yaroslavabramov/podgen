@@ -12,6 +12,7 @@ from podgen.research.hosted.corpus_acquisition import CorpusAcquisition
 from podgen.runtime.evaluation.audio.contracts import VoiceCandidate
 from podgen.runtime.evaluation.audio.fidelity.contracts import RecognitionPrice
 from podgen.runtime.evaluation.contracts import RunLimits
+from podgen.writing.hosts import ShowHosts
 
 from .duration_reference import SavedDurationReference
 
@@ -76,39 +77,6 @@ class ProductionSettings(Contract):
         if self.acquisition.reuse_selection_ids:
             raise ValueError("new_episode_cannot_reuse_another_reports_selection")
         return self
-
-
-class ShowHost(Contract):
-    """A permanent host: manner and knowledge, never a topical biography or turn rules."""
-
-    speaker_id: Text
-    display_name: Text
-    role: Literal["teller", "listener"]
-    character: Text
-    knowledge_boundary: Text | None = None
-    voice_id: Text
-
-
-class ShowHosts(Contract):
-    """Immutable show-level hosts of a recorded conversation; a change is a new revision."""
-
-    contract: Literal["show-hosts/1"] = "show-hosts/1"
-    revision_id: UUID
-    situation: Text
-    hosts: list[ShowHost] = Field(min_length=2, max_length=2)
-
-    @model_validator(mode="after")
-    def one_teller_one_listener(self):
-        if sorted(host.role for host in self.hosts) != ["listener", "teller"]:
-            raise ValueError("show_hosts_require_one_teller_and_one_listener")
-        if len({host.speaker_id for host in self.hosts}) != len(self.hosts):
-            raise ValueError("show_host_speaker_ids_must_be_unique")
-        if any(host.role == "listener" and not host.knowledge_boundary for host in self.hosts):
-            raise ValueError("listening_host_requires_knowledge_boundary")
-        return self
-
-    def host(self, role):
-        return next(host for host in self.hosts if host.role == role)
 
 
 class ProductionConfig(Contract):
