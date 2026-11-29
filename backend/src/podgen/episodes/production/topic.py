@@ -31,8 +31,9 @@ def assignment(config):
             max_seconds=config.max_seconds,
         ),
         knowledge_cutoff=config.knowledge_cutoff,
+        # A measured voice estimate describes one narrator; a recording converts time with the hosts' rate.
         duration_estimate=config.settings.duration_reference.estimate
-        if config.settings.duration_reference
+        if config.settings.duration_reference and config.hosts is None
         else None,
         required_topics=[],
         excluded_topics=[],

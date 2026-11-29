@@ -80,3 +80,16 @@ def test_solo_configuration_keeps_its_saved_shape():
     config = ProductionConfig(run_id=uuid4(), topic="t", settings=settings())
     assert "hosts" not in config.model_dump(mode="json")
     assert [s["label"] for s in speakers(config)] == ["РАССКАЗЧИК"]
+
+
+def test_dialogue_assignment_carries_no_single_narrator_duration_estimate():
+    from types import SimpleNamespace
+
+    from podgen.episodes.production.topic import assignment
+
+    config = ProductionConfig(
+        run_id=uuid4(), topic="t", format="dialogue", hosts=hosts(), settings=settings()
+    )
+    reference = SimpleNamespace(estimate=object())
+    object.__setattr__(config.settings, "duration_reference", reference)
+    assert assignment(config).duration_estimate is None
