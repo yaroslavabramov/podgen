@@ -33,6 +33,17 @@ def resolve(journal, ref):
         or source["source_script_ref"] != result["source_script_ref"]
     ):
         raise ContractError("fidelity_assembly_source_mismatch")
+    if not source["source"].get("speaker_voices"):
+        # Assemblies prepared before the full source carried voices take them from their parts.
+        from .source import merged_voices
+
+        parts = [
+            journal.base.read(RuntimeRef.model_validate(part["source_ref"]))["source"]
+            for part in manifest["parts"]
+        ]
+        voices = merged_voices(parts)
+        if voices:
+            source = dict(source, source=dict(source["source"], speaker_voices=voices))
     return dict(
         kind="assembly",
         audio_ref=ref.model_dump(mode="json"),

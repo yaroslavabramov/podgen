@@ -53,6 +53,7 @@ def export_review(repo, project, row, folder):
     audit = final_audit(audio, config, verification)
     folder = Path(folder)
     export_fidelity(audio, audit, folder / "recognition")
+    _write_master(audio, master, folder / "master.wav")  # exactly the master under review, repairs included
     status = json.loads((folder / "recognition/status.json").read_text())
     report = json.loads((folder / "recognition" / status["current"]["current_result"]["path"]).read_text())[
         "report"
@@ -169,6 +170,17 @@ def accept(repo, project, journal, reason):
             raise ContractError("episode_accepted_master_changed")
         return row
     return journal.review(dict(row["progress"], audio_acceptance=acceptance), "accepted")
+
+
+def _write_master(audio, master, path):
+    from podgen.domain.contracts.common import BlobRef
+    from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
+    from podgen.runtime.evaluation.audio.subjects import audio_subject
+
+    binding = AudioSubject.model_validate(master)
+    subject = audio_subject(audio, binding)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(audio.base.read_blob(binding.ref, BlobRef.model_validate(subject["audio_blob"])))
 
 
 def export_package(repo, project, row, folder):

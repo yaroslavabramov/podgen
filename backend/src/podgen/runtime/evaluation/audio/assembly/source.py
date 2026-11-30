@@ -44,6 +44,7 @@ def prepare_sources(journal, config, *, samples=None, outcomes=()):
                 UtteranceSelection(utterance_index=i) for i in range(len(outcome["output"]["utterances"]))
             ],
             direction=SparseDirection.model_validate(first["source"]["source"]["direction"]),
+            speaker_voices=merged_voices(p["source"]["source"] for p in parts),
         ),
         {RuntimeRef.model_validate(value.binding["records"][0]["ref"]): value for value in outcomes},
     )
@@ -55,3 +56,13 @@ def prepare_sources(journal, config, *, samples=None, outcomes=()):
     if selectors != full["selectors"] or utterances != full["source"]["utterances"]:
         raise ContractError("assembly_requires_full_ordered_utterance_coverage")
     return full, parts
+
+
+def merged_voices(sources):
+    """The one voice of each dialogue speaker across the parts; a solo episode has none."""
+    voices = {}
+    for source in sources:
+        for speaker, voice in source.get("speaker_voices", {}).items():
+            if voices.setdefault(speaker, voice) != voice:
+                raise ContractError("assembly_speaker_voice_conflict")
+    return voices
