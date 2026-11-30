@@ -33,6 +33,16 @@ def final_audit(audio, config, verification):
     return audit_config(audio, config, config.settings.audio_verification, verification["master"], name)
 
 
+def reprocess(repo, project, row, reason):
+    """Rebuild the final findings from the saved recognition receipt; the recognizer is not called."""
+    from podgen.runtime.evaluation.audio.fidelity.service import reprocess as reprocess_fidelity
+
+    if row["status"] != "assembled":
+        raise ContractError("episode_reprocess_requires_unaccepted_master")
+    config, audio, verification, _ = context(repo, project, row)
+    return reprocess_fidelity(audio, final_audit(audio, config, verification), reason)
+
+
 def export_review(repo, project, row, folder):
     """Recognition findings of the verified master with clips, as files and a readable page."""
     from podgen.runtime.evaluation.audio.fidelity.export import export as export_fidelity

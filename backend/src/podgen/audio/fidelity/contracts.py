@@ -73,7 +73,7 @@ class CandidateReportV5(CandidateReport):
     contract: Literal[
         "literal-fidelity-candidates/5", "literal-fidelity-candidates/6", "literal-fidelity-candidates/7"
     ]
-    review_routing: Literal["fidelity-review-routing/1"] | None = None
+    review_routing: Literal["fidelity-review-routing/1", "fidelity-review-routing/2"] | None = None
     alignment: AlignmentProvenance
 
 
@@ -83,7 +83,7 @@ class CandidateV7(Candidate):
 
 class CandidateReportV7(CandidateReportV5):
     contract: Literal["literal-fidelity-candidates/7"]
-    review_routing: Literal["fidelity-review-routing/1"]
+    review_routing: Literal["fidelity-review-routing/1", "fidelity-review-routing/2"]
     candidates: list[CandidateV7]
 
 

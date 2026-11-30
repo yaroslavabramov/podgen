@@ -78,6 +78,11 @@ def parser():
             child.add_argument("--export-dir", type=Path, required=name == "start")
         if name in ("export", "review", "repair", "accept"):
             child.add_argument("--export-dir", type=Path, required=True)
+        if name == "review":
+            child.add_argument(
+                "--reprocess-reason",
+                help="Rebuild findings from the saved recognition under the current routing; no provider call",
+            )
         if name == "repair":
             child.add_argument("--candidate-id", type=UUID, action="append", required=True)
             child.add_argument("--reason", default="The user confirmed these findings on the review page.")
@@ -165,6 +170,8 @@ def reviewing(args, repo, project, journal):
             status(journal.read()),
             package=review.export_package(repo, project, journal.read(), args.export_dir),
         )
+    if getattr(args, "reprocess_reason", None):
+        review.reprocess(repo, project, journal.read(), args.reprocess_reason)
     return dict(
         status(journal.read()), review=review.export_review(repo, project, journal.read(), args.export_dir)
     )
