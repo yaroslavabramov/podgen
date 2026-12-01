@@ -36,12 +36,41 @@ class DocumentProjection:
     def lock_key(self, key):
         return f"source-document:{self.index.journal.project}:{key}"
 
-    def lock_transaction(self, tx, key):
+    def prepared(self, tx, documents):
+        """Inspect a bounded set under the same locks used by individual builders."""
+        if not documents:
+            return set()
+        keys = sorted(documents)
         held = one(
-            tx, "SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0)) AS held", key=self.lock_key(key)
+            tx,
+            "SELECT bool_and(pg_try_advisory_xact_lock(hashtextextended(lock_key,0))) AS held "
+            "FROM unnest(CAST(:keys AS text[])) AS locks(lock_key)",
+            keys=[self.lock_key(key) for key in keys],
         )
         if not held["held"]:
             raise RetrievalUnavailable("source_search_document_build_busy")
+        rows = query(
+            tx,
+            "SELECT * FROM source_search_documents WHERE project_id=:p AND document_key=ANY(:keys)",
+            p=self.index.journal.project,
+            keys=keys,
+        ).mappings()
+        ready = set()
+        for row in rows:
+            key = row["document_key"]
+            self.validate(row, *documents[key])
+            if row["completed"]:
+                ready.add(key)
+        return ready
+
+    def validate(self, row, doc, language):
+        if (row["source_sha256"], row["source_length"], row["profile"], row["language"]) != (
+            doc.digest,
+            len(doc.text),
+            self.index.storage_profile,
+            language,
+        ):
+            raise Conflict("source_search_document_binding_changed")
 
     @contextmanager
     def lock(self, key):
@@ -62,13 +91,7 @@ class DocumentProjection:
         params = dict(p=self.index.journal.project, document=key)
         row = one(tx, "SELECT * FROM source_search_documents WHERE " + DOCUMENT, **params)
         if row is not None:
-            if (row["source_sha256"], row["source_length"], row["profile"], row["language"]) != (
-                doc.digest,
-                len(doc.text),
-                self.index.storage_profile,
-                language,
-            ):
-                raise Conflict("source_search_document_binding_changed")
+            self.validate(row, doc, language)
             return dict(row)
         query(
             tx,

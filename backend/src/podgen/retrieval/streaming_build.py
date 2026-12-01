@@ -31,14 +31,11 @@ def build(search, source_id, doc, code):
             return
         cursor = state["cursor_position"]
         prepared = iter(prepared_batches(doc.text, search.models, search.profile, cursor=cursor))
-        while True:
+        while cursor < len(doc.text):
             # Read/tokenize one bounded window and materialize one inference
             # batch. Close its read snapshot before any model computation.
             with read_sources([doc]):
-                batch = next(prepared, None)
-                if batch is None:
-                    break
-                ranges, following, texts = batch
+                ranges, following, texts = next(prepared)
             vectors = search.models.embed(texts) if ranges else np.empty((0, 384))
             if (
                 vectors.shape != (len(ranges), 384)
