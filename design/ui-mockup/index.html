@@ -278,25 +278,33 @@ h3 { font-size: 14.5px; letter-spacing: -.01em; }
 sup.ref { font-size: 10px; font-weight: 700; color: var(--info); background: var(--info-bg); border-radius: 5px; padding: 1px 5px; margin-left: 3px; cursor: pointer; }
 
 /* Findings */
-.finding { display: grid; grid-template-columns: 22px 1fr auto; gap: 14px; padding: 18px 0; border-top: 1px solid var(--line); align-items: start; }
-.finding:first-child { border-top: 0; }
-.cb { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line-2); display: grid; place-items: center; cursor: pointer; margin-top: 1px; font-size: 12px; color: #111; font-weight: 800; }
-.cb.on { background: var(--text); border-color: var(--text); }
-.cb.fixed { background: var(--ok); border-color: var(--ok); }
+.spot { display: grid; grid-template-columns: 1fr auto; gap: 8px 18px; padding: 18px 0; border-top: 1px solid var(--line); }
+.spot:first-child { border-top: 0; }
+.spot.ok > div:first-child { opacity: .55; }
+.spot-top { display: flex; align-items: center; gap: 10px; }
+.spot-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .cmp { display: grid; grid-template-columns: 52px 1fr; gap: 6px 12px; margin-top: 10px; font-size: 14.5px; }
 .cmp .k { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); padding-top: 3px; }
 .cmp .v { color: var(--text-2); }
 .cmp mark { background: rgba(255, 181, 71, .22); color: var(--warn); border-radius: 4px; padding: 0 3px; }
 .cmp del { color: #ff8a8a; background: rgba(255, 90, 90, .14); border-radius: 4px; padding: 0 3px; }
 .cmp ins { text-decoration: none; color: var(--warn); background: rgba(255, 181, 71, .18); border-radius: 4px; padding: 0 3px; }
-.clip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-2); background: var(--s2); border-radius: 99px; height: 30px; padding: 0 12px 0 10px; font-size: 12.5px; cursor: pointer; font-weight: 550; }
+.clip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-2); background: var(--s2); border-radius: 99px; height: 30px; padding: 0 12px 0 10px; font-size: 12.5px; cursor: pointer; font-weight: 550; white-space: nowrap; }
 .clip:hover { background: var(--s3); }
 .clip .tri { width: 0; height: 0; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
-details.fold summary { cursor: pointer; color: var(--muted); font-size: 13.5px; padding: 14px 0 6px; list-style: none; border-top: 1px solid var(--line); }
-details.fold summary:hover { color: var(--text-2); }
-details.fold summary::before { content: "+  "; }
-details.fold[open] summary::before { content: "−  "; }
-.minor { display: flex; gap: 12px; align-items: center; font-size: 13.5px; padding: 8px 0; color: var(--text-2); }
+.verdict { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.verdict button { border: 0; background: transparent; color: var(--muted); padding: 5px 11px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.verdict button:hover { color: var(--text); }
+.verdict button.defect.on { background: rgba(255, 90, 90, .18); color: #ff8a8a; }
+.verdict button.fine.on { background: var(--ok-bg); color: var(--ok); }
+.group-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 0 4px; border-top: 1px solid var(--line); }
+.group-h .label { color: var(--text-2); }
+.decided { display: flex; align-items: center; gap: 10px; white-space: nowrap; flex: none; padding-top: 4px; font-size: 12.5px; color: var(--muted); }
+.decided .track { width: 90px; height: 4px; border-radius: 99px; background: var(--s3); overflow: hidden; }
+.decided .track i { display: block; height: 100%; background: var(--text-2); }
+.review-foot { display: flex; align-items: center; gap: 14px; padding: 16px 24px; border-top: 1px solid var(--line); background: var(--s2); border-radius: 0 0 var(--r) var(--r); }
+.review-foot .grow { flex: 1; font-size: 13px; color: var(--muted); }
+.wave .mark.defect { background: #ff6b6b; box-shadow: 0 0 0 3px var(--s1), 0 0 10px #ff6b6b; }
 .checks { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .checks > div { background: var(--s2); border-radius: 12px; padding: 12px 14px; }
 .checks b { display: block; font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
@@ -420,11 +428,15 @@ const SOURCES = [
   { n: 5, title: 'Rosetta Stone (EA24), collection record', by: 'The British Museum', kind: 'Museum record', claims: 3 },
 ];
 
-const FINDINGS = [
-  { id: 0, t: 532, label: 'Dropped words', script: 'Young published his findings anonymously in the <mark>1819</mark> supplement to the Encyclopaedia Britannica.', heard: 'Young published his findings anonymously in the <del>1819</del> supplement to the Encyclopaedia Britannica.' },
-  { id: 1, t: 787, label: 'Repeated words', script: 'Champollion had a different weapon: he spoke Coptic, the last stage of the Egyptian language.', heard: 'Champollion had a different weapon: he spoke Coptic, the last stage of the Egyptian, <ins>the Egyptian</ins> language.' },
+const SPOTS = [
+  { id: 'f1', t: 532, kind: 'major', label: 'Dropped words', script: 'Young published his findings anonymously in the <mark>1819</mark> supplement to the Encyclopaedia Britannica.', heard: 'Young published his findings anonymously in the <del>1819</del> supplement to the Encyclopaedia Britannica.' },
+  { id: 'f2', t: 787, kind: 'major', label: 'Repeated words', script: 'Champollion had a different weapon: he spoke Coptic, the last stage of the Egyptian language.', heard: 'Champollion had a different weapon: he spoke Coptic, the last stage of the Egyptian, <ins>the Egyptian</ins> language.' },
+  { id: 'f3', t: 1402, kind: 'major', label: 'Added words', script: 'Reading full texts took decades more.', heard: 'Reading full texts <ins>actually</ins> took decades more.' },
+  { id: 'm1', t: 238, kind: 'minor', label: 'Word heard differently', script: 'the <mark>demotic</mark> text in the middle band', heard: 'the <del>demonic</del> text in the middle band' },
+  { id: 'm2', t: 401, kind: 'minor', label: 'Name spelling', script: 'the Swedish diplomat <mark>Åkerblad</mark> had already tried', heard: 'the Swedish diplomat <del>Akerblad</del> had already tried' },
+  { id: 'm3', t: 1114, kind: 'minor', label: 'Name spelling', script: 'his letter to Monsieur <mark>Dacier</mark>', heard: 'his letter to Monsieur <del>Daysier</del>' },
+  { id: 'm4', t: 1267, kind: 'minor', label: 'Name spelling', script: 'the cartouche of <mark>Ramesses</mark> was the second test', heard: 'the cartouche of <del>Ramses</del> was the second test' },
 ];
-const MINOR = [['Ramesses', 'Ramses', '21:07'], ['Åkerblad', 'Akerblad', '06:41'], ['Dacier', 'Daysier', '18:34'], ['demotic', 'demonic', '03:58']];
 
 const EPISODES = [
   { id: 'hieroglyphs', title: 'How the Egyptian hieroglyphs were deciphered', question: 'How did scholars actually crack hieroglyphs, and why did it take 23 years after the Rosetta Stone was found?', minutes: 30, format: 'Conversation', hosts: 'Maya & Daniel', lang: 'English', color: 0, glyph: '𓂀', updated: '2 min ago' },
@@ -475,7 +487,7 @@ const hostNames = f => (f.format === 'Solo' ? f.hosts.slice(0, 1) : f.hosts).map
 /* ---------- State ---------- */
 const S = {
   hier: 'production', progress: 3,
-  master: 1, fixed: [], selected: new Set([0, 1]), version: 1,
+  master: 1, fixed: {}, verdict: {}, version: 1,
   tab: { prod: 'script', rel: 'transcript' },
   form: { topic: '', minutes: 30, format: 'Conversation', hosts: ['maya', 'daniel'], files: ['Robinson — Cracking the Egyptian Code.pdf'], more: false },
   player: { t: 532, playing: false },
@@ -777,7 +789,7 @@ function playerHTML(e, marks = []) {
       </div>
       <div class="wave" id="wave" onclick="seekWave(event)">
         ${BARS.map((h, i) => `<i style="height:${Math.min(h, 54)}px" class="${i / BARS.length < t / DURATION ? 'p' : ''}"></i>`).join('')}
-        ${marks.map(m => `<span class="mark ${m.fixed ? 'fixed' : ''}" style="left:${m.t / DURATION * 100}%"></span>`).join('')}
+        ${marks.map(m => `<span class="mark ${m.cls || ''}" style="left:${m.t / DURATION * 100}%"></span>`).join('')}
         <span class="head" id="head" style="left:${t / DURATION * 100}%"></span>
       </div>
       <div class="chapters">${CHAPTERS.map((c, i) => { const end = (CHAPTERS[i + 1] || { t: DURATION }).t; return `<button style="flex:${end - c.t}" class="${i === ci ? 'on' : ''}" onclick="seek(${c.t})" title="${c.title}">${c.title}</button>`; }).join('')}</div>
@@ -830,21 +842,28 @@ function showSource(n) {
 }
 
 /* ---------- Review ---------- */
-function renderReview(e) {
-  const open = FINDINGS.filter(f => !S.fixed.includes(f.id));
-  const sel = [...S.selected].filter(id => open.some(f => f.id === id));
-  const marks = FINDINGS.map(f => ({ t: f.t, fixed: S.fixed.includes(f.id) }));
-  const findings = FINDINGS.map(f => {
-    const fixed = S.fixed.includes(f.id), on = S.selected.has(f.id);
-    return `<div class="finding">
-      ${fixed ? '<span class="cb fixed">✓</span>' : `<span class="cb ${on ? 'on' : ''}" onclick="toggleSel(${f.id})">${on ? '✓' : ''}</span>`}
-      <div>
-        <div class="row" style="gap:10px"><span class="mono" style="font-size:13px;color:var(--text)">${fmt(f.t)}</span>${chip(fixed ? ['ok', `Re-recorded · master ${S.master}`] : ['warn', f.label])}</div>
-        <div class="cmp"><span class="k">Script</span><span class="v">${f.script}</span><span class="k">Heard</span><span class="v">${fixed ? f.script.replace(/<\/?mark>/g, '') : f.heard}</span></div>
+function spotHTML(f) {
+  const fixed = S.fixed[f.id], v = S.verdict[f.id];
+  const chipv = fixed ? ['ok', `Re-recorded in master ${fixed}`] : [f.kind === 'major' ? 'warn' : '', f.label];
+  return `<div class="spot ${v === 'ok' ? 'ok' : ''}">
+    <div>
+      <div class="spot-top"><span class="mono" style="font-size:13px;color:var(--text)">${fmt(f.t)}</span>${chip(chipv)}</div>
+      <div class="cmp"><span class="k">Script</span><span class="v">${f.script}</span><span class="k">Heard</span><span class="v">${fixed ? f.script.replace(/<\/?mark>/g, '') : f.heard}</span></div>
+    </div>
+    <div class="spot-side">
+      <button class="clip" onclick="playClip(${f.t})"><span class="tri"></span>${fixed ? 'New take' : 'Listen'}</button>
+      <div class="verdict">
+        <button class="defect ${v === 'defect' ? 'on' : ''}" onclick="setVerdict('${f.id}','defect')">${fixed ? 'Still wrong' : 'Defect'}</button>
+        <button class="fine ${v === 'ok' ? 'on' : ''}" onclick="setVerdict('${f.id}','ok')">Sounds fine</button>
       </div>
-      <button class="clip" onclick="playClip(${f.t})"><span class="tri"></span>${fixed ? 'After' : 'Listen'}</button>
-    </div>`;
-  }).join('');
+    </div>
+  </div>`;
+}
+function renderReview(e) {
+  const decided = SPOTS.filter(f => S.verdict[f.id]).length;
+  const defects = SPOTS.filter(f => S.verdict[f.id] === 'defect');
+  const major = SPOTS.filter(f => f.kind === 'major'), minor = SPOTS.filter(f => f.kind === 'minor');
+  const marks = SPOTS.map(f => ({ t: f.t, cls: S.verdict[f.id] === 'defect' ? 'defect' : S.verdict[f.id] === 'ok' ? 'fixed' : '' }));
   $('#body').innerHTML = `
     ${playerHTML(e, marks)}
     <div class="cols">
@@ -852,14 +871,19 @@ function renderReview(e) {
         <div class="card">
           <div class="pad" style="padding-bottom:4px">
             <div class="row" style="justify-content:space-between;align-items:flex-start">
-              <div><h2>Spots worth a listen</h2><div class="muted small" style="margin-top:3px">Where the recording doesn't match the script word for word.</div></div>
-              <button class="btn white" ${sel.length ? '' : 'disabled'} onclick="reRecord()">Re-record${sel.length ? ' ' + sel.length : ''}</button>
+              <div><h2>Spots to check</h2><div class="muted small" style="margin-top:3px">The recording was transcribed and compared to the script. Listen to each spot and decide if it's a real defect.</div></div>
+              <div class="decided"><div class="track"><i style="width:${decided / SPOTS.length * 100}%"></i></div>${decided} of ${SPOTS.length}</div>
             </div>
           </div>
-          <div style="padding:4px 24px 12px">${findings}
-            <details class="fold"><summary>${MINOR.length} spelling differences in names. Most likely fine.</summary>
-              ${MINOR.map(([a, b, t]) => `<div class="minor"><span class="mono muted">${t}</span><span>${a}</span><span class="muted">heard “${b}”</span><button class="clip" style="margin-left:auto" onclick="playClip(${+t.split(':')[0] * 60 + +t.split(':')[1]})"><span class="tri"></span>Listen</button></div>`).join('')}
-            </details>
+          <div style="padding:4px 24px 8px">
+            <div class="group-h" style="border-top:0;padding-top:10px"><span class="label">Words lost or added · ${major.length}</span></div>
+            ${major.map(spotHTML).join('')}
+            <div class="group-h"><span class="label">Probably the recognizer, not the voice · ${minor.length}</span><button class="btn sm ghost" onclick="${minor.map(f => `S.verdict['${f.id}']='ok'`).join(';')};route()">Mark all as fine</button></div>
+            ${minor.map(spotHTML).join('')}
+          </div>
+          <div class="review-foot">
+            <div class="grow">${defects.length ? `${defects.length} defect${defects.length > 1 ? 's' : ''} marked. Only those lines are re-recorded.` : 'Mark a spot as a defect to re-record it.'}</div>
+            <button class="btn white" ${defects.length ? '' : 'disabled'} onclick="reRecord()">Re-record ${defects.length || ''}</button>
           </div>
         </div>
         <div class="card"><div class="tabs"><button class="on">Transcript</button></div><div class="transcript">${transcriptHTML()}</div></div>
@@ -867,29 +891,36 @@ function renderReview(e) {
       <div class="stack sticky">
         <div class="card pad">
           <h2>Accept the episode</h2>
-          <p class="muted small" style="margin:8px 0 18px">You accept exactly the recording you heard: <b style="color:var(--text)">master ${S.master}</b>. Open spots don't block you. It's your call.</p>
+          <p class="muted small" style="margin:8px 0 18px">You accept exactly the recording you heard: <b style="color:var(--text)">master ${S.master}</b>.</p>
           <div class="checks" style="margin-bottom:16px">
             <div><b>64</b><span>claims sourced</span></div>
             <div><b>29:48</b><span>length</span></div>
-            <div><b>${3 + S.fixed.length}</b><span>lines fixed</span></div>
+            <div><b>${3 + Object.keys(S.fixed).length}</b><span>lines fixed</span></div>
           </div>
-          ${open.length ? `<div class="note" style="margin-bottom:14px">${open.length} spot${open.length > 1 ? 's' : ''} still open</div>` : `<div class="note ok" style="margin-bottom:14px">All spots resolved</div>`}
+          ${defects.length ? `<div class="note" style="margin-bottom:14px;background:rgba(255,90,90,.12);color:#ffb3b3">${defects.length} defect${defects.length > 1 ? 's' : ''} not re-recorded yet</div>`
+            : decided < SPOTS.length ? `<div class="note" style="margin-bottom:14px">${SPOTS.length - decided} spot${SPOTS.length - decided > 1 ? 's' : ''} not checked yet</div>`
+            : `<div class="note ok" style="margin-bottom:14px">All spots checked</div>`}
           <button class="btn grad lg" style="width:100%" onclick="openAccept()">Accept master ${S.master}</button>
+          <div class="small muted" style="margin-top:10px;text-align:center">Open spots don't block you. It's your call.</div>
         </div>
       </div>
     </div>`;
 }
-function toggleSel(id) { S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); route(); }
+function setVerdict(id, v) { S.verdict[id] = S.verdict[id] === v ? undefined : v; route(); }
 function reRecord() {
-  const n = [...S.selected].filter(id => !S.fixed.includes(id)).length;
-  modal(`<h2>Re-record ${n} spot${n > 1 ? 's' : ''}?</h2>
-    <p>Only these lines are recorded again, with a little context on each side so they blend in. The rest stays untouched. You'll get master ${S.master + 1} to listen to.</p>
-    <div class="kv"><span>Estimated cost</span><span>$0.04</span></div>
+  const n = SPOTS.filter(f => S.verdict[f.id] === 'defect').length;
+  modal(`<h2>Re-record ${n} line${n > 1 ? 's' : ''}?</h2>
+    <p>Only the lines you marked are recorded again, with a little context on each side so they blend in. The rest stays untouched. You'll get master ${S.master + 1} and can listen to each new take.</p>
+    <div class="kv"><span>Estimated cost</span><span>$0.0${Math.min(9, n * 2)}</span></div>
     <div class="foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn white" onclick="doReRecord()">Re-record</button></div>`);
 }
 function doReRecord() {
   closeModal(); toast('Re-recording and splicing a new master…');
-  setTimeout(() => { S.fixed.push(...[...S.selected].filter(id => !S.fixed.includes(id))); S.master += 1; route(); toast(`Master ${S.master} is ready`); }, 1100);
+  setTimeout(() => {
+    S.master += 1;
+    SPOTS.filter(f => S.verdict[f.id] === 'defect').forEach(f => { S.fixed[f.id] = S.master; delete S.verdict[f.id]; });
+    route(); toast(`Master ${S.master} is ready. Listen to the new takes.`);
+  }, 1100);
 }
 function openAccept() {
   modal(`<h2>Accept master ${S.master}?</h2>
@@ -916,7 +947,7 @@ function renderRelease(e) {
       <button class="btn sm">Copy show notes</button></div>`;
   else if (tab === 'versions') content = `<div class="pad">
       ${S.version > 1 ? `<div class="ver"><div><b>Version ${S.version}</b> ${chip(['ok', 'Current'])}<div class="small muted">Edit in act 3 · 6 claims re-checked · 4 lines re-recorded</div></div><span class="small muted">just now</span></div>` : ''}
-      <div class="ver"><div><b>Version 1</b> ${S.version === 1 ? chip(['ok', 'Current']) : ''}<div class="small muted">Master ${S.master} accepted${S.fixed.length ? ` · ${S.fixed.length} spots re-recorded` : ''} · 29:48</div></div><span class="small muted">Nov 14, 14:40</span></div>
+      <div class="ver"><div><b>Version 1</b> ${S.version === 1 ? chip(['ok', 'Current']) : ''}<div class="small muted">Master ${S.master} accepted${Object.keys(S.fixed).length ? ` · ${Object.keys(S.fixed).length} lines re-recorded` : ''} · 29:48</div></div><span class="small muted">Nov 14, 14:40</span></div>
       <div class="divider"></div><a href="javascript:void 0" class="small muted">View production log →</a></div>`;
   else content = `<div class="pad">
       ${[['MP3', 'Episode audio', '29:48 · 128 kbps · 28.6 MB'], ['WAV', 'Master audio', '29:48 · 48 kHz · 343 MB'], ['SRT', 'Transcript', 'Timed captions and plain text'], ['MD', 'Show notes', 'Description, chapters, sources'], ['ZIP', 'Everything', 'All of the above']].map(([ft, n, d]) => `<div class="ex"><span class="ft">${ft}</span><div class="grow"><b>${n}</b><div class="small muted">${d}</div></div><button class="btn sm" onclick="toast('Preparing ${n.toLowerCase()}…')">Download</button></div>`).join('')}</div>`;
