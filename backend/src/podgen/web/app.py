@@ -17,7 +17,8 @@ from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.read_authorization import read_operation
 from podgen.persistence.repository import Repository
 
-from . import content, episodes
+from . import content, episodes, media
+from . import editorial as editorial_views
 from .commands import validate
 from .contracts import DEFERRED, ArchiveInput, CommandInput, EpisodeInput, ShowCreate, ShowUpdate
 from .store import WebStore
@@ -160,6 +161,24 @@ def create_app(config, *, repository=None, start_worker=True):
         with read_operation(repo):
             return content.editorial(repo, config.project, journal(identity).read())
 
+    @app.get("/api/episodes/{identity}/plan")
+    def plan(identity: UUID):
+        with read_operation(repo):
+            return editorial_views.plan_view(repo, config.project, journal(identity).read())
+
+    @app.get("/api/episodes/{identity}/script")
+    def script(identity: UUID):
+        with read_operation(repo):
+            return editorial_views.script(repo, config.project, journal(identity).read())
+
+    @app.get("/api/episodes/{identity}/media")
+    def media_view(identity: UUID, revision: int):
+        row = journal(identity).read()
+        if row["revision"] != revision:
+            raise Conflict("episode_master_changed_reload_before_playback")
+        with read_operation(repo):
+            return media.describe(repo, config.project, row)
+
     @app.get("/api/episodes/{identity}/sources")
     def sources(identity: UUID):
         with read_operation(repo):
@@ -227,7 +246,7 @@ def create_app(config, *, repository=None, start_worker=True):
             )
         if kind == "script":
             with read_operation(repo):
-                script = content.editorial(repo, config.project, row)["script"]
+                script = editorial_views.script(repo, config.project, row)
             if script is None:
                 raise ContractError("accepted_script_unavailable")
             text = "\n\n".join(f"{u['speaker']}: {u['text']}" for u in script["utterances"]) + "\n"

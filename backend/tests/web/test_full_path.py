@@ -68,6 +68,24 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
         editorial = client.get(base + "/editorial")
         assert editorial.status_code == 200, editorial.text
         assert editorial.json()["plan"]["review"] and editorial.json()["script"]["utterances"]
+        for endpoint in ("plan", "script"):
+            response = client.get(base + "/" + endpoint)
+            assert response.status_code == 200 and response.json()
+        media_response = client.get(base + f"/media?revision={episode['revision']}")
+        assert media_response.status_code == 200, media_response.text
+        descriptor = media_response.json()
+        assert len(descriptor["peaks"]) == 256 and descriptor["duration"] > 0
+        assert descriptor["utterances"]
+        from podgen.web import media as media_views
+
+        original_waveform = media_views.waveform
+
+        def forbidden_derivation(path):
+            pytest.fail("immutable waveform was recomputed")
+
+        monkeypatch.setattr(media_views, "waveform", forbidden_derivation)
+        assert client.get(base + f"/media?revision={episode['revision']}").json() == descriptor
+        monkeypatch.setattr(media_views, "waveform", original_waveform)
         found = client.get(base + "/findings")
         assert found.status_code == 200, found.text
         assert found.json()["can_repair"]

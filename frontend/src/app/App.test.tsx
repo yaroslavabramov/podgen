@@ -126,11 +126,16 @@ beforeEach(() => {
           matches_current_master: matchesMaster,
           repairs: [],
         });
-      if (path.endsWith('/editorial'))
+      if (path.endsWith('/media'))
         return Response.json({
-          plan: null,
-          script: { utterances: [{ speaker: 'Pavel', text: 'The verified script.' }] },
+          audio_sha256: 'a'.repeat(64),
+          duration: 120,
+          peaks: [0.2, 0.8, 0.4],
+          utterances: [{ speaker: 'Pavel', text: 'The verified script.', start_seconds: 0 }],
         });
+      if (path.endsWith('/script'))
+        return Response.json({ utterances: [{ speaker: 'Pavel', text: 'The verified script.' }] });
+      if (path.endsWith('/plan')) return Response.json(null);
       if (
         path.startsWith('/api/episodes/') &&
         !path.endsWith('/editorial') &&
@@ -227,10 +232,8 @@ describe('Product flows', () => {
     episodes = [{ ...episode, status: 'assembled' }];
     matchesMaster = false;
     boot('/e/episode?tab=listen');
-    expect(
-      await screen.findByText(/The earlier findings belong to the previous master/),
-    ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Listen at/ })).toBeNull();
+    expect(await screen.findByText(/This recording includes corrections/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Listen at 0:01' })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Re-record this spot' })).toBeNull();
   });
 });

@@ -2,15 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { audioUrl } from '../../lib/api';
 import { fmt } from '../../lib/format';
 import { Cover } from '../../components/Primitives';
-import type { Episode } from '../../lib/types';
+import type { Episode, Media, Finding } from '../../lib/types';
 export function AudioPlayer({
   episode,
   color = 0,
   jump,
+  media,
+  marks = [],
+  onTime,
 }: {
-  episode: Episode;
+  episode: Pick<Episode, 'run_id' | 'revision' | 'topic' | 'status'>;
   color?: number;
   jump: { seconds: number } | null;
+  media?: Media;
+  marks?: Finding[];
+  onTime: (seconds: number) => void;
 }) {
   const ref = useRef<HTMLAudioElement>(null),
     [playing, setPlaying] = useState(false),
@@ -18,8 +24,9 @@ export function AudioPlayer({
     [duration, setDuration] = useState(0),
     [error, setError] = useState('');
   useEffect(() => {
-    if (jump && ref.current) ref.current.currentTime = jump.seconds;
-  }, [jump]);
+    if (jump && ref.current && duration > 0)
+      ref.current.currentTime = Math.min(duration, Math.max(0, jump.seconds));
+  }, [jump, duration]);
   const seek = (t: number) => {
     if (ref.current) ref.current.currentTime = Math.min(duration, Math.max(0, t));
   };
@@ -29,7 +36,9 @@ export function AudioPlayer({
       try {
         await audio.play();
         setError('');
-      } catch {
+      } catch (failure) {
+        if (failure instanceof DOMException && failure.name === 'AbortError' && audio.paused)
+          return;
         setError('Playback could not start. Check the connection and try again.');
       }
     } else audio.pause();
@@ -43,7 +52,10 @@ export function AudioPlayer({
           src={audioUrl(episode)}
           preload="metadata"
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            setTime(e.currentTarget.currentTime);
+            onTime(e.currentTarget.currentTime);
+          }}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
@@ -57,11 +69,13 @@ export function AudioPlayer({
             aria-label={playing ? 'Pause audio' : 'Play audio'}
             onClick={() => void toggle()}
           >
-            {playing ? 'Ⅱ' : '▶'}
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              {playing ? <path d="M6 4h4v16H6zm8 0h4v16h-4z" /> : <path d="m8 4 13 8-13 8z" />}
+            </svg>
           </button>
           <div className="grow">
             <div className="small muted">
-              Current master · {episode.status === 'accepted' ? 'Accepted' : 'Awaiting your review'}
+              {episode.status === 'accepted' ? 'Accepted recording' : 'Ready to listen'}
             </div>
             <div className="now-act">{episode.topic}</div>
           </div>
@@ -99,17 +113,49 @@ export function AudioPlayer({
             </select>
           </div>
         </div>
-        <input
-          className="audio-seek"
-          type="range"
+        <div
+          className="wave"
+          role="slider"
+          tabIndex={0}
           aria-label="Seek audio"
-          min={0}
-          max={duration || 0}
-          step={0.1}
-          value={time}
-          disabled={!duration}
-          onChange={(e) => seek(Number(e.target.value))}
-        />
+          aria-valuemin={0}
+          aria-valuemax={duration || media?.duration || 0}
+          aria-valuenow={time}
+          aria-valuetext={`${fmt(time)} of ${fmt(duration || media?.duration || 0)}`}
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            seek(((e.clientX - box.left) / box.width) * duration);
+          }}
+          onKeyDown={(e) => {
+            if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+              e.preventDefault();
+              seek(
+                e.key === 'Home'
+                  ? 0
+                  : e.key === 'End'
+                    ? duration
+                    : time + (e.key === 'ArrowRight' ? 5 : -5),
+              );
+            }
+          }}
+        >
+          {media?.peaks.map((height, i) => (
+            <i
+              key={i}
+              className={i / media.peaks.length < time / (duration || media.duration) ? 'p' : ''}
+              style={{ height: `${Math.max(3, height * 54)}px` }}
+            />
+          ))}
+          {marks.map((m) => (
+            <span
+              key={m.id}
+              className="mark"
+              title={`Flagged spot at ${fmt(m.start_seconds)}`}
+              style={{ left: `${(m.start_seconds / (duration || media?.duration || 1)) * 100}%` }}
+            />
+          ))}
+          <span className="head" style={{ left: `${duration ? (time / duration) * 100 : 0}%` }} />
+        </div>
         {error && (
           <div role="alert" className="note error">
             {error}

@@ -91,3 +91,39 @@ reported by episode reads and blocks new command submission.
 [Interface verification and measurements](../../evals/reports/2026-12-01-web-interface.md)
 records the native HTTP tests, browser checks, complete-operation measurements and
 remaining limits. No live paid generation was used for interface validation.
+
+## Product projections and media ownership
+
+The web layer owns presentation, never canonical production state. `active` means
+an actual queued/running web command or the coordinator's live advisory lease;
+a saved `running`/`needs_attention` head alone is not activity. Historical stopped
+attempts do not enter Needs You. Only verified recordings awaiting acceptance and
+failed explicit web commands do. No historical run is silently accepted, resumed,
+merged with another run, or assigned to a fabricated show.
+
+History projects first production milestones, recording updates and explicit
+pause/resume/acceptance decisions from the retained journal. Retry codes and
+repeated internal transitions stay in the archive. It paginates milestones rather
+than filtering already paginated raw events.
+
+`editorial.py` owns independent plan/script reads. A final local script repair can
+reuse its episode's earlier approved plan. A retained draft remains readable and
+is labelled Draft. A plan failure cannot prevent the script endpoint from loading.
+`sources.py` projects the acquired research packet's titles, origin URLs and
+availability; it does not claim full reading or on-air citation from acquisition.
+No document bodies or provider transport annotations are added to the catalog.
+
+`media.py` resolves the exact authorized audio subject before every public read.
+Migration 0038 owns immutable RMS derivatives keyed by project, audio SHA-256 and
+versioned algorithm. Concurrent derivation is serialized per content key. Waveform
+construction reads at most 65,536 PCM frames at once, retains 256 bins, and invokes
+no provider. Cached peaks never cache access or episode membership. Transcript
+positions come only from the current master's saved script timeline; missing
+positions remain absent. Editorial act/chapter timestamps are not invented from
+planned durations. Archived masters without that timeline remain playable.
+
+Input expansion is constraint metadata, not a new model-use grant. Evaluators may
+refresh an old archive's constraints after a source becomes evaluator-only;
+binding/admission still explicitly authorizes all generation conditions in the
+same transaction. Revocation still closes reads. No source classification or
+archived request is changed to make an episode displayable.

@@ -1,60 +1,16 @@
 """Model-independent public views of exact retained editorial and media artifacts."""
 
-from uuid import UUID, uuid5
+from uuid import uuid5
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import review
-from podgen.persistence.database import query
-from podgen.research.hosted.journal import ResearchJournal
 from podgen.runtime.evaluation.audio.fidelity.processing import revisions
 from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
 from podgen.runtime.evaluation.audio.subjects import audio_subject
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.planning import clearance_ref
-from podgen.runtime.evaluation.reading_validation import read_descriptor
 
-
-def editorial(repo, project, row):
-    run_id = row["progress"].get("writing_run_id")
-    if not run_id:
-        return dict(plan=None, script=None)
-    journal = EvaluationJournal(repo, project)
-    run_id = UUID(run_id)
-    if journal.run(run_id) is None:
-        return dict(plan=None, script=None)
-    ref = clearance_ref(run_id)
-    with repo.database.read_transaction() as tx:
-        journal.authorize(tx)
-        exists = query(
-            tx,
-            "SELECT 1 FROM runtime_records WHERE project_id=:p AND record_id=:r",
-            p=project,
-            r=ref.record_id,
-        ).first()
-    plan = None
-    if exists:
-        clearance = journal.read(ref)
-        candidate, assessment = journal.read_many(
-            [
-                RuntimeRef.model_validate(clearance["candidate_plan_ref"]),
-                RuntimeRef.model_validate(clearance["plan_review_ref"]),
-            ]
-        )
-        plan = dict(candidate=candidate["output"], review=assessment["output"])
-    descriptor = read_descriptor(journal, run_id)
-    return dict(plan=plan, script=descriptor.outcome["output"] if descriptor else None)
-
-
-def sources(repo, project, row):
-    values = []
-    for identity in row["progress"].get("research_jobs", []):
-        journal = ResearchJournal(repo, project, UUID(identity))
-        result = journal.get("result")
-        if result:
-            # Provider citations are explicitly not promoted to proof of local acquisition.
-            values.extend(result["material"]["reported_sources"])
-    return dict(sources=values, provenance="Reported by research; local reading is not inferred.")
+from .editorial import editorial  # noqa: F401
+from .sources import sources  # noqa: F401
 
 
 def master(repo, project, row):

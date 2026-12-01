@@ -5,11 +5,13 @@ import { useEpisode, useSession, useShows } from '../../lib/queries';
 import { api } from '../../lib/api';
 import { dateTime, pending, phaseNames, statusOf } from '../../lib/format';
 import { Chip, Cover, Dialog } from '../../components/Primitives';
-import { ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
+import { ErrorNotice, Loading } from '../../components/Feedback';
 import { useCommand } from './useCommand';
 import { Pipeline } from './Pipeline';
 import { Listen } from './Listen';
-import { EditorialTab, HistoryTab, SourcesTab } from './Documents';
+import { EditorialTab } from './EditorialTab';
+import { HistoryTab } from './HistoryTab';
+import { SourcesTab } from './SourcesTab';
 export function Episode() {
   const { id } = useParams(),
     data = useEpisode(id!),
@@ -80,11 +82,10 @@ export function Episode() {
       <Pipeline episode={e} />
       <nav className="tabs episode-tabs" aria-label="Episode sections">
         {[
-          ['progress', 'Progress'],
+          [ready ? 'listen' : 'progress', ready ? 'Listen' : 'Progress'],
           ['plan', 'Plan'],
           ['script', 'Script'],
           ['sources', 'Sources'],
-          ...(ready ? [['listen', 'Listen']] : []),
           ['history', 'History'],
         ].map(([value, label]) => (
           <button
@@ -121,16 +122,20 @@ export function Episode() {
                   ? 'Your episode is prepared'
                   : ready
                     ? 'Your recording is ready'
-                    : phaseNames[e.phase] || e.status}
+                    : e.active
+                      ? phaseNames[e.phase] || 'In production'
+                      : 'Production stopped'}
               </h2>
               <p>
                 {e.status === 'prepared'
                   ? 'The brief and production settings are saved. Start production when you are ready.'
                   : e.desired_state === 'paused'
-                    ? 'A pause takes effect before the next external action. Work already received remains saved.'
+                    ? 'Production is paused. Your work is saved.'
                     : ready
-                      ? 'Listen to the master, inspect recognition findings and accept the recording.'
-                      : 'Progress comes from the saved production journal. Completed model and audio work is retained across retries.'}
+                      ? 'Listen to your episode and review any flagged passages.'
+                      : e.active
+                        ? 'Podgen is working on your episode. You can leave this page and come back later.'
+                        : 'Completed research and writing are saved. No production is running.'}
               </p>
               <div className="kv">
                 <span>Last updated</span>
@@ -145,7 +150,7 @@ export function Episode() {
                       : 'Continue saved work'}
                 </button>
               )}
-              {!ready && e.desired_state !== 'paused' && e.status !== 'prepared' && (
+              {!ready && e.active && e.desired_state !== 'paused' && e.status !== 'prepared' && (
                 <button className="btn" disabled={pause.isPending} onClick={() => pause.mutate()}>
                   {pause.isPending ? 'Requesting pause…' : 'Pause production'}
                 </button>
@@ -156,16 +161,6 @@ export function Episode() {
                 </button>
               )}
             </section>
-            {(e.error_code || e.command_error) && (
-              <div className="note error" role="alert">
-                <b>The operation needs attention</b>
-                <p>{(e.command_error || e.error_code)?.replaceAll('_', ' ')}</p>
-                <p className="small">
-                  Completed work is preserved. An uncertain provider outcome needs reconciliation
-                  before another paid request.
-                </p>
-              </div>
-            )}
             <ErrorNotice error={pause.error} />
           </div>
           <aside className="stack">
@@ -184,21 +179,7 @@ export function Episode() {
                 <span>Target</span>
                 <span>{Math.round(Number(e.target_seconds) / 60)} min</span>
               </div>
-              {e.show_revision && (
-                <div className="small muted">
-                  Settings pinned to show revision {e.show_revision}.
-                </div>
-              )}
             </section>
-            {!session.data?.paid_actions && (
-              <Unavailable>
-                Paid generation is disabled. An operator can enable it when launching the server.
-              </Unavailable>
-            )}
-            <Unavailable>
-              Plan and script approval checkpoints, uploads and arbitrary editorial corrections are
-              not connected yet.
-            </Unavailable>
           </aside>
         </div>
       )}

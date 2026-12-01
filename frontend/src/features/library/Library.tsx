@@ -64,9 +64,7 @@ export function Library() {
         </Empty>
       </div>
     );
-  const list = id
-    ? all
-    : all.filter((e) => !needsYou(e) && !['running', 'waiting'].includes(e.status));
+  const list = id ? all : all.filter((e) => !needsYou(e) && !e.active);
   const needs = needsQuery.data?.pages.flatMap((p) => p.items) || [];
   const greeting =
     new Date().getHours() < 12
@@ -122,9 +120,7 @@ export function Library() {
                 <div className="small muted">
                   {e.status === 'assembled'
                     ? 'Recorded. Listen, review flagged spots and accept the episode.'
-                    : e.command_error?.replaceAll('_', ' ') ||
-                      e.error_code?.replaceAll('_', ' ') ||
-                      'Your episode needs attention.'}
+                    : 'Production stopped. Your completed work is saved.'}
                 </div>
               </div>
               <Link

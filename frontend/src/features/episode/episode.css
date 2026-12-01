@@ -1,0 +1,61 @@
+.tc {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  align-self: start;
+  border: 0;
+  padding: 3px 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.tc:hover {
+  color: var(--text);
+}
+.source-state {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.wave:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+.wave:empty {
+  background: var(--s2);
+}
+@media (max-width: 600px) {
+  .page .pipe {
+    overflow-x: auto;
+    grid-template-columns: repeat(6, 92px) 18px repeat(2, 92px);
+  }
+  .src .row {
+    align-items: start;
+    flex-direction: column;
+  }
+}
+
+.src-stat {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.corrections summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.corrected-passage {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--ok);
+  background: var(--s2);
+  border-radius: 4px 10px 10px 4px;
+}
+.corrected-passage p {
+  margin: 0 0 8px;
+}
+.plan-ending {
+  margin: 8px 0 0;
+  color: var(--text-2);
+}

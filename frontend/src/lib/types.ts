@@ -42,6 +42,7 @@ export interface Episode {
   error_code: string | null;
   verified_audio: boolean;
   worker_available?: boolean;
+  active?: boolean;
   acceptance: { reason: string; accepted_at: string; audio_sha256: string } | null;
   show_id: string | null;
   show_revision: number | null;
@@ -70,7 +71,7 @@ export interface Utterance {
 }
 export interface Editorial {
   plan: { candidate: Record<string, unknown>; review: Record<string, unknown> } | null;
-  script: { utterances: Utterance[] } | null;
+  script: { utterances: Utterance[]; checked?: boolean } | null;
 }
 export interface Finding {
   id: string;
@@ -93,9 +94,34 @@ export interface Findings {
 export interface HistoryEvent {
   revision: number;
   created_at: string;
-  payload: { phase: string; status: string; desired_state: string; error_code: string | null };
+  milestone: string;
 }
 export interface Sources {
-  sources: Record<string, unknown>[];
-  provenance: string;
+  sources: {
+    title: string;
+    url: string;
+    domain: string;
+    status: 'available' | 'partial' | 'unavailable' | 'not_acquired';
+    coverage: string | null;
+  }[];
+}
+
+export interface Media {
+  audio_sha256: string;
+  duration: number;
+  peaks: number[];
+  utterances: (Utterance & { start_seconds: number | null })[];
+}
+
+export interface StoryPlan {
+  question: string;
+  checked: boolean;
+  acts: {
+    title: string;
+    description: string;
+    duration: { min_seconds: number; max_seconds: number } | null;
+  }[];
+  ending: string | null;
+  duration: { min_seconds: number; max_seconds: number } | null;
+  hosts: string[];
 }

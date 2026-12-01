@@ -1,9 +1,10 @@
-"""Read-only whole HTTP operation probe. No provider calls, writes or generation."""
+"""Read-only whole HTTP operation probe. No provider calls or generation; optional immutable waveform derivation."""
 
 import argparse
 import json
 import time
 import tracemalloc
+import wave
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -17,6 +18,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--episode", action="append", default=[])
+    parser.add_argument("--media", action="store_true", help="Build or reuse the immutable waveform twice")
     args = parser.parse_args()
     app = create_app(WebConfig.load(args.config), start_worker=False)
     store = app.state.store
@@ -27,6 +30,15 @@ def main():
         def measure(path, headers=None):
             statements = []
             reads = []
+            pcm_reads = []
+            original_frames = wave.Wave_read.readframes
+
+            def frames(reader, count):
+                data = original_frames(reader, count)
+                pcm_reads.append(len(data))
+                return data
+
+            wave.Wave_read.readframes = frames
             original = store.repo.objects.read
 
             def read(project, ref):
@@ -51,9 +63,11 @@ def main():
                     response_bytes=len(response.content),
                     object_reads=len(reads),
                     object_bytes_read=sum(reads),
+                    pcm_bytes_read=sum(pcm_reads),
                     python_peak_bytes=tracemalloc.get_traced_memory()[1],
                 )
             finally:
+                wave.Wave_read.readframes = original_frames
                 tracemalloc.stop()
                 event.remove(store.repo.database.engine, "before_cursor_execute", query)
                 store.repo.objects.read = original
@@ -63,13 +77,20 @@ def main():
         page = measure("/api/episodes")
         measure("/api/shows")
         items = page.json()["items"]
-        if items:
-            episode = items[0]
+        selected = (
+            [item for item in items if str(item["run_id"]) in args.episode] if args.episode else items[:1]
+        )
+        for episode in selected:
             base = f"/api/episodes/{episode['run_id']}"
             measure(base)
             measure(base + "/history")
             if episode["status"] in ("assembled", "accepted"):
-                measure(base + "/editorial")
+                measure(base + "/script")
+                measure(base + "/plan")
+                measure(base + "/sources")
+                if args.media:
+                    for _ in range(2):
+                        measure(base + f"/media?revision={episode['revision']}")
                 measure(base + f"/audio?revision={episode['revision']}", {"Range": "bytes=0-65535"})
                 if episode["verified_audio"]:
                     measure(base + "/findings")

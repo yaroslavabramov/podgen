@@ -78,3 +78,99 @@ The production TypeScript build and targeted Python Ruff checks pass. The backen
 integration uses a migrated isolated database and fixture transports, not paid
 accounts. There are no test dependencies on retained reports or ignored tmp data.
 One existing Alembic configuration deprecation warning remains.
+
+## Correction after real-episode review
+
+The initial browser review used offline fixtures and missed failures on the real
+archive. It did not establish that the interface matched the prototype or worked
+with all retained production formats. The user's screenshots exposed raw retry
+states, provider redirect URLs, unreadable scripts and reviewer internals.
+
+The corrected views were checked against all six actual production heads.
+All plan/script/source/history endpoints returned 200. Penicillin has 71 checked
+passages, light 70, cable 57 draft passages, and the older completed hieroglyphs
+recording 32 checked passages. The two unfinished hieroglyphs attempts have no
+saved script; the UI states that explicitly. No run was resumed or accepted.
+No paid provider was called.
+
+The penicillin failure was a retained-input expansion refresh incorrectly requiring
+new generation access to evaluator-only bytes. Constraint derivation is now
+separate from generation admission. Regression cases prove retained evaluation
+reads work, generation binding/action still fail, and removing membership closes
+reads. No privacy classification or archived model request was changed.
+
+The plan endpoint now projects a short story outline rather than returning the
+reviewer's strengths, findings, duration notes or internal act instructions. The
+complete plan/review remain in the existing archive. Source rows use acquired
+titles/resolved origins and distinguish saved material from links; they make no
+claim of full reading or on-air citation. Explicit web jobs and the coordinator
+lease determine activity. Old stopped attempts no longer animate or enter Needs
+You. History keeps milestones and recording updates instead of retry noise.
+
+The eight-stage pipeline reuses the prototype's Podgen/You grouping. Player
+layout, SVG controls and waveform use the reference styles. The waveform is real
+PCM RMS, persisted by content and algorithm identity; no decorative signal was
+invented. Saved current-master sentence mappings enable transcript seeking.
+Pausing a pending `play()` no longer produces a false playback error.
+
+Browser inspection covered real light playback and penicillin playback, transcript
+seeking (26.934875 s), the actual plan, sources and history at desktop width 1440
+and mobile width 390. Mobile document/body width both measured 390. The final
+player remains usable at the normal in-app browser size. No acceptance or repair
+was submitted against production data during QA.
+
+### Complete operations on real audio
+
+Raw outputs: `tmp/web-live/corrected-probe.json`, `final-probe.json`,
+`legacy-probe.json`, `all-episodes-check.json`. Run the committed probe with
+`--episode <run-id> --media`; waveform derivation is the only optional media write.
+Each request includes fresh authorization, SQL, archive resolution and HTTP output.
+
+| Operation | Penicillin | Light |
+| --- | ---: | ---: |
+| Script | 34 SQL, 1.133 s, 52,933 response bytes | 28 SQL, 0.349 s, 49,093 bytes |
+| Product plan | 19 SQL, 0.068 s, 3,464 bytes | 17 SQL, 0.078 s, 3,188 bytes |
+| Source catalog | 12 SQL, 0.134 s, 15,623 bytes | 11 SQL, 0.093 s, 11,584 bytes |
+| Warm waveform + transcript | 38 SQL, 0.380 s, 0 PCM bytes | 32 SQL, 0.292 s, 0 PCM bytes |
+
+The earlier raw plan views returned 53,604/48,842 bytes. Penicillin script/audio
+previously failed access entirely. First waveform construction read 249,605,268
+and 232,847,850 PCM bytes in bounded chunks; whole-operation Python peaks were
+5.80/4.99 MB. Warm operations read only the 0.78/0.70 MB saved timeline plus
+metadata, not the full WAV. The older assembly also passed: 105,367,680 PCM bytes
+on first derivation, zero on reuse; Python peaks 5.04/2.38 MB. Concurrent requests
+are tested to derive one waveform, and a cached derivative cannot survive an
+access withdrawal as a read grant. A new master uses a different content key.
+
+The existing isolated 5,004-head catalog still returns 50 heads in 3 SQL calls,
+0 object reads, 0.066 s and 0.30 MB Python peak (initial 4-head sample: 3 SQL,
+0.053 s, 0.25 MB). Isolated history fixtures with 100 and 10,000 raw transitions
+both returned two milestones/173 bytes, in 0.009/0.019 s. The SQL history projection
+scans one episode's metadata; database CPU/work grows with that history, even
+though HTTP output and Python allocations stay bounded. PostgreSQL peak memory,
+million-event histories and multi-user hosting have not been qualified. Timings
+are single diagnostic samples, not latency guarantees.
+
+### Checks and remaining gaps
+
+The final combined backend selection passed 48 tests (web controls, both native
+HTTP production paths, input refresh, input ownership, batch boundaries, compact
+plans and acceptance after a lost command receipt). This final run used an
+isolated checkout of the qualified code: concurrent unfinished core changes and
+migration 0039 were excluded. The UI suite passed 9 tests, including the
+load/pause race. TypeScript production build, targeted Ruff
+and diff checks passed. Migration 0038 was applied to the isolated and real local
+databases. Tests do not require the ignored measurements or report directory.
+One existing Alembic configuration deprecation warning remains.
+
+Chapter navigation is still unavailable: saved scripts do not bind editorial acts
+to recording times. Planned durations are not substituted for timestamps. On-air
+claim/source links, arbitrary script edits, uploads and the other previously
+listed unsupported controls remain in Account availability. Large-corpus provider
+execution and acoustic quality are not qualified by this UI correction. The live
+local server keeps paid actions disabled.
+
+The interactive local server is launched from that isolated committed checkout,
+with its own built frontend and the explicit real-data installation config. This
+prevents concurrently edited, unqualified runtime modules from being loaded into
+the user's open interface. Migration 0039 was not applied as part of this UI work.

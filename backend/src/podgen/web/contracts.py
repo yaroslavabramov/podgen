@@ -82,6 +82,14 @@ DEFERRED = [
     },
     {"name": "Private links and publishing", "reason": "No public release or sharing service."},
     {
+        "name": "Chapter navigation",
+        "reason": "Story acts are not yet linked to recording timestamps. Timed passages are available.",
+    },
+    {
+        "name": "Source passages and citations",
+        "reason": "Sources are saved, but links from each script passage to its evidence are not displayed yet.",
+    },
+    {
         "name": "MP3, captions, chapters and show notes",
         "reason": "The accepted package currently contains WAV, script and acceptance.",
     },

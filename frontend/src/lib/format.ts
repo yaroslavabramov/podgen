@@ -19,16 +19,16 @@ export const phaseNames: Record<string, string> = {
 export const pending = (e: Episode) => ['queued', 'running'].includes(e.command_status || '');
 export const needsYou = (e: Episode) =>
   !e.archived &&
-  (['assembled', 'needs_attention'].includes(e.status) ||
+  e.status !== 'accepted' &&
+  ((e.status === 'assembled' && e.verified_audio) ||
     ['failed', 'interrupted'].includes(e.command_status || ''));
 export function statusOf(e: Episode): [string, string] {
   if (e.archived) return ['', 'Archived'];
   if (e.status === 'accepted') return ['ok', 'Accepted'];
   if (e.status === 'assembled') return ['accent', 'Ready to listen'];
-  if (e.status === 'needs_attention' || ['failed', 'interrupted'].includes(e.command_status || ''))
-    return ['warn', 'Needs attention'];
-  if (e.desired_state === 'paused') return ['', e.status === 'paused' ? 'Paused' : 'Pausing'];
+  if (['failed', 'interrupted'].includes(e.command_status || '')) return ['warn', 'Stopped'];
+  if (e.desired_state === 'paused') return ['', e.active ? 'Pausing' : 'Paused'];
   if (e.status === 'prepared' && !pending(e)) return ['', 'Prepared'];
   if (pending(e) && e.command_status === 'queued') return ['info', 'Queued'];
-  return ['live info', phaseNames[e.phase] || e.status];
+  return e.active ? ['live info', phaseNames[e.phase] || 'In production'] : ['', 'Stopped'];
 }

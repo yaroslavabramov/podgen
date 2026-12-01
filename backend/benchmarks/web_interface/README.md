@@ -7,7 +7,10 @@ uv run --project backend python backend/benchmarks/web_interface/probe.py \
   --config /absolute/path/podgen-web.local.json --out tmp/web-interface/probe.json
 ```
 
-This is read-only. It starts no worker and performs no provider calls. It measures
+By default this is read-only. It starts no worker and performs no provider calls.
+Use `--episode <run-id>` to select recordings and `--media` to measure first/reused
+waveform and transcript reads. `--media` may persist a content-bound RMS derivative;
+it never alters the audio or production state. PCM bytes read are counted separately. It measures
 complete HTTP responses, including authorization, SQL, stored content resolution,
 serialization and range response bytes. Python allocation peaks come from
 tracemalloc and include the in-process test HTTP client; they are not process RSS.

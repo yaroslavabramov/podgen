@@ -1,5 +1,7 @@
 import type {
   Editorial,
+  Media,
+  StoryPlan,
   Episode,
   EpisodeInput,
   EpisodePage,
@@ -88,12 +90,15 @@ export const api = {
       }),
     }),
   editorial: (id: string) => request<Editorial>(`/episodes/${id}/editorial`),
+  plan: (id: string) => request<StoryPlan | null>(`/episodes/${id}/plan`),
+  script: (id: string) => request<Editorial['script']>(`/episodes/${id}/script`),
+  media: (e: Episode) => request<Media>(`/episodes/${e.run_id}/media?revision=${e.revision}`),
   findings: (id: string) => request<Findings>(`/episodes/${id}/findings`),
   history: (id: string, before?: number) =>
     request<HistoryEvent[]>(`/episodes/${id}/history${before ? `?before=${before}` : ''}`),
   sources: (id: string) => request<Sources>(`/episodes/${id}/sources`),
 };
-export const audioUrl = (e: Episode, download = false) =>
+export const audioUrl = (e: Pick<Episode, 'run_id' | 'revision'>, download = false) =>
   `/api/episodes/${e.run_id}/audio?revision=${e.revision}${download ? '&download=true' : ''}`;
 export const downloadUrl = (e: Episode, kind: string) =>
   `/api/episodes/${e.run_id}/download/${kind}?revision=${e.revision}`;
