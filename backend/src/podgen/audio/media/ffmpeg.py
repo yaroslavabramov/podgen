@@ -1,0 +1,53 @@
+import json
+import shutil
+import subprocess
+
+from podgen.domain.errors import ContractError
+
+VERSION = "ffmpeg-lossless-comparison/1"
+
+
+def run(args):
+    result = subprocess.run(args, capture_output=True, timeout=180)
+    if result.returncode:
+        raise ContractError("audio_processing_failed", result.stderr.decode(errors="replace")[-3000:])
+    return result
+
+
+def probe(path):
+    result = run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)])
+    streams = json.loads(result.stdout)["streams"]
+    audio = [s for s in streams if s["codec_type"] == "audio"]
+    if len(audio) != 1 or len(streams) != 1:
+        raise ContractError("audio_expected_single_stream")
+    return audio[0]
+
+
+def measure(path, *, require_loudness=True):
+    result = run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-v",
+            "info",
+            "-i",
+            str(path),
+            "-af",
+            "loudnorm=I=-20:TP=-1:LRA=50:print_format=json",
+            "-f",
+            "null",
+            "-",
+        ]
+    )
+    log = result.stderr.decode()
+    metrics = json.JSONDecoder().raw_decode(log[log.rfind("{") :])[0]
+    if require_loudness and metrics["input_i"] in ("-inf", "inf"):
+        raise ContractError("audio_signal_silent")
+    return metrics
+
+
+def tools():
+    if any(shutil.which(name) is None for name in ("ffmpeg", "ffprobe")):
+        raise ContractError("audio_ffmpeg_and_ffprobe_required")
+    return {name: run([name, "-version"]).stdout.decode().splitlines()[0] for name in ("ffmpeg", "ffprobe")}

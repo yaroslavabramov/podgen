@@ -1,8 +1,8 @@
 import pytest
+
 from podgen.audio.media.processing import decode, normalize
 from podgen.audio.synthesis.contracts import SynthesizedAudio
 from podgen.domain.errors import ContractError
-
 from tests.audio_cases import signal
 
 
@@ -35,3 +35,20 @@ def test_truncated_audio_and_declared_rate_mismatch_fail_instead_of_silence_fall
 
     with pytest.raises(ContractError, match="sample_rate_mismatch"):
         decode(replace(audio(signal()), sample_rate_hz=16000))
+
+
+def test_episode_master_matches_calibrated_gain_and_full_decode():
+    import math
+    from dataclasses import replace
+
+    from podgen.audio.media.processing import master_playback, playback_input
+
+    source = audio(signal(extremes=True))
+    pcm, _ = decode(source)
+    _, measured = playback_input(pcm)
+    ceiling = float(measured["input_i"]) - 1 - float(measured["input_tp"]) - 0.3
+    target = math.floor(min(-16, ceiling) * 10) / 10
+    expected, levels = normalize(pcm, target, -1)
+    master, normalization, metrics = master_playback(pcm, -16, -1, 0.3)
+    assert master == expected and normalization == levels
+    assert metrics == decode(replace(source, audio=master, sample_rate_hz=48000))[1]
