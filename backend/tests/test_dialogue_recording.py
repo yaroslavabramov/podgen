@@ -1,10 +1,13 @@
 import json
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.models.contracts import WireReply
+from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.evaluation.usage import attempt_usage
+from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.writing.hosts import ShowHosts
 from podgen.writing.recording import (
@@ -208,3 +211,47 @@ def test_interrupted_recording_resumes_without_repeating_paid_turns(repo, scope,
         LISTENER,
         TELLER,
     ]  # the saved teller and listener turns were not resubmitted
+
+
+def test_recording_recovers_two_failed_counts_without_repeating_paid_turns(
+    repo, scope, producer, monkeypatch
+):
+    class FailingCounts(Studio):
+        def __init__(self):
+            super().__init__()
+            self.failed_after = set()
+
+        def recorded(self):
+            return [
+                body["metadata"] for body in self.requests if body["metadata"].get("podgen_recording_role")
+            ]
+
+        def count(self, body):
+            paid = len(self.recorded())
+            if 1 <= paid <= 2 and paid not in self.failed_after:
+                self.failed_after.add(paid)
+                raise ProviderFault("provider_transport_error")
+            return super().count(body)
+
+    studio = FailingCounts()
+    config, runner, *_ = setup_episode(
+        repo, scope, producer, monkeypatch, hosts=ShowHosts.model_validate(HOSTS), models=studio
+    )
+    prepare(repo, scope[0], config)
+    for expected in (["0"], ["0", "1"]):
+        with pytest.raises(RunFailure, match="provider_transport_error"):
+            runner.run()
+        assert [turn["podgen_source_turn"] for turn in studio.recorded()] == expected
+
+    result = runner.run()
+    assert result["status"] == "assembled", result.get("error_code")
+    assert [(row["podgen_source_turn"], row["podgen_recording_role"]) for row in studio.recorded()] == [
+        ("0", TELLER),
+        ("1", LISTENER),
+        ("2", TELLER),
+    ]
+    journal = EvaluationJournal(repo, scope[0])
+    attempts = journal.attempts(UUID(runner.progress["writing_run_id"]), "draft")
+    assert [row["attempt_kind"] for row in attempts] == ["role", "technical_retry", "technical_retry"]
+    assert [attempt_usage(journal, row, 24576) for row in attempts] == [dict(input=100, output=20)] * 3
+    assert runner.run() == result and len(studio.recorded()) == 3

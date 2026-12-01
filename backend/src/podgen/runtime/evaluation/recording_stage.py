@@ -33,9 +33,10 @@ from . import model_turns
 from .compiler import COMPILER_VERSION, validate_profile
 from .contracts import RunFailure
 from .profiles import load_profile
+from .recording_recovery import RecordingRecovery
 from .scripts import script_view
 from .stage import StageResult
-from .usage import attempt_usage
+from .usage import attempt_usage, prior_attempt_usage
 from .validation import validate_output
 
 KEY = "conversation_recording"
@@ -143,6 +144,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             )
         first = request(TELLER, Conversation(spec, plan), 0, uuid5(command.run_id, "invocation:draft"))
         root = journal.prepare(command.run_id, "draft", first, context)
+    prior = prior_attempt_usage(journal, root, profile) if root["parent_invocation_id"] else {}
     if root["status"] != "completed":
         if root["status"] in ("failed", "validation_failed", "outcome_unknown"):
             raise RunFailure(
@@ -150,8 +152,9 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
                 run_id=command.run_id,
                 invocation_id=root["invocation_id"],
             )
+        available_totals = {key: value + prior.get(key, 0) for key, value in totals.items()}
         output = _record(
-            journal, gateway, command, profile, spec, plan, root, request, totals, guard, _account
+            journal, gateway, command, profile, spec, plan, root, request, available_totals, guard, _account
         )
         record = dict(
             contract="writing-evaluation-output-v1",
@@ -163,7 +166,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             ).model_dump(mode="json"),
             output=output,
             attempt_index=root["attempt_index"],
-            parent_invocation_id=None,
+            parent_invocation_id=str(root["parent_invocation_id"]) if root["parent_invocation_id"] else None,
             repair_choices=None,
             parent_script_ref=None,
             spoken_view=script_view(root["invocation_id"], output, None),
@@ -180,8 +183,8 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     return StageResult(
         output,
         RuntimeRef(record_kind="tool_execution", record_id=saved["output_record_id"]),
-        used["input"],
-        used["output"],
+        used["input"] + prior.get("input", 0),
+        used["output"] + prior.get("output", 0),
     )
 
 
@@ -199,10 +202,17 @@ def _record(journal, gateway, command, profile, spec, plan, root, request, total
     history = model_turns.EventHistory(journal, root)
     ledger = TurnLedger(journal, root, profile.output_limit, history)
     conversation = Conversation(spec, plan)
+    recovery = RecordingRecovery(journal, root)
     role = TELLER
     for index in range(spec.max_turns):
         guard()
-        body = request(role, conversation, index, root["invocation_id"])
+        body = recovery.request(index, request(role, conversation, index, recovery.owner(index)))
+        response = recovery.response(index, body)
+        if response is not None:
+            role = _accept_turn(gateway, root, conversation, role, response)
+            if conversation.finished:
+                raise ContractError("recording_recovery_prefix_already_finished")
+            continue
         turn_journal = model_turns.TurnJournal(journal, root, index, history=history, ledger=ledger)
         turn, prepared_phase, snapshot = turn_journal.stage_prepare(body, original_record=original_record)
         prior = ledger.before(index)
@@ -234,17 +244,7 @@ def _record(journal, gateway, command, profile, spec, plan, root, request, total
             journal.transition(root, model_turns.rows(journal, root)[-1]["status"])
             raise RunFailure(error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]) from None
         usage = account(journal, root, profile, history, ledger=ledger)
-        if response.get("incomplete_details") or response.get("status") not in (None, "completed"):
-            gateway._fail(root, "recording_turn_incomplete", status="validation_failed")
-        try:
-            text = gateway._output_text(root, response)
-            if role == TELLER:
-                conversation.teller_output(parse_teller(text, conversation.budgets))
-                needs_teller = False
-            else:
-                needs_teller = conversation.listener_output(parse_listener(text))
-        except (ContractError, ValueError) as error:
-            gateway._fail(root, getattr(error, "code", str(error)), status="validation_failed")
+        role = _accept_turn(gateway, root, conversation, role, response)
         if conversation.finished:
             script = validate_output(
                 "draft",
@@ -273,5 +273,19 @@ def _record(journal, gateway, command, profile, spec, plan, root, request, total
             )
             phase.commit()
             return script
-        role = TELLER if needs_teller or not conversation.listener_due else LISTENER
     gateway._fail(root, "recording_turn_limit_exceeded", status="validation_failed")
+
+
+def _accept_turn(gateway, root, conversation, role, response):
+    if response.get("incomplete_details") or response.get("status") not in (None, "completed"):
+        gateway._fail(root, "recording_turn_incomplete", status="validation_failed")
+    try:
+        text = gateway._output_text(root, response)
+        if role == TELLER:
+            conversation.teller_output(parse_teller(text, conversation.budgets))
+            needs_teller = False
+        else:
+            needs_teller = conversation.listener_output(parse_listener(text))
+    except (ContractError, ValueError) as error:
+        gateway._fail(root, getattr(error, "code", str(error)), status="validation_failed")
+    return TELLER if needs_teller or not conversation.listener_due else LISTENER
