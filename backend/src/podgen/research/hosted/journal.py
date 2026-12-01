@@ -26,19 +26,32 @@ class ResearchJournal:
         )
 
     def get(self, key):
-        ref = self.ref(key)
-        from podgen.persistence.read_authorization import _read_connection, read_operation
+        return self.get_many([key]).get(key)
 
-        with read_operation(self.repo):
+    def get_many(self, keys):
+        """Read existing checkpoints together, authorizing every returned body."""
+        from podgen.persistence.database import bounded_rows
+        from podgen.persistence.read_authorization import _read_connection
+
+        refs = {self.ref(key).record_id: key for key in keys}
+        with self.read_operation():
             with _read_connection(self.repo) as tx:
                 self.repo._acl(tx, self.project)
-                found = one(
-                    tx,
-                    "SELECT record_id FROM runtime_records WHERE project_id=:p AND record_id=:r",
-                    p=self.project,
-                    r=ref.record_id,
-                )
-            return self.repo.get_runtime(self.project, ref) if found else None
+                found = [
+                    refs[row["record_id"]]
+                    for row in bounded_rows(
+                        tx,
+                        "SELECT record_id FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
+                        refs,
+                        p=self.project,
+                    )
+                ]
+            values = {}
+            for offset in range(0, len(found), 64):
+                batch = found[offset : offset + 64]
+                bodies = self.repo.get_runtime_many(self.project, [self.ref(key) for key in batch])
+                values.update(zip(batch, bodies, strict=True))
+            return values
 
     def put(self, key, value):
         with self.repo.database.transaction() as tx:

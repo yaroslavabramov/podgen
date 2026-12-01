@@ -75,8 +75,7 @@ def setup_episode(repo, scope, producer, monkeypatch, *, hosts=None, models=None
     )
     fetcher = Fetcher()
 
-    async def acquire(repo, project, request):
-        return await service.acquire_source(repo, project, request, fetcher=fetcher)
+    monkeypatch.setattr(service, "HttpSourceFetcher", lambda: fetcher)
 
     hosted = Provider(
         response("completed", steps=[dict(type="model_output", content=[dict(type="text", text=REPORT)])])
@@ -89,7 +88,6 @@ def setup_episode(repo, scope, producer, monkeypatch, *, hosts=None, models=None
         research_provider=hosted,
         model_provider=lambda _: models,
         audio_transport=speech,
-        acquire=acquire,
     )
     return config, runner, hosted, models, speech, fetcher
 

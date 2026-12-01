@@ -12,11 +12,7 @@ from podgen.sources.acquisition.service import acquire_source
 DOCUMENT_WORKERS = 3
 
 
-async def _acquire_one(journal, operation_id, config, root, url, valid, reusable, acquire):
-    key = root + ":document:" + digest(url)
-    saved = journal.get(key)
-    if saved is not None:
-        return saved
+async def _acquire_one(journal, operation_id, config, key, url, valid, reusable, acquire, native):
     outcome = reusable.get(url)
     if outcome is None:
         if valid:
@@ -28,6 +24,10 @@ async def _acquire_one(journal, operation_id, config, root, url, valid, reusable
                 rights=config.rights,
             )
             result = await acquire(journal.repo, journal.project, request)
+            if native:
+                # acquire_source commits its own terminal receipt before returning.
+                # A retry enters that same operation and validates its request and result.
+                return result.model_dump(mode="json")
         else:
             result = AcquisitionResult(
                 acquisition_record_ref=journal.put(key + ":request", dict(reported_url=url)),
@@ -41,10 +41,15 @@ async def _acquire_one(journal, operation_id, config, root, url, valid, reusable
 
 
 async def acquire_documents(journal, operation_id, config, root, documents, reusable, acquire):
-    if acquire is acquire_source:
+    native = acquire is acquire_source
+    if native:
         acquire = partial(acquire_source, local_slot=asyncio.Lock())
-    pending = iter(documents.items())
-    outcomes = {}
+    keys = {url: root + ":document:" + digest(url) for url in documents}
+    # Historical runs and injected acquirers keep their corpus-level receipts.
+    # The caller holds the corpus lock through admission and final publication.
+    saved = journal.get_many(keys.values())
+    outcomes = {url: saved[key] for url, key in keys.items() if key in saved}
+    pending = iter((url, valid) for url, valid in documents.items() if url not in outcomes)
     failure = None
 
     async def worker():
@@ -56,7 +61,7 @@ async def acquire_documents(journal, operation_id, config, root, documents, reus
             url, valid = item
             try:
                 outcomes[url] = await _acquire_one(
-                    journal, operation_id, config, root, url, valid, reusable, acquire
+                    journal, operation_id, config, keys[url], url, valid, reusable, acquire, native
                 )
             except asyncio.CancelledError as error:
                 if failure is None:

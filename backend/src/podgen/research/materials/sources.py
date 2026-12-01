@@ -1,10 +1,12 @@
 """Keep reported URLs, acquisition state and readable representations as distinct facts."""
 
 import re
+from itertools import batched
 from urllib.parse import urlsplit
 
 from podgen.domain.contracts.common import ArtifactRef, BlobRef
 from podgen.domain.errors import ContractError
+from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.read_authorization import read_operation
 from podgen.writing.editorial_contract import SourceDocument
 
@@ -34,12 +36,13 @@ def freeze_sources(repo, project, result, mapping, selections, assessments):
     if set(overrides) - set(mapping):
         raise ContractError("research_assessment_unknown_source_number")
     sources, documents, bindings = [], [], {}
+    entries = []
     for number, url, label in numbered:
-        identity = "S" + str(number if number is not None else next_number)
+        source_id = "S" + str(number if number is not None else next_number)
         if number is None:
             next_number += 1
         values = dict(
-            source_id=identity,
+            source_id=source_id,
             reported_url=url,
             report_number=number,
             reported_label=label,
@@ -47,54 +50,70 @@ def freeze_sources(repo, project, result, mapping, selections, assessments):
             status="not_acquired",
             original_occurrences=reported.get(url, []),
         )
-        admission = acquired.get(url)
-        if admission:
-            outcome = admission["acquisition"]
+        outcome = acquired[url]["acquisition"] if url in acquired else None
+        selected = None
+        if outcome is not None:
             values.update(
                 status="unavailable",
                 acquisition_status=outcome["status"],
                 limitations=list(outcome["diagnostics"]),
             )
-            # Prefer a readable original, then the first readable retained fallback in acquisition order.
-            versions = sorted(
-                enumerate(outcome["sources"]), key=lambda item: (item[1]["role"] != "original", item[0])
-            )
-            selected = next(
-                (
-                    row
-                    for _, row in versions
-                    if row["status"] in ("available", "unconfirmed") and row["representation_refs"]
-                ),
-                None,
-            )
-            if selected is None:
-                selected = next((row for _, row in versions if row["role"] == "original"), None)
-            if selected:
-                with read_operation(repo):
-                    retained = _read_selected(repo, project, selected, values, identity, label)
+            selected = _select_version(outcome["sources"])
+        entries.append((values, selected))
+
+    # At most one source revision and one representation per entry. The snapshot
+    # ends at the batch boundary and remote blob reads release it before I/O.
+    batch_size = 32 if isinstance(repo.objects, FileObjectStore) else 1
+    for group in batched(entries, batch_size):
+        with read_operation(repo):
+            refs = tuple(dict.fromkeys(ref for _, selected in group if selected for ref in _refs(selected)))
+            revisions = {row.ref: row.payload for row in repo.get_many(project, refs)}
+            for values, selected in group:
+                retained = _read_selected(repo, project, selected, values, revisions) if selected else None
+                assessment = overrides.get(values["report_number"])
+                if assessment:
+                    if values["status"] == "not_acquired":
+                        raise ContractError("research_cannot_assess_unacquired_source")
+                    if assessment.status == "partial" and not retained:
+                        raise ContractError("research_partial_source_requires_readable_text")
+                    values["status"] = assessment.status
+                    values["limitations"].append(assessment.observation)
+                    if assessment.status == "unavailable":
+                        values.pop("document", None)
+                        retained = None
                 if retained:
                     document, binding = retained
                     documents.append(document)
                     bindings[document.key] = binding
-        if number in overrides:
-            assessment = overrides[number]
-            if values["status"] == "not_acquired":
-                raise ContractError("research_cannot_assess_unacquired_source")
-            if assessment.status == "partial" and not values.get("document"):
-                raise ContractError("research_partial_source_requires_readable_text")
-            values["status"] = assessment.status
-            values["limitations"].append(assessment.observation)
-            if assessment.status == "unavailable" and values.get("document"):
-                key = values.pop("document")
-                documents = [doc for doc in documents if doc.key != key]
-                bindings.pop(key)
-        sources.append(ResearchSource(**values))
+                sources.append(ResearchSource(**values))
     return sources, documents, bindings
 
 
-def _read_selected(repo, project, selected, values, identity, label):
-    source_ref = ArtifactRef.model_validate(selected["source_revision_ref"])
-    metadata = repo.get(project, source_ref).payload
+def _select_version(versions):
+    originals = [row for row in versions if row["role"] == "original"]
+    fallbacks = [row for row in versions if row["role"] != "original"]
+    return next(
+        (
+            row
+            for row in (*originals, *fallbacks)
+            if row["status"] in ("available", "unconfirmed") and row["representation_refs"]
+        ),
+        next(iter(originals), None),
+    )
+
+
+def _refs(selected):
+    yield ArtifactRef.model_validate(selected["source_revision_ref"])
+    if selected["status"] in ("available", "unconfirmed") and selected["representation_refs"]:
+        if len(selected["representation_refs"]) != 1:
+            raise ContractError("research_select_one_source_representation")
+        yield ArtifactRef.model_validate(selected["representation_refs"][0])
+
+
+def _read_selected(repo, project, selected, values, revisions):
+    source_ref, *representations = _refs(selected)
+    metadata = revisions[source_ref]
+    identity, label = values["source_id"], values["reported_label"]
     values.update(
         acquisition_role=selected["role"],
         source_revision_ref=source_ref,
@@ -108,11 +127,9 @@ def _read_selected(repo, project, selected, values, identity, label):
         resolved_url=metadata["resolved_uri"],
         limitations=values["limitations"] + selected["diagnostics"] + metadata["limitations"],
     )
-    if selected["status"] in ("available", "unconfirmed") and selected["representation_refs"]:
-        if len(selected["representation_refs"]) != 1:
-            raise ContractError("research_select_one_source_representation")
-        ref = ArtifactRef.model_validate(selected["representation_refs"][0])
-        representation = repo.get(project, ref).payload
+    if representations:
+        ref = representations[0]
+        representation = revisions[ref]
         if representation["source_revision_ref"] != source_ref.model_dump(mode="json"):
             raise ContractError("research_source_representation_mismatch")
         blob = BlobRef.model_validate(representation["canonical_text_blob"] or representation["content_blob"])

@@ -174,6 +174,13 @@ class Repository:
             self._verify_hash(tx, row)
             return self._envelope(row)
 
+    @current_inputs
+    def get_many(self, project_id, references):
+        """Authorize the union once and return verified revisions in request order."""
+        from .artifact_reads import read_many
+
+        return read_many(self, project_id, references)
+
     def save_blob(self, project_id, stream, media_type, **kwargs):
         from .blob_publication import save_blob
 

@@ -196,7 +196,11 @@ def test_real_corpus_overlaps_fetches_and_serializes_extraction(repo, scope, pro
 
     monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
     monkeypatch.setattr(service.DocumentExtractors, "extract", extract)
-    result = asyncio.run(asyncio.wait_for(acquire_corpus(journal, uuid4(), config), 10))
+    operation = uuid4()
+    result = asyncio.run(asyncio.wait_for(acquire_corpus(journal, operation, config), 10))
+    from podgen.domain.canonical import digest
+
+    assert not journal.get_many(f"source-acquisition:{operation}:document:{digest(url)}" for url in urls)
     assert peak == 3 and [r["reported_url"] for r in result["sources"]] == urls
     assert all(r["acquisition"]["status"] == "available" for r in result["sources"])
 
