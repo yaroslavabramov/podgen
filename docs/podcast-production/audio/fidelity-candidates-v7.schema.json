@@ -450,7 +450,11 @@
       "type": "string"
     },
     "review_routing": {
-      "const": "fidelity-review-routing/1",
+      "enum": [
+        "fidelity-review-routing/1",
+        "fidelity-review-routing/2",
+        "fidelity-review-routing/3"
+      ],
       "title": "Review Routing",
       "type": "string"
     },

@@ -12,7 +12,17 @@ from .tokens import VERSION, expected_tokens, tokens
 VERSION_CANDIDATES = "literal-fidelity-candidates/7"
 
 
-def generate(audit_id, utterances, recognition, rate, frames, *, margin_seconds=1.5, max_clip_seconds=45):
+def generate(
+    audit_id,
+    utterances,
+    recognition,
+    rate,
+    frames,
+    *,
+    margin_seconds=1.5,
+    max_clip_seconds=45,
+    review_routing=ROUTING_RULE,
+):
     expected, actual = expected_tokens(utterances), tokens(recognition.text)
     mapping, issues = map_timing(recognition, actual, rate, frames)
     candidates = []
@@ -64,10 +74,10 @@ def generate(audit_id, utterances, recognition, rate, frames, *, margin_seconds=
             clip_status="ready_for_extraction" if usable else "range_exceeds_review_limit",
             conclusion="candidate_only_not_confirmed_tts_error",
         )
-    assign(candidates)
+    assign(candidates, review_routing)
     return dict(
         contract=VERSION_CANDIDATES,
-        review_routing=ROUTING_RULE,
+        review_routing=review_routing,
         normalization_contract=VERSION,
         alignment=provenance(),
         normalization_equivalences=equivalences,

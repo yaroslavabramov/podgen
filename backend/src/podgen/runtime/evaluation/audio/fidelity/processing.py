@@ -103,6 +103,7 @@ def _publish(journal, config, manifest, output_key, parsed):
         proof["sample_frames"],
         margin_seconds=config.clip_margin_seconds,
         max_clip_seconds=config.max_review_clip_seconds,
+        review_routing=journal.get(output_key)["review_routing"],
     )
     audio = journal.bytes(key + ":manifest", manifest["audio_blob"])
     for candidate in report["candidates"]:
@@ -158,6 +159,7 @@ def derive(journal, config, composed, sources):
                 sources=sources,
                 recognition_contract=VERSION,
                 candidates_contract=VERSION_CANDIDATES,
+                review_routing=ROUTING_RULE,
                 normalization_contract=NORMALIZATION,
                 alignment=provenance(),
                 recognition_schema_blob=schema_blob(journal, Recognition),

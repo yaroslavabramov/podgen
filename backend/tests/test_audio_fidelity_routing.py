@@ -9,7 +9,7 @@ MORPH = pymorphy3.MorphAnalyzer(lang="ru")
 
 
 def candidate(expected, heard):
-    tokens = lambda text: [dict(normalized=word) for word in text.casefold().split()]  # noqa: E731
+    tokens = lambda text: [dict(normalized=word, text=word) for word in text.casefold().split()]  # noqa: E731
     return dict(kind="script_discrepancy", expected_tokens=tokens(expected), recognized_tokens=tokens(heard))
 
 
@@ -21,7 +21,7 @@ def candidate(expected, heard):
         ("материку", "материк", "recognition_variant"),
         ("правительственная", "правительственное", "recognition_variant"),
         ("отдельное крепление", "отдельные крепления", "recognition_variant"),
-        ("уайлдман уайтхаус", "wildman whitehouse", "recognition_variant"),
+        ("уайлдман уайтхаус", "wildman whitehouse", "user_confirmation"),
         ("мэтью", "мэью", "user_confirmation"),
         ("о весе миля", "вес метр", "user_confirmation"),
         ("просмоленной", "промасленной", "user_confirmation"),

@@ -6,6 +6,7 @@
   Rule /2 adds: a number the script spells and the recognizer wrote in digits with
   a case ending; words that sound the same under a coarse Russian phonetic key,
   including differences of word boundaries; and a capitalized name heard one sound off.
+  Rule /3 requires a matching transliteration for each word written in another script.
 - user_confirmation: everything else; a person decides from the clip.
 """
 
@@ -14,9 +15,11 @@ import re
 import pymorphy3
 
 from .numbers import forms
+from .transliteration import matches
 
 RULE_V1 = "fidelity-review-routing/1"
-RULE = "fidelity-review-routing/2"
+RULE_V2 = "fidelity-review-routing/2"
+RULE = "fidelity-review-routing/3"
 CONTENT_WORDS = 3
 CYRILLIC, LATIN = re.compile(r"^[а-яё]+$"), re.compile(r"^[a-z]+$")
 DIGITS = re.compile(r"^\d{1,9}$")
@@ -115,8 +118,19 @@ def route(candidate, morph, rule=RULE, known=None):
     heard = [token["normalized"] for token in candidate["recognized_tokens"]]
     if abs(len(heard) - len(expected)) >= CONTENT_WORDS:
         return "automatic_repair"
-    if expected and heard and all(CYRILLIC.match(w) for w in expected) and all(LATIN.match(w) for w in heard):
-        return "recognition_variant"
+    if expected and heard:
+        for latin, russian, legacy_match in (
+            (heard, expected, True),
+            (expected, heard, rule == RULE_V2),
+        ):
+            if all(LATIN.fullmatch(w) for w in latin) and all(CYRILLIC.fullmatch(w) for w in russian):
+                if rule in (RULE_V1, RULE_V2):
+                    equivalent = legacy_match
+                else:
+                    equivalent = len(latin) == len(russian) and all(
+                        matches(a, b) for a, b in zip(latin, russian, strict=True)
+                    )
+                return "recognition_variant" if equivalent else "user_confirmation"
     if (
         expected
         and len(expected) == len(heard)
@@ -128,8 +142,6 @@ def route(candidate, morph, rule=RULE, known=None):
         return "recognition_variant"
     if rule == RULE_V1 or not expected or not heard:
         return "user_confirmation"
-    if all(LATIN.match(w) for w in expected) and all(CYRILLIC.match(w) for w in heard):
-        return "recognition_variant"
     if spelled_number(expected, heard, {} if known is None else known):
         return "recognition_variant"
     if key("".join(expected)) == key("".join(heard)):
