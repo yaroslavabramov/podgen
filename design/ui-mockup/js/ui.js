@@ -110,14 +110,16 @@ function stopMini() {
 const sampleBtn = (voiceId) => `<span class="sample" title="Play sample" id="mp-v-${voiceId}" onclick="event.stopPropagation();playMini('v-${voiceId}',5)">${icon.play}</span>`;
 
 /* ---------- Voice picker ---------- */
-function pickVoice(current, exclude, onPick) {
+function pickVoice(current, exclude, onPick, regulars = [], showName = '') {
   window._onPick = onPick;
+  const reg = id => regulars.find(h => h.voice === id);
+  const list = [...VOICES].sort((a, b) => !!reg(b.id) - !!reg(a.id));
   modal(`<h2>Choose a voice</h2>
     <p class="small" style="margin:6px 0 0">Voices tested for this show’s language.</p>
-    <div class="voice-list">${VOICES.map(v => `
+    <div class="voice-list">${list.map(v => `
       <button class="voice-opt ${current === v.id ? 'on' : ''}" ${exclude.includes(v.id) ? 'disabled' : ''} onclick="closeModal();_onPick('${v.id}')">
         ${vface(v.id)}
-        <div class="grow"><b>${v.name}</b><div class="small muted">${exclude.includes(v.id) ? 'Already used by the other host' : v.desc}</div></div>
+        <div class="grow"><b>${reg(v.id) ? esc(reg(v.id).name) : v.name}</b>${reg(v.id) ? ` <span class="chip" style="height:20px;font-size:11px">Regular on ${esc(showName)}</span>` : ''}<div class="small muted">${exclude.includes(v.id) ? 'Already used by the other host' : reg(v.id)?.role || v.desc}</div></div>
         ${sampleBtn(v.id)}
       </button>`).join('')}
     </div>

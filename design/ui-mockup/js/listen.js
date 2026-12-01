@@ -243,7 +243,7 @@ function openShare(id) { const e = epById(id); route(true); if (!e.share?.active
 function showNotes(id) {
   const e = epById(id), s = showOf(e);
   modal(`<span class="label">Show notes · version ${e.accepted.version}</span><h2 style="margin-top:8px;font-size:21px">${esc(e.title)}</h2>
-    <p style="margin-top:12px">The Rosetta Stone came with a translation, yet it took twenty-three years to read its hieroglyphs. ${esc(hostNames(s))} follow Thomas Young's half-solution and Jean-François Champollion's bet on Coptic, up to the letter of 27 September 1822.</p>
+    <p style="margin-top:12px">The Rosetta Stone came with a translation, yet it took twenty-three years to read its hieroglyphs. ${esc(epHostNames(e))} follow Thomas Young's half-solution and Jean-François Champollion's bet on Coptic, up to the letter of 27 September 1822.</p>
     <span class="label" style="display:block;margin-top:14px">Chapters</span>
     ${CHAPTERS.map(c => `<div class="kv"><span class="mono">${fmt(c.t)}</span><span>${c.title}</span></div>`).join('')}
     <span class="label" style="display:block;margin-top:14px">Sources</span>

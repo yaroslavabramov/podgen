@@ -1,6 +1,6 @@
 /* Persistent prototype state: shows, episodes, account. Saved in localStorage. */
 
-const STORE_KEY = 'podgen-prototype-v3';
+const STORE_KEY = 'podgen-prototype-v4';
 const clone = x => JSON.parse(JSON.stringify(x));
 const STAGE_COST = [0.8, 0.3, 1.2, 0.9, 1.6, 0.6];
 
@@ -42,6 +42,8 @@ const showById = id => DB.shows.find(s => s.id === id);
 const epById = id => DB.episodes.find(e => e.id === id);
 const showOf = e => showById(e.show);
 const hostNames = s => s.hosts.map(h => h.name).join(' & ');
+const epHosts = e => e.hosts || showOf(e).hosts;
+const epHostNames = e => epHosts(e).map(h => h.name).join(' & ');
 const voiceById = id => VOICES.find(v => v.id === id);
 const nowStamp = () => { const d = new Date(); return `Today ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function log(e, who, text, kind = '') { e.history.unshift([nowStamp(), kind, who, text]); e.updated = 'just now'; }
