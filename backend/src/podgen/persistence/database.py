@@ -14,13 +14,27 @@ class Database:
     def __init__(self, url: str):
         self.engine = create_engine(url, pool_pre_ping=True)
 
-    @contextmanager
     def read_transaction(self):
-        # One authorization sees one committed snapshot. A concurrent withdrawal applies to the next read.
-        # Never reuse the snapshot/memo for a later provider count/submit or another public operation.
-        with self.engine.begin() as connection:
-            connection.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            yield connection
+        return self.snapshot_transaction(read_only=True)
+
+    @contextmanager
+    def snapshot_transaction(self, *, read_only=False):
+        # Psycopg sends the modes in BEGIN, before the first query takes its snapshot.
+        with self.engine.connect() as connection:
+            connection.execution_options(isolation_level="REPEATABLE READ")
+            driver = connection.connection.dbapi_connection
+            dialect = connection.dialect
+            if read_only:
+                # Preserve None (inherit the server default) as well as an explicit mode.
+                # SQLAlchemy's postgresql_readonly option always resets to False.
+                previous = dialect.get_readonly(driver)
+                dialect.set_readonly(driver, True)
+            try:
+                with connection.begin():
+                    yield connection
+            finally:
+                if read_only and not connection.invalidated:
+                    dialect.set_readonly(driver, previous)
 
     @contextmanager
     def transaction(self):
