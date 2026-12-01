@@ -446,10 +446,10 @@ const SPOTS = [
   { id: 'f1', t: 532, who: 'Daniel', kind: 'major', script: 'Young published his findings anonymously in the <mark>1819</mark> supplement to the Encyclopaedia Britannica.', heard: 'Young published his findings anonymously in the <del>1819</del> supplement to the Encyclopaedia Britannica.', why: 'The year “1819” seems to be missing.' },
   { id: 'f2', t: 787, who: 'Maya', kind: 'major', script: 'Champollion had a different weapon: he spoke Coptic, the last stage of the <mark>Egyptian</mark> language.', heard: 'he spoke Coptic, the last stage of the Egyptian, <ins>the Egyptian</ins> language.', why: '“the Egyptian” seems to be said twice.' },
   { id: 'f3', t: 1402, who: 'Maya', kind: 'major', script: 'Reading full texts <mark>took</mark> decades more.', heard: 'Reading full texts <ins>actually</ins> took decades more.', why: 'An extra word, “actually”, seems to have slipped in.' },
-  { id: 'm1', t: 238, who: 'Maya', kind: 'minor', script: 'The <mark>demotic</mark> text in the middle band was the real key.', heard: 'The <del>demonic</del> text in the middle band…', why: 'Heard as “demonic”. Recognizers often mix up rare words, so this is probably fine.' },
-  { id: 'm2', t: 401, who: 'Daniel', kind: 'minor', script: 'The Swedish diplomat <mark>Åkerblad</mark> had already tried.', heard: 'The Swedish diplomat <del>Akerblad</del>…', why: 'Recognizers often misspell names. Just check the name sounds right.' },
-  { id: 'm3', t: 1114, who: 'Maya', kind: 'minor', script: 'He read his letter to Monsieur <mark>Dacier</mark>.', heard: 'His letter to Monsieur <del>Daysier</del>…', why: 'Recognizers often misspell names. Just check the name sounds right.' },
-  { id: 'm4', t: 1267, who: 'Daniel', kind: 'minor', script: 'The cartouche of <mark>Ramesses</mark> was the second test.', heard: 'The cartouche of <del>Ramses</del>…', why: 'Recognizers often misspell names. Just check the name sounds right.' },
+  { id: 'm1', t: 238, who: 'Maya', kind: 'minor', script: 'The <mark>demotic</mark> text in the middle band was the real key.', heard: 'The <del>demonic</del> text in the middle band…', why: 'Podgen heard “demonic”. It often mishears rare words, so this is probably fine.' },
+  { id: 'm2', t: 401, who: 'Daniel', kind: 'minor', script: 'The Swedish diplomat <mark>Åkerblad</mark> had already tried.', heard: 'The Swedish diplomat <del>Akerblad</del>…', why: 'Podgen often mishears names, so this is probably fine. Just check the name sounds right.' },
+  { id: 'm3', t: 1114, who: 'Maya', kind: 'minor', script: 'He read his letter to Monsieur <mark>Dacier</mark>.', heard: 'His letter to Monsieur <del>Daysier</del>…', why: 'Podgen often mishears names, so this is probably fine. Just check the name sounds right.' },
+  { id: 'm4', t: 1267, who: 'Daniel', kind: 'minor', script: 'The cartouche of <mark>Ramesses</mark> was the second test.', heard: 'The cartouche of <del>Ramses</del>…', why: 'Podgen often mishears names, so this is probably fine. Just check the name sounds right.' },
 ];
 
 const EPISODES = [
@@ -474,7 +474,7 @@ const NOW = [
   { title: 'Writing the script', text: 'Writing act 4 of 7. The writer tracks what the listener already knows, so nothing is explained twice.', stats: [['3/7', 'acts written'], ['~13 min', 'so far']] },
   { title: 'Checking every claim against its source', text: 'Each factual claim in the script is matched to the exact passage that supports it.', stats: [[51, 'confirmed'], [9, 'checking'], [1, 'sent back to research']], bar: [51, 9, 1, 64] },
   { title: 'Recording voices', text: 'Recording line by line with Maya and Daniel. Names follow the pronunciation list.', stats: [['128/214', 'lines recorded']] },
-  { title: 'Listening back', text: 'Transcribing the whole recording and re-recording any line where words were lost or added.', stats: [[3, 'lines re-recorded'], ['1/2', 'round']] },
+  { title: 'Listening back', text: 'Listening to the whole recording and re-recording any line where words were lost or added.', stats: [[3, 'lines re-recorded'], ['1/2', 'round']] },
 ];
 const FEED = [
   ['14:02', 'Fact-check', '51 of 64 claims confirmed'],
@@ -864,7 +864,7 @@ function taskHTML() {
   const cur = SPOTS.find(f => f.id === S.cur) || SPOTS.find(f => f.id === firstOpen());
   const dots = `<div class="dots">${SPOTS.map(f => `<button title="${fmt(f.t)}" class="${S.verdict[f.id] || ''} ${cur && f.id === cur.id ? 'cur' : ''}" onclick="S.cur='${f.id}';route()"></button>`).join('')}</div>`;
   const head = `<div class="task-head"><div><h2>${S.round > 1 ? 'Check the new takes' : 'Check what may sound wrong'}</h2>
-    <div class="muted small" style="margin-top:4px">${S.round > 1 ? `${Object.values(S.fixed).filter(m => m === S.master).length} lines were recorded again. Listen to each new take.` : `We compared the recording with the script. In ${total} places they differ. Listen to each one and tell us if the voice got it wrong.`}</div></div>${dots}</div>`;
+    <div class="muted small" style="margin-top:4px">${S.round > 1 ? `${Object.values(S.fixed).filter(m => m === S.master).length} lines were recorded again. Listen to each new take.` : `Podgen listened to the recording and found ${total} places that may not match the script. Listen to each one and tell us if the voice got it wrong.`}</div></div>${dots}</div>`;
   if (!cur) {
     return `<div class="card task">${head}
       <div class="done-card">
@@ -883,8 +883,8 @@ function taskHTML() {
         <button class="play" onclick="playClip(${cur.t})">${icon.play}</button>
         <div class="said">${cur.script}</div>
       </div>
-      <div class="why"><span class="i">i</span><span>${fixed ? `This line was re-recorded in master ${fixed}. Listen to the new take.` : cur.why}</span></div>
-      ${fixed ? '' : `<div class="heard">Recognizer heard: “${cur.heard}”</div>`}
+      <div class="why"><span class="i">i</span><span>${fixed ? `This line was recorded again. Listen to the new take.` : cur.why}</span></div>
+      ${fixed ? '' : `<div class="heard">Podgen heard: “${cur.heard}”</div>`}
       <div class="ask-q">Did ${cur.who} say it right?</div>
       <div class="answers">
         <button class="answer bad ${v === 'defect' ? 'on' : ''}" onclick="answer('${cur.id}','defect')">✕ No, re-record it <kbd>N</kbd></button>
@@ -912,9 +912,9 @@ function renderReview(e) {
         <ol class="steps">
           ${li(1, 'Check the flagged spots', `${decided} of ${total} checked`)}
           ${li(2, 'Re-record what sounds wrong', step > 2 ? 'Nothing left to fix' : defects ? `${defects} line${defects > 1 ? 's' : ''} marked` : 'Only if you find mistakes')}
-          ${li(3, 'Accept the episode', `Locks master ${S.master}`)}
+          ${li(3, 'Accept the episode', 'Locks the recording as you heard it')}
         </ol>
-        ${step === 3 ? `<button class="btn grad lg" style="width:100%;margin-top:10px" onclick="openAccept()">Accept master ${S.master}</button>`
+        ${step === 3 ? `<button class="btn grad lg" style="width:100%;margin-top:10px" onclick="openAccept()">Accept the episode</button>`
           : `<div style="text-align:center;margin-top:12px"><button class="link-btn" onclick="openAccept()">Accept without finishing</button></div>`}
       </div>
     </div>
@@ -941,15 +941,15 @@ function reRecord() {
     <div class="foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn white" onclick="doReRecord()">Re-record</button></div>`);
 }
 function doReRecord() {
-  closeModal(); toast('Re-recording and splicing a new master…');
+  closeModal(); toast('Recording the lines again…');
   setTimeout(() => {
     S.master += 1; S.round = (S.round || 1) + 1; S.cur = null;
     SPOTS.filter(f => S.verdict[f.id] === 'defect').forEach(f => { S.fixed[f.id] = S.master; delete S.verdict[f.id]; });
-    route(); toast(`Master ${S.master} is ready. Listen to the new takes.`);
+    route(); toast('New takes are ready. Have a listen.');
   }, 1100);
 }
 function openAccept() {
-  modal(`<h2>Accept master ${S.master}?</h2>
+  modal(`<h2>Accept the episode?</h2>
     <p>This locks the recording you heard. Show notes and exports are built from it. Later changes create a new version; this one stays available.</p>
     <span class="label" style="display:block;margin:16px 0 8px">Note · optional</span>
     <textarea placeholder="Listened in full, sounds good"></textarea>
@@ -973,7 +973,7 @@ function renderRelease(e) {
       <button class="btn sm">Copy show notes</button></div>`;
   else if (tab === 'versions') content = `<div class="pad">
       ${S.version > 1 ? `<div class="ver"><div><b>Version ${S.version}</b> ${chip(['ok', 'Current'])}<div class="small muted">Edit in act 3 · 6 claims re-checked · 4 lines re-recorded</div></div><span class="small muted">just now</span></div>` : ''}
-      <div class="ver"><div><b>Version 1</b> ${S.version === 1 ? chip(['ok', 'Current']) : ''}<div class="small muted">Master ${S.master} accepted${Object.keys(S.fixed).length ? ` · ${Object.keys(S.fixed).length} lines re-recorded` : ''} · 29:48</div></div><span class="small muted">Nov 14, 14:40</span></div>
+      <div class="ver"><div><b>Version 1</b> ${S.version === 1 ? chip(['ok', 'Current']) : ''}<div class="small muted">Accepted${Object.keys(S.fixed).length ? ` · ${Object.keys(S.fixed).length} lines re-recorded` : ''} · 29:48</div></div><span class="small muted">Nov 14, 14:40</span></div>
       <div class="divider"></div><a href="javascript:void 0" class="small muted">View production log →</a></div>`;
   else content = `<div class="pad">
       ${[['MP3', 'Episode audio', '29:48 · 128 kbps · 28.6 MB'], ['WAV', 'Master audio', '29:48 · 48 kHz · 343 MB'], ['SRT', 'Transcript', 'Timed captions and plain text'], ['MD', 'Show notes', 'Description, chapters, sources'], ['ZIP', 'Everything', 'All of the above']].map(([ft, n, d]) => `<div class="ex"><span class="ft">${ft}</span><div class="grow"><b>${n}</b><div class="small muted">${d}</div></div><button class="btn sm" onclick="toast('Preparing ${n.toLowerCase()}…')">Download</button></div>`).join('')}</div>`;
@@ -992,7 +992,7 @@ function renderRelease(e) {
           <div class="kv"><span>Length</span><span>29:48</span></div>
           <div class="kv"><span>Claims checked</span><span>64</span></div>
           <div class="kv"><span>Sources cited</span><span>${SOURCES.length}</span></div>
-          <div class="kv"><span>Version</span><span>${S.version} · master ${S.master}</span></div>
+          <div class="kv"><span>Version</span><span>${S.version}</span></div>
           <div class="kv"><span>Cost</span><span>$5.82</span></div>
           <button class="btn white" style="width:100%;margin-top:16px" onclick="setTab('rel','export')">Export</button>
         </div>
