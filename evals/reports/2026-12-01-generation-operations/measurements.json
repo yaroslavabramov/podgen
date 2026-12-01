@@ -1,0 +1,272 @@
+{
+  "before": {
+    "client_sql_by_phase": {
+      "prepare": 52,
+      "setup": 76,
+      "research": 2662,
+      "materials": 5538,
+      "writing": 17056,
+      "audio": 750,
+      "export": 2862,
+      "completed_resume": 5,
+      "cold_outcome_read": 26
+    },
+    "complete_operation_client_sql": 29001,
+    "phase_seconds": {
+      "prepare": 0.09833987522870302,
+      "prepare:wall": 0.13372545898891985,
+      "setup": 0.017622293205931783,
+      "research": 0.4366077759768814,
+      "research:wall": 0.9332851653452963,
+      "materials": 1.3068951377645135,
+      "materials:wall": 3.790798833128065,
+      "writing": 23.176493467530236,
+      "writing:wall": 576.618644541828,
+      "audio": 1.7807054673321545,
+      "audio:wall": 85.88678166689351,
+      "export": 3.7304147598333657,
+      "export:wall": 8.940867166034877,
+      "completed_resume": 0.0007400431204587221,
+      "completed_resume:wall": 0.002110083121806383,
+      "cold_outcome_read": 0.1009439998306334,
+      "cold_outcome_read:wall": 0.22716308408416808
+    },
+    "phase_wall_seconds": 676.3062129153404,
+    "client_sql_seconds": 30.547818819992244,
+    "peak_rss_bytes": 1212366848,
+    "server_sql": {
+      "top_level": {
+        "calls": 35148,
+        "rows": 146607,
+        "total_exec_time": 25156.50329100001,
+        "shared_blks_hit": 15369658,
+        "shared_blks_read": 577,
+        "shared_blks_dirtied": 6262,
+        "shared_blks_written": 5675,
+        "temp_blks_read": 2061520,
+        "temp_blks_written": 21900,
+        "wal_records": 113250,
+        "wal_bytes": 65122163
+      },
+      "nested": {
+        "calls": 72455,
+        "rows": 73465,
+        "total_exec_time": 978.3944159997769,
+        "shared_blks_hit": 115227,
+        "shared_blks_read": 12,
+        "shared_blks_dirtied": 256,
+        "shared_blks_written": 107,
+        "temp_blks_read": 0,
+        "temp_blks_written": 0,
+        "wal_records": 10386,
+        "wal_bytes": 2377808
+      }
+    },
+    "objects_including_auxiliary_cold_read": {
+      "stage_calls": 686,
+      "staged_bytes": 414375618,
+      "stream_calls": 739,
+      "read_bytes": 715198973,
+      "publish_calls": 659,
+      "published_bytes": 414302686,
+      "read_calls": 617
+    },
+    "provider_calls": {
+      "counting": 84,
+      "generation": 84,
+      "research": 28,
+      "speech": 2
+    },
+    "oracle": {
+      "script_hash_matches": true,
+      "master_wav_matches": true,
+      "resume_repeated_calls": false,
+      "all_native_requests_consumed": true
+    }
+  },
+  "after": {
+    "client_sql_by_phase": {
+      "prepare": 52,
+      "setup": 76,
+      "research": 2662,
+      "materials": 5538,
+      "writing": 16567,
+      "audio": 750,
+      "export": 2690,
+      "completed_resume": 5,
+      "cold_outcome_read": 26
+    },
+    "complete_operation_client_sql": 28340,
+    "phase_seconds": {
+      "prepare": 0.028125962940976024,
+      "prepare:wall": 0.047690541949123144,
+      "setup": 0.030394459143280983,
+      "research": 0.48995291837491095,
+      "research:wall": 1.0010530382860452,
+      "materials": 1.76105537568219,
+      "materials:wall": 4.755582749843597,
+      "writing": 17.128459976054728,
+      "writing:wall": 575.6068838750944,
+      "audio": 1.8284987965598702,
+      "audio:wall": 90.91012133308686,
+      "export": 3.7068035537377,
+      "export:wall": 7.834197208983824,
+      "completed_resume": 0.001187290996313095,
+      "completed_resume:wall": 0.0032466668635606766,
+      "cold_outcome_read": 0.07956366799771786,
+      "cold_outcome_read:wall": 0.20863945805467665
+    },
+    "phase_wall_seconds": 680.1587754141074,
+    "client_sql_seconds": 24.97447833348997,
+    "peak_rss_bytes": 1055490048,
+    "server_sql": {
+      "top_level": {
+        "calls": 33981,
+        "rows": 142950,
+        "total_exec_time": 19272.925534,
+        "shared_blks_hit": 15389367,
+        "shared_blks_read": 583,
+        "shared_blks_dirtied": 6236,
+        "shared_blks_written": 5662,
+        "temp_blks_read": 0,
+        "temp_blks_written": 0,
+        "wal_records": 114718,
+        "wal_bytes": 65230466
+      },
+      "nested": {
+        "calls": 74675,
+        "rows": 75423,
+        "total_exec_time": 1172.4299429989437,
+        "shared_blks_hit": 127639,
+        "shared_blks_read": 14,
+        "shared_blks_dirtied": 312,
+        "shared_blks_written": 170,
+        "temp_blks_read": 0,
+        "temp_blks_written": 0,
+        "wal_records": 13136,
+        "wal_bytes": 2894547
+      }
+    },
+    "objects_including_auxiliary_cold_read": {
+      "stage_calls": 686,
+      "staged_bytes": 414375618,
+      "stream_calls": 739,
+      "read_bytes": 715198973,
+      "publish_calls": 659,
+      "published_bytes": 414302686,
+      "read_calls": 617
+    },
+    "provider_calls": {
+      "counting": 84,
+      "generation": 84,
+      "research": 28,
+      "speech": 2
+    },
+    "oracle": {
+      "script_hash_matches": true,
+      "master_wav_matches": true,
+      "resume_repeated_calls": false,
+      "all_native_requests_consumed": true
+    }
+  },
+  "scope": "Matched historical native tape on f6a58495 with and without the proposed production changes. Metadata/opaque-version substitutions are those of the existing benchmark. Raw fixtures, traces and complete exports remain in tmp. Source fetch callback counts and remote storage network traffic are not separately measured.",
+  "current_fixture": {
+    "before": {
+      "phases": {
+        "complete_episode_with_export_and_resume": {
+          "objects": {
+            "stage_calls": 92,
+            "staged_bytes": 2967700,
+            "stream_calls": 94,
+            "read_bytes": 5925024,
+            "publish_calls": 92,
+            "published_bytes": 2967700,
+            "read_calls": 100
+          },
+          "sql_calls": 9146,
+          "sql_insert": 298,
+          "sql_select": 6032,
+          "sql_update": 294,
+          "sql_set": 960,
+          "sql_with": 1551,
+          "sql_delete": 11,
+          "seconds": 9.50666470802389,
+          "intervals": 1
+        }
+      },
+      "search_calls": 0,
+      "search_seconds": 0,
+      "process_peak_rss_bytes": 1079246848,
+      "limitations": [
+        "Object counters cover the repository store, not cached Unicode projection reads.",
+        "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+        "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+      ],
+      "provider_calls": [
+        {
+          "research": 1,
+          "generation": 15,
+          "counting": 15,
+          "audio": 1,
+          "fetch": 1
+        }
+      ],
+      "masters": [
+        {
+          "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+          "bytes": 432102
+        }
+      ]
+    },
+    "after": {
+      "phases": {
+        "complete_episode_with_export_and_resume": {
+          "objects": {
+            "stage_calls": 92,
+            "staged_bytes": 2967700,
+            "stream_calls": 94,
+            "read_bytes": 5925024,
+            "publish_calls": 92,
+            "published_bytes": 2967700,
+            "read_calls": 100
+          },
+          "sql_calls": 8623,
+          "sql_insert": 298,
+          "sql_select": 5515,
+          "sql_update": 294,
+          "sql_set": 954,
+          "sql_with": 1551,
+          "sql_delete": 11,
+          "seconds": 8.829000249970704,
+          "intervals": 1
+        }
+      },
+      "search_calls": 0,
+      "search_seconds": 0,
+      "process_peak_rss_bytes": 1047166976,
+      "limitations": [
+        "Object counters cover the repository store, not cached Unicode projection reads.",
+        "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+        "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+      ],
+      "provider_calls": [
+        {
+          "research": 1,
+          "generation": 15,
+          "counting": 15,
+          "audio": 1,
+          "fetch": 1
+        }
+      ],
+      "masters": [
+        {
+          "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+          "bytes": 432102
+        }
+      ]
+    },
+    "requests_equal_after_normalizing_transport_uuids_and_opaque_catalog_versions": true,
+    "same_master": true,
+    "same_provider_calls": true
+  }
+}
