@@ -10,7 +10,7 @@ from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind
-from podgen.persistence.private_journal import attempt_projection
+from podgen.persistence.private_journal import current_state as attempt_projection
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.usage import attempt_usage
 from tests.test_private_journal_privacy import private_scope as private_scope
@@ -175,8 +175,11 @@ def test_selected_stage_keeps_mixed_legacy_private_status_usage_and_reads_compac
     )
     assert rows == [expected_old, expected]
     folds = [sql for sql, _ in calls if "data->'state' AS state" in sql]
-    assert 2 <= len(folds) <= 4
-    assert all("LIMIT :batch" in sql for sql in folds)
+    assert folds == []
+    assert any("execution_attempt_states" in sql for sql, _ in calls)
+    calls.clear()
+    assert case.journal.attempts(case.run_id, "draft") == rows
+    assert len(calls) == 2  # One descriptor query per storage generation, independent of history.
     assert not any("archive_views" in sql or "archive_payloads" in sql for sql, _ in calls)
     assert case.repo._read_authorization.get() is None
     assert attempt_usage(case.journal, rows[-1], 1000) == dict(input=17, output=5)
@@ -194,17 +197,26 @@ def test_other_stage_generation_withdrawal_does_not_block_selected_or_absent_sta
         case.journal.attempts(case.run_id, "review")
 
 
-@pytest.mark.parametrize("denial", ("entry", "membership"))
+@pytest.mark.parametrize("denial", ("entry", "historical_entry", "membership"))
 def test_selected_entry_or_membership_denial_is_fresh_after_warm_projection(attempts_case, denial):
     case = attempts_case
     assert case.journal.invocation(case.run_id, "draft")["status"] == "completed"
     with case.repo.database.transaction() as tx:
-        if denial == "entry":
+        if denial in ("entry", "historical_entry"):
+            entry = case.selected_tail
+            if denial == "historical_entry":
+                entry = query(
+                    tx,
+                    "SELECT entry_id FROM execution_entries WHERE project_id=:p AND run_id=:r AND attempt_id=:a ORDER BY revision LIMIT 1",
+                    p=case.project,
+                    r=case.run_id,
+                    a=case.selected["invocation_id"],
+                ).scalar_one()
             query(
                 tx,
                 "INSERT INTO execution_entry_denials VALUES(:p,:entry,:event,'SYNTHETIC selected denial')",
                 p=case.project,
-                entry=case.selected_tail,
+                entry=entry,
                 event=uuid4(),
             )
         else:
@@ -216,3 +228,100 @@ def test_selected_entry_or_membership_denial_is_fresh_after_warm_projection(atte
             )
     with pytest.raises(AccessDenied):
         case.journal.invocation(case.run_id, "draft")
+
+
+def test_projection_storage_is_per_attempt_and_transactional(attempts_case):
+    case = attempts_case
+    before = case.journal.attempts(case.run_id, "draft")
+    with case.repo.database.transaction() as tx:
+        count = query(
+            tx,
+            "SELECT count(*) FROM execution_attempt_states WHERE project_id=:p AND run_id=:r",
+            p=case.project,
+            r=case.run_id,
+        ).scalar_one()
+        assert count == 3
+    with pytest.raises(RuntimeError, match="rollback"):
+        with case.repo.database.transaction() as tx:
+            insert_rows(
+                tx,
+                "execution_entries",
+                [_fact(case, case.selected["invocation_id"], dict(state=dict(status="failed")))],
+                json_columns=("data", "archive_views", "archive_payloads"),
+            )
+            assert (
+                query(
+                    tx,
+                    "SELECT descriptor->>'status' FROM execution_attempt_states WHERE project_id=:p AND run_id=:r AND attempt_id=:a",
+                    p=case.project,
+                    r=case.run_id,
+                    a=case.selected["invocation_id"],
+                ).scalar_one()
+                == "failed"
+            )
+            raise RuntimeError("rollback")
+    assert case.journal.attempts(case.run_id, "draft") == before
+
+
+def test_rebuild_from_history_preserves_descriptors(attempts_case):
+    case = attempts_case
+    before = case.journal.attempts(case.run_id, "draft")
+    with case.repo.database.transaction() as tx:
+        query(
+            tx,
+            "DELETE FROM execution_attempt_states WHERE project_id=:p AND run_id=:r",
+            p=case.project,
+            r=case.run_id,
+        )
+        # Same revision order as the migration, including mixed legacy/private state.
+        for row in (
+            query(
+                tx,
+                "SELECT entry_id FROM execution_entries WHERE project_id=:p AND run_id=:r ORDER BY revision",
+                p=case.project,
+                r=case.run_id,
+            )
+            .mappings()
+            .all()
+        ):
+            query(
+                tx,
+                "SELECT project_execution_state(e.project_id,e.run_id,e.attempt_id,e.step_id,e.step_index,e.input_set_id,e.revision,e.data) FROM execution_entries e WHERE project_id=:p AND entry_id=:i",
+                p=case.project,
+                i=row["entry_id"],
+            )
+    assert case.journal.attempts(case.run_id, "draft") == before
+
+
+@pytest.mark.parametrize("observations", [0, 128, 4096])
+def test_current_read_cost_does_not_grow_with_repeated_observations(attempts_case, observations):
+    from sqlalchemy import event
+
+    case = attempts_case
+    expected = case.journal.attempts(case.run_id, "draft")
+    with case.repo.database.transaction() as tx:
+        for offset in range(0, observations, 64):
+            rows = [
+                _fact(
+                    case,
+                    case.selected["invocation_id"],
+                    dict(state=dict(status="response_completed")),
+                    step=0,
+                )
+                for _ in range(min(64, observations - offset))
+            ]
+            insert_rows(
+                tx, "execution_entries", rows, json_columns=("data", "archive_views", "archive_payloads")
+            )
+    statements = []
+
+    def capture(conn, cursor, sql, params, context, many):
+        statements.append(sql)
+
+    event.listen(case.repo.database.engine, "before_cursor_execute", capture)
+    try:
+        assert case.journal.attempts(case.run_id, "draft") == expected
+    finally:
+        event.remove(case.repo.database.engine, "before_cursor_execute", capture)
+    assert len(statements) <= 12
+    assert not any("data->'state'" in sql or "archive_payloads" in sql for sql in statements)

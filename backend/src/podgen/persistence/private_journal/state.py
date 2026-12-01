@@ -40,16 +40,18 @@ def head(repo, project, run_id):
 
 
 @current_inputs
-def facts(repo, project, run_id, *, attempt_id=None, step_id=None):
+def facts(repo, project, run_id, *, attempt_id=None, step_id=None, include_data=True):
     with _read_connection(repo) as tx:
         access.run_access(repo, tx, project, run_id)
         restriction = " AND step_id=CAST(:step AS uuid)" if step_id is not None else ""
+        columns = "entry_id,revision,checkpoint_kind,attempt_id,step_id,step_index,input_set_id,archive_views"
+        if include_data:
+            columns += ",data"
         rows = [
             dict(row)
             for row in query(
                 tx,
-                """SELECT entry_id,revision,checkpoint_kind,
-            attempt_id,step_id,step_index,input_set_id,data,archive_views FROM execution_entries
+                f"""SELECT {columns} FROM execution_entries
             WHERE project_id=:p AND run_id=:r AND (CAST(:attempt AS uuid) IS NULL OR attempt_id=CAST(:attempt AS uuid))
             """
                 + restriction
@@ -73,25 +75,9 @@ def attempts(journal, run_id, stage):
 
 
 def turns(journal, root):
-    with _read_connection(journal.repo) as tx:
-        journal.authorize(tx)
-        result = {
-            row["turn_index"]: dict(row)
-            for row in query(
-                tx,
-                "SELECT * FROM evaluation_model_turns WHERE project_id=:p AND root_invocation_id=:i ORDER BY turn_index",
-                p=journal.project,
-                i=root["invocation_id"],
-            ).mappings()
-        }
-    for fact in facts(journal.repo, journal.project, root["run_id"], attempt_id=root["invocation_id"]):
-        if fact["step_index"] is None:
-            continue
-        if "physical" in fact["data"]:
-            result[fact["step_index"]] = identity_row(fact["data"]["physical"])
-        if fact["step_index"] in result:
-            result[fact["step_index"]].update(identity_row(fact["data"].get("state", {})))
-    return sorted(result.values(), key=lambda row: row["turn_index"])
+    from .current_state import read_turns
+
+    return read_turns(journal.repo, journal, root)
 
 
 def events(journal, root, *, turn_index=None):
@@ -119,6 +105,7 @@ def events(journal, root, *, turn_index=None):
         root["run_id"],
         attempt_id=root["invocation_id"],
         step_id=uuid5(root["invocation_id"], f"source-turn:{turn_index}") if turn_index is not None else None,
+        include_data=False,
     ):
         for index, view in enumerate(fact["archive_views"]):
             event = view.get("event")
@@ -139,24 +126,7 @@ def events(journal, root, *, turn_index=None):
 
 
 def turn(journal, root, index):
-    """Address one physical step; preparing N turns never walks 1+...+N history."""
-    with _read_connection(journal.repo) as tx:
-        journal.authorize(tx)
-        old = one(
-            tx,
-            """SELECT * FROM evaluation_model_turns
-            WHERE project_id=:p AND root_invocation_id=:i AND turn_index=:n""",
-            p=journal.project,
-            i=root["invocation_id"],
-            n=index,
-        )
-    result = dict(old) if old else None
-    step_id = old["invocation_id"] if old else uuid5(root["invocation_id"], f"source-turn:{index}")
-    for fact in facts(
-        journal.repo, journal.project, root["run_id"], attempt_id=root["invocation_id"], step_id=step_id
-    ):
-        if "physical" in fact["data"]:
-            result = identity_row(fact["data"]["physical"])
-        if result is not None:
-            result.update(identity_row(fact["data"].get("state", {})))
-    return result
+    from .current_state import read_turns
+
+    rows = read_turns(journal.repo, journal, root, index=index)
+    return rows[0] if rows else None

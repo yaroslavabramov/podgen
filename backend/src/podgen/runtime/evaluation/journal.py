@@ -112,7 +112,9 @@ class EvaluationJournal:
         return verified_text(self.repo, self.project, ref, blob)
 
     def run(self, run_id):
-        with self.repo.database.transaction() as tx:
+        from podgen.persistence.read_authorization import _read_connection
+
+        with _read_connection(self.repo) as tx:
             self.authorize(tx)
             row = one(
                 tx,
@@ -125,10 +127,11 @@ class EvaluationJournal:
         return dict(row) if row else None
 
     def manifest(self, run_id):
-        row = self.run(run_id)
-        if row is None:
-            raise AccessDenied()
-        return self.read(RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"]))
+        with self.read_operation():
+            row = self.run(run_id)
+            if row is None:
+                raise AccessDenied()
+            return self.read(RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"]))
 
     def create_run(self, command, manifest):
         fingerprint = digest(command_payload(command))
@@ -174,10 +177,11 @@ class EvaluationJournal:
     def attempts(self, run_id, stage):
         from podgen.persistence.private_journal.state import attempts
 
-        self.run(run_id)
-        rows = attempts(self, run_id, stage)
-        validate_lineage(rows, stage)
-        return rows
+        with self.read_operation():
+            self.run(run_id)
+            rows = attempts(self, run_id, stage)
+            validate_lineage(rows, stage)
+            return rows
 
     def invocation(self, run_id, stage, attempt_index=None):
         attempts = self.attempts(run_id, stage)

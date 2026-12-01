@@ -129,19 +129,17 @@ class WritingEvaluation:
                     raise ContractError("standalone_fact_experiment_requires_its_runner")
             from .run_configuration import production_command
 
-            command = production_command(
-                command, frozen_manifest=journal.manifest(command.run_id) if existing else None
-            )
+            command = production_command(command, frozen_manifest=saved if existing else None)
             checkpoint = PlanningCheckpoint(command.run_id)
             if existing:
-                historical = journal.manifest(command.run_id)["command"]
+                historical = saved["command"]
                 if "input_contract" not in historical and "input_contract" not in command.model_fields_set:
                     command = command.model_copy(update={"input_contract": "legacy-author-materials/1"})
                 if "review_mode" not in historical and "review_mode" not in command.model_fields_set:
                     command = command.model_copy(update={"review_mode": "informed-v1"})
                 if existing["input_fingerprint"] != digest(command_payload(command)):
                     raise Conflict("run_id_reused_with_different_input")
-                manifest = journal.manifest(command.run_id)
+                manifest = saved
                 if command.input_contract == "editorial-role-packets/1":
                     from podgen.writing.research_materials.pinning import validate as validate_research
 
