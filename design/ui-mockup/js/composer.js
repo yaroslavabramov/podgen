@@ -7,13 +7,13 @@ function openComposer() {
   if (!UI.nf || UI.draft || q.get('show')) {
     const d = UI.draft || {}, showId = d.show || q.get('show') || (UI.nf && UI.nf.show) || DB.shows[0].id;
     const s = showById(showId);
-    UI.nf = { show: showId, teller: d.teller || s.teller, topic: d.topic || '', materials: d.materials || [], onlyMine: false, rights: false, minutes: d.minutes || s.minutes, planReview: d.planReview || false, strict: s.strict, more: false, timeframe: 'today', audienceNote: '' };
+    UI.nf = { show: showId, teller: d.teller || s.teller, scriptReview: d.scriptReview ?? s.approve.script, topic: d.topic || '', materials: d.materials || [], onlyMine: false, rights: false, minutes: d.minutes || s.minutes, planReview: d.planReview ?? s.approve.plan, strict: s.strict, more: false, timeframe: 'today', audienceNote: '' };
     UI.draft = null;
     if (q.get('show')) history.replaceState(null, '', '#/new');
   }
   renderComposer();
 }
-function nfShow(id) { const s = showById(id); Object.assign(UI.nf, { show: id, minutes: s.minutes, strict: s.strict, teller: s.teller }); renderComposer(); }
+function nfShow(id) { const s = showById(id); Object.assign(UI.nf, { show: id, minutes: s.minutes, strict: s.strict, teller: s.teller, planReview: s.approve.plan, scriptReview: s.approve.script }); renderComposer(); }
 function addFile() { UI.nf.materials.push({ name: ['Archive notes — interviews.pdf', 'Lecture slides.pdf', 'Field recording transcript.docx'][UI.nf.materials.length % 3], must: false }); renderComposer(); }
 function addLink() { const v = $('#linkIn').value.trim(); if (!v) return; UI.nf.materials.push({ name: v, link: true, must: false }); renderComposer(); }
 
@@ -60,14 +60,14 @@ function renderComposer() {
       <div class="setting"><span class="label">Length</span>
         <div class="seg">${[15, 30, 45, 60].map(m => `<button class="${f.minutes === m ? 'on' : ''}" onclick="UI.nf.minutes=${m};renderComposer()">${m}<span class="muted" style="font-weight:400">min</span></button>`).join('')}</div>
       </div>
-      <div class="setting"><span class="label">Before writing</span>
+      <div class="setting"><span class="label">Let me approve</span>
         <div class="seg">
-          <button class="${!f.planReview ? 'on' : ''}" onclick="UI.nf.planReview=false;renderComposer()">Just make it</button>
-          <button class="${f.planReview ? 'on' : ''}" onclick="UI.nf.planReview=true;renderComposer()">Approve plan first</button>
+          <button class="${f.planReview ? 'on' : ''}" onclick="UI.nf.planReview=!UI.nf.planReview;renderComposer()">${f.planReview ? '✓ ' : ''}Plan</button>
+          <button class="${f.scriptReview ? 'on' : ''}" onclick="UI.nf.scriptReview=!UI.nf.scriptReview;renderComposer()">${f.scriptReview ? '✓ ' : ''}Script</button>
         </div>
       </div>
     </div>
-    <div class="small muted" style="text-align:center;margin-top:10px">${f.planReview ? 'Podgen stops after planning and waits for you. Good for sensitive or expensive topics.' : 'You only step in at the end, to listen and accept. Podgen asks if it gets stuck.'}</div>
+    <div class="small muted" style="text-align:center;margin-top:10px">${f.planReview && f.scriptReview ? 'Podgen stops twice: after planning, and after the script is fact-checked, before recording.' : f.planReview ? 'Podgen stops after planning and waits for you.' : f.scriptReview ? 'Podgen stops after the script is fact-checked, before recording. You can edit it there.' : 'You only step in at the end, to listen and accept. Podgen asks if it gets stuck.'}</div>
 
     <button class="more-link" onclick="UI.nf.more=!UI.nf.more;renderComposer()">${f.more ? 'Hide options' : 'Time frame, audience, strict length…'}</button>
     ${f.more ? `<div class="setting" style="margin-top:12px"><div class="more-grid">
@@ -96,7 +96,7 @@ function startEpisode() {
   const id = 'ep-' + Date.now().toString(36);
   const e = {
     id, show: s.id, title: t.length > 80 ? t.slice(0, 77) + '…' : t, question: t, glyph: t[0].toUpperCase(), minutes: f.minutes,
-    stage: 'production', progress: 0, planReview: f.planReview, version: 0, spent: 0, est: `$${lo}–${hi}`, updated: 'just now',
+    stage: 'production', progress: 0, planReview: f.planReview, scriptReview: f.scriptReview, scriptApproved: false, lineNotes: {}, version: 0, spent: 0, est: `$${lo}–${hi}`, updated: 'just now',
     materials: f.materials, teller: s.hosts.length > 1 ? rolesFor(s, f.teller).teller.voice : null, onlyMine: f.onlyMine, strict: f.strict, auto: true,
     verdict: {}, fixed: {}, round: 1, cur: null, changes: [], lineEdits: {}, share: null, planNote: null, planApproved: false,
     history: [[nowStamp(), 'you', 'You', 'Created the episode']],

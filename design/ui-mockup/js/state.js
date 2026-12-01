@@ -1,6 +1,6 @@
 /* Persistent prototype state: shows, episodes, account. Saved in localStorage. */
 
-const STORE_KEY = 'podgen-prototype-v4';
+const STORE_KEY = 'podgen-prototype-v5';
 const clone = x => JSON.parse(JSON.stringify(x));
 const STAGE_COST = [0.8, 0.3, 1.2, 0.9, 1.6, 0.6];
 
@@ -11,7 +11,8 @@ function seedHistory(e) {
   if (e.progress >= 2 && e.stage !== 'plan') h.push(['Nov 13 11:07', '', 'Editor', 'Plan approved: 7 acts']);
   if (e.stage === 'attention') h.push(['Nov 13 12:30', '', 'Script', 'Stopped: the story needs ~56 minutes, the brief says strict 45']);
   if (e.progress >= 3) h.push(['Nov 13 12:51', '', 'Script', 'Draft 1 finished · ~33 min'], ['Nov 13 13:20', '', 'Editor', 'Asked to tighten act 3'], ['Nov 13 13:44', '', 'Script', 'Draft 2 finished · ~29 min']);
-  if (e.progress >= 4 || ['review', 'accepted'].includes(e.stage)) h.push(['Nov 13 14:01', '', 'Fact-check', 'One question sent back to research, answered'], ['Nov 13 14:10', '', 'Fact-check', '64 of 64 claims supported']);
+  if (e.progress >= 4 || ['review', 'accepted', 'script'].includes(e.stage)) h.push(['Nov 13 14:01', '', 'Fact-check', 'One question sent back to research, answered'], ['Nov 13 14:10', '', 'Fact-check', '64 of 64 claims supported']);
+  if (e.stage === 'script') h.push(['Nov 13 14:12', '', 'Fact-check', 'Script checked. Waiting for your approval before recording.']);
   if (['review', 'accepted'].includes(e.stage)) h.push(['Nov 13 14:38', 'ver', 'Recording', 'Version 1 recorded · 29:48 · 3 lines fixed automatically']);
   if (e.stage === 'stopped') h.push(['Nov 20 09:14', 'you', 'You', 'Stopped production. Research is kept.']);
   if (e.accepted) {
@@ -24,7 +25,7 @@ function seedHistory(e) {
 function seed() {
   const db = clone(SEED);
   db.episodes.forEach(e => Object.assign(e, {
-    verdict: {}, fixed: {}, round: 1, cur: null, changes: [], lineEdits: {}, share: null, planNote: null,
+    verdict: {}, fixed: {}, round: 1, cur: null, changes: [], lineEdits: {}, lineNotes: {}, share: null, planNote: null, scriptReview: !!e.scriptReview, scriptApproved: e.stage !== 'script' && e.progress >= 4,
     planApproved: e.stage !== 'plan' && e.progress >= 2, history: seedHistory(e),
   }));
   if (db.episodes.find(e => e.id === 'gps')) db.episodes.find(e => e.id === 'gps').share = { url: 'https://podgen.app/l/7fk2-gps', download: false, active: true };
@@ -60,17 +61,19 @@ function statusOf(e) {
   switch (e.stage) {
     case 'production': return ['live info', STAGES[e.progress].active];
     case 'plan': return ['accent', 'Approve the plan'];
+    case 'script': return ['accent', 'Approve the script'];
     case 'attention': return ['warn', 'Needs your decision'];
     case 'review': return ['accent', 'Ready to listen'];
     case 'accepted': return ['ok', `Accepted · v${e.accepted.version}`];
     default: return ['', 'Stopped'];
   }
 }
-const needsYou = e => !e.archived && ['plan', 'attention', 'review'].includes(e.stage);
+const needsYou = e => !e.archived && ['plan', 'script', 'attention', 'review'].includes(e.stage);
 const inProgress = e => !e.archived && e.stage === 'production';
-const NEED_ACTION = { plan: 'Review plan', attention: 'Decide', review: 'Listen' };
+const NEED_ACTION = { plan: 'Review plan', script: 'Review script', attention: 'Decide', review: 'Listen' };
 const NEED_TEXT = {
   plan: 'The plan is ready. Approve it to start writing.',
+  script: 'The script is written and fact-checked. Approve it to start recording.',
   attention: 'The story doesn’t fit the strict length. Choose how to continue.',
   review: 'Recorded. Check 3 spots and accept the episode.',
 };
@@ -79,12 +82,21 @@ function advance(e) {
   if (e.stage === 'production') {
     e.spent = +(e.spent + STAGE_COST[e.progress]).toFixed(2);
     if (e.progress === 1 && e.planReview && !e.planApproved) { e.stage = 'plan'; log(e, 'Plan', 'Plan drafted and checked by the editor. Waiting for your approval.'); }
+    else if (e.progress === 3 && e.scriptReview && !e.scriptApproved) { e.stage = 'script'; log(e, 'Fact-check', 'Script checked. Waiting for your approval before recording.'); }
     else if (e.progress < STAGES.length - 1) { e.progress += 1; log(e, STAGES[e.progress - 1].name, STAGES[e.progress - 1].done); }
     else { e.stage = 'review'; e.version = 1; log(e, 'Recording', 'Version 1 recorded · 29:48', 'ver'); }
   } else if (e.stage === 'plan') approvePlan(e);
+  else if (e.stage === 'script') approveScript(e);
   else if (e.stage === 'attention') { e.stage = 'production'; e.progress = 2; }
   else if (e.stage === 'review') acceptEpisode(e);
   else if (e.stage === 'stopped') { e.stage = 'production'; log(e, 'You', 'Resumed from saved work', 'you'); }
+  save();
+}
+function approveScript(e) {
+  const changed = Object.keys(e.lineEdits).length;
+  e.scriptApproved = true; e.stage = 'production'; e.progress = 4; e.lineNotes = {};
+  log(e, 'You', `Approved the script${changed ? ` with ${plural(changed, 'changed line')}` : ''}`, 'you');
+  if (changed) log(e, 'Fact-check', `${plural(changed, 'changed line')} checked against sources`);
   save();
 }
 function approvePlan(e) { e.planApproved = true; e.stage = 'production'; e.progress = 2; log(e, 'You', 'Approved the plan', 'you'); save(); }

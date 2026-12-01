@@ -585,3 +585,10 @@ blockquote.q { margin: 0; padding: 14px 18px; border-left: 3px solid var(--info)
 .role.on { border-color: var(--a2); box-shadow: 0 0 0 3px rgba(255, 61, 122, .15); }
 .role .grow { flex: 1; min-width: 0; }
 .role b { font-weight: 600; }
+.sline.editable p { position: relative; padding-right: 130px; }
+.line-acts { position: absolute; right: 0; top: 0; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.sline.editable:hover .line-acts { opacity: 1; }
+.sline.editable:hover p { background: var(--s2); border-radius: 0 8px 8px 0; }
+.line-edit { height: auto; min-height: 80px; padding: 10px 12px; line-height: 1.6; font-size: 15px; resize: vertical; }
+.line-tag { font-size: 12px; color: var(--info); margin: 4px 0 0 14px; }
+.line-note { font-size: 13px; color: #ffd79a; background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; margin: 6px 0 0 14px; }

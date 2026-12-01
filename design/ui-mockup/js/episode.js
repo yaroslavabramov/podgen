@@ -1,18 +1,18 @@
 /* Episode workspace: header, stage bar and the non-listening tabs. */
 
 const recorded = e => ['review', 'accepted'].includes(e.stage);
-const defaultTab = e => recorded(e) ? 'listen' : e.stage === 'plan' ? 'plan' : 'progress';
+const defaultTab = e => recorded(e) ? 'listen' : e.stage === 'plan' ? 'plan' : e.stage === 'script' ? 'script' : 'progress';
 
 function pipeline(e) {
   const p = e.progress;
-  const cur = { production: p, plan: 1, attention: 2, stopped: p, review: 6, accepted: 8 }[e.stage];
+  const cur = { production: p, plan: 1, script: 4, attention: 2, stopped: p, review: 6, accepted: 8 }[e.stage];
   const names = [...STAGES.map(s => s.name), 'Listen & fix', 'Accept'];
   const node = i => {
     let st = i < cur ? 'done' : i === cur ? 'cur' : '';
     if (i === cur && e.stage === 'attention') st = 'attn';
-    if (i === cur && e.stage === 'plan') st = 'plan-node';
+    if (i === cur && (e.stage === 'plan' || e.stage === 'script')) st = 'plan-node';
     if (i === cur && (e.stage === 'stopped' || e.paused)) st = 'stopped-node';
-    const sub = i === 1 && e.planReview ? '<div class="loop" style="color:var(--muted)">you approve</div>' : '';
+    const sub = i === 1 && e.planReview ? '<div class="loop" style="color:var(--muted)">you approve</div>' : i === 4 && e.scriptReview ? '<div class="loop" style="color:var(--muted)">after your OK</div>' : '';
     return `<div class="node ${st}"><div class="bar"></div><div class="nm">${st === 'done' ? '<span class="ck">✓</span>' : ''}${names[i]}</div>${sub}</div>`;
   };
   return `<div class="card pipe">
@@ -41,7 +41,7 @@ function renderEpisode(id) {
       <div class="row">${actions}</div>
     </div>
     ${pipeline(e)}
-    <div class="ep-tabs">${tabs.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="UI.tab['${id}']='${k}';route(true)">${n}${k === 'plan' && e.stage === 'plan' ? '<span class="dot-new"></span>' : ''}</button>`).join('')}</div>
+    <div class="ep-tabs">${tabs.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="UI.tab['${id}']='${k}';route(true)">${n}${(k === 'plan' && e.stage === 'plan') || (k === 'script' && e.stage === 'script') ? '<span class="dot-new"></span>' : ''}</button>`).join('')}</div>
     <div id="tab"></div>
   </div>`;
   ({ progress: tabProgress, listen: tabListen, plan: tabPlan, script: tabScript, sources: tabSources, history: tabHistory })[tab](e);
@@ -54,7 +54,7 @@ function briefCard(e) {
     <div class="brief-q">${esc(e.question)}</div>
     ${(r => r.reactor ? `<div class="kv"><span>Tells the story</span><span>${esc(r.teller.name)}</span></div><div class="kv"><span>Reacts</span><span>${esc(r.reactor.name)}</span></div>` : `<div class="kv"><span>Host</span><span>${esc(r.teller.name)}</span></div>`)(epRolesOf(e))}
     <div class="kv"><span>Length</span><span>~${e.minutes} min${e.strict ? ' · strict' : ''}</span></div>
-    <div class="kv"><span>Plan</span><span>${e.planReview ? 'You approve it' : 'Editor approves it'}</span></div>
+    <div class="kv"><span>You approve</span><span>${[e.planReview && 'Plan', e.scriptReview && 'Script'].filter(Boolean).join(' and ') || 'Only the final recording'}</span></div>
     <div class="kv"><span>Sources</span><span>${e.onlyMine ? 'Only your materials' : 'Web' + (e.materials.length ? ` + ${plural(e.materials.length, 'material')}` : '')}</span></div>
     ${e.notes ? e.notes.map(n => `<div class="small" style="margin-top:10px;color:var(--text-2)">✎ ${esc(n)}</div>`).join('') : ''}
   </div>`;
@@ -80,6 +80,11 @@ function tabProgress(e) {
       <div class="hero-title">The plan is ready</div>
       <p>Research is done and the editor has checked the plan. Writing starts when you approve it.</p>
       <button class="btn grad lg" style="margin-top:20px" onclick="UI.tab['${e.id}']='plan';route(true)">Review the plan</button></div>`;
+  else if (e.stage === 'script') main = `<div class="card hero attention" style="border-color:rgba(255,61,122,.3);background:linear-gradient(180deg,rgba(255,61,122,.08),var(--s1) 60%)">
+      ${chip(['accent', 'Waiting for you'])}
+      <div class="hero-title">The script is ready</div>
+      <p>It’s written and every claim is checked against the sources. Read it, change anything you like, then approve. Recording starts after that.</p>
+      <button class="btn grad lg" style="margin-top:20px" onclick="UI.tab['${e.id}']='script';route(true)">Review the script</button></div>`;
   else if (e.stage === 'stopped') main = `<div class="card hero stopped">
       ${chip(['', 'Stopped'])}
       <div class="hero-title">Stopped on ${esc(e.updated)}</div>
@@ -191,21 +196,76 @@ function sendPlanNote(id) {
 /* ---------- Script ---------- */
 function lineText(e, i) { return e.lineEdits[i] ?? TRANSCRIPT[i].text; }
 function tabScript(e) {
-  const ready = recorded(e) || (e.stage !== 'plan' && e.progress >= 3);
+  const ready = recorded(e) || e.stage === 'script' || (e.stage !== 'plan' && e.progress >= 3);
   if (!ready) { $('#tab').innerHTML = `<div class="card empty">The script appears here once the first draft is written.</div>`; return; }
-  const checking = e.stage === 'production' && e.progress === 3;
+  const approving = e.stage === 'script', checking = e.stage === 'production' && e.progress === 3;
+  const edits = Object.keys(e.lineEdits).length, notes = Object.keys(e.lineNotes || {}).length;
   let last = -1;
   const body = TRANSCRIPT.map((l, i) => {
     const ch = chapterAt(l.t), head = ch !== last ? `<div class="ch-h">${String(ch + 1).padStart(2, '0')} · ${CHAPTERS[ch].title}</div>` : ''; last = ch;
     const cls = e.lineEdits[i] != null ? 'edited' : l.refs ? (checking && i > 6 ? 'chk' : 'ok') : '';
-    return `${head}<div class="sline"><span class="who">${l.who}</span><p class="${cls}">${esc(lineText(e, i))}${(l.refs || []).map(r => `<sup class="ref" onclick="showSource(${r})">${r}</sup>`).join('')}</p></div>`;
+    const note = (e.lineNotes || {})[i];
+    if (approving && UI.editLine === i) return `${head}<div class="sline"><span class="who">${l.who}</span><div>
+      <textarea class="input line-edit" id="lineEdit">${esc(lineText(e, i))}</textarea>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm white" onclick="saveLine('${e.id}',${i})">Save</button><button class="btn sm ghost" onclick="UI.editLine=null;route(true)">Cancel</button>${e.lineEdits[i] != null ? `<button class="btn sm ghost" style="margin-left:auto" onclick="revertLine('${e.id}',${i})">Restore original</button>` : ''}</div></div></div>`;
+    if (approving && UI.noteLine === i) return `${head}<div class="sline"><span class="who">${l.who}</span><div>
+      <p class="${cls}">${esc(lineText(e, i))}</p>
+      <input class="input" id="lineNote" style="margin-top:8px" placeholder="Note for the writer, e.g. Too long, split it" value="${attr(note || '')}" onkeydown="if(event.key==='Enter')saveNote('${e.id}',${i})">
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm white" onclick="saveNote('${e.id}',${i})">Add note</button><button class="btn sm ghost" onclick="UI.noteLine=null;route(true)">Cancel</button></div></div></div>`;
+    return `${head}<div class="sline ${approving ? 'editable' : ''}"><span class="who">${l.who}</span><div>
+      <p class="${cls}">${esc(lineText(e, i))}${(l.refs || []).map(r => `<sup class="ref" onclick="showSource(${r})">${r}</sup>`).join('')}
+        ${approving ? `<span class="line-acts"><button class="btn sm" onclick="UI.editLine=${i};UI.noteLine=null;route(true)">Edit</button><button class="btn sm ghost" onclick="UI.noteLine=${i};UI.editLine=null;route(true)">Note</button></span>` : ''}</p>
+      ${e.lineEdits[i] != null && approving ? '<div class="line-tag">Changed by you · checked again before recording</div>' : ''}
+      ${note ? `<div class="line-note">✎ ${esc(note)} <button class="link-btn" onclick="delete epById('${e.id}').lineNotes[${i}];save();route(true)">remove</button></div>` : ''}
+    </div></div>`;
   }).join('');
-  $('#tab').innerHTML = `<div class="cols"><div class="card pad">${body}</div>
-    <div class="stack sticky"><div class="card pad">
+  const side = approving ? `<div class="card pad">
+      <h3>Approve the script</h3>
+      <p class="small muted" style="margin:6px 0 14px">Hover a line to edit it yourself or leave a note for the writer. Recording starts after you approve.</p>
+      <div class="kv"><span>Lines you changed</span><span>${edits}</span></div>
+      <div class="kv"><span>Notes for the writer</span><span>${notes}</span></div>
+      <div class="kv"><span>Estimated length</span><span>~29 min</span></div>
+      ${e.scriptRevised ? `<div class="note ok" style="margin-top:12px">Revised after your notes and checked again.</div>` : ''}
+    </div>` : `<div class="card pad">
       <h3>Reading the script</h3>
       <div class="legend" style="flex-direction:column;gap:8px;margin-top:12px"><span class="l1">Fact checked against a source</span>${checking ? '<span class="l2">Being checked now</span>' : ''}<span style="color:var(--info)">▍ Changed by you</span></div>
       <p class="small muted" style="margin-top:14px">Numbers link to the source behind a line.${recorded(e) ? ' To change a line, open Listen and click Fix on it.' : ''}</p>
-    </div></div></div>`;
+    </div>`;
+  $('#tab').innerHTML = `<div class="cols"><div>
+      <div class="card pad">${body}</div>
+      ${approving ? `<div class="approve-bar"><div class="grow"><b>${notes ? `${plural(notes, 'note')} for the writer` : edits ? `Approve with ${plural(edits, 'change')}?` : 'Happy with the script?'}</b>
+        <div class="small muted">${notes ? 'The writer revises those lines, fact-check runs again, then it comes back to you.' : edits ? 'Your changes are fact-checked first, then recording starts.' : 'Recording starts next. About $1.60 of the estimate is recording.'}</div></div>
+        ${notes ? `<button class="btn grad" onclick="sendScriptNotes('${e.id}')">Send notes to the writer</button>` : `<button class="btn grad" onclick="approveScriptNow('${e.id}')">Approve and record</button>`}</div>` : ''}
+    </div>
+    <div class="stack sticky">${side}</div></div>`;
+  const ta = $('#lineEdit') || $('#lineNote'); if (ta) { ta.focus(); ta.setSelectionRange?.(ta.value.length, ta.value.length); }
+}
+function saveLine(id, i) {
+  const e = epById(id), v = $('#lineEdit').value.trim();
+  if (v && v !== TRANSCRIPT[i].text) e.lineEdits[i] = v; else delete e.lineEdits[i];
+  UI.editLine = null; save(); route(true);
+}
+function revertLine(id, i) { delete epById(id).lineEdits[i]; UI.editLine = null; save(); route(true); }
+function saveNote(id, i) {
+  const e = epById(id), v = $('#lineNote').value.trim();
+  e.lineNotes = e.lineNotes || {}; if (v) e.lineNotes[i] = v; else delete e.lineNotes[i];
+  UI.noteLine = null; save(); route(true);
+}
+function sendScriptNotes(id) {
+  const e = epById(id), n = Object.keys(e.lineNotes).length;
+  log(e, 'You', `Sent ${plural(n, 'note')} on the script`, 'you'); save();
+  toast('The writer is revising those lines…');
+  setTimeout(() => {
+    Object.keys(e.lineNotes).forEach(i => { e.lineEdits[i] = lineText(e, +i).replace(/\.$/, '') + ', as the sources put it.'; });
+    e.lineNotes = {}; e.scriptRevised = true; e.spent = +(e.spent + 0.15).toFixed(2);
+    log(e, 'Script', `Revised ${plural(n, 'line')} after your notes; fact-check passed`); save();
+    toast('Revised script is ready', id); softRender();
+  }, 2200);
+}
+function approveScriptNow(id) {
+  const e = epById(id), edits = Object.keys(e.lineEdits).length;
+  if (edits) { toast(`Checking ${plural(edits, 'changed line')}…`); setTimeout(() => { approveScript(e); e.auto = true; save(); UI.tab[id] = 'progress'; toast('Checked. Recording has started.'); route(true); }, 1400); }
+  else { approveScript(e); e.auto = true; save(); UI.tab[id] = 'progress'; toast('Approved. Recording has started.'); route(true); }
 }
 
 /* ---------- Sources ---------- */

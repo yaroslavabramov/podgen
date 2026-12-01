@@ -8,7 +8,7 @@ const RULES = {
 const BLANK_SHOW = {
   id: '', name: '', desc: '', lang: 'English', color: 2, glyph: '', audience: '', knows: '', format: 'Solo',
   hosts: [{ voice: 'priya', name: 'Priya', role: '' }], relation: '', style: 'Explainer', dos: '', avoid: '',
-  minutes: 30, strict: false, rules: { contested: 'both', quotes: 'exact', uncertainty: 'air' }, prons: [], exportFmt: 'MP3',
+  minutes: 30, strict: false, approve: { plan: false, script: false }, rules: { contested: 'both', quotes: 'exact', uncertainty: 'air' }, prons: [], exportFmt: 'MP3',
 };
 
 function openShowEditor(id) {
@@ -93,6 +93,12 @@ function renderShowEditor(id) {
       <h2>Length</h2><p class="lead">The usual length. You can change it for any episode.</p>
       <div class="seg" style="max-width:420px">${[15, 30, 45, 60].map(m => `<button class="${d.minutes === m ? 'on' : ''}" onclick="UI.sd.minutes=${m};renderShowEditor('${id || ''}')">${m} min</button>`).join('')}</div>
       <label class="toggle" style="margin-top:14px"><input type="checkbox" ${d.strict ? 'checked' : ''} onchange="sdSet('strict',this.checked)"><span class="sw"></span>Strict length: stop and ask instead of running over</label>
+    </div>
+
+    <div class="card form-card">
+      <h2>Your involvement</h2><p class="lead">What new episodes stop for. You can change it for any episode.</p>
+      <label class="toggle"><input type="checkbox" ${d.approve.plan ? 'checked' : ''} onchange="UI.sd.approve.plan=this.checked"><span class="sw"></span>Let me approve the plan before writing</label>
+      <label class="toggle" style="margin-top:12px"><input type="checkbox" ${d.approve.script ? 'checked' : ''} onchange="UI.sd.approve.script=this.checked"><span class="sw"></span>Let me approve the script before recording</label>
     </div>
 
     <div class="card form-card">
