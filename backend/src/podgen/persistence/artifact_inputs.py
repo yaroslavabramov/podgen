@@ -39,7 +39,7 @@ class ArtifactInputs:
                 stack.enter_context(authorized_read(reader, self.tx))
                 facts = access_facts(reader, self.tx)
                 facts.artifacts.expand([ref.revision_id for ref in self.artifacts])
-                facts.runtimes.prefetch(self.project, self.runtimes)
+                facts.runtimes.require(reader, self.project, self.runtimes)
                 facts.prefetch_runtime_links()
                 facts.blobs.load(self.project, [ref.storage_key for ref in self.blobs])
                 for ref in self.artifacts:

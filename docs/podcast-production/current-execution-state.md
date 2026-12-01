@@ -67,3 +67,28 @@ These facts feed the existing authorization owner; they do not create a separate
 permission mechanism. Run inspection still requires the original actor, while a
 project evaluator may read another actor's private archive. Missing-run inspection
 still authorizes membership before returning absence. No grant survives I/O.
+
+### Reading a result with several generations of inputs
+
+A runtime read or publication collects the input generations of its required runtime
+references before validating them. The common metadata reader handles this for
+writing, audio and export. It follows required runtime edges, checks the distinct
+sets together in batches of 64, and keeps successful traversal state inside the
+existing transaction. Type, audience, artifact and byte checks still belong to
+their respective readers. An unrelated prefetched node cannot deny a read.
+Publication invalidation and a new transaction discard the traversal state.
+
+PostgreSQL verifies an input resource's binding to an immutable artifact, runtime
+record, blob or catalog publication when the expansion is written. The trigger
+also verifies updates and the migration backfills existing rows. The partial
+index of unverified bindings covers missing targets and mismatches. A read checks
+those against the actual target, including a target created since the write.
+The stored bit describes immutable identity only.
+
+On each fresh boundary the database checks expansion versions, current roles,
+access withdrawals, entry and owned-byte denials, catalog revocations and protected
+bytes for the requested purpose. The input index enumerates distinct owning
+projects; negative facts are matched to qualifying resources. An evaluator reading
+as an evaluator needs no per-blob private classification lookup for an owner where
+they hold the requisite role. A generation action must enforce the generation
+constraints even for a project owner. No SQL transaction spans provider I/O.

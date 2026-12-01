@@ -324,13 +324,13 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
         command,
         semantic_result=SemanticResult(result, payload, (command.entry_id,)),
     )
-    checks, original = [], semantic_access.authorize
+    checks, original = [], semantic_access.authorize_many
 
-    def authorize(reader, tx, project, set_id):
-        checks.append(set_id)
-        return original(reader, tx, project, set_id)
+    def authorize(reader, tx, project, requests):
+        checks.extend(set_id for set_id, _ in requests)
+        return original(reader, tx, project, requests)
 
-    monkeypatch.setattr(semantic_access, "authorize", authorize)
+    monkeypatch.setattr(semantic_access, "authorize_many", authorize)
 
     def write(tx):
         case.repo._runtime(tx, case.project, result)

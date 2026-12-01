@@ -124,17 +124,13 @@ class ScopeAccess:
             )
         ):
             raise AccessDenied()
-        from .private_journal.semantic_access import authorize_sources
+        from .private_journal.semantic_access import authorize_closure
 
-        authorize_sources(
-            self.repo, tx, project_id, facts.runtimes.semantic_sources[project_id, ref.record_id]
-        )
+        authorize_closure(self.repo, facts.runtimes, project_id, [ref])
         if row.get("execution_input_set_id") is not None:
-            from .execution.live import authorize
             from .execution.parents import authorize_parents
 
             authorize_parents(self.repo, tx, project_id, [ref.record_id])
-            authorize(self.repo, tx, project_id, row["execution_input_set_id"])
             from podgen.domain.contracts.common import BlobRef
 
             for linked in facts.runtimes.references[project_id, ref.record_id]:

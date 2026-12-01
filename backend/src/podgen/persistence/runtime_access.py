@@ -18,9 +18,16 @@ class RuntimeFacts:
     def reset(self):
         self.rows, self.references, self.missing = {}, {}, set()
         self.semantic_sources = {}
+        self.checked_provenance = set()
 
     def prefetch(self, project, references):
         self._closure(project, [reference.record_id for reference in references])
+
+    def require(self, repo, project, references):
+        from .private_journal.semantic_access import authorize_closure
+
+        self.prefetch(project, references)
+        authorize_closure(repo, self, project, references)
 
     def row(self, project, reference):
         self._closure(project, [reference.record_id])

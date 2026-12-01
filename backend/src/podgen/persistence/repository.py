@@ -306,9 +306,10 @@ class Repository:
     def authorize_runtime_many(self, project_id, references):
         from .access_facts import access_facts
 
+        references = tuple(references)
         with _read_connection(self) as tx:
             facts = access_facts(self, tx)
-            facts.runtimes.prefetch(project_id, references)
+            facts.runtimes.require(self, project_id, references)
             from .execution.parents import authorize_parents
 
             authorize_parents(
@@ -351,7 +352,7 @@ class Repository:
             return []
         with _read_connection(self) as tx:
             facts = access_facts(self, tx)
-            facts.runtimes.prefetch(project_id, references)
+            facts.runtimes.require(self, project_id, references)
             from .execution.parents import authorize_parents
 
             authorize_parents(

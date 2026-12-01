@@ -1,79 +1,89 @@
-"""One purpose-preserving authorization over a bounded union of prepared inputs."""
+"""Intersect prepared requirements with live denials in the current transaction."""
 
-_TEMPLATE = """
+_REQUESTS = """
 WITH requested AS NOT MATERIALIZED (
  {requested}
-), expansion AS (
- SELECT x.* FROM execution_input_expansions x JOIN requested q USING(set_id)
- WHERE x.project_id=:p
+), expansions AS MATERIALIZED (
+ SELECT q.set_id,x.owner_versions FROM requested q LEFT JOIN execution_input_expansions x
+ ON x.project_id=:p AND x.set_id=q.set_id
 ), stale AS (
- SELECT q.set_id FROM requested q LEFT JOIN expansion x USING(set_id)
- WHERE x.set_id IS NULL
- OR NOT EXISTS(SELECT 1 FROM jsonb_each_text(x.owner_versions))
- OR EXISTS(SELECT 1 FROM jsonb_each_text(x.owner_versions) owner
-   LEFT JOIN projects p ON p.project_id=owner.key::uuid
-   WHERE p.validity_version IS DISTINCT FROM owner.value::bigint)
- ORDER BY q.set_id LIMIT 1
-), resources AS (
- SELECT {distinct} r.resource_kind,r.owner_project_id,r.identity,r.binding,r.read_required,
-   CASE WHEN q.action THEN r.purpose ELSE :reader END AS check_purpose
- FROM execution_input_resources r JOIN requested q USING(set_id)
+ SELECT e.set_id FROM expansions e WHERE e.owner_versions IS NULL OR e.owner_versions='{{}}'::jsonb
+ OR EXISTS (SELECT 1 FROM jsonb_each_text(e.owner_versions) v
+            LEFT JOIN projects p ON p.project_id=v.key::uuid
+            WHERE p.validity_version IS DISTINCT FROM v.value::bigint)
+ ORDER BY e.set_id LIMIT 1
+), requirements AS NOT MATERIALIZED (
+ SELECT r.* FROM requested q JOIN execution_input_resources r ON r.set_id=q.set_id
  WHERE r.project_id=:p AND (q.action OR r.purpose=:reader)
-), conditions AS (
- SELECT r.*,m.role,
-   a.revision_id AS artifact_found,a.artifact_id,a.kind AS artifact_kind,
-   runtime.record_id AS runtime_found,runtime.record_kind AS runtime_kind,
-   b.storage_key AS blob_found,b.sha256,b.byte_length,b.media_type,
-   pub.publication_id AS publication_found,pub.config
- FROM resources r
- LEFT JOIN project_members m ON m.project_id=r.owner_project_id AND m.actor_id=:actor
- LEFT JOIN artifact_revisions a ON r.resource_kind='artifact'
-   AND a.project_id=r.owner_project_id AND a.revision_id=CASE WHEN r.resource_kind='artifact' THEN r.identity::uuid END
- LEFT JOIN runtime_records runtime ON r.resource_kind='runtime'
-   AND runtime.project_id=r.owner_project_id AND runtime.record_id=CASE WHEN r.resource_kind='runtime' THEN r.identity::uuid END
- LEFT JOIN blobs b ON r.resource_kind='blob' AND b.project_id=r.owner_project_id AND b.storage_key=r.identity
- LEFT JOIN catalog_publications pub ON r.resource_kind='catalog'
-   AND pub.project_id=r.owner_project_id AND pub.publication_id=CASE WHEN r.resource_kind='catalog' THEN r.identity::uuid END
+), owners AS MATERIALIZED (
+ -- Seek the next distinct owner in the resource index. Reading every resource
+ -- here would make an evaluator's role check proportional to document count.
+ WITH RECURSIVE next_owner(set_id,owner_id) AS (
+   SELECT q.set_id,o.owner_project_id FROM requested q CROSS JOIN LATERAL (
+     SELECT owner_project_id FROM execution_input_resources
+     WHERE project_id=:p AND set_id=q.set_id ORDER BY owner_project_id LIMIT 1
+   ) o
+   UNION ALL
+   SELECT n.set_id,o.owner_project_id FROM next_owner n CROSS JOIN LATERAL (
+     SELECT owner_project_id FROM execution_input_resources WHERE project_id=:p AND set_id=n.set_id
+     AND owner_project_id>n.owner_id ORDER BY owner_project_id LIMIT 1
+   ) o
+ )
+ SELECT set_id,owner_id FROM next_owner
+), roles AS MATERIALIZED (
+ SELECT o.owner_id,m.role FROM (SELECT DISTINCT owner_id FROM owners) o LEFT JOIN project_members m
+ ON m.project_id=o.owner_id AND m.actor_id=:actor
+), denied_entries AS (
+ SELECT d.project_id,d.entry_id FROM execution_entry_denials d JOIN roles ON roles.owner_id=d.project_id
+ UNION ALL
+ SELECT e.project_id,e.entry_id FROM blob_access_revocations v JOIN roles ON roles.owner_id=v.project_id
+ JOIN execution_entries e ON e.project_id=v.project_id AND e.owned_hashes @> ARRAY[v.sha256]
+), denied_identities AS (
+ SELECT i.project_id,'artifact' AS kind,i.revision_id::text AS identity
+ FROM invalidations i JOIN roles ON roles.owner_id=i.project_id WHERE i.category='access'
+ UNION ALL
+ SELECT w.project_id,'runtime',w.record_id::text
+ FROM execution_record_withdrawals w JOIN roles ON roles.owner_id=w.project_id
+ UNION ALL
+ SELECT l.project_id,'runtime',l.runtime_record_id::text FROM denied_entries d
+ JOIN semantic_execution_links l USING(project_id,entry_id) WHERE l.runtime_record_id IS NOT NULL
+ UNION ALL
+ SELECT c.project_id,'catalog',c.publication_id::text FROM catalog_revocations v
+ JOIN catalog_publications c USING(publication_id) JOIN roles ON roles.owner_id=c.project_id
 )
-SELECT (SELECT set_id FROM stale) AS stale_set,
- NOT EXISTS(SELECT 1 FROM conditions c WHERE CASE c.resource_kind
- WHEN 'membership' THEN c.role IS NULL OR (c.identity='evaluator' AND (c.check_purpose<>'evaluation' OR c.role NOT IN ('owner','evaluator','operator')))
- WHEN 'artifact' THEN c.artifact_found IS NULL
-   OR c.artifact_id::text IS DISTINCT FROM c.binding->>'artifact_id'
-   OR c.artifact_kind IS DISTINCT FROM c.binding->>'kind'
-   OR EXISTS(SELECT 1 FROM invalidations i WHERE i.project_id=c.owner_project_id
-      AND i.revision_id=c.artifact_found AND i.category='access')
- WHEN 'runtime' THEN c.runtime_found IS NULL OR c.runtime_kind IS DISTINCT FROM c.binding->>'record_kind'
-   OR EXISTS(SELECT 1 FROM execution_record_withdrawals w WHERE w.project_id=c.owner_project_id AND w.record_id=c.runtime_found)
-   OR EXISTS(SELECT 1 FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
-      WHERE l.project_id=c.owner_project_id AND l.runtime_record_id=c.runtime_found
-        AND (EXISTS(SELECT 1 FROM execution_entry_denials d
-          WHERE d.project_id=e.project_id AND d.entry_id=e.entry_id)
-        OR EXISTS(SELECT 1 FROM blob_access_revocations v
-          WHERE v.project_id=e.project_id AND v.sha256=ANY(e.owned_hashes))))
- WHEN 'blob' THEN c.blob_found IS NULL OR c.sha256 IS DISTINCT FROM c.binding->>'sha256'
-   OR c.byte_length IS DISTINCT FROM (c.binding->>'byte_length')::bigint
-   OR c.media_type IS DISTINCT FROM c.binding->>'media_type'
-   OR EXISTS(SELECT 1 FROM blob_access_revocations v WHERE v.project_id=c.owner_project_id
-      AND v.sha256=c.binding->>'sha256')
-   OR (c.read_required AND EXISTS(SELECT 1 FROM protected_byte_hashes e
-      WHERE e.project_id=c.owner_project_id AND e.sha256=c.binding->>'sha256')
-      AND (c.check_purpose<>'evaluation' OR c.role IS NULL OR c.role NOT IN ('owner','evaluator','operator')))
- WHEN 'catalog' THEN c.publication_found IS NULL
-   OR NOT(c.config->'allowed_consumer_project_ids' ? (c.binding->>'consumer_project_id'))
-   OR EXISTS(SELECT 1 FROM catalog_revocations v WHERE v.publication_id=c.publication_found)
- ELSE false END) AS allowed
+SELECT (SELECT set_id FROM stale) AS stale_set, NOT (
+ EXISTS(SELECT 1 FROM requested q JOIN execution_input_resources r ON r.set_id=q.set_id
+    WHERE r.project_id=:p AND (q.action OR r.purpose=:reader)
+    AND NOT r.verified_binding AND NOT execution_binding_matches(r))
+ OR EXISTS(SELECT 1 FROM requirements r JOIN roles m ON m.owner_id=r.owner_project_id
+    WHERE r.resource_kind='membership' AND (m.role IS NULL OR
+      (r.identity='evaluator' AND (r.purpose<>'evaluation' OR m.role NOT IN ('owner','evaluator','operator')))))
+ OR EXISTS(SELECT 1 FROM denied_identities d JOIN requirements r ON r.owner_project_id=d.project_id
+    AND r.resource_kind=d.kind AND r.identity=d.identity)
+ OR EXISTS(SELECT 1 FROM blob_access_revocations v JOIN requirements r ON r.owner_project_id=v.project_id
+    AND r.resource_kind='blob' AND r.binding->>'sha256'=v.sha256)
+ OR EXISTS(SELECT 1 FROM (
+    SELECT DISTINCT eligible.owner_id AS owner_project_id,r.binding->>'sha256' AS sha
+    FROM (
+      SELECT o.set_id,o.owner_id,q.action,m.role FROM owners o JOIN requested q USING(set_id)
+      JOIN roles m USING(owner_id) WHERE q.action OR :reader<>'evaluation'
+        OR m.role IS NULL OR m.role NOT IN ('owner','evaluator','operator')
+    ) eligible
+    JOIN execution_input_resources r ON r.project_id=:p AND r.set_id=eligible.set_id
+      AND r.owner_project_id=eligible.owner_id AND r.resource_kind='blob' AND r.read_required
+      AND (eligible.action OR r.purpose=:reader)
+      AND (r.purpose<>'evaluation' OR eligible.role IS NULL OR eligible.role NOT IN ('owner','evaluator','operator'))
+ ) b WHERE EXISTS(SELECT 1 FROM evaluator_protected_hashes h
+                  WHERE h.project_id=b.owner_project_id AND h.sha256=b.sha)
+        OR EXISTS(SELECT 1 FROM execution_objects e WHERE e.project_id=b.owner_project_id AND e.sha256=b.sha))
+) AS allowed
 """
 
 
 def authorization_sql(count):
-    # A single set is already unique by purpose/kind/identity. Purpose remains
-    # in the union projection as check_purpose, so only mixed sets need DISTINCT.
-    return _TEMPLATE.format(
-        requested=(
-            "SELECT CAST(:single_set AS uuid) AS set_id,CAST(:single_action AS boolean) AS action"
-            if count == 1
-            else "SELECT * FROM unnest(CAST(:sets AS uuid[]),CAST(:actions AS boolean[])) AS q(set_id,action)"
-        ),
-        distinct="DISTINCT" if count > 1 else "",
+    requested = (
+        "SELECT CAST(:single_set AS uuid) AS set_id,CAST(:single_action AS boolean) AS action"
+        if count == 1
+        else "SELECT * FROM unnest(CAST(:sets AS uuid[]),CAST(:actions AS boolean[])) AS q(set_id,action)"
     )
+    return _REQUESTS.format(requested=requested)
