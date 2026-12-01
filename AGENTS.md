@@ -63,3 +63,9 @@ request authorizes it.
   output at that stage. For planning, read both the plan and its separate review.
 - Preserve reproducibility of saved requests. Version changed model-facing or
   transport behavior explicitly; do not silently alter archived preview or resume.
+
+## Interface prototype
+
+`design/ui-mockup/` is a static clickable prototype (no build). Serve it with
+`python3 -m http.server 4173 --bind 127.0.0.1` from that directory. State is kept in
+`localStorage`; use "Reset demo data" in the prototype panel to start over.
