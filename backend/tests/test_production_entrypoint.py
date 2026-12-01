@@ -84,10 +84,11 @@ def test_released_production_is_one_catalog_and_old_missing_command_fields_keep_
         draft = production.instructions("draft", fmt)
         original = base.instructions("draft", fmt)
         assert draft != original
-        assert (
-            draft.body.partition("# Write the episode")[0]
-            == original.body.partition("# Write the episode")[0]
-        )
+        if fmt == "solo":  # dialogue writing guidance changed with the recorded conversation
+            assert (
+                draft.body.partition("# Write the episode")[0]
+                == original.body.partition("# Write the episode")[0]
+            )
         for role in ("anchor-repair", "plan-target-repair"):
             assert production.instructions(role, fmt) == base.instructions(role, fmt)
         for role in ("reader-review", "fact-review"):
