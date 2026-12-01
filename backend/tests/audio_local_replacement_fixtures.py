@@ -40,6 +40,7 @@ def fixture(monkeypatch):
         key + ":manifest",
         dict(
             source_ref=source_ref,
+            parts=[dict(source_ref=source_ref)],
             coverage=coverage,
             configuration_hash="fixture",
             profile=voice,
