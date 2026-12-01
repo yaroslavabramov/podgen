@@ -1,0 +1,83 @@
+/* Pipeline */
+.pipe {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr) 18px repeat(2, 1fr);
+  margin-bottom: 26px;
+  padding: 18px 22px 16px;
+}
+.pipe .grp {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding-bottom: 12px;
+}
+.pipe .sep {
+  grid-row: span 2;
+}
+.node {
+  position: relative;
+  padding-top: 2px;
+}
+.node .bar {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--s3);
+  margin-right: 6px;
+  overflow: hidden;
+}
+.node.done .bar {
+  background: var(--text-2);
+}
+.node.cur .bar {
+  background: var(--s3);
+}
+.node.cur .bar::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 55%;
+  background: var(--grad);
+  border-radius: 99px;
+  box-shadow: 0 0 12px rgba(255, 80, 90, 0.7);
+  animation: grow 2.4s ease-in-out infinite alternate;
+}
+.node.attn .bar {
+  background: var(--warn);
+  box-shadow: 0 0 12px rgba(255, 181, 71, 0.6);
+}
+@keyframes grow {
+  from {
+    width: 25%;
+  }
+  to {
+    width: 85%;
+  }
+}
+.node .nm {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--faint);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.node.done .nm {
+  color: var(--text-2);
+}
+.node.cur .nm,
+.node.attn .nm {
+  color: var(--text);
+}
+.node .nm .ck {
+  color: var(--ok);
+  font-size: 12px;
+}
+.node .loop {
+  font-size: 11.5px;
+  color: var(--info);
+  margin-top: 2px;
+}
+

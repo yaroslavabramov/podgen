@@ -1,0 +1,256 @@
+/* Episode tabs */
+.ep-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+.ep-tabs button {
+  border: 0;
+  background: transparent;
+  padding: 10px 14px 13px;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-size: 14.5px;
+}
+.ep-tabs button:hover {
+  color: var(--text-2);
+}
+.ep-tabs button.on {
+  color: var(--text);
+  border-color: var(--a2);
+}
+.ep-tabs .dot-new {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--a2);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.brief-q {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  margin: 8px 0 14px;
+}
+.spend .track {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--s3);
+  overflow: hidden;
+  margin: 10px 0 6px;
+  position: relative;
+}
+.spend .track i {
+  display: block;
+  height: 100%;
+  background: var(--text-2);
+}
+.spend .track b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--warn);
+}
+.stopped {
+  border-color: var(--line-2);
+}
+.plan-q {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  margin-top: 8px;
+}
+.approve-bar {
+  position: sticky;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 14px 22px;
+  border-radius: 16px;
+  background: rgba(27, 27, 33, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 61, 122, 0.35);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  margin-top: 18px;
+}
+.approve-bar .grow {
+  flex: 1;
+}
+.act-row {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.act-row:first-child {
+  border-top: 0;
+}
+.act-row .num {
+  font-family: var(--mono);
+  color: var(--faint);
+  font-size: 13px;
+  padding-top: 2px;
+}
+.act-row b {
+  font-weight: 600;
+  font-size: 15.5px;
+}
+.act-row p {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.sline {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 16px;
+  padding: 10px 0;
+}
+.sline .who {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: 4px;
+}
+.sline p {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--text-2);
+  padding-left: 12px;
+  border-left: 2px solid transparent;
+}
+.sline p.ok {
+  border-color: rgba(61, 220, 151, 0.5);
+}
+.sline p.chk {
+  border-color: var(--warn);
+}
+.sline p.edited {
+  border-color: var(--info);
+}
+.src-stat {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.src-stat > div {
+  background: var(--s2);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.src-stat b {
+  display: block;
+  font-size: 20px;
+  font-weight: 650;
+}
+.src-stat span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.issue {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  margin-top: 8px;
+}
+.issue .grow {
+  flex: 1;
+  min-width: 0;
+}
+.issue .ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  flex: none;
+}
+.claims-list {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.claims-list li {
+  padding: 3px 0;
+}
+.hist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hist li {
+  display: grid;
+  grid-template-columns: 90px 24px 1fr;
+  gap: 12px;
+  padding: 0 0 18px;
+  position: relative;
+}
+.hist time {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+  padding-top: 2px;
+}
+.hist .d {
+  width: 24px;
+  display: grid;
+  justify-items: center;
+  position: relative;
+}
+.hist .d i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--s3);
+  border: 1px solid var(--line-2);
+  margin-top: 5px;
+  position: relative;
+  z-index: 1;
+}
+.hist li::after {
+  content: '';
+  position: absolute;
+  left: 113px;
+  top: 16px;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+}
+.hist li:last-child::after {
+  display: none;
+}
+.hist li.you .d i {
+  background: var(--a2);
+  border-color: var(--a2);
+}
+.hist li.ver .d i {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.hist .who {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-right: 6px;
+}
+

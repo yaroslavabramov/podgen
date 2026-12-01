@@ -2,7 +2,7 @@
 
 Podgen turns a topic into a researched podcast. A planner chooses the story, a writer drafts the script, and two reviewers read the same version for different reasons: one follows the story as a listener, the other checks claims against source passages. Once both accept a version, the episode coordinator can send it to speech synthesis and assemble the recording.
 
-The project is under active development. Its current interface is a Python CLI. A short Russian documentary about Egyptian hieroglyphs reached a 12-minute assembled recording. A longer experiment about the Atlantic telegraph cable reached an approved script and exposed a gap between editorial approval and the requested duration. [Read the evaluation results and the cable script](evals/reports/README.md).
+The project is under active development. It has a local [web interface](frontend/README.md) and a Python CLI. A short Russian documentary about Egyptian hieroglyphs reached a 12-minute assembled recording. A longer experiment about the Atlantic telegraph cable reached an approved script and exposed a gap between editorial approval and the requested duration. [Read the evaluation results and the cable script](evals/reports/README.md).
 
 ## Try an offline example
 

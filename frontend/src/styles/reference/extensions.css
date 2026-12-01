@@ -1,0 +1,128 @@
+/* Shared additions */
+.play.on {
+  background: var(--grad);
+  color: #fff;
+  box-shadow: 0 6px 24px rgba(255, 70, 90, 0.35);
+}
+.sample svg {
+  width: 11px;
+  height: 11px;
+}
+.sample.on {
+  background: var(--grad);
+  border-color: transparent;
+  color: #fff;
+}
+.cover.mini {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.cover.mini::after {
+  display: none;
+}
+.node.stopped-node .bar {
+  background: var(--muted);
+}
+.node.stopped-node .nm {
+  color: var(--text-2);
+}
+.node.plan-node .bar {
+  background: var(--a2);
+  box-shadow: 0 0 12px rgba(255, 61, 122, 0.6);
+}
+.node.plan-node .nm {
+  color: var(--text);
+}
+.grid2 > .field {
+  margin-top: 0;
+}
+.field + .grid2,
+.grid2 + .grid2,
+.grid2 + .field {
+  margin-top: 16px;
+}
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3a3a46, #24242c);
+  border: 1px solid var(--line-2);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+.roles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.role {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+  cursor: pointer;
+}
+.role:hover {
+  border-color: var(--text-2);
+}
+.role.on {
+  border-color: var(--a2);
+  box-shadow: 0 0 0 3px rgba(255, 61, 122, 0.15);
+}
+.role .grow {
+  flex: 1;
+  min-width: 0;
+}
+.role b {
+  font-weight: 600;
+}
+.sline.editable p {
+  position: relative;
+  padding-right: 130px;
+}
+.line-acts {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.sline.editable:hover .line-acts {
+  opacity: 1;
+}
+.sline.editable:hover p {
+  background: var(--s2);
+  border-radius: 0 8px 8px 0;
+}
+.line-edit {
+  height: auto;
+  min-height: 80px;
+  padding: 10px 12px;
+  line-height: 1.6;
+  font-size: 15px;
+  resize: vertical;
+}
+.line-tag {
+  font-size: 12px;
+  color: var(--info);
+  margin: 4px 0 0 14px;
+}
+.line-note {
+  font-size: 13px;
+  color: #ffd79a;
+  background: var(--warn-bg);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin: 6px 0 0 14px;
+}

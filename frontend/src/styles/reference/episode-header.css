@@ -1,0 +1,32 @@
+/* Episode header */
+.ep-head {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  margin-bottom: 30px;
+}
+.ep-head .cover {
+  width: 88px;
+  height: 88px;
+  font-size: 38px;
+  border-radius: 18px;
+}
+.ep-head h1 {
+  font-size: 30px;
+}
+.ep-head .meta {
+  color: var(--muted);
+  margin-top: 8px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ep-head .meta a {
+  color: var(--muted);
+  border-bottom: 1px solid var(--line-2);
+}
+.ep-head .meta a:hover {
+  color: var(--text);
+}
+

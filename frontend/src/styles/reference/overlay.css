@@ -1,0 +1,137 @@
+/* Modal, toast, proto */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  animation: fade 0.15s;
+}
+.modal {
+  width: min(540px, calc(100vw - 32px));
+  background: var(--s1);
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  padding: 28px;
+}
+.modal p {
+  color: var(--text-2);
+}
+.modal textarea {
+  width: 100%;
+  min-height: 90px;
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 12px 14px;
+  resize: vertical;
+  outline: none;
+}
+.modal .foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+.pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
+.pick button {
+  text-align: left;
+  border: 1px solid var(--line-2);
+  background: var(--s2);
+  border-radius: 14px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.pick button.on {
+  border-color: var(--a2);
+  box-shadow: 0 0 0 3px rgba(255, 61, 122, 0.15);
+}
+.pick b {
+  display: block;
+  font-weight: 600;
+}
+blockquote.q {
+  margin: 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--info);
+  background: var(--info-bg);
+  border-radius: 0 12px 12px 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: #111;
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 550;
+  z-index: 60;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  animation: fade 0.2s;
+}
+.proto {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 40;
+  background: rgba(20, 20, 24, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  padding: 8px;
+  font-size: 12.5px;
+  min-width: 150px;
+}
+.proto-h {
+  color: var(--faint);
+  padding: 2px 8px 6px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+}
+.proto button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 6px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--text-2);
+}
+.proto button:hover {
+  background: var(--s3);
+}
+.proto button.on {
+  background: var(--s3);
+  color: var(--text);
+}
+.proto button.next {
+  margin-top: 6px;
+  background: var(--grad);
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+}
+

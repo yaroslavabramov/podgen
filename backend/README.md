@@ -59,6 +59,7 @@ uv run --directory backend ruff check src tests migrations
 
 | Task | Entry point |
 | --- | --- |
+| Use the local web interface | [Web setup and operation](../frontend/README.md) |
 | Prepare or run one episode from a topic | [Episode production](../docs/podcast-production/episode-production.md) |
 | Import editorial inputs, preview a role or run an isolated writing cycle | [Writing evaluation](WRITING-EVALUATION.md) |
 | Validate an interchange package and regenerate schemas | [Canonical contracts](../contracts/README.md) |

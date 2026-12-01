@@ -1,0 +1,39 @@
+/* Attention */
+.attention {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(255, 181, 71, 0.3);
+  background: linear-gradient(180deg, rgba(255, 181, 71, 0.08), var(--s1) 60%);
+}
+.attention .icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 18px;
+}
+.options {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+.option {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+}
+.option .grow {
+  flex: 1;
+}
+.option b {
+  font-weight: 600;
+}
+
