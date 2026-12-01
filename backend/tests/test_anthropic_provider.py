@@ -2,10 +2,10 @@ import json
 
 import httpx
 import pytest
+
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.messages_wire import messages_request
-
 from tests.messages_cases import author_request
 
 
@@ -71,6 +71,22 @@ def test_messages_transport_preserves_receipt_and_handles_ambiguous_failure():
         with pytest.raises(ProviderFault) as failure:
             provider.submit(request, client_request_id="operation")
         assert failure.value.ambiguous and failure.value.reply.request_body
+        assert failure.value.reply.status_code == 0 and failure.value.reply.body is None
+
+        with pytest.raises(ProviderFault, match="provider_transport_error") as failure:
+            provider.count(dict(request, instructions="Includes private-value"))
+        assert not failure.value.ambiguous and failure.value.reply.redacted
+        assert failure.value.reply.body is None
+        assert b"[REDACTED_API_KEY]" in failure.value.reply.request_body
+
+    def empty(_):
+        return httpx.Response(503, content=b"", headers={"request-id": "req_empty"})
+
+    with httpx.Client(transport=httpx.MockTransport(empty)) as client:
+        provider = AnthropicProvider("private-value", http_client=client)
+        with pytest.raises(ProviderFault, match="provider_http_503") as failure:
+            provider.count(request)
+        assert failure.value.reply.body == b"" and failure.value.reply.request_id == "req_empty"
 
 
 def test_cache_boundary_and_changing_tail_reach_both_native_messages_endpoints():

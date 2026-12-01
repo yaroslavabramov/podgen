@@ -133,6 +133,11 @@ remain source dependencies and never become owned execution output by reference.
 Historical generations remain exact; later admissions do not rewrite old entries.
 Fresh permissions and SHA/withdrawal conditions are checked before and after I/O.
 
+When a new transport failure captures request bytes without an HTTP response, the
+archive owns the request bytes, keeps status `0`, and omits response byte slots.
+The archive preserves genuine zero-byte HTTP bodies under the same protection
+rules as other replies. Historical entries retain their byte slots.
+
 A validated role result is published once as a complete semantic result, with an
 explicit execution provenance link. Draft import, accepted plan and finalization
 consume that result, not technical entry stubs. Publication is idempotent and can

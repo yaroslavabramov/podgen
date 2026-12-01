@@ -47,7 +47,7 @@ class AnthropicProvider:
                 raise ProviderFault(
                     "provider_transport_error" if counting else "provider_transport_outcome_unknown",
                     ambiguous=not counting,
-                    reply=WireReply(b"", 0, request_body=sent),
+                    reply=WireReply(None, 0, redacted=sent != request.content, request_body=sent),
                 ) from None
         received = reply.content.replace(secret, b"[REDACTED_API_KEY]")
         physical = WireReply(
