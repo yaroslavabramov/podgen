@@ -48,8 +48,7 @@ class Resources:
             )
         self.add(purpose, "blob", owner, ref.storage_key, ref.model_dump(mode="json"), read=read)
 
-    def collect(self, reader, tx):
-        purpose = reader.purpose
+    def collect(self, reader, tx, purpose):
         facts = access_facts(reader, tx)
         self.member(purpose, self.project)
         for row in facts.artifacts.rows.values():
@@ -125,7 +124,11 @@ def compile_resources(repo, tx, project, roots):
         selected = [root["ref"] for root in roots if purpose == "evaluation" or root["purpose"] == purpose]
         if not selected:
             continue
-        reader = Repository(repo.database, repo.objects, repo.actor_id, purpose=purpose)
+        # Expansion derives constraints, not permission to send data to a model.
+        # An evaluator must be able to refresh a retained result even when a
+        # source subsequently became evaluator-only. Generation admission checks
+        # the emitted generation constraints separately, in the same transaction.
+        reader = Repository(repo.database, repo.objects, repo.actor_id, purpose="evaluation")
         with authorized_read(reader, tx):
             facts = access_facts(reader, tx)
             artifacts, runtimes, blobs = [], [], []
@@ -146,7 +149,7 @@ def compile_resources(repo, tx, project, roots):
             for ref in blobs:
                 facts.blobs.check(project, ref)
                 collected.blob(purpose, project, ref, read=True)
-            collected.collect(reader, tx)
+            collected.collect(reader, tx, purpose)
     owners = {project, *(row["owner_project_id"] for row in collected.rows.values())}
     versions = {
         str(row["project_id"]): row["validity_version"]
