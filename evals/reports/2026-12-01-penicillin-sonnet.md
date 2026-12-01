@@ -1,0 +1,48 @@
+# How Penicillin Was Discovered — Sonnet 5.5 and Opus 5.5
+
+The Sonnet draft is complete. The first scheduled editorial reading timed out with an unknown provider outcome, leaving the factual reading and revisions pending. This is a draft comparison with a separate reference to the edited Opus script.
+
+## Controls
+
+Both recordings used the same research packet, accepted plan, hosts and turn-by-turn recording format. Pavel's first model request had identical instructions and input. The model ID and request metadata differed. Each main run allowed two editorial revisions. The writing-cost comparison excludes the planning that Sonnet inherited from Opus.
+
+## Drafts
+
+| Measure | Sonnet | Opus |
+| --- | ---: | ---: |
+| Completed generations | 100 | 73 |
+| Input tokens | 1,805,317 | 1,404,473 |
+| Cached input tokens | 1,712,866 | 1,349,152 |
+| Output tokens | 27,782 | 41,324 |
+| Draft cost from completed receipts | $0.677532 | $1.367779 |
+| Spoken turns | 71 | 71 |
+| Words | 5,416 | 4,305 |
+| Anna's words | 1,799 (33.2%) | 905 (21.0%) |
+| Question marks in Anna's lines | 64 | 28 |
+| Anna's lines starting with «Подожди» or «Погоди» | 10 | 4 |
+| Estimated duration at 150 words per minute | 36:06 | 28:42 |
+
+Sonnet gives Anna more room to test what Pavel says. She asks what determines the size of the clear zone on the agar plate (turn 8) and points out that the reported number of D-Day doses and the monthly output in units measure different things (turns 54–58). In the scenes about army pilots, the factory and the doses, Pavel answers one question and Anna has to ask the second again. Opus establishes Anna's character faster and gives the episode several memorable callbacks. Examples include «Удиви меня» in the opening, the contrast between Heatley's dry diary and the night with the mice, and Anna's joke about the bowls, urine and corn waste.
+
+Some of Sonnet's questions expose problems that remain in the draft. In turns 29–31, Pavel corrects himself on the order of the early treatments and leaves the initial Elva Akers trial unnamed. The bicycle story remains in turns 23–25. Opus's fact editing removed it. Sonnet's repeated discussion of recognition near the end dilutes Anna's sharp line, «Три фамилии на афише, а за ними цех». The edited Opus script ties back to «Удиви меня» and ends with the crates arriving in Normandy. The rendered Opus audio runs 28:53.4.
+
+## Editorial status and accounting
+
+The standard Sonnet reader request was sent at 11:38:27 UTC. The connection timed out 30 minutes later with no response ID, receipt or completed reading. The frozen request runs synchronously with storage disabled. No second editorial request was sent because the original may have run. The journal holds a $0.163893 reservation for this request with unknown actual usage. The $0.677532 draft figure covers confirmed Sonnet generations. The $0.841425 accounting total includes the outstanding reservation.
+
+Opus finished its two standard rewrites with mandatory work still open. Its separate third, local revision reached a keep recommendation in both readings. The finished Opus script is available as a comparison for the recorded dialogue. Sonnet has no edited script to compare at that stage.
+
+## Recovery
+
+The first transport failure happened during the token count for turn index 13. The archive represented the absent HTTP response as a zero-length object. It shared a byte identity with empty source objects and caused 98 further hashes to become classified, blocking generation access to the research packet. The projection was corrected in a separate copy after a reachability check. The check retained 8,428 independently protected identities and the existing access restrictions. A genuine future protection witness still protects matching bytes. The original database and receipt entries were preserved.
+
+Generation resumed at index 13. The 13 earlier responses match the original export byte for byte. The retried request at index 13 differs only in metadata. At index 93, Sonnet put a standalone `[SILENT]` control after two paragraphs of speech. The addressed interpretation `recording-listener-standalone-terminal-silence/1` retained both spoken paragraphs verbatim and removed the trailing control from the spoken script. The original response, the interpretation event and both checksums remain in the archive. Both recoveries preserved every completed generation.
+
+The Sonnet journal recorded 101 count attempts and 100 successful counts. The one unconfirmed count belongs to the transport failure before generation. The journal holds 7,953,082 bytes of generation requests and 182,884 bytes of raw generation responses. Count traffic added 8,069,646 bytes of requests, including the failed request. The sum of completed generation receipts matches the draft's accounting projection.
+
+Commit `fc14fe7b` restores a conversation across attempts and accounts for each completed turn once. The PostgreSQL regression test covers two consecutive count failures, three unique paid-turn receipts and a repeat call after completion.
+
+
+## Operational measurements
+
+The first successful restart spent 12.6 seconds on local checks and replay before submitting turn index 13. The restart after the listener control interpretation spent 67.3 seconds locally before submitting index 94. The exported Sonnet archive, including the failed reader call, occupies 40,321,361 bytes. The resumed Python process peaked at 214.5 MiB RSS in five-second samples. During the sampled window the copied database recorded 4,646 committed transactions and 12 rollbacks, including monitoring reads and export. Exact SQL statement counts and a comparable historical Opus resource baseline were unavailable.
