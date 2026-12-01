@@ -117,3 +117,125 @@ def test_malformed_reported_link_records_failure_without_losing_other_documents(
     assert calls == ["https://example.org/valid"]
     assert result["sources"][0]["acquisition"]["diagnostics"] == ["invalid_reported_source_url"]
     assert len(result["sources"]) == 2
+
+
+def test_concurrent_failure_drains_active_documents_and_resumes_in_report_order():
+    from podgen.research.hosted.corpus_documents import DOCUMENT_WORKERS
+
+    journal, operation = MemoryJournal(), uuid4()
+    urls = [f"https://example.org/{i}" for i in range(2 * DOCUMENT_WORKERS)]
+    completed(journal, [*urls, urls[0] + "#anchor", urls[0]])
+    config = settings()
+    calls = []
+
+    async def run():
+        ready, release = asyncio.Event(), asyncio.Event()
+
+        async def acquire(repo, project, request):
+            calls.append(request.url)
+            if len(calls) == DOCUMENT_WORKERS:
+                ready.set()
+            await ready.wait()
+            if request.url == urls[0]:
+                release.set()
+                raise RuntimeError("lost connection")
+            await release.wait()
+            return outcome(journal)
+
+        with pytest.raises(RuntimeError, match="lost connection"):
+            await asyncio.wait_for(acquire_corpus(journal, operation, config, acquire=acquire), 10)
+        assert calls == urls[:DOCUMENT_WORKERS]
+        assert not journal.get(f"source-acquisition:{operation}:result")
+
+        async def recover(repo, project, request):
+            calls.append(request.url)
+            return outcome(journal)
+
+        result = await acquire_corpus(journal, operation, config, acquire=recover)
+        assert calls == [*urls[:DOCUMENT_WORKERS], urls[0], *urls[DOCUMENT_WORKERS:]]
+        assert [r["reported_url"] for r in result["sources"]] == [*urls, urls[0] + "#anchor"]
+        assert len(result["sources"][0]["reported_occurrences"]) == 2
+
+    asyncio.run(run())
+
+
+def test_real_corpus_overlaps_fetches_and_serializes_extraction(repo, scope, producer, monkeypatch):
+    from podgen.research.hosted.journal import ResearchJournal
+    from podgen.sources.acquisition import service
+    from tests.source_acquisition_support import document, setup
+
+    request, _ = setup(repo, scope, producer)
+    config = CorpusAcquisition(profile_ref=request.profile_ref, rights=request.rights)
+    journal = ResearchJournal(repo, scope[0], uuid4())
+    urls = [f"https://example.org/article-{i}" for i in range(7)]
+    completed(journal, urls)
+    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
+    original = service.DocumentExtractors.extract
+    active_fetches = active_extractors = peak = 0
+    entered = asyncio.Event()
+
+    async def fetch(self, url, profile, **kwargs):
+        nonlocal active_fetches, peak
+        active_fetches += 1
+        peak = max(peak, active_fetches)
+        if active_fetches == 3:
+            entered.set()
+        await entered.wait()
+        active_fetches -= 1
+        return document(url=url)
+
+    async def extract(self, *args, **kwargs):
+        nonlocal active_extractors
+        active_extractors += 1
+        assert active_extractors == 1
+        await asyncio.sleep(0)
+        try:
+            return await original(self, *args, **kwargs)
+        finally:
+            active_extractors -= 1
+
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+    monkeypatch.setattr(service.DocumentExtractors, "extract", extract)
+    result = asyncio.run(asyncio.wait_for(acquire_corpus(journal, uuid4(), config), 10))
+    assert peak == 3 and [r["reported_url"] for r in result["sources"]] == urls
+    assert all(r["acquisition"]["status"] == "available" for r in result["sources"])
+
+
+def test_pause_during_overlapping_fetches_resumes_from_received_documents(repo, scope, producer, monkeypatch):
+    from podgen.research.hosted.journal import ResearchJournal
+    from podgen.runtime.dispatch import DispatchStopped, bind
+    from podgen.sources.acquisition import service
+    from tests.source_acquisition_support import document, setup
+
+    request, _ = setup(repo, scope, producer)
+    journal, operation = ResearchJournal(repo, scope[0], uuid4()), uuid4()
+    config = CorpusAcquisition(profile_ref=request.profile_ref, rights=request.rights)
+    urls = [f"https://example.org/source-{i}" for i in range(5)]
+    completed(journal, urls)
+    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
+    calls = []
+    paused = asyncio.Event()
+
+    async def fetch(self, url, profile, **kwargs):
+        calls.append(url)
+        if len(calls) == 3:
+            paused.set()
+        await paused.wait()
+        return document(url=url)
+
+    def guard(kind, identity):
+        if paused.is_set():
+            raise DispatchStopped()
+
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+
+    async def run():
+        with bind(guard), pytest.raises(DispatchStopped):
+            await asyncio.wait_for(acquire_corpus(journal, operation, config), 10)
+        assert calls == urls[:3] and journal.get(f"source-acquisition:{operation}:result") is None
+        result = await acquire_corpus(journal, operation, config)
+        assert sorted(calls) == sorted(urls)
+        assert [row["reported_url"] for row in result["sources"]] == urls
+        assert all(row["acquisition"]["status"] == "available" for row in result["sources"])
+
+    asyncio.run(run())

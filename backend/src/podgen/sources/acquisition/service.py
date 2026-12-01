@@ -11,7 +11,9 @@ from .stages import acquire_document, saved_extracted_text
 from .store import AcquisitionStore
 
 
-async def acquire_source(repo, project_id, request, *, fetcher=None, extractors=None, browser_fetcher=None):
+async def acquire_source(
+    repo, project_id, request, *, fetcher=None, extractors=None, browser_fetcher=None, local_slot=None
+):
     request = AcquisitionRequest.model_validate(request)
     store = AcquisitionStore(repo, project_id, request.operation_id)
     with store.lock():
@@ -35,7 +37,15 @@ async def acquire_source(repo, project_id, request, *, fetcher=None, extractors=
         while isinstance(step := flow.decide(), FetchStep):
             transport = (browser_fetcher or BrowserSourceFetcher()) if step.role == "browser" else fetcher
             source = await acquire_document(
-                store, request, profile, step.role, step.url, transport, extractors, headers=step.headers
+                store,
+                request,
+                profile,
+                step.role,
+                step.url,
+                transport,
+                extractors,
+                headers=step.headers,
+                local_slot=local_slot,
             )
             outcome = store.outcomes[step.role]
             text = store.texts.get(step.role)

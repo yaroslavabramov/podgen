@@ -1,16 +1,16 @@
 """Acquire the complete reported corpus, retaining URL aliases and reusable outcomes."""
 
 from urllib.parse import urlsplit, urlunsplit
-from uuid import UUID, uuid5
+from uuid import UUID
 
 from pydantic import Field
 
-from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, Contract
 from podgen.domain.contracts.evidence import SourceRights
 from podgen.domain.errors import ContractError
-from podgen.sources.acquisition.contracts import AcquisitionRequest, AcquisitionResult
 from podgen.sources.acquisition.service import acquire_source
+
+from .corpus_documents import acquire_documents
 
 
 class CorpusAcquisition(Contract):
@@ -70,7 +70,10 @@ async def acquire_corpus(journal, operation_id, config, *, acquire=acquire_sourc
         if not report or report.get("status") != "completed":
             raise ContractError("hosted_research_sources_require_completed_report")
         reported = report["material"]["reported_sources"]
-        urls = list(dict.fromkeys(item["url"] for item in reported))
+        occurrences = {}
+        for item in reported:
+            occurrences.setdefault(item["url"], []).append(item)
+        urls = list(occurrences)
         root = f"source-acquisition:{operation_id}"
         journal.put(
             root + ":selection",
@@ -85,48 +88,27 @@ async def acquire_corpus(journal, operation_id, config, *, acquire=acquire_sourc
         if previous:
             return previous
         reusable = reusable_outcomes(journal, config)
-        outputs = []
+        canonical_urls, documents = {}, {}
         for url in urls:
-            invalid = False
             try:
-                canonical = document_url(url)
+                canonical, valid = document_url(url), True
             except (ValueError, ContractError):
-                # A malformed reported link is an individual failed acquisition,
-                # not permission to skip the rest of the research corpus.
-                canonical, invalid = url, True
-            key = root + ":document:" + digest(canonical)
-            outcome = journal.get(key)
-            if outcome is None:
-                outcome = reusable.get(canonical)
-                if outcome is None and invalid:
-                    request_ref = journal.put(key + ":request", dict(reported_url=url))
-                    outcome = AcquisitionResult(
-                        acquisition_record_ref=request_ref,
-                        sources=[],
-                        status="failed",
-                        diagnostics=["invalid_reported_source_url"],
-                    ).model_dump(mode="json")
-                if outcome is None:
-                    request = AcquisitionRequest(
-                        operation_id=uuid5(operation_id, canonical),
-                        source_id=uuid5(journal.project, "reported-source:" + canonical),
-                        url=canonical,
-                        profile_ref=config.profile_ref,
-                        rights=config.rights,
-                    )
-                    outcome = (await acquire(journal.repo, journal.project, request)).model_dump(mode="json")
-                journal.put(key, outcome)
-            outputs.append(
-                dict(
-                    reported_url=url,
-                    document_url=canonical,
-                    report_ref=journal.ref("result").model_dump(mode="json"),
-                    reported_occurrences=[item for item in reported if item["url"] == url],
-                    acquisition=outcome,
-                    evidence_status="no_exact_citation_binding",
-                    version_relationship="later_fetch_not_proof_of_provider_read_bytes",
-                )
+                canonical, valid = url, False
+            canonical_urls[url] = canonical
+            documents[canonical] = valid
+        outcomes = await acquire_documents(journal, operation_id, config, root, documents, reusable, acquire)
+        outputs = [
+            dict(
+                reported_url=url,
+                document_url=canonical,
+                report_ref=journal.ref("result").model_dump(mode="json"),
+                reported_occurrences=occurrences[url],
+                acquisition=outcomes[canonical],
+                evidence_status="no_exact_citation_binding",
+                version_relationship="later_fetch_not_proof_of_provider_read_bytes",
             )
+            for url, canonical in canonical_urls.items()
+        ]
         result = dict(
             contract="hosted-research-sources/2",
             selection_ref=journal.ref(root + ":selection").model_dump(mode="json"),
