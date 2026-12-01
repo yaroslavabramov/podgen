@@ -52,9 +52,10 @@ WITH requested AS NOT MATERIALIZED (
  JOIN catalog_publications c USING(publication_id) JOIN roles ON roles.owner_id=c.project_id
 )
 SELECT (SELECT set_id FROM stale) AS stale_set, NOT (
- EXISTS(SELECT 1 FROM requested q JOIN execution_input_resources r ON r.set_id=q.set_id
-    WHERE r.project_id=:p AND (q.action OR r.purpose=:reader)
-    AND NOT r.verified_binding AND NOT execution_binding_matches(r))
+ EXISTS(SELECT 1 FROM execution_binding_exceptions e
+    JOIN execution_unmatched_bindings b USING(project_id,run_id,set_id,purpose,resource_kind,owner_project_id,identity)
+    JOIN requested q ON e.set_id=q.set_id
+    WHERE e.project_id=:p AND (q.action OR e.purpose=:reader))
  OR EXISTS(SELECT 1 FROM requirements r JOIN roles m ON m.owner_id=r.owner_project_id
     WHERE r.resource_kind='membership' AND (m.role IS NULL OR
       (r.identity='evaluator' AND (r.purpose<>'evaluation' OR m.role NOT IN ('owner','evaluator','operator')))))

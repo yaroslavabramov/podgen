@@ -19,10 +19,11 @@ private = private_fixture
 catalog = catalog_fixture
 
 
-def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(private):
+@pytest.mark.parametrize("generations", [1, 10, 65])
+def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(private, generations):
     repo, project, command = private
     roots = []
-    for revision in range(10):
+    for revision in range(generations):
         source = RuntimeRef(record_kind="user_input", record_id=uuid4())
         repo.append_runtime(project, source, {"step": revision})
         bound = bind(
@@ -61,7 +62,14 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
     try:
         with read_operation(repo):
             assert repo.get_runtime(project, subject) == payload
-            assert len(checks) == 1 and len(checks[0]["sets"]) == 10
+            expected_batches = (generations + 63) // 64
+            assert len(checks) == expected_batches
+            requested = [
+                identity
+                for check in checks
+                for identity in (check["sets"] if "sets" in check else [check["single_set"]])
+            ]
+            assert len(set(requested)) == len(requested) == generations
             # A separate transaction commits a withdrawal while this local reader still owns its snapshot.
             with repo.database.transaction() as tx:
                 query(
@@ -72,10 +80,10 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
                     event=uuid4(),
                 )
             assert repo.get_runtime(project, subject) == payload
-            assert len(checks) == 1
+            assert len(checks) == expected_batches
         with pytest.raises(AccessDenied):
             repo.get_runtime(project, subject)
-        assert len(checks) == 2
+        assert expected_batches < len(checks) <= 2 * expected_batches
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", observe)
 
@@ -112,21 +120,48 @@ def test_unverified_binding_can_resolve_when_immutable_target_arrives(private):
     repo, project, command = private
     ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
     with repo.database.transaction() as tx:
-        verified = query(
+        query(
             tx,
             """INSERT INTO execution_input_resources
             (project_id,run_id,set_id,purpose,resource_kind,owner_project_id,identity,binding,read_required,
-             privacy_required,verified_binding)
-            VALUES(:p,:r,:s,'evaluation','runtime',:p,:id,'{"record_kind":"user_input"}',true,true,true)
-            RETURNING verified_binding""",
+             privacy_required)
+            VALUES(:p,:r,:s,'evaluation','runtime',:p,:id,'{"record_kind":"user_input"}',true,true)""",
             p=project,
             r=command.run_id,
             s=command.input_set_id,
             id=str(ref.record_id),
-        ).scalar_one()
-        assert not verified
+        )
+        assert query(
+            tx,
+            "SELECT identity FROM execution_binding_exceptions WHERE project_id=:p AND set_id=:s",
+            p=project,
+            s=command.input_set_id,
+        ).scalars().all() == [str(ref.record_id)]
     with pytest.raises(AccessDenied), repo.database.read_transaction() as tx:
         authorize(repo, tx, project, command.input_set_id)
     repo.append_runtime(project, ref, {"late": True})
     with repo.database.read_transaction() as tx:
         assert authorize(repo, tx, project, command.input_set_id)
+    # Repairing the row removes the exception; a rolled-back edit must restore
+    # both the resource and its projected exception together.
+    with repo.database.transaction() as tx:
+        scope = dict(p=project, s=command.input_set_id, id=str(ref.record_id))
+        pending = """SELECT count(*) FROM execution_binding_exceptions
+                     WHERE project_id=:p AND set_id=:s AND identity=:id"""
+        with tx.begin_nested() as savepoint:
+            query(
+                tx,
+                """UPDATE execution_input_resources SET binding=binding
+                         WHERE project_id=:p AND set_id=:s AND identity=:id""",
+                **scope,
+            )
+            assert query(tx, pending, **scope).scalar_one() == 0
+            savepoint.rollback()
+        assert query(tx, pending, **scope).scalar_one() == 1
+        query(
+            tx,
+            """DELETE FROM execution_input_resources
+                     WHERE project_id=:p AND set_id=:s AND identity=:id""",
+            **scope,
+        )
+        assert query(tx, pending, **scope).scalar_one() == 0

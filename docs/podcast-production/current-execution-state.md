@@ -79,11 +79,11 @@ their respective readers. An unrelated prefetched node cannot deny a read.
 Publication invalidation and a new transaction discard the traversal state.
 
 PostgreSQL verifies an input resource's binding to an immutable artifact, runtime
-record, blob or catalog publication when the expansion is written. The trigger
-also verifies updates and the migration backfills existing rows. The partial
-index of unverified bindings covers missing targets and mismatches. A read checks
-those against the actual target, including a target created since the write.
-The stored bit describes immutable identity only.
+record, blob or catalog publication when the expansion is written. Statement triggers
+project only missing or mismatched identities from each changed batch. Deletes and
+updates remove obsolete exceptions in the same transaction. Migration backfills
+the projection for existing rows. Readers recheck exceptions against the actual
+target, including a target created since the write.
 
 On each fresh boundary the database checks expansion versions, current roles,
 access withdrawals, entry and owned-byte denials, catalog revocations and protected
