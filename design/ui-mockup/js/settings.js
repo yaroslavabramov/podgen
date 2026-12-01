@@ -20,6 +20,7 @@ function setFormat(f) {
   const d = UI.sd; d.format = f;
   if (f === 'Conversation' && d.hosts.length === 1) { const v = VOICES.find(x => x.id !== d.hosts[0].voice); d.hosts.push({ voice: v.id, name: v.name, role: '' }); }
   if (f === 'Solo') d.hosts = d.hosts.slice(0, 1);
+  if (!d.hosts.some(h => h.voice === d.teller)) d.teller = d.hosts[0].voice;
   renderShowEditor(d.id);
 }
 function changeHostVoice(i) {
@@ -27,6 +28,7 @@ function changeHostVoice(i) {
   pickVoice(d.hosts[i].voice, other, v => {
     const old = voiceById(d.hosts[i].voice);
     if (d.hosts[i].name === old.name) d.hosts[i].name = voiceById(v).name;
+    if (d.teller === d.hosts[i].voice) d.teller = v;
     d.hosts[i].voice = v; renderShowEditor(d.id);
   });
 }
@@ -69,9 +71,12 @@ function renderShowEditor(id) {
             <div class="field"><label class="label">Name on air</label><input class="input" value="${attr(h.name)}" oninput="UI.sd.hosts[${i}].name=this.value"></div>
             <div class="field"><label class="label">Voice</label><button class="btn" style="width:100%;justify-content:space-between" onclick="changeHostVoice(${i})">${voiceById(h.voice).name} · <span class="muted" style="font-weight:400">${voiceById(h.voice).desc}</span><span>›</span></button></div>
           </div>
-          <div class="field"><label class="label">Character</label><input class="input" value="${attr(h.role)}" placeholder="${i ? 'Asks what a listener would ask' : 'Leads the story'}" oninput="UI.sd.hosts[${i}].role=this.value"></div>
+          <div class="field"><label class="label">Character</label><input class="input" value="${attr(h.role)}" placeholder="${i ? 'Friendly skeptic, quick with a joke' : 'Warm and precise'}" oninput="UI.sd.hosts[${i}].role=this.value"></div>
         </div>
       </div>`).join('')}
+      ${d.format === 'Conversation' ? `<div class="field" style="margin-top:14px"><label class="label">Usually tells the story</label>
+        <div class="seg" style="max-width:360px">${d.hosts.map(h => `<button class="${(d.teller || d.hosts[0].voice) === h.voice ? 'on' : ''}" onclick="UI.sd.teller='${h.voice}';renderShowEditor('${id || ''}')">${esc(h.name)}</button>`).join('')}</div>
+        <div class="small muted" style="margin-top:6px">The other host reacts. You can swap them for any episode.</div></div>` : ''}
       ${d.format === 'Conversation' ? `<div class="field" style="margin-top:14px"><label class="label">How they relate</label><input class="input" value="${attr(d.relation)}" placeholder="Old friends; one explains, the other pushes back" oninput="sdSet('relation',this.value)"></div>` : ''}
     </div>
 

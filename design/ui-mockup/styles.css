@@ -579,3 +579,9 @@ blockquote.q { margin: 0; padding: 14px 18px; border-left: 3px solid var(--info)
 .grid2 > .field { margin-top: 0; }
 .field + .grid2, .grid2 + .grid2, .grid2 + .field { margin-top: 16px; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #3a3a46, #24242c); border: 1px solid var(--line-2); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.role { display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--bg); cursor: pointer; }
+.role:hover { border-color: var(--text-2); }
+.role.on { border-color: var(--a2); box-shadow: 0 0 0 3px rgba(255, 61, 122, .15); }
+.role .grow { flex: 1; min-width: 0; }
+.role b { font-weight: 600; }

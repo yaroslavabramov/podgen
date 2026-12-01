@@ -140,10 +140,10 @@ const SEED = {
       id: 'decoded', name: 'Decoded', desc: 'How people cracked the hardest puzzles in history.', lang: 'English', color: 0, glyph: '𓂀',
       audience: 'Curious adults who like history and science', knows: 'School-level history. No linguistics or cryptography.',
       format: 'Conversation', hosts: [
-        { voice: 'maya', name: 'Maya', role: 'Leads the story and keeps it moving. Did the reading.' },
-        { voice: 'daniel', name: 'Daniel', role: 'Asks what a listener would ask. Friendly skeptic.' },
+        { voice: 'maya', name: 'Maya', role: 'Warm and precise. Loves a telling detail.' },
+        { voice: 'daniel', name: 'Daniel', role: 'Friendly skeptic. Quick with a joke, hates hand-waving.' },
       ],
-      relation: 'Old friends. Maya explains, Daniel pushes back when something sounds too neat.',
+      relation: 'Old friends. Whoever did the reading tells the story; the other hears it fresh and pushes back.', teller: 'maya',
       style: 'Explainer', dos: 'Concrete scenes, one idea at a time, recap before a big reveal', avoid: 'Cliffhanger teasers, “buckle up”, fake banter',
       minutes: 30, strict: false,
       rules: { contested: 'both', quotes: 'exact', uncertainty: 'air' },
@@ -164,11 +164,11 @@ const SEED = {
   episodes: [
     { id: 'hieroglyphs', show: 'decoded', title: 'How the Egyptian hieroglyphs were deciphered', question: 'How did scholars actually crack hieroglyphs, and why did it take 23 years after the Rosetta Stone was found?', glyph: '𓂀', minutes: 30, stage: 'review', progress: 5, planReview: false, version: 1, spent: 5.42, est: '$4–7', updated: '12 min ago', materials: [{ name: 'Robinson — Cracking the Egyptian Code.pdf', must: true }] },
     { id: 'enigma', show: 'decoded', title: 'How Enigma was broken', question: 'Enigma had 158 quintillion settings. How did people break it every single day?', glyph: 'E', minutes: 30, stage: 'plan', progress: 1, planReview: true, version: 0, spent: 1.10, est: '$4–7', updated: '1 h ago', materials: [] },
-    { id: 'linearb', show: 'decoded', title: 'Linear B: the script that turned out to be Greek', question: 'Why did everyone assume Linear B was not Greek, and how did an architect prove them wrong?', glyph: 'Λ', minutes: 30, stage: 'production', progress: 3, planReview: false, version: 0, spent: 3.05, est: '$4–7', updated: 'now', materials: [], auto: true },
-    { id: 'gps', show: 'decoded', title: 'Why GPS needs relativity', question: 'Why would GPS drift by kilometres a day without Einstein?', glyph: '◎', minutes: 15, stage: 'accepted', progress: 5, planReview: false, version: 2, spent: 2.31, est: '$2–4', updated: 'Nov 14', accepted: { version: 2, at: 'Nov 14' }, materials: [] },
+    { id: 'linearb', show: 'decoded', title: 'Linear B: the script that turned out to be Greek', question: 'Why did everyone assume Linear B was not Greek, and how did an architect prove them wrong?', glyph: 'Λ', minutes: 30, stage: 'production', progress: 3, planReview: false, version: 0, spent: 3.05, teller: 'daniel', est: '$4–7', updated: 'now', materials: [], auto: true },
+    { id: 'gps', show: 'decoded', title: 'Why GPS needs relativity', question: 'Why would GPS drift by kilometres a day without Einstein?', glyph: '◎', minutes: 15, stage: 'accepted', progress: 5, planReview: false, version: 2, spent: 2.31, teller: 'daniel', est: '$2–4', updated: 'Nov 14', accepted: { version: 2, at: 'Nov 14' }, materials: [] },
     { id: 'voynich', show: 'decoded', title: 'The Voynich manuscript', question: 'What do we actually know about the Voynich manuscript, and what is pure speculation?', glyph: 'V', minutes: 30, stage: 'stopped', progress: 1, planReview: false, version: 0, spent: 0.84, est: '$4–7', updated: 'Nov 20', materials: [] },
     { id: 'containers', show: 'ports', title: 'How the shipping container emptied the docks', question: 'What happened to port cities when the box arrived?', glyph: '▦', minutes: 45, stage: 'attention', progress: 2, planReview: false, version: 0, spent: 2.60, est: '$6–10', updated: 'Nov 21', materials: [] },
-    { id: 'hansa', show: 'ports', title: "The Hanseatic League's last stand", question: 'Why did the most powerful trade network in northern Europe fade away?', glyph: 'H', minutes: 45, stage: 'accepted', progress: 5, planReview: false, version: 1, spent: 7.12, hosts: [{ voice: 'leo', name: 'Leo', role: 'Guest narrator for the Hanseatic episodes' }], est: '$6–10', updated: 'Nov 3', accepted: { version: 1, at: 'Nov 3' }, materials: [] },
+    { id: 'hansa', show: 'ports', title: "The Hanseatic League's last stand", question: 'Why did the most powerful trade network in northern Europe fade away?', glyph: 'H', minutes: 45, stage: 'accepted', progress: 5, planReview: false, version: 1, spent: 7.12, est: '$6–10', updated: 'Nov 3', accepted: { version: 1, at: 'Nov 3' }, materials: [] },
     { id: 'venice', show: 'ports', title: 'Venice and the first quarantine', question: 'How did Venice invent quarantine, and did it work?', glyph: 'Q', minutes: 45, stage: 'accepted', progress: 5, planReview: false, version: 1, spent: 6.48, est: '$6–10', updated: 'Oct 12', accepted: { version: 1, at: 'Oct 12' }, archived: true, materials: [] },
   ],
   account: {

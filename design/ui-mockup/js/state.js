@@ -42,8 +42,14 @@ const showById = id => DB.shows.find(s => s.id === id);
 const epById = id => DB.episodes.find(e => e.id === id);
 const showOf = e => showById(e.show);
 const hostNames = s => s.hosts.map(h => h.name).join(' & ');
-const epHosts = e => e.hosts || showOf(e).hosts;
-const epHostNames = e => epHosts(e).map(h => h.name).join(' & ');
+/* In a two-host show one host tells the story and the other reacts; they can swap per episode. */
+function rolesFor(s, teller) {
+  if (s.hosts.length < 2) return { teller: s.hosts[0], reactor: null };
+  const t = s.hosts.find(h => h.voice === teller) || s.hosts.find(h => h.voice === s.teller) || s.hosts[0];
+  return { teller: t, reactor: s.hosts.find(h => h !== t) };
+}
+const epRolesOf = e => rolesFor(showOf(e), e.teller);
+const rolesText = r => r.reactor ? `${r.teller.name} tells · ${r.reactor.name} reacts` : r.teller.name;
 const voiceById = id => VOICES.find(v => v.id === id);
 const nowStamp = () => { const d = new Date(); return `Today ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function log(e, who, text, kind = '') { e.history.unshift([nowStamp(), kind, who, text]); e.updated = 'just now'; }

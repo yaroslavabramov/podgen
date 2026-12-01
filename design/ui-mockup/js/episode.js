@@ -36,7 +36,7 @@ function renderEpisode(id) {
       ${coverOf(e)}
       <div style="flex:1;min-width:0">
         <h1>${esc(e.title)}</h1>
-        <div class="meta">${chip(statusOf(e))}<span>${e.minutes} min</span><span>·</span><span>${esc(epHostNames(e))}</span>${e.version ? `<span>·</span><span>Version ${e.version}</span>` : ''}</div>
+        <div class="meta">${chip(statusOf(e))}<span>${e.minutes} min</span><span>·</span><span>${esc(rolesText(epRolesOf(e)))}</span>${e.version ? `<span>·</span><span>Version ${e.version}</span>` : ''}</div>
       </div>
       <div class="row">${actions}</div>
     </div>
@@ -52,7 +52,7 @@ function briefCard(e) {
   return `<div class="card pad">
     <div class="row" style="justify-content:space-between"><h3>Brief</h3><button class="btn sm ghost" onclick="refineBrief('${e.id}')">Refine</button></div>
     <div class="brief-q">${esc(e.question)}</div>
-    <div class="kv"><span>${epHosts(e).length > 1 ? 'Hosts' : 'Host'}</span><span>${esc(epHostNames(e))}${e.hosts ? ' <span class="muted">· this episode</span>' : ''}</span></div>
+    ${(r => r.reactor ? `<div class="kv"><span>Tells the story</span><span>${esc(r.teller.name)}</span></div><div class="kv"><span>Reacts</span><span>${esc(r.reactor.name)}</span></div>` : `<div class="kv"><span>Host</span><span>${esc(r.teller.name)}</span></div>`)(epRolesOf(e))}
     <div class="kv"><span>Length</span><span>~${e.minutes} min${e.strict ? ' · strict' : ''}</span></div>
     <div class="kv"><span>Plan</span><span>${e.planReview ? 'You approve it' : 'Editor approves it'}</span></div>
     <div class="kv"><span>Sources</span><span>${e.onlyMine ? 'Only your materials' : 'Web' + (e.materials.length ? ` + ${plural(e.materials.length, 'material')}` : '')}</span></div>
@@ -170,7 +170,7 @@ function tabPlan(e) {
     <div class="card pad"><h3>Plan at a glance</h3>
       <div class="kv" style="margin-top:10px"><span>Acts</span><span>${plan.acts.length}</span></div>
       <div class="kv"><span>Planned length</span><span>~${total} min</span></div>
-      <div class="kv"><span>Hosts</span><span>${esc(epHostNames(e))}</span></div>
+      <div class="kv"><span>Hosts</span><span>${esc(rolesText(epRolesOf(e)))}</span></div>
     </div>
     ${e.planNote ? `<div class="card pad"><h3>Your note</h3><p class="small" style="margin:8px 0 0;color:var(--text-2)">${esc(e.planNote)}</p></div>` : ''}
   </div></div>`;

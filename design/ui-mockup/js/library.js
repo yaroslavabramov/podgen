@@ -106,6 +106,6 @@ function toggleArchive(id) {
 }
 function duplicateBrief(id) {
   const e = epById(id); UI.menu = null;
-  UI.draft = { show: e.show, hosts: e.hosts, topic: e.question, materials: clone(e.materials), minutes: e.minutes, planReview: e.planReview };
+  UI.draft = { show: e.show, teller: e.teller, topic: e.question, materials: clone(e.materials), minutes: e.minutes, planReview: e.planReview };
   if (location.hash === '#/new') route(); else location.hash = '#/new';
 }
