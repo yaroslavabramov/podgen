@@ -82,7 +82,7 @@ export function Library() {
             <div className="muted hero-description">{show.description}</div>
             <div className="meta">
               {preset?.format === 'dialogue' ? 'Two hosts' : 'Solo'} ·{' '}
-              {preset?.hosts.map((h) => h.name).join(' & ') || 'Profile unavailable'} · ~
+              {(show?.cast?.hosts || preset?.hosts)?.map((h) => h.name).join(' & ') || 'Profile unavailable'} · ~
               {show.minutes} min · {preset?.language}
             </div>
           </div>

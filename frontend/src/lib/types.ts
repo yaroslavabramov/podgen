@@ -1,4 +1,5 @@
 export interface Preset {
+  default_cast?: ShowCast;
   id: string;
   name: string;
   hash: string;
@@ -11,10 +12,12 @@ export interface Session {
   actor_id: string;
   project_id: string;
   paid_actions: boolean;
+  paid_previews?: boolean;
   presets: Preset[];
   deferred: { name: string; reason: string }[];
 }
 export interface ShowInput {
+  cast?: ShowCast | null;
   name: string;
   description: string;
   audience: string;
@@ -124,4 +127,53 @@ export interface StoryPlan {
   ending: string | null;
   duration: { min_seconds: number; max_seconds: number } | null;
   hosts: string[];
+}
+
+export interface CastHost {
+  id: 'host-1' | 'host-2';
+  name: string;
+  voice_id: string;
+  role: 'teller' | 'listener';
+  manner: string;
+  manner_preset: string | null;
+}
+export interface ShowCast {
+  version: 'show-cast/1';
+  hosts: CastHost[];
+  relationship: string;
+  relationship_preset: string | null;
+}
+export interface CastingSuggestions {
+  version: string;
+  manners: { id: string; name: string; description: string }[];
+  relationships: { id: string; name: string; description: string }[];
+}
+export interface Voice {
+  id: string;
+  name: string;
+  description: string;
+  language: string | null;
+  gender: string | null;
+  has_sample: boolean;
+}
+export interface Audition {
+  id: string;
+  status: 'prepared' | 'queued' | 'running' | 'completed' | 'failed' | 'interrupted';
+  settings_hash: string;
+  settings: {
+    kind?: 'voice';
+    preset_id: string;
+    preset_hash: string;
+    cast?: ShowCast;
+    audience?: string;
+    voice_id?: string;
+  };
+  confirmation: string;
+  max_cost_usd: string;
+  created_at: string;
+  updated_at: string;
+  error_code: string | null;
+  utterances: { speaker: string; text: string }[] | null;
+  has_audio: boolean;
+  cost: { audio_usd: string; text_usd: string | null; invoice_verified: boolean } | null;
 }

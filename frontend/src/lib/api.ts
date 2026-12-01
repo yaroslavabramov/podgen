@@ -1,4 +1,7 @@
 import type {
+  Audition,
+  CastingSuggestions,
+  Voice,
   Editorial,
   Media,
   StoryPlan,
@@ -55,11 +58,44 @@ export const api = {
         audience: value.audience,
         minutes: value.minutes,
         color: value.color,
+        cast: value.cast,
         preset_id: value.preset_id,
         preset_hash: value.preset_hash,
         ...(id ? { expected_revision: revision } : { show_id: createId }),
       }),
     }),
+  casting: () => request<CastingSuggestions>('/casting'),
+  voices: (preset: string, search: string, cursor?: string | null) =>
+    request<{ items: Voice[]; next_cursor: string | null }>(
+      `/voices?${new URLSearchParams({ preset, search, ...(cursor ? { cursor } : {}) })}`,
+    ),
+  voice: (preset: string, id: string) =>
+    request<Voice>(`/voices/${encodeURIComponent(id)}?${new URLSearchParams({ preset })}`),
+  auditions: (before: string | null = null) =>
+    request<{ items: Audition[]; next_cursor: string | null }>(
+      `/auditions${before ? `?before=${before}` : ''}`,
+    ),
+  prepareAudition: (value: ShowInput) =>
+    request<Audition>('/auditions/prepare', {
+      method: 'POST',
+      body: body({
+        preset_id: value.preset_id,
+        preset_hash: value.preset_hash,
+        cast: value.cast,
+        audience: value.audience,
+      }),
+    }),
+  prepareVoice: (preset: string, hash: string, id: string) =>
+    request<Audition>(`/voices/${encodeURIComponent(id)}/prepare`, {
+      method: 'POST',
+      body: body({ preset_id: preset, preset_hash: hash }),
+    }),
+  startAudition: (value: Audition) =>
+    request<Audition>(`/auditions/${value.id}/start`, {
+      method: 'POST',
+      body: body({ confirmation: value.confirmation }),
+    }),
+  audition: (id: string) => request<Audition>(`/auditions/${id}`),
   episodes: (cursor?: string | null, show?: string, category = 'all', search = '') => {
     const params = new URLSearchParams({ category, search });
     if (cursor) params.set('before', cursor);
@@ -102,3 +138,5 @@ export const audioUrl = (e: Pick<Episode, 'run_id' | 'revision'>, download = fal
   `/api/episodes/${e.run_id}/audio?revision=${e.revision}${download ? '&download=true' : ''}`;
 export const downloadUrl = (e: Episode, kind: string) =>
   `/api/episodes/${e.run_id}/download/${kind}?revision=${e.revision}`;
+
+export const auditionAudioUrl = (id: string) => `/api/auditions/${id}/audio`;

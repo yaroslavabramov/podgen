@@ -21,6 +21,8 @@ class Preset:
         return digest(self.config.model_dump(mode="json"))
 
     def public(self):
+        from .casting.compilation import default_cast
+
         config = self.config
         return dict(
             id=self.id,
@@ -28,6 +30,7 @@ class Preset:
             hash=self.fingerprint,
             language=config.output_language,
             format=config.format,
+            default_cast=default_cast(self).model_dump(mode="json"),
             hosts=[dict(name=h.display_name, character=h.character, role=h.role) for h in config.hosts.hosts]
             if config.hosts
             else [dict(name=config.speaker_label, character="", role="teller")],
@@ -42,10 +45,11 @@ class WebConfig:
     objects: Path
     presets: dict[str, Preset] = field(default_factory=dict)
     enable_paid_actions: bool = False
+    enable_paid_previews: bool = False
     frontend: Path = field(default_factory=lambda: Path(__file__).resolve().parents[4] / "frontend/dist")
 
     @classmethod
-    def load(cls, path, *, enable_paid_actions=False):
+    def load(cls, path, *, enable_paid_actions=False, enable_paid_previews=False):
         raw = json.loads(Path(path).read_text())
         presets = {}
         for item in raw.get("presets", []):
@@ -60,6 +64,7 @@ class WebConfig:
             Path(raw["objects"]).resolve(),
             presets,
             enable_paid_actions,
+            enable_paid_previews,
         )
 
     def preset(self, identity, fingerprint):

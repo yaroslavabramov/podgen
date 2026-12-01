@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_serializer, model_validator
 
 from podgen.domain.contracts.common import Contract, DecimalString, Text
 
@@ -26,9 +26,20 @@ class ShowHosts(Contract):
     contract: Literal["show-hosts/1"] = "show-hosts/1"
     revision_id: UUID
     situation: Text
+    show_title: Text | None = None
     hosts: list[ShowHost] = Field(min_length=2, max_length=2)
-    # Measured speech rate of this voice pair; converts the plan's seconds into spoken words.
+    # Retained profiles are measured; a newly selected cast uses a planning estimate.
     words_per_second: DecimalString
+    speech_rate_basis: Literal["inherited_estimate"] | None = None
+
+    @model_serializer(mode="wrap")
+    def retained_shape(self, handler):
+        value = handler(self)
+        if self.show_title is None:
+            value.pop("show_title", None)
+        if self.speech_rate_basis is None:
+            value.pop("speech_rate_basis", None)
+        return value
 
     @model_validator(mode="after")
     def one_teller_one_listener(self):

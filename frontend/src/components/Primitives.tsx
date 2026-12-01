@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 const palettes = [
   ['#ff8a3d', '#c2185b', '#2a1033'],
   ['#ffd166', '#ef476f', '#2b0f22'],
@@ -90,18 +91,22 @@ export function Dialog({
     d.showModal();
     return () => d.close();
   }, []);
-  return (
+  return createPortal(
     <dialog
       ref={ref}
       className="modal"
       aria-labelledby={id}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
     >
       <h2 id={id}>{title}</h2>
       {children}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

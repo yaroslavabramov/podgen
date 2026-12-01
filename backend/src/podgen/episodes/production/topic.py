@@ -8,7 +8,13 @@ from podgen.writing.editorial_contract import Assignment
 
 def speakers(config):
     if config.hosts is None:
-        return [dict(label=config.speaker_label, function="Рассказчик", speech_register="Разговорный")]
+        return [
+            dict(
+                label=config.speaker_label,
+                function=config.narrator_character or "Рассказчик",
+                speech_register="Разговорный",
+            )
+        ]
     return [
         dict(label=host.speaker_id, function=host.character, speech_register="Разговорный")
         for host in config.hosts.hosts

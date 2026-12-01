@@ -95,6 +95,26 @@ class WritingEvaluation:
         loader = load_own_plan_materials if command.plan_mode == "own-plan" else self.materials_loader
         return loader(self.generation, command.project_id, command.author_ref, case_id=command.case_id)
 
+    def prepare(self, command):
+        """Pin native inputs/instructions/profiles without counting or generating."""
+        from podgen.domain.canonical import digest
+
+        from .run_configuration import production_command
+
+        if command.actor_id != self.repo.actor_id:
+            raise AccessDenied()
+        journal = EvaluationJournal(self.repo, command.project_id)
+        with journal.lock(command.run_id):
+            existing = journal.run(command.run_id)
+            frozen = journal.manifest(command.run_id) if existing else None
+            command = production_command(command, frozen_manifest=frozen)
+            if existing:
+                if existing["input_fingerprint"] != digest(command_payload(command)):
+                    raise Conflict("run_id_reused_with_different_input")
+                return frozen
+            materials = self._materials(command)
+            return create_manifest(self.repo, self.generation, command, journal, materials)
+
     def run(
         self,
         command: WritingRunCommand,

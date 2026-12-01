@@ -1,6 +1,23 @@
 import type { ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 const messages: Record<string, string> = {
+  evaluation_run_busy: 'This audition is being prepared in another window. Try again shortly.',
+  worker_unavailable:
+    'The generation service has stopped. Restart Podgen before starting an audition.',
+  voice_library_credentials_missing:
+    'The voice library is not connected. Your settings are kept; the server needs its voice provider credentials.',
+  voice_library_unavailable:
+    'Could not load the voice library. Your selected voice is kept. Try again shortly.',
+  voice_not_available: 'This voice is no longer available. Choose another voice.',
+  voice_library_not_supported_for_profile:
+    'This profile does not have a connected voice library. Its configured voices are still available.',
+  paid_previews_disabled: 'Audition generation is disabled on this installation.',
+  audition_price_unavailable:
+    'A spending limit could not be calculated for this model configuration. No generation has started.',
+  audition_quote_changed: 'The audition configuration changed. Prepare the audition again.',
+  audition_failed_requires_inspection:
+    'The previous audition needs recovery. No new paid request was submitted.',
+  cast_does_not_match_show_format: 'Choose the number of hosts matching this show format.',
   show_catalog_limit_reached:
     'This local workspace supports up to 200 shows. A larger catalog is not available yet.',
   connection_unavailable: 'Cannot reach Podgen. Check the server and try again.',
@@ -26,14 +43,14 @@ export function ErrorNotice({ error, retry }: { error: unknown; retry?: () => vo
           ? messages[api.code] || 'The operation could not be completed.'
           : 'Something went wrong.'}
       </b>
-      {api && <div className="small muted">{api.code.replaceAll('_', ' ')}</div>}
+
       {api?.fields?.map((f) => (
         <div key={f.field}>
           {f.field}: {f.message}
         </div>
       ))}
       {retry && (
-        <button className="btn sm" onClick={retry}>
+        <button type="button" className="btn sm" onClick={retry}>
           Try again
         </button>
       )}

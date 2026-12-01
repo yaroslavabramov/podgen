@@ -12,8 +12,9 @@ log = logging.getLogger(__name__)
 
 
 class Worker:
-    def __init__(self, store, *, paid=False, executor=execute):
+    def __init__(self, store, *, paid=False, executor=execute, auditions=None):
         self.store, self.paid, self.executor = store, paid, executor
+        self.auditions = auditions
         self.stop = Event()
         self.thread = Thread(target=self.run, name="podgen-web-worker", daemon=True)
         self.fence = None
@@ -37,6 +38,8 @@ class Worker:
                     p=store.project,
                     a=store.repo.actor_id,
                 )
+                if self.auditions is not None:
+                    self.auditions.recover(tx)
         except BaseException:
             self.fence.close()
             raise
@@ -76,6 +79,17 @@ class Worker:
                 # Losing the fencing connection must stop consumption before another claim.
                 one(self.fence, "SELECT 1")
                 job = self.claim()
+                if job is None and self.auditions is not None:
+                    audition = self.auditions.claim()
+                    if audition is not None:
+                        try:
+                            self.auditions.execute(audition)
+                        except ContractError as error:
+                            self.auditions.finish(audition, "failed", error.code)
+                        except Exception:
+                            log.exception("Audition failed; paid work remains in its native journals")
+                            self.auditions.finish(audition, "failed", "audition_failed")
+                        continue
                 if job is None:
                     self.stop.wait(1)
                     continue

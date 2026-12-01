@@ -1,0 +1,50 @@
+"""A labelled fictional scene: no paid research and no invented documentary claims."""
+
+from hashlib import sha256
+
+from podgen.persistence.editorial_documents import import_document
+from podgen.persistence.editorial_inputs import import_shared
+
+VERSION = "audition-story/1"
+TITLE = "Последний поезд"
+TEXT = "Это вымышленная история для пробы ведущих. Друзья Лена и Саша собирались на последний поезд. Лена предложила выехать на вокзал заранее. Саша решил сначала зайти в кафе: до поезда оставалось сорок минут. Заказ задержался, а на дороге оказалась пробка. На платформу они пришли через две минуты после отправления. Пришлось остаться в городе до утра. На следующую поездку они договорились закладывать время на непредвиденные задержки. Саша взял приготовленный дома кофе, и на вокзал они приехали заранее."
+
+
+def admit(repo, project, production):
+    from podgen.episodes.production.topic import assignment
+
+    a = assignment(production).model_dump(mode="json")
+    a["style_guidance"] = ["Это проба ведущих по вымышленной истории, а не документальный выпуск."]
+    scope = f"audition:{production.run_id}"
+    path = "audition/story.txt"
+    ref = import_document(repo, project, TEXT.encode(), source_path=path, purpose="primary", scope_key=scope)
+    packet = dict(
+        contract="editorial-input/1",
+        assignment=a,
+        documents=[
+            dict(
+                key="story",
+                title=TITLE,
+                source_path=path,
+                sha256=sha256(TEXT.encode()).hexdigest(),
+                purpose="primary",
+            )
+        ],
+        dossier=dict(
+            summary=TEXT,
+            summary_support_labels=["K1"],
+            throughline_constraints=["История вымышленная. Сохранить её события и последовательность."],
+            threads=[],
+            knowledge_cards=[
+                dict(
+                    label="K1",
+                    title=TITLE,
+                    claim=TEXT,
+                    context="Учебная вымышленная история для сравнения настроек ведущих.",
+                    limitations=["Никаких утверждений о реальных людях и событиях."],
+                    excerpts=[dict(text=TEXT, document="story", start=0, end=len(TEXT))],
+                )
+            ],
+        ),
+    )
+    return import_shared(repo, project, packet, {path: ref.model_dump(mode="json")})

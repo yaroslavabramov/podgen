@@ -50,14 +50,14 @@ def script(repo, project, row):
     journal = EvaluationJournal(repo, project)
     descriptor = read_descriptor(journal, UUID(run_id))
     if descriptor:
-        return dict(descriptor.outcome["output"], checked=descriptor.outcome["status"] == "keep")
+        return _script_view(row, descriptor.outcome["output"], descriptor.outcome["status"] == "keep")
     stages = ("draft", "revise", "revise-1", "revise-2")
     grouped = journal.attempts_many(UUID(run_id), stages)
     for stage in reversed(stages):
         attempt = next((attempt for attempt in reversed(grouped[stage]) if attempt["output_record_id"]), None)
         if attempt:
             output = journal.output(attempt)["output"]
-            return dict(output, checked=False)
+            return _script_view(row, output, False)
     return None
 
 
@@ -89,4 +89,14 @@ def plan_view(repo, project, row):
         hosts=[host["display_name"] for host in hosts["hosts"]]
         if hosts
         else [row["configuration"].get("speaker_label", "Host")],
+    )
+
+
+def _script_view(row, output, checked):
+    names = {
+        h["speaker_id"]: h["display_name"] for h in (row["configuration"].get("hosts") or {}).get("hosts", [])
+    }
+    return dict(
+        utterances=[dict(u, speaker=names.get(u["speaker"], u["speaker"])) for u in output["utterances"]],
+        checked=checked,
     )

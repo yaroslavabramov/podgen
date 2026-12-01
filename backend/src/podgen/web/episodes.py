@@ -21,32 +21,32 @@ def create(store, config, body):
         if show is None:
             raise AccessDenied()
         show = show["payload"]
-    preset = config.preset(show["preset_id"], show["preset_hash"])
-    raw = preset.config.model_dump(mode="json")
-    seconds = body.minutes * 60
-    raw.update(
-        run_id=str(body.run_id),
-        topic=body.topic,
-        audience=show["audience"],
-        knowledge_cutoff=body.knowledge_cutoff.isoformat(),
-        min_seconds=int(seconds * 0.9),
-        target_seconds=seconds,
-        max_seconds=int(seconds * 1.1),
-    )
-    production = preset.config.model_validate(raw)
-    # Same run ID and complete input replays the existing preparation, including after response loss.
-    with repo.database.read_transaction() as tx:
-        store.authorize(tx)
         previous = one(
             tx,
-            """SELECT configuration_hash,actor_id FROM episode_production_runs
-                       WHERE project_id=:p AND run_id=:r""",
+            """SELECT configuration_hash,actor_id,configuration->'hosts'->>'show_title' AS show_title
+               FROM episode_production_runs WHERE project_id=:p AND run_id=:r""",
             p=project,
             r=body.run_id,
         )
-    if previous:
-        if previous["actor_id"] != repo.actor_id or previous["configuration_hash"] != digest(raw):
+        if previous and previous["actor_id"] != repo.actor_id:
             raise Conflict("episode_run_configuration_changed")
+        if previous and previous["show_title"] is None:
+            # Rebuild the configuration that was pinned before titles were sent to the hosts.
+            show = {key: value for key, value in show.items() if key != "name"}
+    preset = config.preset(show["preset_id"], show["preset_hash"])
+    from .casting.compilation import compile_production
+
+    production = compile_production(
+        preset,
+        show,
+        run_id=body.run_id,
+        topic=body.topic,
+        minutes=body.minutes,
+        cutoff=body.knowledge_cutoff.isoformat(),
+    )
+    raw = production.model_dump(mode="json")
+    if previous and previous["configuration_hash"] != digest(raw):
+        raise Conflict("episode_run_configuration_changed")
     # Replay the complete provider-free preparation: a prior failure may have
     # saved the parent but not yet prepared its deterministic research child.
     prepare(repo, project, production)

@@ -86,6 +86,7 @@ class ProductionConfig(Contract):
     output_language: Text = "ru"
     format: Literal["solo", "dialogue"] = "solo"
     speaker_label: Text = "РАССКАЗЧИК"
+    narrator_character: Text | None = None
     hosts: ShowHosts | None = None
     audience: Text = "Любознательный взрослый слушатель без специальной подготовки."
     knowledge_cutoff: Text = Field(default_factory=lambda: datetime.now(timezone.utc).date().isoformat())
@@ -97,6 +98,8 @@ class ProductionConfig(Contract):
     @model_serializer(mode="wrap")
     def preserve_solo_shape(self, handler):
         data = handler(self)
+        if data.get("narrator_character") is None:
+            data.pop("narrator_character", None)
         if data.get("hosts") is None:
             data.pop("hosts", None)
         return data

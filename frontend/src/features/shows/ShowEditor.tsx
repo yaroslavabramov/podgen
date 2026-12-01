@@ -6,12 +6,17 @@ import { useSession, useShows } from '../../lib/queries';
 import { api } from '../../lib/api';
 import type { ShowInput } from '../../lib/types';
 import { coverStyle, Field, Section } from '../../components/Primitives';
+import { CastEditor } from './casting/CastEditor';
+import { AuditionPanel } from './casting/AuditionPanel';
 import { Empty, ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
 export function ShowEditor() {
+  const { id } = useParams();
+  return <ShowEditorForm key={id || 'new'} id={id} />;
+}
+function ShowEditorForm({ id }: { id?: string }) {
   const mounted = useMounted();
   const [createId] = useState(() => crypto.randomUUID());
-  const { id } = useParams(),
-    shows = useShows(),
+  const shows = useShows(),
     session = useSession();
   const navigate = useNavigate(),
     client = useQueryClient();
@@ -19,14 +24,18 @@ export function ShowEditor() {
   const [draft, setDraft] = useState<ShowInput | null>(null),
     [revision, setRevision] = useState<number>();
   const [saved, setSaved] = useState(false);
+  const [baseline, setBaseline] = useState<ShowInput | null>(null);
   useEffect(() => {
     if (draft || !session.data || !shows.data) return;
     const p = session.data.presets[0];
     if (original) {
-      setDraft({ ...original });
+      const selected = session.data.presets.find((p) => p.id === original.preset_id);
+      const initial = { ...original, cast: original.cast || selected?.default_cast };
+      setDraft(initial);
+      setBaseline(initial);
       setRevision(original.revision);
-    } else if (!id && p)
-      setDraft({
+    } else if (!id && p) {
+      const initial = {
         name: '',
         description: '',
         audience: 'Curious adults without specialist knowledge.',
@@ -34,7 +43,11 @@ export function ShowEditor() {
         color: 0,
         preset_id: p.id,
         preset_hash: p.hash,
-      });
+        cast: p.default_cast,
+      };
+      setDraft(initial);
+      setBaseline(initial);
+    }
   }, [draft, original, id, session.data, shows.data]);
   const mutation = useMutation({
     mutationFn: () => api.saveShow(draft!, id, revision, createId),
@@ -44,7 +57,7 @@ export function ShowEditor() {
       if (mounted.current) navigate(`/show/${s.id}`);
     },
   });
-  const dirty = !!draft && !saved && JSON.stringify(draft) !== JSON.stringify(original);
+  const dirty = !!draft && !saved && JSON.stringify(draft) !== JSON.stringify(baseline);
   useEffect(() => {
     if (!dirty) return;
     const handler = (e: BeforeUnloadEvent) => {
@@ -121,7 +134,7 @@ export function ShowEditor() {
               </Field>
               <Field
                 label="Production profile"
-                hint="Language and voices are pinned to a provisioned profile."
+                hint="Language, format and generation models for this show."
               >
                 <select
                   className="input"
@@ -129,7 +142,12 @@ export function ShowEditor() {
                   value={draft.preset_id}
                   onChange={(e) => {
                     const p = session.data!.presets.find((p) => p.id === e.target.value)!;
-                    setDraft({ ...draft, preset_id: p.id, preset_hash: p.hash });
+                    setDraft({
+                      ...draft,
+                      preset_id: p.id,
+                      preset_hash: p.hash,
+                      cast: p.default_cast,
+                    });
                   }}
                 >
                   {!preset && (
@@ -180,28 +198,21 @@ export function ShowEditor() {
               />
             </Field>
           </Section>
-          <Section
-            title="Hosts"
-            lead="The hosts and their voices come from the production profile."
-          >
-            {preset?.hosts.map((h, i) => (
-              <div className="host-edit" key={h.name}>
-                <span className="vface" style={{ background: i ? '#7c5cff' : '#ff6a5a' }}>
-                  {Array.from(h.name)[0]}
-                </span>
-                <div>
-                  <b>{h.name}</b>
-                  <div className="small muted">
-                    {h.role === 'teller' ? 'Tells the story' : 'Reacts'} · {h.character}
-                  </div>
-                </div>
-              </div>
-            ))}
-            <Unavailable>
-              Voice samples, custom host settings and swapping roles per episode are not connected
-              yet.
-            </Unavailable>
-          </Section>
+          {preset && draft.cast && (
+            <CastEditor
+              value={draft.cast}
+              preset={preset}
+              paid={!!session.data?.paid_previews}
+              onChange={(cast) => set('cast', cast)}
+            />
+          )}
+          {preset && draft.cast && (
+            <AuditionPanel
+              draft={draft}
+              paid={!!session.data?.paid_previews}
+              onApply={(values) => setDraft({ ...draft, ...values })}
+            />
+          )}
           <Section title="Length" lead="The usual target. You can change it for any episode.">
             <div className="seg">
               {[15, 30, 45, 60].map((m) => (

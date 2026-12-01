@@ -37,13 +37,15 @@ checks and a per-process CSRF token protect local actions.
 ## Capability boundary
 
 Supported: persistent shows and immutable revisions; audience and target duration;
-operator-provisioned solo/dialogue profiles and hosts; episode preparation and
+operator-provisioned solo/dialogue profiles; editable names, host roles, manners and
+relationships with suggestions; Gemini voice discovery, confirmed samples and
+native conversation auditions (see [casting ownership](show-casting.md)); episode preparation and
 explicit start/resume; pause; archive/restore; actual production status/history;
 accepted script; audio recognition findings; contextual repair of confirmed
 findings; final acceptance; WAV, script and acceptance downloads.
 
 Deferred: registration/login and teams, payments/subscriptions, notifications,
-monthly spending limits, arbitrary voice catalog/samples, independent language
+monthly spending limits, catalogs for other synthesis providers, independent language
 qualification, style/policy/lexicon controls, strict-duration guarantees, user
 plan/script approval, arbitrary text/intonation editing, source uploads and
 supplied-only research, share links, publication, MP3/captions/chapters/show notes.

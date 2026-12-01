@@ -99,9 +99,16 @@ def describe(repo, project, row):
                 starts[index] = min(
                     starts.get(index, float("inf")), unit["start_frame"] / result["sample_rate"]
                 )
+    names = {
+        h["speaker_id"]: h["display_name"]
+        for h in (row.get("configuration", {}).get("hosts") or {}).get("hosts", [])
+    }
     return dict(
         audio_sha256=blob.sha256,
         duration=result["duration"],
         peaks=result["peaks"],
-        utterances=[dict(**u, start_seconds=starts.get(i)) for i, u in enumerate(utterances)],
+        utterances=[
+            dict(u, speaker=names.get(u["speaker"], u["speaker"]), start_seconds=starts.get(i))
+            for i, u in enumerate(utterances)
+        ],
     )

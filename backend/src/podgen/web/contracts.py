@@ -1,20 +1,17 @@
 """Public input contracts; unsupported options fail rather than being silently ignored."""
 
 from datetime import date
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import Field
 
-Nonempty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)]
-Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-
-
-class Input(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+from .casting.contracts import CastInput
+from .input_types import Input, Nonempty, Title
 
 
 class ShowInput(Input):
+    cast: CastInput | None = None
     name: Title
     description: str = Field(default="", max_length=2000)
     audience: Nonempty
@@ -62,10 +59,6 @@ DEFERRED = [
     {
         "name": "Style, editorial rules and pronunciation",
         "reason": "No versioned show-level runtime binding yet.",
-    },
-    {
-        "name": "Voice catalog and samples",
-        "reason": "Only operator-provisioned production voices are available.",
     },
     {"name": "Strict duration", "reason": "Duration is a target; the runtime cannot guarantee exact length."},
     {

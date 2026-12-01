@@ -1,0 +1,242 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { ShowEditor } from '../ShowEditor';
+import type { Audition, Preset, Show, ShowCast } from '../../../lib/types';
+
+const cast: ShowCast = {
+  version: 'show-cast/1',
+  hosts: [
+    {
+      id: 'host-1',
+      name: 'Pavel',
+      voice_id: 'voice-a',
+      role: 'teller',
+      manner: 'Calm',
+      manner_preset: null,
+    },
+    {
+      id: 'host-2',
+      name: 'Anna',
+      voice_id: 'voice-b',
+      role: 'listener',
+      manner: 'Curious',
+      manner_preset: null,
+    },
+  ],
+  relationship: 'Old friends',
+  relationship_preset: null,
+};
+const preset: Preset = {
+  id: 'duo',
+  name: 'Dialogue',
+  hash: 'a'.repeat(64),
+  language: 'ru',
+  format: 'dialogue',
+  hosts: [],
+  default_cast: cast,
+};
+let show: Show, rows: Audition[], starts: number, preparations: number;
+const sample = (settings: Audition['settings']): Audition => ({
+  id: 'sample',
+  status: 'prepared',
+  settings,
+  settings_hash: 'b'.repeat(64),
+  confirmation: 'c'.repeat(64),
+  max_cost_usd: '5.50',
+  created_at: '2026-12-02T00:00:00Z',
+  updated_at: '2026-12-02T00:00:00Z',
+  has_audio: false,
+  error_code: null,
+  utterances: null,
+  cost: null,
+});
+function boot() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/show/show/settings']}>
+        <Routes>
+          <Route path="/show/:id/settings" element={<ShowEditor />} />
+          <Route path="/show/:id" element={<p>Saved show</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+beforeEach(() => {
+  show = {
+    id: 'show',
+    revision: 1,
+    name: 'Decoded',
+    description: '',
+    audience: 'Curious adults',
+    minutes: 30,
+    color: 0,
+    preset_id: preset.id,
+    preset_hash: preset.hash,
+    cast: structuredClone(cast),
+  };
+  rows = [];
+  starts = 0;
+  preparations = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(input, 'http://localhost').pathname;
+      if (path === '/api/session')
+        return Response.json({
+          csrf_token: 'token',
+          actor_id: 'actor',
+          project_id: 'project',
+          paid_actions: false,
+          paid_previews: true,
+          presets: [preset],
+          deferred: [],
+        });
+      if (path === '/api/shows') return Response.json([show]);
+      if (path === '/api/shows/show') {
+        show = { ...show, ...JSON.parse(init!.body as string), revision: 2 };
+        return Response.json(show);
+      }
+      if (path === '/api/casting')
+        return Response.json({
+          version: 'suggestions/1',
+          manners: [{ id: 'warm', name: 'Warm', description: 'Friendly and attentive.' }],
+          relationships: [
+            { id: 'colleagues', name: 'Colleagues', description: 'Professional colleagues.' },
+          ],
+        });
+      if (path === '/api/voices')
+        return Response.json({
+          items: [{ id: 'voice-new', name: 'New voice', description: 'Warm voice' }],
+          next_cursor: null,
+        });
+      if (path.endsWith('/prepare')) {
+        preparations++;
+        const value = JSON.parse(init!.body as string);
+        const a = sample(
+          path.startsWith('/api/voices/')
+            ? {
+                kind: 'voice',
+                preset_id: preset.id,
+                preset_hash: preset.hash,
+                voice_id: 'voice-new',
+              }
+            : value,
+        );
+        rows = [a];
+        return Response.json(a);
+      }
+      if (path.startsWith('/api/voices/'))
+        return Response.json({ id: path.split('/')[3], name: path.split('/')[3], description: '' });
+      if (path === '/api/auditions')
+        return Response.json({
+          items: rows.filter((a) => a.settings.kind !== 'voice'),
+          next_cursor: null,
+        });
+      if (path.endsWith('/start')) {
+        starts++;
+        rows = rows.map((a) => ({
+          ...a,
+          status: 'completed',
+          has_audio: true,
+          utterances: [{ speaker: 'Pavel', text: 'A saved conversation.' }],
+        }));
+        return Response.json(rows[0]);
+      }
+      if (path === '/api/auditions/sample') return Response.json(rows[0]);
+      return Response.json({ code: 'reference_unavailable' }, { status: 404 });
+    }),
+  );
+});
+it('persists editable casting, swaps roles and saves without buying a preview', async () => {
+  const user = userEvent.setup();
+  boot();
+  const name = await screen.findByRole('textbox', { name: 'Host 1 name' });
+  await user.clear(name);
+  await user.type(name, 'Boris');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Host 1 role' }), 'listener');
+  expect((screen.getByRole('combobox', { name: 'Host 2 role' }) as HTMLSelectElement).value).toBe(
+    'teller',
+  );
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Host 1 manner preset' }), 'warm');
+  expect(
+    (screen.getByRole('textbox', { name: 'Host 1 manner' }) as HTMLTextAreaElement).value,
+  ).toBe('Friendly and attentive.');
+  await user.type(screen.getByRole('textbox', { name: 'Host 1 manner' }), ' Gentle humor.');
+  expect(
+    (screen.getByRole('combobox', { name: 'Host 1 manner preset' }) as HTMLSelectElement).value,
+  ).toBe('');
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Relationship preset' }),
+    'colleagues',
+  );
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Saved show')).toBeTruthy();
+  expect(show.cast?.hosts[0]).toMatchObject({
+    id: 'host-1',
+    name: 'Boris',
+    role: 'listener',
+    manner_preset: null,
+  });
+  expect(show.cast?.relationship).toBe('Professional colleagues.');
+  expect(preparations).toBe(0);
+  expect(starts).toBe(0);
+});
+it('requires cost consent before a voice sample and saves the selected voice', async () => {
+  const user = userEvent.setup();
+  boot();
+  await user.click(await screen.findByRole('button', { name: /voice-a/ }));
+  await user.click(await screen.findByRole('button', { name: 'Listen' }));
+  expect(await screen.findByText('Spending limit: $5.50')).toBeTruthy();
+  expect(starts).toBe(0);
+  await user.click(screen.getByRole('button', { name: 'Confirm and generate' }));
+  await waitFor(() => expect(starts).toBe(1));
+  await user.click(screen.getByRole('button', { name: 'Choose' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('Saved show');
+  expect(show.cast?.hosts[0].voice_id).toBe('voice-new');
+});
+it('retains completed conversations across navigation and can restore previous settings', async () => {
+  const user = userEvent.setup();
+  const view = boot();
+  await user.click(await screen.findByRole('button', { name: 'Try these settings' }));
+  await screen.findByText('Spending limit: $5.50');
+  expect(starts).toBe(0);
+  await user.click(screen.getByRole('button', { name: 'Confirm and generate' }));
+  await waitFor(() => expect(starts).toBe(1));
+  view.unmount();
+  boot();
+  expect(await screen.findByText('Current settings')).toBeTruthy();
+  await user.type(screen.getByRole('textbox', { name: 'Host 1 name' }), ' edited');
+  expect(await screen.findByText('Other settings')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Use these settings' }));
+  expect(await screen.findByText('Current settings')).toBeTruthy();
+  expect(starts).toBe(1);
+});
+
+it('retries a failed settings read without submitting the show form', async () => {
+  const user = userEvent.setup();
+  const originalFetch = fetch;
+  let fail = true;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/casting' && fail) {
+        fail = false;
+        return Response.json({ code: 'server_unavailable' }, { status: 503 });
+      }
+      return originalFetch(input, init);
+    }),
+  );
+  boot();
+  await user.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('textbox', { name: 'Host 1 name' })).toBeTruthy();
+  expect(show.revision).toBe(1);
+  expect(screen.queryByText('Saved show')).toBeNull();
+});

@@ -1,0 +1,94 @@
+.cast-host .grid2 {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.cast-host-fields {
+  min-width: 0;
+}
+.cast-host h3 {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.cast-avatar {
+  width: 48px;
+  height: 48px;
+  background: #503469;
+  margin-top: 2px;
+}
+.cast-host:nth-child(2) .cast-avatar {
+  background: #244d63;
+}
+.cast-manner-row {
+  margin: 16px 0 12px;
+}
+.cast-manner-row .field {
+  margin-top: 0;
+}
+.cast-host textarea,
+.relationship textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.voice-select {
+  width: 100%;
+  justify-content: space-between;
+  white-space: normal;
+  text-align: left;
+}
+.relationship {
+  margin-top: 24px;
+}
+.voice-list {
+  max-height: 55vh;
+  overflow: auto;
+  margin-top: 16px;
+}
+.voice-option {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.voice-option.selected {
+  border-left: 2px solid var(--a2);
+  padding-left: 12px;
+}
+.voice-option p {
+  margin: 6px 0 12px;
+}
+.voice-result {
+  margin-top: 12px;
+}
+.audition-audio {
+  color-scheme: dark;
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}
+.audition-result {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.audition-line {
+  margin-top: 16px;
+}
+.audition-line b {
+  font-size: 12px;
+  color: var(--muted);
+}
+.audition-line p {
+  margin: 4px 0;
+}
+@media (max-width: 700px) {
+  .cast-host {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cast-avatar {
+    display: none;
+  }
+  .cast-host .grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cast-manner-row .field + .field {
+    margin-top: 16px;
+  }
+}

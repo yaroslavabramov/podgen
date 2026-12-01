@@ -188,7 +188,7 @@ export function Composer() {
           <div className="from-show">
             <Cover name={show.name} color={show.color} />
             <div className="grow">
-              <b>{show.name}</b> · {preset?.hosts.map((h) => h.name).join(' & ')} ·{' '}
+              <b>{show.name}</b> · {(show.cast?.hosts || preset?.hosts)?.map((h) => h.name).join(' & ')} ·{' '}
               {preset?.language}
             </div>
             <Link className="small muted" to={`/show/${show.id}/settings`}>
