@@ -42,6 +42,12 @@ uv run --project backend python -m podgen.web_voice_samples_cli \
   --config tmp/podgen-web.local.json --env-file .env --max-cost-usd 8
 ```
 
+The editor selects language and one or two hosts separately. To enable English
+alongside existing Russian Gemini presets, add `"show_languages": ["ru", "en"]`
+to the installation JSON before provisioning samples. Existing preset identities
+remain unchanged. The English catalog offers 30 multilingual studio voices with
+English recordings; Russian recordings remain separate.
+
 The batch skips published samples and spaces new work to respect provider limits.
 Missing samples have unavailable playback, with no paid fallback in the interface. Starting the server never
 starts an unsubmitted episode. Accepted package downloads and listening need no

@@ -49,8 +49,21 @@ class VoiceLibrary:
             raise ContractError("voice_library_unavailable") from error
 
     def list(self, preset, *, search="", cursor=""):
+        if (
+            preset.config.output_language == "en"
+            and preset.config.settings.audio_profile.synthesis.provider == "gemini"
+        ):
+            from .studio_voices import rows
+
+            return dict(
+                items=[self.public(v) for v in rows(search)] if not cursor else [],
+                next_cursor=None,
+                provider="gemini",
+            )
         params = dict(
-            language_code="ru-RU" if preset.config.output_language == "ru" else preset.config.output_language,
+            language_code={"ru": "ru-RU", "en": "en-US"}.get(
+                preset.config.output_language, preset.config.output_language
+            ),
             type="prebuilt",
             page_size=50,
             search=search,

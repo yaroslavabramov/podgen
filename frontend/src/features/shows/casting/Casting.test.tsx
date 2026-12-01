@@ -87,7 +87,8 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
-      const path = new URL(input, 'http://localhost').pathname;
+      const url = new URL(input, 'http://localhost');
+      const path = url.pathname;
       if (path === '/api/session')
         return Response.json({
           csrf_token: 'token',
@@ -95,7 +96,31 @@ beforeEach(() => {
           project_id: 'project',
           paid_actions: false,
           paid_previews: true,
-          presets: [preset],
+          presets: [
+            preset,
+            {
+              ...preset,
+              id: 'solo',
+              format: 'solo',
+              default_cast: { ...cast, hosts: [cast.hosts[0]] },
+            },
+            {
+              ...preset,
+              id: 'duo-en',
+              language: 'en',
+              default_cast: {
+                ...cast,
+                hosts: cast.hosts.map((h, i) => ({ ...h, voice_id: i === 0 ? 'Kore' : 'Aoede' })),
+              },
+            },
+            {
+              ...preset,
+              id: 'solo-en',
+              language: 'en',
+              format: 'solo',
+              default_cast: { ...cast, hosts: [{ ...cast.hosts[0], voice_id: 'Kore' }] },
+            },
+          ],
           deferred: [],
         });
       if (path === '/api/shows') return Response.json([show]);
@@ -113,7 +138,15 @@ beforeEach(() => {
         });
       if (path === '/api/voices')
         return Response.json({
-          items: [{ id: 'voice-new', name: 'New voice', description: 'Warm voice', has_sample:true, sample_url:'/api/voices/voice-new/sample?preset=duo' }],
+          items: [
+            {
+              id: 'voice-new',
+              name: 'New voice',
+              description: 'Warm voice',
+              has_sample: true,
+              sample_url: `/api/voices/voice-new/sample?preset=${url.searchParams.get('preset') || 'duo'}`,
+            },
+          ],
           next_cursor: null,
         });
       if (path.endsWith('/prepare')) {
@@ -242,4 +275,43 @@ it('retries a failed settings read without submitting the show form', async () =
   expect(await screen.findByRole('textbox', { name: 'Host 1 name' })).toBeTruthy();
   expect(show.revision).toBe(1);
   expect(screen.queryByText('Saved show')).toBeNull();
+});
+
+it('selects language and host count independently, preserving edited hosts and choosing matching samples', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  boot();
+  const name = await screen.findByRole('textbox', { name: 'Host 1 name' });
+  await user.clear(name);
+  await user.type(name, 'Boris');
+  await user.type(screen.getByRole('textbox', { name: 'Host 1 manner' }), ' Keeps it precise.');
+  expect(screen.queryByRole('combobox', { name: 'Production profile' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'One host' }));
+  expect(screen.queryByRole('textbox', { name: 'Host 2 name' })).toBeNull();
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'en');
+  expect((screen.getByRole('textbox', { name: 'Host 1 name' }) as HTMLInputElement).value).toBe(
+    'Boris',
+  );
+  expect(
+    (screen.getByRole('textbox', { name: 'Host 1 manner' }) as HTMLTextAreaElement).value,
+  ).toContain('Keeps it precise.');
+  await user.click(screen.getByRole('button', { name: 'Two hosts' }));
+  expect(
+    (await screen.findByRole('textbox', { name: 'Host 2 name' })) as HTMLInputElement,
+  ).toHaveProperty('value', 'Anna');
+  await user.click(await screen.findByRole('button', { name: /Kore/ }));
+  await user.click(await screen.findByRole('button', { name: 'Listen' }));
+  expect((await screen.findByLabelText('New voice sample')).getAttribute('src')).toBe(
+    '/api/voices/voice-new/sample?preset=duo-en',
+  );
+  expect(starts).toBe(0);
+  expect(preparations).toBe(0);
+  await user.click(screen.getByRole('button', { name: 'Close' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('Saved show');
+  expect(show.preset_id).toBe('duo-en');
+  expect(show.cast?.relationship_preset).toBeNull();
+  expect(show.cast?.relationship).toBe('Old friends');
+  expect(show.cast?.hosts.map((h) => h.name)).toEqual(['Boris', 'Anna']);
+  expect(show.cast?.hosts.map((h) => h.voice_id)).toEqual(['Kore', 'Aoede']);
 });

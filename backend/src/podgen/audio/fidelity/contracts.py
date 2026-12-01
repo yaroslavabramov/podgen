@@ -65,11 +65,20 @@ class AlignmentProvenance(Contract):
     engine_version: Literal["0.12.0"]
     merge_compounds: Literal["alphabetic_literal_units_only"]
     sclite_mode: Literal[False]
-    integer_rule: Literal["literal-ru-integer-surface-equivalence/1", "num2words-ru-integer-forms/1"]
+    integer_rule: Literal[
+        "literal-ru-integer-surface-equivalence/1",
+        "num2words-ru-integer-forms/1",
+        "num2words-en-integer-forms/1",
+    ]
     compound_rule: Literal["literal-alphabetic-compound-equivalence/1"]
 
 
-ReviewRouting = Literal["fidelity-review-routing/1", "fidelity-review-routing/2", "fidelity-review-routing/3"]
+ReviewRouting = Literal[
+    "fidelity-review-routing/1",
+    "fidelity-review-routing/2",
+    "fidelity-review-routing/3",
+    "fidelity-review-routing-en/1",
+]
 
 
 class CandidateReportV5(CandidateReport):

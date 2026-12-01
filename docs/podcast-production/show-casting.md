@@ -63,3 +63,26 @@ reservations for missing unique samples against an explicit operator budget;
 completed work is skipped. Incomplete native journals resume their exact saved
 configuration. Unknown outcomes never trigger another submit. No user-facing
 queue or synthetic completion state is introduced.
+
+## Language and host count
+
+The editor exposes Language and One host / Two hosts independently. Internal
+production presets remain pinned configuration, never user-facing labels. An
+installation may explicitly enable language variants of its Gemini presets;
+existing IDs and hashes remain unchanged. Derived variants have deterministic
+versioned IDs and complete validated configurations (speech and recognition
+language, compatible voices, no inherited cross-language duration measurement).
+The editor preserves entered host names, manners and relationships when switching;
+removed hosts are retained in the local edit session for restoring the pair.
+
+Audio source language comes from the exact frozen writing manifest, carried by
+its validated outcome descriptor without extra per-fragment queries. New English
+requests use explicit transport/routing versions; archived Russian requests retain
+their shapes. English discrepancy routing stays literal and conservative rather
+than applying Russian morphology/phonetic equivalence. The same native owners
+continue to own generation, verification, repair, receipts and recovery.
+
+Catalog sample text and synthesis language follow the selected configuration.
+English samples have separate content/request identities; existing Russian samples
+are reused unchanged. Browsers only play prepared samples. The interface and
+suggestion labels remain English, independently of episode output language.

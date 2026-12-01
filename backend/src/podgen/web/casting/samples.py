@@ -15,6 +15,10 @@ from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.voice_samples import TEXT, VoiceSampleConfig, run
 
 VERSION = "voice-catalog-sample/1"
+TEXTS = {
+    "ru": TEXT,
+    "en": "Hello! This is a short voice sample. Listen to a calm explanation, a question, and a brief pause. Shall we begin our story?",
+}
 
 
 def specification(web, preset, voice_id):
@@ -22,7 +26,11 @@ def specification(web, preset, voice_id):
     raw = original.model_dump(mode="json")
     raw["synthesis"]["voice_id"] = voice_id
     profile = type(original).model_validate(raw)
-    source = SynthesisInput(utterances=[dict(utterance_id=UUID(int=0), speaker="Host", text=TEXT)])
+    language = preset.config.output_language
+    text = TEXTS[language]
+    source = SynthesisInput(
+        output_language=language, utterances=[dict(utterance_id=UUID(int=0), speaker="Host", text=text)]
+    )
     request = adapter(profile.synthesis.provider).prepare(profile.synthesis, source)
     # Display names, preset IDs, rates and actor membership are not audio identity.
     key = digest(
@@ -36,7 +44,8 @@ def specification(web, preset, voice_id):
     )
     identity = uuid5(web.project, VERSION + ":" + key)
     source = SynthesisInput(
-        utterances=[dict(utterance_id=uuid5(identity, "sample-text"), speaker="Host", text=TEXT)]
+        output_language=language,
+        utterances=[dict(utterance_id=uuid5(identity, "sample-text"), speaker="Host", text=text)],
     )
     return (
         key,

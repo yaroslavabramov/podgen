@@ -3,7 +3,7 @@ from pydantic import ValidationError
 from podgen.audio.fidelity.alignment import provenance
 from podgen.audio.fidelity.candidates import VERSION_CANDIDATES, generate
 from podgen.audio.fidelity.contracts import CandidateReportV7
-from podgen.audio.fidelity.routing import RULE as ROUTING_RULE
+from podgen.audio.fidelity.routing import rule_for
 from podgen.audio.fidelity.tokens import VERSION as NORMALIZATION
 from podgen.audio.media.recognition import clip
 from podgen.audio.recognition.contracts import VERSION, Recognition
@@ -55,9 +55,9 @@ def process(journal, config, manifest, *, reason=None):
             reason=reason,
             recognition_contract=VERSION,
             candidates_contract=VERSION_CANDIDATES,
-            review_routing=ROUTING_RULE,
+            review_routing=rule_for(config.recognition.language),
             normalization_contract=NORMALIZATION,
-            alignment=provenance(),
+            alignment=provenance(config.recognition.language),
             recognition_schema_blob=schema_blob(journal, Recognition),
             candidates_schema_blob=schema_blob(journal, CandidateReportV7),
         ),
@@ -159,9 +159,9 @@ def derive(journal, config, composed, sources):
                 sources=sources,
                 recognition_contract=VERSION,
                 candidates_contract=VERSION_CANDIDATES,
-                review_routing=ROUTING_RULE,
+                review_routing=rule_for(config.recognition.language),
                 normalization_contract=NORMALIZATION,
-                alignment=provenance(),
+                alignment=provenance(config.recognition.language),
                 recognition_schema_blob=schema_blob(journal, Recognition),
                 candidates_schema_blob=schema_blob(journal, CandidateReportV7),
             ),

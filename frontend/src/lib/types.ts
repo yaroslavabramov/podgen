@@ -1,4 +1,5 @@
 export interface Preset {
+  voice_provider?: string;
   default_cast?: ShowCast;
   id: string;
   name: string;

@@ -48,7 +48,12 @@ def import_fragment(journal, fragment, cache):
     voices = {speaker: voice for speaker, voice in fragment.speaker_voices.items() if speaker in speakers}
     if fragment.speaker_voices and set(voices) != speakers:
         raise ContractError("audio_fragment_speaker_voice_missing")
-    source = SynthesisInput(utterances=utterances, direction=fragment.direction, speaker_voices=voices)
+    source = SynthesisInput(
+        utterances=utterances,
+        direction=fragment.direction,
+        speaker_voices=voices,
+        output_language=descriptor.output_language,
+    )
     return dict(
         contract="evaluation-audio-source/1",
         purpose="evaluation",

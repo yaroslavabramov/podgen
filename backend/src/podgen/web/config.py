@@ -29,6 +29,7 @@ class Preset:
             name=self.name,
             hash=self.fingerprint,
             language=config.output_language,
+            voice_provider=config.settings.audio_profile.synthesis.provider,
             format=config.format,
             default_cast=default_cast(self).model_dump(mode="json"),
             hosts=[dict(name=h.display_name, character=h.character, role=h.role) for h in config.hosts.hosts]
@@ -57,6 +58,9 @@ class WebConfig:
             if preset.id in presets:
                 raise ContractError("web_duplicate_preset")
             presets[preset.id] = preset
+        from .languages import variants
+
+        presets = variants(presets, raw.get("show_languages", []))
         return cls(
             raw["database_url"],
             UUID(raw["project"]),

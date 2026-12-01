@@ -4,8 +4,8 @@ from podgen.domain.canonical import digest
 
 from .alignment import align, provenance
 from .context import expected_range, source_context
+from .routing import ENGLISH_RULE, assign
 from .routing import RULE as ROUTING_RULE
-from .routing import assign
 from .timing import clip_range, map_timing
 from .tokens import VERSION, expected_tokens, tokens
 
@@ -26,7 +26,8 @@ def generate(
     expected, actual = expected_tokens(utterances), tokens(recognition.text)
     mapping, issues = map_timing(recognition, actual, rate, frames)
     candidates = []
-    opcodes, equivalences = align(expected, actual)
+    language = "en" if review_routing == ENGLISH_RULE else "ru"
+    opcodes, equivalences = align(expected, actual, language=language)
     for operation, i1, i2, j1, j2 in opcodes:
         if operation in ("equal", "equivalent"):
             continue
@@ -79,7 +80,7 @@ def generate(
         contract=VERSION_CANDIDATES,
         review_routing=review_routing,
         normalization_contract=VERSION,
-        alignment=provenance(),
+        alignment=provenance(language),
         normalization_equivalences=equivalences,
         expected_tokens=expected,
         recognized_tokens=actual,

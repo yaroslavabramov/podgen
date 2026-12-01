@@ -20,6 +20,13 @@ from .transliteration import matches
 RULE_V1 = "fidelity-review-routing/1"
 RULE_V2 = "fidelity-review-routing/2"
 RULE = "fidelity-review-routing/3"
+ENGLISH_RULE = "fidelity-review-routing-en/1"
+
+
+def rule_for(language):
+    return ENGLISH_RULE if language == "en" else RULE
+
+
 CONTENT_WORDS = 3
 CYRILLIC, LATIN = re.compile(r"^[а-яё]+$"), re.compile(r"^[a-z]+$")
 DIGITS = re.compile(r"^\d{1,9}$")
@@ -118,6 +125,8 @@ def route(candidate, morph, rule=RULE, known=None):
     heard = [token["normalized"] for token in candidate["recognized_tokens"]]
     if abs(len(heard) - len(expected)) >= CONTENT_WORDS:
         return "automatic_repair"
+    if rule == ENGLISH_RULE:
+        return "user_confirmation"
     if expected and heard:
         for latin, russian, legacy_match in (
             (heard, expected, True),
@@ -158,6 +167,6 @@ def route(candidate, morph, rule=RULE, known=None):
 
 
 def assign(candidates, rule=RULE):
-    morph, known = pymorphy3.MorphAnalyzer(lang="ru"), {}
+    morph, known = (None if rule == ENGLISH_RULE else pymorphy3.MorphAnalyzer(lang="ru")), {}
     for candidate in candidates:
         candidate["review_route"] = route(candidate, morph, rule, known)

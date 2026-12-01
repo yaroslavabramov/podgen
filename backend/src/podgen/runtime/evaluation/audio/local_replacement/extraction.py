@@ -66,7 +66,7 @@ def target_check(payload, selection, recognition):
     import pymorphy3
 
     from podgen.audio.fidelity.alignment import align
-    from podgen.audio.fidelity.routing import route
+    from podgen.audio.fidelity.routing import route, rule_for
     from podgen.audio.fidelity.tokens import expected_tokens, tokens
 
     low, high = selection["source_target_token_range"]
@@ -75,8 +75,10 @@ def target_check(payload, selection, recognition):
         expected_tokens(payload["synthesis_input"]["utterances"])[low:high],
         tokens(recognition.text)[a:b],
     )
-    opcodes, _ = align(expected, heard)
-    morph = pymorphy3.MorphAnalyzer(lang="ru")
+    language = payload["synthesis_input"].get("output_language", "ru")
+    opcodes, _ = align(expected, heard, language=language)
+    rule = rule_for(language)
+    morph = pymorphy3.MorphAnalyzer(lang="ru") if language == "ru" else None
     discrepancies = []
     for operation, i1, i2, j1, j2 in opcodes:
         if operation in ("equal", "equivalent"):
@@ -89,7 +91,7 @@ def target_check(payload, selection, recognition):
                 operation=operation,
                 expected_text=" ".join(t["text"] for t in item["expected_tokens"]),
                 recognized_text=" ".join(t["text"] for t in item["recognized_tokens"]),
-                review_route=route(item, morph),
+                review_route=route(item, morph, rule),
             )
         )
     return dict(

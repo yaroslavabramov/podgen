@@ -14,14 +14,14 @@ COMPOUND_RULE = "literal-alphabetic-compound-equivalence/1"
 EPSILON = "\x00"
 
 
-def provenance():
+def provenance(language="ru"):
     return dict(
         contract=VERSION,
         engine="kaldialign",
         engine_version=version("kaldialign"),
         merge_compounds="alphabetic_literal_units_only",
         sclite_mode=False,
-        integer_rule=INTEGER_RULE,
+        integer_rule=numbers.ENGLISH_RULE if language == "en" else INTEGER_RULE,
         compound_rule=COMPOUND_RULE,
     )
 
@@ -43,7 +43,7 @@ def consume(text, labels, offset):
     return end
 
 
-def align(expected, actual):
+def align(expected, actual, *, language="ru"):
     left_labels = [label(token) for token in expected]
     right_labels = [label(token) for token in actual]
     opcodes, equivalences = [], []
@@ -101,12 +101,12 @@ def align(expected, actual):
     for index, (kind, i1, i2, j1, j2) in enumerate(opcodes):
         if kind != "replace":
             continue
-        value = numbers.equivalent(expected[i1:i2], actual[j1:j2], known)
+        value = numbers.equivalent(expected[i1:i2], actual[j1:j2], known, language=language)
         if value is not None:
             opcodes[index] = ("equivalent", i1, i2, j1, j2)
             equivalences.append(
                 dict(
-                    rule=INTEGER_RULE,
+                    rule=numbers.ENGLISH_RULE if language == "en" else INTEGER_RULE,
                     expected_token_range=[i1, i2],
                     recognized_token_range=[j1, j2],
                     expected_tokens=expected[i1:i2],

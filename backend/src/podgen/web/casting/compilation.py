@@ -44,7 +44,7 @@ def default_cast(preset):
                 manner_preset="thoughtful",
             )
         ],
-        relationship="Рассказчик обращается к слушателям.",
+        relationship="The narrator addresses the audience.",
     )
 
 

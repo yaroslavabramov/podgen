@@ -25,7 +25,7 @@ def prepare(profile, audio):
     )
     wire = b"".join(parts)
     return dict(
-        adapter_version=VERSION,
+        adapter_version=VERSION if profile.language == "ru" else "fish-unprompted-recognition-en/1",
         method="POST",
         url="https://api.fish.audio/v1/asr",
         headers={

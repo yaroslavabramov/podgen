@@ -27,7 +27,7 @@ class SynthesisProfile(Contract):
     provider: Provider
     model_id: Text
     voice_id: Text
-    output_language: Literal["ru"] = "ru"
+    output_language: Literal["ru", "en"] = "ru"
     sample_rate_hz: int = Field(default=24000, gt=0)
     output_format: Literal["wav", "pcm_s16le", "flac"] = "wav"
     options: dict[str, JsonValue] = Field(default_factory=dict)
@@ -47,7 +47,7 @@ class SynthesisUtterance(Contract):
 
 class SynthesisInput(Contract):
     utterances: list[SynthesisUtterance] = Field(min_length=1)
-    output_language: Literal["ru"] = "ru"
+    output_language: Literal["ru", "en"] = "ru"
     direction: SparseDirection = Field(default_factory=SparseDirection)
     speaker_voices: dict[str, str] = Field(default_factory=dict)
 

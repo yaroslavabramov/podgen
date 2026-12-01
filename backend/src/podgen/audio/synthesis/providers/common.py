@@ -38,7 +38,7 @@ def prepared(profile, source, url, body, *, query=None, headers=None):
     else:
         text = "".join(row["text"] for row in body["input"][0]["content"])
     return PreparedRequest(
-        adapter_version=f"{profile.provider}-synthesis/1",
+        adapter_version=f"{profile.provider}-synthesis/{2 if source.output_language == 'en' else 1}",
         provider=profile.provider,
         model_id=profile.model_id,
         url=url,

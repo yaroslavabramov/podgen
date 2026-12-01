@@ -20,6 +20,7 @@ class ValidatedOutcome:
     run_id: object
     outcome: dict
     binding: dict
+    output_language: str = "ru"
 
     def authorize(self, journal):
         """Reuse immutable content only; obtain current access at this boundary."""
@@ -96,7 +97,7 @@ def _records(journal, run_id, outcome=None, expected=None):
         or outcome["output"] != script["output"]
     ):
         raise Conflict("independent_final_script_mismatch")
-    return outcome, binding
+    return outcome, binding, manifest.get("output_language", "ru")
 
 
 def certify(journal, run_id):
@@ -108,7 +109,7 @@ def certify(journal, run_id):
         with journal.read_operation():
             saved = _stored(journal, run_id)
             if saved is not None:
-                outcome, binding = _records(journal, run_id, expected=saved)
+                outcome, binding, language = _records(journal, run_id, expected=saved)
                 if binding != saved:
                     raise Conflict("validated_reading_outcome_binding_mismatch")
                 return outcome
@@ -116,7 +117,7 @@ def certify(journal, run_id):
         if outcome is None:
             return None
         with journal.read_operation():
-            current, binding = _records(journal, run_id)
+            current, binding, _ = _records(journal, run_id)
             if current != outcome:
                 raise Conflict("validated_reading_outcome_changed_during_validation")
 
@@ -157,10 +158,10 @@ def read_descriptor(journal, run_id, *, outcome=None):
     with journal.read_operation():
         saved = _stored(journal, run_id)
         if saved is not None:
-            outcome, binding = _records(journal, run_id, outcome, expected=saved)
+            outcome, binding, language = _records(journal, run_id, outcome, expected=saved)
             if binding != saved:
                 raise Conflict("validated_reading_outcome_binding_mismatch")
-            return ValidatedOutcome(run_id, outcome, binding)
+            return ValidatedOutcome(run_id, outcome, binding, language)
         with _read_connection(journal.repo) as tx:
             journal.authorize(tx)
             exists = one(
@@ -176,4 +177,5 @@ def read_descriptor(journal, run_id, *, outcome=None):
         return None
     with journal.read_operation():
         binding = _stored(journal, run_id)
-        return ValidatedOutcome(run_id, outcome, binding)
+        manifest = journal.read(RuntimeRef.model_validate(binding["records"][1]["ref"]))
+        return ValidatedOutcome(run_id, outcome, binding, manifest.get("output_language", "ru"))

@@ -11,7 +11,7 @@ VERSION = "fish-unprompted-recognition/1"
 class RecognitionProfile(Contract):
     provider: Literal["fish"] = "fish"
     model_id: Literal["transcribe-1-pro"] = "transcribe-1-pro"
-    language: Literal["ru"] = "ru"
+    language: Literal["ru", "en"] = "ru"
     ignore_timestamps: Literal[False] = False
     diarize: Literal[False] = False
     tag_audio_events: Literal[False] = False

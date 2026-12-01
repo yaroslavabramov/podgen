@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import type { ShowCast, CastHost, Preset } from '../../../lib/types';
@@ -10,10 +11,12 @@ export function CastEditor({
   value,
   onChange,
   preset,
+  controls,
 }: {
   value: ShowCast;
   onChange: (v: ShowCast) => void;
   preset: Preset;
+  controls?: ReactNode;
 }) {
   const suggestions = useQuery({
     queryKey: ['casting'],
@@ -39,6 +42,7 @@ export function CastEditor({
       title="Hosts"
       lead="Choose how your hosts sound and how they talk. Roles stay separate from personality."
     >
+      {controls}
       <div className="cast-hosts">
         {value.hosts.map((host, i) => (
           <section className="host-edit cast-host" key={host.id} aria-label={`Host ${i + 1}`}>

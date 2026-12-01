@@ -1,11 +1,12 @@
 import { useMounted } from '../../lib/useMounted';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSession, useShows } from '../../lib/queries';
 import { api } from '../../lib/api';
-import type { ShowInput } from '../../lib/types';
+import type { ShowInput, ShowCast, Voice, Preset } from '../../lib/types';
 import { coverStyle, Field, Section } from '../../components/Primitives';
+import { LanguagePicker, HostCountPicker, switchConfiguration } from './ShowConfiguration';
 import { CastEditor } from './casting/CastEditor';
 import { AuditionPanel } from './casting/AuditionPanel';
 import { Empty, ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
@@ -24,6 +25,7 @@ function ShowEditorForm({ id }: { id?: string }) {
   const [draft, setDraft] = useState<ShowInput | null>(null),
     [revision, setRevision] = useState<number>();
   const [saved, setSaved] = useState(false);
+  const spareCast = useRef<ShowCast | null>(null);
   const [baseline, setBaseline] = useState<ShowInput | null>(null);
   useEffect(() => {
     if (draft || !session.data || !shows.data) return;
@@ -99,6 +101,15 @@ function ShowEditorForm({ id }: { id?: string }) {
   const preset = session.data!.presets.find(
     (p) => p.id === draft.preset_id && p.hash === draft.preset_hash,
   );
+  function changeConfiguration(next: Preset) {
+    if (draft!.cast?.hosts.length === 2) spareCast.current = draft!.cast;
+    const metadata = (id: string) =>
+      client
+        .getQueriesData<Voice>({ queryKey: ['voice'] })
+        .map(([, voice]) => voice)
+        .find((voice) => voice?.id === id);
+    setDraft(switchConfiguration(draft!, next, spareCast.current, metadata, preset));
+  }
   const set = <K extends keyof ShowInput>(k: K, v: ShowInput[K]) => setDraft({ ...draft, [k]: v });
   return (
     <div className="page narrow">
@@ -132,34 +143,11 @@ function ShowEditorForm({ id }: { id?: string }) {
                   onChange={(e) => set('name', e.target.value)}
                 />
               </Field>
-              <Field
-                label="Production profile"
-                hint="Language, format and generation models for this show."
-              >
-                <select
-                  className="input"
-                  aria-label="Production profile"
-                  value={draft.preset_id}
-                  onChange={(e) => {
-                    const p = session.data!.presets.find((p) => p.id === e.target.value)!;
-                    setDraft({
-                      ...draft,
-                      preset_id: p.id,
-                      preset_hash: p.hash,
-                      cast: p.default_cast,
-                    });
-                  }}
-                >
-                  {!preset && (
-                    <option value={draft.preset_id}>Profile changed or unavailable</option>
-                  )}
-                  {session.data!.presets.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} · {p.language}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <LanguagePicker
+                presets={session.data!.presets}
+                selected={preset}
+                onChange={changeConfiguration}
+              />
             </div>
             <Field label="Description">
               <input
@@ -199,7 +187,18 @@ function ShowEditorForm({ id }: { id?: string }) {
             </Field>
           </Section>
           {preset && draft.cast && (
-            <CastEditor value={draft.cast} preset={preset} onChange={(cast) => set('cast', cast)} />
+            <CastEditor
+              value={draft.cast}
+              preset={preset}
+              onChange={(cast) => set('cast', cast)}
+              controls={
+                <HostCountPicker
+                  presets={session.data!.presets}
+                  selected={preset}
+                  onChange={changeConfiguration}
+                />
+              }
+            />
           )}
           {preset && draft.cast && (
             <AuditionPanel
