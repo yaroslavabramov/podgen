@@ -36,6 +36,8 @@
   text-align: left;
 }
 .relationship {
+  display: grid;
+  gap: 12px;
   margin-top: 24px;
 }
 .voice-list {
