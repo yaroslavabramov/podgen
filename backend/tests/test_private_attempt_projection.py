@@ -179,7 +179,7 @@ def test_selected_stage_keeps_mixed_legacy_private_status_usage_and_reads_compac
     assert any("execution_attempt_states" in sql for sql, _ in calls)
     calls.clear()
     assert case.journal.attempts(case.run_id, "draft") == rows
-    assert len(calls) == 2  # One descriptor query per storage generation, independent of history.
+    assert len(calls) == 1  # Both storage generations in the same descriptor read.
     assert not any("archive_views" in sql or "archive_payloads" in sql for sql, _ in calls)
     assert case.repo._read_authorization.get() is None
     assert attempt_usage(case.journal, rows[-1], 1000) == dict(input=17, output=5)
@@ -339,7 +339,7 @@ def test_stage_batch_reads_one_descriptor_set_and_keeps_withdrawal_scope(attempt
     monkeypatch.setattr(attempt_projection, "query", capture)
     grouped = case.journal.attempts_many(case.run_id, ["draft", "review", "plan"])
     assert [len(grouped[s]) for s in ("draft", "review", "plan")] == [2, 1, 0]
-    assert len(calls) == 2
+    assert len(calls) == 1
     assert grouped["draft"] == case.journal.attempts(case.run_id, "draft")
     DependencyLedger(case.repo).invalidate(
         case.project, case.late_source.ref, reason="SYNTHETIC batch withdrawal", category="access"

@@ -6,7 +6,7 @@ from uuid import UUID
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.domain.references import walk_values
-from podgen.persistence.database import query
+from podgen.persistence.access_facts import access_facts
 from podgen.persistence.execution.descriptors import DescriptorCache
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import _read_connection, checked_node, object_io, read_operation
@@ -101,19 +101,11 @@ class ExecutionArchiveAdapter:
 
             # A literal legacy marker is ordinary historical content. Only a
             # real v3 publication link authorizes decoding this projection.
-            with _read_connection(self.repo) as tx:
-                semantic_ids = (
-                    set(
-                        query(
-                            tx,
-                            "SELECT DISTINCT runtime_record_id FROM semantic_execution_links WHERE project_id=:p AND runtime_record_id=ANY(CAST(:ids AS uuid[]))",
-                            p=self.project,
-                            ids=list(old),
-                        ).scalars()
-                    )
-                    if old
-                    else set()
-                )
+            semantic_ids = set()
+            if old:
+                with _read_connection(self.repo) as tx:
+                    sources = access_facts(self.repo, tx).runtimes.semantic_sources
+                    semantic_ids = {record for record in old if sources[self.project, record]}
 
             return [
                 found[ref.record_id][1]

@@ -36,7 +36,11 @@ def authorize_history(repo, tx, project, run_id, attempts, *, step_id=None):
     )
     if row["denied"]:
         raise AccessDenied()
-    access.input_sets(repo, tx, project, run_id, [(s, False) for s in row["sets"]])
+    # execution_state_inputs has an exact (project, run, set) foreign key.
+    # Callers have authorized this run. Check the live resources for every set.
+    from podgen.persistence.execution.live import authorize_many
+
+    authorize_many(repo, tx, project, [(s, False) for s in row["sets"]])
 
 
 def attempts(repo, tx, project, run_id, stage):
@@ -45,27 +49,27 @@ def attempts(repo, tx, project, run_id, stage):
 
 def attempts_many(repo, tx, project, run_id, stages):
     access.run_access(repo, tx, project, run_id)
-    rows = list(
-        query(
-            tx,
-            "SELECT descriptor FROM execution_attempt_states WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))",
-            p=project,
-            r=run_id,
-            stages=list(stages),
-        ).mappings()
-    )
-    private = [identity_row(row["descriptor"]) for row in rows]
-    legacy = list(
-        query(
-            tx,
-            "SELECT * FROM evaluation_model_invocations WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))",
-            p=project,
-            r=run_id,
-            stages=list(stages),
-        ).mappings()
-    )
-    result = {row["invocation_id"]: dict(row) for row in legacy}
-    result.update((row["invocation_id"], row) for row in private)
+    # Adopted runs can have both descriptors. The private one takes precedence
+    # while untouched legacy invocations retain their SQL-native field types.
+    rows = query(
+        tx,
+        """SELECT legacy.*, current.descriptor AS private_descriptor
+           FROM (SELECT * FROM evaluation_model_invocations
+                 WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))) legacy
+           FULL JOIN (SELECT attempt_id,descriptor FROM execution_attempt_states
+                 WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))) current
+           ON current.attempt_id=legacy.invocation_id""",
+        p=project,
+        r=run_id,
+        stages=list(stages),
+    ).mappings()
+    result = {}
+    for value in rows:
+        row = dict(value)
+        descriptor = row.pop("private_descriptor")
+        if descriptor is not None:
+            row = identity_row(descriptor)
+        result[row["invocation_id"]] = row
     authorize_history(repo, tx, project, run_id, list(result))
     grouped = {stage: [] for stage in stages}
     for row in result.values():

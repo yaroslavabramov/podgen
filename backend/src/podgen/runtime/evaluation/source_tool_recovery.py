@@ -1,6 +1,7 @@
 """Target a proven unsent physical turn while retaining the paid conversation and read receipts."""
 
 from copy import deepcopy
+from itertools import batched
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
@@ -29,27 +30,28 @@ class TurnEvidence:
             return self._selected_events(events)
 
     def _selected_events(self, events):
-        result = []
-        for event in events:
-            ref = RuntimeRef(record_kind="tool_execution", record_id=event["record_id"])
-            record = deepcopy(self.journal.read(ref))
-            if record["data"].get("source_turn_index") != self.turn["turn_index"]:
-                raise Conflict("source_tool_turn_evidence_mismatch")
-            if (
-                record["invocation_id"] != str(self.root["invocation_id"])
-                or record["request_ref"]["record_id"] != str(self.root["request_record_id"])
-                or record["data"].get("source_turn_id") != str(self.turn["invocation_id"])
-                or record["data"].get("turn_request_ref")
-                != RuntimeRef(
-                    record_kind="tool_execution", record_id=self.turn["request_record_id"]
-                ).model_dump(mode="json")
-            ):
-                raise Conflict("source_tool_turn_evidence_mismatch")
-            record["invocation_id"] = str(self.turn["invocation_id"])
-            record["request_ref"] = record["data"]["turn_request_ref"]
-            self._records[ref.record_id] = record
-            result.append(event)
-        return result
+        for batch in batched(events, 64):
+            refs = [RuntimeRef(record_kind="tool_execution", record_id=event["record_id"]) for event in batch]
+            for ref, record in zip(refs, self.journal.read_many(refs), strict=True):
+                self._bind_record(ref, deepcopy(record))
+        return events
+
+    def _bind_record(self, ref, record):
+        if record["data"].get("source_turn_index") != self.turn["turn_index"]:
+            raise Conflict("source_tool_turn_evidence_mismatch")
+        if (
+            record["invocation_id"] != str(self.root["invocation_id"])
+            or record["request_ref"]["record_id"] != str(self.root["request_record_id"])
+            or record["data"].get("source_turn_id") != str(self.turn["invocation_id"])
+            or record["data"].get("turn_request_ref")
+            != RuntimeRef(record_kind="tool_execution", record_id=self.turn["request_record_id"]).model_dump(
+                mode="json"
+            )
+        ):
+            raise Conflict("source_tool_turn_evidence_mismatch")
+        record["invocation_id"] = str(self.turn["invocation_id"])
+        record["request_ref"] = record["data"]["turn_request_ref"]
+        self._records[ref.record_id] = record
 
     def read(self, ref):
         return (
