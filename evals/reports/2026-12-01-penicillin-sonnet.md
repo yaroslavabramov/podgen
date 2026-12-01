@@ -46,3 +46,9 @@ Commit `fc14fe7b` restores a conversation across attempts and accounts for each 
 ## Operational measurements
 
 The first successful restart spent 12.6 seconds on local checks and replay before submitting turn index 13. The restart after the listener control interpretation spent 67.3 seconds locally before submitting index 94. The exported Sonnet archive, including the failed reader call, occupies 40,321,361 bytes. The resumed Python process peaked at 214.5 MiB RSS in five-second samples. During the sampled window the copied database recorded 4,646 committed transactions and 12 rollbacks, including monitoring reads and export. Exact SQL statement counts and a comparable historical Opus resource baseline were unavailable.
+
+## Authorized second editorial submission
+
+A later request authorized one new reader submission for the full Sonnet draft. The standard addressed retry used the same GPT-6.1 Terra profile and the original 71 lines. The live and exported script were identical. The actual provider wire differed from the first submission only in attempt metadata. The identical count request returned HTTP 200 and 16,405 input tokens in 5.795 seconds.
+
+The fresh TLS connection for generation terminated at the 480.341-second read timeout without an HTTP response header, response ID or verdict. The journal retained both attempts. Each carries a $0.163893 reservation with unknown actual charge. The second attempt added no confirmed cost to the $0.677532 Sonnet draft. No later generation was started. The Russian status report, raw request archive and cost breakdown are in `tmp/penicillin-sonnet-2026-12-01/reader-reread/`.
