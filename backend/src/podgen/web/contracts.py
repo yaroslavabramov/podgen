@@ -1,0 +1,88 @@
+"""Public input contracts; unsupported options fail rather than being silently ignored."""
+
+from datetime import date
+from typing import Annotated, Literal
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+Nonempty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)]
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ShowInput(Input):
+    name: Title
+    description: str = Field(default="", max_length=2000)
+    audience: Nonempty
+    minutes: int = Field(default=30, ge=3, le=120)
+    color: int = Field(default=0, ge=0, le=5)
+    preset_id: str = Field(min_length=1, max_length=100)
+    preset_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class ShowCreate(ShowInput):
+    show_id: UUID = Field(default_factory=uuid4)
+
+
+class ShowUpdate(ShowInput):
+    expected_revision: int = Field(ge=1)
+
+
+class EpisodeInput(Input):
+    run_id: UUID
+    show_id: UUID
+    show_revision: int = Field(ge=1)
+    topic: Nonempty
+    minutes: int = Field(ge=3, le=120)
+    knowledge_cutoff: date
+
+
+class CommandInput(Input):
+    command_id: UUID
+    operation: Literal["run", "resume", "repair", "accept"]
+    expected_revision: int = Field(ge=0)
+    reason: Nonempty = "Requested through the episode interface."
+    candidate_ids: list[UUID] = Field(default_factory=list, max_length=50)
+
+
+class ArchiveInput(Input):
+    archived: bool
+
+
+DEFERRED = [
+    {"name": "Plan and script approval", "reason": "The coordinator has no user approval checkpoints."},
+    {
+        "name": "Materials and supplied-only research",
+        "reason": "Uploads are not connected to episode preparation.",
+    },
+    {
+        "name": "Style, editorial rules and pronunciation",
+        "reason": "No versioned show-level runtime binding yet.",
+    },
+    {
+        "name": "Voice catalog and samples",
+        "reason": "Only operator-provisioned production voices are available.",
+    },
+    {"name": "Strict duration", "reason": "Duration is a target; the runtime cannot guarantee exact length."},
+    {
+        "name": "Free-form edits and undo",
+        "reason": "Only confirmed recognition findings support local audio repair.",
+    },
+    {
+        "name": "Accounts, teams and notifications",
+        "reason": "This installation uses a configured local operator.",
+    },
+    {
+        "name": "Billing and spending limits",
+        "reason": "No customer billing or cross-provider invoice aggregation.",
+    },
+    {"name": "Private links and publishing", "reason": "No public release or sharing service."},
+    {
+        "name": "MP3, captions, chapters and show notes",
+        "reason": "The accepted package currently contains WAV, script and acceptance.",
+    },
+]

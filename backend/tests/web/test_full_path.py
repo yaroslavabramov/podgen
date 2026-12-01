@@ -1,0 +1,150 @@
+"""One real coordinator and archive path; every provider transport is an offline fixture."""
+
+from uuid import UUID, uuid4, uuid5
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import event
+
+from podgen.episodes.production import providers
+from podgen.episodes.production.contracts import AudioVerification
+from podgen.episodes.production.prepare import prepare
+from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix as proposal_prefix
+from podgen.web.app import create_app
+from podgen.web.commands import execute
+from podgen.web.config import WebConfig
+from tests.episode_production_support import ScriptRecognizer, setup_episode
+from tests.test_episode_audio import LongScriptProvider, Recognizer
+
+
+@pytest.mark.parametrize("repair", [False, True])
+def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
+    repo, scope, producer, monkeypatch, repair
+):
+    config, runner, research, model, speech, fetcher = setup_episode(repo, scope, producer, monkeypatch)
+    config = config.model_copy(
+        update={
+            "settings": config.settings.model_copy(
+                update={
+                    "audio_verification": AudioVerification(
+                        price=dict(
+                            usd_per_audio_minute="0.006",
+                            source_url="https://example.com/fixture",
+                            checked_at="2026-12-01",
+                        )
+                    )
+                }
+            )
+        }
+    )
+    monkeypatch.setenv("FISH_API_KEY", "fixture")
+    if repair:
+        config = config.model_copy(
+            update={"settings": config.settings.model_copy(update={"audio_max_part_characters": 256})}
+        )
+        model = LongScriptProvider()
+        runner.writer.provider_factory = lambda _: model
+    recognizer = (
+        Recognizer(repo, scope[0], runner, config.run_id, misheard=True)
+        if repair
+        else ScriptRecognizer(repo, scope[0], config.run_id)
+    )
+    runner.recognition_transport = recognizer
+    prepare(repo, scope[0], config)
+    result = runner.run()
+    assert result["status"] == "assembled"
+    calls = (len(research.calls), len(model.requests), len(speech.calls), len(recognizer.calls))
+    app = create_app(
+        WebConfig("unused", scope[0], repo.actor_id, repo.objects.root, enable_paid_actions=repair),
+        repository=repo,
+        start_worker=False,
+    )
+    with TestClient(app) as client:
+        client.headers["X-Podgen-CSRF"] = client.get("/api/session").json()["csrf_token"]
+        base = f"/api/episodes/{config.run_id}"
+        episode = client.get(base).json()
+        assert episode["verified_audio"]
+        editorial = client.get(base + "/editorial")
+        assert editorial.status_code == 200, editorial.text
+        assert editorial.json()["plan"]["review"] and editorial.json()["script"]["utterances"]
+        found = client.get(base + "/findings")
+        assert found.status_code == 200, found.text
+        assert found.json()["can_repair"]
+        assert client.get(base + "/sources").json()["sources"]
+        statements = []
+
+        def record(conn, cursor, statement, parameters, context, many):
+            statements.append(statement)
+
+        original_read = repo.objects.read
+
+        def no_full_audio_read(project, blob):
+            assert blob.media_type != "audio/wav", "Range playback must not read the complete WAV"
+            return original_read(project, blob)
+
+        monkeypatch.setattr(repo.objects, "read", no_full_audio_read)
+        event.listen(repo.database.engine, "before_cursor_execute", record)
+        audio = client.get(base + f"/audio?revision={episode['revision']}", headers={"Range": "bytes=0-43"})
+        event.remove(repo.database.engine, "before_cursor_execute", record)
+        assert (
+            len(statements) <= 60
+        )  # One authorized operation, not separate dependency walks per journal.get.
+        assert audio.status_code == 206 and audio.content[:4] == b"RIFF"
+        monkeypatch.setattr(repo.objects, "read", original_read)
+        if repair:
+            candidates = [c for c in found.json()["candidates"] if c["route"] == "user_confirmation"]
+            assert [c["expected"] for c in candidates] == ["chronology"]
+            candidate = UUID(candidates[0]["id"])
+            audio_journal = AudioJournal(repo, scope[0], uuid5(config.run_id, "audio-render/2"))
+            audit_id = result["progress"]["audio_verification"]["final_audit_id"]
+            proposal_id = uuid5(config.run_id, f"episode-repair:{audit_id}:{candidate}")
+            recognizer.spliced = lambda: audio_journal.get(proposal_prefix(proposal_id) + ":proposal")[
+                "payload"
+            ]
+            monkeypatch.setattr(providers, "audio_transport", lambda: speech)
+            monkeypatch.setattr(providers, "recognition_transport", lambda settings: recognizer)
+            request = dict(
+                command_id=str(uuid4()),
+                operation="repair",
+                expected_revision=episode["revision"],
+                reason="Confirmed the recorded discrepancy.",
+                candidate_ids=[str(candidate)],
+            )
+            assert client.post(base + "/commands", json=request).status_code == 202
+            job = app.state.worker.claim()
+            synthesized = len(speech.calls)
+            execute(repo, scope[0], job, paid=True)
+            app.state.worker.finish(job, "succeeded")
+            assert len(speech.calls) == synthesized + 1
+            assert client.post(base + "/commands", json=request).status_code == 202
+            assert app.state.worker.claim() is None
+            current = client.get(base + "/findings").json()
+            assert not current["matches_current_master"]
+            assert not current["can_repair"] and current["repairs"][0]["target_check"]["heard_as_written"]
+            episode = client.get(base).json()
+            calls = (len(research.calls), len(model.requests), len(speech.calls), len(recognizer.calls))
+
+        response = client.post(
+            base + "/commands",
+            json=dict(
+                command_id=str(uuid4()),
+                operation="accept",
+                expected_revision=episode["revision"],
+                reason="The offline fixture was checked.",
+                candidate_ids=[],
+            ),
+        )
+        assert response.status_code == 202, response.text
+        job = app.state.worker.claim()
+        execute(repo, scope[0], job, paid=False)
+        app.state.worker.finish(job, "succeeded")
+        accepted = client.get(base).json()
+        assert accepted["status"] == "accepted"
+        script = client.get(base + f"/download/script?revision={accepted['revision']}")
+        assert (
+            script.status_code == 200 and editorial.json()["script"]["utterances"][-1]["text"] in script.text
+        )
+        assert client.get(base + f"/download/acceptance?revision={accepted['revision']}").json()["reason"]
+        assert client.get(base + f"/audio?revision={episode['revision']}").status_code == 409
+    assert calls == (len(research.calls), len(model.requests), len(speech.calls), len(recognizer.calls))
