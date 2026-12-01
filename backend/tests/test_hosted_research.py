@@ -262,3 +262,22 @@ def test_cross_block_and_out_of_range_annotation_offsets_stay_unvalidated():
     assert material["blocks"][0]["report_end"] == len("Кратко")
     assert all(source["evidence_status"] == "reported_only" for source in material["reported_sources"])
     assert all("report_range" not in source for source in material["reported_sources"])
+
+
+@pytest.mark.parametrize("damage", ["manifest", "request_blob", "approval"])
+def test_advance_rejects_damaged_commission_before_using_episode_allowance(monkeypatch, damage):
+    journal, _ = ready(monkeypatch)
+    if damage == "manifest":
+        journal.records["manifest"]["request_hash"] = "wrong"
+    elif damage == "request_blob":
+        journal.blobs[journal.records["manifest"]["request_blob"]["sha256"]] = b"changed"
+    else:
+        journal.records["approval"]["approval"]["request_hash"] = "wrong"
+
+    def unexpected_approval(_):
+        pytest.fail("a damaged commission must not receive a replacement approval")
+
+    provider = Provider()
+    with pytest.raises(ContractError, match="changed|request_mismatch"):
+        advance(journal, provider, approval_if_missing=unexpected_approval)
+    assert not provider.calls

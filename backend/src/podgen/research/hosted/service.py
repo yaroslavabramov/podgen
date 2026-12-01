@@ -1,20 +1,18 @@
 """One paid submission per immutable commission; resume polls the known job."""
 
 import os
-from datetime import datetime, timezone
 
 from podgen.domain.canonical import canonical_bytes, digest
 from podgen.domain.errors import Conflict, ContractError
 
-from .contracts import TERMINAL_STATUSES, Approval, ResearchConfig
+from .commission import approve as approve
+from .commission import authorized, now
+from .commission import manifest as manifest
+from .contracts import TERMINAL_STATUSES, ResearchConfig
 from .material import report
 from .projection import intent_head, receipt_head
 from .provider import prepare as prepare_request
 from .state import head, latest, status
-
-
-def now():
-    return datetime.now(timezone.utc).isoformat()
 
 
 def prepare(journal, config):
@@ -48,51 +46,9 @@ def prepare(journal, config):
         return manifest
 
 
-def manifest(journal):
-    value = journal.get("manifest")
-    if not value or digest(value["request"]) != value["request_hash"]:
-        raise ContractError("hosted_research_manifest_missing_or_changed")
-    if journal.bytes("manifest", value["request_blob"]) != canonical_bytes(value["request"]):
-        raise ContractError("hosted_research_request_bytes_changed")
-    return value
-
-
-def approve(journal, approval):
-    with journal.lock():
-        value = manifest(journal)
-        if approval.request_hash != value["request_hash"]:
-            raise ContractError("hosted_research_approval_request_mismatch")
-        saved = journal.get("approval")
-        raw = approval.model_dump(mode="json")
-        if saved:
-            if saved["approval"] != raw:
-                raise Conflict("hosted_research_approval_changed")
-            return saved
-        saved = dict(
-            approval=raw,
-            actor_id=str(journal.repo.actor_id),
-            approved_at=now(),
-            manifest_ref=journal.ref("manifest").model_dump(mode="json"),
-        )
-        journal.put("approval", saved)
-        return saved
-
-
-def authorized(journal):
-    value, approval = manifest(journal), journal.get("approval")
-    if not approval:
-        raise ContractError("hosted_research_requires_approval")
-    checked = Approval.model_validate(approval["approval"])
-    if checked.request_hash != value["request_hash"]:
-        raise ContractError("hosted_research_approval_request_mismatch")
-    return value
-
-
 def process(journal, current, *, projection=None):
-    if journal.get("result"):
-        return status(journal, projection=projection)
     key, value = current
-    if value["status"] != "completed":
+    if value["status"] != "completed" or journal.get("result"):
         return status(journal, projection=projection)
     material = report(value)
     receipt = journal.get(key + ":receipt")
@@ -115,11 +71,11 @@ def process(journal, current, *, projection=None):
     return status(journal, projection=projection)
 
 
-def advance(journal, provider, *, operation="resume"):
+def advance(journal, provider, *, operation="resume", approval_if_missing=None):
     if operation not in ("resume", "cancel", "reprocess"):
         raise ValueError("invalid_research_operation")
     with journal.lock():
-        value = authorized(journal)
+        value = authorized(journal, approval_if_missing)
         saved = journal.ensure_job(head(journal, locked=True))
         if journal.get("result") and operation != "reprocess":
             return status(journal, projection=saved)

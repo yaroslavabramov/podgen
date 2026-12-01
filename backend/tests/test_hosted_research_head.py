@@ -49,7 +49,7 @@ def test_next_poll_and_status_do_not_read_history(monkeypatch, polls):
     result = advance(journal, provider)
     assert result["state"] == "in_progress" and result["submissions"] == 1
     assert work["head"] == 1 and work["exchange"] == 2 and work["bytes"] == 1
-    assert work["get"] == 6 and work["adopt_head"] == 0
+    assert work["get"] == 5 and work["adopt_head"] == 0
     # The only blob read is the fixed original request, never an old HTTP body.
     assert work["blob_bytes_read"] == journal.get("manifest")["request_blob"]["byte_length"]
     work.clear()
@@ -214,3 +214,47 @@ def test_legacy_missing_job_is_repaired_once_before_continuing(monkeypatch, comp
         assert advance(journal, provider)["state"] == ("completed" if completed else "in_progress")
     assert len(repairs) == 1 and journal.head()["job_recorded"] is True
     assert [kind for kind, _ in provider.calls].count("submit") == 1
+
+
+@pytest.mark.parametrize("approved", [False, True])
+def test_episode_uses_one_commission_per_dispatch(monkeypatch, approved):
+    from types import SimpleNamespace
+
+    from podgen.episodes.production import research
+
+    journal, _ = ready(monkeypatch, approved=approved)
+    config = SimpleNamespace(
+        run_id=journal.run_id,
+        settings=SimpleNamespace(max_research_jobs=1, accepts_variable_research_cost=True),
+    )
+    before = journal.get("approval")
+    parent = SimpleNamespace(repo=journal.repo, project=journal.project)
+    monkeypatch.setattr(research, "ResearchJournal", lambda *args: journal)
+    reads, get = Counter(), journal.get
+
+    def track(key):
+        reads[key] += 1
+        return get(key)
+
+    class CountingProvider(Provider):
+        def execute(self, kind, *args):
+            assert reads["manifest"] == reads["approval"] == 1
+            return super().execute(kind, *args)
+
+    monkeypatch.setattr(journal, "get", track)
+    provider = CountingProvider(response(), response())
+    progress = {}
+    for _ in range(2):
+        reads.clear()
+        assert (
+            research.advance_job(parent, config, progress, journal.run_id, provider)["state"] == "in_progress"
+        )
+        approval = get("approval")
+        if before is not None:
+            assert approval == before
+        else:
+            assert approval["approval"]["request_hash"] == get("manifest")["request_hash"]
+            assert str(config.run_id) in approval["approval"]["reason"]
+        before = approval
+    assert progress["research_jobs"] == [str(journal.run_id)]
+    assert [kind for kind, _ in provider.calls] == ["submit", "get"]

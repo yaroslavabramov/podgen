@@ -20,6 +20,9 @@ class MemoryJournal:
         self.records, self.blobs = {}, {}
         self.projection = None
 
+    def read_operation(self):
+        return nullcontext()
+
     def head(self):
         return self.projection
 

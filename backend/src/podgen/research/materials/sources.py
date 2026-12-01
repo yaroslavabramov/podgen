@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from podgen.domain.contracts.common import ArtifactRef, BlobRef
 from podgen.domain.errors import ContractError
+from podgen.persistence.read_authorization import read_operation
 from podgen.writing.editorial_contract import SourceDocument
 
 from .contracts import ResearchSource
@@ -69,54 +70,12 @@ def freeze_sources(repo, project, result, mapping, selections, assessments):
             if selected is None:
                 selected = next((row for _, row in versions if row["role"] == "original"), None)
             if selected:
-                source_ref = ArtifactRef.model_validate(selected["source_revision_ref"])
-                metadata = repo.get(project, source_ref).payload
-                values.update(
-                    acquisition_role=selected["role"],
-                    source_revision_ref=source_ref,
-                    acquisition_record_ref=selected["acquisition_record_ref"],
-                    title=(metadata.get("title") or label)
-                    if selected["status"] in ("available", "unconfirmed")
-                    else label,
-                    title_origin="source_metadata"
-                    if selected["status"] in ("available", "unconfirmed") and metadata.get("title")
-                    else "reported_label",
-                    resolved_url=metadata["resolved_uri"],
-                    limitations=values["limitations"] + selected["diagnostics"] + metadata["limitations"],
-                )
-                if selected["status"] in ("available", "unconfirmed") and selected["representation_refs"]:
-                    if len(selected["representation_refs"]) != 1:
-                        raise ContractError("research_select_one_source_representation")
-                    ref = ArtifactRef.model_validate(selected["representation_refs"][0])
-                    representation = repo.get(project, ref).payload
-                    if representation["source_revision_ref"] != source_ref.model_dump(mode="json"):
-                        raise ContractError("research_source_representation_mismatch")
-                    blob = BlobRef.model_validate(
-                        representation["canonical_text_blob"] or representation["content_blob"]
-                    )
-                    text = repo.read_blob(project, ref, blob).decode("utf-8")
-                    heading = re.match(r"\s*# ([^\r\n]+)", text)
-                    if heading:
-                        values.update(
-                            title=heading[1], title_origin="retained_heading", title_range=heading.span(1)
-                        )
-                    key = "source-" + identity
-                    values.update(
-                        status="available" if selected["status"] == "available" else "partial",
-                        document=key,
-                        representation_ref=ref,
-                        coverage=representation["extraction_report"]["coverage"],
-                    )
-                    documents.append(
-                        SourceDocument(
-                            key=key,
-                            title=values["title"],
-                            source_path="research/sources/" + identity + ".txt",
-                            sha256=blob.sha256,
-                            purpose="primary",
-                        )
-                    )
-                    bindings[key] = dict(ref=ref.model_dump(mode="json"), blob=blob.model_dump(mode="json"))
+                with read_operation(repo):
+                    retained = _read_selected(repo, project, selected, values, identity, label)
+                if retained:
+                    document, binding = retained
+                    documents.append(document)
+                    bindings[document.key] = binding
         if number in overrides:
             assessment = overrides[number]
             if values["status"] == "not_acquired":
@@ -131,3 +90,49 @@ def freeze_sources(repo, project, result, mapping, selections, assessments):
                 bindings.pop(key)
         sources.append(ResearchSource(**values))
     return sources, documents, bindings
+
+
+def _read_selected(repo, project, selected, values, identity, label):
+    source_ref = ArtifactRef.model_validate(selected["source_revision_ref"])
+    metadata = repo.get(project, source_ref).payload
+    values.update(
+        acquisition_role=selected["role"],
+        source_revision_ref=source_ref,
+        acquisition_record_ref=selected["acquisition_record_ref"],
+        title=(metadata.get("title") or label)
+        if selected["status"] in ("available", "unconfirmed")
+        else label,
+        title_origin="source_metadata"
+        if selected["status"] in ("available", "unconfirmed") and metadata.get("title")
+        else "reported_label",
+        resolved_url=metadata["resolved_uri"],
+        limitations=values["limitations"] + selected["diagnostics"] + metadata["limitations"],
+    )
+    if selected["status"] in ("available", "unconfirmed") and selected["representation_refs"]:
+        if len(selected["representation_refs"]) != 1:
+            raise ContractError("research_select_one_source_representation")
+        ref = ArtifactRef.model_validate(selected["representation_refs"][0])
+        representation = repo.get(project, ref).payload
+        if representation["source_revision_ref"] != source_ref.model_dump(mode="json"):
+            raise ContractError("research_source_representation_mismatch")
+        blob = BlobRef.model_validate(representation["canonical_text_blob"] or representation["content_blob"])
+        text = repo.read_blob(project, ref, blob).decode("utf-8")
+        heading = re.match(r"\s*# ([^\r\n]+)", text)
+        if heading:
+            values.update(title=heading[1], title_origin="retained_heading", title_range=heading.span(1))
+        key = "source-" + identity
+        values.update(
+            status="available" if selected["status"] == "available" else "partial",
+            document=key,
+            representation_ref=ref,
+            coverage=representation["extraction_report"]["coverage"],
+        )
+        document = SourceDocument(
+            key=key,
+            title=values["title"],
+            source_path="research/sources/" + identity + ".txt",
+            sha256=blob.sha256,
+            purpose="primary",
+        )
+        return document, dict(ref=ref.model_dump(mode="json"), blob=blob.model_dump(mode="json"))
+    return None

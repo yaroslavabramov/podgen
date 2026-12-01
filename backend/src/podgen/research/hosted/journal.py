@@ -15,6 +15,11 @@ class ResearchJournal:
     def __init__(self, repo, project, run_id):
         self.repo, self.project, self.run_id = repo, project, run_id
 
+    def read_operation(self):
+        from podgen.persistence.read_authorization import read_operation
+
+        return read_operation(self.repo)
+
     def ref(self, key):
         return RuntimeRef(
             record_kind="tool_execution", record_id=uuid5(self.run_id, "hosted-research:" + key)

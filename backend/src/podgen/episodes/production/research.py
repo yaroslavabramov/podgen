@@ -5,9 +5,10 @@ from uuid import UUID, uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
+from podgen.research.hosted.commission import MissingManifest
 from podgen.research.hosted.contracts import Approval
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.research.hosted.service import advance, approve
+from podgen.research.hosted.service import advance
 
 
 def advance_job(parent, config, progress, run_id, provider):
@@ -18,19 +19,18 @@ def advance_job(parent, config, progress, run_id, provider):
             raise ContractError("episode_research_job_allowance_exhausted")
         jobs.append(identity)
     child = ResearchJournal(parent.repo, parent.project, UUID(identity))
-    manifest = child.get("manifest")
-    if manifest is None:
-        raise ContractError("episode_research_job_not_prepared")
-    if child.get("approval") is None:
-        approve(
-            child,
-            Approval(
-                request_hash=manifest["request_hash"],
-                reason=f"Episode {config.run_id}: bounded research allowance in its immutable configuration",
-                accepts_variable_provider_cost=config.settings.accepts_variable_research_cost,
-            ),
+
+    def episode_approval(request_hash):
+        return Approval(
+            request_hash=request_hash,
+            reason=f"Episode {config.run_id}: bounded research allowance in its immutable configuration",
+            accepts_variable_provider_cost=config.settings.accepts_variable_research_cost,
         )
-    state = advance(child, provider)
+
+    try:
+        state = advance(child, provider, approval_if_missing=episode_approval)
+    except MissingManifest as exc:
+        raise ContractError("episode_research_job_not_prepared") from exc
     if state["state"] == "completed":
         return state
     if state["state"] not in ("in_progress", "prepared", "result_processing_required"):
