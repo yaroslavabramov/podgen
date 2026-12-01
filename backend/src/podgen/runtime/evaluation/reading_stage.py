@@ -21,7 +21,7 @@ from podgen.writing.revision import verification
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.roles import WriteOutput
 
-from . import author_material, local_readmission, source_tool_contract
+from . import author_material, local_readmission, reader_transport, source_tool_contract
 from .contracts import RunFailure
 from .profiles import load_profile
 from .reading_workflow import VERSION, base_stage
@@ -145,6 +145,7 @@ def execute_reading_stage(
             source_tool_contract=source_tool_contract.from_manifest(manifest),
             source_instruction_variant=source_variant_for_request(manifest, stage),
             messages_tool_policy=tool_policy(manifest, stage),
+            reader_response_transport=reader_transport.for_stage(manifest, stage),
             fact_context_contract=fact_context.from_manifest(manifest),
             plan_selection_contract=selection_from_manifest(manifest),
             author_plan_handoff=author_plan.from_manifest(manifest),

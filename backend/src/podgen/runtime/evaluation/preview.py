@@ -37,7 +37,16 @@ from .workflow import prompt_stage
 
 @instruction_snapshot()
 def preview_request(
-    run_id, stage, profile, materials, *, snapshot=None, behavior_profile=None, editorial_pass=None, **inputs
+    run_id,
+    stage,
+    profile,
+    materials,
+    *,
+    snapshot=None,
+    behavior_profile=None,
+    editorial_pass=None,
+    reader_response_transport=None,
+    **inputs,
 ):
     from .editorial_continuation.preview import resolve as resolve_editorial_inputs
     from .planning_continuation.preview import validate as validate_continuation_preview
@@ -65,7 +74,10 @@ def preview_request(
     if snapshot:
         from podgen.runtime.models.provider_contracts import validate as validate_provider_contract
 
+        from .reader_transport import for_stage
+
         validate_provider_contract(snapshot.manifest, stage, profile)
+        reader_response_transport = for_stage(snapshot.manifest, stage)
         from podgen.writing.author_reply import verify_pin
 
         verify_pin(snapshot.manifest, materials.speaker_labels)
@@ -220,6 +232,7 @@ def preview_request(
             if snapshot
             else None,
             messages_tool_policy=messages_tool_policy,
+            reader_response_transport=reader_response_transport,
             prompt_cache_layout=cache_layout,
             fact_context_contract=fact_context.from_manifest(snapshot.manifest)
             if snapshot

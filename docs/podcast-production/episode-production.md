@@ -25,6 +25,33 @@ python -m podgen.episode_cli \
 
 Research is polled every 15 seconds by default. `--step` returns control when the coordinator must wait for another poll. Reuse the episode UUID to inspect or resume that episode. A different topic or configuration requires a new UUID.
 
+### Recoverable Terra readings
+
+For installations whose data policy allows temporary provider storage, create a
+Terra reviewer profile for new episodes:
+
+```sh
+python -m podgen.writing_cli \
+  --project "$PROJECT_ID" --actor "$ACTOR_ID" --objects "$OBJECT_STORE" \
+  profile-create --model gpt-6.1-terra --context-limit 200000 --output-limit 24576 \
+  --reasoning-effort medium --verbosity high --roles editorial_reviewer \
+  --allow-reader-background --out "$REVIEWER_PROFILE_REF"
+```
+
+Pass `--reviewer-profile "$REVIEWER_PROFILE_REF"` to `prepare` or `start`, or use
+that reference in `reviewer_profile_ref` in the settings file. The first script
+reading and its editorial rechecks save the response ID before polling. They use
+`background=true` and `store=false` under `openai-reader-background/1`. OpenAI
+keeps this data temporarily to enable retrieval, typically around ten minutes.
+[OpenAI background mode](https://developers.openai.com/api/docs/guides/background)
+[OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data)
+
+`resume` retrieves a known response without submitting again. If the provider
+never acknowledged the request or the response expired before capture, the run
+needs attention and keeps the original usage reservation. Saved run manifests
+keep their original transport. The permission only applies to script readings
+and rechecks, and fact and plan reviewers keep their existing request settings.
+
 ## Ownership and terminal states
 
 The parent saves the configuration, phase and deterministic child identities before dispatch. Each child owns its request, response, charges and recovery history. A project-scoped lock and conditional state transitions prevent two executors from adopting conflicting work. Access is checked at external actions and public reads.

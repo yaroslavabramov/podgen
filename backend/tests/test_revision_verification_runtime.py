@@ -6,7 +6,7 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import recheck_source
+from podgen.runtime.evaluation import reader_transport, recheck_source
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.reading_outcome import read_outcome
@@ -85,6 +85,7 @@ def test_pinned_second_editorial_reading_is_bound_to_each_real_revision_and_repl
             context_limit=200000,
             output_limit=24576,
             reasoning_effort="medium",
+            allow_reader_background=role == "reviewer" and profile_name == "production/1",
         ).ref
         options[role + "_profile"] = ref.model_dump_json()
     options["behavior_profile"] = profile_name
@@ -107,6 +108,8 @@ def test_pinned_second_editorial_reading_is_bound_to_each_real_revision_and_repl
         else None
     )
     assert manifest.get(verification.KEY) == pin
+    background = profile_name == "production/1"
+    assert manifest.get(reader_transport.KEY) == (reader_transport.VERSION if background else None)
 
     def request(stage):
         return journal.request(journal.invocation(run, stage))
@@ -136,6 +139,8 @@ def test_pinned_second_editorial_reading_is_bound_to_each_real_revision_and_repl
         assert json.loads((tmp_path / "wire.json").read_text())["request"] == request(stage)
 
     assert "revision_check" not in payload(request("reader-review"))
+    assert request("reader-review")["background"] is background
+    assert request("reader-review")["store"] is False
     check_preview("reader-review-1", output("revise-1"))
     if candidate:
         with pytest.raises(Conflict, match="revision_verification_source_mismatch"):
@@ -144,6 +149,8 @@ def test_pinned_second_editorial_reading_is_bound_to_each_real_revision_and_repl
     assert invoke(prefix, "resume", run_id=run, export_dir=tmp_path / "export") == 0
     for number in (1, 2):
         stage = f"reader-review-{number}"
+        assert request(stage)["background"] is background and request(stage)["store"] is False
+        assert request(f"fact-review-{number}")["background"] is False
         current = output(f"revise-{number}")
         operation = payload(request(f"revise-{number}"))["revision_operation"]
         assert operation["mode"] == ("sequence" if number == 1 else "structural")

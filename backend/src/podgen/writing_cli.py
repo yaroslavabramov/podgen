@@ -50,7 +50,12 @@ def parser(*, research=False):
     profile.add_argument(
         "--store",
         action="store_true",
-        help="Explicitly authorize provider response storage; required for background retrieval",
+        help="Explicitly authorize standard provider response storage",
+    )
+    profile.add_argument(
+        "--allow-reader-background",
+        action="store_true",
+        help="Allow temporary OpenAI storage for recoverable Terra script readings and rechecks",
     )
     profile.add_argument(
         "--roles",
@@ -248,6 +253,7 @@ def main(argv=None, *, research=False):
                 timeout_seconds=args.timeout_seconds,
                 background=args.background,
                 store=args.store,
+                allow_reader_background=args.allow_reader_background,
                 operation_id=args.operation_id,
                 roles=args.roles,
             )

@@ -8,6 +8,7 @@ from podgen.domain.errors import Conflict
 
 from .contracts import RunFailure
 from .count_failure_evidence import count_failure_evidence
+from .reader_transport import temporary_background
 from .source_tool_recovery import evidence_target, resume_authorization, retry_request
 from .technical_recovery_policy import KIND, MAX_STAGE_REPLACEMENTS, STATES, VERSION
 
@@ -195,6 +196,14 @@ def authorize_technical_recovery(
             data=dict(policy=VERSION, previous_status=target["status"]),
         )
         return journal.transition(target, "tool_running" if physical else "response_completed")
+    if receipt["submit_event_ref"] and temporary_background(journal.request(target)):
+        raise RunFailure(
+            "response_not_retrievable"
+            if turn.get("provider_response_id")
+            else "submission_acknowledgement_unknown",
+            run_id=command.run_id,
+            invocation_id=target_id,
+        )
     if sum(row["attempt_kind"] == KIND for row in rows) >= MAX_STAGE_REPLACEMENTS:
         raise RunFailure("technical_recovery_limit_exhausted", run_id=command.run_id, invocation_id=target_id)
     original = _record(journal, target)

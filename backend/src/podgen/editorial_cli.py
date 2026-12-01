@@ -169,6 +169,7 @@ def execute(args, repo, wire_ref):
         from podgen.runtime.evaluation.journal import EvaluationJournal
         from podgen.runtime.evaluation.preview import preview_request
         from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
+        from podgen.runtime.evaluation.reader_transport import pin as reader_transport_pin
 
         role_stage = {"anchor-repair": "review", "plan-target-repair": "plan-review"}.get(
             args.stage, args.stage
@@ -188,6 +189,9 @@ def execute(args, repo, wire_ref):
             snapshot=snapshot,
             behavior_profile=selected_behavior,
             editorial_pass=getattr(args, "editorial_pass", None),
+            reader_response_transport=reader_transport_pin(generation, args.project, args.stage, profile)
+            if snapshot is None
+            else None,
             **values,
         )
         result = dict(
@@ -212,7 +216,10 @@ def execute(args, repo, wire_ref):
         budget = (
             snapshot.manifest.get("role_input_budget", input_budget_for_profile("existing/1"))
             if snapshot
-            else input_budget_for_profile(selected_behavior or "production/1", model_window=bool(result["request"].get("metadata", {}).get("podgen_context_policy")))
+            else input_budget_for_profile(
+                selected_behavior or "production/1",
+                model_window=bool(result["request"].get("metadata", {}).get("podgen_context_policy")),
+            )
         )
         check_visible(result["request"], CONTRACT, max_visible_bytes=budget["visible_bytes"])
     return {key: value for key, value in result.items() if key != "request"}

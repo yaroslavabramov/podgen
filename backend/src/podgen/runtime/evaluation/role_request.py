@@ -91,6 +91,7 @@ def compile_reading_request(
     source_tool_contract=None,
     source_instruction_variant=None,
     messages_tool_policy=None,
+    reader_response_transport=None,
     **inputs,
 ):
     from podgen.writing.reading_views import reading_payload
@@ -179,10 +180,16 @@ def compile_reading_request(
     )
     from podgen.writing.research_materials.fact_source_mode import KEY, request
 
+    from .reader_transport import compile_body
     from .source_tool_contract import bind
 
     return request(
-        bind(body, stage, profile, source_tool_contract),
+        bind(
+            compile_body(body, stage, profile, reader_response_transport),
+            stage,
+            profile,
+            source_tool_contract,
+        ),
         (source_tool_contract or {}).get(KEY),
         source_instruction_variant=source_instruction_variant,
     )

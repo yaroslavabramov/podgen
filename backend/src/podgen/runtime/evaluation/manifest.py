@@ -28,7 +28,7 @@ from podgen.writing.research_materials.source_instruction_variant import KEY as 
 from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
 
-from . import source_tool_contract
+from . import reader_transport, source_tool_contract
 from .compiler import COMPILER_VERSION, materials_hash
 from .contracts import command_payload
 from .profiles import load_profile
@@ -79,11 +79,14 @@ def create_manifest(repo, generation, command, journal, materials):
     schemas = {}
     prompt_versions = {}
     source_variants = {}
+    reader_response_transport = None
     for stage in stages_for(command):
         profile = load_profile(generation, command.project_id, profile_for(command, stage), stage)
         behavior.validate_model(stage, profile)
         provider_contracts[stage] = provider_contract(profile)
         base = base_stage(stage)
+        if stage == "reader-review":
+            reader_response_transport = reader_transport.pin(generation, command.project_id, stage, profile)
         if independent(command) and base in ("reader-review", "fact-review", "revise"):
             role = "dual-revise" if base == "revise" else base
             if base == "reader-review" and stage != base and behavior.verification:
@@ -224,6 +227,8 @@ def create_manifest(repo, generation, command, journal, materials):
             source_acquisition=bool(preparation.get("acquisition")),
         )
     manifest[PROVIDER_KEY] = provider_contracts
+    if reader_response_transport is not None:
+        manifest[reader_transport.KEY] = reader_response_transport
     if editorial and behavior.plan_review_schema is not None:
         manifest[PRESERVE_KEY] = behavior.plan_review_schema
     if tools is not None:

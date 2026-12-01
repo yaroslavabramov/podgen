@@ -2,7 +2,9 @@
 
 import json
 
+from podgen.runtime.dispatch import before_external
 from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.reader_transport import temporary_background
 
 from .contracts import ProviderFault, WireReply
 from .response_content import binding_error
@@ -23,6 +25,10 @@ def retrieve(gateway, invocation, profile, *, guard, full_response=False):
     reply = _archived_completion(journal, invocation)
     if not identity and reply is None:
         return False
+    body = journal.request(invocation)
+    background = temporary_background(body)
+    if background and reply is not None and binding_error(json.loads(reply.body), body, identity):
+        reply = None
     guard()
     journal.event(
         invocation,
@@ -33,6 +39,9 @@ def retrieve(gateway, invocation, profile, *, guard, full_response=False):
     if reply is None and identity:
         provider = gateway.provider_factory(profile)
         try:
+            if background:
+                before_external("model_retrieve", str(invocation["invocation_id"]))
+                guard()
             reply = provider.retrieve(identity)
         except ProviderFault as fault:
             journal.event(invocation, "reconciliation_error", reply=fault.reply, data=dict(code=fault.code))
@@ -44,7 +53,6 @@ def retrieve(gateway, invocation, profile, *, guard, full_response=False):
                 ) from None
     if reply is None:
         return False
-    body = journal.request(invocation)
     try:
         response = json.loads(reply.body)
         error = (

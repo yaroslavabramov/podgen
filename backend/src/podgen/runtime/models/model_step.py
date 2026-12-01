@@ -86,10 +86,15 @@ class ModelStep:
             if register is not None:
                 register(j, step.phase)
             contract = record["context"].get("role_input_contract")
+            from podgen.runtime.evaluation.reader_transport import validate as validate_reader_transport
+
             from .provider_contracts import validate as validate_provider_contract
 
             validate_provider_contract(
                 manifest, body["metadata"].get("podgen_stage", invocation.get("stage")), profile
+            )
+            validate_reader_transport(
+                body, manifest, invocation.get("stage"), profile, role=invocation["operation_kind"] == "role"
             )
             expected_contract = manifest.get("input_contract")
             if expected_contract == "editorial-role-packets/1" and contract != expected_contract:

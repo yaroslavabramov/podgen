@@ -5,7 +5,9 @@ import re
 import time
 
 from podgen.domain.errors import ContractError
+from podgen.runtime.dispatch import before_external
 from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.reader_transport import temporary_background
 
 from .contracts import ProviderFault
 from .response_content import binding_error, output_text
@@ -90,17 +92,21 @@ class ModelGateway:
     ):
         """Validate a submitted response identically on initial receipt and reconciliation."""
         j = self.journal
+        background = temporary_background(body)
         deadline = time.monotonic() + float(profile.timeout_policy.get("poll_deadline_seconds", 1800))
         while True:
+            unreadable = (
+                "waiting" if background and invocation.get("provider_response_id") else "outcome_unknown"
+            )
             try:
                 response = json.loads(raw)
             except (ValueError, TypeError):
-                self._fail(invocation, "provider_malformed_response", status="outcome_unknown")
+                self._fail(invocation, "provider_malformed_response", status=unreadable)
             if not isinstance(response, dict):
-                self._fail(invocation, "provider_malformed_response", status="outcome_unknown")
+                self._fail(invocation, "provider_malformed_response", status=unreadable)
             mismatch = binding_error(response, body, invocation.get("provider_response_id"))
             if mismatch:
-                self._fail(invocation, mismatch)
+                self._fail(invocation, mismatch, status=unreadable if background else "failed")
             status = response.get("status")
             response_id = response.get("id")
             if not isinstance(response_id, str) or not re.fullmatch(r"resp_[A-Za-z0-9_-]+", response_id):
@@ -133,7 +139,7 @@ class ModelGateway:
                     "cancelled": "provider_cancelled",
                 }.get(status, "provider_unknown_status")
                 self._fail(invocation, code)
-            if not reconciled and not profile.generation_parameters.get("store"):
+            if not (background or reconciled or profile.generation_parameters.get("store")):
                 self._fail(invocation, "response_not_retrievable", status="outcome_unknown")
             if time.monotonic() >= deadline:
                 j.transition(invocation, "waiting", provider_id=response_id)
@@ -142,8 +148,10 @@ class ModelGateway:
                     run_id=invocation["run_id"],
                     invocation_id=invocation["invocation_id"],
                 )
-            guard()
             self.sleep(self.poll_seconds)
+            if background:
+                before_external("model_retrieve", str(invocation["invocation_id"]))
+            guard()
             try:
                 if provider is None:
                     provider = self.provider_factory(profile)
@@ -172,6 +180,8 @@ class ModelGateway:
             pass
         phase = self.journal.publication(invocation)
         phase.event("provider_response", reply=reply, data={"provider_response_id": provider_id})
+        if provider_id and temporary_background(body) and value.get("status") in ("queued", "in_progress"):
+            phase.transition("waiting", provider_id=provider_id)
         if provider_id and value.get("status") == "completed":
             usage = value.get("usage") or {}
             if isinstance(usage, dict) and all(

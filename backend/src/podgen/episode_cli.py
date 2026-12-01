@@ -9,6 +9,7 @@ from uuid import UUID
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
+from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.episodes.production.contracts import (
@@ -65,6 +66,7 @@ def parser():
             child.add_argument("--target-seconds", type=int, default=810)
             child.add_argument("--max-seconds", type=int, default=900)
             child.add_argument("--settings", type=Path)
+            child.add_argument("--reviewer-profile", type=Path, help="Use this model profile reference JSON")
             child.add_argument("--research-template", type=Path)
             child.add_argument("--audio-template", type=Path)
             child.add_argument("--max-research-jobs", type=int)
@@ -128,6 +130,12 @@ def configuration(args, repo, project):
             args.audio_template,
             max_research_jobs=args.max_research_jobs,
             audio_budget=args.audio_budget_usd,
+        )
+    if args.reviewer_profile is not None:
+        settings = settings.model_copy(
+            update=dict(
+                reviewer_profile_ref=ArtifactRef.model_validate_json(args.reviewer_profile.read_bytes())
+            )
         )
     if settings.audio_verification is None:
         # New episodes recognize their assembled master and repair added or omitted content.
