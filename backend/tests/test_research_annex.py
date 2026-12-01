@@ -92,6 +92,17 @@ def test_full_selected_supplemental_report_is_bound_to_exact_plan_and_writer(
                 else []
             )
 
+        def event_metadata(self, roots):
+            from podgen.runtime.evaluation.history_metadata import project
+
+            for current in roots:
+                for item in self.events(current):
+                    record = self.records[item["record_id"]]
+                    yield project(ref, item["event_kind"], current["invocation_id"], record["data"])
+
+        def read_many(self, references):
+            return [self.read(reference) for reference in references]
+
         def read(self, target):
             if target.record_id == row["output_record_id"]:
                 return self.output(row)

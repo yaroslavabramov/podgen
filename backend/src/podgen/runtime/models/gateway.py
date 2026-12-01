@@ -55,7 +55,7 @@ class ModelGateway:
             fault.code, run_id=invocation["run_id"], invocation_id=invocation["invocation_id"]
         ) from None
 
-    def invoke(self, invocation, profile, *, limits, totals, guard):
+    def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None):
         from podgen.runtime.evaluation.technical_recovery import validate_stage
 
         if invocation.get("attempt_index", 0):
@@ -64,7 +64,12 @@ class ModelGateway:
             return json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False)
         from podgen.runtime.evaluation.source_tool_contract import applies, from_manifest
 
-        contract = from_manifest(self.journal.manifest(invocation["run_id"]))
+        manifest_snapshot = (
+            manifest_snapshot
+            if manifest_snapshot is not None
+            else self.journal.manifest(invocation["run_id"])
+        )
+        contract = from_manifest(manifest_snapshot)
         if (
             contract is not None
             and invocation["operation_kind"] == "role"
@@ -76,11 +81,25 @@ class ModelGateway:
 
             try:
                 return invoke_tools(
-                    self, invocation, profile, contract, limits=limits, totals=totals, guard=guard
+                    self,
+                    invocation,
+                    profile,
+                    contract,
+                    limits=limits,
+                    totals=totals,
+                    guard=guard,
+                    manifest_snapshot=manifest_snapshot,
                 )
             except ContractError as error:
                 self._fail(invocation, error.code, status="validation_failed")
-        return self.invoke_once(invocation, profile, limits=limits, totals=totals, guard=guard)
+        return self.invoke_once(
+            invocation,
+            profile,
+            limits=limits,
+            totals=totals,
+            guard=guard,
+            manifest_snapshot=manifest_snapshot,
+        )
 
     def invoke_once(self, invocation, profile, *, prepared_phase=None, **options):
         from .model_step import ModelStep
@@ -88,7 +107,17 @@ class ModelGateway:
         return ModelStep(self, invocation, prepared_phase).invoke(profile, **options)
 
     def _receive(
-        self, invocation, profile, body, provider, raw, guard, *, full_response=False, reconciled=False
+        self,
+        invocation,
+        profile,
+        body,
+        provider,
+        raw,
+        guard,
+        *,
+        full_response=False,
+        reconciled=False,
+        manifest_snapshot=None,
     ):
         """Validate a submitted response identically on initial receipt and reconciliation."""
         j = self.journal
@@ -163,9 +192,11 @@ class ModelGateway:
                 raise RunFailure(
                     fault.code, run_id=invocation["run_id"], invocation_id=invocation["invocation_id"]
                 ) from None
-            raw = self._archive_reply(invocation, reply, body, expected_id=response_id)
+            raw = self._archive_reply(
+                invocation, reply, body, expected_id=response_id, manifest_snapshot=manifest_snapshot
+            )
 
-    def _archive_reply(self, invocation, reply, body, expected_id=None):
+    def _archive_reply(self, invocation, reply, body, expected_id=None, *, manifest_snapshot=None):
         provider_id = None
         try:
             value = json.loads(reply.body)
@@ -197,7 +228,12 @@ class ModelGateway:
                     phase.cached_input_tokens = cached
                 from podgen.runtime.evaluation import cost_budget
 
-                budget = cost_budget.active(self.journal.manifest(invocation["run_id"]))
+                manifest = (
+                    manifest_snapshot
+                    if manifest_snapshot is not None
+                    else self.journal.manifest(invocation["run_id"])
+                )
+                budget = cost_budget.active(manifest)
                 if budget is not None and usage.get("output_tokens") is not None:
                     try:
                         phase.cost_microusd = cost_budget.charge(budget, body["model"], value)

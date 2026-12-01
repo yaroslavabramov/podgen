@@ -34,8 +34,7 @@ def stage_for_attempt(journal, run_id, attempt_id):
 
 
 def _authorize(repo, tx, project, run_id, rows):
-    for set_id in {row["input_set_id"] for row in rows}:
-        access.inputs(repo, tx, project, run_id, set_id)
+    access.input_sets(repo, tx, project, run_id, [(s, False) for s in {row["input_set_id"] for row in rows}])
     access.entry_privacy(tx, project, [row["entry_id"] for row in rows])
 
 
@@ -45,3 +44,11 @@ def project_attempts(repo, project, run_id, stage):
 
     with _read_connection(repo) as tx:
         return attempts(repo, tx, project, run_id, stage)
+
+
+@current_inputs
+def project_attempts_many(repo, project, run_id, stages):
+    from .current_state import attempts_many
+
+    with _read_connection(repo) as tx:
+        return attempts_many(repo, tx, project, run_id, stages)

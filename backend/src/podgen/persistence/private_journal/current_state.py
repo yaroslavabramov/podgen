@@ -36,37 +36,41 @@ def authorize_history(repo, tx, project, run_id, attempts, *, step_id=None):
     )
     if row["denied"]:
         raise AccessDenied()
-    for set_id in row["sets"]:
-        access.inputs(repo, tx, project, run_id, set_id)
+    access.input_sets(repo, tx, project, run_id, [(s, False) for s in row["sets"]])
 
 
 def attempts(repo, tx, project, run_id, stage):
+    return attempts_many(repo, tx, project, run_id, [stage])[stage]
+
+
+def attempts_many(repo, tx, project, run_id, stages):
     access.run_access(repo, tx, project, run_id)
     rows = list(
         query(
             tx,
-            """SELECT descriptor FROM execution_attempt_states
-        WHERE project_id=:p AND run_id=:r AND stage=:stage""",
+            "SELECT descriptor FROM execution_attempt_states WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))",
             p=project,
             r=run_id,
-            stage=stage,
+            stages=list(stages),
         ).mappings()
     )
     private = [identity_row(row["descriptor"]) for row in rows]
     legacy = list(
         query(
             tx,
-            """SELECT * FROM evaluation_model_invocations
-        WHERE project_id=:p AND run_id=:r AND stage=:stage""",
+            "SELECT * FROM evaluation_model_invocations WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))",
             p=project,
             r=run_id,
-            stage=stage,
+            stages=list(stages),
         ).mappings()
     )
     result = {row["invocation_id"]: dict(row) for row in legacy}
     result.update((row["invocation_id"], row) for row in private)
     authorize_history(repo, tx, project, run_id, list(result))
-    return sorted(result.values(), key=lambda row: row["attempt_index"])
+    grouped = {stage: [] for stage in stages}
+    for row in result.values():
+        grouped[row["stage"]].append(row)
+    return {stage: sorted(values, key=lambda r: r["attempt_index"]) for stage, values in grouped.items()}
 
 
 def turns(journal, tx, root, *, index=None):

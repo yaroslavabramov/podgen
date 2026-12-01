@@ -132,19 +132,13 @@ def commit(repo, project, command):
 
 
 def authorize_command(repo, tx, project, command, *, parent_rows=None):
-    access.inputs(
-        repo,
-        tx,
-        project,
-        command.run_id,
-        command.input_set_id,
-        action=command.action,
-        write=True,
-        adopt=command.kind == "legacy_adopted",
-    )
     if parent_rows is None:
         parent_rows = control.parents(repo, tx, project, command, authorize=False)
-    control.authorize_parents(repo, tx, project, command, parent_rows, privacy=False)
+    requests = [(command.input_set_id, command.action)]
+    requests.extend((set_id, False) for set_id in {row["input_set_id"] for row in parent_rows.values()})
+    access.input_sets(
+        repo, tx, project, command.run_id, requests, write=True, adopt=command.kind == "legacy_adopted"
+    )
     bindings.validate(tx, project, command, parent_rows)
     for obj in command.objects.values():
         if isinstance(obj, PrivateObjectUse):

@@ -1,7 +1,7 @@
 """Fresh semantic provenance checks without exposing private execution bytes."""
 
 from podgen.domain.errors import AccessDenied
-from podgen.persistence.execution.live import authorize
+from podgen.persistence.execution.live import authorize_many
 
 
 def authorize_sources(repo, tx, project, sources):
@@ -9,5 +9,4 @@ def authorize_sources(repo, tx, project, sources):
     # They must never enter the cross-snapshot RuntimeGraph metadata cache.
     if any(source["denied"] for source in sources):
         raise AccessDenied()
-    for set_id in {source["input_set_id"] for source in sources}:
-        authorize(repo, tx, project, set_id)
+    authorize_many(repo, tx, project, [(s, False) for s in {source["input_set_id"] for source in sources}])

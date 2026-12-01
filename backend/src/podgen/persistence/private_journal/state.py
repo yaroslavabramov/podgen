@@ -62,8 +62,9 @@ def facts(repo, project, run_id, *, attempt_id=None, step_id=None, include_data=
                 step=step_id,
             ).mappings()
         ]
-        for set_id in {row["input_set_id"] for row in rows}:
-            access.inputs(repo, tx, project, run_id, set_id)
+        access.input_sets(
+            repo, tx, project, run_id, [(s, False) for s in {row["input_set_id"] for row in rows}]
+        )
         access.entry_privacy(tx, project, [row["entry_id"] for row in rows])
         return rows
 

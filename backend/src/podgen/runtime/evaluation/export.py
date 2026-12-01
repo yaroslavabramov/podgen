@@ -87,7 +87,14 @@ def export_run(repo, project, run_id, directory):
         result["planning_continuation"] = manifest["planning_continuation"]
     from .total_input_recovery import effective_ceiling
 
-    ceiling = effective_ceiling(journal, run_id)
+    export_stages = manifest.get("stages", STAGES)
+    attempt_rows = journal.attempts_many(run_id, export_stages)
+    ceiling = effective_ceiling(
+        journal,
+        run_id,
+        manifest=manifest,
+        attempts=[row for stage in export_stages for row in attempt_rows[stage]],
+    )
     if ceiling != manifest["command"]["limits"]["max_total_input_tokens"]:
         result["authorized_max_total_input_tokens"] = ceiling
     manifest_ref = RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"])
@@ -97,8 +104,8 @@ def export_run(repo, project, run_id, directory):
     )
     from .reading_workflow import VERSION, base_stage
 
-    for stage in manifest.get("stages", STAGES):
-        attempts = journal.attempts(run_id, stage)
+    for stage in export_stages:
+        attempts = attempt_rows[stage]
         if not attempts:
             continue
         for invocation in attempts:
@@ -121,7 +128,13 @@ def export_run(repo, project, run_id, directory):
                 and invocation["status"] != "completed"
             )
             search_usage = _export_attempt(
-                journal, invocation, base, write_json, directory, recover_web_tail=recover_web_tail
+                journal,
+                invocation,
+                base,
+                write_json,
+                directory,
+                recover_web_tail=recover_web_tail,
+                manifest_snapshot=manifest,
             )
             if "web_search" in result and search_usage:
                 for key, count in search_usage.items():

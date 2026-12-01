@@ -346,6 +346,9 @@ class WritingEvaluation:
                 checkpoint=checkpoint_guard,
             )
 
+            if guard.supports_publication_snapshot:
+                materials = materials.for_execution(journal.execution, command.run_id)
+
             corpus = None
             if source_contract(manifest) is not None:
                 from podgen.retrieval import RetrievalUnavailable
@@ -440,12 +443,17 @@ class WritingEvaluation:
                 except (RunFailure, ContractError) as error:
                     journal.status(command.run_id, "needs_attention", error.code)
                     raise
-            from .total_input_recovery import effective_ceiling
+            from .total_input_recovery import attempt_snapshot, effective_ceiling
 
-            gateway.total_input_ceiling = effective_ceiling(journal, command.run_id)
+            budget_attempts = attempt_snapshot(journal, command.run_id, manifest=manifest)
+            gateway.total_input_ceiling = effective_ceiling(
+                journal, command.run_id, manifest=manifest, attempts=budget_attempts
+            )
             from .total_input_recovery import effective_cost_limit
 
-            gateway.cost_limit_microusd = effective_cost_limit(journal, command.run_id)
+            gateway.cost_limit_microusd = effective_cost_limit(
+                journal, command.run_id, manifest=manifest, attempts=budget_attempts
+            )
             if not stop_after_plan:
                 checkpoint.mark(journal, "resumed", datetime.now(timezone.utc))
             journal.status(command.run_id, "running")

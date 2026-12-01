@@ -53,6 +53,9 @@ class Journal:
     def invocation(self, run_id, name):
         return self.rows.get(name)
 
+    def attempts_many(self, run_id, stages):
+        return {stage: self.attempts(run_id, stage) for stage in stages}
+
     def attempts(self, run_id, name):
         return [self.rows[name]] if name in self.rows else []
 

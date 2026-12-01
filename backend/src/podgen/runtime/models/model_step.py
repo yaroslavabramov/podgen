@@ -258,12 +258,23 @@ class ModelStep:
             except ProviderFault as fault:
                 self.gateway._fault(invocation, fault, "submit")
             raw = self.gateway._archive_reply(
-                invocation, reply, body, expected_id=invocation.get("provider_response_id")
+                invocation,
+                reply,
+                body,
+                expected_id=invocation.get("provider_response_id"),
+                manifest_snapshot=manifest,
             )
         else:
             raw = j.last_response(invocation)
             if raw is None:
                 step.fail(invocation, "submission_acknowledgement_unknown", status="outcome_unknown")
         return self.gateway._receive(
-            invocation, profile, body, provider, raw, guard, full_response=full_response
+            invocation,
+            profile,
+            body,
+            provider,
+            raw,
+            guard,
+            full_response=full_response,
+            manifest_snapshot=manifest,
         )

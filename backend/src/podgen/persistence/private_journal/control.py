@@ -183,7 +183,15 @@ def recovery(repo, tx, project, command, previous, rows):
 
 
 def authorize_parents(repo, tx, project, command, rows, *, privacy=True):
-    for set_id in {row["input_set_id"] for row in rows.values()} - {command.input_set_id}:
-        access.inputs(repo, tx, project, command.run_id, set_id)
+    access.input_sets(
+        repo,
+        tx,
+        project,
+        command.run_id,
+        [
+            (set_id, False)
+            for set_id in {row["input_set_id"] for row in rows.values()} - {command.input_set_id}
+        ],
+    )
     if privacy:
         access.conditions(tx, project, rows, ())

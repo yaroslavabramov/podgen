@@ -102,8 +102,11 @@ def publish(repo, tx, project, command):
         )
         if {row["entry_id"] for row in rows} != set(batch):
             raise ContractError("semantic_execution_source_missing")
-        for run_id, set_id in {(row["run_id"], row["input_set_id"]) for row in rows}:
-            access.inputs(repo, tx, project, run_id, set_id)
+        sets_by_run = {}
+        for row in rows:
+            sets_by_run.setdefault(row["run_id"], set()).add(row["input_set_id"])
+        for run_id, sets in sets_by_run.items():
+            access.input_sets(repo, tx, project, run_id, [(s, False) for s in sets])
         access.entry_privacy(tx, project, batch)
     references = {ref.record_id for _, _, ref in walk_values(result.payload) if isinstance(ref, RuntimeRef)}
     aliases = {}

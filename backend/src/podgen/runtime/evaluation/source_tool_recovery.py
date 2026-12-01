@@ -184,11 +184,11 @@ def continuation(journal, root, *, receipt_metadata=None):
     return auth["source_tool_resume"]["turn_index"], records
 
 
-def turn_input_policy(journal, root):
+def turn_input_policy(journal, root, *, manifest=None):
     """A local allowance covers one exact turn, including credit retries of that same request."""
     from .input_budget_recovery import DEFAULTS, effective_limits
 
-    manifest = journal.manifest(root["run_id"])
+    manifest = manifest if manifest is not None else journal.manifest(root["run_id"])
     limits = effective_limits(journal, root, manifest=manifest)
     policy = {None: manifest.get("role_input_budget", DEFAULTS).copy()}
     for ancestor in reversed(lineage(journal, root)):

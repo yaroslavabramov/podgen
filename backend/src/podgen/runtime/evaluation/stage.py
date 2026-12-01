@@ -150,7 +150,14 @@ def execute_stage(
             record = journal.output(invocation)
             output = record["output"]
             break
-        raw = gateway.invoke(invocation, profile, limits=command.limits, totals=charged, guard=guard)
+        raw = gateway.invoke(
+            invocation,
+            profile,
+            limits=command.limits,
+            totals=charged,
+            guard=guard,
+            manifest_snapshot=manifest,
+        )
         repair_choices = None
         try:
             if invocation["operation_kind"] == "anchor_repair":

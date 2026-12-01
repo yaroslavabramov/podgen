@@ -28,12 +28,21 @@ from .search_argument_errors import KEY as SEARCH_ARGUMENT_KEY
 from .tool_gateway import _account, _calls, _execute
 
 
-def invoke(gateway, root, profile, contract, *, limits, totals, guard):
+def invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
     with gateway.journal.runtime_graph():
-        return _invoke(gateway, root, profile, contract, limits=limits, totals=totals, guard=guard)
+        return _invoke(
+            gateway,
+            root,
+            profile,
+            contract,
+            limits=limits,
+            totals=totals,
+            guard=guard,
+            manifest_snapshot=manifest_snapshot,
+        )
 
 
-def _invoke(gateway, root, profile, contract, *, limits, totals, guard):
+def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
     from podgen.runtime.evaluation.source_tool_contract import batched
 
     journal = gateway.journal
@@ -52,13 +61,15 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard):
 
     history = ResearchHistory(journal, root)
     start_turn, prefix_receipts = continuation(journal, root, receipt_metadata=history.result_metadata)
-    input_policy = turn_input_policy(journal, root)
+    manifest_snapshot = (
+        manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
+    )
+    input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot)
     ancestors = lineage(journal, root)
     original = journal.request(root)
     original_record = journal.read(
         RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
     )
-    manifest_snapshot = journal.manifest(root["run_id"])
     task = (
         original if ancestors[0]["invocation_id"] == root["invocation_id"] else journal.request(ancestors[0])
     )

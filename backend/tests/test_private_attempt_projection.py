@@ -325,3 +325,28 @@ def test_current_read_cost_does_not_grow_with_repeated_observations(attempts_cas
         event.remove(case.repo.database.engine, "before_cursor_execute", capture)
     assert len(statements) <= 12
     assert not any("data->'state'" in sql or "archive_payloads" in sql for sql in statements)
+
+
+def test_stage_batch_reads_one_descriptor_set_and_keeps_withdrawal_scope(attempts_case, monkeypatch):
+    case = attempts_case
+    case.journal.attempts_many(case.run_id, ["draft", "review", "plan"])
+    calls, original = [], attempt_projection.query
+
+    def capture(tx, sql, **params):
+        calls.append(sql)
+        return original(tx, sql, **params)
+
+    monkeypatch.setattr(attempt_projection, "query", capture)
+    grouped = case.journal.attempts_many(case.run_id, ["draft", "review", "plan"])
+    assert [len(grouped[s]) for s in ("draft", "review", "plan")] == [2, 1, 0]
+    assert len(calls) == 2
+    assert grouped["draft"] == case.journal.attempts(case.run_id, "draft")
+    DependencyLedger(case.repo).invalidate(
+        case.project, case.late_source.ref, reason="SYNTHETIC batch withdrawal", category="access"
+    )
+    assert case.journal.attempts_many(case.run_id, ["draft", "plan"]) == {
+        "draft": grouped["draft"],
+        "plan": [],
+    }
+    with pytest.raises(AccessDenied):
+        case.journal.attempts_many(case.run_id, ["draft", "review"])

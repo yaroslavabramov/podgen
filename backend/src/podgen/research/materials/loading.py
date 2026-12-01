@@ -1,6 +1,6 @@
 """Reauthorize exact report/source blobs on every load, including frozen resumes."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from typing import Callable
 
@@ -27,6 +27,16 @@ class ResearchMaterials:
     runtime_admissions: list = field(default_factory=list, compare=False, repr=False)
     runtime_annex: dict = field(default_factory=dict, compare=False, repr=False)
     document_bindings: dict | None = field(default=None, compare=False, repr=False)
+
+    def for_execution(self, store, run_id):
+        """An execution-owned view; its callable checks current rights on every use.
+
+        Frozen packet identity and run-local admission containers are shared.
+        This value carries an input owner, never an authorization snapshot.
+        """
+        if run_id not in store.sets:
+            raise ContractError("execution_material_inputs_not_prepared")
+        return replace(self, authorize=lambda: store.authorize_inputs(run_id, action=True))
 
     @property
     def case_id(self):

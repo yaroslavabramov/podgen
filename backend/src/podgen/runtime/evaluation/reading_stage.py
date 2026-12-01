@@ -183,6 +183,7 @@ def execute_reading_stage(
                 limits=command.limits,
                 totals={key: totals[key] + prior[key] for key in totals},
                 guard=guard,
+                manifest_snapshot=manifest,
             )
         try:
             raw = author_material.unwrap(raw, stage, manifest.get("role_projection_version"))

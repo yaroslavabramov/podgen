@@ -11,8 +11,6 @@ from podgen.persistence.execution.descriptors import DescriptorCache
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import _read_connection, checked_node, object_io, read_operation
 
-from . import access
-
 
 class ExecutionArchiveAdapter:
     def __init__(self, repo, project):
@@ -26,7 +24,6 @@ class ExecutionArchiveAdapter:
             raise ContractError("private_archive_batch_too_large")
         if not references:
             return {}
-        columns = "*" if include_payload else "entry_id,run_id,input_set_id,projection_version,archive_views"
         with _read_connection(self.repo) as tx:
             # These grants belong only to this exact authorization snapshot.
             # Remote object I/O and publication clear it through ReadOperation.
@@ -46,20 +43,11 @@ class ExecutionArchiveAdapter:
                     result[ref.record_id] = deepcopy(saved)
             if not pending:
                 return result
-            entries = list(
-                query(
-                    tx,
-                    f"""SELECT {columns} FROM execution_entries
-                WHERE project_id=:p AND archive_ids && CAST(:ids AS uuid[])""",
-                    p=self.project,
-                    ids=list({ref.record_id for ref in pending}),
-                ).mappings()
-            )
+            from .metadata_access import entries as read_entries
+
+            entries = read_entries(self.repo, tx, self.project, pending, include_payload=include_payload)
             if not entries:
                 return result
-            for run_id, set_id in {(row["run_id"], row["input_set_id"]) for row in entries}:
-                access.inputs(self.repo, tx, self.project, run_id, set_id)
-            access.entry_privacy(tx, self.project, [row["entry_id"] for row in entries])
             requested = {}
             for ref in references:
                 if ref.record_id in requested and requested[ref.record_id] != ref.record_kind:

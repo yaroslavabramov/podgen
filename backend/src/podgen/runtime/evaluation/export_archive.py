@@ -18,7 +18,9 @@ def read_many(journal, references):
     return journal.read_many(references)
 
 
-def export_attempt(journal, invocation, base, write_json, directory, *, recover_web_tail=False):
+def export_attempt(
+    journal, invocation, base, write_json, directory, *, recover_web_tail=False, manifest_snapshot=None
+):
     request_ref = RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
     with journal.read_operation():
         request = journal.read(request_ref)
@@ -30,7 +32,7 @@ def export_attempt(journal, invocation, base, write_json, directory, *, recover_
         search_usage = _events(
             journal, invocation, directory / base, Path(spool), recover_web_tail=recover_web_tail
         )
-        _turns(journal, invocation, base, directory, Path(spool))
+        _turns(journal, invocation, base, directory, Path(spool), manifest_snapshot=manifest_snapshot)
     return search_usage
 
 
@@ -102,11 +104,14 @@ def _events(journal, invocation, directory, spool, *, recover_web_tail=False):
     return usage.result()
 
 
-def _turns(journal, invocation, base, directory, spool):
+def _turns(journal, invocation, base, directory, spool, *, manifest_snapshot=None):
     from .source_tool_contract import applies, from_manifest
 
     if invocation["operation_kind"] != "role" or not applies(
-        invocation["stage"], from_manifest(journal.manifest(invocation["run_id"]))
+        invocation["stage"],
+        from_manifest(
+            manifest_snapshot if manifest_snapshot is not None else journal.manifest(invocation["run_id"])
+        ),
     ):
         return
     for turns in turn_pages(journal, invocation):

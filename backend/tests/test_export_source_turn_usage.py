@@ -38,7 +38,7 @@ def export_saved(journal, directory, monkeypatch):
         lambda *args: SimpleNamespace(authorizations=()),
     )
     monkeypatch.setattr(
-        "podgen.runtime.evaluation.total_input_recovery.effective_ceiling", lambda *args: 1000000
+        "podgen.runtime.evaluation.total_input_recovery.effective_ceiling", lambda *args, **kwargs: 1000000
     )
     # These cases have no editorial file graph; source accounting retains its actual manifest.
     monkeypatch.setattr(

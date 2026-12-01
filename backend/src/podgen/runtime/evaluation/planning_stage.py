@@ -133,7 +133,14 @@ def execute_planning_stage(
     prior = prior_attempt_usage(journal, invocation, profile)
     charged = {key: totals[key] + prior[key] for key in ("input", "output")}
     if invocation["status"] != "completed":
-        raw = gateway.invoke(invocation, profile, limits=command.limits, totals=charged, guard=guard)
+        raw = gateway.invoke(
+            invocation,
+            profile,
+            limits=command.limits,
+            totals=charged,
+            guard=guard,
+            manifest_snapshot=manifest,
+        )
         repair_choices = None
         try:
             load_unique_json(raw)

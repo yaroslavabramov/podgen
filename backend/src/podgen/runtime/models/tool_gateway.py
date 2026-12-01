@@ -232,11 +232,20 @@ def _execute(journal, root, corpus, contract, call, index, turn, guard, history)
     return projection(call["name"], result) if projection else result
 
 
-def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard):
+def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
     if contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8"):
         from .research_tool_gateway import invoke
 
-        return invoke(gateway, root, profile, contract, limits=limits, totals=totals, guard=guard)
+        return invoke(
+            gateway,
+            root,
+            profile,
+            contract,
+            limits=limits,
+            totals=totals,
+            guard=guard,
+            manifest_snapshot=manifest_snapshot,
+        )
     journal = gateway.journal
     if root["status"] in ("failed", "validation_failed", "outcome_unknown"):
         gateway._fail(root, "invocation_requires_new_attempt_or_reconciliation", status=root["status"])
@@ -245,12 +254,14 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard):
     from podgen.runtime.evaluation.source_tool_recovery import continuation, turn_input_policy
 
     start_turn, prefix_receipts = continuation(journal, root)
-    input_policy = turn_input_policy(journal, root)
+    manifest_snapshot = (
+        manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
+    )
+    input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot)
     original = journal.request(root)
     original_record = journal.read(
         RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
     )
-    manifest_snapshot = journal.manifest(root["run_id"])
     allowed_choices = {"auto"}
     if (
         start_turn == contract["max_model_turns"] - 1

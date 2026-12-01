@@ -71,7 +71,8 @@ class MemoryJournal:
 
         ref = uuid4()
         self.records[ref] = dict(
-            request_blob=self.blob(json.dumps(body).encode()).model_dump(mode="json"), context=deepcopy(context or {})
+            request_blob=self.blob(json.dumps(body).encode()).model_dump(mode="json"),
+            context=deepcopy(context or {}),
         )
         return ref
 
@@ -138,6 +139,9 @@ class MemoryJournal:
             if value is not None:
                 row[{"provider_id": "provider_response_id"}.get(key, key)] = value
         return row.copy()
+
+    def attempts_many(self, run_id, stages):
+        return {stage: self.attempts(run_id, stage) for stage in stages}
 
     def attempts(self, run_id, stage):
         return [
