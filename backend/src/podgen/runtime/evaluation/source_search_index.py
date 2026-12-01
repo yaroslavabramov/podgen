@@ -123,7 +123,7 @@ class PostgresSearchIndex:
 
     def permitted(self):
         return (
-            "WITH permitted AS MATERIALIZED (SELECT * FROM source_search_chunks WHERE "
+            "WITH permitted AS NOT MATERIALIZED (SELECT * FROM source_search_chunks WHERE "
             + WHERE
             + " AND source_id=ANY(:scope)) "
         )

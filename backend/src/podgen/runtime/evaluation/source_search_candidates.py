@@ -40,9 +40,12 @@ def candidates(index, text, vector, allowed, limit, *, group_exact):
         with index.access.transaction() as (tx, _):
             for name, base in branches.items():
                 if group_exact:
+                    # SHA columns permit only 64 hexadecimal characters or NULL.
+                    # The empty sentinel preserves NULL matching while allowing a
+                    # hash join instead of rescanning a spilled corpus per hit.
                     statement = index.permitted() + ", scored AS (" + base + "), selected AS MATERIALIZED ("
                     statement += "SELECT passage_sha256,max(score) AS score,min(source_id) AS first_source,min(start_offset) AS first_start FROM scored GROUP BY passage_sha256 ORDER BY score DESC,first_source,first_start,passage_sha256 LIMIT :limit) "
-                    statement += "SELECT s.passage_sha256,s.score,jsonb_agg(jsonb_build_object('source_id',p.source_id,'start',p.start_offset,'end',p.end_offset) ORDER BY p.source_id,p.start_offset,p.end_offset) AS aliases FROM selected s JOIN permitted p ON p.passage_sha256 IS NOT DISTINCT FROM s.passage_sha256 GROUP BY s.passage_sha256,s.score,s.first_source,s.first_start ORDER BY s.score DESC,s.first_source,s.first_start,s.passage_sha256"
+                    statement += "SELECT s.passage_sha256,s.score,jsonb_agg(jsonb_build_object('source_id',p.source_id,'start',p.start_offset,'end',p.end_offset) ORDER BY p.source_id,p.start_offset,p.end_offset) AS aliases FROM selected s JOIN permitted p ON COALESCE(p.passage_sha256,'')=COALESCE(s.passage_sha256,'') GROUP BY s.passage_sha256,s.score,s.first_source,s.first_start ORDER BY s.score DESC,s.first_source,s.first_start,s.passage_sha256"
                     rows = list(query(tx, statement, **params).mappings())
                     if any(row["passage_sha256"] is None for row in rows):
                         raise RetrievalUnavailable("source_search_passage_fingerprint_missing")

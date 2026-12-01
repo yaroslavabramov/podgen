@@ -324,3 +324,17 @@ def test_fingerprint_backfill_accepts_an_identical_concurrent_writer(repo, scope
     monkeypatch.setattr(passage_index, "read_sources", concurrent)
     index.prepare_passages({"S1": doc})
     assert index.candidates("needle", vector[0], {"S1"}, 2, group_exact=True)["dense"]
+
+
+def test_grouped_search_still_rejects_missing_fingerprints(repo, scope):
+    from podgen.retrieval import RetrievalUnavailable
+
+    journal, ref = admitted(repo, scope[0])
+    index = PostgresSearchIndex(journal, ref, profile())
+    doc = document("needle precise original evidence")
+    vector = np.eye(1, 384, dtype=np.float32)
+    index.add_document("S1", doc, [(0, len(doc.text))], "en", vector)
+    with repo.database.transaction() as tx:
+        query(tx, "UPDATE source_search_chunks SET passage_sha256=NULL WHERE project_id=:p", p=scope[0])
+    with pytest.raises(RetrievalUnavailable, match="source_search_passage_fingerprint_missing"):
+        index.candidates("needle", vector[0], {"S1"}, 3, group_exact=True)
