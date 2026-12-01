@@ -19,6 +19,10 @@ def main():
     parser.add_argument("--code-root", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--pg-bin", required=True, type=Path)
+    parser.add_argument(
+        "--warm-document-projections-from",
+        help="Disposable local database containing completed computation; no run memberships are imported",
+    )
     args = parser.parse_args()
     source = json.loads(args.state.read_text())
     pg = args.pg_bin
@@ -100,6 +104,10 @@ def main():
             subprocess.run(
                 [sys.executable, "-m", "alembic", "upgrade", "head"], cwd=root, env=env, check=True
             )
+            if args.warm_document_projections_from:
+                from warm_documents import seed
+
+                seed(args.warm_document_projections_from, env["PODGEN_DATABASE_URL"], source["project"])
             subprocess.run(
                 [
                     pg / "psql",

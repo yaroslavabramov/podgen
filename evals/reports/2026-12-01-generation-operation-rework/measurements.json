@@ -1,0 +1,657 @@
+{
+  "retained_warm_before": {
+    "sql": {
+      "prepare": 52,
+      "setup": 76,
+      "research": 2662,
+      "materials": 5538,
+      "writing": 14092,
+      "audio": 750,
+      "export": 2862,
+      "completed_resume": 5,
+      "cold_outcome_read": 26
+    },
+    "seconds": {
+      "prepare": 0.03888941556215286,
+      "prepare:wall": 0.06123666721396148,
+      "setup": 0.0357105047442019,
+      "research": 0.6384490521159023,
+      "research:wall": 1.2762442892417312,
+      "materials": 2.1911820615641773,
+      "materials:wall": 6.249728667084128,
+      "writing": 20.71531352889724,
+      "writing:wall": 393.65029083308764,
+      "audio": 2.286874866578728,
+      "audio:wall": 131.56610062508844,
+      "export": 8.772155474871397,
+      "export:wall": 19.40758120920509,
+      "completed_resume": 0.0020336261950433254,
+      "completed_resume:wall": 0.004975207848474383,
+      "cold_outcome_read": 0.13294174917973578,
+      "cold_outcome_read:wall": 0.23424091702327132
+    },
+    "complete_sql": 26037,
+    "complete_phase_wall_seconds": 552.2161574987695,
+    "postgres": {
+      "calls": 31404,
+      "rows": 140662,
+      "total_exec_time": 27219.86137100003,
+      "shared_blks_hit": 13572057,
+      "shared_blks_read": 637,
+      "shared_blks_dirtied": 2811,
+      "shared_blks_written": 2391,
+      "temp_blks_read": 2061520,
+      "temp_blks_written": 21900,
+      "wal_records": 75518,
+      "wal_bytes": 27372191
+    },
+    "peak_rss_bytes": 1224212480,
+    "calls": {
+      "models": {
+        "('plan', 'count')": 23,
+        "('plan', 'submit')": 23,
+        "('plan-review', 'count')": 24,
+        "('plan-review', 'submit')": 24,
+        "('draft', 'count')": 8,
+        "('draft', 'submit')": 8,
+        "('reader-review', 'count')": 2,
+        "('reader-review', 'submit')": 2,
+        "('fact-review', 'count')": 21,
+        "('fact-review', 'submit')": 21,
+        "('revise-1', 'count')": 1,
+        "('revise-1', 'submit')": 1,
+        "('reader-review-1', 'count')": 1,
+        "('reader-review-1', 'submit')": 1,
+        "('fact-review-1', 'count')": 1,
+        "('fact-review-1', 'submit')": 1,
+        "('revise-2', 'count')": 1,
+        "('revise-2', 'submit')": 1,
+        "('reader-review-2', 'count')": 1,
+        "('reader-review-2', 'submit')": 1,
+        "('fact-review-2', 'count')": 1,
+        "('fact-review-2', 'submit')": 1
+      },
+      "research": 28,
+      "speech": 2,
+      "objects": {
+        "stage_calls": 686,
+        "staged_bytes": 414375618,
+        "stream_calls": 739,
+        "read_bytes": 715198973,
+        "publish_calls": 659,
+        "published_bytes": 414302686,
+        "read_calls": 617
+      }
+    },
+    "oracle": {
+      "same_final_script_hash": true,
+      "same_master_wav_sha256": true,
+      "completed_resume_repeated_calls": false,
+      "expected_generation_counts": {
+        "('plan', 'count')": 23,
+        "('plan', 'submit')": 23,
+        "('plan-review', 'count')": 24,
+        "('plan-review', 'submit')": 24,
+        "('draft', 'count')": 8,
+        "('draft', 'submit')": 8,
+        "('reader-review', 'count')": 2,
+        "('reader-review', 'submit')": 2,
+        "('fact-review', 'count')": 21,
+        "('fact-review', 'submit')": 21,
+        "('revise-1', 'count')": 1,
+        "('revise-1', 'submit')": 1,
+        "('reader-review-1', 'count')": 1,
+        "('reader-review-1', 'submit')": 1,
+        "('fact-review-1', 'count')": 1,
+        "('fact-review-1', 'submit')": 1,
+        "('revise-2', 'count')": 1,
+        "('revise-2', 'submit')": 1,
+        "('reader-review-2', 'count')": 1,
+        "('reader-review-2', 'submit')": 1,
+        "('fact-review-2', 'count')": 1,
+        "('fact-review-2', 'submit')": 1
+      },
+      "actual_generation_counts": {
+        "('plan', 'count')": 23,
+        "('plan', 'submit')": 23,
+        "('plan-review', 'count')": 24,
+        "('plan-review', 'submit')": 24,
+        "('draft', 'count')": 8,
+        "('draft', 'submit')": 8,
+        "('reader-review', 'count')": 2,
+        "('reader-review', 'submit')": 2,
+        "('fact-review', 'count')": 21,
+        "('fact-review', 'submit')": 21,
+        "('revise-1', 'count')": 1,
+        "('revise-1', 'submit')": 1,
+        "('reader-review-1', 'count')": 1,
+        "('reader-review-1', 'submit')": 1,
+        "('fact-review-1', 'count')": 1,
+        "('fact-review-1', 'submit')": 1,
+        "('revise-2', 'count')": 1,
+        "('revise-2', 'submit')": 1,
+        "('reader-review-2', 'count')": 1,
+        "('reader-review-2', 'submit')": 1,
+        "('fact-review-2', 'count')": 1,
+        "('fact-review-2', 'submit')": 1
+      }
+    }
+  },
+  "retained_warm_after": {
+    "sql": {
+      "prepare": 52,
+      "setup": 76,
+      "research": 2662,
+      "materials": 5538,
+      "writing": 12519,
+      "audio": 722,
+      "export": 2064,
+      "completed_resume": 5,
+      "cold_outcome_read": 25
+    },
+    "seconds": {
+      "prepare": 0.0930627107154578,
+      "prepare:wall": 0.15041541610844433,
+      "setup": 0.04236624808982015,
+      "research": 2.0290000210516155,
+      "research:wall": 3.9191164961084723,
+      "materials": 8.106300955172628,
+      "materials:wall": 18.91384270810522,
+      "writing": 20.47018739208579,
+      "writing:wall": 431.54433045792393,
+      "audio": 1.9840581682510674,
+      "audio:wall": 83.57337904092856,
+      "export": 5.129766571568325,
+      "export:wall": 10.606816167011857,
+      "completed_resume": 0.035014666616916656,
+      "completed_resume:wall": 0.05336000001989305,
+      "cold_outcome_read": 0.2857456656638533,
+      "cold_outcome_read:wall": 0.42213575006462634
+    },
+    "complete_sql": 23638,
+    "complete_phase_wall_seconds": 548.7612602862064,
+    "postgres": {
+      "calls": 28429,
+      "rows": 121146,
+      "total_exec_time": 24553.915357999987,
+      "shared_blks_hit": 13415298,
+      "shared_blks_read": 619,
+      "shared_blks_dirtied": 2867,
+      "shared_blks_written": 2432,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "wal_records": 76900,
+      "wal_bytes": 27621341
+    },
+    "peak_rss_bytes": 994951168,
+    "calls": {
+      "models": {
+        "('plan', 'count')": 23,
+        "('plan', 'submit')": 23,
+        "('plan-review', 'count')": 24,
+        "('plan-review', 'submit')": 24,
+        "('draft', 'count')": 8,
+        "('draft', 'submit')": 8,
+        "('reader-review', 'count')": 2,
+        "('reader-review', 'submit')": 2,
+        "('fact-review', 'count')": 21,
+        "('fact-review', 'submit')": 21,
+        "('revise-1', 'count')": 1,
+        "('revise-1', 'submit')": 1,
+        "('reader-review-1', 'count')": 1,
+        "('reader-review-1', 'submit')": 1,
+        "('fact-review-1', 'count')": 1,
+        "('fact-review-1', 'submit')": 1,
+        "('revise-2', 'count')": 1,
+        "('revise-2', 'submit')": 1,
+        "('reader-review-2', 'count')": 1,
+        "('reader-review-2', 'submit')": 1,
+        "('fact-review-2', 'count')": 1,
+        "('fact-review-2', 'submit')": 1
+      },
+      "research": 28,
+      "speech": 2,
+      "objects": {
+        "stage_calls": 686,
+        "staged_bytes": 414375618,
+        "stream_calls": 739,
+        "read_bytes": 715198973,
+        "publish_calls": 659,
+        "published_bytes": 414302686,
+        "read_calls": 617
+      }
+    },
+    "oracle": {
+      "same_final_script_hash": true,
+      "same_master_wav_sha256": true,
+      "completed_resume_repeated_calls": false,
+      "expected_generation_counts": {
+        "('plan', 'count')": 23,
+        "('plan', 'submit')": 23,
+        "('plan-review', 'count')": 24,
+        "('plan-review', 'submit')": 24,
+        "('draft', 'count')": 8,
+        "('draft', 'submit')": 8,
+        "('reader-review', 'count')": 2,
+        "('reader-review', 'submit')": 2,
+        "('fact-review', 'count')": 21,
+        "('fact-review', 'submit')": 21,
+        "('revise-1', 'count')": 1,
+        "('revise-1', 'submit')": 1,
+        "('reader-review-1', 'count')": 1,
+        "('reader-review-1', 'submit')": 1,
+        "('fact-review-1', 'count')": 1,
+        "('fact-review-1', 'submit')": 1,
+        "('revise-2', 'count')": 1,
+        "('revise-2', 'submit')": 1,
+        "('reader-review-2', 'count')": 1,
+        "('reader-review-2', 'submit')": 1,
+        "('fact-review-2', 'count')": 1,
+        "('fact-review-2', 'submit')": 1
+      },
+      "actual_generation_counts": {
+        "('plan', 'count')": 23,
+        "('plan', 'submit')": 23,
+        "('plan-review', 'count')": 24,
+        "('plan-review', 'submit')": 24,
+        "('draft', 'count')": 8,
+        "('draft', 'submit')": 8,
+        "('reader-review', 'count')": 2,
+        "('reader-review', 'submit')": 2,
+        "('fact-review', 'count')": 21,
+        "('fact-review', 'submit')": 21,
+        "('revise-1', 'count')": 1,
+        "('revise-1', 'submit')": 1,
+        "('reader-review-1', 'count')": 1,
+        "('reader-review-1', 'submit')": 1,
+        "('fact-review-1', 'count')": 1,
+        "('fact-review-1', 'submit')": 1,
+        "('revise-2', 'count')": 1,
+        "('revise-2', 'submit')": 1,
+        "('reader-review-2', 'count')": 1,
+        "('reader-review-2', 'submit')": 1,
+        "('fact-review-2', 'count')": 1,
+        "('fact-review-2', 'submit')": 1
+      }
+    }
+  },
+  "current_fixture_before": {
+    "phases": {
+      "complete_episode_with_export_and_resume": {
+        "objects": {
+          "stage_calls": 92,
+          "staged_bytes": 2967700,
+          "stream_calls": 94,
+          "read_bytes": 5925024,
+          "publish_calls": 92,
+          "published_bytes": 2967700,
+          "read_calls": 100
+        },
+        "sql_calls": 9146,
+        "sql_insert": 298,
+        "sql_select": 6032,
+        "sql_update": 294,
+        "sql_set": 960,
+        "sql_with": 1551,
+        "sql_delete": 11,
+        "seconds": 16.89521275018342,
+        "intervals": 1
+      }
+    },
+    "search_calls": 0,
+    "search_seconds": 0,
+    "process_peak_rss_bytes": 1099202560,
+    "limitations": [
+      "Object counters cover the repository store, not cached Unicode projection reads.",
+      "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+      "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+    ],
+    "provider_calls": [
+      {
+        "research": 1,
+        "generation": 15,
+        "counting": 15,
+        "audio": 1,
+        "fetch": 1
+      }
+    ],
+    "masters": [
+      {
+        "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+        "bytes": 432102
+      }
+    ]
+  },
+  "current_fixture_after": {
+    "phases": {
+      "complete_episode_with_export_and_resume": {
+        "objects": {
+          "stage_calls": 92,
+          "staged_bytes": 2967700,
+          "stream_calls": 94,
+          "read_bytes": 5925024,
+          "publish_calls": 92,
+          "published_bytes": 2967700,
+          "read_calls": 100
+        },
+        "sql_calls": 6902,
+        "sql_insert": 298,
+        "sql_select": 4040,
+        "sql_update": 294,
+        "sql_set": 826,
+        "sql_with": 1433,
+        "sql_delete": 11,
+        "seconds": 9.031556291971356,
+        "intervals": 1
+      }
+    },
+    "search_calls": 0,
+    "search_seconds": 0,
+    "process_peak_rss_bytes": 1105838080,
+    "limitations": [
+      "Object counters cover the repository store, not cached Unicode projection reads.",
+      "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+      "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+    ],
+    "provider_calls": [
+      {
+        "research": 1,
+        "generation": 15,
+        "counting": 15,
+        "audio": 1,
+        "fetch": 1
+      }
+    ],
+    "masters": [
+      {
+        "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+        "bytes": 432102
+      }
+    ]
+  },
+  "document_growth": {
+    "1-before": {
+      "phases": {
+        "complete_episode_with_export_and_resume": {
+          "objects": {
+            "stage_calls": 92,
+            "staged_bytes": 2967742,
+            "stream_calls": 94,
+            "read_bytes": 5925130,
+            "publish_calls": 92,
+            "published_bytes": 2967742,
+            "read_calls": 100
+          },
+          "sql_calls": 9145,
+          "sql_insert": 298,
+          "sql_select": 6032,
+          "sql_update": 294,
+          "sql_set": 959,
+          "sql_with": 1551,
+          "sql_delete": 11,
+          "seconds": 17.123308792011812,
+          "intervals": 1
+        }
+      },
+      "search_calls": 0,
+      "search_seconds": 0,
+      "process_peak_rss_bytes": 1329692672,
+      "limitations": [
+        "Object counters cover the repository store, not cached Unicode projection reads.",
+        "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+        "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+      ],
+      "provider_calls": [
+        {
+          "research": 1,
+          "generation": 15,
+          "counting": 15,
+          "audio": 1,
+          "fetch": 1
+        }
+      ],
+      "masters": [
+        {
+          "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+          "bytes": 432102
+        }
+      ]
+    },
+    "1-after": {
+      "phases": {
+        "complete_episode_with_export_and_resume": {
+          "objects": {
+            "stage_calls": 92,
+            "staged_bytes": 2967742,
+            "stream_calls": 94,
+            "read_bytes": 5925130,
+            "publish_calls": 92,
+            "published_bytes": 2967742,
+            "read_calls": 100
+          },
+          "sql_calls": 6932,
+          "sql_insert": 298,
+          "sql_select": 4040,
+          "sql_update": 294,
+          "sql_set": 825,
+          "sql_with": 1464,
+          "sql_delete": 11,
+          "seconds": 8.675620667170733,
+          "intervals": 1
+        }
+      },
+      "search_calls": 0,
+      "search_seconds": 0,
+      "process_peak_rss_bytes": 1073201152,
+      "limitations": [
+        "Object counters cover the repository store, not cached Unicode projection reads.",
+        "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+        "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+      ],
+      "provider_calls": [
+        {
+          "research": 1,
+          "generation": 15,
+          "counting": 15,
+          "audio": 1,
+          "fetch": 1
+        }
+      ],
+      "masters": [
+        {
+          "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+          "bytes": 432102
+        }
+      ]
+    },
+    "8-before": {
+      "phases": {
+        "complete_episode_with_export_and_resume": {
+          "objects": {
+            "stage_calls": 106,
+            "staged_bytes": 3002069,
+            "stream_calls": 115,
+            "read_bytes": 6019024,
+            "publish_calls": 106,
+            "published_bytes": 3002069,
+            "read_calls": 107
+          },
+          "sql_calls": 10113,
+          "sql_insert": 447,
+          "sql_select": 6676,
+          "sql_update": 343,
+          "sql_set": 1043,
+          "sql_with": 1593,
+          "sql_delete": 11,
+          "seconds": 20.135228582890704,
+          "intervals": 1
+        }
+      },
+      "search_calls": 0,
+      "search_seconds": 0,
+      "process_peak_rss_bytes": 1083441152,
+      "limitations": [
+        "Object counters cover the repository store, not cached Unicode projection reads.",
+        "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+        "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+      ],
+      "provider_calls": [
+        {
+          "research": 1,
+          "generation": 15,
+          "counting": 15,
+          "audio": 1,
+          "fetch": 8
+        }
+      ],
+      "masters": [
+        {
+          "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+          "bytes": 432102
+        }
+      ]
+    },
+    "8-after": {
+      "phases": {
+        "complete_episode_with_export_and_resume": {
+          "objects": {
+            "stage_calls": 106,
+            "staged_bytes": 3002069,
+            "stream_calls": 115,
+            "read_bytes": 6019024,
+            "publish_calls": 106,
+            "published_bytes": 3002069,
+            "read_calls": 107
+          },
+          "sql_calls": 7900,
+          "sql_insert": 447,
+          "sql_select": 4684,
+          "sql_update": 343,
+          "sql_set": 909,
+          "sql_with": 1506,
+          "sql_delete": 11,
+          "seconds": 12.238092625048012,
+          "intervals": 1
+        }
+      },
+      "search_calls": 0,
+      "search_seconds": 0,
+      "process_peak_rss_bytes": 965623808,
+      "limitations": [
+        "Object counters cover the repository store, not cached Unicode projection reads.",
+        "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+        "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+      ],
+      "provider_calls": [
+        {
+          "research": 1,
+          "generation": 15,
+          "counting": 15,
+          "audio": 1,
+          "fetch": 8
+        }
+      ],
+      "masters": [
+        {
+          "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+          "bytes": 432102
+        }
+      ]
+    },
+    "32-before": {
+      "phases": {
+        "complete_episode_with_export_and_resume": {
+          "objects": {
+            "stage_calls": 154,
+            "staged_bytes": 3119969,
+            "stream_calls": 187,
+            "read_bytes": 6341745,
+            "publish_calls": 154,
+            "published_bytes": 3119969,
+            "read_calls": 131
+          },
+          "sql_calls": 13576,
+          "sql_insert": 966,
+          "sql_select": 9020,
+          "sql_update": 511,
+          "sql_set": 1331,
+          "sql_with": 1737,
+          "sql_delete": 11,
+          "seconds": 63.06471312511712,
+          "intervals": 1
+        }
+      },
+      "search_calls": 0,
+      "search_seconds": 0,
+      "process_peak_rss_bytes": 1033404416,
+      "limitations": [
+        "Object counters cover the repository store, not cached Unicode projection reads.",
+        "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+        "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+      ],
+      "provider_calls": [
+        {
+          "research": 1,
+          "generation": 15,
+          "counting": 15,
+          "audio": 1,
+          "fetch": 32
+        }
+      ],
+      "masters": [
+        {
+          "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+          "bytes": 432102
+        }
+      ]
+    },
+    "32-after": {
+      "phases": {
+        "complete_episode_with_export_and_resume": {
+          "objects": {
+            "stage_calls": 154,
+            "staged_bytes": 3119969,
+            "stream_calls": 187,
+            "read_bytes": 6341745,
+            "publish_calls": 154,
+            "published_bytes": 3119969,
+            "read_calls": 131
+          },
+          "sql_calls": 11301,
+          "sql_insert": 966,
+          "sql_select": 6966,
+          "sql_update": 511,
+          "sql_set": 1197,
+          "sql_with": 1650,
+          "sql_delete": 11,
+          "seconds": 17.94323975010775,
+          "intervals": 1
+        }
+      },
+      "search_calls": 0,
+      "search_seconds": 0,
+      "process_peak_rss_bytes": 1176354816,
+      "limitations": [
+        "Object counters cover the repository store, not cached Unicode projection reads.",
+        "Staging/publication are logical store operations, not physical disk writes; RSS is the process-wide high-water mark.",
+        "Provider costs and token/cache usage remain in complete native trace receipts; USD is not inferred from an unpinned price."
+      ],
+      "provider_calls": [
+        {
+          "research": 1,
+          "generation": 15,
+          "counting": 15,
+          "audio": 1,
+          "fetch": 32
+        }
+      ],
+      "masters": [
+        {
+          "sha256": "2811888ed1c3bd0b5b1e49b7078ec3c368b105507ceba140555e0dec31d18b1f",
+          "bytes": 432102
+        }
+      ]
+    }
+  },
+  "identical_current_requests_with_transport_uuids_and_opaque_versions_normalized": true
+}
