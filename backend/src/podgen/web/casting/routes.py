@@ -17,6 +17,7 @@ from ..input_types import Input, Nonempty
 from .compilation import normalize
 from .contracts import CastInput
 from .presets import MANNERS, RELATIONSHIPS, VERSION
+from .samples import VoiceSamples
 
 
 class AuditionInput(Input):
@@ -26,17 +27,13 @@ class AuditionInput(Input):
     cast: CastInput
 
 
-class VoiceRequest(Input):
-    preset_id: str = Field(min_length=1, max_length=100)
-    preset_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
-
-
 class Consent(Input):
     confirmation: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 def routes(web, config, voices, auditions, available=lambda: True):
     router = APIRouter(prefix="/api")
+    samples = VoiceSamples(web)
 
     def profile(identity):
         with web.repo.database.read_transaction() as tx:
@@ -56,24 +53,21 @@ def routes(web, config, voices, auditions, available=lambda: True):
         if len(search) > 200 or len(cursor) > 2000:
             raise ContractError("voice_search_too_long")
         result = voices.list(profile(preset), search=search, cursor=cursor)
-        with web.repo.database.read_transaction() as tx:
-            web.authorize(tx)
+        result["items"] = samples.attach(profile(preset), result["items"])
         return result
 
     @router.get("/voices/{identity}")
     def voice(identity: str, preset: str):
         result = voices.public(voices.get(profile(preset), identity))
-        with web.repo.database.read_transaction() as tx:
-            web.authorize(tx)
-        return result
+        return samples.attach(profile(preset), [result])[0]
 
-    @router.post("/voices/{identity}/prepare")
-    def voice_quote(identity: str, body: VoiceRequest):
-        from ..auditions.voice import prepare as prepare_voice
-
-        with web.repo.database.read_transaction() as tx:
-            web.authorize(tx, write=True)
-        return public(prepare_voice(auditions, config, body.preset_id, body.preset_hash, identity, voices))
+    @router.get("/voices/{identity}/sample")
+    def voice_sample(identity: str, preset: str):
+        blob = samples.blob(profile(preset), identity)
+        path = web.repo.objects._path(web.project, blob.storage_key)
+        if path.stat().st_size != blob.byte_length:
+            raise ContractError("blob_integrity_error")
+        return FileResponse(path, media_type=blob.media_type, headers={"ETag": '"' + blob.sha256 + '"'})
 
     @router.get("/auditions")
     def history(before: UUID | None = None):

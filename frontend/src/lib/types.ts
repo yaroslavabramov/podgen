@@ -155,6 +155,7 @@ export interface Voice {
   language: string | null;
   gender: string | null;
   has_sample: boolean;
+  sample_url?: string | null;
 }
 export interface Audition {
   id: string;

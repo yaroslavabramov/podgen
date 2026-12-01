@@ -199,12 +199,7 @@ function ShowEditorForm({ id }: { id?: string }) {
             </Field>
           </Section>
           {preset && draft.cast && (
-            <CastEditor
-              value={draft.cast}
-              preset={preset}
-              paid={!!session.data?.paid_previews}
-              onChange={(cast) => set('cast', cast)}
-            />
+            <CastEditor value={draft.cast} preset={preset} onChange={(cast) => set('cast', cast)} />
           )}
           {preset && draft.cast && (
             <AuditionPanel

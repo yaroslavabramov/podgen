@@ -14,8 +14,9 @@ Presets fill an editable description. An edited description has no preset ID.
 The listener hears the story for the first time regardless of manner or voice.
 Provider voice identity never enters manner text. Voice catalog adapters expose
 compatible prebuilt voices; browsing never generates speech. Gemini prebuilt voices
-have no provider-supplied audio. Listening therefore prepares a separate short paid
-sample with explicit cost confirmation, native durable receipts and saved playback. Provider credentials and raw responses stay on the server. Each public
+have no provider-supplied audio. The operator prepares shared samples once using
+native durable receipts. Listening reads already published audio, without generation
+or a price confirmation. Provider credentials and raw responses stay on the server. Each public
 read and mutation authorizes the current project/operator, independently of saved
 catalog metadata. Provider failures retain the draft and return actionable errors.
 
@@ -44,3 +45,21 @@ memory for a complete audition and reuse. Keep raw measurements in tmp and
 conclusions in evals/reports.
 
 [Qualification and remaining limits](../../evals/reports/2026-12-02-show-casting.md).
+
+## Prebuilt catalog sample ownership (2026-12-02 correction)
+
+Catalog samples are installation content, provisioned by the operator before
+serving voices. Browsers never admit or start voice sample generation. They read
+an immutable published blob through a freshly authorized range endpoint. Missing
+samples show unavailable playback, without a paid fallback. Conversation auditions
+remain separate user-initiated content.
+
+`casting.samples` owns content/request identity and immutable publication; the
+existing native voice-sample journal exclusively owns dispatch, budget, receipts,
+unknown outcomes and processing. Keys include exact prepared provider request,
+processing contract and loudness, excluding show/actor/preset names and prices.
+Results are shared within the authorized project. A batch preflights the sum of
+reservations for missing unique samples against an explicit operator budget;
+completed work is skipped. Incomplete native journals resume their exact saved
+configuration. Unknown outcomes never trigger another submit. No user-facing
+queue or synthetic completion state is introduced.

@@ -113,7 +113,7 @@ beforeEach(() => {
         });
       if (path === '/api/voices')
         return Response.json({
-          items: [{ id: 'voice-new', name: 'New voice', description: 'Warm voice' }],
+          items: [{ id: 'voice-new', name: 'New voice', description: 'Warm voice', has_sample:true, sample_url:'/api/voices/voice-new/sample?preset=duo' }],
           next_cursor: null,
         });
       if (path.endsWith('/prepare')) {
@@ -188,15 +188,18 @@ it('persists editable casting, swaps roles and saves without buying a preview', 
   expect(preparations).toBe(0);
   expect(starts).toBe(0);
 });
-it('requires cost consent before a voice sample and saves the selected voice', async () => {
+it('plays a prepared voice sample immediately without admitting or charging generation', async () => {
   const user = userEvent.setup();
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   boot();
   await user.click(await screen.findByRole('button', { name: /voice-a/ }));
   await user.click(await screen.findByRole('button', { name: 'Listen' }));
-  expect(await screen.findByText('Spending limit: $5.50')).toBeTruthy();
+  const audio = await screen.findByLabelText('New voice sample');
+  expect(audio.getAttribute('src')).toBe('/api/voices/voice-new/sample?preset=duo');
+  expect(audio.hasAttribute('autoplay')).toBe(true);
+  expect(screen.queryByText(/Spending limit/)).toBeNull();
   expect(starts).toBe(0);
-  await user.click(screen.getByRole('button', { name: 'Confirm and generate' }));
-  await waitFor(() => expect(starts).toBe(1));
+  expect(preparations).toBe(0);
   await user.click(screen.getByRole('button', { name: 'Choose' }));
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   await screen.findByText('Saved show');

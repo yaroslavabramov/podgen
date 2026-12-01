@@ -85,11 +85,6 @@ export const api = {
         audience: value.audience,
       }),
     }),
-  prepareVoice: (preset: string, hash: string, id: string) =>
-    request<Audition>(`/voices/${encodeURIComponent(id)}/prepare`, {
-      method: 'POST',
-      body: body({ preset_id: preset, preset_hash: hash }),
-    }),
   startAudition: (value: Audition) =>
     request<Audition>(`/auditions/${value.id}/start`, {
       method: 'POST',

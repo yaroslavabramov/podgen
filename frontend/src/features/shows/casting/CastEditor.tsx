@@ -10,12 +10,10 @@ export function CastEditor({
   value,
   onChange,
   preset,
-  paid,
 }: {
   value: ShowCast;
   onChange: (v: ShowCast) => void;
   preset: Preset;
-  paid: boolean;
 }) {
   const suggestions = useQuery({
     queryKey: ['casting'],
@@ -64,7 +62,6 @@ export function CastEditor({
                   <VoiceButton
                     preset={preset}
                     id={host.voice_id}
-                    paid={paid}
                     onChange={(voice_id) => change(host.id, { voice_id })}
                   />
                 </Field>

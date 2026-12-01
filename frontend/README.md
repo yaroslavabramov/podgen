@@ -33,10 +33,17 @@ uv run --project backend python -m podgen.web_cli \
 
 Open [Podgen](http://127.0.0.1:8100/). Generation and repair are disabled by default.
 Add `--enable-paid-actions` to enable those user actions. Add
-`--enable-paid-previews` separately for explicitly confirmed voice samples and
-conversation auditions. Browsing voices and preparing an audition never generate;
-Gemini prebuilt voices have no free provider sample, so first listening requires
-confirmation of the bounded native synthesis cost. Saved playback is free. Starting the server never
+`--enable-paid-previews` separately for explicitly confirmed conversation auditions.
+Voice samples are provisioned once by the operator; listening is an ordinary audio
+read and never starts or charges generation. Prepare the catalog before serving:
+
+```sh
+uv run --project backend python -m podgen.web_voice_samples_cli \
+  --config tmp/podgen-web.local.json --env-file .env --max-cost-usd 8
+```
+
+The batch skips published samples and spaces new work to respect provider limits.
+Missing samples have unavailable playback, with no paid fallback in the interface. Starting the server never
 starts an unsubmitted episode. Accepted package downloads and listening need no
 provider calls. Preparation validates saved model profiles but does not generate.
 

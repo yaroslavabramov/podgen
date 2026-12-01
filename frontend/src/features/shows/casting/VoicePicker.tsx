@@ -4,18 +4,16 @@ import { api } from '../../../lib/api';
 import type { Preset, Voice } from '../../../lib/types';
 import { Dialog } from '../../../components/Primitives';
 import { ErrorNotice, Loading } from '../../../components/Feedback';
-import { AuditionStatus, useAudition } from './useAudition';
+import { VoiceSamplePlayer } from './VoiceSamplePlayer';
 
 export function VoiceButton({
   preset,
   id,
   onChange,
-  paid,
 }: {
   preset: Preset;
   id: string;
   onChange: (id: string) => void;
-  paid: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const voice = useQuery({
@@ -38,7 +36,6 @@ export function VoiceButton({
             setOpen(false);
           }}
           onClose={() => setOpen(false)}
-          paid={paid}
         />
       )}
     </>
@@ -49,17 +46,15 @@ function VoicePicker({
   selected,
   onSelect,
   onClose,
-  paid,
 }: {
   preset: Preset;
   selected: string;
   onSelect: (id: string) => void;
   onClose: () => void;
-  paid: boolean;
 }) {
   const [search, setSearch] = useState(''),
     [query, setQuery] = useState(''),
-    [sample, setSample] = useState<Voice | null>(null);
+    [sample, setSample] = useState<{ voice: Voice; play: number } | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setQuery(search), 250);
     return () => clearTimeout(t);
@@ -71,11 +66,6 @@ function VoicePicker({
     getNextPageParam: (page) => page.next_cursor,
     staleTime: 60000,
   });
-  const audition = useAudition(
-    () => api.prepareVoice(preset.id, preset.hash, sample!.id),
-    paid,
-    sample?.name,
-  );
   return (
     <Dialog title="Choose a voice" onClose={onClose}>
       <input
@@ -85,9 +75,7 @@ function VoicePicker({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
-      <p className="small muted">
-        Listen to a saved sample, or create one after confirming its cost.
-      </p>
+      <p className="small muted">Listen to a voice sample, then choose the voice for your host.</p>
       {data.isPending ? (
         <Loading />
       ) : data.error ? (
@@ -106,13 +94,12 @@ function VoicePicker({
                   <button
                     className="btn sm"
                     type="button"
-                    disabled={audition.pending}
+                    disabled={!v.has_sample || !v.sample_url}
                     onClick={() => {
-                      setSample(v);
-                      audition.prepare(() => api.prepareVoice(preset.id, preset.hash, v.id));
+                      setSample((previous) => ({ voice: v, play: (previous?.play || 0) + 1 }));
                     }}
                   >
-                    Listen
+                    {v.has_sample ? 'Listen' : 'Sample unavailable'}
                   </button>
                   <button
                     className="btn sm white"
@@ -123,14 +110,12 @@ function VoicePicker({
                     {v.id === selected ? 'Selected' : 'Choose'}
                   </button>
                 </div>
-                {sample?.id === v.id && (
-                  <div className="voice-result">
-                    {audition.pending && <Loading />}
-                    <ErrorNotice error={audition.error} />
-                    {audition.current?.settings.voice_id === v.id && (
-                      <AuditionStatus value={audition.current} />
-                    )}
-                  </div>
+                {sample?.voice.id === v.id && sample.voice.sample_url && (
+                  <VoiceSamplePlayer
+                    key={sample.play}
+                    src={sample.voice.sample_url}
+                    name={v.name}
+                  />
                 )}
               </article>
             ))}
@@ -152,7 +137,6 @@ function VoicePicker({
           Close
         </button>
       </div>
-      {audition.confirmation}
     </Dialog>
   );
 }
