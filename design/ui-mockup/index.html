@@ -128,15 +128,28 @@ h3 { font-size: 14.5px; letter-spacing: -.01em; }
 .examples { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
 .example { border: 1px solid var(--line); background: transparent; border-radius: 99px; padding: 6px 13px; font-size: 13px; color: var(--muted); cursor: pointer; }
 .example:hover { color: var(--text); border-color: var(--line-2); background: var(--s1); }
-.settings { display: grid; grid-template-columns: 1fr 1.25fr; gap: 14px; margin-top: 28px; }
+.settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 28px; }
 .setting { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
 .setting .label { margin-bottom: 10px; display: block; }
 .seg { display: flex; background: var(--bg); border-radius: 11px; padding: 3px; border: 1px solid var(--line); }
 .seg button { flex: 1; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 550; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .seg button.on { background: var(--s3); color: var(--text); box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset; }
-.faces { display: inline-flex; }
-.face { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--s3); font-size: 9px; font-weight: 700; display: grid; place-items: center; color: #fff; }
-.face + .face { margin-left: -6px; }
+.hosts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.host { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 13px; background: var(--bg); border: 1px solid var(--line); }
+.host .grow { flex: 1; min-width: 0; }
+.host b { font-weight: 600; display: block; }
+.host .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vface { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; font-size: 15px; }
+.sample { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--s2); display: grid; place-items: center; cursor: pointer; flex: none; color: var(--text); }
+.sample:hover { background: var(--s3); }
+.sample .tri { width: 0; height: 0; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; margin-left: 2px; }
+.voice-list { margin-top: 16px; display: grid; gap: 6px; max-height: 420px; overflow: auto; }
+.voice-opt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 13px; border: 1px solid var(--line); background: var(--s2); cursor: pointer; text-align: left; width: 100%; }
+.voice-opt:hover { border-color: var(--line-2); }
+.voice-opt.on { border-color: var(--a2); box-shadow: 0 0 0 3px rgba(255, 61, 122, .15); }
+.voice-opt[disabled] { opacity: .4; cursor: default; }
+.voice-opt .grow { flex: 1; }
+.voice-opt b { font-weight: 600; }
 .more-link { display: block; text-align: center; margin-top: 16px; color: var(--muted); font-size: 13.5px; cursor: pointer; background: none; border: 0; width: 100%; }
 .more-link:hover { color: var(--text); }
 .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
@@ -448,12 +461,23 @@ const FEED = [
 ];
 const ACT_NOTES = ['A slab in a wall, and a 23-year silence', 'Why a translation was not enough', 'Royal names and the phonetic idea', 'Hearing the language behind the signs', 'The letter to Dacier', 'A system, not a dictionary', 'Mixed scripts and the lesson Young missed'];
 
+const VOICES = [
+  { id: 'maya', name: 'Maya', desc: 'Warm, measured storyteller', color: '#ff6a5a' },
+  { id: 'daniel', name: 'Daniel', desc: 'Curious, quick, asks good questions', color: '#7c5cff' },
+  { id: 'eleanor', name: 'Eleanor', desc: 'Calm and low, documentary tone', color: '#22b8cf' },
+  { id: 'sam', name: 'Sam', desc: 'Bright and energetic', color: '#f59f00' },
+  { id: 'priya', name: 'Priya', desc: 'Clear and precise, explainer', color: '#3ddc97' },
+  { id: 'leo', name: 'Leo', desc: 'Deep and relaxed, late-night radio', color: '#e64980' },
+];
+const voice = id => VOICES.find(v => v.id === id);
+const hostNames = f => (f.format === 'Solo' ? f.hosts.slice(0, 1) : f.hosts).map(id => voice(id).name).join(' & ');
+
 /* ---------- State ---------- */
 const S = {
   hier: 'production', progress: 3,
   master: 1, fixed: [], selected: new Set([0, 1]), version: 1,
   tab: { prod: 'script', rel: 'transcript' },
-  form: { topic: '', minutes: 30, format: 'Conversation', files: ['Robinson — Cracking the Egyptian Code.pdf'], more: false },
+  form: { topic: '', minutes: 30, format: 'Conversation', hosts: ['maya', 'daniel'], files: ['Robinson — Cracking the Egyptian Code.pdf'], more: false },
   player: { t: 532, playing: false },
   custom: null,
 };
@@ -467,7 +491,6 @@ const lineAt = t => TRANSCRIPT.reduce((a, l, i) => (t >= l.t ? i : a), 0);
 const ep = id => id === 'new' ? S.custom : EPISODES.find(e => e.id === id);
 const curId = () => location.hash.split('/')[2];
 const chip = ([cls, label]) => `<span class="chip ${cls}"><span class="dot"></span>${label}</span>`;
-const faces = names => `<span class="faces">${names.map((n, i) => `<span class="face" style="background:${['#ff6a5a', '#7c5cff'][i]}">${n[0]}</span>`).join('')}</span>`;
 function toast(msg) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 2600); }
 function modal(html) { $('#overlay').innerHTML = `<div class="scrim" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`; }
 function closeModal() { $('#overlay').innerHTML = ''; }
@@ -556,10 +579,20 @@ function renderNew() {
         <div class="setting"><span class="label">Length</span>
           <div class="seg">${[15, 30, 45, 60].map(m => `<button class="${f.minutes === m ? 'on' : ''}" onclick="S.form.minutes=${m};renderNew()">${m}<span class="muted" style="font-weight:400">min</span></button>`).join('')}</div>
         </div>
-        <div class="setting"><span class="label">Hosts</span>
+        <div class="setting"><span class="label">Format</span>
           <div class="seg">
-            <button class="${f.format === 'Solo' ? 'on' : ''}" onclick="S.form.format='Solo';renderNew()">${faces(['Maya'])} Solo · Maya</button>
-            <button class="${f.format === 'Conversation' ? 'on' : ''}" onclick="S.form.format='Conversation';renderNew()">${faces(['Maya', 'Daniel'])} Maya & Daniel</button>
+            <button class="${f.format === 'Solo' ? 'on' : ''}" onclick="S.form.format='Solo';renderNew()">Solo</button>
+            <button class="${f.format === 'Conversation' ? 'on' : ''}" onclick="S.form.format='Conversation';renderNew()">Two hosts</button>
+          </div>
+        </div>
+        <div class="setting" style="grid-column:1/-1"><span class="label">${f.format === 'Solo' ? 'Host' : 'Hosts'}</span>
+          <div class="hosts">${(f.format === 'Solo' ? [0] : [0, 1]).map(i => { const v = voice(f.hosts[i]); return `
+            <div class="host">
+              <span class="vface" style="background:${v.color}">${v.name[0]}</span>
+              <div class="grow"><b>${v.name}</b><div class="small muted">${v.desc}</div></div>
+              <button class="sample" title="Play sample" onclick="toast('Playing ${v.name} sample')"><span class="tri"></span></button>
+              <button class="btn sm" onclick="pickVoice(${i})">Change</button>
+            </div>`; }).join('')}
           </div>
         </div>
       </div>
@@ -577,17 +610,30 @@ function renderNew() {
 
       <div class="launch">
         <div class="grow">
-          <b>~${f.minutes} min · ${f.format === 'Solo' ? 'Maya' : 'Maya & Daniel'} · English</b>
+          <b>~${f.minutes} min · ${hostNames(f)} · English</b>
           <div class="small muted">Estimated ${est}, capped at $${limit}. You listen and approve before anything is final.</div>
         </div>
         <button id="startBtn" class="btn grad lg" onclick="startEpisode()" ${f.topic.trim() ? '' : 'disabled'}>Start production</button>
       </div>
     </div>`;
 }
+function pickVoice(slot) {
+  const f = S.form, other = f.format === 'Solo' ? null : f.hosts[1 - slot];
+  modal(`<h2>${f.format === 'Solo' ? 'Choose the host' : `Choose host ${slot + 1}`}</h2>
+    <p class="small" style="margin:6px 0 0">Voices tested for English. More languages bring their own voices.</p>
+    <div class="voice-list">${VOICES.map(v => `
+      <button class="voice-opt ${f.hosts[slot] === v.id ? 'on' : ''}" ${v.id === other ? 'disabled' : ''} onclick="S.form.hosts[${slot}]='${v.id}';closeModal();renderNew()">
+        <span class="vface" style="background:${v.color}">${v.name[0]}</span>
+        <div class="grow"><b>${v.name}</b><div class="small muted">${v.id === other ? `Already host ${2 - slot}` : v.desc}</div></div>
+        <span class="sample" title="Play sample" onclick="event.stopPropagation();toast('Playing ${v.name} sample')"><span class="tri"></span></span>
+      </button>`).join('')}
+    </div>
+    <div class="foot"><button class="btn" onclick="closeModal()">Close</button></div>`);
+}
 function syncStart() { $('#startBtn').disabled = !S.form.topic.trim(); }
 function startEpisode() {
   const t = S.form.topic.trim();
-  S.custom = { id: 'new', title: t.length > 80 ? t.slice(0, 77) + '…' : t, question: t, minutes: S.form.minutes, format: S.form.format, hosts: S.form.format === 'Solo' ? 'Maya' : 'Maya & Daniel', lang: 'English', color: 2, glyph: t[0].toUpperCase(), updated: 'just now', stage: 'production', progress: 0 };
+  S.custom = { id: 'new', title: t.length > 80 ? t.slice(0, 77) + '…' : t, question: t, minutes: S.form.minutes, format: S.form.format, hosts: hostNames(S.form), lang: 'English', color: 2, glyph: t[0].toUpperCase(), updated: 'just now', stage: 'production', progress: 0 };
   location.hash = '#/e/new';
 }
 
