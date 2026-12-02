@@ -126,17 +126,16 @@ class AcquisitionStore:
         binding = JournalBinding(self.operation, parts[-1], parts[0] if len(parts) == 2 else "")
         return RuntimeNode(key, self.ref(key), payload, journal=binding)
 
-    def receipt(self, key, body, media_type, build, *, require_public_text=False):
+    def receipt(self, key, body, media_type, build):
         from podgen.persistence.blob_publication import publish_staged
 
         with self.repo.database.transaction() as tx:
             self.repo._acl(tx, self.project, write=True)
 
         def publish(tx, refs):
-            if require_public_text:
-                from .text_publication import require_public_text as check
+            from .receipt_publication import require_public_bytes
 
-                check(self.repo, tx, self.project, refs[0])
+            require_public_bytes(self.repo, tx, self.project, refs[0])
             return self._put(tx, key, build(refs[0]))
 
         with self.repo.objects.stage(self.project, io.BytesIO(body), media_type) as staged:

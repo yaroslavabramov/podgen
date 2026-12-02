@@ -11,6 +11,7 @@ from podgen.sources.extraction.contracts import ExtractedDocument
 
 from .contracts import AcquiredSource
 from .persistence import load_original, save_original
+from .receipt_publication import RestrictedSourceBytes
 from .representation import save_representation
 
 
@@ -32,12 +33,11 @@ async def acquire_document(
             try:
                 document = await fetcher.fetch(url, profile, headers=headers)
             except (ValueError, RuntimeError, OSError, TimeoutError, ImportError, httpx.HTTPError) as error:
-                store.outcomes[role] = dict(
-                    source=None, diagnostics=[type(error).__name__ + ":" + str(error)]
-                )
-                store.put(key, store.outcomes[role])
-                return None
-        original = save_original(store, request, role, document)
+                return unavailable_document(store, role, error)
+        try:
+            original = save_original(store, request, role, document)
+        except RestrictedSourceBytes as error:
+            return unavailable_document(store, role, error)
     from podgen.domain.contracts.common import ArtifactRef
 
     prior = records[role + ":source"]
@@ -118,17 +118,14 @@ async def extract_document(
             )
             return extracted_record
 
-        from .text_publication import RestrictedExtraction
-
         try:
             store.receipt(
                 role + ":extracted",
                 extracted.text.encode("utf-8"),
                 "text/plain; charset=utf-8",
                 receipt,
-                require_public_text=True,
             )
-        except RestrictedExtraction as error:
+        except RestrictedSourceBytes as error:
             return extraction_failure(
                 store,
                 request,
@@ -195,3 +192,10 @@ def extraction_failure(
     )
     store.outcomes[role] = value
     return AcquiredSource.model_validate(value["source"])
+
+
+def unavailable_document(store, role, error):
+    value = dict(source=None, diagnostics=[type(error).__name__ + ":" + str(error)])
+    store.put(role + ":outcome", value)
+    store.outcomes[role] = value
+    return None

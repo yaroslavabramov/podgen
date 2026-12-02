@@ -48,7 +48,7 @@ async def test_private_text_is_not_published_and_browser_fallback_still_works(
     assert result.status == "available"
     original, fallback = result.sources
     assert original.status == "extraction_failed" and not original.representation_refs
-    assert original.diagnostics == ["RestrictedExtraction:source_extraction_private_bytes"]
+    assert original.diagnostics == ["RestrictedSourceBytes:source_bytes_private"]
     assert fallback.status == "available"
     store = AcquisitionStore(repo, scope[0], request.operation_id)
     assert store.get("original:extracted") is None

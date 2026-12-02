@@ -1,19 +1,19 @@
-"""Classify an unpublishable extraction without weakening repository access checks."""
+"""Classify unpublishable source bytes without weakening repository access checks."""
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
 
 
-class RestrictedExtraction(ValueError):
+class RestrictedSourceBytes(ValueError):
     def __init__(self):
-        super().__init__("source_extraction_private_bytes")
+        super().__init__("source_bytes_private")
 
 
-def require_public_text(repo, tx, project, blob):
+def require_public_bytes(repo, tx, project, blob):
     """Run inside the receipt's locked publication transaction, before its INSERT.
 
-    Freshly derived text can equal private archive bytes. Do not publish that
-    text or include it in the source outcome. Revocation and lost membership
+    Fetched bodies and derived text can equal private archive bytes. Neither
+    may be published or included in the source outcome. Revocation and lost membership
     remain authorization failures, not unavailable-source results.
     """
     repo._acl(tx, project, write=True)
@@ -28,4 +28,4 @@ def require_public_text(repo, tx, project, blob):
     if flags["revoked"]:
         raise AccessDenied()
     if flags["protected"]:
-        raise RestrictedExtraction()
+        raise RestrictedSourceBytes()
