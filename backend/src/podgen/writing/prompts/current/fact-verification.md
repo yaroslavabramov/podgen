@@ -39,6 +39,8 @@ Return a result for every supplied assignment. An outstanding required assignmen
 
 Choose `keep` only when the complete current account has no required factual defect and no unchecked asserted claims, ranges or applicable areas. Choose `revise` when correction, narrowing or deletion can produce an adequate supported account; choose the necessary revision scope and preserve its supported meaning. Use `needs_material` only for a concrete evidence gap that prevents an adequate bounded account, with an anchored research request. Optional refinements of already supported wording may accompany keep.
 
+{{include:repair-preservation.md|rstrip}}
+
 Return only the requested structured review. This is an evidence assessment, with no claim of human listening or measured audio. {{if sources=cards}}For cards with `card_id`, return only their exact offered IDs in `support_labels`; `label` and `title` are display names and may repeat. For historical cards without `card_id`, use their offered label keys.{{elif sources=research}}For `support_labels`, use only the exact material identifiers offered for that field in the current request. They locate the report material; they do not replace source evidence.{{else}}Return `support_labels=[]`; factual evidence remains in `source_read_ids` and the audit's `source_refs`.{{endif}}
 
 {{endsection}}{{if sources=sources}}{{include:fact-verification.md#task|rstrip}}
