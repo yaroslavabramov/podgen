@@ -112,9 +112,6 @@ def test_revision_inherits_one_complete_planning_task_and_craft_reference_stays_
     plan = behavior.instructions("plan", "solo").body
     revision = behavior.instructions("plan-revise", "solo").body
     assert revision.startswith(plan) and revision.count(plan) == 1
-    # A dialogue plan adds what each speaker brings; the solo task stays complete inside it.
-    dialogue_plan = behavior.instructions("plan", "dialogue").body
-    dialogue_revision = behavior.instructions("plan-revise", "dialogue").body
-    assert dialogue_revision.startswith(dialogue_plan) and dialogue_revision.count(dialogue_plan) == 1
-    assert "what each speaker brings" in dialogue_plan
+    assert behavior.instructions("plan", "dialogue").body == plan
+    assert behavior.instructions("plan-revise", "dialogue").body == revision
     assert behavior.craft("ru") == resolve_behavior("narrative-rebuild/1").craft("ru")
