@@ -30,12 +30,15 @@ def test_start_pins_selected_storyteller_and_replays_after_progress(
         minutes=30,
         knowledge_cutoff="2026-12-02",
         storyteller_id="host-2",
+        writing_max_cost_usd="10.00",
     )
+    assert client.post("/api/episodes/start", json=dict(body, writing_max_cost_usd="0")).status_code == 422
     first = client.post("/api/episodes/start", json=body)
     assert first.status_code == 202, first.text
     assert first.json()["active"] and first.json()["command_status"] == "queued"
     journal = ProductionJournal(repo, scope[0], UUID(body["run_id"]))
     row = journal.read()
+    assert row["configuration"]["settings"]["writing_max_cost_usd"] == "10.00"
     hosts = row["configuration"]["hosts"]["hosts"]
     assert {h["speaker_id"]: h["role"] for h in hosts} == {"host-1": "listener", "host-2": "teller"}
     assert [h["voice_id"] for h in hosts] == [h["voice_id"] for h in cast["hosts"]]
@@ -45,6 +48,7 @@ def test_start_pins_selected_storyteller_and_replays_after_progress(
     assert again.status_code == 202, again.text
     assert again.json()["command_id"] == first.json()["command_id"]
     assert client.post("/api/episodes/start", json=dict(body, storyteller_id="host-1")).status_code == 409
+    assert client.post("/api/episodes/start", json=dict(body, writing_max_cost_usd="11")).status_code == 409
     with repo.database.read_transaction() as tx:
         assert (
             query(

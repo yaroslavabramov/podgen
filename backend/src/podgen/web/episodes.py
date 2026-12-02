@@ -52,6 +52,7 @@ def _prepare(store, config, body, *, ensure_research=True):
         topic=body.topic,
         minutes=body.minutes,
         cutoff=body.knowledge_cutoff.isoformat(),
+        writing_max_cost_usd=body.writing_max_cost_usd,
     )
     raw = production.model_dump(mode="json")
     if previous and previous["configuration_hash"] != digest(raw):

@@ -15,6 +15,7 @@ interface Draft {
   minutes: number;
   cutoff: string;
   storyteller?: string;
+  writingBudget?: string;
 }
 function restore(): Draft | null {
   try {
@@ -30,6 +31,7 @@ function restore(): Draft | null {
       !Number.isInteger(d.minutes) ||
       d.minutes < 3 ||
       d.minutes > 120 ||
+      (d.writingBudget !== undefined && typeof d.writingBudget !== 'string') ||
       typeof d.cutoff !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}$/.test(d.cutoff)
     )
@@ -58,6 +60,8 @@ export function Composer() {
     setDraft({
       id:
         !params.get('topic') && previous?.show === selected.id ? previous.id : crypto.randomUUID(),
+      writingBudget:
+        previous?.show === selected.id && !params.get('topic') ? previous.writingBudget : undefined,
       storyteller: previous?.show === selected.id ? previous.storyteller : undefined,
       cutoff: previous?.cutoff || new Date().toISOString().slice(0, 10),
       show: selected.id,
@@ -98,6 +102,7 @@ export function Composer() {
         minutes: draft!.minutes,
         knowledge_cutoff: draft!.cutoff,
         storyteller_id: storyteller,
+        ...(draft!.writingBudget ? { writing_max_cost_usd: draft!.writingBudget } : {}),
       }),
     onSuccess: async (e) => {
       try {
@@ -162,7 +167,14 @@ export function Composer() {
                 key={s.id}
                 aria-pressed={s.id === show.id}
                 className={s.id === show.id ? 'on' : ''}
-                onClick={() => change({ show: s.id, minutes: s.minutes, storyteller: undefined })}
+                onClick={() =>
+                  change({
+                    show: s.id,
+                    minutes: s.minutes,
+                    storyteller: undefined,
+                    writingBudget: undefined,
+                  })
+                }
               >
                 <Cover name={s.name} color={s.color} />
                 {s.name}
@@ -237,6 +249,22 @@ export function Composer() {
               />
             </Field>
           </Section>
+          <Field label="Writing budget (USD)">
+            <input
+              className="input"
+              type="text"
+              inputMode="decimal"
+              placeholder="Use show default"
+              pattern="(0|[1-9][0-9]{0,8})([.][0-9]{1,6})?"
+              value={draft.writingBudget || ''}
+              onChange={(e) => {
+                e.target.setCustomValidity(
+                  e.target.value && Number(e.target.value) <= 0 ? 'Enter a positive budget.' : '',
+                );
+                change({ writingBudget: e.target.value });
+              }}
+            />
+          </Field>
           {!preset && <Unavailable>Update the show settings to continue.</Unavailable>}
           {!session.data?.paid_actions && <Unavailable>Generation is disabled.</Unavailable>}
           <ErrorNotice error={mutation.error} />

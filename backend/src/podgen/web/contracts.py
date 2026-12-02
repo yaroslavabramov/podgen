@@ -1,10 +1,11 @@
 """Public input contracts; unsupported options fail rather than being silently ignored."""
 
 from datetime import date
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from .casting.contracts import CastInput
 from .input_types import Input, Nonempty, Title
@@ -30,6 +31,7 @@ class ShowUpdate(ShowInput):
 
 
 class EpisodeInput(Input):
+    writing_max_cost_usd: str | None = Field(default=None, pattern=r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,6})?$")
     storyteller_id: Literal["host-1", "host-2"] | None = None
     run_id: UUID
     show_id: UUID
@@ -37,6 +39,13 @@ class EpisodeInput(Input):
     topic: Nonempty
     minutes: int = Field(ge=3, le=120)
     knowledge_cutoff: date
+
+    @field_validator("writing_max_cost_usd")
+    @classmethod
+    def positive_writing_budget(cls, value):
+        if value is not None and Decimal(value) <= 0:
+            raise ValueError("Writing budget must be positive.")
+        return value
 
 
 class CommandInput(Input):

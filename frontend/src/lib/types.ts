@@ -69,6 +69,7 @@ export interface EpisodePage {
   next_cursor: string | null;
 }
 export interface EpisodeInput {
+  writing_max_cost_usd?: string;
   storyteller_id?: string;
   run_id: string;
   show_id: string;
