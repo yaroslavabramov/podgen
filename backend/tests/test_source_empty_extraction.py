@@ -75,13 +75,23 @@ async def test_empty_original_uses_browser_fallback_and_replays_without_fetching
     assert len(direct.calls) == len(browser.calls) == 1
 
 
+@pytest.mark.parametrize("blocked_text", ["", "DSpace"])
 @pytest.mark.asyncio
-async def test_corpus_completes_with_empty_and_readable_sources(repo, scope, producer, monkeypatch):
+async def test_corpus_completes_with_unpublishable_and_readable_sources(
+    repo, scope, producer, monkeypatch, blocked_text
+):
     from podgen.research.hosted.corpus_acquisition import CorpusAcquisition, acquire_corpus
     from tests.hosted_research_support import MemoryJournal
 
     monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
     request, _ = setup(repo, scope, producer, enable_browser=False)
+    protected = repo.save_blob(scope[0], io.BytesIO(blocked_text.encode()), "text/plain; charset=utf-8")
+    repo.append_runtime(
+        scope[0],
+        RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
+        dict(private_blob=protected.model_dump(mode="json")),
+        audience="evaluator",
+    )
     journal = MemoryJournal()
     journal.repo, journal.project = repo, scope[0]
     urls = [request.url, "https://example.com/readable"]
@@ -90,7 +100,9 @@ async def test_corpus_completes_with_empty_and_readable_sources(repo, scope, pro
     )
     fetcher = Fetcher(
         {
-            urls[0]: document("<html></html>", status=418, content_type="text/html"),
+            urls[0]: document(
+                "<html><body>" + blocked_text + "</body></html>", status=418, content_type="text/html"
+            ),
             urls[1]: document(ARTICLE, url=urls[1]),
         }
     )

@@ -97,24 +97,17 @@ async def extract_document(
             except ContractError:
                 raise
             except (ValueError, RuntimeError, OSError, TimeoutError, ImportError) as error:
-                from .representation import publish_document
-
-                value = publish_document(
+                return extraction_failure(
                     store,
                     request,
                     role,
                     source,
                     document,
-                    None,
                     profile,
-                    None,
                     original_proof,
                     acquisition_ref,
-                    "extraction_failed",
-                    [type(error).__name__ + ":" + str(error)],
+                    error,
                 )
-                store.outcomes[role] = value
-                return AcquiredSource.model_validate(value["source"])
         extracted_record = dict(metadata={k: v for k, v in extracted.__dict__.items() if k != "text"})
 
         def receipt(blob):
@@ -125,9 +118,28 @@ async def extract_document(
             )
             return extracted_record
 
-        store.receipt(
-            role + ":extracted", extracted.text.encode("utf-8"), "text/plain; charset=utf-8", receipt
-        )
+        from .text_publication import RestrictedExtraction
+
+        try:
+            store.receipt(
+                role + ":extracted",
+                extracted.text.encode("utf-8"),
+                "text/plain; charset=utf-8",
+                receipt,
+                require_public_text=True,
+            )
+        except RestrictedExtraction as error:
+            return extraction_failure(
+                store,
+                request,
+                role,
+                source,
+                document,
+                profile,
+                original_proof,
+                acquisition_ref,
+                error,
+            )
     else:
         extracted = ExtractedDocument(
             text=store.bytes(
@@ -160,3 +172,26 @@ def saved_extracted_text(store, source):
     payload = store.repo.get(store.project, ref).payload
     blob = BlobRef.model_validate(payload["canonical_text_blob"])
     return store.repo.read_blob(store.project, ref, blob).decode("utf-8")
+
+
+def extraction_failure(
+    store, request, role, source, document, profile, original_proof, acquisition_ref, error
+):
+    from .representation import publish_document
+
+    value = publish_document(
+        store,
+        request,
+        role,
+        source,
+        document,
+        None,
+        profile,
+        None,
+        original_proof,
+        acquisition_ref,
+        "extraction_failed",
+        [type(error).__name__ + ":" + str(error)],
+    )
+    store.outcomes[role] = value
+    return AcquiredSource.model_validate(value["source"])
