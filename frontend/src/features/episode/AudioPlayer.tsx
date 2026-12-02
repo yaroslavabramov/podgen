@@ -175,7 +175,7 @@ export function AudioPlayer({
               style={{ height: `${Math.max(3, height * 54)}px` }}
             />
           ))}
-          {marks.map((m) => (
+          {(episode.status === 'accepted' ? [] : marks).map((m) => (
             <span
               key={m.id}
               className="mark"
