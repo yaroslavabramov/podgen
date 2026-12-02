@@ -6,7 +6,7 @@
 lives in `frontend/`; feature components use shared layout, forms, dialogs and
 media controls. React owns UI state, TanStack Query owns server state, and the
 HTTP client owns transport errors. PostgreSQL is authoritative; browser storage
-is only for an unsent brief. No synthetic progress, charges, playback or success.
+contains only an unsent brief and provisional listening-check answers. No synthetic progress, charges, playback or success.
 
 The HTTP adapter lives in `podgen.web`. It owns show revisions, episode membership,
 archival and durable command submission. Existing production services exclusively
@@ -160,3 +160,33 @@ Generate episode is the initial paid action, with no second preparation/start or
 confirmation screen. Existing prepared episodes can also be launched directly.
 Recovery and repair retain their existing controls. Local deployments must enable
 `--enable-paid-actions`; disabled installations visibly disable composer launch.
+
+
+### Guided listening review
+
+The listening-check card follows the prototype: one passage, bounded playback,
+exact script context and highlighted selection, yes/no verdicts, previous/skip,
+review progress and a summary before contextual repair. Space controls playback;
+Y/N answer without intercepting form or dialog input. A single audio element
+serves full-episode playback and previews; seeking the full player removes the
+preview boundary. Preview/navigation invokes no provider and creates no audio.
+
+`review/` owns passage projection, playback request contracts and provisional UI
+answers. Browser progress keeps one current master per actor/project/episode,
+with audio SHA-256 in its value. A replacement master ignores prior answers;
+browser storage failure leaves review usable in memory. These answers are neither
+canonical audio judgments nor acceptance records and do not synchronize devices.
+Only an explicitly confirmed repair command persists the selected defects through
+the existing authorized, revision-checked server path. Accepted masters are read-only.
+
+The findings projection exposes compact `script_spans` from existing retained
+selectors. It performs no additional archive or SQL read. Source offsets count
+Unicode code points and the view converts them to UTF-16 before highlighting.
+This preserves exact speaker/context even when archived masters lack transcript
+timestamps. Audio ranges remain recognizer hypotheses; text positions never invent
+acoustic timing. Missing spans fall back to saved timing or the expected words.
+
+After a replacement, old findings never seek the new master. Existing repair
+results are displayed; this change does not add arbitrary line editing or a new
+automatic full-master listening check after repair. See the
+[verification report](../../evals/reports/2026-12-03-guided-audio-review.md).

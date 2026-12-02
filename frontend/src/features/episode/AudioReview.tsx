@@ -1,21 +1,29 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { Episode, Findings } from '../../lib/types';
-import { fmt, pending } from '../../lib/format';
+import type { Episode, Findings, Media } from '../../lib/types';
+import { pending } from '../../lib/format';
 import { ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
+import { SpotReview } from './review/SpotReview';
+import type { PlaybackPosition, PlaybackRequest } from './review/playback';
+import './review/review.css';
+
 export function AudioReview({
   episode: e,
   findings,
-  selected,
+  media,
+  identity,
   setSelected,
-  onJump,
+  playback,
+  onPlayback,
   onRepair,
   repairEnabled,
 }: {
   episode: Episode;
   findings: UseQueryResult<Findings, Error>;
-  selected: string[];
+  media?: Media;
+  identity: string;
   setSelected: (ids: string[]) => void;
-  onJump: (jump: { seconds: number }) => void;
+  playback: PlaybackPosition;
+  onPlayback: (request: PlaybackRequest) => void;
   onRepair: () => void;
   repairEnabled: boolean;
 }) {
@@ -28,14 +36,9 @@ export function AudioReview({
       (f) => findings.data.matches_current_master && f.route === 'recognition_variant',
     ) || [];
   return (
-    <section className="card pad">
-      <div className="row spread">
-        <h2>{candidates.length ? 'Flagged spots' : 'Listening check'}</h2>
-      </div>
+    <section className="card task audio-review">
       {!e.verified_audio ? (
-        <Unavailable>
-          This recording hasn't been checked. Re-recording and acceptance are unavailable.
-        </Unavailable>
+        <Unavailable>This recording hasn't been checked.</Unavailable>
       ) : findings.isPending ? (
         <Loading />
       ) : findings.error ? (
@@ -43,50 +46,36 @@ export function AudioReview({
       ) : (
         <>
           {candidates.length ? (
-            candidates.map((f) => (
-              <div className="spot" key={f.id}>
-                <div className="row">
-                  <button
-                    className="btn sm"
-                    onClick={() => onJump({ seconds: Math.max(0, f.start_seconds - 3) })}
-                  >
-                    Listen at {fmt(f.start_seconds)}
-                  </button>
-                  {e.status !== 'accepted' && findings.data?.can_repair && (
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(f.id)}
-                        onChange={(event) =>
-                          setSelected(
-                            event.target.checked
-                              ? [...selected, f.id]
-                              : selected.filter((id) => id !== f.id),
-                          )
-                        }
-                      />
-                      Re-record this spot
-                    </label>
-                  )}
-                </div>
-                <div className="diff">
-                  <span className="k">Script</span>
-                  <span>{f.expected || 'No words here'}</span>
-                  <span className="k">Recognized</span>
-                  <span>{f.recognized || 'No words recognized'}</span>
-                </div>
-              </div>
-            ))
+            media ? (
+              <SpotReview
+                key={`${identity}:${media.audio_sha256}`}
+                identity={identity}
+                candidates={candidates}
+                media={media}
+                editable={e.status !== 'accepted' && findings.data.can_repair}
+                busy={pending(e)}
+                repairEnabled={repairEnabled}
+                playback={playback}
+                onPlayback={onPlayback}
+                onSelection={setSelected}
+                onRepair={onRepair}
+              />
+            ) : (
+              <Loading />
+            )
           ) : (
-            <p className="small muted">
-              {findings.data.matches_current_master
-                ? 'No flagged passages.'
-                : 'This recording includes corrections.'}
-            </p>
+            <>
+              <h2>Listening check</h2>
+              <p className="small muted">
+                {findings.data.matches_current_master
+                  ? 'No flagged passages.'
+                  : 'This recording includes corrections.'}
+              </p>
+            </>
           )}
           {variants.length > 0 && (
-            <details>
-              <summary>{variants.length} recognition spelling variants</summary>
+            <details className="spot-skip">
+              <summary>{variants.length} recognition spelling variants skipped</summary>
               {variants.map((f) => (
                 <p key={f.id}>
                   {f.expected} · {f.recognized}
@@ -106,11 +95,6 @@ export function AudioReview({
                 </div>
               ))}
             </details>
-          )}
-          {selected.length > 0 && (
-            <button className="btn grad" disabled={!repairEnabled || pending(e)} onClick={onRepair}>
-              Re-record {selected.length} selected spots
-            </button>
           )}
         </>
       )}

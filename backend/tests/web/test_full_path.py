@@ -89,6 +89,13 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
         found = client.get(base + "/findings")
         assert found.status_code == 200, found.text
         assert found.json()["can_repair"]
+        by_id = {u["utterance_id"]: u for u in descriptor["utterances"]}
+        for finding in found.json()["candidates"]:
+            for span in finding["script_spans"]:
+                text = by_id[span["utterance_id"]]["text"]
+                assert 0 <= span["char_start"] < span["char_end"] <= len(text)
+                assert text[span["char_start"] : span["char_end"]]
+
         assert client.get(base + "/sources").json()["sources"]
         statements = []
 

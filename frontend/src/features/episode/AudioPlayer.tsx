@@ -3,6 +3,7 @@ import { audioUrl } from '../../lib/api';
 import { fmt } from '../../lib/format';
 import { Cover } from '../../components/Primitives';
 import type { Episode, Media, Finding } from '../../lib/types';
+import type { PlaybackRequest } from './review/playback';
 export function AudioPlayer({
   episode,
   color = 0,
@@ -10,38 +11,50 @@ export function AudioPlayer({
   media,
   marks = [],
   onTime,
+  onPlaying,
 }: {
   episode: Pick<Episode, 'run_id' | 'revision' | 'topic' | 'status'>;
   color?: number;
-  jump: { seconds: number } | null;
+  jump: PlaybackRequest | null;
   media?: Media;
   marks?: Finding[];
   onTime: (seconds: number) => void;
+  onPlaying?: (playing: boolean) => void;
 }) {
   const ref = useRef<HTMLAudioElement>(null),
     [playing, setPlaying] = useState(false),
     [time, setTime] = useState(0),
     [duration, setDuration] = useState(0),
     [error, setError] = useState('');
+  const clipEnd = useRef<number | null>(null);
+  async function play(audio: HTMLAudioElement) {
+    try {
+      await audio.play();
+      setError('');
+    } catch (failure) {
+      if (failure instanceof DOMException && failure.name === 'AbortError' && audio.paused) return;
+      setError('Playback could not start. Check the connection and try again.');
+    }
+  }
   useEffect(() => {
-    if (jump && ref.current && duration > 0)
-      ref.current.currentTime = Math.min(duration, Math.max(0, jump.seconds));
+    const audio = ref.current;
+    if (!jump || !audio || duration <= 0) return;
+    clipEnd.current = jump.endSeconds === undefined ? null : Math.min(duration, jump.endSeconds);
+    audio.currentTime = Math.min(duration, Math.max(0, jump.seconds));
+    setTime(audio.currentTime);
+    onTime(audio.currentTime);
+    if (jump.play === true) void play(audio);
+    else if (jump.play === false) audio.pause();
   }, [jump, duration]);
   const seek = (t: number) => {
+    clipEnd.current = null;
     if (ref.current) ref.current.currentTime = Math.min(duration, Math.max(0, t));
   };
-  async function toggle() {
+  function toggle() {
     const audio = ref.current!;
-    if (audio.paused) {
-      try {
-        await audio.play();
-        setError('');
-      } catch (failure) {
-        if (failure instanceof DOMException && failure.name === 'AbortError' && audio.paused)
-          return;
-        setError('Playback could not start. Check the connection and try again.');
-      }
-    } else audio.pause();
+    clipEnd.current = null;
+    if (audio.paused) void play(audio);
+    else audio.pause();
   }
   return (
     <div className="card player">
@@ -53,12 +66,28 @@ export function AudioPlayer({
           preload="metadata"
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
           onTimeUpdate={(e) => {
-            setTime(e.currentTarget.currentTime);
-            onTime(e.currentTarget.currentTime);
+            const audio = e.currentTarget;
+            if (clipEnd.current !== null && audio.currentTime >= clipEnd.current) {
+              const end = clipEnd.current;
+              clipEnd.current = null;
+              audio.pause();
+              audio.currentTime = end;
+            }
+            setTime(audio.currentTime);
+            onTime(audio.currentTime);
           }}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
+          onPlay={() => {
+            setPlaying(true);
+            onPlaying?.(true);
+          }}
+          onPause={() => {
+            setPlaying(false);
+            onPlaying?.(false);
+          }}
+          onEnded={() => {
+            setPlaying(false);
+            onPlaying?.(false);
+          }}
           onError={() =>
             setError('Audio is unavailable or this version changed. Reload the episode to retry.')
           }

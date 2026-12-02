@@ -1,0 +1,122 @@
+.audio-review .task-head {
+  align-items: flex-start;
+}
+.audio-review .task-head h2 {
+  flex: 1;
+}
+.audio-review .dots {
+  flex-wrap: nowrap;
+  position: relative;
+  max-width: 45%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+.audio-review .dots button {
+  flex: 0 0 26px;
+}
+.audio-review .spot-meta {
+  flex-wrap: wrap;
+}
+.audio-review .spot-meta b {
+  color: var(--text);
+}
+.audio-review .spot-play {
+  align-items: flex-start;
+}
+.audio-review .spot-play .play {
+  flex: none;
+}
+.audio-review .said,
+.audio-review .heard {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.audio-review .clipbar input {
+  min-width: 0;
+  flex: 1;
+  height: 4px;
+  accent-color: var(--a2);
+  cursor: pointer;
+}
+.audio-review .clipbar span {
+  white-space: nowrap;
+}
+.audio-review .task-nav {
+  align-items: center;
+  gap: 12px;
+}
+.audio-review .link-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.audio-review .ready-badge {
+  margin: 0 auto;
+}
+.audio-review .done-card > .btn {
+  margin: 12px 5px 0;
+}
+.audio-review .recap {
+  max-width: none;
+}
+.audio-review .recap button {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 0;
+  font-size: 13.5px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  text-align: left;
+}
+.audio-review .recap .grow {
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+}
+.review-defect {
+  color: #ff8a8a;
+}
+.review-ok {
+  color: var(--ok);
+}
+.audio-review .corrections {
+  margin-top: 16px;
+}
+.audio-review .spot-skip {
+  display: block;
+}
+@media (max-width: 600px) {
+  .audio-review.task {
+    padding: 20px 16px;
+  }
+  .audio-review .task-head {
+    flex-direction: column;
+  }
+  .audio-review .dots {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+  .audio-review .spot-card {
+    padding: 16px;
+  }
+  .audio-review .answers {
+    grid-template-columns: 1fr;
+  }
+  .audio-review .clipbar kbd,
+  .audio-review .answer kbd {
+    display: none;
+  }
+  .audio-review .spot-play {
+    gap: 12px;
+  }
+  .audio-review .spot-play .play {
+    width: 42px;
+    height: 42px;
+  }
+  .audio-review .said {
+    font-size: 17px;
+  }
+}

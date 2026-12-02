@@ -88,6 +88,7 @@ export interface Editorial {
   script: { utterances: Utterance[]; checked?: boolean } | null;
 }
 export interface Finding {
+  script_spans?: { utterance_id: string; char_start: number; char_end: number }[];
   id: string;
   route: string;
   expected: string;

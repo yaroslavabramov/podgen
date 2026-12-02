@@ -10,13 +10,15 @@ import { AudioPlayer } from './AudioPlayer';
 import { AudioReview } from './AudioReview';
 import { AudioTranscript } from './AudioTranscript';
 import { useCommand } from './useCommand';
+import type { PlaybackRequest } from './review/playback';
 export function Listen({ episode: e, color }: { episode: Episode; color: number }) {
   const session = useSession(),
-    [jump, setJump] = useState<{ seconds: number } | null>(null),
+    [jump, setJump] = useState<PlaybackRequest | null>(null),
     [selected, setSelected] = useState<string[]>([]),
     [dialog, setDialog] = useState<'repair' | 'accept' | null>(null),
     [reason, setReason] = useState(''),
-    [time, setTime] = useState(0);
+    [time, setTime] = useState(0),
+    [playing, setPlaying] = useState(false);
   const findings = useQuery({
     queryKey: ['findings', e.run_id, e.revision],
     queryFn: () => api.findings(e.run_id),
@@ -44,6 +46,7 @@ export function Listen({ episode: e, color }: { episode: Episode; color: number 
         media={media.data}
         marks={candidates}
         onTime={setTime}
+        onPlaying={setPlaying}
       />
       {media.error && <ErrorNotice error={media.error} retry={() => void media.refetch()} />}
       <div className="cols">
@@ -51,9 +54,11 @@ export function Listen({ episode: e, color }: { episode: Episode; color: number 
           <AudioReview
             episode={e}
             findings={findings}
-            selected={selected}
+            media={media.data}
+            identity={`podgen:spot-review:${session.data?.actor_id}:${session.data?.project_id}:${e.run_id}`}
+            playback={{ seconds: time, playing }}
             setSelected={setSelected}
-            onJump={setJump}
+            onPlayback={setJump}
             repairEnabled={!!session.data?.paid_actions}
             onRepair={() => {
               setReason('These passages do not match the script.');

@@ -267,8 +267,8 @@ describe('Product flows', () => {
     episodes = [{ ...episode, status: 'assembled' }];
     const user = userEvent.setup();
     boot('/e/episode?tab=listen');
-    await user.click(await screen.findByRole('checkbox', { name: 'Re-record this spot' }));
-    await user.click(screen.getByRole('button', { name: 'Re-record 1 selected spots' }));
+    await user.click(await screen.findByRole('button', { name: /No, re-record it/ }));
+    await user.click(screen.getByRole('button', { name: 'Re-record 1 spot' }));
     expect(commands).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Confirm paid repair' }));
     await waitFor(() => expect(commands).toHaveLength(1));
@@ -283,8 +283,8 @@ describe('Product flows', () => {
     matchesMaster = false;
     boot('/e/episode?tab=listen');
     expect(await screen.findByText(/This recording includes corrections/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Listen at 0:01' })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: 'Re-record this spot' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play fragment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /No, re-record it/ })).toBeNull();
   });
 });
 

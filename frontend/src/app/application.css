@@ -231,16 +231,6 @@ dialog textarea {
   margin-left: auto;
   padding: 14px;
 }
-.spot {
-  border-bottom: 1px solid var(--line);
-  padding: 16px 0;
-}
-.spot .row {
-  flex-wrap: wrap;
-}
-.spot .diff {
-  overflow-wrap: anywhere;
-}
 .capability {
   border-bottom: 1px solid var(--line);
   padding: 14px 0;

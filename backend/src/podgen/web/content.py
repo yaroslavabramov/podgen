@@ -49,6 +49,7 @@ def findings(repo, project, row):
                 "route": c["review_route"],
                 "expected": " ".join(t["text"] for t in c["expected_tokens"]),
                 "recognized": " ".join(t["text"] for t in c["recognized_tokens"]),
+                "script_spans": script_spans(c["script_selectors"]),
                 "start_seconds": c["audio_range"]["start_frame"] / rate,
                 "end_seconds": c["audio_range"]["end_frame"] / rate,
             }
@@ -71,3 +72,17 @@ def media_path(repo, project, row):
     if path.stat().st_size != blob.byte_length:
         raise ContractError("blob_integrity_error")
     return path, blob
+
+
+def script_spans(selectors):
+    """Compact exact character selections by utterance, preserving source order."""
+    spans = {}
+    for selector in selectors:
+        identity = selector["utterance_id"]
+        span = spans.setdefault(
+            identity,
+            dict(utterance_id=identity, char_start=selector["char_start"], char_end=selector["char_end"]),
+        )
+        span["char_start"] = min(span["char_start"], selector["char_start"])
+        span["char_end"] = max(span["char_end"], selector["char_end"])
+    return list(spans.values())

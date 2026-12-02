@@ -39,3 +39,30 @@ it('does not report a playback failure when the listener pauses while audio is l
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByRole('button', { name: 'Play audio' })).toBeTruthy();
 });
+
+it('stops preview at its boundary and clears the boundary when seeking in the full episode', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const onTime = vi.fn();
+  const props = {
+    episode: { run_id: 'recording', revision: 1, topic: 'A discovery', status: 'assembled' },
+    onTime,
+  };
+  const { container, rerender } = render(<AudioPlayer {...props} jump={null} />);
+  const audio = container.querySelector('audio')!;
+  Object.defineProperty(audio, 'duration', { configurable: true, value: 100 });
+  fireEvent.loadedMetadata(audio);
+  rerender(<AudioPlayer {...props} jump={{ seconds: 7, endSeconds: 15, play: true }} />);
+  expect(audio.currentTime).toBe(7);
+  expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
+  audio.currentTime = 15.2;
+  fireEvent.timeUpdate(audio);
+  expect(pause).toHaveBeenCalledOnce();
+  expect(audio.currentTime).toBe(15);
+  expect(onTime).toHaveBeenLastCalledWith(15);
+  rerender(<AudioPlayer {...props} jump={{ seconds: 7, endSeconds: 15, play: true }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Forward 15 seconds' }));
+  audio.currentTime = 25;
+  fireEvent.timeUpdate(audio);
+  expect(pause).toHaveBeenCalledOnce();
+});
