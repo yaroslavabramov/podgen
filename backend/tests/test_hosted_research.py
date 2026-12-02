@@ -33,6 +33,7 @@ def test_approval_frozen_input_and_no_silent_truncation(monkeypatch):
     "reply",
     [
         RuntimeError("lost acknowledgement"),
+        Response(None, {}, b"", False, "ConnectTimeout"),
         Response(503, {}, b"error"),
         Response(200, {}, b'{"id":', False, "ReadTimeout"),
         Response(200, {}, b"{}"),

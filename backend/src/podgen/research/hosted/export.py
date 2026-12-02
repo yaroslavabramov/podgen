@@ -8,6 +8,7 @@ from pathlib import Path
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 
+from .receipt import read_body
 from .service import manifest
 from .state import exchanges, status
 
@@ -67,9 +68,7 @@ def export(journal, folder):
         receipt = journal.get(key + ":receipt")
         if receipt:
             write_json(directory / "receipt.json", receipt)
-            (directory / "response.bin").write_bytes(
-                journal.bytes(key + ":receipt", receipt["raw_response_blob"])
-            )
+            (directory / "response.bin").write_bytes(read_body(journal, key, receipt))
     result = journal.get("result")
     if result:
         write_json(folder / "result.json", result)

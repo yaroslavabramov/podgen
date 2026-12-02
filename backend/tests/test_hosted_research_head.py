@@ -61,7 +61,12 @@ def test_legacy_adoption_once_preserves_archive_and_job_after_failed_get(monkeyp
     journal, _ = ready(monkeypatch)
     from podgen.research.hosted.transport import Response
 
-    provider = Provider(response(), *(Response(503, {}, b"failed poll") for _ in range(20)), response())
+    provider = Provider(
+        response(),
+        *(Response(503, {}, b"failed poll") for _ in range(19)),
+        Response(200, {}, b""),
+        response(),
+    )
     for _ in range(21):
         advance(journal, provider)
     archive = deepcopy(journal.records)

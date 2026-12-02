@@ -66,6 +66,20 @@ For both direct and structured factual requests, `targeted-script-context/1` val
 
 Malformed/oversized answers, fabricated quotes and missing documents yield explicit unresolved/unavailable results without publishing a completed X answer or repeating paid research. Saved native results and acquisitions survive interruption; concurrent resolution uses the existing run lock and explicit busy rejection. The [targeted result parser](../../backend/src/podgen/research/materials/targeted_parser.py) checks the response before publication.
 
+Hosted research stores zero-byte HTTP responses as `hosted-research-http/2` with
+a null blob binding. The immutable receipt retains the status, headers and
+transport error. Its archive exports a zero-byte response file. Nonempty bodies
+and saved `hosted-research-http/1` records use the existing authorized blob path.
+A failed poll preserves the known provider job for the next resume.
+
+An isolated PostgreSQL replay used a protected empty hash, one or nine prior
+exchanges and a simulated zero-byte poll timeout. Each attempt made one provider
+GET and read the 429-byte saved request. Before the fix, generation and evaluation
+used 31 and 44 SQL statements respectively and failed before committing the
+receipt. After the fix, they used 46 and 54, committed the receipt and wrote no
+object. Counts were constant across both histories. The replay used a local file
+store and a provider double.
+
 Newly prepared `/8` runs also pin `source_tool_contract.search_argument_policy=recoverable-search-result-version/1`. Only factual model tool execution converts `source_search_result_version_mismatch` for a supplied continuation key into an explicit tool error. The response returns no old results and supplies retry arguments for the intended query/scope with `result_version=null`, `offset=0`, and no alias continuation. Authorization is checked again before returning it. Other conflicts, storage failures and access failures propagate. Saved manifests without this pin preserve the previous stopping behavior.
 
 ## Shared bound research orders

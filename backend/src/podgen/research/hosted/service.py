@@ -12,6 +12,7 @@ from .contracts import TERMINAL_STATUSES, ResearchConfig
 from .material import report
 from .projection import intent_head, receipt_head
 from .provider import prepare as prepare_request
+from .receipt import capture
 from .state import head, latest, status
 
 
@@ -117,16 +118,7 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None):
             response = provider.submit(request, credential)
         else:
             response = getattr(provider, action)(request, current[1]["id"], credential)
-        receipt = dict(
-            contract="hosted-research-http/1",
-            status_code=response.status_code,
-            headers=response.headers,
-            complete=response.complete,
-            error=response.error,
-            raw_response_blob=journal.blob(response.body),
-            received_at=now(),
-            intent_ref=journal.ref(key + ":intent").model_dump(mode="json"),
-        )
+        receipt = capture(journal, key, response)
         captured = receipt_head(submitting, key, receipt, response.body)
         journal.exchange(key + ":receipt", receipt, submitting, captured)
         updated = latest(journal, projection=captured)

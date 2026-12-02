@@ -6,6 +6,7 @@ from podgen.domain.errors import ContractError
 
 from .projection import empty, intent_head, receipt_head
 from .provider import snapshot
+from .receipt import read_body
 
 
 def head(journal, *, locked=False):
@@ -24,7 +25,7 @@ def head(journal, *, locked=False):
             receipt = journal.get(key + ":receipt")
             if receipt is not None:
                 raw = (
-                    journal.bytes(key + ":receipt", receipt["raw_response_blob"])
+                    read_body(journal, key, receipt)
                     if receipt["complete"]
                     and not receipt["error"]
                     and receipt["status_code"] is not None
@@ -58,7 +59,7 @@ def latest(journal, *, projection=None):
     if current["status"] == "completed":
         key = current["key"]
         receipt = journal.get(key + ":receipt")
-        return key, snapshot(journal.bytes(key + ":receipt", receipt["raw_response_blob"]))
+        return key, snapshot(read_body(journal, key, receipt))
     return current["key"], {k: v for k, v in current.items() if k != "key"}
 
 
