@@ -53,21 +53,67 @@ class Auditions:
             )
         return self.get(identity)
 
-    def list(self, before=None):
+    def attach(self, context_id, identity):
+        """Membership belongs to a draft/show; paid content keeps its existing identity."""
+        with self.repo.database.transaction() as tx:
+            self.web.authorize(tx, write=True)
+            row = one(
+                tx,
+                """INSERT INTO web_audition_contexts(project_id,actor_id,context_id,audition_id,created_at)
+                SELECT project_id,actor_id,:c,audition_id,created_at FROM web_auditions
+                WHERE project_id=:p AND actor_id=:a AND audition_id=:id
+                ON CONFLICT DO NOTHING RETURNING audition_id""",
+                p=self.project,
+                a=self.repo.actor_id,
+                c=context_id,
+                id=identity,
+            )
+            if row is None:
+                # A duplicate is fine; an inaccessible audition is not.
+                exists = one(
+                    tx,
+                    """SELECT audition_id FROM web_audition_contexts
+                    WHERE project_id=:p AND actor_id=:a AND context_id=:c AND audition_id=:id""",
+                    p=self.project,
+                    a=self.repo.actor_id,
+                    c=context_id,
+                    id=identity,
+                )
+                if exists is None:
+                    raise AccessDenied()
+
+    def list(self, before=None, *, context_id=None):
         with self.repo.database.read_transaction() as tx:
             self.web.authorize(tx)
+            source = (
+                "web_auditions a"
+                if context_id is None
+                else """
+                web_audition_contexts c JOIN LATERAL (
+                  SELECT * FROM web_auditions
+                  WHERE project_id=c.project_id AND audition_id=c.audition_id
+                  LIMIT 1
+                ) a ON true"""
+            )
+            membership = (
+                "" if context_id is None else "AND c.project_id=:p AND c.actor_id=:a AND c.context_id=:c"
+            )
+            ordered = "a" if context_id is None else "c"
             return [
                 dict(r)
                 for r in query(
                     tx,
-                    """SELECT * FROM web_auditions WHERE project_id=:p AND actor_id=:a
-                    AND request->>'kind' IS DISTINCT FROM 'voice'
-                    AND (CAST(:b AS uuid) IS NULL OR (created_at,audition_id) <
-                      (SELECT created_at,audition_id FROM web_auditions WHERE project_id=:p AND actor_id=:a AND audition_id=:b))
-                    ORDER BY created_at DESC,audition_id DESC LIMIT 21""",
+                    f"""SELECT a.* FROM {source}
+                    WHERE a.project_id=:p AND a.actor_id=:a {membership}
+                    AND a.request->>'kind' IS DISTINCT FROM 'voice'
+                    AND (CAST(:b AS uuid) IS NULL OR ({ordered}.created_at,{ordered}.audition_id) <
+                      (SELECT created_at,audition_id FROM web_auditions
+                       WHERE project_id=:p AND actor_id=:a AND audition_id=:b))
+                    ORDER BY {ordered}.created_at DESC,{ordered}.audition_id DESC LIMIT 21""",
                     p=self.project,
                     a=self.repo.actor_id,
                     b=before,
+                    c=context_id,
                 ).mappings()
             ]
 

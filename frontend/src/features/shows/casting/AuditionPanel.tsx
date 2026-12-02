@@ -22,17 +22,19 @@ function signature(cast: ShowCast | undefined | null) {
 }
 export function AuditionPanel({
   draft,
+  contextId,
   paid,
   onApply,
 }: {
   draft: ShowInput;
+  contextId: string;
   paid: boolean;
   onApply: (value: Partial<ShowInput>) => void;
 }) {
-  const audition = useAudition(() => api.prepareAudition(draft), paid);
+  const audition = useAudition(() => api.prepareAudition(draft, contextId), paid);
   const history = useInfiniteQuery({
-    queryKey: ['auditions'],
-    queryFn: ({ pageParam }) => api.auditions(pageParam),
+    queryKey: ['auditions', contextId],
+    queryFn: ({ pageParam }) => api.auditions(contextId, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.next_cursor,
     refetchInterval: (q) =>

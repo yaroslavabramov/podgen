@@ -71,14 +71,15 @@ export const api = {
     ),
   voice: (preset: string, id: string) =>
     request<Voice>(`/voices/${encodeURIComponent(id)}?${new URLSearchParams({ preset })}`),
-  auditions: (before: string | null = null) =>
+  auditions: (contextId: string, before: string | null = null) =>
     request<{ items: Audition[]; next_cursor: string | null }>(
-      `/auditions${before ? `?before=${before}` : ''}`,
+      `/auditions?${new URLSearchParams({ context_id: contextId, ...(before ? { before } : {}) })}`,
     ),
-  prepareAudition: (value: ShowInput) =>
+  prepareAudition: (value: ShowInput, contextId: string) =>
     request<Audition>('/auditions/prepare', {
       method: 'POST',
       body: body({
+        context_id: contextId,
         preset_id: value.preset_id,
         preset_hash: value.preset_hash,
         cast: value.cast,

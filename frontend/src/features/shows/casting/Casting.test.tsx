@@ -39,6 +39,7 @@ const preset: Preset = {
   default_cast: cast,
 };
 let show: Show, rows: Audition[], starts: number, preparations: number;
+let contexts: Map<string, Set<string>>;
 const sample = (settings: Audition['settings']): Audition => ({
   id: 'sample',
   status: 'prepared',
@@ -53,14 +54,15 @@ const sample = (settings: Audition['settings']): Audition => ({
   utterances: null,
   cost: null,
 });
-function boot() {
+function boot(path = '/show/show/settings') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/show/show/settings']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/new-show" element={<ShowEditor />} />
           <Route path="/show/:id/settings" element={<ShowEditor />} />
           <Route path="/show/:id" element={<p>Saved show</p>} />
         </Routes>
@@ -82,6 +84,7 @@ beforeEach(() => {
     cast: structuredClone(cast),
   };
   rows = [];
+  contexts = new Map();
   starts = 0;
   preparations = 0;
   vi.stubGlobal(
@@ -163,13 +166,18 @@ beforeEach(() => {
             : value,
         );
         rows = [a];
+        if (value.context_id) contexts.set(value.context_id, new Set([a.id]));
         return Response.json(a);
       }
       if (path.startsWith('/api/voices/'))
         return Response.json({ id: path.split('/')[3], name: path.split('/')[3], description: '' });
       if (path === '/api/auditions')
         return Response.json({
-          items: rows.filter((a) => a.settings.kind !== 'voice'),
+          items: rows.filter(
+            (a) =>
+              a.settings.kind !== 'voice' &&
+              contexts.get(url.searchParams.get('context_id') || '')?.has(a.id),
+          ),
           next_cursor: null,
         });
       if (path.endsWith('/start')) {
@@ -314,4 +322,32 @@ it('selects language and host count independently, preserving edited hosts and c
   expect(show.cast?.relationship).toBe('Old friends');
   expect(show.cast?.hosts.map((h) => h.name)).toEqual(['Boris', 'Anna']);
   expect(show.cast?.hosts.map((h) => h.voice_id)).toEqual(['Kore', 'Aoede']);
+});
+
+it('keeps new show drafts separate from old auditions and from each other', async () => {
+  const user = userEvent.setup();
+  rows = [
+    sample({ preset_id: preset.id, preset_hash: preset.hash, cast, audience: 'Old audience' }),
+  ];
+  contexts.set('old-show', new Set(['sample']));
+  const view = boot('/new-show');
+  await screen.findByRole('button', { name: 'Try these settings' });
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/auditions\?context_id=/),
+      expect.anything(),
+    ),
+  );
+  expect(screen.queryByText('Other settings')).toBeNull();
+  expect(screen.queryByText('Use these settings')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Try these settings' }));
+  await screen.findByText('Spending limit: $5.50');
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(await screen.findByText('Current settings')).toBeTruthy();
+  expect(starts).toBe(0);
+  view.unmount();
+  boot('/new-show');
+  await screen.findByRole('button', { name: 'Try these settings' });
+  await waitFor(() => expect(screen.queryByText('Ready to record', { exact: false })).toBeNull());
+  expect(screen.queryByText('Current settings')).toBeNull();
 });

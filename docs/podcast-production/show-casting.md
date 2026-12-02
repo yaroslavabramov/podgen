@@ -86,3 +86,21 @@ Catalog sample text and synthesis language follow the selected configuration.
 English samples have separate content/request identities; existing Russian samples
 are reused unchanged. Browsers only play prepared samples. The interface and
 suggestion labels remain English, independently of episode output language.
+
+## Audition history belongs to a draft or show
+
+The editor allocates a show UUID before creation. That same UUID scopes audition
+history and becomes the saved show's ID. Each new editor session gets a fresh UUID;
+editing a saved show uses its existing ID. Query keys include the context. Switching
+language or host count keeps membership in the same draft. Reloading an unsaved
+form starts a new draft, as before; abandoned audition receipts remain retained.
+
+`web_audition_contexts` owns durable actor/project-scoped membership, separate from
+content identity in `web_auditions`. Preparing an exact existing sample only attaches
+membership; it never changes its quote, instructions, native journal or paid work.
+Membership is idempotent under concurrent attachment. Its write rechecks access
+after preparation. History uses the context's ordered index and bounded audition
+lookups; public reads still authorize the project freshly. Failed attachment can be
+retried without regenerating content. Legacy samples stay retained and can be
+reused by an explicit exact preparation; no show association is inferred from
+similar settings. Migration 0043 adds membership without rewriting old requests.

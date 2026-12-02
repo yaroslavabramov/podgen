@@ -202,6 +202,7 @@ function ShowEditorForm({ id }: { id?: string }) {
           )}
           {preset && draft.cast && (
             <AuditionPanel
+              contextId={id || createId}
               draft={draft}
               paid={!!session.data?.paid_previews}
               onApply={(values) => setDraft({ ...draft, ...values })}

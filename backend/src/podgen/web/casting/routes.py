@@ -21,6 +21,7 @@ from .samples import VoiceSamples
 
 
 class AuditionInput(Input):
+    context_id: UUID | None = None
     preset_id: str = Field(min_length=1, max_length=100)
     preset_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     audience: Nonempty
@@ -70,8 +71,8 @@ def routes(web, config, voices, auditions, available=lambda: True):
         return FileResponse(path, media_type=blob.media_type, headers={"ETag": '"' + blob.sha256 + '"'})
 
     @router.get("/auditions")
-    def history(before: UUID | None = None):
-        rows = auditions.list(before)
+    def history(before: UUID | None = None, context_id: UUID | None = None):
+        rows = auditions.list(before, context_id=context_id)
         return dict(
             items=[public(row) for row in rows[:20]],
             next_cursor=str(rows[19]["audition_id"]) if len(rows) > 20 else None,
@@ -81,7 +82,10 @@ def routes(web, config, voices, auditions, available=lambda: True):
     def quote(body: AuditionInput):
         with web.repo.database.read_transaction() as tx:
             web.authorize(tx, write=True)
-        return public(prepare(auditions, config, body, voices))
+        row = prepare(auditions, config, body, voices)
+        if body.context_id is not None:
+            auditions.attach(body.context_id, row["audition_id"])
+        return public(row)
 
     @router.get("/auditions/{identity}")
     def status(identity: UUID):
