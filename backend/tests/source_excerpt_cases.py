@@ -137,8 +137,24 @@ def data_and_profile():
 
 def release(monkeypatch, materials, profile):
     store, journal = ReleaseStore(), Journal()
+    from podgen.runtime.evaluation import cost_budget
+
+    monkeypatch.setattr(
+        manifests,
+        "run_cost_policy",
+        lambda *args: cost_budget.policy(
+            [profile(stage).model_revision_or_alias for stage in ("draft", "plan", "reader-review")]
+        ),
+    )
+    policy = store.create(None, "Policy", {"policy_kind": "data", "rules": {}})
+
+    def load_profile(generation, project, ref, name):
+        value = profile(name)
+        value.data_retention_policy_ref = policy.ref
+        return value
+
     for owner in (manifests, stage, reading_stage):
-        monkeypatch.setattr(owner, "load_profile", lambda generation, project, ref, name: profile(name))
+        monkeypatch.setattr(owner, "load_profile", load_profile)
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     command = WritingRunCommand(
         run_id=uuid4(),

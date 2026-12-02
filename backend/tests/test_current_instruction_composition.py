@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -11,7 +12,6 @@ from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.prompts import composition, load_role, markdown
 from podgen.writing.research_materials.fact_source_instructions import adapt as archived_sources
-from podgen.writing.research_materials.runtime_instructions import attach
 from tests.source_excerpt_cases import data_and_profile, release
 from tests.test_planning_v9 import selected
 from tests.test_prompt_resources import installed_package as installed_package
@@ -93,7 +93,10 @@ def test_historical_source_adapter_reads_no_current_and_rejects_unknown(monkeypa
         for path in registry.values()
         if path.endswith("fact-review.md") and "/production-1/" in path
     )
-    full = attach(original, anchored=True)
+    full = (
+        original
+        + (Path(__file__).parent / "fixtures/writing-instructions/legacy-anchored-tools.md").read_text()
+    )
     assert hashlib.sha256(full.encode()).hexdigest() in index
     expected = archived_sources(full)
     read = composition.read
