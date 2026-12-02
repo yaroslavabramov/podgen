@@ -253,6 +253,7 @@ export function Composer() {
             <input
               className="input"
               type="text"
+              aria-label="Writing budget (USD)"
               inputMode="decimal"
               placeholder="Use show default"
               pattern="(0|[1-9][0-9]{0,8})([.][0-9]{1,6})?"
