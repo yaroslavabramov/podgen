@@ -104,8 +104,10 @@ class EpisodeProduction:
             journal, command.run_id
         )
         self.progress["revisions_used"] = sum(self.progress["revisions_by_run"].values())
-        # Two rewrites, plus one final local repair of a missed wording issue when it was granted.
-        allowance = 3 if self.progress.get("final_local_repair_run_id") else 2
+        # Two ordinary rewrites; a third requires a native local grant or explicit operator admission.
+        from .editorial_recovery import revision_allowance
+
+        allowance = revision_allowance(self.progress)
         if self.progress["revisions_used"] > allowance:
             raise ContractError("episode_revision_allowance_exhausted")
         if result.get("review_status") == "keep":

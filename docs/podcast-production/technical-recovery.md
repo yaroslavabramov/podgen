@@ -23,3 +23,20 @@ effective ceiling. Migration `0029_elapsed_authorizations` indexes these records
 by project and run; guard checks do not reload them at every provider/tool call.
 
 Lightweight checks: `backend/tests/test_technical_recovery.py`, `backend/tests/test_source_tool_runtime.py`, `backend/tests/test_source_tool_recovery.py`. PostgreSQL integration checks: `backend/tests/test_technical_recovery_runtime.py`; run serially with the other Podgen database tests.
+
+## Explicit editorial continuation of an episode
+
+An operator may admit the native third editorial pass with
+`podgen.episodes.production.editorial_recovery.authorize(journal,
+expected_revision=..., reason=..., additional_input=..., additional_output=...)`.
+This applies only to a writing run stopped with
+`independent_review_revision_limit_exhausted`. It does not relax the automatic
+late-local-repair rule or bypass either independent reading.
+
+The episode lease prevents concurrent admission/execution. Native continuation
+validation preserves the source outcome, accepted plan, prompts, models and
+cumulative three-revision ceiling. The immutable evaluator authorization and the
+new current writing command commit atomically. An exact replay reuses admission;
+changed authorization, stale revisions and lost membership fail explicitly.
+Ordinary episode execution then performs one revision and both readings before
+synthesis. This is an operator Python API; there is no extra user-facing step.
