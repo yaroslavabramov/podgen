@@ -10,7 +10,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 
-from .contracts import prefix
+from .contracts import FidelityConfigV3, prefix
 from .snapshots import schema_blob
 from .subject import resolve
 
@@ -30,7 +30,7 @@ def prepare(journal, config):
     transport, proof = lossless_flac(audio)
     duration = Decimal(proof["sample_frames"]) / Decimal(proof["sample_rate_hz"])
     estimated = duration / 60 * Decimal(config.price.usd_per_audio_minute)
-    if estimated > Decimal(config.reservation_usd):
+    if not isinstance(config, FidelityConfigV3) and estimated > Decimal(config.reservation_usd):
         raise ContractError("recognition_reservation_below_submitted_audio_estimate")
     request, wire = prepare_request(config.recognition, transport)
     value = dict(

@@ -17,6 +17,9 @@ from podgen.runtime.evaluation.audio.prepare import prepare
 from podgen.runtime.evaluation.audio.results import ASSEMBLY_INPUT
 from podgen.runtime.evaluation.reading_validation import read_descriptor
 
+from .recognition import audit_config, verify
+from .recognition import retry_recognition as retry_recognition
+
 
 class FullRenderConfig(TargetedComparisonConfig):
     contract: Literal["episode-audio-render/1"] = "episode-audio-render/1"
@@ -134,7 +137,7 @@ def render(parent, config, progress, transport, recognition_transport=None):
     audits, derived = [], None
     for round_index in range(verification.max_repair_rounds + 1):
         if round_index == 0:
-            audit, report = _verify(
+            audit, report = verify(
                 audio,
                 config,
                 verification,
@@ -194,7 +197,7 @@ def render(parent, config, progress, transport, recognition_transport=None):
         # Only re-synthesized parts are recognized; the new master's recognition is composed.
         parts = {}
         for position in affected:
-            parts[position], _ = _verify(
+            parts[position], _ = verify(
                 audio,
                 config,
                 verification,
@@ -221,23 +224,6 @@ def _sample(audio, manifest, cell, config, transport, ledger, retake_reason=None
     if result.status != "completed":
         raise ContractError("episode_audio_" + result.status)
     return result
-
-
-def audit_config(audio, config, settings, subject, name):
-    """The exact recognition audit of one master; the same name always yields the same audit."""
-    from podgen.runtime.evaluation.audio.fidelity.contracts import FidelityConfigV2
-    from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
-
-    return FidelityConfigV2(
-        audit_id=uuid5(config.run_id, name),
-        comparison_run_id=audio.run_id,
-        recognition=settings.recognition,
-        credential_env=settings.credential_env,
-        price=settings.price,
-        max_cost_usd=settings.max_cost_usd,
-        reservation_usd=settings.reservation_usd,
-        subject=AudioSubject.model_validate(subject),
-    )
 
 
 def _report(audio, audit_id):
@@ -294,62 +280,3 @@ def _derive(audio, config, settings, ref, round_index, previous, previous_map, p
     if derive(audio, audit, composed, sources) != "candidates_generated":
         raise ContractError("episode_audio_derived_recognition_failed")
     return audit.audit_id
-
-
-def _verify(audio, config, settings, subject, name, transport):
-    """One recognition of this master; resume reuses its saved result."""
-    from podgen.audio.http import RawAudioTransport
-    from podgen.runtime.evaluation.audio.fidelity.prepare import prepare as prepare_audit
-    from podgen.runtime.evaluation.audio.fidelity.processing import revisions
-    from podgen.runtime.evaluation.audio.fidelity.service import run as recognize
-
-    audit = audit_config(audio, config, settings, subject, name)
-    with audio.lock():
-        prepare_audit(audio, audit)
-    status = recognize(
-        audio,
-        audit,
-        transport or RawAudioTransport(timeout_seconds=settings.recognition.request_timeout_seconds),
-    )
-    if status != "candidates_generated":
-        raise ContractError("episode_audio_verification_" + status)
-    return audit.audit_id, revisions(audio, audit.audit_id)[-1]["result"]["report"]
-
-
-def retry_recognition(repo, project, row, reason):
-    """After a provider rejected a master or part recognition, authorize exactly one more delivery."""
-    from decimal import Decimal
-
-    from podgen.runtime.evaluation.audio.fidelity.contracts import prefix as audit_prefix
-    from podgen.runtime.evaluation.audio.fidelity.service import run as recognize
-    from podgen.runtime.evaluation.audio.fidelity.service import state
-
-    from .contracts import ProductionConfig
-    from .providers import recognition_transport
-
-    config = ProductionConfig.model_validate(row["configuration"])
-    settings = config.settings.audio_verification
-    if (
-        settings is None
-        or row["progress"].get("error_code") != "episode_audio_verification_provider_rejected"
-    ):
-        raise ContractError("episode_recognition_retry_requires_provider_rejection")
-    audio = AudioJournal(repo, project, uuid5(config.run_id, "audio-render/2"))
-    names = [f"audio-verification/1:{i}" for i in range(settings.max_repair_rounds + 1)]
-    names += [f"{name}:part:{p}" for name in names[1:] for p in range(len(audio.get("manifest")["cells"]))]
-    for name in names:
-        audit_id = uuid5(config.run_id, name)
-        manifest = audio.get(audit_prefix(audit_id) + ":manifest")
-        if manifest is None:
-            continue
-        subject = dict(kind=manifest["subject_kind"], ref=manifest["subject_ref"])
-        audit = audit_config(audio, config, settings, subject, name)
-        if state(audio, audit) != "provider_rejected":
-            continue
-        policy = dict(
-            reason=reason,
-            max_total_requests=2,
-            max_total_cost_usd=str(2 * Decimal(settings.reservation_usd)),
-        )
-        return recognize(audio, audit, recognition_transport(config.settings), retry_policy=policy)
-    raise ContractError("episode_recognition_retry_found_no_rejected_recognition")
