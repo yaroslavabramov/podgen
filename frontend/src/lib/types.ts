@@ -31,6 +31,13 @@ export interface Show extends ShowInput {
   id: string;
   revision: number;
 }
+export interface WritingBudgetStop {
+  stop_id: string;
+  stage: string;
+  recorded_microusd: number;
+  limit_microusd: number;
+  stage_limit_microusd: number;
+}
 export interface Episode {
   run_id: string;
   revision: number;
@@ -44,6 +51,7 @@ export interface Episode {
   created_at: string;
   updated_at: string;
   error_code: string | null;
+  budget_stop?: WritingBudgetStop | null;
   verified_audio: boolean;
   worker_available?: boolean;
   active?: boolean;

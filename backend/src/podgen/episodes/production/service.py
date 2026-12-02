@@ -5,13 +5,13 @@ import time
 from copy import deepcopy
 from uuid import UUID, uuid5
 
-from podgen.domain.errors import ContractError
+from podgen.domain.errors import Conflict, ContractError
 from podgen.research.materials.preparation import CompleteResearchPreparation, prepare_complete_materials
 from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand, command_payload
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.service import WritingEvaluation
 
-from . import audio, research, writing
+from . import audio, budget_recovery, research, writing
 from .contracts import ProductionConfig
 from .control import ProductionPaused, ProductionSuperseded, bind
 from .journal import ProductionJournal
@@ -191,17 +191,24 @@ class EpisodeProduction:
         self._save("terminal_materials")
         return True
 
-    def run(self, *, wait=True, poll_seconds=15):
+    def run(self, *, wait=True, poll_seconds=15, budget_extension: budget_recovery.Extension | None = None):
         with self.journal.lock():
             row = self.journal.read()
+            resume_revision = None
+            if budget_extension is not None:
+                resume_revision = budget_extension.expected_revision
+                if row["revision"] != resume_revision:
+                    raise Conflict("episode_changed_reload_before_action")
+                budget_recovery.authorize(self.journal, row, budget_extension)
             if row["status"] in ("assembled", "accepted"):
                 return row
-            if row["desired_state"] == "paused":
+            if row["desired_state"] == "paused" and resume_revision is None:
                 return self.journal.transition(row["epoch"], row["progress"], row["phase"], "paused")
-            row = self.journal.claim()
+            row = self.journal.claim(resume_revision=resume_revision)
             self.config = ProductionConfig.model_validate(row["configuration"])
             self.epoch, self.progress, self.phase = row["epoch"], deepcopy(row["progress"]), row["phase"]
             self.progress.pop("error_code", None)
+            self.progress.pop(budget_recovery.SUMMARY, None)
             with bind(self.journal, self.epoch):
                 try:
                     while True:
@@ -247,5 +254,11 @@ class EpisodeProduction:
                     return self.journal.read()
                 except Exception as error:
                     self.progress["error_code"] = getattr(error, "code", type(error).__name__)
-                    self._save(self.phase, "needs_attention")
+                    try:
+                        if snapshot := budget_recovery.summary(
+                            self.journal, dict(phase=self.phase, progress=self.progress)
+                        ):
+                            self.progress[budget_recovery.SUMMARY] = snapshot
+                    finally:
+                        self._save(self.phase, "needs_attention")
                     raise

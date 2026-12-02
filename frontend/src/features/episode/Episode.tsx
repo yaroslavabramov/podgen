@@ -12,6 +12,7 @@ import { Listen } from './Listen';
 import { EditorialTab } from './EditorialTab';
 import { HistoryTab } from './HistoryTab';
 import { SourcesTab } from './SourcesTab';
+import { WritingBudget } from './WritingBudget';
 export function Episode() {
   const { id } = useParams(),
     data = useEpisode(id!),
@@ -121,13 +122,23 @@ export function Episode() {
                       ? 'Your recording is ready'
                       : e.active
                         ? phaseNames[e.phase] || 'In production'
-                        : 'Production stopped'}
+                        : e.budget_stop
+                          ? 'Writing budget reached'
+                          : 'Production stopped'}
               </h2>
               <div className="kv">
                 <span>Last updated</span>
                 <time dateTime={e.updated_at}>{dateTime(e.updated_at)}</time>
               </div>
-              {canRun && (
+              {e.budget_stop && (
+                <WritingBudget
+                  key={`${e.revision}:${e.budget_stop.stop_id}`}
+                  episode={e}
+                  stop={e.budget_stop}
+                  canContinue={!!canRun}
+                />
+              )}
+              {canRun && !e.budget_stop && (
                 <button
                   className="btn grad lg"
                   disabled={command.isPending}

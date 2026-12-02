@@ -10,18 +10,20 @@ export function useCommand(episode: Episode, onSuccess?: () => void) {
       operation,
       reason,
       candidates = [],
+      budget,
     }: {
       operation: string;
       reason: string;
       candidates?: string[];
+      budget?: { stopId: string; maxTotalUsd: string };
     }) => {
-      const key = JSON.stringify([episode.revision, operation, reason, candidates]);
+      const key = JSON.stringify([episode.revision, operation, reason, candidates, budget]);
       let id = ids.current.get(key);
       if (!id) {
         id = crypto.randomUUID();
         ids.current.set(key, id);
       }
-      return api.command(episode, operation, reason, candidates, id);
+      return api.command(episode, operation, reason, candidates, id, budget);
     },
     onSuccess: async () => {
       await Promise.all([

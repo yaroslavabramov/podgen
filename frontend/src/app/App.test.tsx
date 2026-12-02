@@ -190,6 +190,50 @@ describe('Product flows', () => {
     expect(commands).toHaveLength(1);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it('continues stopped writing only after the user authorizes a higher total', async () => {
+    episodes = [
+      {
+        ...episode,
+        revision: 7,
+        phase: 'writing',
+        status: 'needs_attention',
+        command_status: 'failed',
+        budget_stop: {
+          stop_id: 'refusal',
+          stage: 'plan-review-revised',
+          recorded_microusd: 1_200_000,
+          limit_microusd: 5_000_000,
+          stage_limit_microusd: 1_500_000,
+        },
+      },
+    ];
+    const user = userEvent.setup();
+    boot('/e/episode');
+    expect(await screen.findByRole('heading', { name: 'Writing budget reached' })).toBeTruthy();
+    for (const text of ['Revised plan review', '$1.20', '$1.50', '$5.00']) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expect(screen.queryByRole('button', { name: 'Continue saved work' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Raise budget and continue' }));
+    const input = screen.getByRole('textbox', { name: 'New total writing budget (USD)' });
+    const authorize = screen.getByRole('button', {
+      name: 'Authorize and continue',
+    }) as HTMLButtonElement;
+    expect(authorize.disabled).toBe(true);
+    await user.type(input, '5.00');
+    expect(authorize.disabled).toBe(true);
+    expect(commands).toHaveLength(0);
+    await user.clear(input);
+    await user.type(input, '7.25');
+    await user.click(authorize);
+    await waitFor(() => expect(commands).toHaveLength(1));
+    expect(commands[0]).toMatchObject({
+      operation: 'continue_budget',
+      expected_revision: 7,
+      max_total_usd: '7.25',
+      budget_stop_id: 'refusal',
+    });
+  });
   it('keeps an unsent brief after remounting', async () => {
     const user = userEvent.setup();
     const view = boot('/new');

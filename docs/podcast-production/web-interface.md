@@ -44,6 +44,13 @@ explicit start/resume; pause; archive/restore; actual production status/history;
 accepted script; audio recognition findings; contextual repair of confirmed
 findings; final acceptance; WAV, script and acceptance downloads.
 
+A writing budget stop shows the exact stage, the writing run’s recorded cost,
+the stage ceiling and the current writing ceiling. From Progress, **Raise budget
+and continue** accepts a larger absolute USD ceiling. The worker authorizes one
+proven unsent request under the episode and writing leases. It resumes the same
+writing run with completed work retained. The ceiling and recorded cost apply to
+that writing run. Hosted research and audio keep their separate accounting.
+
 Deferred: registration/login and teams, payments/subscriptions, notifications,
 monthly spending limits, catalogs for other synthesis providers, independent language
 qualification, style/policy/lexicon controls, strict-duration guarantees, user

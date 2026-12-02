@@ -41,10 +41,12 @@ class EpisodeInput(Input):
 
 class CommandInput(Input):
     command_id: UUID
-    operation: Literal["run", "resume", "repair", "accept"]
+    operation: Literal["run", "resume", "repair", "accept", "continue_budget"]
     expected_revision: int = Field(ge=0)
     reason: Nonempty = "Requested through the episode interface."
     candidate_ids: list[UUID] = Field(default_factory=list, max_length=50)
+    max_total_usd: str | None = Field(default=None, pattern=r"^[0-9]{1,9}(\.[0-9]{1,6})?$")
+    budget_stop_id: UUID | None = None
 
 
 class ArchiveInput(Input):

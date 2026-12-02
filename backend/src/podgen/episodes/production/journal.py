@@ -109,15 +109,21 @@ class ProductionJournal:
                 status = "pause_requested"
             return self._write(tx, row, desired_state=desired, status=status)
 
-    def claim(self):
+    def claim(self, *, resume_revision=None):
         with self.repo.database.transaction() as tx:
             row = self._row(tx, lock=True)
+            if resume_revision is not None and row["revision"] != resume_revision:
+                raise Conflict("episode_changed_reload_before_action")
             if row["status"] in FINISHED:
                 return row
-            if row["desired_state"] == "paused":
+            if row["desired_state"] == "paused" and resume_revision is None:
                 raise ProductionPaused()
             return self._write(
-                tx, row, epoch=row["epoch"] + 1, status="waiting" if row["status"] == "waiting" else "running"
+                tx,
+                row,
+                epoch=row["epoch"] + 1,
+                desired_state="running",
+                status="waiting" if row["status"] == "waiting" else "running",
             )
 
     def check_dispatch(self, epoch):

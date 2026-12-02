@@ -19,6 +19,10 @@ const messages: Record<string, string> = {
   show_changed_reload_before_saving: 'Settings changed in another window. Reload before saving.',
   episode_changed_reload_before_action: 'The episode changed. Reload to continue.',
   episode_command_already_pending: 'This episode is already queued or running.',
+  episode_writing_budget_stop_changed: 'The writing stage changed. Reload to continue.',
+  episode_writing_budget_authorization_required:
+    'Raise the writing budget to continue this episode.',
+  run_cost_allowance_invalid: 'Enter a total above the current writing budget.',
   same_origin_action_required: 'Reload the page to continue.',
   production_preset_changed_or_unavailable: 'Update the show settings to continue.',
   paid_actions_disabled_on_this_installation: 'Generation is disabled.',

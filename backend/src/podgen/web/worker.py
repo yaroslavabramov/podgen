@@ -5,6 +5,7 @@ from threading import Event, Thread
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import one, query
+from podgen.runtime.evaluation.contracts import RunFailure
 
 from .commands import execute
 
@@ -95,7 +96,7 @@ class Worker:
                     continue
                 try:
                     self.executor(store.repo, store.project, job, paid=self.paid)
-                except ContractError as error:
+                except (ContractError, RunFailure) as error:
                     self.finish(job, "failed", error.code)
                 except Exception:
                     log.exception("Episode command failed; completed work remains in the production journal")

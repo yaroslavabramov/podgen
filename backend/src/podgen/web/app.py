@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.episodes.production import budget_recovery
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import Database, one
 from podgen.persistence.objects import FileObjectStore
@@ -19,7 +20,7 @@ from podgen.persistence.repository import Repository
 
 from . import content, episodes, media
 from . import editorial as editorial_views
-from .commands import validate
+from .commands import validate, validate_budget
 from .contracts import DEFERRED, ArchiveInput, CommandInput, EpisodeInput, ShowCreate, ShowUpdate
 from .store import WebStore
 from .worker import Worker
@@ -178,9 +179,14 @@ def create_app(config, *, repository=None, start_worker=True, voice_library=None
 
     @app.get("/api/episodes/{identity}")
     def episode(identity: UUID):
-        journal(identity).read()
+        episode_journal = journal(identity)
+        head = episode_journal.read()
+        view = store.episode_rows(identity=identity)[0]
         return dict(
-            store.episode_rows(identity=identity)[0],
+            view,
+            budget_stop=budget_recovery.describe(episode_journal, head)
+            if not view["active"] and view["revision"] == head["revision"]
+            else None,
             worker_available=not start_worker or worker.thread.is_alive(),
         )
 
@@ -237,7 +243,7 @@ def create_app(config, *, repository=None, start_worker=True, voice_library=None
     def command(identity: UUID, body: CommandInput):
         if start_worker and not worker.thread.is_alive():
             return JSONResponse({"code": "background_processor_unavailable"}, status_code=503)
-        payload = body.model_dump(mode="json", exclude={"command_id", "operation"})
+        payload = body.model_dump(mode="json", exclude={"command_id", "operation"}, exclude_none=True)
         with repo.database.transaction() as tx:
             store.authorize(tx, write=True)
             previous = one(
@@ -248,7 +254,10 @@ def create_app(config, *, repository=None, start_worker=True, voice_library=None
             )
             # Replays must reach the fingerprint comparison even after the episode advances.
             if not previous:
-                validate(journal(identity).read(), body.operation, payload, paid=config.enable_paid_actions)
+                episode_journal = journal(identity)
+                row = episode_journal.read()
+                validate(row, body.operation, payload, paid=config.enable_paid_actions)
+                validate_budget(episode_journal, row, body.operation, payload)
             job = store.enqueue(body.command_id, identity, body.operation, payload, tx=tx)
         return {k: job[k] for k in ("command_id", "status", "operation", "error_code")}
 

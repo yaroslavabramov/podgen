@@ -10,6 +10,12 @@ const stages = [
   'Accept',
 ];
 export function Pipeline({ episode: e }: { episode: Episode }) {
+  const budgetStage = e.budget_stop?.stage;
+  const writingStage = budgetStage?.startsWith('plan')
+    ? 1
+    : budgetStage?.startsWith('reader-review') || budgetStage?.startsWith('fact-review')
+      ? 3
+      : 2;
   const active =
     e.status === 'accepted'
       ? 8
@@ -18,7 +24,7 @@ export function Pipeline({ episode: e }: { episode: Episode }) {
         : e.phase === 'audio'
           ? 4
           : ['writing', 'research_handoff', 'terminal_materials'].includes(e.phase)
-            ? 2
+            ? writingStage
             : 0;
   return (
     <div className="card pipe" aria-label="Production stages">

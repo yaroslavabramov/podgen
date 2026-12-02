@@ -110,6 +110,7 @@ export const api = {
     reason: string,
     candidates: string[],
     commandId: string,
+    budget?: { stopId: string; maxTotalUsd: string },
   ) =>
     request(`/episodes/${e.run_id}/commands`, {
       method: 'POST',
@@ -119,6 +120,7 @@ export const api = {
         expected_revision: e.revision,
         reason,
         candidate_ids: candidates,
+        ...(budget && { budget_stop_id: budget.stopId, max_total_usd: budget.maxTotalUsd }),
       }),
     }),
   editorial: (id: string) => request<Editorial>(`/episodes/${id}/editorial`),
