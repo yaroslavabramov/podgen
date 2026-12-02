@@ -31,12 +31,10 @@ export function AudioReview({
     <section className="card pad">
       <div className="row spread">
         <h2>{candidates.length ? 'Flagged spots' : 'Listening check'}</h2>
-        <span className="small muted">Recognition compared with the script</span>
       </div>
       {!e.verified_audio ? (
         <Unavailable>
-          This older recording has no recognition audit. Playback is available; repair and
-          acceptance require a verified master.
+          This recording hasn't been checked. Re-recording and acceptance are unavailable.
         </Unavailable>
       ) : findings.isPending ? (
         <Loading />
@@ -84,7 +82,6 @@ export function AudioReview({
               {findings.data.matches_current_master
                 ? 'No flagged passages.'
                 : 'This recording includes corrections.'}
-              {e.status !== 'accepted' && ' Listen before accepting the episode.'}
             </p>
           )}
           {variants.length > 0 && (

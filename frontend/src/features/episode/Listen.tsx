@@ -92,30 +92,7 @@ export function Listen({ episode: e, color }: { episode: Episode; color: number 
             </section>
           ) : (
             <section className="card pad">
-              <h2>Your part</h2>
-              <ol className="steps">
-                <li>
-                  <span className="n">1</span>
-                  <div>
-                    <b>Listen to the recording</b>
-                    <span className="small muted">Check the flagged spots in context.</span>
-                  </div>
-                </li>
-                <li>
-                  <span className="n">2</span>
-                  <div>
-                    <b>Repair confirmed defects</b>
-                    <span className="small muted">Only selected passages are re-recorded.</span>
-                  </div>
-                </li>
-                <li>
-                  <span className="n">3</span>
-                  <div>
-                    <b>Accept this master</b>
-                    <span className="small muted">Acceptance is final for this episode.</span>
-                  </div>
-                </li>
-              </ol>
+              <h2>Review recording</h2>
               <button
                 className="btn grad lg full"
                 disabled={pending(e) || !e.verified_audio}
@@ -129,10 +106,7 @@ export function Listen({ episode: e, color }: { episode: Episode; color: number 
             </section>
           )}
           {!session.data?.paid_actions && e.status !== 'accepted' && (
-            <Unavailable>
-              Paid repairs are disabled on this installation. Listening and acceptance remain
-              available.
-            </Unavailable>
+            <Unavailable>Re-recording is disabled.</Unavailable>
           )}
         </aside>
       </div>
@@ -147,8 +121,8 @@ export function Listen({ episode: e, color }: { episode: Episode; color: number 
         >
           <p>
             {dialog === 'accept'
-              ? 'This accepts the exact master you are listening to. Further changes to this episode will be locked.'
-              : 'Selected passages will be synthesized with neighbouring context and inserted into a new master. This uses paid providers.'}
+              ? 'Further edits will be locked.'
+              : 'Re-record the selected passages? Additional charges apply.'}
           </p>
           <form
             onSubmit={(event) => {

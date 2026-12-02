@@ -129,9 +129,7 @@ export function Library() {
               <div className="grow">
                 <b>{e.topic}</b>
                 <div className="small muted">
-                  {e.status === 'assembled'
-                    ? 'Recorded. Listen, review flagged spots and accept the episode.'
-                    : 'Production stopped. Your completed work is saved.'}
+                  {e.status === 'assembled' ? 'Ready to review.' : 'Production stopped.'}
                 </div>
               </div>
               <Link

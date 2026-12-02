@@ -384,7 +384,7 @@ it('blocks paid preview admission when its draft cannot be saved', async () => {
   });
   try {
     boot('/new-show');
-    await screen.findByText(/This draft could not be saved/);
+    await screen.findByText(/Show setup could not be saved/);
     expect(screen.getByRole('button', { name: 'Try these settings' })).toHaveProperty(
       'disabled',
       true,

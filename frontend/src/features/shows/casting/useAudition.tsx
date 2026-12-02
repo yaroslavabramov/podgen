@@ -48,11 +48,6 @@ export function useAudition(prepare: () => Promise<Audition>, paid: boolean, lab
           if (!start.isPending) setQuote(null);
         }}
       >
-        <p>
-          {quote.settings.kind === 'voice'
-            ? 'Create a short sample of this voice.'
-            : 'Record a short fictional conversation using the selected voices, characters and relationship.'}
-        </p>
         {quote.settings.cast && (
           <p>
             {quote.settings.cast.hosts.map((h) => h.name).join(' & ')} ·{' '}
@@ -63,11 +58,7 @@ export function useAudition(prepare: () => Promise<Audition>, paid: boolean, lab
         <p>
           <b>Spending limit: ${quote.max_cost_usd}</b>
         </p>
-        <p className="small muted">
-          Completed samples are saved. Playing them again is free. The actual usage estimate appears
-          with the result.
-        </p>
-        {!paid && <p className="note">Audition generation is disabled on this installation.</p>}
+        {!paid && <p className="note">Previews are disabled.</p>}
         <ErrorNotice error={start.error} />
         <div className="foot">
           <button
@@ -103,24 +94,18 @@ export function AuditionStatus({ value }: { value: Audition }) {
             ? 'Writing the conversation…'
             : value.phase === 'recording'
               ? 'Recording the voices…'
-              : 'Preparing the preview…'}{' '}
-        · You can leave this page and return later.
+              : 'Preparing the preview…'}
       </p>
     );
-  if (value.status === 'interrupted')
-    return (
-      <p className="note">
-        The audition was interrupted. Continue the saved audition to recover completed work.
-      </p>
-    );
+  if (value.status === 'interrupted') return <p className="note">Preview interrupted.</p>;
   if (value.status === 'failed')
     return (
       <p className="note error" role="alert">
         {['run_elapsed_budget_exceeded', 'audition_time_limit_exceeded'].includes(
           value.error_code || '',
         )
-          ? 'The preview exceeded its time limit. It has not been restarted.'
-          : 'The preview could not finish. Completed work is kept, and generation is not repeated automatically.'}
+          ? 'Preview timed out.'
+          : 'Preview failed.'}
       </p>
     );
   if (value.status === 'completed' && value.has_audio)

@@ -166,7 +166,7 @@ describe('Product flows', () => {
       expected_revision: 0,
       candidate_ids: [],
     });
-    expect(await screen.findByText(/Your operation is queued/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Queued for production' })).toBeTruthy();
   });
   it('persists show changes through the API and shows saved data after navigation', async () => {
     const user = userEvent.setup();
@@ -207,7 +207,7 @@ describe('Product flows', () => {
   it('shows an actionable connection error instead of demo success', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
     boot();
-    expect((await screen.findByRole('alert')).textContent).toContain('Cannot reach Podgen');
+    expect((await screen.findByRole('alert')).textContent).toContain('Cannot connect to Podgen');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
   it('offers show creation when the library is empty', async () => {

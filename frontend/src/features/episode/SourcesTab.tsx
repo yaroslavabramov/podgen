@@ -13,7 +13,7 @@ export function SourcesTab({ episode: e }: { episode: Episode }) {
   const saved = sources.filter((s) => s.status === 'available').length;
   const partial = sources.filter((s) => s.status === 'partial').length;
   return (
-    <div className="cols">
+    <div className="stack">
       <div className="stack">
         <div className="src-stat">
           <div>
@@ -65,14 +65,6 @@ export function SourcesTab({ episode: e }: { episode: Episode }) {
           )}
         </section>
       </div>
-      <aside className="stack sticky">
-        <section className="card pad">
-          <h3>Research library</h3>
-          <p className="small muted">
-            The sources collected for this episode. Open an article to explore it further.
-          </p>
-        </section>
-      </aside>
     </div>
   );
 }

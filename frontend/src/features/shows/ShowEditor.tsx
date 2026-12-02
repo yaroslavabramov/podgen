@@ -10,7 +10,7 @@ import { LanguagePicker, HostCountPicker, switchConfiguration } from './ShowConf
 import { CastEditor } from './casting/CastEditor';
 import { clearDraft, draftKey, readDraft, saveDraft } from './showDraft';
 import { AuditionPanel } from './casting/AuditionPanel';
-import { Empty, ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
+import { Empty, ErrorNotice, Loading } from '../../components/Feedback';
 export function ShowEditor() {
   const { id } = useParams();
   return <ShowEditorForm key={id || 'new'} id={id} />;
@@ -105,12 +105,9 @@ function ShowEditorForm({ id }: { id?: string }) {
   if (!draft)
     return (
       <div className="page narrow">
-        <Empty title="No production profile configured">
-          An operator needs to provision a supported language and voice profile before a show can be
-          created.
-        </Empty>
+        <Empty title="Show setup unavailable" />
         <Link className="btn" to="/account">
-          Installation details
+          Settings
         </Link>
       </div>
     );
@@ -135,16 +132,9 @@ function ShowEditorForm({ id }: { id?: string }) {
         <span>{id ? 'Settings' : 'New show'}</span>
       </div>
       <h1>{id ? 'Show settings' : 'New show'}</h1>
-      <p className="muted">
-        {id
-          ? 'These settings are used for every new episode of the show.'
-          : 'Set this up once. Every episode of the show uses it.'}
-      </p>
-      {!id && (
-        <p className={draftError ? 'note error' : 'small muted'} role="status">
-          {draftError
-            ? 'This draft could not be saved on this device. Keep this page open and enable browser storage to try the hosts.'
-            : 'Draft saved on this device. You can leave and return through New show.'}
+      {!id && draftError && (
+        <p className="note error" role="alert">
+          Show setup could not be saved. Enable browser storage to try the hosts.
         </p>
       )}
       <form
@@ -154,7 +144,7 @@ function ShowEditorForm({ id }: { id?: string }) {
         }}
       >
         <fieldset disabled={mutation.isPending}>
-          <Section title="Basics" lead="How the show is presented.">
+          <Section title="Basics">
             <div className="grid2">
               <Field label="Name">
                 <input
@@ -197,7 +187,7 @@ function ShowEditorForm({ id }: { id?: string }) {
               </div>
             </Field>
           </Section>
-          <Section title="Audience" lead="The writer decides what to explain based on this.">
+          <Section title="Audience">
             <Field label="Who listens and what they already know">
               <textarea
                 className="input"
@@ -232,7 +222,7 @@ function ShowEditorForm({ id }: { id?: string }) {
               onApply={(values) => setDraft({ ...draft, ...values })}
             />
           )}
-          <Section title="Length" lead="The usual target. You can change it for any episode.">
+          <Section title="Length">
             <div className="seg">
               {[15, 30, 45, 60].map((m) => (
                 <button
@@ -246,10 +236,7 @@ function ShowEditorForm({ id }: { id?: string }) {
                 </button>
               ))}
             </div>
-            <Field
-              label="Target minutes"
-              hint="The runtime uses a ±10% planning range. Actual audio can differ."
-            >
+            <Field label="Target minutes">
               <input
                 type="number"
                 className="input"
@@ -262,17 +249,9 @@ function ShowEditorForm({ id }: { id?: string }) {
               />
             </Field>
           </Section>
-          <Section title="Other show settings">
-            <Unavailable>
-              Style controls, editorial rules, pronunciation lists, strict length and approval
-              checkpoints are planned. The production profile controls current editorial behaviour.
-            </Unavailable>
-          </Section>
           <ErrorNotice error={mutation.error} />
           <div className="save-bar">
-            <div className="grow">
-              Changes apply to new episodes. Started episodes keep their original settings.
-            </div>
+            <div className="grow">Applies to new episodes.</div>
             <Link className="btn ghost" to={id ? `/show/${id}` : '/'}>
               Cancel
             </Link>

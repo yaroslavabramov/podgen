@@ -58,10 +58,7 @@ export function AuditionPanel({
     !!draft.audience.trim() &&
     !!draft.cast.relationship.trim();
   return (
-    <Section
-      title="Try the hosts"
-      lead="Hear how your hosts sound together in a short scene about a coffee stop and a missed train. About 40 seconds."
-    >
+    <Section title="Try the hosts" lead="A conversation about a missed train. About 40 seconds.">
       <button
         type="button"
         className="btn grad"
@@ -70,9 +67,6 @@ export function AuditionPanel({
       >
         {audition.pending ? 'Preparing…' : 'Try these settings'}
       </button>
-      <p className="small muted">
-        The preview stays with your draft. You can save the show without generating a preview.
-      </p>
       <ErrorNotice error={audition.error} />
       {audition.confirmation}
       {history.isPending && <Loading />}
@@ -111,12 +105,12 @@ export function AuditionPanel({
                   disabled={audition.pending}
                   onClick={() => audition.resume(a)}
                 >
-                  Continue saved audition
+                  Continue preview
                 </button>
               )}
               {a.cost && (
                 <p className="small muted">
-                  Usage estimate: $
+                  Estimated cost: $
                   {(Number(a.cost.audio_usd) + Number(a.cost.text_usd || 0)).toFixed(4)}
                 </p>
               )}

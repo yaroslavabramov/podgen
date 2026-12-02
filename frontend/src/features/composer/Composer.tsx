@@ -170,9 +170,6 @@ export function Composer() {
             ))}
           </div>
           <h1>What should the episode answer?</h1>
-          <div className="sub">
-            One clear question works best. Podgen researches, writes, fact-checks and records it.
-          </div>
           <div className="ask">
             <textarea
               aria-label="Episode question"
@@ -213,10 +210,7 @@ export function Composer() {
               Show settings
             </Link>
           </div>
-          <Section
-            title="Length"
-            lead="A target for the story; actual recording length may differ."
-          >
+          <Section title="Length">
             <div className="seg">
               {[15, 30, 45, 60].map((m) => (
                 <button
@@ -243,32 +237,12 @@ export function Composer() {
               />
             </Field>
           </Section>
-          <Section title="Research and review">
-            <p className="small muted">
-              Podgen searches the web, retains sources and performs separate editorial and factual
-              readings. Your audience settings are inherited from the show.
-            </p>
-            <Unavailable>
-              Uploads, supplied-only research and user approval of the plan or script are not
-              available yet.
-            </Unavailable>
-          </Section>
-          {!preset && (
-            <Unavailable>
-              The show’s production profile changed or is unavailable. Update its settings before
-              preparing an episode.
-            </Unavailable>
-          )}
-          {!session.data?.paid_actions && (
-            <Unavailable>Episode generation is disabled on this installation.</Unavailable>
-          )}
+          {!preset && <Unavailable>Update the show settings to continue.</Unavailable>}
+          {!session.data?.paid_actions && <Unavailable>Generation is disabled.</Unavailable>}
           <ErrorNotice error={mutation.error} />
           <div className="launch">
             <div className="grow">
-              <b>Generate your episode</b>
-              <div className="small muted">
-                Starts paid research, writing and recording with these settings.
-              </div>
+              <div className="small muted">Uses paid generation.</div>
             </div>
             <button
               className="btn grad lg"

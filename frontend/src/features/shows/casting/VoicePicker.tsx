@@ -75,7 +75,6 @@ function VoicePicker({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
-      <p className="small muted">Listen to a voice sample, then choose the voice for your host.</p>
       {data.isPending ? (
         <Loading />
       ) : data.error ? (

@@ -38,10 +38,7 @@ export function CastEditor({
   if (suggestions.error)
     return <ErrorNotice error={suggestions.error} retry={() => void suggestions.refetch()} />;
   return (
-    <Section
-      title="Hosts"
-      lead="Choose how your hosts sound and how they talk. Roles stay separate from personality."
-    >
+    <Section title="Hosts">
       {controls}
       <div className="cast-hosts">
         {value.hosts.map((host, i) => (

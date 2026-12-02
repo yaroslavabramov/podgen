@@ -104,16 +104,7 @@ export function Episode() {
       </nav>
       {e.worker_available === false && (
         <div className="note error" role="alert">
-          The background processor is unavailable. Your work is saved; restart the local server to
-          continue.
-        </div>
-      )}
-      {pending(e) && (
-        <div className="note" role="status">
-          {e.command_status === 'queued'
-            ? 'Your operation is queued.'
-            : 'Your operation is running.'}{' '}
-          You can leave this page; the server keeps the work.
+          Generation is unavailable.
         </div>
       )}
       {tab === 'progress' && (
@@ -132,19 +123,6 @@ export function Episode() {
                         ? phaseNames[e.phase] || 'In production'
                         : 'Production stopped'}
               </h2>
-              <p>
-                {e.command_status === 'queued'
-                  ? 'Your episode is queued. Production will start automatically.'
-                  : e.status === 'prepared' && !e.active
-                    ? 'Your settings are saved. Generate the episode when you are ready.'
-                    : e.desired_state === 'paused'
-                      ? 'Production is paused. Your work is saved.'
-                      : ready
-                        ? 'Listen to your episode and review any flagged passages.'
-                        : e.active
-                          ? 'Podgen is working on your episode. You can leave this page and come back later.'
-                          : 'Completed research and writing are saved. No production is running.'}
-              </p>
               <div className="kv">
                 <span>Last updated</span>
                 <time dateTime={e.updated_at}>{dateTime(e.updated_at)}</time>
@@ -215,13 +193,7 @@ export function Episode() {
             if (!command.isPending) setConfirm(false);
           }}
         >
-          <p>
-            This authorizes paid research, writing, review and speech synthesis under this episode’s
-            saved provider settings. Research cost can vary; a total estimate is not available yet.
-          </p>
-          <p className="small muted">
-            The current interface does not provide a monthly spending limit.
-          </p>
+          <p>Continue generating this episode? Additional charges may apply.</p>
           <ErrorNotice error={command.error} />
           <div className="foot">
             <button className="btn" disabled={command.isPending} onClick={() => setConfirm(false)}>
