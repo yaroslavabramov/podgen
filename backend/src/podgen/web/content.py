@@ -49,7 +49,7 @@ def findings(repo, project, row):
                 "route": c["review_route"],
                 "expected": " ".join(t["text"] for t in c["expected_tokens"]),
                 "recognized": " ".join(t["text"] for t in c["recognized_tokens"]),
-                "script_spans": script_spans(c["script_selectors"]),
+                "script_spans": candidate_script_spans(c, report["expected_tokens"]),
                 "start_seconds": c["audio_range"]["start_frame"] / rate,
                 "end_seconds": c["audio_range"]["end_frame"] / rate,
             }
@@ -86,3 +86,14 @@ def script_spans(selectors):
         span["char_start"] = min(span["char_start"], selector["char_start"])
         span["char_end"] = max(span["char_end"], selector["char_end"])
     return list(spans.values())
+
+
+def candidate_script_spans(candidate, expected_tokens):
+    """Insertions have no selected script words; retain their exact text boundary."""
+    spans = script_spans(candidate["script_selectors"])
+    if spans or candidate.get("operation") != "insert" or not expected_tokens:
+        return spans
+    index = candidate["expected_token_range"][0]
+    token = expected_tokens[min(index, len(expected_tokens) - 1)]
+    offset = token["char_start"] if index < len(expected_tokens) else token["char_end"]
+    return [dict(utterance_id=token["utterance_id"], char_start=offset, char_end=offset)]

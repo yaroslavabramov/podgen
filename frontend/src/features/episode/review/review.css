@@ -120,3 +120,9 @@
     font-size: 17px;
   }
 }
+
+.audio-review .said .extra-words {
+  margin: 0 0.2em;
+  background: rgba(255, 90, 90, 0.18);
+  color: #ffb3b3;
+}

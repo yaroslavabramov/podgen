@@ -27,3 +27,34 @@ it('uses exact saved selectors for untimed speech, repeated words and Unicode of
     after: '.',
   });
 });
+
+it('locates extra speech between saved words even when transcript timestamps are absent', () => {
+  const media: Media = {
+    audio_sha256: 'm',
+    duration: 90,
+    peaks: [],
+    utterances: [
+      { utterance_id: 'a', speaker: 'Anna', text: 'Before after.', start_seconds: null },
+    ],
+  };
+  const f: Finding = {
+    id: 'f',
+    route: 'user_confirmation',
+    expected: '',
+    recognized: 'and',
+    start_seconds: 10,
+    end_seconds: 11,
+    script_spans: [{ utterance_id: 'a', char_start: 7, char_end: 7 }],
+  };
+  expect(passageExcerpt(spotPassage(f, media))).toMatchObject({
+    speaker: 'Anna',
+    before: 'Before ',
+    marked: '',
+    after: 'after.',
+  });
+  expect(passageExcerpt(spotPassage({ ...f, script_spans: [] }, media))).toMatchObject({
+    before: '',
+    marked: '',
+    after: '',
+  });
+});

@@ -78,3 +78,24 @@ After repair the existing backend supplies corrected passages/check results and
 prevents old findings being applied to the replacement. A new automatic full-master
 check, arbitrary transcript edits, and prototype before/after editing workflows
 remain outside this change. No paid live repair was used to claim those workflows.
+
+## Follow-up: inserted speech context
+
+The insertion case had no selected script tokens, so it lost context and rendered
+“Extra speech” while the actual recognized word was relegated to a small label.
+The findings view now projects a zero-width boundary from the saved expected-token
+range: before its next token, or after the last token at EOF. The card shows the
+recognized insertion prominently in that boundary, with surrounding original text.
+No script or audio artifact is changed. Missing source alignment shows the actual
+recognized words by themselves instead of inventing context. The question becomes
+“Should these words be here?”; existing repair decisions keep their behavior.
+
+Verified on actual spot 14 at 10:02: “и” is highlighted between “низкой,” and
+“противной”. 26 frontend tests and one backend boundary regression pass; build and
+Ruff pass. Existing full-path assertions now allow zero-width spans for insertions;
+the heavy full-path suite was not rerun for this pure presentation projection.
+
+Repeated projection measurement on the same 116-candidate episode: 60 SQL calls
+before/after, zero object reads and provider calls, 34,402 → 35,038 UTF-8 JSON bytes.
+Single samples: 1.290 → 1.162 seconds, traced peaks 20,492,891 → 24,853,340 bytes;
+not a speed claim. Raw follow-up: `tmp/audio-review/insertion-measurements.json`.

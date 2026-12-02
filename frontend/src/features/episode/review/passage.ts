@@ -19,7 +19,8 @@ export function spotPassage(finding: Finding, media: Media) {
     if (row.start_seconds > finding.start_seconds) break;
     utterance = row;
   }
-  const text = utterance?.text || finding.expected || 'Extra speech';
+  const text = utterance?.text || finding.expected || '';
+  if (!finding.expected && !span) return { speaker: undefined, text: '', start: 0, end: 0 };
   const start = finding.expected
     ? text.toLocaleLowerCase().indexOf(finding.expected.toLocaleLowerCase())
     : -1;

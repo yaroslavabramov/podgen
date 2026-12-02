@@ -94,7 +94,17 @@ export function SpotCard({
         <div className="grow">
           <div className="said">
             {passage.before}
-            {passage.marked && <mark>{passage.marked}</mark>}
+            {!f.expected && f.recognized ? (
+              <>
+                {/[\p{L}\p{N}]$/u.test(passage.before) && ' '}
+                <mark className="extra-words" aria-label="Extra words">
+                  {f.recognized}
+                </mark>
+                {/^[\p{L}\p{N}]/u.test(passage.after) && ' '}
+              </>
+            ) : (
+              passage.marked && <mark>{passage.marked}</mark>
+            )}
             {passage.after}
           </div>
           <div className="clipbar">
@@ -128,16 +138,22 @@ export function SpotCard({
           {!f.recognized
             ? 'No speech was recognized here.'
             : !f.expected
-              ? 'Speech was recognized outside the script.'
+              ? 'These words were recognized in the recording but are absent from the script.'
               : f.expected === f.recognized
                 ? 'The listening check flagged this passage. Listen to confirm.'
                 : 'The recognized words differ from the script.'}
         </span>
       </div>
-      {f.recognized && <div className="heard">Podgen heard: “{f.recognized}”</div>}
+      {f.recognized && f.expected && <div className="heard">Podgen heard: “{f.recognized}”</div>}
       {editable && (
         <>
-          <div className="ask-q">Did {passage.speaker || 'the host'} say it right?</div>
+          <div className="ask-q">
+            {!f.expected ? (
+              'Should these words be here?'
+            ) : (
+              <>Did {passage.speaker || 'the host'} say it right?</>
+            )}
+          </div>
           <div className="answers">
             <button
               className={`answer bad ${verdict === 'defect' ? 'on' : ''}`}
