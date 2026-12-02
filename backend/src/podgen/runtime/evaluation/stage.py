@@ -31,6 +31,7 @@ class StageResult:
     ref: RuntimeRef
     input_tokens: int
     output_tokens_or_reservation: int
+    declined: bool = False
 
 
 def execute_stage(

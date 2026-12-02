@@ -4,7 +4,9 @@ from copy import deepcopy
 
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import timestamp
+from podgen.writing.revision import terminal_cut
 
+from .. import cost_budget
 from ..contracts import WritingRunCommand, command_payload
 from .source import KEY, STAGES, source_binding
 
@@ -25,6 +27,10 @@ def assemble(command, parent, binding):
     manifest.pop("initial_script_hash", None)
     for field in ("prompt_refs", "role_instructions_versions", "response_schemas"):
         manifest[field] = {stage: deepcopy(parent[field][original]) for stage, original in mapping.items()}
+    if command.editorial_terminal_cut:
+        manifest[terminal_cut.SCHEMA_KEY] = terminal_cut.response_schema()
+        if binding["terminal_cut_cost_budget"] is not None:
+            manifest[cost_budget.KEY] = deepcopy(binding["terminal_cut_cost_budget"])
     if "writer_response_contract" in parent:
         from podgen.writing.author_reply import contract_pin, verify_pin
 

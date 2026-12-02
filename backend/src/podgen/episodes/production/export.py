@@ -13,12 +13,14 @@ from podgen.runtime.evaluation.export import export_run
 
 from .audio import configuration
 from .contracts import ProductionConfig
+from .editorial_recovery import revision_allowance
 
 
 def status(row):
     progress = row["progress"]
     return dict(
         run_id=str(row["run_id"]),
+        revision=row["revision"],
         topic=row["configuration"]["topic"],
         state=row["status"],
         phase=row["phase"],
@@ -26,7 +28,7 @@ def status(row):
         research=progress.get("research_status"),
         writing_run_id=progress.get("writing_run_id"),
         revisions_used=progress.get("revisions_used", 0),
-        max_script_revisions=2,
+        max_script_revisions=revision_allowance(progress),
         error_code=progress.get("error_code") if row["status"] == "needs_attention" else None,
         assembly_ref=progress.get("assembly_ref"),
         acoustic_review="pending",

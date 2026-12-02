@@ -188,6 +188,8 @@ def execute_reading_stage(
         try:
             raw = author_material.unwrap(raw, stage, manifest.get("role_projection_version"))
             if isinstance(raw, author_material.MaterialRequest):
+                if command.editorial_terminal_cut:
+                    raise ValueError("terminal_cut_requires_delete_or_decline")
                 author_material.pause(
                     journal,
                     command,
@@ -358,4 +360,5 @@ def execute_reading_stage(
         RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),
         used["input"] + prior["input"],
         used["output"] + prior["output"],
+        declined=bool(revision and record["revision"]["application"].get("decline_reason")),
     )

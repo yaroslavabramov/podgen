@@ -106,6 +106,7 @@ def prepare(journal, stage, manifest, *, script, script_ref, readings, reading_r
         readings,
         int(stage.rsplit("-", 1)[1]) - 1 + offset(manifest),
         revision_context_contract=revision_context_from_manifest(manifest),
+        final_cut=manifest["command"].get("editorial_terminal_cut", False),
     )
     return RevisionInvocation(
         selection,

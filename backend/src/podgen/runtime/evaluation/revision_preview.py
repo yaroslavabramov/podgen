@@ -62,6 +62,7 @@ def prepare(
         readings,
         int(stage.rsplit("-", 1)[1]) - 1 + offset(manifest),
         revision_context_contract=context,
+        final_cut=manifest.get("command", {}).get("editorial_terminal_cut", False),
     )
     return RevisionPreview(
         script_revision.bound_schema(manifest, selection),

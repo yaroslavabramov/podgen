@@ -1,10 +1,12 @@
 """Immutable source bindings and cumulative revision/budget admission."""
 
+from contextlib import nullcontext
 from uuid import UUID, uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.writing.revision import terminal_cut
 
 from ..compiler import materials_hash
 from ..contracts import WritingRunCommand, command_payload
@@ -14,23 +16,24 @@ from ..total_input_recovery import effective_ceiling
 KEY = "editorial_continuation"
 VERSION = "editorial-continuation/1"
 MAX_REVISIONS = 3
+MAX_WITH_TERMINAL_CUT = MAX_REVISIONS + 1
 STAGES = ("revise-1", "reader-review-1", "fact-review-1")
 
 
-def continuation_id(parent):
-    return uuid5(parent, VERSION)
+def continuation_id(parent, *, final_cut=False):
+    return uuid5(parent, terminal_cut.VERSION if final_cut else VERSION)
 
 
 def offset(manifest):
     binding = manifest.get(KEY)
     if binding is None:
         return 0
-    if binding.get("contract") != VERSION:
+    if binding.get("contract") not in (VERSION, terminal_cut.VERSION):
         raise ContractError("unknown_editorial_continuation_contract")
     return binding["revisions_completed_before"]
 
 
-def _source(journal, parent):
+def _source(journal, parent, *, final_cut=False):
     manifest = journal.manifest(parent)
     command = WritingRunCommand.model_validate(manifest["command"])
     if (
@@ -42,20 +45,48 @@ def _source(journal, parent):
     if outcome is None or outcome["status"] != "revision_limit_exhausted":
         raise ContractError("editorial_continuation_requires_exhausted_run")
     consumed = offset(manifest) + command.max_script_revisions
-    if consumed >= MAX_REVISIONS:
+    if final_cut:
+        if (
+            consumed != MAX_REVISIONS
+            or manifest.get(KEY, {}).get("contract") != VERSION
+            or not manifest.get("script_revision_contract")
+        ):
+            raise ContractError("terminal_cut_requires_exhausted_third_revision")
+        refs = outcome["reading_refs"]
+        reader, fact = journal.read_many(
+            [RuntimeRef.model_validate(refs[role]) for role in ("reader", "fact")]
+        )
+        try:
+            terminal_cut.offered_target(outcome["output"], dict(reader=reader["output"], fact=fact["output"]))
+        except ContractError:
+            raise
+        except ValueError as error:
+            raise ContractError(str(error)) from None
+    elif consumed >= MAX_REVISIONS:
         raise ContractError("editorial_continuation_revision_limit_exhausted")
     if command.max_script_revisions < 1:
         raise ContractError("editorial_continuation_revision_resources_missing")
     return manifest, command, outcome, consumed
 
 
-def _command(source, parent, ceiling, additional_input, additional_output):
+def _admission_source(journal, parent, final_cut):
+    from .budget import terminal_cost_policy
+
+    with journal.read_operation() if final_cut else nullcontext():
+        manifest, command, outcome, consumed = _source(journal, parent, final_cut=final_cut)
+        ceiling = effective_ceiling(journal, parent)
+        budget = terminal_cost_policy(journal, parent, manifest) if final_cut else None
+    return manifest, command, outcome, consumed, ceiling, budget
+
+
+def _command(source, parent, ceiling, additional_input, additional_output, *, final_cut=False):
     values = source.model_dump(mode="json")
     values.update(
-        run_id=str(continuation_id(parent)),
+        run_id=str(continuation_id(parent, final_cut=final_cut)),
         editorial_parent_run_id=str(parent),
         editorial_additional_input_tokens=additional_input,
         editorial_additional_output_tokens=additional_output,
+        editorial_terminal_cut=final_cut,
         max_script_revisions=1,
         initial_script_ref=None,
         recording=None,  # the continuation revises the saved recording; it never records again
@@ -70,13 +101,20 @@ def _command(source, parent, ceiling, additional_input, additional_output):
     return WritingRunCommand.model_validate(values)
 
 
-def build_command(journal, parent, *, additional_input, additional_output=0, run_id=None):
+def build_command(journal, parent, *, additional_input, additional_output=0, run_id=None, final_cut=False):
     if any(type(value) is not int or value < 0 for value in (additional_input, additional_output)):
         raise ContractError("editorial_continuation_invalid_allowance")
-    if run_id is not None and run_id != continuation_id(parent):
+    if run_id is not None and run_id != continuation_id(parent, final_cut=final_cut):
         raise ContractError("editorial_continuation_run_id_mismatch")
-    _, source, _, _ = _source(journal, parent)
-    result = _command(source, parent, effective_ceiling(journal, parent), additional_input, additional_output)
+    _, source, _, _, ceiling, _ = _admission_source(journal, parent, final_cut)
+    result = _command(
+        source,
+        parent,
+        ceiling,
+        additional_input,
+        additional_output,
+        final_cut=final_cut,
+    )
     if journal.run(result.run_id) is not None and journal.manifest(result.run_id)[
         "command"
     ] != command_payload(result):
@@ -86,15 +124,17 @@ def build_command(journal, parent, *, additional_input, additional_output=0, run
 
 def source_binding(journal, command, materials):
     parent = command.editorial_parent_run_id
-    manifest, source, outcome, consumed = _source(journal, parent)
+    final_cut = command.editorial_terminal_cut
+    manifest, source, outcome, consumed, ceiling, budget = _admission_source(journal, parent, final_cut)
     expected = _command(
         source,
         parent,
-        effective_ceiling(journal, parent),
+        ceiling,
         command.editorial_additional_input_tokens,
         command.editorial_additional_output_tokens,
+        final_cut=final_cut,
     )
-    if command != expected or command.run_id != continuation_id(parent):
+    if command != expected:
         raise ContractError("editorial_continuation_command_mismatch")
     if manifest["materials_hash"] != materials_hash(materials.as_payload()):
         raise ContractError("editorial_continuation_materials_changed")
@@ -132,7 +172,7 @@ def source_binding(journal, command, materials):
         raise ContractError("editorial_continuation_budget_insufficient")
 
     binding = dict(
-        contract=VERSION,
+        contract=terminal_cut.VERSION if final_cut else VERSION,
         parent_run_id=str(parent),
         root_run_id=prior["root_run_id"] if prior else str(parent),
         parent_manifest_hash=digest(manifest),
@@ -144,15 +184,17 @@ def source_binding(journal, command, materials):
         accepted_plan=plan,
         materials_hash=manifest["materials_hash"],
         revisions_completed_before=consumed,
-        max_total_revisions=MAX_REVISIONS,
+        max_total_revisions=MAX_WITH_TERMINAL_CUT if final_cut else MAX_REVISIONS,
         inherited_usage=usage,
         planning_ancestry_usage=planning_usage,
-        parent_input_ceiling=effective_ceiling(journal, parent),
+        parent_input_ceiling=ceiling,
         parent_output_ceiling=source.limits.max_total_output_tokens,
         additional_input_tokens=command.editorial_additional_input_tokens,
         additional_output_tokens=command.editorial_additional_output_tokens,
         elapsed_policy="per-admitted-run/1",
     )
+    if final_cut:
+        binding["terminal_cut_cost_budget"] = budget
     return binding, manifest, outcome
 
 

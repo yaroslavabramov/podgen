@@ -93,6 +93,10 @@ class EpisodeProduction:
         try:
             result = self.writer.run(command)
         except RunFailure as error:
+            if error.code == "terminal_editorial_cut_declined":
+                raise ContractError(error.code) from None
+            if command.editorial_terminal_cut and error.code == "source_material_handoff_pending":
+                raise ContractError("terminal_editorial_cut_requires_saved_material") from None
             if error.code != "source_material_handoff_pending":
                 raise
             handoff = writing.pending_handoff(journal, command.run_id, error.invocation_id)
@@ -119,8 +123,10 @@ class EpisodeProduction:
             self.progress["outcome_ref"] = result["outcome_ref"]
             self._save("audio")
             return
-        if self._final_local_repair(journal, command):
+        if allowance == 2 and self._final_local_repair(journal, command):
             return
+        if command.editorial_terminal_cut:
+            raise ContractError(result["failure_code"])
         questions, script = writing.material_questions(journal, result)
         if not questions:
             raise ContractError(result.get("failure_code") or "episode_writing_not_kept")

@@ -61,6 +61,7 @@ class WritingRunCommand(Contract):
     material_parent_run_id: UUID | None = None
     editorial_additional_input_tokens: int | None = Field(default=None, ge=0)
     editorial_additional_output_tokens: int | None = Field(default=None, ge=0)
+    editorial_terminal_cut: bool = False
     repeat_index: int = Field(default=0, ge=0)
     review_anchor_policy: Literal["strict", "bounded-selection-v1"] = "strict"
     limits: RunLimits = Field(default_factory=RunLimits)
@@ -120,6 +121,7 @@ class WritingRunCommand(Contract):
             if (
                 self.editorial_additional_input_tokens is not None
                 or self.editorial_additional_output_tokens is not None
+                or self.editorial_terminal_cut
             ):
                 raise ValueError("editorial_continuation_required")
         elif (
@@ -182,6 +184,8 @@ class RunFailure(Exception):
 def command_payload(command):
     """Keep fingerprints of pre-policy strict commands stable."""
     payload = command.model_dump(mode="json")
+    if not command.editorial_terminal_cut:
+        payload.pop("editorial_terminal_cut")
     if command.recording is None:
         payload.pop("recording")
     if command.material_parent_run_id is None:

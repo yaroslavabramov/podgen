@@ -40,3 +40,31 @@ new current writing command commit atomically. An exact replay reuses admission;
 changed authorization, stale revisions and lost membership fail explicitly.
 Ordinary episode execution then performs one revision and both readings before
 synthesis. This is an operator Python API; there is no extra user-facing step.
+
+## Terminal repetition after the third revision
+
+If a third native revision exhausts its editorial cycle, an operator can admit
+one terminal cut. The current saved reading pair must contain a factual
+`keep` and one required reader finding for repetition, with one exact editable
+quote inside a turn, local scope and no dependent edits or research requests.
+The quote defines the only permitted edit. The author reads the script and
+chooses whether to delete that passage or decline with a reason. A decline is
+saved and stops the episode. If the author makes the cut, both independent
+readings must approve the resulting script before ordinary audio synthesis.
+
+```sh
+uv run --project backend python -m podgen.episode_cli \
+  --reference-state INSTALLATION_JSON --run-id EPISODE_UUID \
+  continue-editorial --terminal-cut --expected-revision REVISION \
+  --reason "Resolve the remaining repetition identified by the reader." \
+  --additional-input-tokens 600000 --additional-output-tokens 60000
+```
+
+Use the episode `status` command to get `revision`. Admission requires a
+paused episode or one that needs attention. It creates no model calls and
+preserves the pause. Then use the episode `resume` command. Admission reuses
+the prior prompts, profiles, script, readings and accepted plan. Its USD
+ceiling, when priced, is the tightest remaining allowance across the writing
+ancestry. Token allowances are explicit for historical token-budget runs.
+The third outcome remains immutable, and the terminal child cannot seed another
+continuation. Ordinary `continue-editorial` retains its three-revision limit.

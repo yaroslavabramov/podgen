@@ -75,6 +75,8 @@ def execute_reading_cycle(
             decision=combine(readings, consistency_contract=consistency_from_manifest(manifest)),
             approved_plan=own_plan["accepted_plan"] if own_plan else None,
         )
+        if result.declined:
+            raise RunFailure("terminal_editorial_cut_declined", run_id=command.run_id)
         outputs[stage], records[stage] = result.output, result.ref.model_dump(mode="json")
         totals["input"] += result.input_tokens
         totals["output"] += result.output_tokens_or_reservation

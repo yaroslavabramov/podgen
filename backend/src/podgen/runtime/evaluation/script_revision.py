@@ -5,6 +5,7 @@ from copy import deepcopy
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
 from podgen.writing import prompt_cache
+from podgen.writing.revision import terminal_cut
 from podgen.writing.revision.apply import materialize
 from podgen.writing.revision.assignment import required_readings
 from podgen.writing.revision.context import required_assignment
@@ -61,8 +62,16 @@ def validate_manifest(manifest):
         raise Conflict("revision_output_contract_changed")
 
 
-def operation(script, readings, version, *, revision_context_contract=None):
+def operation(script, readings, version, *, revision_context_contract=None, final_cut=False):
     try:
+        if final_cut:
+            return dict(
+                mode="targeted",
+                script_version=version,
+                targets=[terminal_cut.offered_target(script, readings)],
+                sequences=[],
+                terminal_cut=terminal_cut.VERSION,
+            )
         required_only = required_assignment(revision_context_contract)
         if required_only:
             readings = required_readings(readings)
@@ -82,6 +91,8 @@ def operation(script, readings, version, *, revision_context_contract=None):
 
 
 def bound_schema(manifest, selection):
+    if "terminal_cut" in selection:
+        return deepcopy(manifest[terminal_cut.SCHEMA_KEY])
     result = deepcopy(manifest["revision_response_schemas"][selection["mode"]])
     if prompt_cache.from_manifest(manifest) is not None:
         return result
@@ -104,7 +115,7 @@ def bound_schema(manifest, selection):
 
 
 def model_operation(selection):
-    return dict(
+    view = dict(
         mode=selection["mode"],
         script_version=selection["script_version"],
         targets=model_targets(selection["targets"]),
@@ -117,18 +128,44 @@ def model_operation(selection):
             for row in selection["sequences"]
         ],
     )
+    if "terminal_cut" in selection:
+        view["constraint"] = (
+            "Read the offered passage with the surviving script. Return one delete of the only target "
+            "if cutting it alone resolves the assignment without loss of necessary meaning. "
+            "If it does not, return no edits and explain why in decline_reason."
+        )
+    return view
 
 
 def output_model(selection):
+    if "terminal_cut" in selection:
+        return terminal_cut.TerminalCutRevision
     return {"targeted": TargetedRevision, "sequence": SequenceRevision, "structural": StructuralRevision}[
         selection["mode"]
     ]
 
 
 def apply(selection, wire, *, script, composition, speakers, expected_hash, unresolved_questions=None):
+    payload = wire
+    if "terminal_cut" in selection:
+        decision = terminal_cut.TerminalCutRevision.model_validate(wire)
+        if decision.decline_reason is not None:
+            if digest(script) != expected_hash:
+                raise ValueError("revision_source_version_mismatch")
+            return (
+                script,
+                composition,
+                dict(
+                    contract=VERSION,
+                    operation=deepcopy(selection),
+                    wire_output=deepcopy(wire),
+                    application=dict(base_script_hash=expected_hash, decline_reason=decision.decline_reason),
+                ),
+            )
+        payload = decision.model_dump(mode="json", exclude={"decline_reason"})
     output, state, proof = materialize(
         selection["mode"],
-        wire,
+        payload,
         script=script,
         catalog=selection["targets"],
         speakers=speakers,
@@ -159,9 +196,12 @@ def verify_record(
     version,
     unresolved_questions=None,
     revision_context_contract=None,
+    final_cut=False,
 ):
     revision = record["revision"]
-    selection = operation(script, readings, version, revision_context_contract=revision_context_contract)
+    selection = operation(
+        script, readings, version, revision_context_contract=revision_context_contract, final_cut=final_cut
+    )
     output, state, replay = apply(
         selection,
         revision["wire_output"],

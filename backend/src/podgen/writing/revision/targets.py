@@ -21,7 +21,7 @@ def _anchors(readings, *, required_only=False):
                 yield dependency["anchors"], f"{origin}.dependent_passages.{index}"
 
 
-def target_catalog(script, readings, *, require_targets=True, required_only=False):
+def target_catalog(script, readings, *, require_targets=True, required_only=False, include_context=True):
     ranges = {}
     WriteOutput.model_validate(script)
     for anchors, basis in _anchors(readings, required_only=required_only):
@@ -37,9 +37,11 @@ def target_catalog(script, readings, *, require_targets=True, required_only=Fals
                 raise ValueError("revision_target_quote_ambiguous")
             end = start + len(quote)
             offered = [(start, end, basis)]
-            contexts = [
-                (first, last) for first, last in source_contexts(text) if first <= start and end <= last
-            ]
+            contexts = (
+                [(first, last) for first, last in source_contexts(text) if first <= start and end <= last]
+                if include_context
+                else []
+            )
             if contexts:
                 first, last = min(contexts, key=lambda span: span[1] - span[0])
                 offered.append((first, last, basis + ".context"))

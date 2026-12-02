@@ -49,3 +49,39 @@ def split_usage(manifest, total):
         own={key: total[key] - inherited[key] for key in inherited},
         total=dict(total),
     )
+
+
+def terminal_cost_policy(journal, parent, manifest):
+    """Keep the tightest existing USD ceiling after charging every subsequent ancestor."""
+    from .. import cost_budget
+    from ..total_input_recovery import effective_cost_limit
+
+    policy = cost_budget.active(manifest)
+    if policy is None:
+        return None
+    seen, charged, remaining = set(), 0, float("inf")
+    while True:
+        if parent in seen:
+            raise ContractError("editorial_continuation_ancestry_cycle")
+        seen.add(parent)
+        head = journal.execution.current_head(parent)
+        limit = effective_cost_limit(journal, parent, manifest=manifest)
+        cost = (head or {}).get("accounting", {}).get(cost_budget.FIELD)
+        if limit is not None and (type(cost) is not int or cost < 0):
+            raise ContractError("terminal_cut_cost_accounting_missing")
+        charged += cost or 0
+        if limit is not None:
+            remaining = min(remaining, limit - charged)
+        command = manifest["command"]
+        ancestor = (
+            command.get("editorial_parent_run_id")
+            or command.get("planning_parent_run_id")
+            or command.get("material_parent_run_id")
+        )
+        if ancestor is None:
+            break
+        parent = UUID(ancestor)
+        manifest = journal.manifest(parent)
+    if remaining <= 0:
+        raise ContractError("terminal_cut_cost_budget_exhausted")
+    return dict(policy, limit_microusd=remaining, spent_before_microusd=charged)
