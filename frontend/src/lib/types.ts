@@ -161,6 +161,7 @@ export interface Voice {
 export interface Audition {
   id: string;
   status: 'prepared' | 'queued' | 'running' | 'completed' | 'failed' | 'interrupted';
+  phase?: 'writing' | 'recording' | null;
   settings_hash: string;
   settings: {
     kind?: 'voice';

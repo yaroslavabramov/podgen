@@ -33,6 +33,10 @@ def _execute(store, job, *, paid, model_provider=None, audio_transport=None):
         from .voice import execute as execute_voice
 
         return execute_voice(store, row, audio_transport)
+    if row["prepared"].get("version") == "host-recording-preview/2":
+        from .preview_execution import execute as preview_execute
+
+        return preview_execute(store, row, model_provider, audio_transport)
     prepared = row["prepared"]
     config = ProductionConfig.model_validate(prepared["production"])
     command = WritingRunCommand.model_validate(prepared["command"])

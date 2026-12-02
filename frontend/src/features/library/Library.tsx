@@ -4,6 +4,7 @@ import { useEpisodes, useSession, useShows } from '../../lib/queries';
 import { Cover } from '../../components/Primitives';
 import { Empty, ErrorNotice, Loading } from '../../components/Feedback';
 import { EpisodeRow } from './EpisodeRow';
+import { draftKey, useShowDraft } from '../shows/showDraft';
 import { needsYou } from '../../lib/format';
 const filters = ['All', 'Needs you', 'In progress', 'Accepted', 'Stopped', 'Archived'];
 export function Library() {
@@ -33,6 +34,7 @@ export function Library() {
     needsQuery = useEpisodes(id, 'needs'),
     activeQuery = useEpisodes(id, 'live', '', !id),
     session = useSession();
+  const draft = useShowDraft(draftKey(session.data));
   const all = episodes.data?.pages.flatMap((p) => p.items) || [],
     show = shows.data?.find((s) => s.id === id),
     preset = session.data?.presets.find((p) => p.id === show?.preset_id);
@@ -74,6 +76,14 @@ export function Library() {
         : 'Good evening';
   return (
     <div className="page">
+      {!id && draft && (
+        <div className="note row spread">
+          <span>Show draft: {draft.value.name || 'Untitled show'}</span>
+          <Link className="btn sm" to="/new-show">
+            Continue setup
+          </Link>
+        </div>
+      )}
       {show ? (
         <div className="show-hero">
           <Cover name={show.name} color={show.color} />
@@ -82,8 +92,9 @@ export function Library() {
             <div className="muted hero-description">{show.description}</div>
             <div className="meta">
               {preset?.format === 'dialogue' ? 'Two hosts' : 'Solo'} ·{' '}
-              {(show?.cast?.hosts || preset?.hosts)?.map((h) => h.name).join(' & ') || 'Profile unavailable'} · ~
-              {show.minutes} min · {preset?.language}
+              {(show?.cast?.hosts || preset?.hosts)?.map((h) => h.name).join(' & ') ||
+                'Profile unavailable'}{' '}
+              · ~{show.minutes} min · {preset?.language}
             </div>
           </div>
           <div className="row">

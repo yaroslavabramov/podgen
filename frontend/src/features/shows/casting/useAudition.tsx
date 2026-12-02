@@ -51,7 +51,7 @@ export function useAudition(prepare: () => Promise<Audition>, paid: boolean, lab
         <p>
           {quote.settings.kind === 'voice'
             ? 'Create a short sample of this voice.'
-            : 'Record a short conversation using these exact host settings and a fictional sample story.'}
+            : 'Record a short fictional conversation using the selected voices, characters and relationship.'}
         </p>
         {quote.settings.cast && (
           <p>
@@ -97,8 +97,14 @@ export function AuditionStatus({ value }: { value: Audition }) {
   if (value.status === 'queued' || value.status === 'running')
     return (
       <p role="status" className="small muted">
-        {value.status === 'queued' ? 'Queued' : 'Recording the audition…'} · You can leave this page
-        and return later.
+        {value.status === 'queued'
+          ? 'Waiting to start…'
+          : value.phase === 'writing'
+            ? 'Writing the conversation…'
+            : value.phase === 'recording'
+              ? 'Recording the voices…'
+              : 'Preparing the preview…'}{' '}
+        · You can leave this page and return later.
       </p>
     );
   if (value.status === 'interrupted')
@@ -110,8 +116,11 @@ export function AuditionStatus({ value }: { value: Audition }) {
   if (value.status === 'failed')
     return (
       <p className="note error" role="alert">
-        The audition could not finish. Completed provider work is retained. No automatic repeat will
-        be charged.
+        {['run_elapsed_budget_exceeded', 'audition_time_limit_exceeded'].includes(
+          value.error_code || '',
+        )
+          ? 'The preview exceeded its time limit. It has not been restarted.'
+          : 'The preview could not finish. Completed work is kept, and generation is not repeated automatically.'}
       </p>
     );
   if (value.status === 'completed' && value.has_audio)

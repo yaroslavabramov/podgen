@@ -24,11 +24,13 @@ export function AuditionPanel({
   draft,
   contextId,
   paid,
+  durable = true,
   onApply,
 }: {
   draft: ShowInput;
   contextId: string;
   paid: boolean;
+  durable?: boolean;
   onApply: (value: Partial<ShowInput>) => void;
 }) {
   const audition = useAudition(() => api.prepareAudition(draft, contextId), paid);
@@ -58,19 +60,18 @@ export function AuditionPanel({
   return (
     <Section
       title="Try the hosts"
-      lead="Hear a short conversation before saving. The sample uses a fictional story about missing the last train, so you can compare different settings on the same material."
+      lead="Hear how your hosts sound together in a short scene about a coffee stop and a missed train. About 40 seconds."
     >
       <button
         type="button"
         className="btn grad"
-        disabled={!valid || audition.pending}
+        disabled={!valid || !durable || audition.pending}
         onClick={audition.run}
       >
         {audition.pending ? 'Preparing…' : 'Try these settings'}
       </button>
       <p className="small muted">
-        You’ll see the spending limit before generation starts. Saving these settings does not
-        require a paid audition.
+        The preview stays with your draft. You can save the show without generating a preview.
       </p>
       <ErrorNotice error={audition.error} />
       {audition.confirmation}
@@ -87,7 +88,7 @@ export function AuditionPanel({
               <div className="row spread">
                 <b>{a.settings.cast?.hosts.map((h) => h.name).join(' & ')}</b>
                 <span className={`chip ${current ? 'ok' : ''}`}>
-                  {current ? 'Current settings' : 'Other settings'}
+                  {current ? 'Current settings' : 'Previous settings'}
                 </span>
               </div>
               <p className="small muted">

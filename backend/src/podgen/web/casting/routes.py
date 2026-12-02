@@ -11,7 +11,7 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.evaluation.audio.assembly.subject import resolve
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 
-from ..auditions.preparation import prepare
+from ..auditions.preview_preparation import prepare
 from ..auditions.store import public
 from ..input_types import Input, Nonempty
 from .compilation import normalize
@@ -104,7 +104,7 @@ def routes(web, config, voices, auditions, available=lambda: True):
             raise Conflict("audition_not_completed")
         result = row["result"]
         journal = AudioJournal(web.repo, web.project, UUID(result["audio_run_id"]))
-        if result.get("kind") == "voice":
+        if result.get("kind") in ("voice", "preview"):
             saved = journal.base.read(RuntimeRef.model_validate(result["master"]))
             if saved.get("contract") != "audio-sample-result/1":
                 raise Conflict("audition_audio_binding_changed")

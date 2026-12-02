@@ -71,6 +71,7 @@ function boot(path = '/show/show/settings') {
   );
 }
 beforeEach(() => {
+  localStorage.clear();
   show = {
     id: 'show',
     revision: 1,
@@ -265,7 +266,7 @@ it('retains completed conversations across navigation and can restore previous s
   boot();
   expect(await screen.findByText('Current settings')).toBeTruthy();
   await user.type(screen.getByRole('textbox', { name: 'Host 1 name' }), ' edited');
-  expect(await screen.findByText('Other settings')).toBeTruthy();
+  expect(await screen.findByText('Previous settings')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Use these settings' }));
   expect(await screen.findByText('Current settings')).toBeTruthy();
   expect(starts).toBe(1);
@@ -331,13 +332,14 @@ it('selects language and host count independently, preserving edited hosts and c
   expect(show.cast?.hosts.map((h) => h.voice_id)).toEqual(['Kore', 'Aoede']);
 });
 
-it('keeps new show drafts separate from old auditions and from each other', async () => {
+it('keeps a new show separate from old auditions and restores its own draft', async () => {
   const user = userEvent.setup();
   rows = [
     sample({ preset_id: preset.id, preset_hash: preset.hash, cast, audience: 'Old audience' }),
   ];
   contexts.set('old-show', new Set(['sample']));
   const view = boot('/new-show');
+  await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Unfinished show');
   await screen.findByRole('button', { name: 'Try these settings' });
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
@@ -345,7 +347,7 @@ it('keeps new show drafts separate from old auditions and from each other', asyn
       expect.anything(),
     ),
   );
-  expect(screen.queryByText('Other settings')).toBeNull();
+  expect(screen.queryByText('Previous settings')).toBeNull();
   expect(screen.queryByText('Use these settings')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Try these settings' }));
   await screen.findByText('Spending limit: $5.50');
@@ -355,8 +357,8 @@ it('keeps new show drafts separate from old auditions and from each other', asyn
   view.unmount();
   boot('/new-show');
   await screen.findByRole('button', { name: 'Try these settings' });
-  await waitFor(() => expect(screen.queryByText('Ready to record', { exact: false })).toBeNull());
-  expect(screen.queryByText('Current settings')).toBeNull();
+  expect(await screen.findByText('Current settings')).toBeTruthy();
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Unfinished show');
 });
 
 it('keeps the draft auditions with the saved show', async () => {
@@ -374,4 +376,22 @@ it('keeps the draft auditions with the saved show', async () => {
   boot(`/show/${show.id}/settings`);
   expect(await screen.findByText('Current settings')).toBeTruthy();
   expect(starts).toBe(0);
+});
+
+it('blocks paid preview admission when its draft cannot be saved', async () => {
+  const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('storage denied');
+  });
+  try {
+    boot('/new-show');
+    await screen.findByText(/This draft could not be saved/);
+    expect(screen.getByRole('button', { name: 'Try these settings' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(preparations).toBe(0);
+    expect(starts).toBe(0);
+  } finally {
+    save.mockRestore();
+  }
 });

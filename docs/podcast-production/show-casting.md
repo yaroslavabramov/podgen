@@ -104,3 +104,40 @@ lookups; public reads still authorize the project freshly. Failed attachment can
 retried without regenerating content. Legacy samples stay retained and can be
 reused by an explicit exact preparation; no show association is inferred from
 similar settings. Migration 0043 adds membership without rewriting old requests.
+
+## Short recording previews (version 2)
+
+New HTTP admissions use `auditions.preview_preparation`, not the legacy episode
+runner. The product owns one fictional scene and its complete prewritten plan
+(`preview_scene`, 30–40 seconds). No planner, plan reviewer, editor, fact reader,
+research provider or recognition operator is executed. Dialogue uses the existing
+`execute_recording` operator and its exact production host prompts, model and
+generation parameters. Solo uses the existing draft stage with its production
+writer prompt and access to the supplied scene only. A derived immutable profile
+changes the transport deadline to 120 seconds; generation settings are preserved.
+Admission still uses the native snapshot builder, including its unused reviewer
+snapshots. This is local preparation overhead, not reviewer generation.
+
+`preview_execution` owns the two-step orchestration (writing, recording). Native
+model journals exclusively own counting, receipts, unknown outcomes and turn
+recovery. Native short-audio synthesis exclusively owns the generated WAV and its
+processing receipts. Preview audio is not an accepted episode and never bypasses
+production's publication gates. Only a complete script and complete audio result
+can finish an audition. The native ten-turn ceiling fails explicitly rather than
+truncating unfinished speech. Frozen preview versions select their original
+execution path; old requests are never silently upgraded or rerun.
+
+The writing timeout profile is reused by its content and version identity; its
+producer identity is independent of individual auditions. Context membership
+remains separate. Concurrent admissions converge or return the native busy
+conflict before generation. Completed writing survives an interrupted synthesis;
+an uncertain synthesis submission is never automatically repeated.
+
+The interface displays writing and recording separately. One unfinished show is
+autosaved on the current device per project/operator, retaining its context UUID,
+complete editable values and audition history. New show resumes that draft; Home
+provides Continue setup. Saving the show transfers the same UUID and clears the
+local draft. Browser-storage failure is explicit and disables preview admission
+until the draft can be retained. Saved shows remain server-owned. Clearing browser
+data loses the local unsaved draft; paid/native receipts remain retained on the
+server. This local installation does not provide cross-device draft sync.

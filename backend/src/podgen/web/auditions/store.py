@@ -165,6 +165,21 @@ class Auditions:
             )
             return dict(row) if row else None
 
+    def progress(self, job, phase):
+        if phase not in ("writing", "recording"):
+            raise ValueError("unknown_audition_phase")
+        with self.repo.database.transaction() as tx:
+            self.web.authorize(tx, write=True)
+            query(
+                tx,
+                """UPDATE web_auditions SET result=CAST(:r AS jsonb),updated_at=now()
+                WHERE project_id=:p AND actor_id=:a AND audition_id=:id AND status='running'""",
+                p=self.project,
+                a=self.repo.actor_id,
+                id=job["audition_id"],
+                r=json_text(dict(phase=phase)),
+            )
+
     def finish(self, job, status, code=None, result=None):
         with self.repo.database.transaction() as tx:
             if status == "completed":
@@ -188,6 +203,7 @@ def public(row):
     return dict(
         id=str(row["audition_id"]),
         status=row["status"],
+        phase=result.get("phase"),
         settings_hash=row["settings_hash"],
         settings=row["request"],
         created_at=row["created_at"],

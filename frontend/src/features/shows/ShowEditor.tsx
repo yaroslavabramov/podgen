@@ -8,6 +8,7 @@ import type { ShowInput, ShowCast, Voice, Preset } from '../../lib/types';
 import { coverStyle, Field, Section } from '../../components/Primitives';
 import { LanguagePicker, HostCountPicker, switchConfiguration } from './ShowConfiguration';
 import { CastEditor } from './casting/CastEditor';
+import { clearDraft, draftKey, readDraft, saveDraft } from './showDraft';
 import { AuditionPanel } from './casting/AuditionPanel';
 import { Empty, ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
 export function ShowEditor() {
@@ -16,7 +17,7 @@ export function ShowEditor() {
 }
 function ShowEditorForm({ id }: { id?: string }) {
   const mounted = useMounted();
-  const [createId] = useState(() => crypto.randomUUID());
+  const [createId, setCreateId] = useState<string>(() => crypto.randomUUID());
   const shows = useShows(),
     session = useSession();
   const navigate = useNavigate(),
@@ -24,6 +25,8 @@ function ShowEditorForm({ id }: { id?: string }) {
   const original = shows.data?.find((s) => s.id === id);
   const [draft, setDraft] = useState<ShowInput | null>(null),
     [revision, setRevision] = useState<number>();
+  const draftStorageKey = draftKey(session.data);
+  const [draftError, setDraftError] = useState(false);
   const [saved, setSaved] = useState(false);
   const spareCast = useRef<ShowCast | null>(null);
   const [baseline, setBaseline] = useState<ShowInput | null>(null);
@@ -47,7 +50,10 @@ function ShowEditorForm({ id }: { id?: string }) {
         preset_hash: p.hash,
         cast: p.default_cast,
       };
-      setDraft(initial);
+      const stored = readDraft(draftStorageKey);
+      const retained = stored && !shows.data.some((show) => show.id === stored.id) ? stored : null;
+      if (retained) setCreateId(retained.id);
+      setDraft(retained?.value || initial);
       setBaseline(initial);
     }
   }, [draft, original, id, session.data, shows.data]);
@@ -55,19 +61,29 @@ function ShowEditorForm({ id }: { id?: string }) {
     mutationFn: () => api.saveShow(draft!, id, revision, createId),
     onSuccess: async (s) => {
       setSaved(true);
+      if (!id) clearDraft(draftStorageKey, createId);
       await client.invalidateQueries({ queryKey: ['shows'] });
       if (mounted.current) navigate(`/show/${s.id}`);
     },
   });
+  useEffect(() => {
+    if (id || !draft || !draftStorageKey || saved) return;
+    try {
+      saveDraft(draftStorageKey, { version: 1, id: createId, value: draft });
+      setDraftError(false);
+    } catch {
+      setDraftError(true);
+    }
+  }, [id, draft, draftStorageKey, createId, saved]);
   const dirty = !!draft && !saved && JSON.stringify(draft) !== JSON.stringify(baseline);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || (!id && !draftError)) return;
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty]);
+  }, [dirty, id, draftError]);
   if (shows.isPending || session.isPending)
     return (
       <div className="page narrow">
@@ -124,6 +140,13 @@ function ShowEditorForm({ id }: { id?: string }) {
           ? 'These settings are used for every new episode of the show.'
           : 'Set this up once. Every episode of the show uses it.'}
       </p>
+      {!id && (
+        <p className={draftError ? 'note error' : 'small muted'} role="status">
+          {draftError
+            ? 'This draft could not be saved on this device. Keep this page open and enable browser storage to try the hosts.'
+            : 'Draft saved on this device. You can leave and return through New show.'}
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -203,6 +226,7 @@ function ShowEditorForm({ id }: { id?: string }) {
           {preset && draft.cast && (
             <AuditionPanel
               contextId={id || createId}
+              durable={!draftError}
               draft={draft}
               paid={!!session.data?.paid_previews}
               onApply={(values) => setDraft({ ...draft, ...values })}
