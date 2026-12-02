@@ -5,6 +5,7 @@ from uuid import uuid5
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import review
+from podgen.episodes.production.repair_targets import current_replacements
 from podgen.runtime.evaluation.audio.fidelity.processing import revisions
 from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
 from podgen.runtime.evaluation.audio.subjects import audio_subject
@@ -40,7 +41,8 @@ def findings(repo, project, row):
     report = active["result"]["report"] if active and active["result"] else None
     if report is None:
         raise ContractError("audio_findings_unavailable")
-    repaired = row["progress"].get("audio_repairs")
+    replacement, pairs = current_replacements(audio, row, current)
+    rate_now = replacement["metrics"]["sample_rate_hz"] if replacement else None
     # Findings remain inspectable after repair, but cannot be applied to the replacement master.
     return dict(
         candidates=[
@@ -58,7 +60,19 @@ def findings(repo, project, row):
         ],
         can_repair=row["status"] == "assembled" and current == verification["master"],
         matches_current_master=current == verification["master"],
-        repairs=repaired["proposals"] if repaired else [],
+        repair_master_id=current["ref"]["record_id"] if replacement else None,
+        repair_master_sha256=replacement["master_pcm_blob"]["sha256"] if replacement else None,
+        can_repair_new_takes=row["status"] == "assembled" and bool(pairs),
+        repairs=[
+            dict(
+                proposal,
+                start_seconds=edit["new_start_frame"] / rate_now,
+                end_seconds=edit["new_end_frame"] / rate_now,
+                context_seconds=edit["context_seconds"],
+                script_spans=script_spans(edit["script_ranges"]),
+            )
+            for proposal, edit in pairs
+        ],
     )
 
 

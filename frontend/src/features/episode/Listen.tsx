@@ -10,6 +10,7 @@ import { AudioPlayer } from './AudioPlayer';
 import { AudioReview } from './AudioReview';
 import { AudioTranscript } from './AudioTranscript';
 import { useCommand } from './useCommand';
+import { reviewFindings } from './review/findings';
 import type { PlaybackRequest } from './review/playback';
 export function Listen({ episode: e, color }: { episode: Episode; color: number }) {
   const session = useSession(),
@@ -32,10 +33,10 @@ export function Listen({ episode: e, color }: { episode: Episode; color: number 
     setDialog(null);
     setSelected([]);
   });
+  const review = reviewFindings(findings.data);
   const candidates =
-    findings.data?.candidates.filter(
-      (f) => findings.data.matches_current_master && f.route !== 'recognition_variant',
-    ) || [];
+    !review.newTakes || media.data?.audio_sha256 === review.master ? review.candidates : [];
+
   return (
     <>
       <AudioPlayer

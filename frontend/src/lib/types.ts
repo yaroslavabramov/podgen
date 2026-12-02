@@ -88,6 +88,7 @@ export interface Editorial {
   script: { utterances: Utterance[]; checked?: boolean } | null;
 }
 export interface Finding {
+  context_seconds?: number;
   script_spans?: { utterance_id: string; char_start: number; char_end: number }[];
   id: string;
   route: string;
@@ -97,12 +98,19 @@ export interface Finding {
   end_seconds: number;
 }
 export interface Findings {
+  repair_master_id?: string | null;
+  repair_master_sha256?: string | null;
+  can_repair_new_takes?: boolean;
   candidates: Finding[];
   can_repair: boolean;
   matches_current_master: boolean;
   repairs: {
     candidate_id: string;
     text: string;
+    start_seconds?: number;
+    end_seconds?: number;
+    context_seconds?: number;
+    script_spans?: Finding['script_spans'];
     target_check: { heard_as_written: boolean } | null;
   }[];
 }

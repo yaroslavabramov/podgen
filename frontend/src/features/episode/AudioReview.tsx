@@ -3,6 +3,7 @@ import type { Episode, Findings, Media } from '../../lib/types';
 import { pending } from '../../lib/format';
 import { ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
 import { SpotReview } from './review/SpotReview';
+import { reviewFindings } from './review/findings';
 import { RepairProgress } from './review/RepairProgress';
 import type { PlaybackPosition, PlaybackRequest } from './review/playback';
 import './review/review.css';
@@ -29,10 +30,8 @@ export function AudioReview({
   repairEnabled: boolean;
 }) {
   if (e.operation === 'repair' && pending(e)) return <RepairProgress episode={e} />;
-  const candidates =
-    findings.data?.candidates.filter(
-      (f) => findings.data.matches_current_master && f.route !== 'recognition_variant',
-    ) || [];
+  const review = reviewFindings(findings.data);
+  const candidates = review.candidates;
   const variants =
     findings.data?.candidates.filter(
       (f) => findings.data.matches_current_master && f.route === 'recognition_variant',
@@ -47,14 +46,18 @@ export function AudioReview({
         <ErrorNotice error={findings.error} retry={() => void findings.refetch()} />
       ) : (
         <>
-          {candidates.length ? (
-            media ? (
+          {!review.available ? (
+            <Unavailable>Could not load the new takes. Reload to try again.</Unavailable>
+          ) : candidates.length ? (
+            media && (!review.newTakes || media.audio_sha256 === review.master) ? (
               <SpotReview
-                key={`${identity}:${media.audio_sha256}`}
-                identity={identity}
+                key={`${identity}:${review.version || media.audio_sha256}`}
+                identity={review.newTakes ? `${identity}:new-takes` : identity}
+                reviewVersion={review.version || undefined}
                 candidates={candidates}
+                newTakes={review.newTakes}
                 media={media}
-                editable={e.status !== 'accepted' && findings.data.can_repair}
+                editable={e.status !== 'accepted' && review.canRepair}
                 busy={pending(e)}
                 repairEnabled={repairEnabled}
                 playback={playback}
@@ -82,19 +85,6 @@ export function AudioReview({
                 <p key={f.id}>
                   {f.expected} · {f.recognized}
                 </p>
-              ))}
-            </details>
-          )}
-          {!!findings.data.repairs.length && (
-            <details className="corrections">
-              <summary>{findings.data.repairs.length} corrected passages</summary>
-              {findings.data.repairs.map((r) => (
-                <div className="corrected-passage" key={r.candidate_id}>
-                  <p>{r.text}</p>
-                  <span className="small muted">
-                    {r.target_check?.heard_as_written ? '✓ Checked' : 'Listen to confirm'}
-                  </span>
-                </div>
               ))}
             </details>
           )}

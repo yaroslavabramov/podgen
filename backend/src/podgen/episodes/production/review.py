@@ -82,12 +82,17 @@ def repair(repo, project, journal, candidate_ids, synthesis, recognition, reason
     config, audio, verification, master = context(repo, project, row)
     if row["status"] == "accepted":
         raise ContractError("episode_review_already_accepted")
-    if master != verification["master"]:
-        raise ContractError("episode_repair_requires_findings_of_the_current_master")
     if not candidate_ids or len(set(candidate_ids)) != len(candidate_ids) or not reason.strip():
         raise ContractError("episode_repair_requires_unique_findings_and_reason")
     settings, profile = config.settings.audio_verification, config.settings.audio_profile
     audit = verification["final_audit_id"]
+    from .repair_targets import retry_configs
+
+    retries = (
+        retry_configs(audio, row, config, master, candidate_ids, reason)
+        if master != verification["master"]
+        else {}
+    )
     proposals = []
     for candidate in candidate_ids:
         proposal_id = uuid5(config.run_id, f"episode-repair:{audit}:{candidate}")
@@ -102,6 +107,9 @@ def repair(repo, project, journal, candidate_ids, synthesis, recognition, reason
                 recognition=settings.recognition, credential_env=settings.credential_env, price=settings.price
             ),
         )
+        if candidate in retries:
+            proposal_config = retries[candidate]
+            proposal_id = proposal_config.proposal_id
         with audio.lock():
             proposal = prepare(audio, proposal_config)
         if audio.get(prefix(proposal_id) + ":approval") is None:

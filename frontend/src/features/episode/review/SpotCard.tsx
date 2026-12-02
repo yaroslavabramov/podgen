@@ -15,6 +15,7 @@ export function SpotCard({
   onAnswer,
   editable,
   verdict,
+  newTake = false,
 }: {
   finding: Finding;
   index: number;
@@ -25,15 +26,22 @@ export function SpotCard({
   onAnswer: (verdict: Verdict) => void;
   editable: boolean;
   verdict?: Verdict;
+  newTake?: boolean;
 }) {
   const titleId = useId();
-  const start = Math.max(0, f.start_seconds - 3);
-  const end = Math.min(media.duration, Math.max(f.end_seconds, f.start_seconds + 1) + 3);
+  const start = Math.max(0, f.start_seconds - (f.context_seconds ?? 3));
+  const end = Math.min(
+    media.duration,
+    Math.max(f.end_seconds, f.start_seconds + 1) + (f.context_seconds ?? 3),
+  );
   const length = Math.max(0, end - start);
   const elapsed = Math.max(0, Math.min(length, playback.seconds - start));
   const inClip = playback.seconds >= start && playback.seconds < end;
   const playing = playback.playing && inClip;
-  const passage = passageExcerpt(spotPassage(f, media));
+  const source = spotPassage(f, media);
+  const passage = newTake
+    ? { speaker: source.speaker, before: f.expected, marked: '', after: '' }
+    : passageExcerpt(source);
   function toggle() {
     if (playing) onPlayback({ seconds: playback.seconds, play: false });
     else
@@ -80,6 +88,7 @@ export function SpotCard({
             <span>{passage.speaker}</span>
           </>
         )}
+        {newTake && <span className="chip ok">New take</span>}
       </div>
       <div className="spot-play">
         <button
@@ -135,16 +144,20 @@ export function SpotCard({
           i
         </span>
         <span>
-          {!f.recognized
-            ? 'No speech was recognized here.'
-            : !f.expected
-              ? 'These words were recognized in the recording but are absent from the script.'
-              : f.expected === f.recognized
-                ? 'The listening check flagged this passage. Listen to confirm.'
-                : 'The recognized words differ from the script.'}
+          {newTake
+            ? 'This line was recorded again. Listen to the new take.'
+            : !f.recognized
+              ? 'No speech was recognized here.'
+              : !f.expected
+                ? 'These words were recognized in the recording but are absent from the script.'
+                : f.expected === f.recognized
+                  ? 'The listening check flagged this passage. Listen to confirm.'
+                  : 'The recognized words differ from the script.'}
         </span>
       </div>
-      {f.recognized && f.expected && <div className="heard">Podgen heard: “{f.recognized}”</div>}
+      {!newTake && f.recognized && f.expected && (
+        <div className="heard">Podgen heard: “{f.recognized}”</div>
+      )}
       {editable && (
         <>
           <div className="ask-q">

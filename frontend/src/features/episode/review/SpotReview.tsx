@@ -16,6 +16,8 @@ export function SpotReview({
   onPlayback,
   onSelection,
   onRepair,
+  newTakes = false,
+  reviewVersion,
 }: {
   identity: string;
   candidates: Finding[];
@@ -27,8 +29,10 @@ export function SpotReview({
   onPlayback: (request: PlaybackRequest) => void;
   onSelection: (ids: string[]) => void;
   onRepair: () => void;
+  newTakes?: boolean;
+  reviewVersion?: string;
 }) {
-  const review = useSpotReview(identity, media.audio_sha256, candidates);
+  const review = useSpotReview(identity, reviewVersion || media.audio_sha256, candidates);
   const selection = review.defects.join(',');
   useEffect(() => {
     onSelection(selection ? selection.split(',') : []);
@@ -45,7 +49,9 @@ export function SpotReview({
   function navigate(id: string | null) {
     const next = candidates.find((f) => f.id === id);
     onPlayback({
-      seconds: next ? Math.max(0, next.start_seconds - 3) : playback.seconds,
+      seconds: next
+        ? Math.max(0, next.start_seconds - (next.context_seconds ?? 3))
+        : playback.seconds,
       play: false,
     });
     review.setCurrent(id);
@@ -53,7 +59,7 @@ export function SpotReview({
   return (
     <>
       <div className="task-head">
-        <h2>Check what may sound wrong</h2>
+        <h2>{newTakes ? 'Check the new takes' : 'Check what may sound wrong'}</h2>
         <div ref={dots} className="dots" aria-label="Flagged spots">
           {candidates.map((f, i) => (
             <button
@@ -71,6 +77,7 @@ export function SpotReview({
           <SpotCard
             key={review.active.id}
             finding={review.active}
+            newTake={newTakes}
             index={index}
             total={candidates.length}
             media={media}

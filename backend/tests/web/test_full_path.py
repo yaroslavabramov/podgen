@@ -149,6 +149,40 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
             assert not current["matches_current_master"]
             assert not current["can_repair"] and current["repairs"][0]["target_check"]["heard_as_written"]
             episode = client.get(base).json()
+            new_media = client.get(base + f"/media?revision={episode['revision']}").json()
+            assert current["repair_master_sha256"] == new_media["audio_sha256"]
+            assert current["can_repair_new_takes"]
+            assert (
+                0
+                <= current["repairs"][0]["start_seconds"]
+                < current["repairs"][0]["end_seconds"]
+                <= new_media["duration"]
+            )
+            # Human rejects a new take: retry the exact replacement group on this master.
+            from podgen.episodes.production.journal import ProductionJournal
+
+            master = ProductionJournal(repo, scope[0], config.run_id).read()["progress"]["audio_master"]
+            next_id = uuid5(config.run_id, f"episode-repair-retry/1:{master['ref']['record_id']}:{candidate}")
+            recognizer.spliced = lambda: audio_journal.get(proposal_prefix(next_id) + ":proposal")["payload"]
+            retry_request = dict(request, command_id=str(uuid4()), expected_revision=episode["revision"])
+            assert client.post(base + "/commands", json=retry_request).status_code == 202
+            retry_job = app.state.worker.claim()
+            synthesized = len(speech.calls)
+            execute(repo, scope[0], retry_job, paid=True)
+            app.state.worker.finish(retry_job, "succeeded")
+            assert len(speech.calls) == synthesized + 1
+            assert client.post(base + "/commands", json=retry_request).status_code == 202
+            assert app.state.worker.claim() is None
+            latest = client.get(base + "/findings").json()
+            assert latest["repair_master_id"] != current["repair_master_id"]
+            assert latest["repairs"][0]["proposal_id"] != current["repairs"][0]["proposal_id"]
+            from podgen.domain.errors import Conflict
+
+            with pytest.raises(Conflict, match="episode_changed_reload_before_action"):
+                execute(repo, scope[0], retry_job, paid=True)
+            assert len(speech.calls) == synthesized + 1
+            assert latest["repairs"][0]["candidate_id"] == str(candidate)
+            episode = client.get(base).json()
             calls = (len(research.calls), len(model.requests), len(speech.calls), len(recognizer.calls))
 
         response = client.post(

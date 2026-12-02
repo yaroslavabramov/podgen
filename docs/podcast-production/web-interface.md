@@ -172,7 +172,7 @@ serves full-episode playback and previews; seeking the full player removes the
 preview boundary. Preview/navigation invokes no provider and creates no audio.
 
 `review/` owns passage projection, playback request contracts and provisional UI
-answers. Browser progress keeps one current master per actor/project/episode,
+answers. Browser progress keeps one current master per actor/project/episode and review kind,
 with audio SHA-256 in its value. A replacement master ignores prior answers;
 browser storage failure leaves review usable in memory. These answers are neither
 canonical audio judgments nor acceptance records and do not synchronize devices.
@@ -190,3 +190,23 @@ After a replacement, old findings never seek the new master. Existing repair
 results are displayed; this change does not add arbitrary line editing or a new
 automatic full-master listening check after repair. See the
 [verification report](../../evals/reports/2026-12-03-guided-audio-review.md).
+
+
+### Review of new takes
+
+After contextual repair, the current master's retained edits supply exact inserted
+frame ranges and script spans. The same guided card switches to **Check the new
+takes** and reviews only those replacements. Playback includes retained context
+on both sides and is bound to the replacement's audio SHA. The native master
+record ID additionally identifies the review round, because different takes may
+produce identical audio bytes. Recognition's target check is not the listener's
+verdict; no automatic “Checked” badge substitutes for a human answer.
+
+A rejected replacement can be submitted through the existing paid repair command.
+`repair_targets.py` validates the selected IDs against the latest master's saved
+replacement groups. The native V2 proposal uses the midpoint of its exact timeline
+group and replaces that whole group; it never reuses an old recognizer range on
+new audio. Proposal identity is versioned by current master and original candidate.
+The existing journal lease, immutable approval, receipt recovery, command revision
+checks and idempotency own execution. There is no new full-master recognition pass
+or change to production writing. Playback/decisions incur no provider calls.
