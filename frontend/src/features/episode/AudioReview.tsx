@@ -3,6 +3,7 @@ import type { Episode, Findings, Media } from '../../lib/types';
 import { pending } from '../../lib/format';
 import { ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
 import { SpotReview } from './review/SpotReview';
+import { RepairProgress } from './review/RepairProgress';
 import type { PlaybackPosition, PlaybackRequest } from './review/playback';
 import './review/review.css';
 
@@ -27,6 +28,7 @@ export function AudioReview({
   onRepair: () => void;
   repairEnabled: boolean;
 }) {
+  if (e.operation === 'repair' && pending(e)) return <RepairProgress episode={e} />;
   const candidates =
     findings.data?.candidates.filter(
       (f) => findings.data.matches_current_master && f.route !== 'recognition_variant',

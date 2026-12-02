@@ -99,3 +99,18 @@ Repeated projection measurement on the same 116-candidate episode: 60 SQL calls
 before/after, zero object reads and provider calls, 34,402 → 35,038 UTF-8 JSON bytes.
 Single samples: 1.290 → 1.162 seconds, traced peaks 20,492,891 → 24,853,340 bytes;
 not a speed claim. Raw follow-up: `tmp/audio-review/insertion-measurements.json`.
+
+## Follow-up: visible repair queue
+
+A submitted repair left the old completed-check summary on screen with disabled
+buttons. The actual command was durably queued behind a different episode in the
+serial consumer; it had neither failed nor started. Pending repairs now replace
+that summary with distinct queued/running cards. Episode badges use the same
+command state, and a pending repair no longer appears as needing a user decision.
+No scheduling, provider execution, polling interval, or authorization changed.
+
+27 frontend tests and production build pass, including a regression for queued
+→ running with no old repair-summary controls. Verified the real queued command
+in the browser. Frontend assets were installed into the currently served release
+without restarting or changing its active generation. This change adds zero HTTP,
+SQL or provider calls; it projects the existing five-second episode read.
