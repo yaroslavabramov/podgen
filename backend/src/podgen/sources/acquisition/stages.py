@@ -92,6 +92,8 @@ async def extract_document(
             before_external("source_extract", f"{request.operation_id}:{role}")
             try:
                 extracted = await extractors.extract(document, profile, role=role)
+                if not extracted.text.strip():
+                    raise ValueError("source_extraction_empty")
             except ContractError:
                 raise
             except (ValueError, RuntimeError, OSError, TimeoutError, ImportError) as error:

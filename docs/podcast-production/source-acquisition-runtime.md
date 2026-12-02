@@ -53,6 +53,8 @@ The original HTTP body and acquisition record are saved first. The record captur
 
 The artifact writer batches distinct dependency references and verifies subtype, lineage, current access, withdrawal and publication policy. Replaying an immutable revision leaves its links intact. Blob and selector checks are prepared outside SQL. A byte descriptor establishes content identity. Authorization is checked again at publication. [Blob publication](blob-publication.md)
 
+Empty or whitespace-only extractor output is an extraction failure. The original bytes and failure outcome are retained without publishing an empty text blob or representation. Configured fallbacks still run; a terminal unavailable source does not abort the corpus. Access-denied errors for actual retained content remain fatal.
+
 MediaWiki responses, Jina responses, discovered PDFs and browser captures each have their own acquisition record and bytes. The result distinguishes technical availability, an unconfirmed document and a failed extraction. Check diagnostics for login or consent pages, challenges, publisher shells and error responses. A successful read can still describe an incomplete or factually incorrect document.
 
 ## Re-extracting a saved revision
