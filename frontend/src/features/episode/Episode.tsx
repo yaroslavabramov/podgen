@@ -13,6 +13,13 @@ import { EditorialTab } from './EditorialTab';
 import { HistoryTab } from './HistoryTab';
 import { SourcesTab } from './SourcesTab';
 import { WritingBudget } from './WritingBudget';
+const editorialStops: Record<string, string> = {
+  episode_final_local_repair_exhausted:
+    'The script still needs changes after the final review. The saved version is available to read.',
+  episode_final_local_repair_requires_material:
+    'The final review needs more source material to clear the script for recording.',
+};
+
 export function Episode() {
   const { id } = useParams(),
     data = useEpisode(id!),
@@ -58,7 +65,9 @@ export function Episode() {
       ? 'listen'
       : 'progress';
   const operation = e.desired_state === 'paused' ? 'resume' : 'run';
+  const editorialStop = e.status === 'needs_attention' && editorialStops[e.error_code || ''];
   const canRun =
+    !editorialStop &&
     !ready &&
     !pending(e) &&
     !e.active &&
@@ -130,6 +139,14 @@ export function Episode() {
                 <span>Last updated</span>
                 <time dateTime={e.updated_at}>{dateTime(e.updated_at)}</time>
               </div>
+              {editorialStop && (
+                <>
+                  <p>{editorialStop}</p>
+                  <button className="btn" onClick={() => setParams({ tab: 'script' })}>
+                    Read saved script
+                  </button>
+                </>
+              )}
               {e.budget_stop && (
                 <WritingBudget
                   key={`${e.revision}:${e.budget_stop.stop_id}`}
