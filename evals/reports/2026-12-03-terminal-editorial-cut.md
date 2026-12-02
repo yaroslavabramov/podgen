@@ -6,7 +6,7 @@ The terminal continuation offers the author that exact range and the saved reade
 
 ## Read-only production preview
 
-The preview used the saved episode and its full research, accepted plan, script and review chain. It made zero provider calls. Grouping the source proof and existing budget-grant verification into one authorized read reduced the measured preview from 1,070 SQL statements, 24.68 seconds and 59.1 MB peak traced allocation to 482 statements, 8.69 seconds and 34.5 MB.
+The pre-admission diagnostic loaded the saved episode's materials, accepted plan, script and review chain. It made zero provider calls. Grouping the source proof and existing budget-grant verification into one authorized read reduced the measured diagnostic from 1,070 SQL statements, 24.68 seconds and 59.1 MB peak traced allocation to 482 statements, 8.69 seconds and 34.5 MB.
 
 | Check | SQL statements | Seconds |
 | --- | ---: | ---: |
@@ -15,7 +15,7 @@ The preview used the saved episode and its full research, accepted plan, script 
 | Bind child manifest | 104 | 1.15 |
 | Compile writer preview | 90 | 2.02 |
 
-The writer request contained 171,767 visible bytes. The cut inherits $4.453888 in authorized remaining spend. That is below the remaining root allowance. SQL results include authorization and immutable dependency reads. Object-store byte counts and provider latency were outside the preview measurements. Full request and binding are saved in `tmp/episode-finish/terminal-cut-preview.json`.
+The diagnostic request contained 171,767 visible bytes. The standard preview of the saved child included the inherited supplemental annex and matched the actual archived writer request exactly at 231,091 visible bytes. Regenerating it took 504 SQL statements, 8.38 seconds and 35.6 MB peak traced allocation, with zero provider calls. The cut inherits $4.453888 in authorized remaining spend. That is below the remaining root allowance. SQL results include authorization and immutable dependency reads. Object-store byte counts and provider latency were outside the preview measurements. The exact preview is saved in `tmp/episode-finish/terminal-cut-saved-preview.json`.
 
 ## Runtime checks
 
