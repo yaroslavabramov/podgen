@@ -235,6 +235,10 @@ def _authorize_cost(journal, command, rows, target, receipt, count, max_total_us
     if _failure_code(journal, receipt) != COST_FAILURE or max_total_usd is None:
         raise RunFailure("run_cost_retry_not_eligible", run_id=command.run_id, invocation_id=target_id)
     requested = cost_budget.microusd(max_total_usd)
+    manifest = journal.manifest(command.run_id)
+    budget = cost_budget.active(manifest)
+    if command.episode_editorial_policy is not None and budget is not None:
+        requested -= budget["spent_before_microusd"]
     child = next(
         (row for row in rows if row["attempt_kind"] == KIND and row["parent_invocation_id"] == target_id),
         None,
@@ -244,7 +248,7 @@ def _authorize_cost(journal, command, rows, target, receipt, count, max_total_us
             raise Conflict("run_cost_allowance_changed")
         effective_cost_limit(journal, command.run_id)
         return child
-    previous = effective_cost_limit(journal, command.run_id)
+    previous = effective_cost_limit(journal, command.run_id, manifest=manifest, attempts=rows)
     if previous is None or requested <= previous:
         raise RunFailure("run_cost_allowance_invalid", run_id=command.run_id, invocation_id=target_id)
     if not allow_create or rows[-1]["invocation_id"] != target_id:

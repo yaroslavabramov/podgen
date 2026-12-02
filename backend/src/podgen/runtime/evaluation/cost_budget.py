@@ -92,6 +92,36 @@ def active(manifest):
     return value
 
 
+def material_continuation(journal, command):
+    """Carry the active parent's exact remaining authorization and cumulative receipts."""
+    from .episode_editorial_policy import KEY
+    from .total_input_recovery import effective_cost_limit
+
+    parent = command.material_parent_run_id
+    with journal.read_operation():
+        manifest = journal.manifest(parent)
+        budget = active(manifest)
+        if (
+            manifest["command"].get(KEY) != command.episode_editorial_policy
+            or manifest["command"]["case_id"] != command.case_id
+        ):
+            raise ContractError("episode_writing_budget_parent_mismatch")
+        if budget is None:
+            raise ContractError("episode_writing_budget_missing")
+        head = journal.execution.current_head(parent)
+        spent = (head or {}).get("accounting", {}).get(FIELD)
+        if type(spent) is not int or spent < 0:
+            raise ContractError("episode_writing_cost_accounting_missing")
+        limit = effective_cost_limit(journal, parent, manifest=manifest)
+    # Keep a zero/exhausted balance so the ordinary exact-count refusal can be
+    # authorized via the same USD recovery action as any other writing stage.
+    return dict(
+        budget,
+        limit_microusd=limit - spent,
+        spent_before_microusd=budget["spent_before_microusd"] + spent,
+    )
+
+
 def microusd(value):
     return int((Decimal(value) * MICRO).to_integral_value(rounding=ROUND_CEILING))
 

@@ -11,7 +11,7 @@ from podgen.research.hosted.contracts import GeminiProfile
 from podgen.research.hosted.corpus_acquisition import CorpusAcquisition
 from podgen.runtime.evaluation.audio.contracts import VoiceCandidate
 from podgen.runtime.evaluation.audio.fidelity.contracts import RecognitionPrice
-from podgen.runtime.evaluation.contracts import RunLimits
+from podgen.runtime.evaluation.contracts import RunLimits, WritingCostUSD
 from podgen.writing.hosts import ShowHosts
 
 from .duration_reference import SavedDurationReference
@@ -38,6 +38,7 @@ class ProductionSettings(Contract):
     plan_reviewer_profile_ref: ArtifactRef
     audio_profile: VoiceCandidate
     writing_limits: RunLimits
+    writing_max_cost_usd: WritingCostUSD | None = None
     max_research_jobs: int = Field(ge=1, le=20)
     audio_max_cost_usd: DecimalString
     audio_max_part_characters: int = Field(default=6000, ge=256, le=20000)
@@ -48,7 +49,7 @@ class ProductionSettings(Contract):
     @model_serializer(mode="wrap")
     def preserve_historical_shape(self, handler):
         data = handler(self)
-        for optional in ("duration_reference", "audio_verification"):
+        for optional in ("duration_reference", "audio_verification", "writing_max_cost_usd"):
             if data.get(optional) is None:
                 data.pop(optional, None)
         return data

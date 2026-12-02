@@ -6,6 +6,7 @@ from uuid import UUID
 from podgen.domain.errors import Conflict
 from podgen.runtime.evaluation import cost_budget
 from podgen.runtime.evaluation.contracts import WritingRunCommand
+from podgen.runtime.evaluation.episode_editorial_policy import KEY as EPISODE_POLICY
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.total_input_recovery import (
     COST_FAILURE,
@@ -75,13 +76,14 @@ def summary(episode, row):
         manifest, attempts, target = refusal
         budget = cost_budget.active(manifest)
         limit = effective_cost_limit(journal, run_id, manifest=manifest, attempts=attempts)
+        spent_before = budget["spent_before_microusd"] if EPISODE_POLICY in manifest["command"] else 0
         return dict(
             entry_id=entry,
             details=dict(
                 stage=target["stage"],
-                recorded_microusd=head["accounting"].get(cost_budget.FIELD, 0),
-                limit_microusd=limit,
-                stage_limit_microusd=cost_budget.stage_ceiling(budget, target["stage"], limit),
+                recorded_microusd=spent_before + head["accounting"].get(cost_budget.FIELD, 0),
+                limit_microusd=spent_before + limit,
+                stage_limit_microusd=spent_before + cost_budget.stage_ceiling(budget, target["stage"], limit),
             ),
         )
 

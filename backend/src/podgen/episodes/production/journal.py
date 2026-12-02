@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
+from podgen.runtime.evaluation import cost_budget, episode_editorial_policy
 
 from .control import ProductionPaused, ProductionSuperseded
 
@@ -50,13 +51,22 @@ class ProductionJournal:
             query(
                 tx,
                 """INSERT INTO episode_production_runs
-                (project_id,run_id,actor_id,configuration,configuration_hash)
-                VALUES(:p,:r,:actor,CAST(:config AS jsonb),:hash) ON CONFLICT DO NOTHING""",
+                (project_id,run_id,actor_id,configuration,configuration_hash,progress)
+                VALUES(:p,:r,:actor,CAST(:config AS jsonb),:hash,CAST(:progress AS jsonb))
+                ON CONFLICT DO NOTHING""",
                 p=self.project,
                 r=self.run_id,
                 actor=self.repo.actor_id,
                 config=json_text(raw),
                 hash=digest(raw),
+                progress=json_text(
+                    {
+                        episode_editorial_policy.KEY: episode_editorial_policy.VERSION,
+                        episode_editorial_policy.INITIAL_COST_KEY: (
+                            config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
+                        ),
+                    }
+                ),
             )
             row = self._row(tx)
             if row["configuration_hash"] != digest(raw):

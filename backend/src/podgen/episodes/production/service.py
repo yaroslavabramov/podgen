@@ -7,6 +7,7 @@ from uuid import UUID, uuid5
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research.materials.preparation import CompleteResearchPreparation, prepare_complete_materials
+from podgen.runtime.evaluation import episode_editorial_policy
 from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand, command_payload
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.service import WritingEvaluation
@@ -99,19 +100,25 @@ class EpisodeProduction:
                 raise ContractError("terminal_editorial_cut_requires_saved_material") from None
             if error.code != "source_material_handoff_pending":
                 raise
+            if command.episode_editorial_policy is not None and self._final_repair_handoff(
+                journal, command, error.invocation_id
+            ):
+                raise ContractError(episode_editorial_policy.LOCAL_REPAIR_REQUIRES_MATERIAL) from None
             handoff = writing.pending_handoff(journal, command.run_id, error.invocation_id)
             self.progress["pending_research_run_id"] = handoff["child_run_id"]
             self._save("research_handoff")
             return
         self.progress.setdefault("writing_results", {})[run_id] = result
         self.progress.setdefault("revisions_by_run", {})[run_id] = writing.completed_revisions(
-            journal, command.run_id
+            journal, command.run_id, result
         )
         self.progress["revisions_used"] = sum(self.progress["revisions_by_run"].values())
-        # Two ordinary rewrites; a third requires a native local grant or explicit operator admission.
         from .editorial_recovery import revision_allowance
 
-        allowance = revision_allowance(self.progress)
+        fresh = command.episode_editorial_policy is not None
+        allowance = (
+            episode_editorial_policy.ORDINARY_PASSES + 1 if fresh else revision_allowance(self.progress)
+        )
         if self.progress["revisions_used"] > allowance:
             raise ContractError("episode_revision_allowance_exhausted")
         if result.get("review_status") == "keep":
@@ -123,8 +130,16 @@ class EpisodeProduction:
             self.progress["outcome_ref"] = result["outcome_ref"]
             self._save("audio")
             return
-        if allowance == 2 and self._final_local_repair(journal, command):
+        if not fresh and allowance == 2 and self._final_local_repair(journal, command):
             return
+        if fresh:
+            stage = f"revise-{command.max_script_revisions + 1}"
+            if result.get("stage") == stage or stage in result.get("output_refs", {}):
+                raise ContractError(
+                    episode_editorial_policy.LOCAL_REPAIR_REQUIRES_MATERIAL
+                    if result.get("review_status") == "needs_material"
+                    else episode_editorial_policy.LOCAL_REPAIR_EXHAUSTED
+                )
         if command.editorial_terminal_cut:
             raise ContractError(result["failure_code"])
         questions, script = writing.material_questions(journal, result)
@@ -134,6 +149,15 @@ class EpisodeProduction:
         self.progress["material_question_index"] = 0
         self.progress["continuation_script_ref"] = script
         self._save("terminal_materials")
+
+    @staticmethod
+    def _final_repair_handoff(journal, command, invocation_id):
+        index = command.max_script_revisions + 1
+        stages = [f"{base}-{index}" for base in ("revise", "reader-review", "fact-review")]
+        attempts = journal.attempts_many(command.run_id, stages)
+        return any(
+            str(row["invocation_id"]) == str(invocation_id) for rows in attempts.values() for row in rows
+        )
 
     def _final_local_repair(self, journal, command):
         """Continue once when both readings left only late, local findings in the last allowed round."""

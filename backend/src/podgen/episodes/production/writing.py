@@ -4,8 +4,10 @@ from uuid import UUID, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.runtime.evaluation import episode_editorial_policy
 from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
 from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.evaluation.reading_workflow import REVISION_STAGES
 
 
 def command(config, journal, progress):
@@ -50,13 +52,17 @@ def command(config, journal, progress):
         fixed_plan_input_ref=fixed_plan,
         review_mode="independent-readings/1",
         max_plan_revisions=1,
-        max_script_revisions=2 - progress.get("revisions_used", 0),
+        max_script_revisions=episode_editorial_policy.ORDINARY_PASSES - progress.get("revisions_used", 0),
         initial_script_ref=progress.get("continuation_script_ref"),
         # The first run records the dialogue; a material continuation revises the saved recording.
         recording=dict(hosts=config.hosts.model_dump(mode="json"))
         if config.hosts is not None and progress.get("continuation_script_ref") is None
         else None,
         material_parent_run_id=parent,
+        episode_editorial_policy=progress.get(episode_editorial_policy.KEY),
+        initial_writing_cost_usd=progress.get(episode_editorial_policy.INITIAL_COST_KEY)
+        if parent is None and episode_editorial_policy.KEY in progress
+        else None,
         limits=original
         if budgeted
         else RunLimits(
@@ -71,10 +77,13 @@ def saved_command(repo, project, run_id):
     return WritingRunCommand.model_validate(EvaluationJournal(repo, project).manifest(run_id)["command"])
 
 
-def completed_revisions(journal, run_id):
+def completed_revisions(journal, run_id, result):
+    if refs := result.get("output_refs"):
+        return sum(stage in refs for stage in REVISION_STAGES)
     count = 0
-    for stage in ("revise-1", "revise-2"):
-        row = journal.invocation(run_id, stage)
+    attempts = journal.attempts_many(run_id, REVISION_STAGES)
+    for rows in attempts.values():
+        row = rows[-1] if rows else None
         if row and row["status"] == "completed":
             value = journal.output(row)
             if value.get("contract") != "writer-material-request/1":

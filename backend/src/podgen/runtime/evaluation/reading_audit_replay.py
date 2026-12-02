@@ -7,6 +7,7 @@ from podgen.persistence.database import one
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 from podgen.writing.revision import verification
 
+from .episode_editorial_policy import may_rewrite, repair_round
 from .reading_cycle import combine, outcome_ref
 from .reading_workflow import VERSION, round_stage
 
@@ -42,6 +43,11 @@ def audit_outcome(journal, run_id):
         audit_materials = load_materials(journal, manifest)
 
     start = 1 if KEY in manifest else 0
+    ordinary_limit = manifest["command"]["max_script_revisions"]
+    repair = repair_round(manifest["command"])
+    last = start + len(outcome["rounds"]) - 1
+    if not outcome["rounds"] or last > (repair or ordinary_limit):
+        raise Conflict("independent_round_limit_mismatch")
     previous = manifest["command"].get("initial_script_ref") or outcome["output_refs"]["draft"]
     if start:
         original, previous, readings, refs = seed(journal, manifest)
@@ -111,18 +117,16 @@ def audit_outcome(journal, run_id):
             readings[origin] = output["output"]
         if record["decision"] != combine(readings, consistency_contract=consistency_from_manifest(manifest)):
             raise Conflict("independent_round_decision_mismatch")
-        if index < start + len(outcome["rounds"]) - 1:
+        can_rewrite = may_rewrite(manifest["command"], index, readings)
+        if index < last:
+            if not can_rewrite:
+                raise Conflict("independent_round_limit_mismatch")
             previous = verify_rewrite(
                 journal, run_id, index + 1, previous, script, readings, record["reading_refs"], manifest
             )
-    if (
-        not outcome["rounds"]
-        or len(outcome["rounds"]) > manifest["command"]["max_script_revisions"] + 1 - start
-    ):
-        raise Conflict("independent_round_limit_mismatch")
     expected_status = record["decision"]["recommendation"]
     if expected_status == "revise":
-        if len(outcome["rounds"]) != manifest["command"]["max_script_revisions"] + 1 - start:
+        if can_rewrite:
             raise Conflict("independent_round_limit_mismatch")
         expected_status = "revision_limit_exhausted"
     if (

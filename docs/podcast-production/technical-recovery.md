@@ -24,12 +24,26 @@ by project and run; guard checks do not reload them at every provider/tool call.
 
 Lightweight checks: `backend/tests/test_technical_recovery.py`, `backend/tests/test_source_tool_runtime.py`, `backend/tests/test_source_tool_recovery.py`. PostgreSQL integration checks: `backend/tests/test_technical_recovery_runtime.py`; run serially with the other Podgen database tests.
 
-## Explicit editorial continuation of an episode
+## Editorial recovery in a new episode
+
+Episode preparation pins `episode-editorial/1`. After two ordinary revisions
+across the episode, both independent readings may commission one more ordinary
+targeted repair when all remaining required findings identify local passages.
+A regression introduced by a revision can qualify. Both readers recheck the
+result before audio work starts. Unresolved findings or a request for new
+material during this final pass stop production with the reason recorded.
+
+The repair shares the existing writing run, saved plan, USD allowance and
+receipts. A separate writing run for new research material inherits the
+remaining authorized USD allowance after earlier writing receipts. An increase
+authorized at a budget stop applies to the episode's cumulative writing total.
+
+## Explicit editorial continuation of an archived episode
 
 An operator may admit the native third editorial pass with
 `podgen.episodes.production.editorial_recovery.authorize(journal,
 expected_revision=..., reason=..., additional_input=..., additional_output=...)`.
-This applies only to a writing run stopped with
+This applies to an episode prepared before `episode-editorial/1` and stopped with
 `independent_review_revision_limit_exhausted`. It does not relax the automatic
 late-local-repair rule or bypass either independent reading.
 
@@ -41,7 +55,7 @@ changed authorization, stale revisions and lost membership fail explicitly.
 Ordinary episode execution then performs one revision and both readings before
 synthesis. This is an operator Python API; there is no extra user-facing step.
 
-## Terminal repetition after the third revision
+## Terminal repetition in an archived episode
 
 If a third native revision exhausts its editorial cycle, an operator can admit
 one terminal cut. The current saved reading pair must contain a factual

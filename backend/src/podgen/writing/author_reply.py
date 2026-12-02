@@ -15,7 +15,7 @@ class MaterialRequest(RoleOutput):
 
 
 def offered(stage, projection):
-    return projection == V9 and stage in {"draft", "revise", "revise-1", "revise-2"}
+    return projection == V9 and stage in {"draft", "revise", "revise-1", "revise-2", "revise-3"}
 
 
 def wire_schema(work, *, speaker_labels=()):

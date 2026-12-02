@@ -23,7 +23,7 @@ def applies(stage, version):
     if version not in (None, VERSION, TASK_VERSION, "editorial-recheck/3"):
         raise ContractError("unknown_revision_verification_contract")
     if version == "editorial-recheck/3":
-        return stage in (*STAGES, "fact-review-1", "fact-review-2")
+        return stage in (*STAGES, "reader-review-3", "fact-review-1", "fact-review-2", "fact-review-3")
     return version is not None and stage in STAGES
 
 

@@ -96,7 +96,7 @@ def parser():
             child.add_argument("--reason", required=True)
             child.add_argument("--additional-input-tokens", type=int, required=True)
             child.add_argument("--additional-output-tokens", type=int, default=0)
-            child.add_argument("--terminal-cut", action="store_true")
+            child.add_argument("--terminal-cut", action="store_true", help="Archived episode policy only.")
     return root
 
 

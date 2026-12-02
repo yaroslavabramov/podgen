@@ -60,7 +60,11 @@ def create_manifest(repo, generation, command, journal, materials):
     reference = (
         behavior.craft(materials.output_language)
         if command.input_contract == "editorial-role-packets/1"
-        and (command.initial_script_ref is None or command.max_script_revisions > 0)
+        and (
+            command.initial_script_ref is None
+            or command.max_script_revisions > 0
+            or command.episode_editorial_policy is not None
+        )
         else None
     )
     references = preview_references(materials, behavior.projection)
@@ -313,6 +317,8 @@ def run_cost_policy(generation, journal, command):
 
     from . import cost_budget
 
+    if command.episode_editorial_policy is not None and command.material_parent_run_id is not None:
+        return cost_budget.material_continuation(journal, command)
     refs = [
         command.writer_profile_ref,
         command.reviewer_profile_ref,
@@ -335,4 +341,6 @@ def run_cost_policy(generation, journal, command):
         spent += head.get("accounting", {}).get(cost_budget.FIELD, 0)
         parent = parent_manifest["command"].get("material_parent_run_id")
         parent = None if parent is None else type(command.run_id)(parent)
-    return cost_budget.policy(models, spent_before_microusd=spent)
+    return cost_budget.policy(
+        models, limit_usd=command.initial_writing_cost_usd, spent_before_microusd=spent
+    )

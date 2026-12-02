@@ -10,7 +10,7 @@ def round_stage(base, index):
 
 def base_stage(stage):
     for base in (*BASES, "revise"):
-        if stage == base or stage in (base + "-1", base + "-2"):
+        if stage == base or stage in (base + "-1", base + "-2", base + "-3"):
             return base
     return stage
 
@@ -24,7 +24,8 @@ def reading_stages(max_revisions):
     return tuple(stages)
 
 
-ALL_READING_STAGES = reading_stages(2)[1:]
+ALL_READING_STAGES = reading_stages(3)[1:]
+REVISION_STAGES = tuple(stage for stage in ALL_READING_STAGES if base_stage(stage) == "revise")
 
 
 def independent(command):

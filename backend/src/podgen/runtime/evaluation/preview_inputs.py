@@ -10,7 +10,7 @@ from podgen.writing.scene_plan import is_scene_plan
 
 from .contracts import RunFailure
 from .finalization import review_action
-from .reading_workflow import ALL_READING_STAGES, BASES, base_stage
+from .reading_workflow import ALL_READING_STAGES, BASES, REVISION_STAGES, base_stage
 
 REQUIRED = {
     "plan": set(),
@@ -19,8 +19,6 @@ REQUIRED = {
     "plan-revise": {"candidate", "plan_review"},
     "reader-review": {"draft"},
     "fact-review": {"draft"},
-    "revise-1": {"draft", "reader_feedback", "fact_feedback"},
-    "revise-2": {"draft", "reader_feedback", "fact_feedback"},
     "draft": set(),
     "review": {"draft"},
     "revise": {"draft", "feedback"},
@@ -29,6 +27,7 @@ REQUIRED = {
 }
 READINGS = {stage for stage in ALL_READING_STAGES if base_stage(stage) in BASES}
 REQUIRED.update({stage: {"draft"} for stage in READINGS})
+REQUIRED.update({stage: {"draft", "reader_feedback", "fact_feedback"} for stage in REVISION_STAGES})
 WRITING = {"draft", "review", "revise"}
 
 
@@ -40,9 +39,9 @@ def validate_preview_inputs(stage, *, fixed, inputs):
     allowed = required | ({"approved_plan"} if stage in WRITING else set())
     if base_stage(stage) == "fact-review" and not fixed:
         allowed.add("approved_plan")
-    if stage in ("revise-1", "revise-2"):
+    if stage in REVISION_STAGES:
         allowed |= {"approved_plan", "composition"}
-    if supplied - allowed or fixed and stage not in (WRITING | READINGS | {"revise-1", "revise-2"}):
+    if supplied - allowed or fixed and stage not in (WRITING | READINGS | set(REVISION_STAGES)):
         raise ContractError("preview_incompatible_inputs")
     if required - supplied:
         raise ContractError("preview_required_input_missing", ",".join(sorted(required - supplied)))

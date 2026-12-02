@@ -18,6 +18,7 @@ from podgen.runtime.evaluation.editorial_continuation.source import (
     MAX_WITH_TERMINAL_CUT,
     build_command,
 )
+from podgen.runtime.evaluation.episode_editorial_policy import KEY as EPISODE_POLICY
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.reading_outcome import outcome_ref
 
@@ -46,6 +47,8 @@ def authorize(
     with journal.lock():
         row = journal.read()
         current_progress = row["progress"]
+        if EPISODE_POLICY in current_progress:
+            raise Conflict("episode_editorial_continuation_not_available")
         writing = EvaluationJournal(journal.repo, journal.project)
         existing = current_progress.get(key)
         if existing:

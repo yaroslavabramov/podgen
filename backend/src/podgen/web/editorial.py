@@ -7,6 +7,7 @@ from podgen.persistence.database import query
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.planning import clearance_ref
 from podgen.runtime.evaluation.reading_validation import read_descriptor
+from podgen.runtime.evaluation.reading_workflow import REVISION_STAGES
 
 
 def plan(repo, project, row):
@@ -51,13 +52,16 @@ def script(repo, project, row):
     descriptor = read_descriptor(journal, UUID(run_id))
     if descriptor:
         return _script_view(row, descriptor.outcome["output"], descriptor.outcome["status"] == "keep")
-    stages = ("draft", "revise", "revise-1", "revise-2")
+    stages = ("draft", "revise", *REVISION_STAGES)
     grouped = journal.attempts_many(UUID(run_id), stages)
     for stage in reversed(stages):
         attempt = next((attempt for attempt in reversed(grouped[stage]) if attempt["output_record_id"]), None)
         if attempt:
-            output = journal.output(attempt)["output"]
-            return _script_view(row, output, False)
+            record = journal.output(attempt)
+            if ref := record.get("last_script_ref"):
+                record = journal.read(RuntimeRef.model_validate(ref))
+            if output := record.get("output"):
+                return _script_view(row, output, False)
     return None
 
 

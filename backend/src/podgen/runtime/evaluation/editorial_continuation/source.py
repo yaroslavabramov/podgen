@@ -36,6 +36,8 @@ def offset(manifest):
 def _source(journal, parent, *, final_cut=False):
     manifest = journal.manifest(parent)
     command = WritingRunCommand.model_validate(manifest["command"])
+    if command.episode_editorial_policy is not None:
+        raise ContractError("episode_editorial_continuation_not_available")
     if (
         command.input_contract != "editorial-role-packets/1"
         or command.review_mode != "independent-readings/1"

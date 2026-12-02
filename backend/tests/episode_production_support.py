@@ -3,7 +3,10 @@
 from uuid import uuid4
 
 from podgen.episodes.production.contracts import ProductionConfig, ProductionSettings
+from podgen.episodes.production.prepare import prepare
 from podgen.episodes.production.service import EpisodeProduction
+from podgen.persistence.database import query
+from podgen.runtime.evaluation.episode_editorial_policy import INITIAL_COST_KEY, KEY
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.sources.acquisition import service
 from tests.audio_cases import config as audio_config
@@ -18,6 +21,23 @@ REPORT = (
     + "Complete connected explanation. " * 50
     + "\n\n**Sources:**\n11. [Document](https://example.com/article)\n"
 )
+
+
+def prepare_archived_episode(repo, project, config):
+    """Simulate a row first prepared before the native policy was pinned."""
+    prepare(repo, project, config)
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            """UPDATE episode_production_runs SET progress = progress - :key - :cost_key
+               WHERE project_id=:p AND run_id=:r""",
+            p=project,
+            r=config.run_id,
+            key=KEY,
+            cost_key=INITIAL_COST_KEY,
+        )
+    # Repeating provider-free preparation must not upgrade the saved policy.
+    assert KEY not in prepare(repo, project, config)["progress"]
 
 
 class Speech:
