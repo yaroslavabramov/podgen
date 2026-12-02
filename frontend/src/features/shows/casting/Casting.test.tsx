@@ -126,7 +126,14 @@ beforeEach(() => {
           ],
           deferred: [],
         });
-      if (path === '/api/shows') return Response.json([show]);
+      if (path === '/api/shows') {
+        if (init?.method === 'POST') {
+          const { show_id, ...value } = JSON.parse(init.body as string);
+          show = { ...value, id: show_id, revision: 1 };
+          return Response.json(show);
+        }
+        return Response.json([show]);
+      }
       if (path === '/api/shows/show') {
         show = { ...show, ...JSON.parse(init!.body as string), revision: 2 };
         return Response.json(show);
@@ -350,4 +357,21 @@ it('keeps new show drafts separate from old auditions and from each other', asyn
   await screen.findByRole('button', { name: 'Try these settings' });
   await waitFor(() => expect(screen.queryByText('Ready to record', { exact: false })).toBeNull());
   expect(screen.queryByText('Current settings')).toBeNull();
+});
+
+it('keeps the draft auditions with the saved show', async () => {
+  const user = userEvent.setup();
+  const view = boot('/new-show');
+  await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'New show');
+  await user.click(screen.getByRole('button', { name: 'Try these settings' }));
+  await screen.findByText('Spending limit: $5.50');
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  await screen.findByText('Current settings');
+  await user.click(screen.getByRole('button', { name: 'Create show' }));
+  await screen.findByText('Saved show');
+  expect(contexts.get(show.id)?.has('sample')).toBe(true);
+  view.unmount();
+  boot(`/show/${show.id}/settings`);
+  expect(await screen.findByText('Current settings')).toBeTruthy();
+  expect(starts).toBe(0);
 });

@@ -12,8 +12,8 @@ Migration 0043 adds the membership table and ordered history index.
 
 Qualified isolated checkout (concurrent recording edits excluded, reports absent):
 14 backend casting/context tests passed; final membership query and concurrent
-attachment rechecked with 2 context tests. Frontend: 15 tests and production build.
-Regressions cover empty fresh drafts, successive drafts, saved-show navigation,
+attachment rechecked with 2 context tests. Frontend: 16 tests and production build.
+Regressions cover empty fresh drafts, successive drafts, saved-show navigation and retaining draft history on save,
 repeated exact preparation in two contexts, idempotent concurrent attachment,
 scoped pagination and rejection of another actor's audition. No paid generation
 was started for qualification.
