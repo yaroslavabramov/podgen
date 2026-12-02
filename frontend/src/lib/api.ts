@@ -99,8 +99,8 @@ export const api = {
     return request<EpisodePage>(`/episodes?${params}`);
   },
   episode: (id: string) => request<Episode>(`/episodes/${id}`),
-  create: (value: EpisodeInput) =>
-    request<Episode>('/episodes', { method: 'POST', body: body(value) }),
+  startEpisode: (value: EpisodeInput) =>
+    request<Episode>('/episodes/start', { method: 'POST', body: body(value) }),
   archive: (id: string, archived: boolean) =>
     request(`/episodes/${id}/archive`, { method: 'PUT', body: body({ archived }) }),
   pause: (id: string) => request(`/episodes/${id}/pause`, { method: 'POST' }),

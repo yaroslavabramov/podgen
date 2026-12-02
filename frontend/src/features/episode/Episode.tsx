@@ -58,7 +58,11 @@ export function Episode() {
       : 'progress';
   const operation = e.desired_state === 'paused' ? 'resume' : 'run';
   const canRun =
-    !ready && !pending(e) && e.worker_available !== false && session.data?.paid_actions;
+    !ready &&
+    !pending(e) &&
+    !e.active &&
+    e.worker_available !== false &&
+    session.data?.paid_actions;
   return (
     <div className="page">
       <div className="ep-head">
@@ -118,35 +122,50 @@ export function Episode() {
             <section className="card hero">
               <Chip value={statusOf(e)} />
               <h2 className="hero-title">
-                {e.status === 'prepared'
-                  ? 'Your episode is prepared'
-                  : ready
-                    ? 'Your recording is ready'
-                    : e.active
-                      ? phaseNames[e.phase] || 'In production'
-                      : 'Production stopped'}
+                {e.command_status === 'queued'
+                  ? 'Queued for production'
+                  : e.status === 'prepared' && !e.active
+                    ? 'Ready to generate'
+                    : ready
+                      ? 'Your recording is ready'
+                      : e.active
+                        ? phaseNames[e.phase] || 'In production'
+                        : 'Production stopped'}
               </h2>
               <p>
-                {e.status === 'prepared'
-                  ? 'The brief and production settings are saved. Start production when you are ready.'
-                  : e.desired_state === 'paused'
-                    ? 'Production is paused. Your work is saved.'
-                    : ready
-                      ? 'Listen to your episode and review any flagged passages.'
-                      : e.active
-                        ? 'Podgen is working on your episode. You can leave this page and come back later.'
-                        : 'Completed research and writing are saved. No production is running.'}
+                {e.command_status === 'queued'
+                  ? 'Your episode is queued. Production will start automatically.'
+                  : e.status === 'prepared' && !e.active
+                    ? 'Your settings are saved. Generate the episode when you are ready.'
+                    : e.desired_state === 'paused'
+                      ? 'Production is paused. Your work is saved.'
+                      : ready
+                        ? 'Listen to your episode and review any flagged passages.'
+                        : e.active
+                          ? 'Podgen is working on your episode. You can leave this page and come back later.'
+                          : 'Completed research and writing are saved. No production is running.'}
               </p>
               <div className="kv">
                 <span>Last updated</span>
                 <time dateTime={e.updated_at}>{dateTime(e.updated_at)}</time>
               </div>
               {canRun && (
-                <button className="btn grad lg" onClick={() => setConfirm(true)}>
+                <button
+                  className="btn grad lg"
+                  disabled={command.isPending}
+                  onClick={() =>
+                    e.status === 'prepared'
+                      ? command.mutate({
+                          operation: 'run',
+                          reason: 'Generate episode requested by the user.',
+                        })
+                      : setConfirm(true)
+                  }
+                >
                   {operation === 'resume'
                     ? 'Resume production'
                     : e.status === 'prepared'
-                      ? 'Start production'
+                      ? 'Generate episode'
                       : 'Continue saved work'}
                 </button>
               )}

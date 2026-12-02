@@ -1,12 +1,12 @@
 """Episode preparation pins an immutable show revision without duplicating the coordinator."""
 
 from podgen.domain.canonical import digest
-from podgen.domain.errors import AccessDenied, Conflict
+from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.episodes.production.prepare import prepare
 from podgen.persistence.database import one, query
 
 
-def create(store, config, body):
+def _prepare(store, config, body, *, ensure_research=True):
     repo, project = store.repo, store.project
     with repo.database.read_transaction() as tx:
         store.show(body.show_id, tx)
@@ -34,7 +34,16 @@ def create(store, config, body):
             # Rebuild the configuration that was pinned before titles were sent to the hosts.
             show = {key: value for key, value in show.items() if key != "name"}
     preset = config.preset(show["preset_id"], show["preset_hash"])
-    from .casting.compilation import compile_production
+    from .casting.compilation import compile_production, normalize
+
+    if body.storyteller_id is not None:
+        cast = normalize(preset, show.get("cast"))
+        if len(cast.hosts) != 2 or body.storyteller_id not in {h.id for h in cast.hosts}:
+            raise ContractError("episode_storyteller_unavailable")
+        value = cast.model_dump(mode="json")
+        for host in value["hosts"]:
+            host["role"] = "teller" if host["id"] == body.storyteller_id else "listener"
+        show = dict(show, cast=value)
 
     production = compile_production(
         preset,
@@ -49,7 +58,8 @@ def create(store, config, body):
         raise Conflict("episode_run_configuration_changed")
     # Replay the complete provider-free preparation: a prior failure may have
     # saved the parent but not yet prepared its deterministic research child.
-    prepare(repo, project, production)
+    if ensure_research:
+        prepare(repo, project, production)
     with repo.database.transaction() as tx:
         store.authorize(tx, write=True)
         query(
@@ -71,4 +81,52 @@ def create(store, config, body):
             body.show_revision,
         ):
             raise Conflict("episode_membership_changed")
+
+
+def create(store, config, body):
+    _prepare(store, config, body)
     return store.episode_rows(identity=body.run_id)[0]
+
+
+def start(store, config, body):
+    """One durable user action; replay cannot queue another paid production command."""
+    from uuid import uuid5
+
+    from podgen.episodes.production.journal import ProductionJournal
+
+    from .commands import validate
+
+    if not config.enable_paid_actions:
+        raise ContractError("paid_actions_disabled_on_this_installation")
+    identity = uuid5(body.run_id, "web-start-production/1")
+    # Serialize admission only. The production worker has a separate execution lock.
+    with store.repo.database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as fence:
+        store.authorize(fence, write=True)
+        key = f"web-start:{store.project}:{body.run_id}"
+        query(fence, "SELECT pg_advisory_lock(hashtextextended(:k,0))", k=key)
+        try:
+            with store.repo.database.read_transaction() as tx:
+                store.authorize(tx, write=True)
+                previous = one(
+                    tx,
+                    "SELECT 1 FROM web_commands WHERE project_id=:p AND command_id=:id",
+                    p=store.project,
+                    id=identity,
+                )
+            # An admitted command proves preparation finished. Revalidate its exact configuration,
+            # but do not reopen the research child while its worker may already be running.
+            _prepare(store, config, body, ensure_research=not bool(previous))
+            payload = dict(expected_revision=0, reason="Generate episode requested by the user.")
+            with store.repo.database.transaction() as tx:
+                store.authorize(tx, write=True)
+                if not previous:
+                    validate(
+                        ProductionJournal(store.repo, store.project, body.run_id).read(),
+                        "run",
+                        payload,
+                        paid=True,
+                    )
+                store.enqueue(identity, body.run_id, "run", payload, tx=tx)
+            return store.episode_rows(identity=body.run_id)[0]
+        finally:
+            query(fence, "SELECT pg_advisory_unlock(hashtextextended(:k,0))", k=key)

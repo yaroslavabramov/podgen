@@ -61,6 +61,7 @@ export interface EpisodePage {
   next_cursor: string | null;
 }
 export interface EpisodeInput {
+  storyteller_id?: string;
   run_id: string;
   show_id: string;
   show_revision: number;

@@ -167,6 +167,12 @@ def create_app(config, *, repository=None, start_worker=True, voice_library=None
     def create_episode(body: EpisodeInput):
         return episodes.create(store, config, body)
 
+    @app.post("/api/episodes/start", status_code=202)
+    def start_episode(body: EpisodeInput):
+        if start_worker and not worker.thread.is_alive():
+            return JSONResponse({"code": "background_processor_unavailable"}, status_code=503)
+        return episodes.start(store, config, body)
+
     def journal(identity):
         return ProductionJournal(repo, config.project, identity)
 

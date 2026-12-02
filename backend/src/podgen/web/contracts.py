@@ -30,6 +30,7 @@ class ShowUpdate(ShowInput):
 
 
 class EpisodeInput(Input):
+    storyteller_id: Literal["host-1", "host-2"] | None = None
     run_id: UUID
     show_id: UUID
     show_revision: int = Field(ge=1)

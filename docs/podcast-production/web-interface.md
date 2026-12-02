@@ -129,3 +129,27 @@ refresh an old archive's constraints after a source becomes evaluator-only;
 binding/admission still explicitly authorizes all generation conditions in the
 same transaction. Revocation still closes reads. No source classification or
 archived request is changed to make an episode displayable.
+
+### One-click episode launch and episode-specific host roles
+
+The composer submits `POST /api/episodes/start`. That action owns provider-free
+preparation, exact show/episode binding and admission of one deterministic durable
+`run` command. A per-run admission lock serializes double clicks independently of
+the production execution lock. Enqueueing rechecks write authorization after
+preparation. A network replay verifies the frozen configuration and reuses its
+original command; once a command exists it does not reopen a research child that
+may already be executing. A failed enqueue leaves recoverable preparation and can
+be retried with the same run ID. The existing serial worker, coordinator, receipts
+and recovery retain ownership of all paid execution. Disabling paid actions rejects
+launch before preparation; worker unavailability is reported before admission.
+
+A two-host composer selects one stable `host-1`/`host-2` identity as storyteller.
+The compiler applies the roles to a copy of the saved cast for this episode, leaving
+names, voices, characters, relationship and saved show revision unchanged. Listener
+knowledge boundaries are compiled through the existing host contract. The resulting
+configuration and host revision are frozen normally. Solo shows omit the selector.
+
+Generate episode is the initial paid action, with no second preparation/start or
+confirmation screen. Existing prepared episodes can also be launched directly.
+Recovery and repair retain their existing controls. Local deployments must enable
+`--enable-paid-actions`; disabled installations visibly disable composer launch.

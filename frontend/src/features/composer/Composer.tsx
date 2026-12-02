@@ -6,6 +6,7 @@ import { useSession, useShows } from '../../lib/queries';
 import { api } from '../../lib/api';
 import { Cover, Field, Section } from '../../components/Primitives';
 import { Empty, ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
+import { StorytellerPicker } from './StorytellerPicker';
 const key = 'podgen-unsent-brief/1';
 interface Draft {
   id: string;
@@ -13,6 +14,7 @@ interface Draft {
   topic: string;
   minutes: number;
   cutoff: string;
+  storyteller?: string;
 }
 function restore(): Draft | null {
   try {
@@ -56,6 +58,7 @@ export function Composer() {
     setDraft({
       id:
         !params.get('topic') && previous?.show === selected.id ? previous.id : crypto.randomUUID(),
+      storyteller: previous?.show === selected.id ? previous.storyteller : undefined,
       cutoff: previous?.cutoff || new Date().toISOString().slice(0, 10),
       show: selected.id,
       topic: params.get('topic') || previous?.topic || '',
@@ -79,15 +82,22 @@ export function Composer() {
     preset = session.data?.presets.find(
       (p) => p.id === show?.preset_id && p.hash === show?.preset_hash,
     );
+  const cast = show?.cast || preset?.default_cast;
+  const storyteller =
+    cast?.hosts.length === 2
+      ? cast.hosts.find((h) => h.id === draft?.storyteller)?.id ||
+        cast.hosts.find((h) => h.role === 'teller')?.id
+      : undefined;
   const mutation = useMutation({
     mutationFn: () =>
-      api.create({
+      api.startEpisode({
         run_id: draft!.id,
         show_id: show!.id,
         show_revision: show!.revision,
         topic: draft!.topic.trim(),
         minutes: draft!.minutes,
         knowledge_cutoff: draft!.cutoff,
+        storyteller_id: storyteller,
       }),
     onSuccess: async (e) => {
       try {
@@ -152,7 +162,7 @@ export function Composer() {
                 key={s.id}
                 aria-pressed={s.id === show.id}
                 className={s.id === show.id ? 'on' : ''}
-                onClick={() => change({ show: s.id, minutes: s.minutes })}
+                onClick={() => change({ show: s.id, minutes: s.minutes, storyteller: undefined })}
               >
                 <Cover name={s.name} color={s.color} />
                 {s.name}
@@ -185,10 +195,18 @@ export function Composer() {
               </button>
             ))}
           </div>
+          {cast?.hosts.length === 2 && storyteller && (
+            <StorytellerPicker
+              cast={cast}
+              selected={storyteller}
+              onChange={(id) => change({ storyteller: id })}
+            />
+          )}
           <div className="from-show">
             <Cover name={show.name} color={show.color} />
             <div className="grow">
-              <b>{show.name}</b> · {(show.cast?.hosts || preset?.hosts)?.map((h) => h.name).join(' & ')} ·{' '}
+              <b>{show.name}</b> ·{' '}
+              {(show.cast?.hosts || preset?.hosts)?.map((h) => h.name).join(' & ')} ·{' '}
               {preset?.language}
             </div>
             <Link className="small muted" to={`/show/${show.id}/settings`}>
@@ -241,21 +259,25 @@ export function Composer() {
               preparing an episode.
             </Unavailable>
           )}
+          {!session.data?.paid_actions && (
+            <Unavailable>Episode generation is disabled on this installation.</Unavailable>
+          )}
           <ErrorNotice error={mutation.error} />
           <div className="launch">
             <div className="grow">
-              <b>Prepare your episode</b>
+              <b>Generate your episode</b>
               <div className="small muted">
-                Saves the exact brief and configuration. No paid generation starts until you choose
-                Start production.
+                Starts paid research, writing and recording with these settings.
               </div>
             </div>
             <button
               className="btn grad lg"
-              disabled={mutation.isPending || !preset || !draft.topic.trim()}
+              disabled={
+                mutation.isPending || !preset || !draft.topic.trim() || !session.data?.paid_actions
+              }
               type="submit"
             >
-              {mutation.isPending ? 'Preparing…' : 'Prepare episode'}
+              {mutation.isPending ? 'Starting…' : 'Generate episode'}
             </button>
           </div>
         </fieldset>

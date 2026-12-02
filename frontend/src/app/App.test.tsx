@@ -99,9 +99,16 @@ beforeEach(() => {
           next_cursor: null,
         });
       }
-      if (path === '/api/episodes' && method === 'POST') {
+      if (path === '/api/episodes/start' && method === 'POST') {
+        commands.push({ operation: 'run', ...JSON.parse(init!.body as string) });
         const b = JSON.parse(init!.body as string);
-        const e = { ...episode, run_id: b.run_id, topic: b.topic };
+        const e = {
+          ...episode,
+          run_id: b.run_id,
+          topic: b.topic,
+          active: true,
+          command_status: 'queued',
+        };
         episodes.push(e);
         return Response.json(e, { status: 201 });
       }
@@ -147,14 +154,12 @@ beforeEach(() => {
   );
 });
 describe('Product flows', () => {
-  it('opens a real episode from the library and submits production only after confirmation', async () => {
+  it('starts a prepared episode directly from the library', async () => {
     const user = userEvent.setup();
     boot();
     await user.click(await screen.findByText(episode.topic));
-    await user.click(await screen.findByRole('button', { name: 'Start production' }));
-    expect(commands).toHaveLength(0);
-    expect(screen.getByRole('dialog').textContent).toContain('paid research');
-    await user.click(screen.getByRole('button', { name: 'Confirm paid production' }));
+    await user.click(await screen.findByRole('button', { name: 'Generate episode' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(commands).toHaveLength(1));
     expect(commands[0]).toMatchObject({
       operation: 'run',
@@ -173,16 +178,17 @@ describe('Product flows', () => {
     expect(await screen.findByRole('heading', { name: 'New title' })).toBeTruthy();
     expect(saved[0]).toMatchObject({ name: 'New title', revision: 2, expected_revision: 1 });
   });
-  it('prepares a brief without dispatching paid work', async () => {
+  it('starts production directly from the episode question', async () => {
     const user = userEvent.setup();
     boot('/new?show=show');
     const question = await screen.findByRole('textbox', { name: 'Episode question' });
     await user.type(question, 'Why does GPS need relativity?');
-    await user.click(screen.getByRole('button', { name: 'Prepare episode' }));
+    await user.click(screen.getByRole('button', { name: 'Generate episode' }));
     expect(
       await screen.findByRole('heading', { name: 'Why does GPS need relativity?' }),
     ).toBeTruthy();
-    expect(commands).toHaveLength(0);
+    expect(commands).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('keeps an unsent brief after remounting', async () => {
     const user = userEvent.setup();
@@ -236,4 +242,43 @@ describe('Product flows', () => {
     expect(screen.queryByRole('button', { name: 'Listen at 0:01' })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Re-record this spot' })).toBeNull();
   });
+});
+
+it('chooses a storyteller for this episode without editing the show', async () => {
+  const user = userEvent.setup();
+  saved[0].cast = {
+    version: 'show-cast/1',
+    relationship: 'Friends',
+    relationship_preset: null,
+    hosts: [
+      {
+        id: 'host-1',
+        name: 'Pavel',
+        voice_id: 'voice-a',
+        role: 'teller',
+        manner: 'Precise',
+        manner_preset: null,
+      },
+      {
+        id: 'host-2',
+        name: 'Anna',
+        voice_id: 'voice-b',
+        role: 'listener',
+        manner: 'Curious',
+        manner_preset: null,
+      },
+    ],
+  };
+  boot('/new?show=show');
+  await user.click(await screen.findByRole('radio', { name: 'Anna tells the story' }));
+  expect(
+    screen.getByRole('radio', { name: 'Anna tells the story' }).getAttribute('aria-checked'),
+  ).toBe('true');
+  await user.type(screen.getByRole('textbox', { name: 'Episode question' }), 'What happened?');
+  await user.click(screen.getByRole('button', { name: 'Generate episode' }));
+  await waitFor(() => expect(commands).toHaveLength(1));
+  expect(commands[0]).toMatchObject({ storyteller_id: 'host-2', operation: 'run' });
+  expect(saved[0].cast.hosts[0].role).toBe('teller');
+  expect(saved[0].cast.hosts[1].voice_id).toBe('voice-b');
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
