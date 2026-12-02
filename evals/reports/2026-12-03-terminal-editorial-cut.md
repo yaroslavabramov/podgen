@@ -22,3 +22,9 @@ The diagnostic request contained 171,767 visible bytes. The standard preview of 
 Four isolated PostgreSQL tests passed. They cover existing third-pass admission, stale and concurrent admission, the paused episode's exact deletion and both rereads reaching audio assembly with doubles, and persisted author decline replay with no further model call or synthesis.
 
 The three offline regression files report 18 passed and four cases failing with `audit_consistency_report_missing`. All four failures reproduce on the pre-change commit. The fixtures omit audit data required under their current release pin.
+
+## Live episode outcome
+
+Episode `9cb03d74-e9ba-43c8-a40e-c18cf7f78208` reached `assembled` at revision 35. The model removed the three sentences at the end of utterance 98 (278 characters). All other 102 utterances matched the parent text. Reader and factual rechecks returned keep. The fact recheck used one extra model call for anchor repair. The writing ledger for this continuation records $0.473434 across four generation calls. The continuation inherited the prior prompts; this run verifies the terminal edit path, not the new review instructions on a fresh episode.
+
+Seven synthesis requests produced a 2,496.68-second master. Estimated synthesis cost was $0.5674745. Automated recognition requested zero retakes, routed 58 candidates to human review and classified 61 as recognition variants. The operator did not accept the master on the user's behalf. The normal playback endpoint served a RIFF byte range with HTTP 206. A full download through that endpoint decoded to a playable MP3. The raw script and listening copy are under `tmp/episode-remediation/`.
