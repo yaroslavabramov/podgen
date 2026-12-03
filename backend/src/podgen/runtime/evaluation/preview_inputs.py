@@ -1,6 +1,7 @@
 """Admit only stage inputs that the ordinary runner can supply."""
 
 from podgen.domain.errors import ContractError
+from podgen.writing import story_planning as story
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
@@ -53,7 +54,13 @@ def validate_preview_inputs(stage, *, fixed, inputs):
 
 
 def validate_preview_snapshots(
-    stage, materials, inputs, *, projection_version=CURRENT, revision_verification_contract=None
+    stage,
+    materials,
+    inputs,
+    *,
+    projection_version=CURRENT,
+    revision_verification_contract=None,
+    story_planning=None,
 ):
     if base_stage(stage) == "fact-review" and inputs.get("approved_plan") is not None:
         if not is_scene_plan(inputs["approved_plan"]):
@@ -67,7 +74,8 @@ def validate_preview_snapshots(
         if value is not None:
             plan = planning_snapshot(value)
             plan.validate_against(
-                material_locators=materials.material_catalog, speaker_ids=materials.speaker_labels
+                material_locators=materials.material_catalog,
+                speaker_ids=story.speaker_labels(materials.speaker_labels, story_planning),
             )
             if plan.status != "ready":
                 raise ContractError("preview_plan_not_ready")

@@ -7,6 +7,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import Contract, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import Repository
+from podgen.writing import story_planning
 from podgen.writing.editorial_contract import EditorialPlan
 from podgen.writing.planning_versions import planning_snapshot
 
@@ -58,7 +59,9 @@ def load_approved_plan(repo, project, shared_ref, packet, clearance):
     plan = planning_snapshot(saved)
     from podgen.writing.card_catalog import catalog
 
-    speakers = [s.label for s in packet.assignment.speakers]
+    speakers = story_planning.speaker_labels(
+        [s.label for s in packet.assignment.speakers], story_planning.from_manifest(manifest)
+    )
     if retold and plan.plan:
         # The story is told by other hosts; the plan's own host functions stay as planned.
         speakers = [host.speaker_id for host in plan.plan.host_functions]

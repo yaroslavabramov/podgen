@@ -3,7 +3,14 @@
 from podgen.domain.errors import ContractError
 from podgen.runtime.models.messages_tool_policy import VERSION as TOOL_POLICY
 from podgen.runtime.models.provider_contracts import tool_policy
-from podgen.writing import author_plan, ending_guidance, fact_context, prompt_cache, source_passages
+from podgen.writing import (
+    author_plan,
+    ending_guidance,
+    fact_context,
+    prompt_cache,
+    source_passages,
+    story_planning,
+)
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.craft_reference import AUTHOR_STAGES, pinned_reference
 from podgen.writing.model_references import preview_references
@@ -87,12 +94,14 @@ def preview_request(
         inputs["approved_plan"] = snapshot.fact_plan
     validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
     verification_pin = snapshot.manifest.get(verification.KEY) if snapshot else behavior.verification
+    story = story_planning.from_manifest(snapshot.manifest) if snapshot else behavior.story_planning
     validate_preview_snapshots(
         stage,
         materials,
         inputs,
         projection_version=projection,
         revision_verification_contract=verification_pin,
+        story_planning=story,
     )
     validate_continuation_preview(stage, snapshot, inputs)
     inputs = {key: value for key, value in inputs.items() if value is not None}
@@ -269,7 +278,9 @@ def preview_request(
             if snapshot:
                 raise ContractError("preview_stage_not_pinned")
             role = prompt_stage(stage)
-            instructions = role_instructions(materials, role, behavior).body
+            instructions = role_instructions(
+                materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
+            ).body
             instructions = source_tool_contract.instructions(instructions, stage, tools)
         return compile_role_request(
             run_id,
@@ -287,6 +298,7 @@ def preview_request(
             author_plan_handoff=handoff,
             author_source_excerpts=excerpts,
             planning_duration_contract=planning_duration,
+            story_planning=story,
             craft_reference=reference,
             **inputs,
         )

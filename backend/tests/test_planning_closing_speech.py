@@ -10,7 +10,7 @@ from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.evaluation.role_schema import response_schema
-from podgen.writing import author_plan, ending_guidance
+from podgen.writing import author_plan, ending_guidance, story_planning
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import bind_schema, run_references
@@ -101,6 +101,8 @@ def test_full_requests_replay_all_planning_branches_without_changing_payload(mon
         host["speaker_id"] = "СОБЕСЕДНИК"
         candidate["plan"]["host_functions"].append(host)
     _, _, command, manifest = release(monkeypatch, materials, profile)
+    # Isolate the ending release: story planning separately replaces the dialogue brief (test_story_planning).
+    manifest.pop(story_planning.KEY)
     references = run_references(materials, manifest)
     old = deepcopy(manifest)
     old[ending_guidance.KEY] = ending_guidance.LEGACY_VERSION

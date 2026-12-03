@@ -7,6 +7,7 @@ from pathlib import PurePosixPath
 from podgen.domain.errors import ContractError
 
 from . import author_plan
+from . import story_planning as story
 from .card_catalog import card_id
 from .craft_reference import attach_reference
 from .creative_material import creative_card_view, creative_dossier_view
@@ -219,6 +220,7 @@ def role_payload(
     author_plan_handoff=None,
     author_source_excerpts=None,
     research_navigation=False,
+    story_planning=None,
 ):
     validate_version(projection_version)
     validate_excerpt_strategy(author_source_excerpts, projection_version)
@@ -228,6 +230,8 @@ def role_payload(
     if projection_version != V1 and stage in ("review", "revise"):
         payload["draft"] = indexed_draft(draft)
     payload["assignment"] = assignment_view(packet)
+    if story.applies(stage, story_planning):
+        payload["assignment"] = story.assignment(payload["assignment"], story_planning)
     if script_handoff(projection_version) and stage in ("draft", "review", "revise"):
         payload["duration_context"] = duration_context(packet.assignment, draft, include_requested=False)
     if stage.startswith("plan"):

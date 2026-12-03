@@ -8,7 +8,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.models.provider_contracts import tool_policy
-from podgen.writing import prompt_cache
+from podgen.writing import prompt_cache, story_planning
 from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_choice import from_manifest as planning_from_manifest
@@ -109,6 +109,7 @@ def execute_planning_stage(
                 reference_catalog=references,
                 prompt_cache_layout=prompt_cache.from_manifest(manifest),
                 planning_duration_contract=duration_from_manifest(manifest),
+                story_planning=story_planning.from_manifest(manifest),
                 source_tool_contract=source_tool_contract.from_manifest(manifest),
                 messages_tool_policy=tool_policy(manifest, stage),
                 candidate=candidate,
@@ -170,7 +171,9 @@ def execute_planning_stage(
                 if command.input_contract == "editorial-role-packets/1"
                 else materials.as_payload()["material_catalog"],
                 candidate,
-                materials.speaker_labels,
+                story_planning.speaker_labels(
+                    materials.speaker_labels, story_planning.from_manifest(manifest)
+                ),
                 projection_version=manifest_version(manifest)
                 if command.input_contract == "editorial-role-packets/1"
                 else V1,

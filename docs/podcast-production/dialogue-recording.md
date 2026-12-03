@@ -28,7 +28,7 @@ An episode refers to an exact `ShowHosts` revision, and `Assignment.speakers` is
 
 ## Plan
 
-The plan comes from ordinary planning on the same research and is accepted by its review. The story does not depend on the number of narrators: an accepted plan and its admitted sources stay valid for another format on the same research (`same_story_input`); only `format`, `speakers` and the duration estimate change. The plan's `host_functions` are not passed to the agents as turn rules.
+The plan comes from ordinary planning on the same research and is accepted by its review. The story does not depend on the number of narrators: an accepted plan and its admitted sources stay valid for another format on the same research (`same_story_input`); only `format`, `speakers` and the duration estimate change. Planning never sees the hosts (`story-planning/1`): the planner, plan reviewer and plan reviser of a dialogue episode receive the solo brief with one neutral narrator and the solo instructions, and the plan names only that narrator. The teller's story omits `speaker_contributions`; who the hosts are comes from `hosts` at recording time. Runs pinned before this keep their original planning inputs.
 
 The plan's fields about opened and addressed expectations (`promises_opened`, `promises_addressed`) are the planner's bookkeeping. Agents do not see them: the teller announced them aloud ("I'll tell you later", "remember this").
 

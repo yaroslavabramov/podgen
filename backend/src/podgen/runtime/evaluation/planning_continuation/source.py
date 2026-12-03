@@ -5,6 +5,7 @@ from uuid import UUID, uuid5
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.writing import story_planning
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
 
@@ -124,7 +125,10 @@ def source_binding(journal, command, materials):
     proposal = planning_snapshot(candidate["output"])
     assessment = PlanReviewOutput.model_validate(review["output"])
     proposal.validate_against(
-        material_locators=materials.material_catalog, speaker_ids=materials.speaker_labels
+        material_locators=materials.material_catalog,
+        speaker_ids=story_planning.speaker_labels(
+            materials.speaker_labels, story_planning.from_manifest(manifest)
+        ),
     )
     assessment.validate_against(proposal, material_locators=materials.material_catalog)
     if (

@@ -65,8 +65,9 @@ def instructions(materials, role, body):
     return body
 
 
-def role_instructions(materials, role, behavior):
+def role_instructions(materials, role, behavior, *, format=None):
     sources = "research" if is_research(getattr(materials, "packet", None)) else "cards"
+    format = format or materials.format
     if sources == "cards":
-        return behavior.instructions(role, materials.format)
-    return behavior.instructions(role, materials.format, sources=sources)
+        return behavior.instructions(role, format)
+    return behavior.instructions(role, format, sources=sources)

@@ -78,6 +78,12 @@ class BehaviorProfile:
         return VERSION if self.name == PRODUCTION else None
 
     @property
+    def story_planning(self):
+        from podgen.writing.story_planning import VERSION
+
+        return VERSION if self.name == PRODUCTION else None
+
+    @property
     def author_plan_handoff(self):
         return "approved-story/1" if self.name == PRODUCTION else None
 

@@ -11,7 +11,7 @@ from uuid import uuid5
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.writing import author_plan, source_passages
+from podgen.writing import author_plan, source_passages, story_planning
 from podgen.writing.model_references import run_references
 from podgen.writing.plan_selection import from_manifest as selection_from_manifest
 from podgen.writing.projection_versions import manifest_version
@@ -103,6 +103,9 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
         author_source_excerpts=source_passages.from_manifest(manifest),
         research_navigation=durable,
     )
+    if story_planning.from_manifest(manifest):
+        # A story plan describes its narrator, not these hosts; who they are comes from `hosts`.
+        teller_base["story"].pop("speaker_contributions", None)
     if durable:
         attach_annex(teller_base, materials, plan)
     references = run_references(materials, manifest)

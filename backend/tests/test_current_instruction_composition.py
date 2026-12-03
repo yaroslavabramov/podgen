@@ -39,11 +39,8 @@ def test_final_manifest_identity_and_both_previews_follow_exact_current_text(mon
         manifest["role_instructions_versions"]["draft"]
         == "whole-episode-a/sha256:" + hashlib.sha256(frozen.encode()).hexdigest()
     )
+    # A story plan names only its narrator, whichever format then tells it.
     arguments = dict(approved_plan=selected(plan))
-    if format == "dialogue":
-        arguments["approved_plan"]["plan"]["host_functions"].append(
-            dict(arguments["approved_plan"]["plan"]["host_functions"][0], speaker_id="SECOND")
-        )
     fresh = preview_request(command.run_id, "draft", profile("draft"), materials, **arguments)
     saved = preview_request(
         command.run_id,

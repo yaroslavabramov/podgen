@@ -9,7 +9,14 @@ from uuid import uuid5
 from podgen.domain.contracts.common import CodeProducer
 from podgen.persistence.repository import timestamp
 from podgen.research.materials.contracts import is_research
-from podgen.writing import author_plan, ending_guidance, fact_context, prompt_cache, source_passages
+from podgen.writing import (
+    author_plan,
+    ending_guidance,
+    fact_context,
+    prompt_cache,
+    source_passages,
+    story_planning,
+)
 from podgen.writing.author_reply import contract_pin, offered
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.model_references import CATALOG_KEY, bind_schema, preview_references
@@ -53,6 +60,7 @@ def create_manifest(repo, generation, command, journal, materials):
     behavior = resolve_behavior(command.behavior_profile, command.editorial_pass)
     editorial = command.input_contract == "editorial-role-packets/1"
     planning_contract = behavior.planning_contract if editorial and command.plan_mode == "own-plan" else None
+    story = behavior.story_planning if editorial and command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
     cache_layout = prompt_cache.for_materials(behavior.prompt_cache_layout, materials) if editorial else None
     revised = supports_revision(command)
@@ -101,7 +109,9 @@ def create_manifest(repo, generation, command, journal, materials):
             role = prompt_stage(stage)
         from podgen.writing.research_materials.pinning import role_instructions
 
-        prompt = role_instructions(materials, role, behavior)
+        prompt = role_instructions(
+            materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
+        )
 
         instructions = source_tool_contract.instructions(prompt.body, stage, tools)
         from podgen.writing.prompts.composition import identity as prompt_identity
@@ -251,6 +261,8 @@ def create_manifest(repo, generation, command, journal, materials):
     planning_duration = behavior.planning_duration if editorial and command.plan_mode == "own-plan" else None
     if planning_duration is not None:
         manifest[DURATION_KEY] = planning_duration
+    if story is not None:
+        manifest[story_planning.KEY] = story
     if reference is not None:
         manifest["craft_reference"] = reference
     if references is not None:
