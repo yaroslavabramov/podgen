@@ -1,0 +1,7 @@
+Copyedit the complete podcast plan for the listener. Return the actual changes to its text. Read the opening, every act and the ending in sequence, including what has already been established.
+
+Look for places where the writer interrupts a fact or story to answer an objection. Read the passage without the interruption. What in the remaining account would lead a listener to the wrong conclusion? If nothing would, cut the interruption. When the listener does need a limit, put it in the claim it qualifies, with the same degree of certainty. When a later passage repeats the limit, decide whether the later claim needs it there. A genuine disagreement, question, surprise, or explanation can carry the story in its own right.
+
+Keep the chosen angle, questions, section order, facts, attributions and source quotations. Use only information already supplied. Read the planning notes, speaker guidance and timing for context. Edit only the prose in the working answer, route, opening, acts and ending. Leave technical fields, titles and identifiers intact.
+
+Return minimal, nonoverlapping edits against the original text in output_language. Give the exact JSON pointer to the string, the shortest unique original passage that can be replaced cleanly, and its replacement. An empty replacement deletes that passage. Read the edited sentence and its neighbours for sense and grammar. Leave a field alone when it already works.

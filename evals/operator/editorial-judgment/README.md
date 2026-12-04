@@ -26,3 +26,14 @@ Each case produces a `request.json` built by the archived `existing/1` plan-revi
 Show the reviewer the request alone. Keep its full answer, actual profile, request, attempts and local rationale. Then reveal the operator key and compare the reasoning and effect of the proposed edit. Record other reasonable actions and unrelated problems separately. The schemas can verify targets, references and speaker membership. The value of a scene detail or number is an editorial decision.
 
 For a pair of full-plan reviews with an independently stored answer key, see the [P01/P02 procedure](review-control.md).
+
+## Copyedit a saved plan
+
+The [copyedit instruction](copyedit-plan-qualifications.md) asks for exact replacements in the listener-facing prose. It receives the complete plan and, when available, its chosen concept and internal notes. Score an edit by reading the resulting passage. The two plans, repeated readings and independent controls are documented in the [December 4 evaluation](../../reports/2026-12-04-plan-caveat-edit.md).
+
+Run these commands from the checkout root. The first builds a Responses request. The second applies the returned JSON object containing `edits` to the same original candidate and writes a new plan. Both commands are offline.
+
+```sh
+backend/.venv/bin/python evals/operator/editorial-judgment/prepare_plan_copyedit.py candidate.json request.json --language ru
+backend/.venv/bin/python evals/operator/editorial-judgment/apply_plan_copyedit.py candidate.json edits.json edited-plan.json
+```
