@@ -48,6 +48,9 @@ def apply_copyedit(candidate, edits):
         path, before, after = (edit[key] for key in ("path", "before", "after"))
         if not all(isinstance(item, str) for item in (path, before, after)):
             raise ValueError("An edit requires a string path, original passage and replacement")
+        # Editors can address the supplied plan object or its containing request.
+        if path.startswith("/") and not path.startswith("/plan/"):
+            path = "/plan" + path
         if path not in fields:
             raise ValueError(f"Outside editable plan prose: {path}")
         original = fields[path]

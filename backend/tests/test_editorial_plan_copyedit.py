@@ -29,6 +29,18 @@ def test_precise_deletion_leaves_the_survey_condition_and_source_intact():
     assert source["plan"]["acts"][0]["development"] == original
 
 
+def test_plan_and_request_pointers_address_the_same_original_field():
+    source = {"plan": {"working_answer": "First. Second. Third."}}
+    edits = [
+        {"path": "/working_answer", "before": "First.", "after": "Opening."},
+        {"path": "/plan/working_answer", "before": "Third.", "after": "Closing."},
+    ]
+    assert apply_edits(source, edits)["plan"]["working_answer"] == "Opening. Second. Closing."
+    with pytest.raises(ValueError):
+        apply_edits(source, [edits[0], {**edits[0], "path": "/plan/working_answer"}])
+    assert source["plan"]["working_answer"] == "First. Second. Third."
+
+
 @pytest.mark.parametrize(
     ("path", "before"),
     [
@@ -36,6 +48,7 @@ def test_precise_deletion_leaves_the_survey_condition_and_source_intact():
         ("/plan/opening/development", "text from a different plan"),
         ("/plan/opening/material_refs/0", "M1"),
         ("/plan/acts/0/title", "A crossing"),
+        ("/acts/0/title", "A crossing"),
     ],
 )
 def test_invalid_or_ambiguous_change_cannot_partially_edit_a_plan(path, before):
