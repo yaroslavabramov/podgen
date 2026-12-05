@@ -172,7 +172,7 @@ def test_complete_approval_and_resume(own_dataset, tmp_path, monkeypatch, local)
         polished["plan"]["route_summary"] = pre["plan"]["route_summary"]
         assert polished == pre
     for stage in stages:
-        if stage not in (*policy.BLIND, *policy.JUDGMENT, *policy.ORDINARY[1:], policy.POLISH):
+        if stage not in (*policy.BLIND, *policy.JUDGMENT, *policy.ORDINARY, policy.POLISH):
             continue
         inv = journal.invocation(command.run_id, stage)
         row = journal.output(inv)
@@ -183,6 +183,17 @@ def test_complete_approval_and_resume(own_dataset, tmp_path, monkeypatch, local)
         assert preview_request(
             command.run_id, stage, profile, mats, snapshot=snapshot, candidate=candidate
         ) == journal.request(inv)
+        if stage == policy.ORDINARY[0]:
+            fresh = preview_request(
+                command.run_id,
+                stage,
+                profile,
+                mats,
+                behavior_profile=command.behavior_profile,
+                plan_editorial_policy=policy.VERSION,
+                candidate=candidate,
+            )
+            assert fresh == journal.request(inv)
         if stage == policy.BLIND[0]:
             initial = preview_request(
                 command.run_id, stage, profile, mats, behavior_profile="existing/1", candidate=candidate

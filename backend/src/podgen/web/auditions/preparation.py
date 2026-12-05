@@ -42,6 +42,7 @@ def identity(preset, settings):
             *(
                 plan_instructions(s, "")
                 for s in (
+                    "plan-review",
                     "plan-qualifications",
                     "plan-judgment",
                     "plan-review-revised",

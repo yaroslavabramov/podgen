@@ -24,6 +24,8 @@ def _instructions(stage, normal):
     def read(name):
         return read_prompt("plan-editing/" + name + ".md").strip()
 
+    if stage == ORDINARY[0]:
+        return normal + "\n\n" + read("first-reading-duration")
     if stage in BLIND:
         return read("qualifications")
     if stage == JUDGMENT[0]:
