@@ -8,9 +8,8 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.repository import Repository
 from podgen.runtime.models.gateway import ModelGateway
 from podgen.writing.materials import load_author_materials, load_own_plan_materials
-from podgen.writing.model_references import bind_schema, run_references
+from podgen.writing.model_references import run_references
 from podgen.writing.projection_versions import manifest_version
-from podgen.writing.research_materials.schemas import adapt as research_schema
 
 from . import author_material
 from .compiler import COMPILER_VERSION, materials_hash
@@ -24,7 +23,7 @@ from .planning_checkpoint import PlanningCheckpoint
 from .planning_checkpoint import result as plan_ready_result
 from .reading_workflow import VERSION, independent
 from .recovery import authorize_recovery
-from .role_schema import response_schema
+from .role_schema import stage_schema
 from .stage import execute_stage
 from .workflow import stages_for
 
@@ -318,26 +317,19 @@ class WritingEvaluation:
                 else None
             )
             for stage in stages_for(command):
-                if manifest["response_schemas"][stage] != bind_schema(
-                    research_schema(
-                        materials,
-                        stage,
-                        response_schema(
-                            stage,
-                            command.input_contract,
-                            projection_version=manifest_version(manifest),
-                            planning_output_contract=planning_contract,
-                            plan_review_schema_version=plan_review_version,
-                            planning_ending_guidance=ending_version,
-                            reader_schema_version=manifest.get("reader_review_schema_version"),
-                            fact_schema_version=manifest.get("fact_review_schema_version"),
-                            reading_audit_consistency_contract=manifest.get(
-                                "reading_audit_consistency_contract"
-                            ),
-                            revision_verification_contract=manifest.get("revision_verification_contract"),
-                        ),
-                    ),
+                if manifest["response_schemas"][stage] != stage_schema(
+                    command,
+                    materials,
+                    stage,
                     references,
+                    projection_version=manifest_version(manifest),
+                    planning_output_contract=planning_contract,
+                    plan_review_schema_version=plan_review_version,
+                    planning_ending_guidance=ending_version,
+                    reader_schema_version=manifest.get("reader_review_schema_version"),
+                    fact_schema_version=manifest.get("fact_review_schema_version"),
+                    reading_audit_consistency_contract=manifest.get("reading_audit_consistency_contract"),
+                    revision_verification_contract=manifest.get("revision_verification_contract"),
                 ):
                     raise Conflict("role_output_contract_changed")
             from .script_revision import validate_manifest as validate_revision_manifest
@@ -491,6 +483,7 @@ class WritingEvaluation:
                         command=command,
                         manifest=manifest,
                         materials=materials,
+                        references=references,
                         outputs=outputs,
                         records=records,
                         totals=totals,

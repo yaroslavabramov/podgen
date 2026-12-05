@@ -1,6 +1,7 @@
 """Admit only stage inputs that the ordinary runner can supply."""
 
 from podgen.domain.errors import ContractError
+from podgen.writing import plan_editing
 from podgen.writing import story_planning as story
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_roles import PlanReviewOutput
@@ -26,6 +27,17 @@ REQUIRED = {
     "anchor-repair": {"draft", "feedback"},
     "plan-target-repair": {"candidate", "plan_review"},
 }
+REQUIRED.update(
+    {
+        stage: {"candidate"}
+        for stage in (
+            *plan_editing.BLIND,
+            *plan_editing.JUDGMENT,
+            plan_editing.POLISH,
+            plan_editing.ORDINARY[-1],
+        )
+    }
+)
 READINGS = {stage for stage in ALL_READING_STAGES if base_stage(stage) in BASES}
 REQUIRED.update({stage: {"draft"} for stage in READINGS})
 REQUIRED.update({stage: {"draft", "reader_feedback", "fact_feedback"} for stage in REVISION_STAGES})

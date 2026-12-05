@@ -71,6 +71,9 @@ def test_full_selected_supplemental_report_is_bound_to_exact_plan_and_writer(
         def invocation(self, _, stage):
             return row if stage == "plan" else review_row if stage == "plan-review" else None
 
+        def attempts_many(self, run_id, stages):
+            return {s: [row] if (row := self.invocation(run_id, s)) else [] for s in stages}
+
         def output(self, current):
             if current["invocation_id"] == invocation:
                 return dict(run_id=str(run), output=plan)

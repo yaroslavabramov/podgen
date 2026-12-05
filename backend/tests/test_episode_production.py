@@ -50,6 +50,8 @@ def test_real_topic_to_native_reviews_audio_assembly_and_idempotent_export(
         "plan-review",
         "plan-revise",
         "plan-review-revised",
+        "plan-qualifications",
+        "plan-qualifications-revised",
         "draft",
         "reader-review",
         "fact-review",

@@ -32,7 +32,25 @@ def identity(preset, settings):
         "anchor-repair",
         "plan-target-repair",
     )
+    from podgen.writing import plan_editing
+    from podgen.writing.plan_editing.contract import instructions as plan_instructions
+
     release = {role: behavior.instructions(role, preset.config.format).version for role in roles}
+    release[plan_editing.KEY] = digest(
+        [
+            plan_editing.VERSION,
+            *(
+                plan_instructions(s, "")
+                for s in (
+                    "plan-qualifications",
+                    "plan-judgment",
+                    "plan-review-revised",
+                    "plan-judgment-revised",
+                    plan_editing.POLISH,
+                )
+            ),
+        ]
+    )
     from podgen.writing.prompts.composition import read
 
     release.update({role: digest(read(role + ".md")) for role in ("record-teller", "record-listener")})

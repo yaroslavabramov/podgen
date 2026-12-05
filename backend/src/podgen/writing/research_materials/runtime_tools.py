@@ -8,7 +8,9 @@ from podgen.writing.source_tools.contracts import Arguments, Search
 from podgen.writing.source_tools.retrieval_policy import DiverseSearch
 from podgen.writing.source_tools.retrieval_policy import schema as policy_schema
 
-REPORT_SELECTION_STAGES = frozenset({"plan", "plan-revise", "plan-review", "plan-review-revised"})
+REPORT_SELECTION_STAGES = frozenset(
+    {"plan", "plan-revise", "plan-review", "plan-review-revised", "plan-review-polished"}
+)
 ROLE_TOOL_KEY = "role_tool_scope"
 ROLE_TOOL_VERSION = "planning-report-selection/1"
 

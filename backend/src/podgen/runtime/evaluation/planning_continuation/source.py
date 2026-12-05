@@ -5,7 +5,7 @@ from uuid import UUID, uuid5
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.writing import story_planning
+from podgen.writing import plan_editing, story_planning
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
 
@@ -18,15 +18,16 @@ CONTRACT = "planning-continuation/1"
 
 def last_pair(journal, run_id):
     """Find the latest completed candidate and a completed review of that exact version."""
-    stages = journal.manifest(run_id)["stages"]
-    candidates = [journal.invocation(run_id, s) for s in stages if s in ("plan", "plan-revise")]
-    selected = next((row for row in reversed(candidates) if row and row["status"] == "completed"), None)
+    manifest = journal.manifest(run_id)
+    stages = manifest["stages"]
+    from ..plan_editing.records import latest_candidate
+
+    selected, candidate = latest_candidate(journal, run_id, stages)
     if selected is None:
         raise ContractError("planning_continuation_candidate_missing")
     candidate_ref = RuntimeRef(record_kind="tool_execution", record_id=selected["output_record_id"])
-    candidate = journal.output(selected)
     for stage in reversed(stages):
-        if stage not in ("plan-review", "plan-review-revised"):
+        if stage not in plan_editing.ORDINARY:
             continue
         row = journal.invocation(run_id, stage)
         if row and row["status"] == "completed":
@@ -38,12 +39,12 @@ def last_pair(journal, run_id):
                     or review.get("candidate_plan_hash") != digest(candidate["output"])
                 ):
                     raise ContractError("planning_continuation_review_binding_mismatch")
-                return (
-                    candidate_ref,
-                    candidate,
-                    RuntimeRef(record_kind="tool_execution", record_id=row["output_record_id"]),
-                    review,
-                )
+                ref = RuntimeRef(record_kind="tool_execution", record_id=row["output_record_id"])
+                if manifest["command"].get(plan_editing.KEY):
+                    from ..plan_editing.records import effective
+
+                    ref, review = effective(journal, review, ref)
+                return candidate_ref, candidate, ref, review
     raise ContractError("planning_continuation_review_missing")
 
 

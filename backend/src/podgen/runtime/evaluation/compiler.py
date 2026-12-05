@@ -24,6 +24,9 @@ COUNT_FIELDS = {
 
 
 def profile_role(stage):
+    from podgen.writing import plan_editing
+
+    stage = plan_editing.role(stage)
     if stage in ("plan", "plan-revise"):
         return "planner"
     if stage in ("plan-review", "plan-review-revised"):

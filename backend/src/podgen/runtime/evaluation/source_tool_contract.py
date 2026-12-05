@@ -38,6 +38,7 @@ RESEARCH_ROLES = (
     "plan-review",
     "plan-revise",
     "plan-review-revised",
+    "plan-review-polished",
     "draft",
     "revise",
     "fact-review",

@@ -22,6 +22,7 @@ def compile_role_request(
     prompt_cache_layout=None,
     source_tool_contract=None,
     messages_tool_policy=None,
+    plan_revision_check=None,
     **inputs,
 ):
     prompt_cache.validate(prompt_cache_layout, projection_version)
@@ -57,6 +58,10 @@ def compile_role_request(
     if references is not None:
         payload = references.translate(payload)
         schema = bind_schema(schema, references)
+    if plan_revision_check is not None:
+        from podgen.writing.plan_editing.recheck import wire_comparison
+
+        payload["revision_check"] = wire_comparison(plan_revision_check, references)
     if offered(stage, projection_version):
         schema = wire_schema(schema, speaker_labels=materials.speaker_labels)
     validate_model_content(dict(instructions=instructions, schema=schema), materials.documents)

@@ -3,6 +3,7 @@
 from uuid import uuid5
 
 from podgen.domain.errors import Conflict
+from podgen.writing.plan_editing import ORDINARY as PLAN_READINGS
 
 from .reading_workflow import is_reading
 from .technical_recovery_policy import MAX_STAGE_REPLACEMENTS, STATES
@@ -38,7 +39,7 @@ def validate_lineage(rows, stage):
                 repairs += 1
                 valid = (
                     valid
-                    and stage in ("plan-review", "plan-review-revised")
+                    and stage in PLAN_READINGS
                     and row["operation_kind"] == "plan_target_repair"
                     and parent["operation_kind"] == "role"
                     and repairs == 1
@@ -109,7 +110,7 @@ def validate_preparation(rows, stage, index, kind, operation, parent_id):
             )
         elif kind == "plan_target_repair":
             valid = (
-                stage in ("plan-review", "plan-review-revised")
+                stage in PLAN_READINGS
                 and operation == "plan_target_repair"
                 and parent["operation_kind"] == "role"
                 and parent["status"] == "validation_failed"

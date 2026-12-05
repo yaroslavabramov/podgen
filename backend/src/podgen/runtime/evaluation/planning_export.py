@@ -216,8 +216,13 @@ def export_planning(journal, run_id, *, language):
         candidate = journal.read(RuntimeRef.model_validate(proof["candidate_plan_ref"]))
         review = journal.read(RuntimeRef.model_validate(proof["plan_review_ref"]))
     else:
-        plans = [journal.invocation(run_id, s) for s in ("plan", "plan-revise")]
-        selected = next((p for p in reversed(plans) if p and p["status"] == "completed"), None)
+        from podgen.writing import plan_editing
+
+        manifest = journal.manifest(run_id)
+        edited = manifest["command"].get(plan_editing.KEY)
+        from .plan_editing.records import decision_ref, latest_candidate
+
+        selected, candidate = latest_candidate(journal, run_id, manifest["stages"])
         if selected is None:
             if journal.manifest(run_id).get("planning_continuation"):
                 from .planning_continuation.export import seed_records
@@ -232,14 +237,22 @@ def export_planning(journal, run_id, *, language):
                 )
                 return rendered, None
             return None, None
-        candidate = journal.output(selected)
         review = None
-        for stage in ("plan-review-revised", "plan-review"):
+        for stage in reversed(plan_editing.ORDINARY):
+            if stage not in manifest["stages"]:
+                continue
             invocation = journal.invocation(run_id, stage)
             if invocation and invocation["status"] == "completed":
                 record = journal.output(invocation)
                 if record["candidate_plan_ref"]["record_id"] == str(selected["output_record_id"]):
-                    review = record
+                    if edited:
+                        from .research_selection import _read_optional
+
+                        review = _read_optional(
+                            journal, decision_ref({"record_id": invocation["output_record_id"]})
+                        )
+                    else:
+                        review = record
                     break
     material_titles = frozen_names(journal, run_id, journal.manifest(run_id))
     rendered = render_plan(candidate, review, proof is not None, language, material_titles=material_titles)

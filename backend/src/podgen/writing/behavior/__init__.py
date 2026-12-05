@@ -137,8 +137,9 @@ class BehaviorProfile:
         if self.name == "existing/1":
             return
         from podgen.runtime.evaluation.reading_workflow import base_stage
+        from podgen.writing import plan_editing
 
-        kind = base_stage(stage)
+        kind = plan_editing.role(base_stage(stage))
         model = {
             "draft": "claude-opus-5-5",
             "revise": "claude-opus-5-5",

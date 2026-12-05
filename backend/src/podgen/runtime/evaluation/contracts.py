@@ -15,6 +15,14 @@ Stage = Literal[
     "plan-review",
     "plan-revise",
     "plan-review-revised",
+    "plan-qualifications",
+    "plan-judgment",
+    "plan-qualifications-revised",
+    "plan-judgment-revised",
+    "plan-polish",
+    "plan-review-polished",
+    "plan-qualifications-polished",
+    "plan-judgment-polished",
     "reader-review",
     "fact-review",
     "reader-review-1",
@@ -79,6 +87,7 @@ class WritingRunCommand(Contract):
     editorial_additional_input_tokens: int | None = Field(default=None, ge=0)
     editorial_additional_output_tokens: int | None = Field(default=None, ge=0)
     editorial_terminal_cut: bool = False
+    plan_editorial_policy: Literal["plan-editorial/1"] | None = None
     episode_editorial_policy: Literal["episode-editorial/1"] | None = None
     initial_writing_cost_usd: WritingCostUSD | None = None
     repeat_index: int = Field(default=0, ge=0)
@@ -120,6 +129,10 @@ class WritingRunCommand(Contract):
 
     @model_validator(mode="after")
     def planning_profiles(self):
+        if self.plan_editorial_policy and (
+            self.plan_mode != "own-plan" or self.input_contract != "editorial-role-packets/1"
+        ):
+            raise ValueError("plan_editorial_policy_requires_own_editorial_plan")
         if self.episode_editorial_policy is not None and (
             self.input_contract != "editorial-role-packets/1"
             or self.review_mode != "independent-readings/1"
@@ -215,6 +228,8 @@ class RunFailure(Exception):
 def command_payload(command):
     """Keep fingerprints of pre-policy strict commands stable."""
     payload = command.model_dump(mode="json")
+    if command.plan_editorial_policy is None:
+        payload.pop("plan_editorial_policy")
     if not command.editorial_terminal_cut:
         payload.pop("editorial_terminal_cut")
     if command.episode_editorial_policy is None:

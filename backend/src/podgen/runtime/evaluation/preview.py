@@ -92,6 +92,13 @@ def preview_request(
         if inputs.get("approved_plan") not in (None, snapshot.fact_plan):
             raise ContractError("preview_claim_scope_plan_mismatch")
         inputs["approved_plan"] = snapshot.fact_plan
+    from .plan_editing.preview import preview as plan_preview
+
+    edited = plan_preview(
+        run_id, stage, profile, materials, snapshot, behavior, projection, inputs, messages_tool_policy
+    )
+    if edited is not None:
+        return edited
     validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
     verification_pin = snapshot.manifest.get(verification.KEY) if snapshot else behavior.verification
     story = story_planning.from_manifest(snapshot.manifest) if snapshot else behavior.story_planning

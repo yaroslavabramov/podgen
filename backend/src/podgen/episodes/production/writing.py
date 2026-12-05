@@ -8,6 +8,7 @@ from podgen.runtime.evaluation import episode_editorial_policy
 from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.reading_workflow import REVISION_STAGES
+from podgen.writing import plan_editing
 
 
 def command(config, journal, progress):
@@ -52,6 +53,7 @@ def command(config, journal, progress):
         fixed_plan_input_ref=fixed_plan,
         review_mode="independent-readings/1",
         max_plan_revisions=1,
+        plan_editorial_policy=progress.get(plan_editing.KEY) if parent is None else None,
         max_script_revisions=episode_editorial_policy.ORDINARY_PASSES - progress.get("revisions_used", 0),
         initial_script_ref=progress.get("continuation_script_ref"),
         # The first run records the dialogue; a material continuation revises the saved recording.

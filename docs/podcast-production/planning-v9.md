@@ -87,3 +87,11 @@ The historical `editorial-candidate/1` bundle uses the separate `planning-scene-
 The comparison of story concepts and rationale for the selected version belong to planning. Where an editorial choice or the meaning of a claim depends on particular evidence, the planner can create a scene-addressed entry in `editorial_notes` with supporting references. The list may be empty. The plan editor and revising planner receive the full plan and excerpts referenced by those notes. The fact reviewer receives claim boundaries and their supporting material. The cold reader receives the spoken story.
 
 The writer receives the developed scenes and their selected materials. The reviser also receives the assigned change and the current composition. The archive retains the planner's original response, including its notes. Imported plans follow their own contracts. Historical plan fields are preserved without reinterpreting their free text.
+
+## Plan review before the writer
+
+New production own-plan runs pin `plan-editorial/1`. The ordinary editor reviews the complete plan with the usual sources. A separate reader sees the current plan and flags unnecessary qualifications. A qualification finding goes to the planner only after an editorial decision that it would harm the planned listening experience. An optional change stays in the archived review. Either editor can require a change. A blocking research request stops the handoff.
+
+After a revision the ordinary editor receives the previous field values and the exact assignments delivered to the planner. The qualification reader sees the current plan afresh. Its observations go to a reviewer who also sees the revision history and must resolve every prior mandatory qualification assignment. That check still runs when the independent reading finds nothing and an assignment remains to verify.
+
+The planner owns every wording change. After the normal full revision, a remaining qualification can receive one local planner edit if the required work identifies specific prose fields and the ordinary reading has cleared the plan. Both readings then check the edited version. Outstanding work at the ceiling leaves the plan pending. The clearance binds the accepted candidate to the completed readings. Prepared episodes and saved runs retain their pinned workflow.

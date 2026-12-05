@@ -29,7 +29,7 @@ def prepare_archived_episode(repo, project, config):
     with repo.database.transaction() as tx:
         query(
             tx,
-            """UPDATE episode_production_runs SET progress = progress - :key - :cost_key
+            """UPDATE episode_production_runs SET progress = progress - :key - :cost_key - 'plan_editorial_policy'
                WHERE project_id=:p AND run_id=:r""",
             p=project,
             r=config.run_id,

@@ -8,7 +8,9 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, CodeProducer, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import one
+from podgen.writing import plan_editing
 from podgen.writing.model_references import CATALOG_KEY, context_references
+from podgen.writing.plan_editing.readings import RecheckedOrdinary
 from podgen.writing.plan_targets import PlanTargetChoices, PlanTargetRepair
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_roles import PlanReviewOutput
@@ -21,7 +23,7 @@ from .rejected_output import rejected_output
 from .request_payload import request_payload
 from .validation import load_unique_json
 
-REVIEW_STAGES = ("plan-review", "plan-review-revised")
+REVIEW_STAGES = plan_editing.ORDINARY
 
 
 def request_candidate(candidate, context):
@@ -35,15 +37,20 @@ def request_candidate(candidate, context):
 def repair_plan(journal, original):
     if original["stage"] not in REVIEW_STAGES:
         raise RunFailure("plan_target_repair_not_eligible")
+    manifest = journal.manifest(original["run_id"])
+    extended = manifest["command"].get(plan_editing.KEY) and original["stage"] in plan_editing.ORDINARY[1:]
     review, request, response_ref = rejected_output(
-        journal, original, PlanReviewOutput, code="plan_target_repair_not_eligible"
+        journal,
+        original,
+        RecheckedOrdinary if extended else PlanReviewOutput,
+        code="plan_target_repair_not_eligible",
     )
     payload = request_payload(request)
     candidate = planning_snapshot(payload["candidate_plan"])
     context = journal.read(RuntimeRef(record_kind="tool_execution", record_id=original["request_record_id"]))[
         "context"
     ]
-    if context.get(CATALOG_KEY) != journal.manifest(original["run_id"]).get(CATALOG_KEY):
+    if context.get(CATALOG_KEY) != manifest.get(CATALOG_KEY):
         raise ContractError("model_material_catalog_binding_mismatch")
     modern = context.get("role_input_contract") == "editorial-role-packets/1"
     ref = context["candidate_plan_ref"] if modern else payload["candidate_plan_ref"]

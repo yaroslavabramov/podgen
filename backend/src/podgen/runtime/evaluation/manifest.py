@@ -19,7 +19,7 @@ from podgen.writing import (
 )
 from podgen.writing.author_reply import contract_pin, offered
 from podgen.writing.behavior import resolve_behavior
-from podgen.writing.model_references import CATALOG_KEY, bind_schema, preview_references
+from podgen.writing.model_references import CATALOG_KEY, preview_references
 from podgen.writing.plan_review_descriptions import PRESERVE_KEY
 from podgen.writing.planning_choice import KEY as PLANNING_KEY
 from podgen.writing.planning_duration import KEY as DURATION_KEY
@@ -30,7 +30,6 @@ from podgen.writing.reading_audit.consistency import CURRENT as CONSISTENCY_VERS
 from podgen.writing.reading_audit.consistency import KEY as CONSISTENCY_KEY
 from podgen.writing.reading_audit.memory_projection import KEY as MEMORY_KEY
 from podgen.writing.reading_audit.memory_projection import STABLE_REFERENCES as MEMORY_VERSION
-from podgen.writing.research_materials.schemas import adapt as research_schema
 from podgen.writing.research_materials.source_instruction_variant import KEY as SOURCE_INSTRUCTIONS_KEY
 from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
@@ -40,7 +39,7 @@ from .compiler import COMPILER_VERSION, materials_hash
 from .contracts import command_payload
 from .profiles import load_profile
 from .reading_workflow import VERSION, base_stage, independent
-from .role_schema import response_schema
+from .role_schema import stage_schema
 from .script_revision import schemas as revision_schemas
 from .script_revision import supports as supports_revision
 from .wire_budget import input_budget_for_profile
@@ -59,6 +58,10 @@ def create_manifest(repo, generation, command, journal, materials):
         return create(command, journal, materials)
     behavior = resolve_behavior(command.behavior_profile, command.editorial_pass)
     editorial = command.input_contract == "editorial-role-packets/1"
+    from podgen.writing.plan_editing import DEDICATED
+    from podgen.writing.plan_editing import contract as plan_editor
+    from podgen.writing.plan_editing import role as plan_role
+
     planning_contract = behavior.planning_contract if editorial and command.plan_mode == "own-plan" else None
     story = behavior.story_planning if editorial and command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
@@ -88,6 +91,7 @@ def create_manifest(repo, generation, command, journal, materials):
 
     provider_contracts = {}
     prompts = {}
+    shared_plan_prompts = {}
     schemas = {}
     prompt_versions = {}
     source_variants = {}
@@ -106,14 +110,18 @@ def create_manifest(repo, generation, command, journal, materials):
             if base == "fact-review" and stage != base and behavior.reading_audit:
                 role = "fact-verification"
         else:
-            role = prompt_stage(stage)
+            role = plan_role(prompt_stage(stage)) if command.plan_editorial_policy else prompt_stage(stage)
         from podgen.writing.research_materials.pinning import role_instructions
 
-        prompt = role_instructions(
-            materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
-        )
-
-        instructions = source_tool_contract.instructions(prompt.body, stage, tools)
+        if command.plan_editorial_policy and stage in DEDICATED:
+            instructions = plan_editor.instructions(stage, "", planning_contract=planning_contract)
+        else:
+            prompt = role_instructions(
+                materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
+            )
+            instructions = source_tool_contract.instructions(prompt.body, stage, tools)
+            if command.plan_editorial_policy:
+                instructions = plan_editor.instructions(stage, instructions)
         from podgen.writing.prompts.composition import identity as prompt_identity
 
         prompt_versions[stage] = prompt_identity(role, instructions)
@@ -123,44 +131,40 @@ def create_manifest(repo, generation, command, journal, materials):
             and is_research(getattr(materials, "packet", None))
         ):
             source_variants[stage] = pin_source_instructions(behavior, role, materials.format, instructions)
-        prompt = repo.create(
-            command.project_id,
-            "PromptDefinition",
-            dict(
-                role=stage,
-                template=instructions,
-                placeholders=[],
-                examples=[],
-                compiler_version=COMPILER_VERSION,
-            ),
-            producer=producer,
-            operation_id=uuid5(command.run_id, "prompt:" + stage),
-        )
-        prompts[stage] = prompt.ref.model_dump(mode="json")
-        schemas[stage] = bind_schema(
-            research_schema(
-                materials,
-                stage,
-                response_schema(
-                    stage,
-                    command.input_contract,
-                    projection_version=behavior.projection,
-                    plan_review_schema_version=behavior.plan_review_schema if editorial else None,
-                    planning_ending_guidance=behavior.planning_ending_guidance if editorial else None,
-                    planning_output_contract=planning_contract,
-                    **(
-                        {"revision_verification_contract": behavior.verification}
-                        if behavior.verification
-                        else {}
-                    ),
-                    reader_schema_version=reader_version if independent(command) else None,
-                    fact_schema_version=behavior.fact_schema if revised else None,
-                    reading_audit_consistency_contract=CONSISTENCY_VERSION
-                    if behavior.reading_audit
-                    else None,
+        share = command.plan_editorial_policy and stage.startswith("plan")
+        identity = prompt_versions[stage]
+        prompt_ref = shared_plan_prompts.get(identity) if share else None
+        if prompt_ref is None:
+            prompt = repo.create(
+                command.project_id,
+                "PromptDefinition",
+                dict(
+                    role=stage,
+                    template=instructions,
+                    placeholders=[],
+                    examples=[],
+                    compiler_version=COMPILER_VERSION,
                 ),
-            ),
+                producer=producer,
+                operation_id=uuid5(command.run_id, "prompt:" + stage),
+            )
+            prompt_ref = prompt.ref.model_dump(mode="json")
+            if share:
+                shared_plan_prompts[identity] = prompt_ref
+        prompts[stage] = prompt_ref
+        schemas[stage] = stage_schema(
+            command,
+            materials,
+            stage,
             references,
+            projection_version=behavior.projection,
+            plan_review_schema_version=behavior.plan_review_schema if editorial else None,
+            planning_ending_guidance=behavior.planning_ending_guidance if editorial else None,
+            planning_output_contract=planning_contract,
+            **({"revision_verification_contract": behavior.verification} if behavior.verification else {}),
+            reader_schema_version=reader_version if independent(command) else None,
+            fact_schema_version=behavior.fact_schema if revised else None,
+            reading_audit_consistency_contract=CONSISTENCY_VERSION if behavior.reading_audit else None,
         )
     blob = journal.blob(
         json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()

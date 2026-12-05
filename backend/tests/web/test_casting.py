@@ -189,6 +189,8 @@ class ConversationProvider(ReadingProvider):
                 promises_to_close=[],
             )
             output = answer_requested_selection(output, body)
+        elif stage == "plan-qualifications":
+            output = {"findings": []}
         elif stage.startswith("plan-review"):
             output = dict(
                 decision="accept",
@@ -267,6 +269,7 @@ def test_conversation_admission_native_recording_readings_audio_and_reuse(
     done = auditions.get(row["audition_id"])
     assert done["status"] == "completed", done["error_code"]
     assert float(done["result"]["cost"]["text_usd"]) > 0
+    assert any(b["metadata"]["podgen_stage"] == "plan-qualifications" for b in models.requests)
     assert any(b["metadata"]["podgen_stage"].startswith("reader-review") for b in models.requests)
     assert any(b["metadata"]["podgen_stage"].startswith("fact-review") for b in models.requests)
     assert done["result"]["utterances"][0]["speaker"] == c.hosts[0].name

@@ -79,19 +79,21 @@ def _capture(journal, run_id, clearance):
     if verify_clearance(journal, run_id) != clearance:
         raise ContractError("research_annex_plan_binding_changed")
     rows = []
-    for stage in ("plan", "plan-revise", "plan-review", "plan-review-revised"):
-        row = journal.invocation(run_id, stage)
-        if row is not None and row["status"] == "completed":
+    stages = ("plan", "plan-revise", "plan-review", "plan-review-revised")
+    if "plan-review-polished" in clearance.get("executed_stages", ()):
+        stages += ("plan-polish", "plan-review-polished")
+    attempts = journal.attempts_many(run_id, stages)
+    for stage, attempts_for_stage in attempts.items():
+        if attempts_for_stage and (row := attempts_for_stage[-1])["status"] == "completed":
             rows.append((stage, row, journal.output(row)))
-    accepted = {
-        record["candidate_plan_ref"]["record_id"]: record["candidate_plan_hash"]
-        for stage, _, record in rows
-        if stage.startswith("plan-review") and record["output"].get("decision") == "accept"
-    }
+    accepted = {clearance["candidate_plan_ref"]["record_id"]: clearance["candidate_plan_hash"]}
     selections, evidence = {}, []
     for stage, row, record in rows:
         if stage.startswith("plan-review"):
-            if record["output"].get("decision") != "accept":
+            if (
+                record["candidate_plan_ref"] != clearance["candidate_plan_ref"]
+                or record["output"].get("decision") != "accept"
+            ):
                 continue
             plan_hash = record["candidate_plan_hash"]
         else:

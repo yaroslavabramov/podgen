@@ -1,5 +1,6 @@
 """Versioned role stages and profiles; historical runs retain their three-stage contract."""
 
+from podgen.writing import plan_editing
 from podgen.writing.projection_versions import V1
 from podgen.writing.roles import EditorialFeedback, WriteOutput
 
@@ -12,6 +13,10 @@ def stages_for(command):
         from .editorial_continuation.source import STAGES as continuation_stages
 
         return continuation_stages
+    if command.plan_editorial_policy:
+        planning = plan_editing.stages(continuation=command.planning_parent_run_id is not None)
+        ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
+        return (*planning, *(reading_stages(ceiling) if independent(command) else STAGES))
     if command.planning_parent_run_id is not None:
         writing = reading_stages(command.max_script_revisions) if independent(command) else STAGES
         return ("plan-revise", "plan-review-revised", *writing)
@@ -23,7 +28,7 @@ def stages_for(command):
 
 
 def profile_for(command, stage):
-    stage = base_stage(stage)
+    stage = plan_editing.role(base_stage(stage))
     if stage in ("plan", "plan-revise"):
         return command.planner_profile_ref
     if stage in ("plan-review", "plan-review-revised"):

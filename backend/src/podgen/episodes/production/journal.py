@@ -6,6 +6,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
 from podgen.runtime.evaluation import cost_budget, episode_editorial_policy
+from podgen.writing import plan_editing
 
 from .control import ProductionPaused, ProductionSuperseded
 
@@ -61,6 +62,7 @@ class ProductionJournal:
                 hash=digest(raw),
                 progress=json_text(
                     {
+                        plan_editing.KEY: plan_editing.VERSION,
                         episode_editorial_policy.KEY: episode_editorial_policy.VERSION,
                         episode_editorial_policy.INITIAL_COST_KEY: (
                             config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
