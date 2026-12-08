@@ -267,6 +267,11 @@ def create_manifest(repo, generation, command, journal, materials):
         manifest[DURATION_KEY] = planning_duration
     if story is not None:
         manifest[story_planning.KEY] = story
+    if editorial and tools and tools["version"] in source_tool_contract.DURABLE_VERSIONS:
+        from podgen.research.line import pinning as supplemental
+
+        if behavior.supplemental_research is not None:
+            manifest[supplemental.KEY] = behavior.supplemental_research
     if reference is not None:
         manifest["craft_reference"] = reference
     if references is not None:

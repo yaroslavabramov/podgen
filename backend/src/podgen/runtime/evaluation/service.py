@@ -66,6 +66,9 @@ class WritingEvaluation:
 
             contract = from_manifest(manifest)
             options["report_delivery"] = contract.get(KEY) if contract else None
+            from podgen.research.line.pinning import from_manifest as research_backend
+
+            options["research_backend"] = research_backend(manifest)
         return ResearchMaterialResolver(journal, materials, parent_run_ids=parents, **options)
 
     def _materials(self, command):

@@ -11,7 +11,7 @@ from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import advance
 
 
-def advance_job(parent, config, progress, run_id, provider):
+def advance_job(parent, config, progress, run_id, provider, *, line=None):
     identity = str(run_id)
     jobs = progress.setdefault("research_jobs", [])
     if identity not in jobs:
@@ -28,7 +28,13 @@ def advance_job(parent, config, progress, run_id, provider):
         )
 
     try:
-        state = advance(child, provider, approval_if_missing=episode_approval)
+        saved = child.get("manifest")
+        if saved and saved["config"]["profile"].get("provider") == "line-research":
+            if line is None:
+                raise ContractError("episode_line_research_runner_missing")
+            state = line(child, episode_approval)
+        else:
+            state = advance(child, provider, approval_if_missing=episode_approval)
     except MissingManifest as exc:
         raise ContractError("episode_research_job_not_prepared") from exc
     if state["state"] == "completed":
@@ -74,3 +80,24 @@ def resolve_terminal(parent, writing_runner, progress, question, *, guard=lambda
         run_id=run_id,
         guard=lambda: None,
     ).result
+
+
+def run_line(child, writing_runner, progress, approval, guard=lambda: None):
+    """Read pages into the paused writing run's sources, then record the researcher's result."""
+    from podgen.research.hosted.contracts import ResearchConfig
+    from podgen.research.line.client import OpenAIResponses
+    from podgen.research.line.engine import advance as advance_line
+    from podgen.research.line.reader import RunSourceReader
+    from podgen.runtime.evaluation.journal import EvaluationJournal
+
+    from .writing import saved_command
+
+    run_id = UUID(progress["writing_run_id"])
+    command = saved_command(child.repo, child.project, run_id)
+    manifest = EvaluationJournal(child.repo, child.project).manifest(run_id)
+    resolver = writing_runner.material_resolver(
+        command, writing_runner._materials(command), manifest=manifest
+    )
+    reader = RunSourceReader(resolver, resolver.store(run_id), guard)
+    profile = ResearchConfig.model_validate(child.get("manifest")["config"]).profile
+    return advance_line(child, OpenAIResponses(profile), reader, approval_if_missing=approval, guard=guard)

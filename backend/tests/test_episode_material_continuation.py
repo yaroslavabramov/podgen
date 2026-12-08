@@ -184,6 +184,10 @@ class ToolHandoffProvider(ResearchProvider):
 
 
 def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, producer, monkeypatch):
+    from podgen.writing.behavior import BehaviorProfile
+
+    # Hosted supplemental jobs remain the pinned path of runs prepared before line research.
+    monkeypatch.setattr(BehaviorProfile, "supplemental_research", property(lambda self: None))
     config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
     config = config.model_copy(
         update=dict(settings=config.settings.model_copy(update=dict(max_research_jobs=3)))

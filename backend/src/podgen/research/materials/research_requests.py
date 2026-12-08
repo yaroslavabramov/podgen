@@ -24,10 +24,14 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
     targeted = arguments.get("research_contract") == "targeted-script-context/1"
     from .targeted import INSTRUCTIONS
 
+    line = resolver.research_backend is not None and not targeted
+    if line:
+        from podgen.research.hosted.contracts import LineResearchProfile
+        from podgen.research.line.instructions import INSTRUCTIONS as LINE_INSTRUCTIONS
     config = ResearchConfig(
         run_id=child.run_id,
-        instructions=INSTRUCTIONS if targeted else parent["instructions"],
-        profile=parent["profile"],
+        instructions=LINE_INSTRUCTIONS if line else INSTRUCTIONS if targeted else parent["instructions"],
+        profile=LineResearchProfile() if line else parent["profile"],
         assignment=dict(
             user_request=arguments["question"],
             output_language=resolver.materials.output_language,
@@ -73,6 +77,8 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
         from .targeted_resolution import resolve
 
         return resolve(resolver, store, key, child, arguments, guard)
+    if line:
+        return admit_line_result(resolver, store, child, arguments, guard)
     acquisition = resolver.config.model_copy(update={"reuse_selection_ids": []})
     acquired = asyncio.run(
         acquire_corpus(
@@ -103,6 +109,35 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
                 report_numbers=[n for n, item in numbered.items() if item["url"] == row["reported_url"]],
                 source_id=known.source_id if known else admitted.source_id if admitted else None,
                 availability=known.status if known else row["acquisition"]["status"],
+            )
+        )
+    admitted_report = admit_report(store, resolver.materials, child, arguments["question"], source_map)
+    return MaterialResolution(
+        dict(
+            status="resolved",
+            report_id=admitted_report.source_id,
+            title=admitted_report.title,
+            reported_source_map=source_map,
+            relationship="research_context_not_primary_source_evidence",
+        ),
+        resolver.restore(run_id=store.run_id, guard=guard),
+    )
+
+
+def admit_line_result(resolver, store, child, arguments, guard):
+    """Pages were admitted to this run while the researcher read them; only the report is added."""
+    guard()
+    findings = child.get("result")["line_research"]["findings"]
+    source_map = []
+    for item in findings:
+        if any(row["reported_url"] == item["url"] for row in source_map):
+            continue
+        source_map.append(
+            dict(
+                reported_url=item["url"],
+                report_numbers=[],
+                source_id=item["source_id"],
+                availability="available",
             )
         )
     admitted_report = admit_report(store, resolver.materials, child, arguments["question"], source_map)

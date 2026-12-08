@@ -78,6 +78,12 @@ class BehaviorProfile:
         return VERSION if self.name == PRODUCTION else None
 
     @property
+    def supplemental_research(self):
+        from podgen.research.line.pinning import VERSION
+
+        return VERSION if self.name == PRODUCTION else None
+
+    @property
     def story_planning(self):
         from podgen.writing.story_planning import VERSION
 

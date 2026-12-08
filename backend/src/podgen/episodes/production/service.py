@@ -55,7 +55,16 @@ class EpisodeProduction:
                 raise ContractError("episode_research_job_allowance_exhausted")
             jobs.append(str(run_id))
             self._save(phase)
-        state = research.advance_job(self.journal, self.config, self.progress, run_id, self.research_provider)
+        state = research.advance_job(
+            self.journal,
+            self.config,
+            self.progress,
+            run_id,
+            self.research_provider,
+            line=lambda child, approval: research.run_line(
+                child, self.writer, self.progress, approval, lambda: self.journal.check_dispatch(self.epoch)
+            ),
+        )
         self.progress["research_status"] = {
             key: state.get(key) for key in ("run_id", "state", "provider_job_id")
         }

@@ -22,17 +22,20 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
     assert result["status"] == "assembled", result.get("error_code")
     manifest = EvaluationJournal(repo, scope[0]).manifest(UUID(runner.progress["writing_run_id"]))
     assert manifest[story_planning.KEY] == story_planning.VERSION
+    assert manifest["supplemental_research"] == "line-research/1"
 
     planning = [b for b in studio.requests if b["metadata"]["podgen_stage"].startswith("plan")]
     assert {b["metadata"]["podgen_stage"] for b in planning} >= {"plan", "plan-review"}
     for body in planning:
+        seen = json.dumps(body, ensure_ascii=False)
+        assert "АННА" not in seen and "quick and direct" not in seen
         first = request_payload(dict(body, input=[next(i for i in body["input"] if i.get("role") == "user")]))
+        if "assignment" not in first:
+            continue  # Plan editing readings receive the plan alone.
         assert first["assignment"]["format"] == "solo"
         assert first["assignment"]["speakers"] == [
             dict(label="ПАВЕЛ", function=story_planning.NARRATOR, speech_register="Разговорный")
         ]
-        seen = json.dumps(body, ensure_ascii=False)
-        assert "АННА" not in seen and "quick and direct" not in seen
     review = next(b for b in planning if b["metadata"]["podgen_stage"] == "plan-review")
     assert research("plan-review", "solo") in review["instructions"]
     assert research("plan-review", "dialogue") not in review["instructions"]

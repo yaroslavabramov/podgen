@@ -41,10 +41,14 @@ class ResearchMaterialResolver:
         acquire=acquire_source,
         parent_run_ids=(),
         report_delivery=None,
+        research_backend=None,
     ):
+        from podgen.research.line.pinning import validate as validate_backend
+
         from .report_navigation import validate
 
         self.report_delivery = validate(report_delivery)
+        self.research_backend = validate_backend(research_backend)
         self.journal, self.materials, self.acquire = journal, materials, acquire
         self.parent_run_ids = tuple(parent_run_ids)
         self.preparation = journal.repo.get_runtime(journal.project, materials.shared_ref)["preparation"]

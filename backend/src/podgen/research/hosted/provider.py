@@ -18,6 +18,14 @@ class HostedResearchProvider(Protocol):
 
 
 def prepare(config):
+    if config.profile.provider == "line-research":
+        # Executed locally turn by turn; the commission is the complete model-facing task.
+        return dict(
+            kind=config.profile.version,
+            model=config.profile.model,
+            instructions=config.instructions,
+            payload=config.assignment,
+        )
     assignment = json.dumps(config.assignment, ensure_ascii=False, indent=2)
     return dict(
         method="POST",
