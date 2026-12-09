@@ -26,6 +26,13 @@ def refresh(search):
 
 
 def build(search, source_id, doc, code):
+    for _ in steps(search, source_id, doc, code):
+        pass
+
+
+def steps(search, source_id, doc, code):
+    """Index one document a batch per step. Each batch commits its cursor, so a builder
+    closed between steps releases its lock and a later builder resumes from the cursor."""
     with search.index.document(source_id, doc, code) as state:
         if state["completed"]:
             return
@@ -47,5 +54,6 @@ def build(search, source_id, doc, code):
                 source_id, doc, ranges, code, vectors, previous=cursor, cursor=following, texts=texts
             )
             cursor = following
+            yield
         if not doc.text:
             search.index.finish_empty(source_id)

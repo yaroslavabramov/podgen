@@ -11,7 +11,9 @@ def render(config, findings, leads):
             "",
             "> " + item["quote"],
             "",
-            f"Source {item['source_id']}: {item['url']}",
+            f"Source {item['source_id']}, characters {item['start']}–{item['end']}: {item['url']}"
+            if "start" in item
+            else f"Source {item['source_id']}: {item['url']}",
             "",
         ]
     if leads:

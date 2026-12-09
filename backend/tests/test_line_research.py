@@ -130,7 +130,7 @@ def test_passes_bind_quotes_to_read_text_and_replay_without_new_calls(line):
     second_payload = json.loads(client.bodies[2]["input"][0]["content"])
     assert second_payload["already_found"] == [dict(title="Catullus 16", what="What happened.")]
     report = line.bytes("result", line.get("result")["report_text_blob"]).decode()
-    assert "Source S7: https://example.org/a" in report and "Invented" not in report
+    assert "Source S7, characters 16–44: https://example.org/a" in report and "Invented" not in report
     assert line.get("result")["cost_usd"] > 0
     assert advance(line, Client([]), reader)["state"] == "completed"
     assert reader.calls == ["https://example.org/a", "https://example.org/b"]
@@ -205,7 +205,7 @@ def test_untargeted_request_research_is_answered_by_the_line_researcher(repo, sc
         )
     ]
     assert [a.source_id for a in done.admissions] == ["S12", "X1"]
-    assert "Source S12: https://example.com/new" in str(done.admissions[1].text)
+    assert "Source S12, characters 0–18: https://example.com/new" in str(done.admissions[1].text)
     assert len(fetcher.calls) == 2
 
 
@@ -230,3 +230,124 @@ def test_episode_dispatches_a_line_commission_to_the_line_runner_not_the_hosted_
     progress = {}
     assert advance_job(parent, config, progress, line.run_id, Hosted(), line=runner)["state"] == "completed"
     assert seen == [line.run_id] and progress["research_jobs"] == [str(line.run_id)]
+
+
+class Indexer:
+    def __init__(self):
+        self.events, self.added, self.left = [], [], 0
+
+    def add(self, admission):
+        self.added.append(admission.source_id)
+        self.left += 3
+
+    def step(self):
+        if not self.left:
+            return False
+        self.left -= 1
+        self.events.append("step")
+        return True
+
+    def pause(self):
+        self.events.append("pause")
+
+    def drain(self):
+        while self.step():
+            pass
+        self.events.append("drained")
+
+    diagnostics = []
+
+
+class AdmittingReader(Reader):
+    def __init__(self, indexer):
+        super().__init__()
+        self.indexer = indexer
+
+    def read(self, url, start, window):
+        result = super().read(url, start, window)
+        from types import SimpleNamespace
+
+        self.indexer.add(SimpleNamespace(source_id=result["source_id"]))
+        return result
+
+    def admissions(self):
+        return []
+
+
+class SlowClient(Client):
+    def create(self, body):
+        import time
+
+        time.sleep(0.05)
+        return super().create(body)
+
+
+def test_pages_are_indexed_while_the_next_turn_waits_and_drained_before_the_result(line):
+    indexer = Indexer()
+    client = SlowClient([reading(["https://example.org/a"], 1), message(FIRST, 2), message(THIRD, 3)])
+    assert advance(line, client, AdmittingReader(indexer), indexer=indexer)["state"] == "completed"
+    assert indexer.added == ["S7"]
+    # The read happened after turn one; its batches run during turn two and stop at the answer.
+    assert indexer.events[0] == "pause" and "step" in indexer.events[1:] and indexer.events[-1] == "drained"
+    result = line.get("result")["line_research"]
+    assert result["findings"][0]["start"] == PAGES["https://example.org/a"][1].index("Pedicabo")
+    report = line.bytes("result", line.get("result")["report_text_blob"]).decode()
+    assert "Source S7, characters" in report
+
+
+def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, producer, monkeypatch):
+    from uuid import UUID
+
+    from podgen.research.line.indexing import RunIndexer
+    from podgen.research.line.reader import RunSourceReader
+    from podgen.research.materials.resolver import ResearchMaterialResolver
+    from podgen.retrieval.config import streaming_profile
+    from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+    from podgen.writing.source_tools import SourceCorpus
+    from tests.source_search_support import TinyModels
+    from tests.test_research_material_resolver import fixture
+
+    materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
+    journal, profile, run_id = EvaluationJournal(repo, scope[0]), streaming_profile(), uuid4()
+
+    def stage_search(network):
+        monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: network)
+        index = StreamingSearchIndex(journal, materials.shared_ref, profile, run_id=run_id)
+        return SourceCorpus(materials, retrieval=profile, index=index)
+
+    stage_search(TinyModels())  # The planner's first stage indexed the original dossier.
+    resolver = ResearchMaterialResolver(
+        journal, materials, acquire=acquire, research_backend="line-research/1"
+    )
+    args = dict(question="Hedgehogs and clocks", reason="The act lacks concrete material.")
+    operation = uuid4()
+    pending = resolver.resolve(
+        "request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None
+    )
+    child = ResearchJournal(repo, scope[0], UUID(pending.result["child_run_id"]))
+    approve(
+        child,
+        Approval(
+            request_hash=child.get("manifest")["request_hash"],
+            reason="fixture",
+            accepts_variable_provider_cost=True,
+        ),
+    )
+    network = TinyModels()
+    indexer = RunIndexer(
+        StreamingSearchIndex(journal, materials.shared_ref, profile, run_id=run_id), profile, network
+    )
+    reader = RunSourceReader(resolver, resolver.store(run_id), admitted=indexer.add)
+    answer = json.dumps(
+        dict(findings=[finding("Hedgehog", "https://example.com/new", "Ёжик и точные часы.")], leads=[])
+    )
+    empty = json.dumps(dict(findings=[], leads=[]))
+    client = Client([reading(["https://example.com/new"], 1), message(answer, 2), message(empty, 3)])
+    assert advance(child, client, reader, indexer=indexer)["state"] == "completed"
+    assert network.embedded > 0 and indexer.diagnostics == []
+    resolver.resolve("request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None)
+    materials.runtime_admissions[:] = resolver.restore(run_id=run_id, guard=lambda: None)
+    resumed = TinyModels()
+    corpus = stage_search(resumed)
+    assert "S12" in corpus.documents and resumed.embedded == 0

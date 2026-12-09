@@ -87,6 +87,7 @@ def run_line(child, writing_runner, progress, approval, guard=lambda: None):
     from podgen.research.hosted.contracts import ResearchConfig
     from podgen.research.line.client import OpenAIResponses
     from podgen.research.line.engine import advance as advance_line
+    from podgen.research.line.indexing import RunIndexer
     from podgen.research.line.reader import RunSourceReader
     from podgen.runtime.evaluation.journal import EvaluationJournal
 
@@ -95,9 +96,13 @@ def run_line(child, writing_runner, progress, approval, guard=lambda: None):
     run_id = UUID(progress["writing_run_id"])
     command = saved_command(child.repo, child.project, run_id)
     manifest = EvaluationJournal(child.repo, child.project).manifest(run_id)
-    resolver = writing_runner.material_resolver(
-        command, writing_runner._materials(command), manifest=manifest
+    materials = writing_runner._materials(command)
+    resolver = writing_runner.material_resolver(command, materials, manifest=manifest)
+    indexer = RunIndexer.for_run(EvaluationJournal(child.repo, child.project), materials, manifest, run_id)
+    reader = RunSourceReader(
+        resolver, resolver.store(run_id), guard, admitted=indexer.add if indexer is not None else None
     )
-    reader = RunSourceReader(resolver, resolver.store(run_id), guard)
     profile = ResearchConfig.model_validate(child.get("manifest")["config"]).profile
-    return advance_line(child, OpenAIResponses(profile), reader, approval_if_missing=approval, guard=guard)
+    return advance_line(
+        child, OpenAIResponses(profile), reader, approval_if_missing=approval, guard=guard, indexer=indexer
+    )

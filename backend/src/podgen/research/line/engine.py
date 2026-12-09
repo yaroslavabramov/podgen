@@ -27,6 +27,23 @@ def normalized(text):
     return re.sub(r"[\W_]+", "", text.casefold())
 
 
+def locate(quote, text):
+    """Exact character range of a quotation matched after normalization, or None."""
+    wanted = normalized(quote)
+    if not wanted:
+        return None
+    positions, letters = [], []
+    for match in re.finditer(r"[^\W_]", text):
+        folded = match.group().casefold()
+        # casefold can expand a character; every produced character maps to its source.
+        positions.extend([match.start()] * len(folded))
+        letters.append(folded)
+    found = "".join(letters).find(wanted)
+    if found < 0:
+        return None
+    return positions[found], positions[found + len(wanted) - 1] + 1
+
+
 def parse_output(text):
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
@@ -61,11 +78,26 @@ def output_text(response):
     )
 
 
+def wait(client, body, indexer):
+    """Submit one turn; while the provider works, embed admitted pages in this thread."""
+    if indexer is None:
+        return client.create(body)
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(client.create, body)
+        while not future.done() and indexer.step():
+            pass
+        indexer.pause()
+        return future.result()
+
+
 class Pass:
-    def __init__(self, journal, config, index, known, client, reader, guard, spent):
+    def __init__(self, journal, config, index, known, client, reader, guard, spent, indexer=None):
         self.journal, self.config, self.index = journal, config, index
         self.profile = config.profile
         self.known, self.client, self.reader, self.guard = known, client, reader, guard
+        self.indexer = indexer
         self.spent = spent
         self.rates = dict(rates={self.profile.model: cost_budget.RATES[self.profile.model]})
 
@@ -111,7 +143,7 @@ class Pass:
                 return dict(state="outcome_unknown", turn=turn)
             if response is None:
                 self.guard()
-                value = self.client.create(request["body"])
+                value = wait(self.client, request["body"], self.indexer)
                 self.journal.put(keys[1], dict(response=value, received_at=now()))
                 response = dict(response=value)
             value = response["response"]
@@ -169,13 +201,14 @@ def verify(parsed, reads, reader, known):
             rejected.append(dict(fields, reason="url_not_read"))
             continue
         quote = normalized(fields["quote"])
-        if not quote or quote not in normalized(reader.text(source_id)):
+        span = locate(fields["quote"], reader.text(source_id))
+        if span is None:
             rejected.append(dict(fields, source_id=source_id, reason="quote_not_in_read_text"))
             continue
         if (quote, source_id) in seen:
             continue
         seen.add((quote, source_id))
-        accepted.append(dict(fields, source_id=source_id))
+        accepted.append(dict(fields, source_id=source_id, start=span[0], end=span[1]))
     leads = [
         dict(description=row["description"], why_unconfirmed=row.get("why_unconfirmed", ""))
         for row in parsed.get("leads", [])
@@ -184,7 +217,7 @@ def verify(parsed, reads, reader, known):
     return accepted, rejected, leads
 
 
-def advance(journal, client, reader, *, approval_if_missing=None, guard=lambda: None):
+def advance(journal, client, reader, *, approval_if_missing=None, guard=lambda: None, indexer=None):
     with journal.lock():
         value = authorized(journal, approval_if_missing)
         config = ResearchConfig.model_validate(value["config"])
@@ -194,7 +227,7 @@ def advance(journal, client, reader, *, approval_if_missing=None, guard=lambda: 
             return status(journal)
         profile, findings, rejected, leads, passes, spent = config.profile, [], [], [], [], 0
         for index in range(1, profile.max_passes + 1):
-            outcome = Pass(journal, config, index, findings, client, reader, guard, spent).run()
+            outcome = Pass(journal, config, index, findings, client, reader, guard, spent, indexer).run()
             if outcome["state"] != "completed":
                 return dict(
                     status(journal),
@@ -211,6 +244,11 @@ def advance(journal, client, reader, *, approval_if_missing=None, guard=lambda: 
             passes.append(dict(index=index, turns=outcome["turns"], findings=len(new), rejected=len(wrong)))
             if len(new) < profile.min_new_findings or spent >= cost_budget.microusd(profile.max_usd):
                 break
+        if indexer is not None:
+            # Pages read before an interruption were admitted earlier; completed ones are skipped.
+            for admission in reader.admissions():
+                indexer.add(admission)
+            indexer.drain()
         report = render(config, findings, leads)
         journal.put(
             "result",
@@ -233,7 +271,11 @@ def advance(journal, client, reader, *, approval_if_missing=None, guard=lambda: 
                 cost_usd=spent / 1_000_000,
                 cost_basis=cost_budget.VERSION + ":" + cost_budget.CHECKED_AT,
                 line_research=dict(
-                    version=profile.version, findings=findings, rejected=rejected, leads=leads
+                    version=profile.version,
+                    findings=findings,
+                    rejected=rejected,
+                    leads=leads,
+                    indexing=dict(diagnostics=indexer.diagnostics) if indexer is not None else None,
                 ),
             ),
         )
