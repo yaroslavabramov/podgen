@@ -15,7 +15,7 @@ def test_spans_equal_the_previous_pattern_on_random_texts():
 
 
 def test_a_book_without_blank_lines_is_split_in_linear_time():
-    text = ("word " * 12 + "\n") * 40000
+    text = (" ".join(["word"] * 12) + "\n") * 40000
     started = time.perf_counter()
-    assert paragraph_spans(text) == [(0, len(text) - 2)]
+    assert paragraph_spans(text) == [(0, len(text) - 1)]
     assert time.perf_counter() - started < 1
