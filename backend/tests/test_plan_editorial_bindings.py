@@ -78,3 +78,34 @@ def test_previous_material_ids_use_the_same_aliases_as_the_current_plan():
     after = {"plan": {"acts": [{"material_refs": ["new"]}]}}
     wire = wire_comparison(comparison(before, after, [], {}, "ordinary"), refs)
     assert wire["previous_values"] == [{"path": "/plan/acts/0/material_refs/0", "previous": "M1"}]
+
+
+def test_direct_policy_sends_every_qualification_observation_to_the_planner_without_judgment():
+    from podgen.writing.plan_editing import DIRECT, JUDGMENT, VERSION, stages
+    from podgen.writing.plan_editing.readings import combine, direct
+
+    assert not set(stages(policy=DIRECT)) & set(JUDGMENT)
+    assert set(JUDGMENT) <= set(stages(policy=VERSION))
+    reading = dict(
+        findings=[
+            dict(
+                targets=["/plan/acts/0/title"], observation="Needless denial.", requested_change="Remove it."
+            )
+        ]
+    )
+    qualified = direct(reading)
+    assert qualified["decision"] == "revise" and qualified["findings"][0]["priority"] == "important"
+    ordinary = dict(
+        decision="accept",
+        decision_reason="Fine.",
+        findings=[],
+        research_requests=[],
+        strengths=[],
+        listener_answer="x",
+        duration_note="x",
+    )
+    try:
+        combined, tasks = combine(ordinary, qualified)
+    except Exception as error:  # the ordinary review schema owns its own required fields
+        raise AssertionError(error) from error
+    assert combined["decision"] == "revise" and [t["reading"] for t in tasks] == ["qualifications"]

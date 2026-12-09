@@ -109,11 +109,11 @@ def verify_clearance(journal, run_id):
         ]
     )
     if policy := proof.get("plan_editorial_policy"):
-        from podgen.writing.plan_editing import VERSION
+        from podgen.writing.plan_editing import VERSIONS
 
         from .plan_editing.records import verify_approval
 
-        if policy != VERSION or review["contract"] != VERSION:
+        if policy not in VERSIONS or review["contract"] != policy:
             raise ContractError("invalid_planning_clearance")
         verify_approval(journal, review, proof["plan_review_ref"])
 

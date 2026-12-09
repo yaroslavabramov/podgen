@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 
 from podgen.domain.canonical import digest
-from podgen.writing.plan_editing import BLIND, JUDGMENT, ORDINARY, VERSION
-from podgen.writing.plan_editing.readings import combine, observations
+from podgen.writing.plan_editing import BLIND, DIRECT, JUDGMENT, ORDINARY, VERSION
+from podgen.writing.plan_editing.readings import combine, direct, observations
 from podgen.writing.plan_editing.recheck import comparison
 
 from .records import decision_ref
@@ -29,7 +29,7 @@ class Assessment:
         return comparison(self.candidate, after, self.tasks, self.record[role], role)
 
 
-def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None):
+def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None, *, policy=VERSION):
     general_inputs = {"revision_check": previous.history(candidate, "ordinary")} if previous else {}
     base = {"candidate": candidate, "candidate_ref": candidate_ref}
     history_ref = previous.ref if previous else None
@@ -43,8 +43,12 @@ def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None
     qualified = {"decision": "accept", "findings": []}
     if ordinary["decision"] != "needs_research":
         blind, blind_ref = call(BLIND[index], **base)
+        if policy == DIRECT:
+            qualified = direct(blind)
         old_tasks = previous.tasks if previous else []
-        if blind["findings"] or any(row["reading"] == "qualifications" for row in old_tasks):
+        if policy != DIRECT and (
+            blind["findings"] or any(row["reading"] == "qualifications" for row in old_tasks)
+        ):
             inputs = {"independent_current_reading": observations(blind)}
             if previous:
                 inputs["revision_check"] = previous.history(candidate, "qualifications")
@@ -57,7 +61,7 @@ def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None
     combined, tasks = combine(ordinary, qualified)
     ref = decision_ref(ordinary_ref)
     record = dict(
-        contract=VERSION,
+        contract=policy,
         run_id=str(run_id),
         stage=ORDINARY[index],
         candidate_plan_ref=candidate_ref,
@@ -86,10 +90,11 @@ def run(call, journal, command, manifest, materials):
         if has_blocking_requests(candidate):
             raise RunFailure("planning_needs_research", run_id=command.run_id)
 
+    policy = command.plan_editorial_policy
     if command.planning_parent_run_id is None:
         candidate, candidate_ref = call("plan")
         ready(candidate)
-        assessment = assess(call, journal, command.run_id, 0, candidate, candidate_ref)
+        assessment = assess(call, journal, command.run_id, 0, candidate, candidate_ref, policy=policy)
     else:
         from ..planning_continuation.source import verify
 
@@ -107,7 +112,9 @@ def run(call, journal, command, manifest, materials):
             review_ref=assessment.ref,
         )
         ready(candidate)
-        assessment = assess(call, journal, command.run_id, 1, candidate, candidate_ref, assessment)
+        assessment = assess(
+            call, journal, command.run_id, 1, candidate, candidate_ref, assessment, policy=policy
+        )
         tasks = assessment.tasks
         if (
             assessment.output["decision"] == "revise"
@@ -125,5 +132,7 @@ def run(call, journal, command, manifest, materials):
                     editorial_inputs={"authorized_fields": locations, "assignments": tasks},
                 )
                 if edited.get("complete") is not False:
-                    assessment = assess(call, journal, command.run_id, 2, edited, edited_ref, assessment)
+                    assessment = assess(
+                        call, journal, command.run_id, 2, edited, edited_ref, assessment, policy=policy
+                    )
     return assessment.candidate, assessment.candidate_ref, assessment.output, assessment.ref

@@ -87,7 +87,7 @@ class WritingRunCommand(Contract):
     editorial_additional_input_tokens: int | None = Field(default=None, ge=0)
     editorial_additional_output_tokens: int | None = Field(default=None, ge=0)
     editorial_terminal_cut: bool = False
-    plan_editorial_policy: Literal["plan-editorial/1"] | None = None
+    plan_editorial_policy: Literal["plan-editorial/1", "plan-editorial/2"] | None = None
     episode_editorial_policy: Literal["episode-editorial/1"] | None = None
     initial_writing_cost_usd: WritingCostUSD | None = None
     repeat_index: int = Field(default=0, ge=0)

@@ -77,6 +77,22 @@ def qualify(raw, candidate, blind, tasks):
     return reviewed
 
 
+def direct(reading):
+    """Every independent qualification observation is planner work; the planner keeps what it must."""
+    findings = [
+        dict(
+            targets=list(item["targets"]),
+            priority="important",
+            observation=item["observation"],
+            requested_change=item["requested_change"],
+            preserve=[],
+            material_refs=[],
+        )
+        for item in reading["findings"]
+    ]
+    return {"decision": "revise" if findings else "accept", "findings": findings}
+
+
 def combine(ordinary, qualified):
     """Hand the planner only mandatory work. Archive each complete reading separately."""
     notes = qualified["findings"] if qualified else []

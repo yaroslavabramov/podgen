@@ -14,7 +14,9 @@ def stages_for(command):
 
         return continuation_stages
     if command.plan_editorial_policy:
-        planning = plan_editing.stages(continuation=command.planning_parent_run_id is not None)
+        planning = plan_editing.stages(
+            continuation=command.planning_parent_run_id is not None, policy=command.plan_editorial_policy
+        )
         ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
         return (*planning, *(reading_stages(ceiling) if independent(command) else STAGES))
     if command.planning_parent_run_id is not None:

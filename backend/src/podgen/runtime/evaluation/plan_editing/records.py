@@ -4,8 +4,8 @@ from uuid import UUID, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.writing.plan_editing import BLIND, CANDIDATES, JUDGMENT, ORDINARY, POLISH, VERSION
-from podgen.writing.plan_editing.readings import combine
+from podgen.writing.plan_editing import BLIND, CANDIDATES, DIRECT, JUDGMENT, ORDINARY, POLISH, VERSION
+from podgen.writing.plan_editing.readings import combine, direct
 
 
 def decision_ref(ordinary_ref):
@@ -61,7 +61,11 @@ def verify_approval(journal, decision, ref):
         or (ordinary["review_dependencies"]["previous_review"] != previous_ref)
     ):
         raise ContractError("plan_editorial_reading_binding_mismatch")
-    if judgments:
+    if decision["contract"] == DIRECT:
+        if judgments or decision["judgment_ref"]:
+            raise ContractError("plan_editorial_direct_policy_has_no_judgment")
+        qualified = direct(blind["output"])
+    elif judgments:
         (judgment,) = judgments
         if judgment["stage"] != JUDGMENT[index] or judgment["review_dependencies"] != {
             "independent_reading": decision["independent_ref"],
