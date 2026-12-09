@@ -65,7 +65,7 @@ def preview_request(
 
     inputs = resolve_editorial_inputs(snapshot, inputs)
     if plan_editorial_policy is not None and (
-        plan_editorial_policy != plan_editing.VERSION
+        plan_editorial_policy not in plan_editing.VERSIONS
         or snapshot
         and snapshot.manifest["command"].get(plan_editing.KEY) != plan_editorial_policy
     ):

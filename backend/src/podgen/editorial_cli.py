@@ -34,9 +34,9 @@ def add_commands(sub, *, research=False):
         if name == "fixed-editorial-import":
             command.add_argument("--shared-ref", required=True)
     preview = sub.add_parser("preview")
-    from podgen.writing.plan_editing import VERSION as plan_editorial_version
+    from podgen.writing.plan_editing import VERSIONS as plan_editorial_versions
 
-    preview.add_argument("--plan-editorial-policy", choices=[plan_editorial_version])
+    preview.add_argument("--plan-editorial-policy", choices=list(plan_editorial_versions))
     preview.add_argument("--shared-ref", required=True)
     preview.add_argument("--fixed-ref")
     preview.add_argument("--case", required=True)

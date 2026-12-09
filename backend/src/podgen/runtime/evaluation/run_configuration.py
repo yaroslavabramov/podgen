@@ -24,7 +24,7 @@ def production_command(command, *, frozen_manifest=None):
         updates[plan_editing.KEY] = (
             frozen_manifest["command"].get(plan_editing.KEY)
             if frozen_manifest is not None
-            else plan_editing.VERSION
+            else plan_editing.DIRECT
         )
     if "review_anchor_policy" not in command.model_fields_set:
         updates["review_anchor_policy"] = (
