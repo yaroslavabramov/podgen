@@ -15,7 +15,12 @@ class RunSourceReader:
 
     def text(self, source_id):
         if source_id not in self.cache:
-            self.cache[source_id] = self._packet_text(source_id)
+            if any(s.source_id == source_id for s in self.resolver.materials.packet.sources):
+                self.cache[source_id] = str(self._packet_text(source_id))
+            else:
+                # A resumed line reads saved tool results; its pages are this run's admissions.
+                for admission in self.resolver.restore(run_id=self.store.run_id, guard=self.guard):
+                    self.cache.setdefault(admission.source_id, str(admission.text))
         return self.cache[source_id]
 
     def read(self, url, start, window):

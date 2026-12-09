@@ -7,12 +7,21 @@ from podgen.sources.material_requests import SourceAdmission
 
 from .sources import freeze_sources
 
+BATCH = 64
+
 
 def own_entries(journal):
+    """Admissions are numbered without gaps; read them in authorized batches, not one by one."""
     index = 0
-    while (row := journal.get(f"material-admission:{index}")) is not None:
-        yield dict(row, _admission_ref=journal.ref(f"material-admission:{index}").model_dump(mode="json"))
-        index += 1
+    while True:
+        keys = [f"material-admission:{i}" for i in range(index, index + BATCH)]
+        rows = journal.get_many(keys)
+        for key in keys:
+            row = rows.get(key)
+            if row is None:
+                return
+            yield dict(row, _admission_ref=journal.ref(key).model_dump(mode="json"))
+        index += BATCH
 
 
 def entries(journal):
