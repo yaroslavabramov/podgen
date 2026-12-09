@@ -136,13 +136,102 @@ def test_passes_bind_quotes_to_read_text_and_replay_without_new_calls(line):
     assert reader.calls == ["https://example.org/a", "https://example.org/b"]
 
 
-def test_unknown_submission_outcome_is_never_sent_again(line):
+def test_an_interrupted_turn_is_charged_at_its_largest_price_and_replaced(line):
     reader = Reader()
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError):  # The process died after submission; no outcome was saved.
         advance(line, Client([reading(["https://example.org/a"], 1)], fail_at=1), reader)
-    later = Client([message(FIRST, 2)])
-    assert advance(line, later, reader)["state"] == "outcome_unknown"
-    assert later.bodies == [] and line.get("result") is None
+    assert line.get("line:1:0:request") and line.get("line:1:0:response") is None
+    later = Client([reading(["https://example.org/a"], 1), message(FIRST, 2), message(THIRD, 3)])
+    assert advance(line, later, reader)["state"] == "completed"
+    assert later.bodies[0] == line.get("line:1:0:request:1")["body"] == line.get("line:1:0:request")["body"]
+    result = line.get("result")
+    assert result["usage"]["uncertain_attempts"] == 1 and result["usage"]["rejected_attempts"] == 0
+    known = sum(charge(r) for r in (reading([""], 1), message(FIRST, 2), message(THIRD, 3)))
+    assert result["cost_usd"] * 1_000_000 > known  # The unanswered attempt is not free.
+    assert [f["title"] for f in result["line_research"]["findings"]] == ["Catullus 16"]
+
+
+def charge(response):
+    from podgen.runtime.evaluation import cost_budget
+
+    return cost_budget.charge(dict(rates=cost_budget.RATES), "gpt-6.1-terra", response)
+
+
+class Flaky(Client):
+    def __init__(self, replies, errors):
+        super().__init__(replies)
+        self.errors = list(errors)
+
+    def create(self, body):
+        if self.errors and (error := self.errors.pop(0)) is not None:
+            self.bodies.append(body)
+            raise error
+        return super().create(body)
+
+
+def test_a_provider_rejection_is_retried_without_charge_and_a_lost_answer_with_one(line):
+    from podgen.research.line.errors import Rejected, Unknown
+
+    waits = []
+    client = Flaky(
+        [reading(["https://example.org/a"], 1), message(FIRST, 2), message(THIRD, 3)],
+        [Rejected(429, "rate limited", transient=True), None, Unknown("APITimeoutError")],
+    )
+    assert advance(line, client, Reader(), sleep=waits.append)["state"] == "completed"
+    usage = line.get("result")["usage"]
+    assert (usage["rejected_attempts"], usage["uncertain_attempts"]) == (1, 1) and waits == [2, 2]
+    assert line.get("line:1:0:failure")["outcome"] == "rejected"
+    assert line.get("line:1:1:failure")["outcome"] == "unknown"
+    assert len(client.bodies) == 5
+    # A replay reads the journal: the same accounting, no provider call.
+    assert advance(line, Client([]), Reader())["state"] == "completed"
+
+
+def test_a_failing_provider_stops_the_invocation_and_the_line_resumes_later(line):
+    from podgen.research.line.errors import Unknown
+
+    down = Flaky([], [Unknown("ConnectError")] * 5)
+    stopped = advance(line, down, Reader(), sleep=lambda seconds: None)
+    assert stopped["state"] == "provider_unavailable" and len(down.bodies) == 3
+    assert line.get("result") is None
+    client = Client([reading(["https://example.org/a"], 1), message(FIRST, 2), message(THIRD, 3)])
+    assert advance(line, client, Reader(), sleep=lambda seconds: None)["state"] == "completed"
+    assert line.get("result")["usage"]["uncertain_attempts"] == 3
+
+
+def test_a_request_the_provider_refuses_as_invalid_is_reported_not_repeated_in_a_loop(line):
+    from podgen.domain.errors import ContractError
+    from podgen.research.line.errors import Rejected
+
+    client = Flaky([], [Rejected(400, "bad tool schema", transient=False)] * 3)
+    with pytest.raises(ContractError, match="line_research_request_rejected_400"):
+        advance(line, client, Reader())
+    assert len(client.bodies) == 1
+
+
+def test_malformed_tool_arguments_and_a_malformed_answer_never_stop_the_line(line):
+    broken = reading(["https://example.org/a"], 1)
+    broken["output"][1]["arguments"] = "{not json"
+    client = Client([broken, message("I could not produce JSON.", 2)])
+    assert advance(line, client, Reader())["state"] == "completed"
+    assert json.loads(client.bodies[1]["input"][0]["output"])["status"] == "invalid_arguments"
+    result = line.get("result")
+    assert result["line_research"]["findings"] == []
+    assert result["usage"]["passes"] == [dict(index=1, turns=2, output_error="not_findings_json")]
+
+
+def test_an_indexing_error_during_the_wait_keeps_the_paid_answer(line):
+    class Broken(Indexer):
+        def step(self):
+            raise OSError("disk")
+
+        def fail(self, error):
+            self.events.append("failed")
+
+    indexer = Broken()
+    client = SlowClient([reading(["https://example.org/a"], 1), message(FIRST, 2), message(THIRD, 3)])
+    assert advance(line, client, AdmittingReader(indexer), indexer=indexer)["state"] == "completed"
+    assert "failed" in indexer.events and line.get("line:1:0:response")
 
 
 def test_budget_forces_a_final_answer_without_tools(line, monkeypatch):
@@ -250,8 +339,14 @@ class Indexer:
     def pause(self):
         self.events.append("pause")
 
+    def fail(self, error):
+        raise error
+
     def drain(self):
-        while self.step():
+        try:
+            while self.step():
+                pass
+        except OSError:
             pass
         self.events.append("drained")
 
@@ -351,3 +446,24 @@ def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, pro
     resumed = TinyModels()
     corpus = stage_search(resumed)
     assert "S12" in corpus.documents and resumed.embedded == 0
+
+
+def test_the_archive_holds_every_attempt_and_the_priced_status(line, tmp_path):
+    from podgen.research.hosted.export import export
+    from podgen.research.line.errors import Unknown
+
+    client = Flaky([reading(["https://example.org/a"], 1), message(THIRD, 2)], [Unknown("ConnectError")])
+    advance(line, client, Reader(), sleep=lambda seconds: None)
+    state = export(line, tmp_path / "line")
+    names = sorted(p.name for p in (tmp_path / "line" / "turns").iterdir())
+    assert names == [
+        "line-1-0-failure.json",
+        "line-1-0-request-1.json",
+        "line-1-0-request.json",
+        "line-1-0-response-1.json",
+        "line-1-0-tools.json",
+        "line-1-1-request.json",
+        "line-1-1-response.json",
+    ]
+    assert state["state"] == "completed" and state["cost_usd"] == line.get("result")["cost_usd"] > 0
+    assert "User payload:" in (tmp_path / "line" / "request.txt").read_text()

@@ -88,6 +88,17 @@ class RunIndexer:
             self.pending.appendleft(self.current)
             self.builder = self.current = None
 
+    def fail(self, error):
+        """Stop preparing; the stage's own refresh indexes whatever is left."""
+        self.diagnostics.append(dict(error=type(error).__name__ + ": " + str(error)[:300]))
+        self.pending.clear()
+        if self.builder is not None:
+            try:
+                self.builder.close()
+            except Exception as closing:
+                self.diagnostics.append(dict(error=type(closing).__name__))
+        self.builder = self.current = None
+
     def drain(self):
         while self.step():
             pass

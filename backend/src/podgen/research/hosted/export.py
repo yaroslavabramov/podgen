@@ -60,8 +60,20 @@ def export(journal, folder):
         bind(path, binding)
     write_json(folder / "manifest.json", value)
     write_json(folder / "request.json", value["request"])
-    (folder / "request.txt").write_text(value["request"]["body"]["input"])
     write_json(folder / "approval.json", journal.get("approval"))
+    if value["request"].get("kind") == "line-research/1":
+        from podgen.research.line.export import turns
+
+        (folder / "request.txt").write_text(
+            value["request"]["instructions"]
+            + "\n\nUser payload:\n"
+            + json.dumps(value["request"]["payload"], ensure_ascii=False, indent=2)
+            + "\n"
+        )
+        for key, record in turns(journal):
+            write_json(folder / "turns" / (key.replace(":", "-") + ".json"), record)
+    else:
+        (folder / "request.txt").write_text(value["request"]["body"]["input"])
     for key in exchanges(journal):
         directory = folder / key.replace(":", "-")
         write_json(directory / "intent.json", journal.get(key + ":intent"))

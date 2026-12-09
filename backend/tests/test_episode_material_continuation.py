@@ -184,10 +184,8 @@ class ToolHandoffProvider(ResearchProvider):
 
 
 def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, producer, monkeypatch):
-    from podgen.writing.behavior import BehaviorProfile
-
-    # Hosted supplemental jobs remain the pinned path of runs prepared before line research.
-    monkeypatch.setattr(BehaviorProfile, "supplemental_research", property(lambda self: None))
+    # The planner's untargeted question goes to the line researcher; the script-bound
+    # fact question is a hosted job whose empty poll and timeout must not repeat work.
     config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
     config = config.model_copy(
         update=dict(settings=config.settings.model_copy(update=dict(max_research_jobs=3)))
@@ -200,12 +198,13 @@ def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, pr
     runner.writer.provider_factory = lambda _: models
     hosted = Provider(
         completed(),
-        completed(),
         response(),
         Response(None, {}, b"", False, "ReadTimeout"),
         completed(targeted=True),
     )
     runner.research_provider = hosted
+    line = LineModel()
+    runner.line_client = line
     prepare(repo, project, config)
     waiting = runner.run(wait=False)
     assert (waiting["status"], waiting["phase"]) == ("waiting", "research_handoff")
@@ -234,12 +233,14 @@ def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, pr
         research_provider=hosted,
         model_provider=lambda _: models,
         audio_transport=speech,
+        line_client=line,
     )
     result = restarted.run()
     assert result["status"] == "assembled" and models.requested == {"plan", "fact-review"}
     jobs = result["progress"]["research_jobs"]
     assert jobs == progress["research_jobs"] and len(set(jobs)) == 3
-    assert [name for name, _ in hosted.calls] == ["submit", "submit", "submit", "get", "get"]
+    assert [name for name, _ in hosted.calls] == ["submit", "submit", "get", "get"]
+    assert len(line.bodies) == 2
     assert child.head()["submissions"] == 1 and child.head()["current"]["status"] == "completed"
     request = child.get("manifest")["request"]
     assert [args[:2] for _, args in hosted.calls[-2:]] == [(request, "job/one")] * 2
@@ -253,3 +254,64 @@ def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, pr
     resumed = [body["metadata"]["podgen_stage"] for body in models.requests[before_resume:]]
     assert not any(stage.startswith("plan") for stage in resumed)
     assert sum(body["metadata"]["podgen_stage"] == "draft" for body in models.requests) == 1
+
+
+class LineModel:
+    """The researcher's model: open the retained article, then report one quoted finding."""
+
+    def __init__(self):
+        self.bodies = []
+
+    def create(self, body):
+        self.bodies.append(body)
+        n = len(self.bodies)
+        usage = dict(input_tokens=1000, output_tokens=100, input_tokens_details=dict(cached_tokens=0))
+        if n == 1:
+            call = dict(
+                type="function_call",
+                call_id="read-article",
+                name="read_url",
+                arguments=json.dumps(dict(url="https://example.com/article", start=0)),
+            )
+            return dict(id="line_1", status="completed", output=[call], usage=usage)
+        found = [
+            dict(
+                title="The chronology",
+                what="The document explains the chronology.",
+                significance="It fills the act.",
+                url="https://example.com/article",
+                quote=ARTICLE[:60],
+            )
+        ]
+        text = json.dumps(dict(findings=found if n == 2 else [], leads=[]))
+        message = dict(type="message", content=[dict(type="output_text", text=text)])
+        return dict(id=f"line_{n}", status="completed", output=[message], usage=usage)
+
+
+def test_planner_research_request_is_answered_by_the_line_researcher_inside_the_episode(
+    repo, scope, producer, monkeypatch
+):
+    config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
+    config = config.model_copy(
+        update=dict(settings=config.settings.model_copy(update=dict(max_research_jobs=3)))
+    )
+    project = scope[0]
+    models, line = ToolHandoffProvider(), LineModel()
+    runner.writer.provider_factory = lambda _: models
+    runner.line_client = line
+    hosted = Provider(completed(), response(), completed(targeted=True))
+    runner.research_provider = hosted
+    prepare(repo, project, config)
+    result = runner.run()
+    assert result["status"] == "assembled" and models.requested == {"plan", "fact-review"}
+    jobs = [ResearchJournal(repo, project, UUID(run_id)) for run_id in result["progress"]["research_jobs"]]
+    providers = [job.get("manifest")["config"]["profile"].get("provider", "gemini") for job in jobs]
+    assert providers == ["gemini", "line-research", "gemini"]
+    # The planner's question went to the line researcher; only the script-bound fact question was hosted.
+    assert [name for name, _ in hosted.calls] == ["submit", "submit", "get"]
+    # One finding is below the pass threshold, so the line ends after its first pass.
+    assert len(line.bodies) == 2 and line.bodies[0]["model"] == "gpt-6.1-terra"
+    findings = jobs[1].get("result")["line_research"]["findings"]
+    assert [f["source_id"] for f in findings] == ["S11"] and findings[0]["start"] == 0  # the dossier's source
+    run = UUID(result["progress"]["writing_run_id"])
+    assert EvaluationJournal(repo, project).invocation(run, "plan")["status"] == "completed"

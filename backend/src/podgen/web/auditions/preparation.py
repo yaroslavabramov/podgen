@@ -38,15 +38,14 @@ def identity(preset, settings):
     release = {role: behavior.instructions(role, preset.config.format).version for role in roles}
     release[plan_editing.KEY] = digest(
         [
-            plan_editing.VERSION,
+            plan_editing.DIRECT,
             *(
                 plan_instructions(s, "")
                 for s in (
                     "plan-review",
                     "plan-qualifications",
-                    "plan-judgment",
                     "plan-review-revised",
-                    "plan-judgment-revised",
+                    "plan-qualifications-revised",
                     plan_editing.POLISH,
                 )
             ),

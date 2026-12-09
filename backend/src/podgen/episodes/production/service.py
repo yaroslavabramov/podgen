@@ -36,12 +36,15 @@ class EpisodeProduction:
         acquire=None,
         sleep=time.sleep,
         recognition_transport=None,
+        line_client=None,
     ):
         self.journal = ProductionJournal(repo, project, run_id)
         self.research_provider, self.audio_transport = research_provider, audio_transport
         self.recognition_transport = recognition_transport
         self.writer = WritingEvaluation(repo, model_provider, material_acquirer=acquire)
         self.acquire, self.sleep = acquire, sleep
+        # The researcher's model transport; None builds the pinned profile's OpenAI client.
+        self.line_client = line_client
         self.repo, self.project = repo, project
 
     def _save(self, phase, status="running"):
@@ -62,7 +65,13 @@ class EpisodeProduction:
             run_id,
             self.research_provider,
             line=lambda child, approval: research.run_line(
-                child, self.writer, self.progress, approval, lambda: self.journal.check_dispatch(self.epoch)
+                child,
+                self.writer,
+                self.progress,
+                approval,
+                lambda: self.journal.check_dispatch(self.epoch),
+                client=self.line_client,
+                sleep=self.sleep,
             ),
         )
         self.progress["research_status"] = {

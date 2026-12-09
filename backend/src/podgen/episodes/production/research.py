@@ -39,7 +39,13 @@ def advance_job(parent, config, progress, run_id, provider, *, line=None):
         raise ContractError("episode_research_job_not_prepared") from exc
     if state["state"] == "completed":
         return state
-    if state["state"] not in ("in_progress", "prepared", "result_processing_required"):
+    # A line whose provider is failing waits like a running hosted job and resumes from its journal.
+    if state["state"] not in (
+        "in_progress",
+        "prepared",
+        "result_processing_required",
+        "provider_unavailable",
+    ):
         raise ContractError("episode_research_" + state["state"])
     if state.get("operation_error"):
         raise ContractError("episode_research_" + state["operation_error"])
@@ -82,7 +88,7 @@ def resolve_terminal(parent, writing_runner, progress, question, *, guard=lambda
     ).result
 
 
-def run_line(child, writing_runner, progress, approval, guard=lambda: None):
+def run_line(child, writing_runner, progress, approval, guard=lambda: None, *, client=None, sleep=None):
     """Read pages into the paused writing run's sources, then record the researcher's result."""
     from podgen.research.hosted.contracts import ResearchConfig
     from podgen.research.line.client import OpenAIResponses
@@ -104,5 +110,11 @@ def run_line(child, writing_runner, progress, approval, guard=lambda: None):
     )
     profile = ResearchConfig.model_validate(child.get("manifest")["config"]).profile
     return advance_line(
-        child, OpenAIResponses(profile), reader, approval_if_missing=approval, guard=guard, indexer=indexer
+        child,
+        client or OpenAIResponses(profile),
+        reader,
+        approval_if_missing=approval,
+        guard=guard,
+        indexer=indexer,
+        **(dict(sleep=sleep) if sleep is not None else {}),
     )

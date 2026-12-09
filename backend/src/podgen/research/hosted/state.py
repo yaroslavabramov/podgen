@@ -79,6 +79,9 @@ def status(journal, *, projection=None):
         value.update(state="needs_attention", operation_error=saved["integrity_error"])
     elif result:
         value.update(state="completed", result_ref=journal.ref("result").model_dump(mode="json"))
+        if result.get("cost_usd") is not None:
+            # Line research prices its own receipts at pinned rates; hosted jobs have no invoice.
+            value.update(cost_usd=result["cost_usd"], cost_basis=result["cost_basis"], usage=result["usage"])
     elif current:
         value["state"] = (
             "result_processing_required" if current["status"] == "completed" else current["status"]
