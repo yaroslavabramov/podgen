@@ -44,7 +44,7 @@ def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None
     if ordinary["decision"] != "needs_research":
         blind, blind_ref = call(BLIND[index], **base)
         if policy == DIRECT:
-            qualified = direct(blind)
+            qualified = direct(blind, final=index == len(ORDINARY) - 1)
         old_tasks = previous.tasks if previous else []
         if policy != DIRECT and (
             blind["findings"] or any(row["reading"] == "qualifications" for row in old_tasks)

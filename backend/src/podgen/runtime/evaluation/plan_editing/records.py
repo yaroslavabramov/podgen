@@ -64,7 +64,7 @@ def verify_approval(journal, decision, ref):
     if decision["contract"] == DIRECT:
         if judgments or decision["judgment_ref"]:
             raise ContractError("plan_editorial_direct_policy_has_no_judgment")
-        qualified = direct(blind["output"])
+        qualified = direct(blind["output"], final=index == len(ORDINARY) - 1)
     elif judgments:
         (judgment,) = judgments
         if judgment["stage"] != JUDGMENT[index] or judgment["review_dependencies"] != {

@@ -109,3 +109,7 @@ def test_direct_policy_sends_every_qualification_observation_to_the_planner_with
     except Exception as error:  # the ordinary review schema owns its own required fields
         raise AssertionError(error) from error
     assert combined["decision"] == "revise" and [t["reading"] for t in tasks] == ["qualifications"]
+    last = direct(reading, final=True)
+    assert last["decision"] == "accept" and last["findings"][0]["priority"] == "optional"
+    closing, closing_tasks = combine(ordinary, last)
+    assert closing["decision"] == "accept" and closing_tasks == []

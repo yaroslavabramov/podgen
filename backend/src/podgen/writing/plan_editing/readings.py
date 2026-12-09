@@ -77,12 +77,15 @@ def qualify(raw, candidate, blind, tasks):
     return reviewed
 
 
-def direct(reading):
-    """Every independent qualification observation is planner work; the planner keeps what it must."""
+def direct(reading, *, final=False):
+    """Every independent qualification observation is planner work; the planner keeps what it must.
+
+    The last editorial round has no further revision. Its observations stay on record as
+    optional notes, so remaining wording cannot fail an otherwise accepted plan."""
     findings = [
         dict(
             targets=list(item["targets"]),
-            priority="important",
+            priority="optional" if final else "important",
             observation=item["observation"],
             requested_change=item["requested_change"],
             preserve=[],
@@ -90,7 +93,7 @@ def direct(reading):
         )
         for item in reading["findings"]
     ]
-    return {"decision": "revise" if findings else "accept", "findings": findings}
+    return {"decision": "revise" if findings and not final else "accept", "findings": findings}
 
 
 def combine(ordinary, qualified):
