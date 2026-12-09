@@ -1,6 +1,7 @@
 """Persist full extractor output and exact text ranges, with no inferred original anchors."""
 
 import re
+from bisect import bisect_right
 from uuid import uuid5
 
 from podgen.domain.canonical import digest
@@ -179,12 +180,12 @@ def publish_document(
             )
         )
         blocks = []
-        for i, match in enumerate(re.finditer(r"\S(?:.*?\S)?(?=\n\s*\n|$)", extracted.text, re.DOTALL)):
+        for i, match in enumerate(paragraph_spans(extracted.text)):
             blocks.append(
                 dict(
                     block_id=str(uuid5(store.operation, role + ":block:" + str(i))),
                     kind="paragraph",
-                    text_range=[match.start(), match.end()],
+                    text_range=[match[0], match[1]],
                     original_anchor=dict(
                         basis="extracted_text_only_no_verified_dom_or_pdf_anchor",
                         extracted_text_sha256=text_proof.ref.sha256,
@@ -255,3 +256,36 @@ def publish_document(
     if "result" in values.payloads:
         store.completed = values.payloads["result"]
     return values.payloads[outcome_key]
+
+
+_NONSPACE = re.compile(r"\S")
+_BEFORE_BLANK = re.compile(r"\S(?=\n\s*\n)")
+
+
+def paragraph_spans(text):
+    """The spans of re.finditer(r"\\S(?:.*?\\S)?(?=\\n\\s*\\n|$)", text, DOTALL), in linear time.
+
+    That pattern rescans the rest of the text from every candidate start and is quadratic
+    on a long text without blank lines. Its greedy optional group ends a span at the first
+    later non-space followed by a blank line or the end, and at the start itself only
+    when no later one exists. Existing representations keep identical block ranges.
+    """
+    n = len(text)
+    ends = {m.start() for m in _BEFORE_BLANK.finditer(text)}
+    for position in (n - 1, n - 2):
+        if 0 <= position and not text[position].isspace() and (position == n - 1 or text[n - 1] == "\n"):
+            ends.add(position)
+    ends = sorted(ends)
+    spans, cursor = [], 0
+    while (match := _NONSPACE.search(text, cursor)) is not None:
+        start = match.start()
+        later = bisect_right(ends, start)
+        if later < len(ends):
+            end = ends[later]
+        elif ends and ends[later - 1] == start:
+            end = start
+        else:
+            break
+        spans.append((start, end + 1))
+        cursor = end + 1
+    return spans
