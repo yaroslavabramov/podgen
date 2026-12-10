@@ -33,12 +33,14 @@ WITH requested AS NOT MATERIALIZED (
 ), roles AS MATERIALIZED (
  SELECT o.owner_id,m.role FROM (SELECT DISTINCT owner_id FROM owners) o LEFT JOIN project_members m
  ON m.project_id=o.owner_id AND m.actor_id=:actor
-), denied_entries AS (
+), denied_entries AS MATERIALIZED (
  SELECT d.project_id,d.entry_id FROM execution_entry_denials d JOIN roles ON roles.owner_id=d.project_id
  UNION ALL
  SELECT e.project_id,e.entry_id FROM blob_access_revocations v JOIN roles ON roles.owner_id=v.project_id
  JOIN execution_entries e ON e.project_id=v.project_id AND e.owned_hashes @> ARRAY[v.sha256]
-), denied_identities AS (
+), denied_identities AS MATERIALIZED (
+ -- Computed once. Inlined, a generic plan rescans execution_entries for every
+ -- requirement row: 23 s for 3,480 requirements against 40K entries.
  SELECT i.project_id,'artifact' AS kind,i.revision_id::text AS identity
  FROM invalidations i JOIN roles ON roles.owner_id=i.project_id WHERE i.category='access'
  UNION ALL
