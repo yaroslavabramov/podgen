@@ -14,6 +14,10 @@ from podgen.writing.reading_audit.consistency import from_manifest as consistenc
 from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.reading_audit.memory_projection import STABLE_REFERENCES
 from podgen.writing.reading_audit.memory_projection import from_manifest as memory_from_manifest
+from podgen.writing.reading_audit.recheck_evidence_budget import BUDGET_CHARS as EVIDENCE_BUDGET
+from podgen.writing.reading_audit.recheck_evidence_budget import KEY as EVIDENCE_KEY
+from podgen.writing.reading_audit.recheck_evidence_budget import VERSION as EVIDENCE_VERSION
+from podgen.writing.reading_audit.recheck_evidence_budget import from_manifest as evidence_from_manifest
 from podgen.writing.reading_audit.registry import from_manifest
 from podgen.writing.reading_audit.validation import decisions
 from podgen.writing.revision.task_verification import comparison
@@ -23,6 +27,18 @@ from ..request_payload import request_payload
 from .evidence import snapshots
 from .memory import current_packet, fingerprint, project
 from .reference_text import alias_number, fields, text_aliases
+
+
+def bounded_recheck(journal, run_id, stage, manifest):
+    """Pinned by the run, or authorized for this stage's current attempt after it did not fit."""
+    if base_stage(stage) != "fact-review" or stage == base_stage(stage):
+        return False  # only a factual recheck receives previous evidence
+    if evidence_from_manifest(manifest) == EVIDENCE_VERSION:
+        return True
+    from ..recheck_evidence_recovery import KIND
+
+    current = journal.invocation(run_id, stage)
+    return current is not None and current["attempt_kind"] == KIND
 
 
 @dataclass(frozen=True)
@@ -35,9 +51,12 @@ class AuditContext:
     retained_decisions: tuple[dict, ...] = ()
 
 
-def prepare(journal, run_id, stage, manifest, materials, script, script_ref):
+def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, bounded_evidence=None):
+    """`bounded_evidence` None infers the projection from the run pin and the stage's attempt."""
     if from_manifest(manifest) is None or base_stage(stage) not in ("reader-review", "fact-review"):
         return None
+    if bounded_evidence is None:
+        bounded_evidence = bounded_recheck(journal, run_id, stage, manifest)
     consistency = consistency_from_manifest(manifest)
     memory_projection = memory_from_manifest(manifest)
     fact = base_stage(stage) == "fact-review"
@@ -206,7 +225,10 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref):
                 materials,
                 snapshot_index,
                 read_source_available=readable,
+                budget=EVIDENCE_BUDGET if bounded_evidence else None,
             )
+            if bounded_evidence:
+                binding[EVIDENCE_KEY] = EVIDENCE_VERSION
     binding["memory_view_hash"] = digest(view)
     binding["previous_evidence_hash"] = digest(previous_evidence)
     return AuditContext(

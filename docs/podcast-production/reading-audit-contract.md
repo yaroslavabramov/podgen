@@ -198,3 +198,13 @@ Saved `/2` and `/3` schemas, instructions, payloads, evidence transfer rules and
 existing local-readmission grants keep their pins. `/4` changes new ordinary
 rechecks; it does not replace the separately authorized local admission of a
 previously rejected response.
+
+## Bounded recheck evidence
+
+A factual recheck receives the evidence behind the previous reading's decisions. Under `shared-packet-evidence/2` every passage behind a decision under review was sent as full text, so a thorough first reading could make the recheck request exceed the model window: on the hour history episode 36 passages (207K characters, one passage twice) produced a 116K-token first request that could not be sent (`research_context_checkpoint_unavailable`).
+
+New runs pin `reading_audit_recheck_evidence: bounded-recheck-evidence/1`. Readable passages behind decisions under review are kept as text within 60,000 characters, contradicted and unsupported decisions first; a passage already sent is not repeated; every other readable passage goes as its exact `read_source` range. A passage without one unambiguous readable range stays as text. Runs without the pin keep the earlier projection.
+
+A run created before the pin whose recheck stopped before its first request was sent may be retried once explicitly (`recheck_evidence_retry`, authorization `recheck-evidence-retry/1`). The new attempt carries the original request with only `previous_evidence` replaced by the bounded projection, binds the failure event, and is verified with the same projection; the stopped attempt and its count stay unchanged. On the episode above the retry reduced the request from 443K to 300K characters (evidence 210K to 70K, 10 of 49 passages as text) and the recheck completed.
+
+Tests: `backend/tests/test_fact_recheck_evidence.py` (budget, priority, repeated passage), `backend/tests/test_recheck_evidence_retry.py` (lineage, exact request swap). The retry authorization itself was exercised only on the production database run.

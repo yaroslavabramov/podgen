@@ -152,3 +152,55 @@ def test_new_contract_does_not_turn_ambiguous_packet_h_into_a_source_read(monkey
     with pytest.raises(ContractError, match="audit_finding_read_ambiguous"):
         _locator(value, materials, index, corpus, require_unique=True)
     assert _locator(value, materials, index, corpus).startswith("S1:")  # Historical replay unchanged.
+
+
+def test_bounded_recheck_keeps_contested_text_within_budget_and_sends_each_passage_once(monkeypatch):
+    import json
+
+    from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
+    from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
+    from tests.test_reading_audit_evidence import catalog
+
+    materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
+    value = deepcopy(current_catalog(journal, root, materials, index, corpus)["E1"])
+    # H1 and H2 retain the same passage; H3 is another range of the same source.
+    other = deepcopy(value)
+    other["source_selectors"][0].update(start=0, end=5)
+    catalog_ = dict(H1=value, H2=deepcopy(value), H3=other)
+
+    def decision(verdict, alias, update):
+        return dict(
+            requires_update=update,
+            verdict=verdict,
+            source_refs=[dict(from_review="previous", evidence_id=alias)],
+        )
+
+    def context():
+        return dict(
+            previous_decisions=[
+                decision("supported", "H1", True),
+                decision("supported", "H2", True),
+                decision("contradicted", "H3", False),
+            ],
+            previous_evidence=[
+                dict(evidence_id=alias, original_id="E1", kind="source_read", content=deepcopy(row["content"]))
+                for alias, row in catalog_.items()
+            ],
+        )
+
+    unbounded = context()
+    compact(unbounded, catalog_, materials, index)
+    assert all("read_source" not in row for row in unbounded["previous_evidence"])
+
+    size = len(json.dumps(unbounded["previous_evidence"][0], ensure_ascii=False))
+    roomy = context()
+    compact(roomy, catalog_, materials, index, budget=10 * size)
+    full = [row["evidence_id"] for row in roomy["previous_evidence"] if "read_source" not in row]
+    assert full == ["H1", "H3"]  # the repeated passage goes once, as text; its repeat as a range
+    assert roomy["previous_evidence"][1]["read_source"]["start"] == value["source_selectors"][0]["start"]
+
+    tight = context()
+    compact(tight, catalog_, materials, index, budget=size)
+    full = [row["evidence_id"] for row in tight["previous_evidence"] if "read_source" not in row]
+    assert full == ["H3"]  # the contradicted decision's text is kept first
+    assert [row["evidence_id"] for row in tight["previous_evidence"]] == ["H1", "H2", "H3"]

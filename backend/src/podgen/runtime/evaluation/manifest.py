@@ -30,6 +30,8 @@ from podgen.writing.reading_audit.consistency import CURRENT as CONSISTENCY_VERS
 from podgen.writing.reading_audit.consistency import KEY as CONSISTENCY_KEY
 from podgen.writing.reading_audit.memory_projection import KEY as MEMORY_KEY
 from podgen.writing.reading_audit.memory_projection import STABLE_REFERENCES as MEMORY_VERSION
+from podgen.writing.reading_audit.recheck_evidence_budget import KEY as EVIDENCE_KEY
+from podgen.writing.reading_audit.recheck_evidence_budget import VERSION as EVIDENCE_VERSION
 from podgen.writing.research_materials.source_instruction_variant import KEY as SOURCE_INSTRUCTIONS_KEY
 from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
@@ -209,12 +211,13 @@ def create_manifest(repo, generation, command, journal, materials):
     if command.recording is not None:
         from podgen.writing.prompts.composition import read as read_prompt
         from podgen.writing.recording import LISTENER, TELLER
+        from podgen.writing.recording_opening import OPENING_ROLE
 
         from .recording_stage import KEY as RECORDING_KEY
         from .recording_stage import pin as recording_pin
 
         recording_prompts = {}
-        for role in (TELLER, LISTENER):
+        for role in (TELLER, LISTENER, OPENING_ROLE):
             prompt = repo.create(
                 command.project_id,
                 "PromptDefinition",
@@ -290,6 +293,7 @@ def create_manifest(repo, generation, command, journal, materials):
             manifest["reading_audit_contract"] = behavior.reading_audit
             manifest[CONSISTENCY_KEY] = CONSISTENCY_VERSION
             manifest[MEMORY_KEY] = MEMORY_VERSION
+            manifest[EVIDENCE_KEY] = EVIDENCE_VERSION
     if editorial and behavior.name == "production/1":
         from . import cost_budget
 
