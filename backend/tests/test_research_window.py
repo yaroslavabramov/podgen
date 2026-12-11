@@ -102,3 +102,69 @@ def test_actual_tool_result_fits_or_remains_reopenable_after_checkpoint(monkeypa
             journal.read_blob(ref, BlobRef.model_validate(segment["data"]["conversation_blob"]))
         )
         assert any(item.get("type") == "function_call_output" and "E1" in item["output"] for item in saved)
+
+
+@pytest.mark.parametrize("refusals", [1, 3])
+def test_a_refused_state_save_is_returned_to_the_model_a_bounded_number_of_times(monkeypatch, refusals):
+    journal, profile, limits, corpus = research_setup(monkeypatch)
+    journal.root["stage"] = "fact-review"
+    profile.context_limit = 200000
+    body = bind(
+        journal.request(journal.root), "fact-review", profile, journal.snapshot["source_tool_contract"]
+    )
+    journal.root["request_record_id"] = journal.store_request(body)
+    sent = []
+
+    def save(payload, turn, resume_state):
+        state = dict(state="Notes so far.", resume_state=resume_state, receipt_ids=["E1"])
+        item = dict(
+            type="function_call",
+            status="completed",
+            call_id=f"save{turn}",
+            name="save_working_state",
+            arguments=json.dumps(state),
+        )
+        return answer(payload, turn, [item])
+
+    def handler(request):
+        payload = json.loads(request.content)
+        outputs = [item for item in payload["input"] if item.get("type") == "function_call_output"]
+        if request.url.path.endswith("/input_tokens"):
+            # The window fills after the first read, but the state-saving request itself still fits.
+            return httpx2.Response(200, json={"input_tokens": 160000 if outputs else 100})
+        sent.append(payload)
+        turn = int(payload["metadata"]["podgen_source_turn"])
+        if turn == 0:
+            return answer(payload, turn, [call(1)])
+        if turn <= refusals:
+            assert [t.get("name") for t in payload["tools"]] == ["save_working_state"]
+            if turn > 1:  # the model is shown why its previous save was refused
+                assert "invalid_working_state_or_receipt" in json.dumps(outputs[-1]["output"])
+            return save(payload, turn, "")
+        if turn == refusals + 1:
+            assert [t.get("name") for t in payload["tools"]] == ["save_working_state"]
+            assert "invalid_working_state_or_receipt" in json.dumps(outputs[-1]["output"])
+            return save(payload, turn, "Continue from the first source.")
+        assert len(payload["tools"]) > 1 and not outputs
+        return answer(payload, turn, [final()])
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
+        gateway = ModelGateway(
+            journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
+        )
+        root = journal.root
+        if refusals == 1:
+            assert invoke(gateway, root, profile, limits) == '{"answer":"done"}'
+            assert len(sent) == 4  # read, refused save, accepted save, answer in a fresh window
+        else:
+            with pytest.raises(RunFailure, match="research_context_checkpoint_invalid"):
+                invoke(gateway, root, profile, limits)
+            assert len(sent) == 4  # read and three refused saves; a fourth is not requested
+        # Replaying the role repeats neither the paid turns nor the decision.
+        root["status"] = "tool_running"
+        if refusals == 1:
+            assert invoke(gateway, root, profile, limits) == '{"answer":"done"}'
+        else:
+            with pytest.raises(RunFailure, match="research_context_checkpoint_invalid"):
+                invoke(gateway, root, profile, limits)
+        assert len(sent) == 4
