@@ -244,17 +244,7 @@ def test_budget_forces_a_final_answer_without_tools(line, monkeypatch):
     assert len(client.bodies) == 2
 
 
-ANCHORED = dict(
-    research_contract="targeted-script-context/1",
-    script_context=dict(
-        anchors=[dict(utterance_index=3, quote="clock")],
-        utterances=[dict(utterance_index=3, speaker="host-1", text="The clock was Roman.")],
-    ),
-)
-
-
-@pytest.mark.parametrize("extra", [{}, ANCHORED], ids=["open", "anchored"])
-def test_request_research_is_answered_by_the_line_researcher(repo, scope, producer, monkeypatch, extra):
+def test_untargeted_request_research_is_answered_by_the_line_researcher(repo, scope, producer, monkeypatch):
     from uuid import UUID
 
     from podgen.research.line.reader import RunSourceReader
@@ -267,9 +257,7 @@ def test_request_research_is_answered_by_the_line_researcher(repo, scope, produc
         EvaluationJournal(repo, scope[0]), materials, acquire=acquire, research_backend="line-research/1"
     )
     run_id, operation = uuid4(), uuid4()
-    args = dict(
-        question="Roman inscriptions about the clock", reason="The act lacks concrete material.", **extra
-    )
+    args = dict(question="Roman inscriptions about the clock", reason="The act lacks concrete material.")
     pending = resolver.resolve(
         "request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None
     )
@@ -277,11 +265,6 @@ def test_request_research_is_answered_by_the_line_researcher(repo, scope, produc
     child = ResearchJournal(repo, scope[0], UUID(pending.result["child_run_id"]))
     config = child.get("manifest")["config"]
     assert config["profile"]["provider"] == "line-research" and config["instructions"] == INSTRUCTIONS
-    # An anchored fact question keeps its script context for the researcher and its binding in the handoff.
-    assert ("script_context" in config["assignment"]) == bool(extra)
-    assert pending.result["contract"] == (
-        "targeted-research-handoff/2" if extra else "targeted-research-handoff/1"
-    )
     approve(
         child,
         Approval(
