@@ -22,16 +22,15 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
     episode_assignment = resolver.materials.packet.assignment.model_dump(mode="json")
     episode_assignment.pop("duration_estimate", None)
     targeted = arguments.get("research_contract") == "targeted-script-context/1"
+    from podgen.research.line.commissions import commission
+
     from .targeted import INSTRUCTIONS
 
-    line = resolver.research_backend is not None and not targeted
-    if line:
-        from podgen.research.hosted.contracts import LineResearchProfile
-        from podgen.research.line.instructions import INSTRUCTIONS as LINE_INSTRUCTIONS
+    line = commission(resolver.research_backend, bound=targeted)
     config = ResearchConfig(
         run_id=child.run_id,
-        instructions=LINE_INSTRUCTIONS if line else INSTRUCTIONS if targeted else parent["instructions"],
-        profile=LineResearchProfile() if line else parent["profile"],
+        instructions=line.instructions if line else INSTRUCTIONS if targeted else parent["instructions"],
+        profile=line.profile if line else parent["profile"],
         assignment=dict(
             user_request=arguments["question"],
             output_language=resolver.materials.output_language,
@@ -73,7 +72,9 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
             )
         )
     guard()
-    if targeted:
+    if targeted and not (line and resolver.report_delivery is None):
+        # A bound answer is delivered as a retained report whoever researched it. The researcher's
+        # report is findings, not the hosted answer document, so it needs report delivery.
         from .targeted_resolution import resolve
 
         return resolve(resolver, store, key, child, arguments, guard)

@@ -239,6 +239,7 @@ class Pass:
             tools_key = _key(self.index, turn, "tools")
             tools = self.journal.get(tools_key)
             calls = [item for item in value.get("output", []) if item.get("type") == "function_call"]
+            replayed = tools is not None
             if tools is None and calls:
                 outputs = []
                 for call in calls:
@@ -253,8 +254,12 @@ class Pass:
                 self.journal.put(tools_key, dict(outputs=outputs))
                 tools = dict(outputs=outputs)
             for row in (tools or {}).get("outputs", []):
-                if row["result"].get("source_id"):
-                    reads[row["url"]] = row["result"]["source_id"]
+                source_id = row["result"].get("source_id")
+                if source_id and replayed:
+                    # The journal keeps the name the reading run gave the page; this run may differ.
+                    source_id = self.reader.source_for(row["url"], source_id)
+                if source_id:
+                    reads[row["url"]] = source_id
             if not calls or request["final"]:
                 return dict(
                     state="completed", spent=self.spent, reads=reads, text=output_text(value), turns=turn + 1

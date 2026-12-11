@@ -184,8 +184,12 @@ class ToolHandoffProvider(ResearchProvider):
 
 
 def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, producer, monkeypatch):
-    # The planner's untargeted question goes to the line researcher; the script-bound
-    # fact question is a hosted job whose empty poll and timeout must not repeat work.
+    # A run pinned to the researcher for open questions only: the planner's question goes to the
+    # line researcher; the script-bound fact question is a hosted job whose empty poll and timeout
+    # must not repeat work.
+    from podgen.research.line import pinning
+
+    monkeypatch.setattr(pinning, "VERSION", pinning.OPEN_QUESTIONS)
     config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
     config = config.model_copy(
         update=dict(settings=config.settings.model_copy(update=dict(max_research_jobs=3)))
@@ -266,7 +270,7 @@ class LineModel:
         self.bodies.append(body)
         n = len(self.bodies)
         usage = dict(input_tokens=1000, output_tokens=100, input_tokens_details=dict(cached_tokens=0))
-        if n == 1:
+        if "previous_response_id" not in body:
             call = dict(
                 type="function_call",
                 call_id="read-article",
@@ -283,14 +287,16 @@ class LineModel:
                 quote=ARTICLE[:60],
             )
         ]
-        text = json.dumps(dict(findings=found if n == 2 else [], leads=[]))
+        text = json.dumps(dict(findings=found, leads=[]))
         message = dict(type="message", content=[dict(type="output_text", text=text)])
         return dict(id=f"line_{n}", status="completed", output=[message], usage=usage)
 
 
-def test_planner_research_request_is_answered_by_the_line_researcher_inside_the_episode(
+def test_planner_and_fact_questions_are_answered_by_the_line_researcher_inside_the_episode(
     repo, scope, producer, monkeypatch
 ):
+    from podgen.research.line.instructions import BOUND_INSTRUCTIONS, INSTRUCTIONS
+
     config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
     config = config.model_copy(
         update=dict(settings=config.settings.model_copy(update=dict(max_research_jobs=3)))
@@ -299,19 +305,38 @@ def test_planner_research_request_is_answered_by_the_line_researcher_inside_the_
     models, line = ToolHandoffProvider(), LineModel()
     runner.writer.provider_factory = lambda _: models
     runner.line_client = line
-    hosted = Provider(completed(), response(), completed(targeted=True))
+    hosted = Provider(completed())
     runner.research_provider = hosted
     prepare(repo, project, config)
     result = runner.run()
     assert result["status"] == "assembled" and models.requested == {"plan", "fact-review"}
     jobs = [ResearchJournal(repo, project, UUID(run_id)) for run_id in result["progress"]["research_jobs"]]
-    providers = [job.get("manifest")["config"]["profile"].get("provider", "gemini") for job in jobs]
-    assert providers == ["gemini", "line-research", "gemini"]
-    # The planner's question went to the line researcher; only the script-bound fact question was hosted.
-    assert [name for name, _ in hosted.calls] == ["submit", "submit", "get"]
-    # One finding is below the pass threshold, so the line ends after its first pass.
-    assert len(line.bodies) == 2 and line.bodies[0]["model"] == "gpt-6.1-terra"
+    configs = [job.get("manifest")["config"] for job in jobs]
+    assert [c["profile"].get("provider", "gemini") for c in configs] == [
+        "gemini",
+        "line-research",
+        "line-research",
+    ]
+    # Only the dossier was hosted research; both questions went to the line researcher.
+    assert [name for name, _ in hosted.calls] == ["submit"]
+    # One finding is below the pass threshold, so the planner's line ends after its first pass;
+    # a question bound to the script is a single pass by its commission.
+    assert len(line.bodies) == 4 and line.bodies[0]["model"] == "gpt-6.1-terra"
+    assert [c["instructions"] for c in configs[1:]] == [INSTRUCTIONS, BOUND_INSTRUCTIONS]
+    assert configs[2]["profile"]["max_passes"] == 1 and "script_context" in configs[2]["assignment"]
     findings = jobs[1].get("result")["line_research"]["findings"]
     assert [f["source_id"] for f in findings] == ["S11"] and findings[0]["start"] == 0  # the dossier's source
     run = UUID(result["progress"]["writing_run_id"])
-    assert EvaluationJournal(repo, project).invocation(run, "plan")["status"] == "completed"
+    journal = EvaluationJournal(repo, project)
+    assert journal.invocation(run, "plan")["status"] == "completed"
+    # The fact reviewer resumed with the answer as a retained report whose page is this run's source.
+    delivered = [
+        json.loads(item["output"])
+        for body in models.requests
+        if body["metadata"]["podgen_stage"] == "fact-review"
+        for item in body["input"]
+        if item.get("type") == "function_call_output" and item.get("call_id") == "fact-review_question"
+    ]
+    assert delivered and delivered[-1]["status"] == "resolved"
+    assert delivered[-1]["report_id"].startswith("X") and "S11" in json.dumps(delivered[-1]["sources"])
+    assert "Source: https://example.com/article" in delivered[-1]["report_excerpt"]["text"]

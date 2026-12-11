@@ -9,6 +9,7 @@ class RunSourceReader:
         self.admitted = admitted
         self.packet_texts = texts(resolver.materials)
         self.cache = {}
+        self.documents = None
 
     def _packet_text(self, source_id):
         source = next(s for s in self.resolver.materials.packet.sources if s.source_id == source_id)
@@ -27,6 +28,39 @@ class RunSourceReader:
                     self.cache.setdefault(admission.source_id, str(admission.text))
         return self.cache[source_id]
 
+    def source_for(self, url, saved):
+        """This run's name for a page a journaled read named.
+
+        A resumed line can belong to an order another run began. A source name is local to a run,
+        so it is reused only when it names the same document here; otherwise the page is admitted
+        to this run. Without a readable page the read supports no finding.
+        """
+        from podgen.domain.errors import ContractError
+        from podgen.research.hosted.corpus_acquisition import document_url
+        from podgen.research.materials.resolver import same_document
+
+        try:
+            canonical = document_url(url)
+        except (ValueError, ContractError):
+            return None
+        if self.documents is None:
+            # One authorized batch for the whole resume, shared with the texts quotes are checked in.
+            self.documents = {
+                s.source_id: (s.reported_url, s.resolved_url)
+                for s in self.resolver.materials.packet.sources
+                if s.document
+            }
+            for admission in self.admissions():
+                self.cache.setdefault(admission.source_id, str(admission.text))
+                catalog = admission.catalog
+                self.documents[admission.source_id] = (
+                    catalog.get("reported_url"),
+                    catalog.get("resolved_url"),
+                )
+        if any(known and same_document(known, canonical) for known in self.documents.get(saved, ())):
+            return saved
+        return self.read(url, 0, 1).get("source_id")
+
     def read(self, url, start, window):
         resolution = self.resolver.document(self.store, url, self.guard)
         result = resolution.result
@@ -36,6 +70,9 @@ class RunSourceReader:
         for admission in resolution.admissions:
             if admission.source_id == source_id:
                 self.cache[source_id] = str(admission.text)
+                if self.documents is not None:
+                    catalog = admission.catalog
+                    self.documents[source_id] = (catalog.get("reported_url"), catalog.get("resolved_url"))
                 if self.admitted is not None:
                     self.admitted(admission)
         text = self.text(source_id)

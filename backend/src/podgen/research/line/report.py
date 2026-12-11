@@ -1,7 +1,10 @@
-"""The researcher's findings as a supplemental report: each item names its read source."""
+"""The researcher's findings as a supplemental report: each item names the page it was read from."""
 
 
 def render(config, findings, leads):
+    # A question bound to script turns is one order shared by every run that asks it, and each run
+    # names its sources itself. Its report cites pages by URL; a run's own line cites its sources.
+    shared = "script_context" in config.assignment
     lines = ["# " + config.assignment["user_request"], ""]
     for item in findings:
         lines += [
@@ -11,7 +14,9 @@ def render(config, findings, leads):
             "",
             "> " + item["quote"],
             "",
-            f"Source {item['source_id']}, characters {item['start']}–{item['end']}: {item['url']}"
+            f"Source: {item['url']}"
+            if shared
+            else f"Source {item['source_id']}, characters {item['start']}–{item['end']}: {item['url']}"
             if "start" in item
             else f"Source {item['source_id']}: {item['url']}",
             "",
