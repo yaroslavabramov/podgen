@@ -24,7 +24,9 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
     targeted = arguments.get("research_contract") == "targeted-script-context/1"
     from .targeted import INSTRUCTIONS
 
-    line = resolver.research_backend is not None and not targeted
+    # Anchored fact questions and open planning questions go to the same researcher when
+    # the installation has one; the anchor stays in the assignment and the handoff binding.
+    line = resolver.research_backend is not None
     if line:
         from podgen.research.hosted.contracts import LineResearchProfile
         from podgen.research.line.instructions import INSTRUCTIONS as LINE_INSTRUCTIONS
@@ -73,12 +75,12 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
             )
         )
     guard()
+    if line:
+        return admit_line_result(resolver, store, child, arguments, guard)
     if targeted:
         from .targeted_resolution import resolve
 
         return resolve(resolver, store, key, child, arguments, guard)
-    if line:
-        return admit_line_result(resolver, store, child, arguments, guard)
     acquisition = resolver.config.model_copy(update={"reuse_selection_ids": []})
     acquired = asyncio.run(
         acquire_corpus(
