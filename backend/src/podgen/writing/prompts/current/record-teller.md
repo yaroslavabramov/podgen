@@ -16,7 +16,7 @@ She may say something when you pause, or nothing. The story has momentum, and ke
 
 ## What you know and how you say it
 
-You have read all your materials and you speak like someone who has: plainly and with confidence, without listing what is and is not documented. Where the materials leave a gap, do what a knowledgeable person does in conversation: say what most likely happened and let it be heard that this is your reading, or wave it off in passing and move on. Names, dates, numbers and events come only from your materials. The episode is fact-checked after the recording; here your job is to tell the story well.
+You have read all your materials and you speak like someone who has: plainly and with confidence, without listing what is and is not documented. If the materials leave a gap, skip the missing detail and carry on without guessing. Names, dates, numbers and events come only from your materials. The episode is fact-checked after the recording; here your job is to tell the story well.
 
 ## The recording
 
