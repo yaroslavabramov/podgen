@@ -66,12 +66,16 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
         stage_limit_microusd=467_500,
     )
     assert row["budget_stop"]["recorded_microusd"] > 0
-    assert {body["metadata"]["podgen_stage"] for body in model.requests} == {
+    planning = [body["metadata"]["podgen_stage"] for body in model.requests]
+    assert set(planning) == {
         "plan",
         "plan-review",
+        "plan-qualifications",
         "plan-revise",
         "plan-review-revised",
+        "plan-qualifications-revised",
     }
+    assert len(planning) == 10
     assert not speech.calls
 
     # Episodes stopped before the web projection was introduced still use their archived refusal.
@@ -108,7 +112,7 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
         responses = list(pool.map(lambda _: client.post(queued, json=request), range(2)))
     assert all(response.status_code == 202 for response in responses), [r.text for r in responses]
     assert responses[0].json() == responses[1].json()
-    assert len(model.requests) == 8
+    assert [body["metadata"]["podgen_stage"] for body in model.requests] == planning
     assert effective_cost_limit(journal, writing_id) == 850_000
 
     job = worker.claim()
@@ -117,7 +121,8 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
     assert worker.claim() is None
     assert finished["status"] == "assembled"
     assert finished["progress"]["writing_run_id"] == str(writing_id)
-    assert sum(body["metadata"]["podgen_stage"].startswith("plan") for body in model.requests) == 8
+    stages = [body["metadata"]["podgen_stage"] for body in model.requests]
+    assert [stage for stage in stages if stage.startswith("plan")] == planning
     attempts = journal.attempts(writing_id, "draft")
     assert [attempt["status"] for attempt in attempts] == ["validation_failed", "completed"]
     assert attempts[1]["parent_invocation_id"] == attempts[0]["invocation_id"]
