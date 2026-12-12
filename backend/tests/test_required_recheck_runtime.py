@@ -123,6 +123,9 @@ def test_normal_cycle_rejects_open_required_task_before_false_finalization(
     # Simulate a finalized /2 record written before the validator fix. The
     # original immutable fixture is not modified in storage.
     with monkeypatch.context() as corrupt:
+        # A legacy outcome predates the current validation proof. Force a new
+        # validator identity so all three entry points replay the saved review.
+        corrupt.setattr("podgen.runtime.evaluation.reading_validation.VERSION", "test-recertification/1")
         corrupt.setattr(EvaluationJournal, "output", invalid_saved_review)
         with pytest.raises(ValidationError, match="keep_has_open_task"):
             read_outcome(journal, options["run_id"])
