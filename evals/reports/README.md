@@ -1,5 +1,9 @@
 # Recorded evaluation results
 
+## Dialogue generation audit, 13 December 2026
+
+[Production settings and experimental variants](2026-12-13-generation-audit/README.md) · [Matched requests, plan decisions and dialogue examples](2026-12-13-generation-audit/evidence.md). Covers the cable, John Snow, Pisa and the hour-long history episode. The audit reused recorded requests and responses.
+
 ## Laying the Atlantic telegraph cable
 
 Could the writing pipeline tell a 30–33 minute documentary from a retained research corpus? The planner and its editor ran on the same materials in two trials. The first trial stopped during the initial factual reading after reaching the cumulative input-token limit. The second allowed a model to request several independent source reads in a single turn and used a USD budget.
