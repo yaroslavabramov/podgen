@@ -3,6 +3,7 @@
 from podgen.domain.errors import ContractError
 
 from . import FACT_SCHEMA, KEY, READER_SCHEMA, RECHECK_SCHEMA, VERSION
+from .consistency import DELTA_VERSIONS, EVIDENCE_VERSION
 from .schemas import AuditedFact, AuditedReader
 
 
@@ -30,9 +31,7 @@ def from_manifest(manifest):
 
 
 def model(stage, *, consistency_contract=None):
-    from .consistency import DELTA_VERSION
-
-    if stage.startswith("fact-review-") and consistency_contract == DELTA_VERSION:
+    if stage.startswith("fact-review-") and consistency_contract in DELTA_VERSIONS:
         from .recheck_schema import FactRecheck
 
         return FactRecheck
@@ -44,17 +43,19 @@ def model(stage, *, consistency_contract=None):
 
 
 def schema(stage, *, consistency_contract=None):
-    from .consistency import DELTA_VERSION
-
-    if stage.startswith("fact-review-") and consistency_contract == DELTA_VERSION:
+    if stage.startswith("fact-review-") and consistency_contract in DELTA_VERSIONS:
         from .recheck_schema import schema as recheck_schema
 
-        return recheck_schema()
-    result = model(stage).model_json_schema()
-    from .descriptions import describe_fact, describe_reader
+        result = recheck_schema()
+    else:
+        from .consistency import describe
+        from .descriptions import describe_fact, describe_reader
 
-    (describe_fact if model(stage) is AuditedFact else describe_reader)(result)
-    from .consistency import describe
+        result = model(stage).model_json_schema()
+        (describe_fact if model(stage) is AuditedFact else describe_reader)(result)
+        describe(result, consistency_contract)
+    if consistency_contract == EVIDENCE_VERSION and stage.startswith("fact-review"):
+        from .uncited import require_evidence_schema
 
-    describe(result, consistency_contract)
+        require_evidence_schema(result)
     return result

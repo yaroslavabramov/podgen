@@ -32,7 +32,7 @@ class RetainedWithoutFrozenEvidence(AuditProvider):
         return type(reply)(json.dumps(response, ensure_ascii=False).encode())
 
 
-def start(own_dataset, tmp_path, monkeypatch):
+def start(own_dataset, tmp_path, monkeypatch, provider_type=RetainedWithoutFrozenEvidence):
     monkeypatch.setattr("podgen.runtime.evaluation.manifest.MEMORY_VERSION", "shared-packet-evidence/1")
     repo, project, *_ = own_dataset
     prefix, options, _ = setup_review(own_dataset, tmp_path, monkeypatch)
@@ -48,7 +48,7 @@ def start(own_dataset, tmp_path, monkeypatch):
         ).ref
         options[role + "_profile"] = ref.model_dump_json()
     options["behavior_profile"] = "production/1"
-    provider = RetainedWithoutFrozenEvidence()
+    provider = provider_type()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     monkeypatch.setattr(
         "podgen.runtime.models.anthropic_provider.AnthropicProvider", lambda *a, **k: provider

@@ -155,7 +155,7 @@ The original review, source receipts and verbatim script anchors remain immutabl
 
 ### Delta factual rechecks: decision-findings/4
 
-New production manifests pin `/4` together with the English instruction in
+Production manifests pinned to `/4` use the English instruction in
 `writing/prompts/current/fact-verification.md`. First factual audits and reader
 reports retain their complete forms. Subsequent fact reviews receive the full
 current script, exact before/after edit windows, original assignments, previous
@@ -198,6 +198,31 @@ Saved `/2` and `/3` schemas, instructions, payloads, evidence transfer rules and
 existing local-readmission grants keep their pins. `/4` changes new ordinary
 rechecks; it does not replace the separately authorized local admission of a
 previously rejected response.
+
+### Evidence requirements in decision-findings/5
+
+New runs use the same delta recheck as `/4`. The provider schema for both
+readings requires at least one evidence reference for each supported or
+contradicted claim. The server still resolves references against inspected
+evidence. The reviewer decides whether a passage makes a factual assertion.
+A greeting or question may belong in coverage alone.
+
+If an initial factual report already requires revision, the reviewer may have
+also marked an unrelated claim as supported without citing evidence. Admission
+records that decision as unchecked and lists its ID in
+`reading_audit.deferred_evidence_checks`. The original response, all findings
+and the writer's assignments remain intact. The next factual review receives
+`requires_update` and an explicit reason even if the words did not change.
+It must reassess the decision or retire it with grounds. Blanket confirmation
+cannot clear it. This recovery never approves a script, invents a citation,
+changes a finding's basis or excuses a missing reference for a contradiction.
+
+A saved `/4` first fact review rejected with `audit_verdict_evidence_missing`
+can use `resume --readmit-reading INVOCATION_UUID` under the same conditions.
+The grant binds the original response to the new admission rules. The run keeps
+its original prompts, provider schemas and rejection history. A completed
+readmission replays locally and the subsequent review receives the outstanding
+decision. Tests live in `backend/tests/test_uncited_claims.py`.
 
 ## Bounded recheck evidence
 

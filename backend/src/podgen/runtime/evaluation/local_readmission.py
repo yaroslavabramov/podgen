@@ -10,7 +10,13 @@ from uuid import uuid5
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.private_journal.attempt_projection import stage_for_attempt
-from podgen.writing.reading_audit.consistency import ADMISSIBILITY_VERSION, KEY, RETAINED_EVIDENCE_VERSION
+from podgen.writing.reading_audit.consistency import (
+    ADMISSIBILITY_VERSION,
+    DELTA_VERSION,
+    EVIDENCE_VERSION,
+    KEY,
+    RETAINED_EVIDENCE_VERSION,
+)
 
 from .contracts import RunFailure
 from .reading_workflow import is_reading
@@ -20,7 +26,10 @@ KIND = "local_readmission"
 LEGACY_AUTHORIZATION = "local-readmission/1"
 AUTHORIZATION = "local-readmission/2"
 # A rejection is readmissible only under the successor contract that owns its repair.
-SUCCESSORS = {("audit_retained_evidence_missing", ADMISSIBILITY_VERSION): RETAINED_EVIDENCE_VERSION}
+SUCCESSORS = {
+    ("audit_retained_evidence_missing", ADMISSIBILITY_VERSION): RETAINED_EVIDENCE_VERSION,
+    ("audit_verdict_evidence_missing", DELTA_VERSION): EVIDENCE_VERSION,
+}
 ACCESS_REFUSAL = "reference_unavailable"
 
 
@@ -75,6 +84,13 @@ def _rejected(journal, target, grant_version=AUTHORIZATION):
     if successor is None:
         refuse()
     text, request, _ = saved_text(journal, target, code="local_readmission_not_eligible", events=events)
+    if code == "audit_verdict_evidence_missing":
+        from podgen.writing.reading_audit.uncited import eligible
+
+        from .validation import load_unique_json
+
+        if target["stage"] != "fact-review" or not eligible(load_unique_json(text)):
+            refuse()
     authorization = dict(
         kind=grant_version,
         actor_id=str(journal.repo.actor_id),
