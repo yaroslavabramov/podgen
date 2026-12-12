@@ -58,7 +58,11 @@ exchange is stored before dispatch and remains readable after a checkpoint or
 an authorized retry. Saved runs without these settings retain their original
 requests and window policy.
 
-Search is navigation, not primary evidence. Obtain a chosen document with `request_source`, then read its retained text with `read_source` to create E receipts. Search calls are physical provider work, accounted separately through `responses-web-search-receipt/1`, `web-search.json` and new-run `run.json.web_search`. Unknown network outcomes remain uncertain and are never automatically resubmitted. Existing count, token, cache and refusal accounting remains authoritative.
+Hosted search supports navigation. Obtain a chosen document with `request_source`, then read its retained text with `read_source` to create E receipts. The journal records hosted tool usage separately in `web-search.json` and `run.json.web_search`. Unknown network outcomes remain uncertain. Existing count, token, cache and refusal accounting remains authoritative.
+
+New runs pin `responses-web-search-receipt/3`. A completed action with an ID and no action details counts once toward `tool_calls` and `unknown_action_calls`. Only explicit searches count toward `search_calls`. Keep the original response intact and omit opaque items from subsequent model input. Duplicate IDs and malformed actions still fail validation.
+
+Ordinary resume can reconcile an archived `/2` rejection if the terminal answer completed and only the missing action details prevented recording it. Verify the original partial receipt, append only the missing calls and restore the active tool step in one checkpoint bound to its completed provider receipt. Final output validation still runs. An existing receipt supplies no source evidence by itself.
 
 For both direct and structured factual requests, `targeted-script-context/1` validates exact anchors against the immutable caller script hash and attaches complete original turns and adjacent turns. Its exact script reference stays in the private caller context. The dedicated English research commission receives verified text; `output_language` controls generated prose.
 

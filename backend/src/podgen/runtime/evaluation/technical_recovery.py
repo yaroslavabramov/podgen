@@ -263,6 +263,11 @@ def resume_current(journal, command, *, gateway, load_profile, guard):
         if readmissible_access_refusal(journal, current):
             # The saved response is admitted again without a provider call; fresh access decides.
             return readmit(journal, command, current["invocation_id"], guard=guard)
+        if current["status"] == "validation_failed":
+            from .search_receipt_recovery import reconcile
+
+            if recovered := reconcile(journal, current, guard):
+                return recovered
         if current["status"] not in STATES and not interrupted_tool_call(journal, current):
             return None
         try:

@@ -16,7 +16,7 @@ from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.gateway import ModelGateway
 
 
-def setup(repo, scope, *, context=None):
+def setup(repo, scope, *, context=None, source_tool_contract=None):
     journal = EvaluationJournal(repo, scope[0])
     profile_ref = create_profile(repo, scope[0], model="gpt-6.1-sol", context_limit=100000).ref
     author = journal.record(dict(contract="synthetic-input/1"), kind="user_input")
@@ -30,6 +30,8 @@ def setup(repo, scope, *, context=None):
         reviewer_profile_ref=profile_ref,
     )
     manifest = dict(command=command_payload(command))
+    if source_tool_contract is not None:
+        manifest["source_tool_contract"] = source_tool_contract
     journal.create_run(command, manifest)
     body = dict(
         model="synthetic-model",

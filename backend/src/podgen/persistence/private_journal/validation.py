@@ -18,6 +18,7 @@ KINDS = frozenset(
         "provider_receipt",
         "tool_intent",
         "tool_result",
+        "tool_reconciled",
         "attempt_output",
         "attempt_failed",
         "accounting_correction",

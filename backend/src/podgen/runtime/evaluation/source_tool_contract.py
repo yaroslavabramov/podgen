@@ -210,7 +210,7 @@ def validate_durable(manifest, value):
             raise ContractError("unsupported_fact_context_policy")
         fields.add(research_window.FACT_KEY)
     if web_search.KEY in value:
-        if value["version"] != CURRENT_RESEARCH_VERSION or value[web_search.KEY] != web_search.CURRENT:
+        if value["version"] != CURRENT_RESEARCH_VERSION or value[web_search.KEY] not in web_search.VERSIONED:
             raise ContractError("unsupported_web_search_receipt_contract")
         fields.add(web_search.KEY)
     if SEARCH_ARGUMENT_KEY in value:

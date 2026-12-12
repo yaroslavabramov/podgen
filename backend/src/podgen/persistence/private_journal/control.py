@@ -53,6 +53,23 @@ def validate(repo, tx, project, command, previous, rows):
 
     validate_count_recovery(command, previous, rows)
     recovery(repo, tx, project, command, previous, rows)
+    if command.kind == "tool_reconciled":
+        receipt = _parent(command, rows, "provider_entry_id")
+        state = receipt["data"].get("state", {})
+        if (
+            not previous
+            or previous["phase"] != "validation_failed"
+            or previous["active_attempt_id"] != command.attempt_id
+            or previous["active_step_id"] != command.step_id
+            or previous["provider_entry_id"] != receipt["entry_id"]
+            or receipt["checkpoint_kind"] != "provider_receipt"
+            or receipt["attempt_id"] != command.attempt_id
+            or receipt["step_id"] != command.step_id
+            or state.get("status") != "response_completed"
+            or not state.get("provider_response_id")
+            or state["provider_response_id"] != command.data.get("provider_response_id")
+        ):
+            raise Conflict("private_tool_reconciliation_mismatch")
     if command.kind == "attempt_response" and (
         not previous
         or previous["active_attempt_id"] != command.attempt_id
