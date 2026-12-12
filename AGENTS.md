@@ -61,6 +61,11 @@ request authorizes it.
 - When reviewing a prompt, compare the complete model-facing request with the last
   verified version. State which decisions should change and inspect the resulting
   output at that stage. For planning, read both the plan and its separate review.
+- Before a planning experiment, check [previous runs](evals/reports/README.md)
+  and the actual planning request. Under [story-planning/1](backend/src/podgen/writing/story_planning.py),
+  even a dialogue is planned, reviewed and revised for one narrator. Host characters
+  enter at recording. Keep the same planning format for duration comparisons. For
+  plan-only runs use `stop_after_plan=True`.
 - Preserve reproducibility of saved requests. Version changed model-facing or
   transport behavior explicitly; do not silently alter archived preview or resume.
 

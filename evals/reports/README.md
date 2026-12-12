@@ -1,5 +1,9 @@
 # Recorded evaluation results
 
+## Comparing plans for dialogue episodes
+
+With [story-planning/1](../../backend/src/podgen/writing/story_planning.py) the planner and general plan reviewer see a solo assignment with one `Narrator`. The separate qualifications reader receives the plan and output language. The show can still have two hosts. Their characters enter at [recording](../../docs/podcast-production/dialogue-recording.md). The [hour-long scene plan](2026-12-12-long-form-review.md) served several dialogue runs. Check the saved planning request and its independent reviews before replaying paid work.
+
 ## Dialogue generation audit, 13 December 2026
 
 [Production settings and experimental variants](2026-12-13-generation-audit/README.md) · [Matched requests, plan decisions and dialogue examples](2026-12-13-generation-audit/evidence.md). Covers the cable, John Snow, Pisa and the hour-long history episode. The audit reused recorded requests and responses.
