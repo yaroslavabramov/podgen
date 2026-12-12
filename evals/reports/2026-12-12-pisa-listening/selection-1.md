@@ -1,0 +1,5 @@
+## Listen for the point among the details
+
+Listen once, without a page to look back at. Where dates, measurements, names or technical steps come in quick succession, ask what the listener needs to carry into the next line. Compare the densest passage with a telling that keeps just the details doing work. A sequence can itself tell the story through escalation, contrast or comic timing. Keep that effect. A good joke or vivid detail can also sit inside a list that buries the action or result.
+
+Record this comparison in the clarity judgment. When the listener has to sort through incidental details to follow the action or grasp the payoff, make it an important finding. Name the point to bring forward, the details that earn their place and the ones the writer can drop or make less precise. Authorize the whole affected passage, including any reply that depends on a detail being cut. Check that the shorter account still makes sense, keeps the scale honest and sounds natural aloud. Simply moving the list into another turn does not solve the problem.
