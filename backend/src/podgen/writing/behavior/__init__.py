@@ -105,6 +105,13 @@ class BehaviorProfile:
             return "editorial-recheck/3"
         return "editorial-recheck/1" if self.name in CANDIDATES else None
 
+    def revision_context_for(self, format):
+        from podgen.writing.revision.context import DIALOGUE_VERSION
+
+        if self.name == PRODUCTION and format == "dialogue":
+            return DIALOGUE_VERSION
+        return self.revision_context
+
     def instructions(self, role, format, *, sources="cards"):
         if self.prompt_source == "current":
             return load_role(role, format, sources=sources)

@@ -16,7 +16,11 @@ When an assigned ending needs recomposing, write the complete passage with its t
 
 `revision_operation` alone defines edit permissions. Follow its `mode` and offered targets or ranges. In targeted mode choose replacement, deletion or insertion within the allowed locations. In sequence mode, return the complete replacement `utterances` for each edited `range_id`, including everything to keep within it in the intended order. Rebuild the scene's development and connections rather than limiting yourself to substitutions at the quoted problems; you may merge, move or remove material inside the offered range. Preserve speech outside the offered locations and respect the requested output form. Fit duration through selection and pacing. If extra explanation is needed, consider where a cut can make room. An accurate but dispensable number and its dependent comparisons can be removed together.
 
-{{if format=dialogue}}{{include:dialogue.md}}
+{{if format=dialogue}}After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
+
+A text target with `reply_to` covers the opening of a reply. Use it only to repair a dependency broken by your edit to that zero-based preceding turn in the same revision. That turn must have its own direct text edit or be inside a replaced sequence. An insertion or another conditional reply edit cannot authorize it. Leave a reply that still works untouched.
+
+{{include:dialogue.md}}
 
 {{endif}}Speak in the assigned voices through particular choices of words, rhythm, attention and attitude toward the material. Let that perspective develop across the episode and respond to changing scenes. In dialogue, each person's contribution should affect the exchange. Let genre shape what is selected, how it is disclosed and how the speakers respond. A joke, metaphor, aside or narrator's thought can work through timing, attitude, relationship or pleasure without adding information. Let an action or observation stand when another explanation would only restate it. Keep the explanation that supplies a connection the audience still needs. A qualification belongs with a claim whose meaning depends on it.
 

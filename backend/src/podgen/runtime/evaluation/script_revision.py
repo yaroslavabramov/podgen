@@ -8,8 +8,9 @@ from podgen.writing import prompt_cache
 from podgen.writing.revision import terminal_cut
 from podgen.writing.revision.apply import materialize
 from podgen.writing.revision.assignment import required_readings
-from podgen.writing.revision.context import required_assignment
+from podgen.writing.revision.context import DIALOGUE_VERSION, required_assignment
 from podgen.writing.revision.contracts import VERSION, SequenceRevision, StructuralRevision, TargetedRevision
+from podgen.writing.revision.replies import offer_replies
 from podgen.writing.revision.scopes import select_mode
 from podgen.writing.revision.sequences import sequence_catalog
 from podgen.writing.revision.targets import model_targets, target_catalog
@@ -76,16 +77,15 @@ def operation(script, readings, version, *, revision_context_contract=None, fina
         if required_only:
             readings = required_readings(readings)
         mode = select_mode(readings)
-        return dict(
-            mode=mode,
-            script_version=version,
-            targets=target_catalog(
+        sequences = sequence_catalog(script, readings) if mode == "sequence" else []
+        targets = []
+        if mode != "structural":
+            targets = target_catalog(
                 script, readings, require_targets=mode == "targeted", required_only=required_only
             )
-            if mode != "structural"
-            else [],
-            sequences=sequence_catalog(script, readings) if mode == "sequence" else [],
-        )
+            if revision_context_contract == DIALOGUE_VERSION:
+                offer_replies(script, targets, sequences)
+        return dict(mode=mode, script_version=version, targets=targets, sequences=sequences)
     except (ValueError, KeyError) as error:
         raise ContractError(str(error)) from None
 

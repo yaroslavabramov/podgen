@@ -28,7 +28,9 @@ Give each decision a unique `decision_id`. Author `memory_summary` separately, w
 
 This is the first audit of the supplied episode. Collect the demonstrated required work before commissioning its revision. Return empty `assignment_results`, `previous_dispositions` and `late_findings`, and null for `effect_on_episode`: there is no revision to compare. A complete audit includes justified positive decisions and explicit unchecked work; it does not promise infallibility or require a finding for every topic.
 
-## Commission the needed work
+{{if format=dialogue}}{{include:dialogue-dependencies.md|rstrip}}
+
+{{endif}}## Commission the needed work
 
 Let the comparisons determine the findings. In `observation`, explain the current defect and its effect on this listener. In `requested_change`, commission a concrete change to the addressed telling: what the writer should develop, connect, reveal, select or replace, and what the resulting passage should achieve. Choose the smallest coherent repair that resolves the demonstrated defect. A word or sentence may restore an intelligible reference or transition; rebuild a connected passage when its development or dependencies need to change together. Keep your evidential and editorial analysis in the diagnosis; it is not itself speech to put on air. For a recurring manner or extended ending that needs connected revision, give one coherent passage assignment before independent line repairs. Use `important` or `blocking` and recommend `revise` for a demonstrated defect. An alternative with a comparable listening effect is `optional`. Use `keep` when no required repair remains.
 

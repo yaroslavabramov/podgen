@@ -67,11 +67,14 @@ def validate(output, script, context, *, fact, consistency_contract=None):
     for row in output["finding_links"]:
         _require(set(row["decision_ids"]) <= valid, "audit_unknown_decision")
     assignments = {row["id"] for row in context["assignments"]}
+    checks = {row["id"] for row in context["assignments"] if row.get("origin") == "dialogue"}
     results = output["assignment_results"]
     _require(
         sorted(row["assignment_id"] for row in results) == sorted(assignments), "audit_assignments_incomplete"
     )
     for row in results:
+        if row["assignment_id"] in checks:
+            _require(row["outcome"] in ("achieved", "still_open"), "audit_dialogue_check_undecided")
         index = row["followup_finding"]
         _require((row["outcome"] == "still_open") == (index is not None), "audit_assignment_followup_invalid")
         if index is not None:

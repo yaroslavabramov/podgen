@@ -165,3 +165,21 @@ def describe_fact(schema):
         },
     )
     _describe(schema, fact=True)
+
+
+def describe_dialogue(schema, assignments):
+    for definition in schema["$defs"].values():
+        props = definition.get("properties", {})
+        if "dependent_passages" in props:
+            props["dependent_passages"]["description"] = (
+                "Quote all passages that must change with this repair. Outside explicit permissions "
+                "only a reply opening can be adjusted together with its edited setup."
+            )
+    if any(row["origin"] == "dialogue" for row in assignments):
+        schema["properties"]["assignment_results"]["description"] = (
+            "One result per writer assignment and per dialogue continuity check. "
+            "For each J check use achieved or still_open."
+        )
+        schema["$defs"]["LateFinding"]["properties"]["assignment_ids"]["description"] = (
+            "Supplied writer assignment or dialogue check IDs relevant to this finding."
+        )

@@ -46,7 +46,9 @@ This is the first audit of the supplied episode. Collect the demonstrated requir
 
 ## Give the writer an adequate repair
 
-In every `requested_change`, including an optional one, choose a concrete correction and identify any supported meaning the episode would otherwise lose. Verify each component of the proposed repair independently, including any claim that a detail lacks support. An established defect in one clause does not justify declaring another unsupported. Correct, narrow or attribute the actual claim as the checked evidence requires. The writer may choose the spoken wording or remove a dispensable assertion together with dependent wording instead of adding qualifications. Follow the effect into dependent claims, quantities and transitions. Require explanation only when the surviving account needs it for accuracy or understanding, or the client explicitly requires it.
+{{if format=dialogue}}{{include:dialogue-dependencies.md|rstrip}}
+
+{{endif}}In every `requested_change`, including an optional one, choose a concrete correction and identify any supported meaning the episode would otherwise lose. Verify each component of the proposed repair independently, including any claim that a detail lacks support. An established defect in one clause does not justify declaring another unsupported. Correct, narrow or attribute the actual claim as the checked evidence requires. The writer may choose the spoken wording or remove a dispensable assertion together with dependent wording instead of adding qualifications. Follow the effect into dependent claims, quantities and transitions. Require explanation only when the surviving account needs it for accuracy or understanding, or the client explicitly requires it.
 
 {{include:repair-preservation.md|rstrip}}
 

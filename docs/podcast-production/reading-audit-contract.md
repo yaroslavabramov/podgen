@@ -19,6 +19,12 @@ Both roles add:
 - `late_findings[]`: `{finding_index, reason_kind, previous_decision_ids[], previous_coverage_indices[], assignment_ids[], current_decision_ids[], grounds, substantive_consequence}`. One entry for each later mandatory finding. `reason_kind` is `unresolved_assignment`, `introduced_or_regression`, `context_or_evidence_changed`, or `substantive_missed_issue`. References must resolve to the exact bound prior audit, current decisions or writer tasks. Grounds and consequence are actual prose, not just an enum. Real substantive omissions remain reportable. The server validates structure and links, not whether the judgment is true.
 - `effect_on_episode`: null on the initial audit; on reread, an assessment of the edit's effect on the whole episode.
 
+### Dialogue continuity
+
+New production dialogues pin `revision_context_contract=script-edit-assignment/4`. Solo episodes retain `/3`. Preview and replay use the saved contract. A local or sequence repair may offer an additional text target marked `reply_to` for the opening sentence of the next speaker's turn. The writer can use this target only together with a direct text edit of the indicated turn or replacement of a sequence containing it. Insertions and conditional edits confer no further permissions. Later dependencies need explicit anchors. The terminal cut retains its single delete-or-decline contract.
+
+The listener recheck adds one J check per contiguous changed block from the same comparison that reconstructs the previous script. Inclusive zero-based ranges include a neighboring turn on each side where available, including across insertions and deletions. The reader judges what the surviving words presuppose in context. Every J result must be `achieved` or `still_open`. An open check requires a mandatory finding on the current script even if the original R or F assignment succeeded. Fact rechecks still receive only factual assignments. The server checks coverage and permissions. The reader judges meaning.
+
 ### Fact audit
 
 `audit = {coverage[], areas[], claim_checks[], overall_judgment}`.

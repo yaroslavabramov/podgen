@@ -146,7 +146,9 @@ def preview_request(
 
     references = run_references(materials, snapshot.manifest) if snapshot else None
     revision_context = (
-        revision_context_from_manifest(snapshot.manifest) if snapshot else behavior.revision_context
+        revision_context_from_manifest(snapshot.manifest)
+        if snapshot
+        else behavior.revision_context_for(materials.format)
     )
     if stage not in AUTHOR_STAGES or (stage.startswith("revise-") and revision_context is not None):
         reference = None

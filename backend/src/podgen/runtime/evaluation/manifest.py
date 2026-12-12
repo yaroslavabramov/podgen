@@ -304,8 +304,8 @@ def create_manifest(repo, generation, command, journal, materials):
     if revised:
         from podgen.writing.revision.context import KEY as REVISION_CONTEXT_KEY
 
-        if behavior.revision_context:
-            manifest[REVISION_CONTEXT_KEY] = behavior.revision_context
+        if context := behavior.revision_context_for(materials.format):
+            manifest[REVISION_CONTEXT_KEY] = context
         manifest["fact_review_schema_version"] = behavior.fact_schema
         if editorial and behavior.fact_context is not None:
             manifest[fact_context.KEY] = behavior.fact_context

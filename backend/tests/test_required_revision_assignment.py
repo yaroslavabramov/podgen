@@ -13,6 +13,7 @@ from podgen.runtime.evaluation.reading_cycle import combine
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.writing.revision.assignment import tasks
 from podgen.writing.revision.context import COMPACT_VERSION, KEY, REQUIRED_VERSION, from_manifest
+from tests.reading_audit_cases import report
 from tests.revision_cases import composition, scope
 from tests.source_excerpt_cases import (
     Captured,
@@ -63,6 +64,14 @@ def case(scale):
 )
 def test_both_real_rewrites_share_exact_tasks_permissions_and_existing_sources(monkeypatch, scale, mode):
     materials, plan, script, readings, profile = case(scale)
+    for origin, review in readings.items():
+        audit = report(script, fact=origin == "fact", required=True)
+        review.update({key: value for key, value in audit.items() if key not in review})
+        review["finding_links"] = [
+            dict(finding_index=i, decision_ids=["D1"]) for i in range(len(review["findings"]))
+        ]
+    for finding in readings["fact"]["findings"]:
+        finding["source_read_ids"] = []
     original = deepcopy((plan, script, readings))
     store, journal, command, manifest = release(monkeypatch, materials, profile)
     assert manifest[KEY] == COMPACT_VERSION

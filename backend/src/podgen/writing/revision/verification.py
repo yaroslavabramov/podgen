@@ -113,30 +113,49 @@ def schema(version=VERSION, *, reader_schema_version=None):
     return result
 
 
-def bind_assignments(template, comparison):
+def bind_assignments(template, comparison, *, dialogue=False):
     result = deepcopy(template)
     ids = [order["id"] for order in comparison["assignments"]]
     field = result["properties"]["assignment_results"]
     field.update(minItems=len(ids), maxItems=len(ids))
+    if dialogue:
+        from ..reading_audit.descriptions import describe_dialogue
+
+        describe_dialogue(result, comparison["assignments"])
     if ids:
         result["$defs"]["AssignmentResult"]["properties"]["assignment_id"]["enum"] = ids
     return result
 
 
 def previous_utterances(previous, current):
+    return compare_turns(previous, current)[0]
+
+
+def compare_turns(previous, current, *, dialogue=False):
     """Reconstruct the old script in order, sharing identical turns from the complete current script."""
 
     def keys(script):
         return [(row["speaker"], row["text"]) for row in script["utterances"]]
 
-    blocks = []
+    blocks, checks = [], []
     matcher = SequenceMatcher(None, keys(previous), keys(current), autojunk=False)
     for kind, i, j, a, b in matcher.get_opcodes():
         if kind == "equal":
             blocks.append(dict(copy_current=dict(first=a, last=b - 1)))
-        elif i != j:
+            continue
+        if i != j:
             blocks.append(dict(previous_turns=deepcopy(previous["utterances"][i:j])))
-    return blocks
+        if dialogue:
+            # Include the surviving speech on both sides, even for an empty insertion/deletion span.
+            checks.append(
+                dict(
+                    id=f"J{len(checks) + 1}",
+                    origin="dialogue",
+                    previous_range=[max(0, i - 1), min(len(previous["utterances"]) - 1, j)],
+                    current_range=[max(0, a - 1), min(len(current["utterances"]) - 1, b)],
+                )
+            )
+    return blocks, checks
 
 
 def comparison(previous, current, guidance):

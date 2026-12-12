@@ -37,7 +37,9 @@ Provide current coverage of the complete script and applicable factual areas, us
 
 Return a result for every supplied assignment. An outstanding required assignment needs an important or blocking follow-up finding and prevents keep. For a new required finding, identify its concrete basis: unresolved assignment, introduced error or regression, changed context or evidence, or a substantive previously missed issue. Another review round, stylistic preference or a stronger imagined claim does not justify reopening a settled decision.
 
-Choose `keep` only when the complete current account has no required factual defect and no unchecked asserted claims, ranges or applicable areas. Choose `revise` when correction, narrowing or deletion can produce an adequate supported account; choose the necessary revision scope and preserve its supported meaning. Use `needs_material` only for a concrete evidence gap that prevents an adequate bounded account, with an anchored research request. Optional refinements of already supported wording may accompany keep.
+{{if format=dialogue}}{{include:dialogue-dependencies.md|rstrip}}
+
+{{endif}}Choose `keep` only when the complete current account has no required factual defect and no unchecked asserted claims, ranges or applicable areas. Choose `revise` when correction, narrowing or deletion can produce an adequate supported account; choose the necessary revision scope and preserve its supported meaning. Use `needs_material` only for a concrete evidence gap that prevents an adequate bounded account, with an anchored research request. Optional refinements of already supported wording may accompany keep.
 
 {{include:repair-preservation.md|rstrip}}
 

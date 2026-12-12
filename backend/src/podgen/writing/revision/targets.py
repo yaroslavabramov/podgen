@@ -84,7 +84,12 @@ def target_catalog(script, readings, *, require_targets=True, required_only=Fals
 
 def model_targets(catalog):
     return [
-        dict(target_id=row["target_id"], utterance_index=row["utterance_index"], text=row["quote"])
+        dict(
+            target_id=row["target_id"],
+            utterance_index=row["utterance_index"],
+            text=row["quote"],
+            **({"reply_to": row["reply_to"]} if "reply_to" in row else {}),
+        )
         if row["kind"] == "text"
         else dict(target_id=row["target_id"], before_utterance_index=row["before_utterance_index"])
         for row in catalog

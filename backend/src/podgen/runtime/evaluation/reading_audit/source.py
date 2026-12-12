@@ -20,6 +20,8 @@ from podgen.writing.reading_audit.recheck_evidence_budget import VERSION as EVID
 from podgen.writing.reading_audit.recheck_evidence_budget import from_manifest as evidence_from_manifest
 from podgen.writing.reading_audit.registry import from_manifest
 from podgen.writing.reading_audit.validation import decisions
+from podgen.writing.revision.context import DIALOGUE_VERSION
+from podgen.writing.revision.context import from_manifest as revision_context
 from podgen.writing.revision.task_verification import comparison
 
 from ..reading_workflow import base_stage
@@ -168,7 +170,13 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
             prior_decisions.append(compact)
             if fact and consistency in DELTA_VERSIONS:
                 retained_decisions.append(row)
-        compared = comparison(before, script, writer, prior["output"])
+        compared = comparison(
+            before,
+            script,
+            writer,
+            prior["output"],
+            dialogue=not fact and revision_context(manifest) == DIALOGUE_VERSION,
+        )
         assignments = compared["assignments"]
         if fact:
             assignments = [row for row in assignments if row["origin"] == "fact"]

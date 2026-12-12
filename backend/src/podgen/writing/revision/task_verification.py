@@ -4,14 +4,14 @@ from copy import deepcopy
 
 from podgen.domain.errors import ContractError
 
-from .verification import previous_utterances
+from .verification import compare_turns
 
 DECISION_FIELDS = ("recommendation", "listener_answer", "strengths", "important_limits", "revision_scope")
 TASK_FIELDS = ("origin", "anchors", "problem", "action")
 PREFIXES = {"reader": "R", "fact": "F"}
 
 
-def comparison(previous, current, writer_input, reader_decision):
+def comparison(previous, current, writer_input, reader_decision, *, dialogue=False):
     """Keep exact task prose and permissions; source datasets belong to the fact reader."""
     assignments, counts = [], {"reader": 0, "fact": 0}
     for task in writer_input["revision_tasks"]:
@@ -24,9 +24,10 @@ def comparison(previous, current, writer_input, reader_decision):
         if "preserve" in task:
             row["preserve"] = deepcopy(task["preserve"])
         assignments.append(row)
+    blocks, checks = compare_turns(previous, current, dialogue=dialogue)
     return dict(
-        previous_script_in_order=previous_utterances(previous, current),
-        assignments=assignments,
+        previous_script_in_order=blocks,
+        assignments=assignments + checks,
         revision_operation=deepcopy(writer_input["revision_operation"]),
         previous_reader_decision={key: deepcopy(reader_decision[key]) for key in DECISION_FIELDS},
     )
