@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Exploring gaps before choosing acts](2026-12-13-open-selection/README.md) gave the 59:30 plan a new 14-minute story about community responses to AIDS. Medicine and Kinsey fell from 19:30 to 7:00. The geographic range stayed the same. Only the first planning request with research changed. The full supplemental report reached the accepted plan's author materials.
+
 In the [30 vs 60 minute comparison](2026-12-13-length-pair/README.md), both plans used the same seven research sections for the main chapters. Medicine and Kinsey accounted for 14 of the 30 additional minutes. The previously approved hour plan matched the current planning instructions and passed the approval checks again without another generation.
 
 With [story-planning/1](../../backend/src/podgen/writing/story_planning.py) the planner and general plan reviewer see a solo assignment with one `Narrator`. The separate qualifications reader receives the plan and output language. The show can still have two hosts. Their characters enter at [recording](../../docs/podcast-production/dialogue-recording.md). The [hour-long scene plan](2026-12-12-long-form-review.md) served several dialogue runs. Check the saved planning request and its independent reviews before replaying paid work.
