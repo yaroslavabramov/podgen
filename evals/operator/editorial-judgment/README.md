@@ -43,3 +43,7 @@ backend/.venv/bin/python evals/operator/editorial-judgment/apply_plan_copyedit.p
 [The revision recheck](plan_recheck.py) takes the request for the complete revised candidate, the previous plan, and the actual tasks delivered to the planner. Each reading examines its own required tasks and can report consequences elsewhere. [Qualification adjudication](qualification_adjudication.py) can also evaluate observations from an independent reading of that same candidate. It records which observations justify sending work back to the planner.
 
 The [full-plan comparison](../../reports/2026-12-05-plan-recheck.md) includes the two versions, the readings and the experimental local revision. Run the offline contract checks with `backend/.venv/bin/python -m pytest -q backend/tests/test_plan_recheck_operator.py`.
+
+## Preview a research comparison
+
+Run `PYTHONPATH=backend/src backend/.venv/bin/python evals/operator/editorial-judgment/prepare_research.py PATH_TO_MANIFEST` from the repository root. Use an initial research export's `manifest.json`. This reads the original assignment and renders the current [research instructions](research-stories.md) as Exa and Valyu input fields. It makes no provider calls. To inspect the original submission, read the exported `request.txt`.

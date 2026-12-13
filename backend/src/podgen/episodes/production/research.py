@@ -5,7 +5,7 @@ from uuid import UUID, uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.research.hosted.commission import MissingManifest
+from podgen.research.hosted.commission import LineResearchRequired, MissingManifest
 from podgen.research.hosted.contracts import Approval
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import advance
@@ -28,13 +28,11 @@ def advance_job(parent, config, progress, run_id, provider, *, line=None):
         )
 
     try:
-        saved = child.get("manifest")
-        if saved and saved["config"]["profile"].get("provider") == "line-research":
-            if line is None:
-                raise ContractError("episode_line_research_runner_missing")
-            state = line(child, episode_approval)
-        else:
-            state = advance(child, provider, approval_if_missing=episode_approval)
+        state = advance(child, provider, approval_if_missing=episode_approval)
+    except LineResearchRequired:
+        if line is None:
+            raise
+        state = line(child, episode_approval)
     except MissingManifest as exc:
         raise ContractError("episode_research_job_not_prepared") from exc
     if state["state"] == "completed":

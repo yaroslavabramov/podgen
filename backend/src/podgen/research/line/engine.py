@@ -121,10 +121,10 @@ def wait(client, body, indexer):
 
 class Pass:
     def __init__(
-        self, journal, config, index, known, client, reader, guard, spent, indexer=None, health=None
+        self, journal, profile, request, index, known, client, reader, guard, spent, indexer=None, health=None
     ):
-        self.journal, self.config, self.index = journal, config, index
-        self.profile = config.profile
+        self.journal, self.profile, self.index = journal, profile, index
+        self.request = request
         self.known, self.client, self.reader, self.guard = known, client, reader, guard
         self.indexer, self.health = indexer, health or Health(lambda seconds: None)
         self.spent, self.context_tokens = spent, 0
@@ -204,7 +204,7 @@ class Pass:
             return request, value
 
     def payload(self):
-        payload = dict(self.config.assignment)
+        payload = dict(self.request["payload"])
         if self.known:
             payload["already_found"] = [dict(title=f["title"], what=f["what"]) for f in self.known]
         return json.dumps(payload, ensure_ascii=False)
@@ -216,7 +216,7 @@ class Pass:
             items = [*items, dict(role="user", content=BUDGET_REACHED if over_budget else TURNS_REACHED)]
         body = dict(
             model=self.profile.model,
-            instructions=self.config.instructions,
+            instructions=self.request["instructions"],
             input=items,
             tools=[dict(type="web_search", search_context_size=self.profile.search_context_size), READ_URL],
             tool_choice="none" if final else "auto",
@@ -334,7 +334,17 @@ def advance(
         health, closed = Health(sleep), None
         for index in range(1, profile.max_passes + 1):
             outcome = Pass(
-                journal, config, index, findings, client, reader, guard, spent, indexer, health
+                journal,
+                profile,
+                value["request"],
+                index,
+                findings,
+                client,
+                reader,
+                guard,
+                spent,
+                indexer,
+                health,
             ).run()
             spent = outcome["spent"]
             if outcome["state"] != "completed":

@@ -13,6 +13,11 @@ class MissingManifest(ContractError):
         super().__init__("hosted_research_manifest_missing_or_changed")
 
 
+class LineResearchRequired(ContractError):
+    def __init__(self):
+        super().__init__("episode_line_research_runner_missing")
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -61,9 +66,11 @@ def approve(journal, approval):
         return _save(journal, approval)
 
 
-def authorized(journal, approval_if_missing=None):
+def authorized(journal, approval_if_missing=None, *, hosted_only=False):
     """The caller holds the run lock until the provider exchange is journalled."""
     value, saved = _commission(journal)
+    if hosted_only and value["request"].get("kind") == "line-research/1":
+        raise LineResearchRequired()
     if saved:
         _verify(value, Approval.model_validate(saved["approval"]))
     else:

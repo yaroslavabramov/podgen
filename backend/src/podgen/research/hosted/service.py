@@ -35,7 +35,7 @@ def prepare(journal, config):
                 raise ContractError("hosted_research_open_web_not_authorized")
         request = prepare_request(config)
         manifest = dict(
-            contract="hosted-research-manifest/1",
+            contract="hosted-research-manifest/2",
             config=raw,
             episode_spec=episode,
             request=request,
@@ -76,7 +76,7 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None):
     if operation not in ("resume", "cancel", "reprocess"):
         raise ValueError("invalid_research_operation")
     with journal.lock():
-        value = authorized(journal, approval_if_missing)
+        value = authorized(journal, approval_if_missing, hosted_only=True)
         saved = journal.ensure_job(head(journal, locked=True))
         if journal.get("result") and operation != "reprocess":
             return status(journal, projection=saved)

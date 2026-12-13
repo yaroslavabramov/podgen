@@ -6,6 +6,8 @@ This implementation note covers the first stage of the [research design](2026-11
 
 `ResearchConfig` contains the run ID, full assignment, English instructions and provider profile. The assignment supplies `user_request`, `output_language` and `scope.source_mode=open_web`. A supplied-only assignment cannot start open-web research. An optional `episode_spec_ref` binds the exact EpisodeSpec. The manifest stores the name of the credential variable, while the value is supplied at execution.
 
+New commissions use `hosted-research-manifest/2`. The full assignment stays in the configuration. The [research brief](../../../backend/src/podgen/research/hosted/brief.py) omits the internal source mode and any resulting empty scope. It includes a separate main question when it differs from the request. Both hosted and line research use the saved, approved request for execution. Existing manifests retain their original inputs on preview, resume and export.
+
 The November longitude trial used `deep-research-preview-04-2026`, REST `v1beta/interactions`, API revision `2026-05-20`, background execution and provider-side storage. The actual submitted input was compared byte for byte with the prepared request. These identifiers describe that recorded run.
 
 ## CLI

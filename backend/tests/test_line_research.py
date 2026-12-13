@@ -130,7 +130,11 @@ def test_passes_bind_quotes_to_read_text_and_replay_without_new_calls(line):
     assert [f["source_id"] for f in result["findings"]] == ["S7", "S8"]
     assert {r["reason"] for r in result["rejected"]} == {"quote_not_in_read_text", "url_not_read"}
     assert result["leads"][0]["description"] == "Lex Scantinia"
+    approved = line.get("manifest")["request"]["payload"]
+    assert approved == {"user_request": "Roman line", "output_language": "en"}
+    assert json.loads(client.bodies[0]["input"][0]["content"]) == approved
     second_payload = json.loads(client.bodies[2]["input"][0]["content"])
+    assert "scope" not in second_payload
     assert second_payload["already_found"] == [dict(title="Catullus 16", what="What happened.")]
     report = line.bytes("result", line.get("result")["report_text_blob"]).decode()
     assert "Source S7, characters 16–44: https://example.org/a" in report and "Invented" not in report

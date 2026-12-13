@@ -6,6 +6,8 @@ from urllib.parse import quote
 
 from podgen.domain.errors import ContractError
 
+from .brief import brief, model_payload
+
 ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
 
@@ -18,21 +20,20 @@ class HostedResearchProvider(Protocol):
 
 
 def prepare(config):
+    payload = model_payload(config.assignment)
     if config.profile.provider == "line-research":
-        # Executed locally turn by turn; the commission is the complete model-facing task.
         return dict(
             kind=config.profile.version,
             model=config.profile.model,
             instructions=config.instructions,
-            payload=config.assignment,
+            payload=payload,
         )
-    assignment = json.dumps(config.assignment, ensure_ascii=False, indent=2)
     return dict(
         method="POST",
         url=ENDPOINT,
         headers={"Api-Revision": config.profile.api_revision, "Content-Type": "application/json"},
         body=dict(
-            input=config.instructions.rstrip() + "\n\nUser payload:\n" + assignment + "\n",
+            input=brief(config.instructions, payload) + "\n",
             agent=config.profile.agent,
             background=True,
             store=True,

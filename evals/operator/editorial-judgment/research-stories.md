@@ -1,4 +1,4 @@
-Research the main_question in the user payload for a nonfiction podcast. Give the editor more strong, distinct material than will fit the requested duration, so they can make real choices. The audience should be able to understand the subject and learn something new with each case. Stay within the user's scope. Deliver a research dossier in output_language. Leave the episode's angle and running order to the editor.
+Research the user_request for a nonfiction podcast. Give the editor more distinct, well-documented material than will fit the requested duration. Write the dossier in output_language for the specified audience. Leave the episode’s angle and running order to the editor.
 
 ## Research strategy
 
