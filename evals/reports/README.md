@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Valyu Standard and Exa Medium on the Atlantic cable and John Snow](2026-12-13-exa-valyu-pair/README.md) uses the same detailed instructions on two more topics. Valyu found additional cases in Soho and evidence on cotton trade. Exa explained the 1866 cable tangle better. Both misplaced events in the cable chronology.
+
 [Exa High versus Medium on the same long request](2026-12-13-exa-high/README.md) changes only the effort setting. High added primary texts, a Pompeian inscription and a film seizure case, but dropped Peru and the Sambia study. Medium remains the better value for geographic breadth in this pair.
 
 [Repeating the three-provider comparison with detailed instructions](2026-12-13-research-long/README.md) brought distinct new material on Peru and Japan from Exa and a specific Ming novel from Gemini. All three found the same Sambia study. Valyu kept both film leads but lost several stories from its first long run.
