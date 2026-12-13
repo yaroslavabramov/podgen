@@ -1,4 +1,4 @@
-{{include:planner.md#task}}
+{{include:planner.md#brief}}{{include:planner.md#task}}
 
 Use `revision_guidance` to resolve the required problems. Client requirements remain binding; the candidate's central movement, question, promise and order are working choices. Carry forward the useful listening effect and supported meaning while choosing an adequate repair. You may remove an unnecessary number or claim instead of adding its qualifications, updating dependent passages. Reconsider the listening order within affected acts as well as between them: what will listeners experience, what supports their conclusions and what has already been explained? Keep what works, use optional suggestions when useful, and update references and timing. Return the complete revised plan.
 

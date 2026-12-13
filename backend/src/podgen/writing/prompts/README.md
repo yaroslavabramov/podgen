@@ -33,7 +33,8 @@ is found or replaced in Python. Its only syntax is:
 - `{{if sources=research}}…{{elif sources=sources}}…{{else}}…{{endif}}` selects a
   source variant. `cards`, `research` and `sources` are explicit caller inputs.
 - `{{section task}}…{{endsection}}` defines a named block within a role file.
-  `{{include:planner.md#task}}` reuses its task without adding its reading suffix.
+  The planner and its revision share `planner.md#brief` and `planner.md#task`.
+  Only the initial research plan inserts `planner.md#exploration` between them.
 - `|rstrip` is an explicit whitespace filter on an include, used to preserve the
   published source-only framing. Boolean conditions select `anchored` and
   `planning_selection` in the operational block.

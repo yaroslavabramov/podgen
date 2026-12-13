@@ -4,6 +4,8 @@ The planner selects a way through the material, the writer delivers spoken text,
 
 ## Plan a complete account
 
+For a broad brief with time for another story, the planner first looks for a perspective the research report misses. It checks the supplied sources and can commission a focused investigation before choosing the acts. It weighs the case against spending the same time on the strongest existing story. The initial choice carries no quota for additional topics or research requests. Revision starts from editorial findings and the candidate plan.
+
 The plan names the central question, listener promise, working answer, opening, development and ending. Each act changes what the audience understands. Specify what must already be clear and how the new scene, observation or decision makes the next act possible. Keep facts, source provenance and creative choices distinguishable. Available evidence leaves the planner free to choose its strongest route.
 
 ```text

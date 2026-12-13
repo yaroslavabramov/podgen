@@ -28,6 +28,22 @@ def test_planner_and_revision_have_no_implicit_format_or_common_dependencies(mon
         assert prompts.role_instructions("plan-revise", format) == "Choose the story.\r\n\n\nRevise.\n"
 
 
+def test_only_first_research_plan_explores_alternatives_before_choosing_the_story():
+    brief, exploration, task = (
+        composition.render(f"planner.md#{section}", sources="research")
+        for section in ("brief", "exploration", "task")
+    )
+    assert "`request_research`" in exploration
+    initial = composition.research("plan", "solo")
+    revision = composition.research("plan-revise", "solo")
+    assert initial.startswith(brief + exploration + task)
+    assert initial.count(exploration) == 1
+    assert revision.startswith(brief + task)
+    assert exploration not in revision
+    for role in ("plan", "plan-revise"):
+        assert exploration not in composition.body(role, sources="cards")
+
+
 @pytest.mark.parametrize("format", ["solo", "dialogue"])
 def test_current_ids_hash_actual_bodies_and_planning_format_is_explicit(format):
     assembled = prompts.load_instruction_set(format, include_planning=True)

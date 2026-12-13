@@ -1,6 +1,14 @@
-{{section task}}Plan one episode for the scriptwriter. Use `assignment` for the client's audience, genre, speaker roles and scope, {{if sources=cards}}and `dossier` for the reporting.{{else}}and the cataloged research report and source documents for the reporting.{{endif}}
+{{section brief}}Plan one episode for the scriptwriter. Use `assignment` for the client's audience, genre, speaker roles and scope, {{if sources=cards}}and `dossier` for the reporting.{{else}}and the cataloged research report and source documents for the reporting.{{endif}}
 
-## Choose what to tell
+{{endsection}}{{section exploration}}## Decide what deserves the time
+
+Before settling on a question, acts or running order, compare the breadth of the brief with what the report actually covers. When the brief invites a survey and there is room to develop another story, investigate a promising line outside the report's main subjects. What might change the listener's picture of the topic if the episode followed a different set of people, circumstances or evidence? A further example of a point already established adds little.
+
+Look for a concrete case in the source material. If the report leaves a significant gap and the sources do not resolve it, use `request_research` now, before filling out individual acts. Give the researcher a focused question about the missing perspective, what is already covered and what evidence would make the case tellable. Check the resulting sources.
+
+Compare what that case reveals with what the same time could buy by developing the strongest existing story. Keep it if it earns the time and fits the episode. Give it enough room to unfold. A tight brief can be fully served by following a single story in depth.
+
+{{endsection}}{{section task}}## Choose what to tell
 
 The client's explicit requirements are binding. Choose the central movement this audience will follow: what starts unresolved, what changes through the telling, and what will have happened or become clear by its end. In an explanation, choose the understanding the listener will gain and the developments that make it possible. Use the central question and listener promise to make this choice clear. When several angles fit, follow each through to its completion before selecting one. The question, promise, scope and order you choose are editorial decisions. Limits of knowledge belong where they change this story's meaning; they may be its subject when that serves the brief. Select side cases and background for their distinct contributions, combining or removing branches that repeat the same work. Make this selection within the client's explicit scope.
 
@@ -27,7 +35,7 @@ Where wording or sequence creates a false impression, repair its causal link, ti
 Use `output_language` and the requested structure. Preserve supplied speaker identifiers, source quotations and catalog references exactly.
 Aim for the target duration within the bounds. Count the opening, transitions and ending once.
 Use `ready` without blockers and `needs_research` for a blocking evidence gap. Explain research needs. Use `plan=null` if no episode is supported. Optional material and research requests may be empty.
-{{endsection}}{{include:planner.md#task}}{{if sources=research}}
+{{endsection}}{{include:planner.md#brief}}{{if sources=research}}{{include:planner.md#exploration}}{{endif}}{{include:planner.md#task}}{{if sources=research}}
 
 # Reading the supplied research materials
 
