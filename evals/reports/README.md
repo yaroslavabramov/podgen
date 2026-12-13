@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Letting Gemini choose its research strategy](2026-12-13-research-strategy/README.md) yielded the same broad chronology and dropped the East Asian material, the film and the JAMA story. The new case on medieval Rus' was nested below the initial table of contents. This trial stopped at the research report. The prompt remains experimental.
+
 [Exploring gaps before choosing acts](2026-12-13-open-selection/README.md) gave the 59:30 plan a new 14-minute story about community responses to AIDS. Medicine and Kinsey fell from 19:30 to 7:00. The geographic range stayed the same. Only the first planning request with research changed. The full supplemental report reached the accepted plan's author materials.
 
 In the [30 vs 60 minute comparison](2026-12-13-length-pair/README.md), both plans used the same seven research sections for the main chapters. Medicine and Kinsey accounted for 14 of the 30 additional minutes. The previously approved hour plan matched the current planning instructions and passed the approval checks again without another generation.
