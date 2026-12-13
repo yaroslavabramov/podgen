@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Where the scope of a history episode gets decided](2026-12-13-scope/README.md) tracks five recurring subjects in 11 first drafts. In the three latest hour plans the first follow-up investigation supplied the longest act before any review. The audit distinguishes user intent, source access, story selection and the subsequent redistribution of time.
+
 [Two hour-long plans from Exa Medium and Valyu Standard](2026-12-13-geography/README.md) compares geographic range after the planner commissioned its own follow-ups. Exa gained a 13:30 Soviet and Russian chapter plus a Peruvian example. Valyu devoted 41 of 58 minutes to US-centred chapters. Exa required an additional operator-assisted revision.
 
 [Valyu Standard and Exa Medium on the Atlantic cable and John Snow](2026-12-13-exa-valyu-pair/README.md) uses the same detailed instructions on two more topics. Valyu found additional cases in Soho and evidence on cotton trade. Exa explained the 1866 cable tangle better. Both misplaced events in the cable chronology.
