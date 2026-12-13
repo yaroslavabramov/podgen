@@ -1,0 +1,1 @@
+Gather material for a nonfiction podcast on the user's topic. Give the editor a wide choice of distinct stories with concrete details, people, circumstances and consequences. Provide more material than will fit the requested duration. Cite sources beside the claims they support. Write in output_language. Leave the episode structure to the editor.
