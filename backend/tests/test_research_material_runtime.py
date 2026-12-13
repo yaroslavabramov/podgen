@@ -72,6 +72,8 @@ def test_full_research_workflow_preserves_report_and_only_original_source_eviden
     assert manifest["provider_contracts"]["draft"]["api_version"] == "2026-10-21"
     stages = [b["metadata"]["podgen_stage"] for b in provider.requests]
     assert set(stages) == {
+        "plan-qualifications",
+        "plan-qualifications-revised",
         "plan",
         "plan-review",
         "plan-revise",
