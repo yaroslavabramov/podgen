@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Two hour-long plans from Exa Medium and Valyu Standard](2026-12-13-geography/README.md) compares geographic range after the planner commissioned its own follow-ups. Exa gained a 13:30 Soviet and Russian chapter plus a Peruvian example. Valyu devoted 41 of 58 minutes to US-centred chapters. Exa required an additional operator-assisted revision.
+
 [Valyu Standard and Exa Medium on the Atlantic cable and John Snow](2026-12-13-exa-valyu-pair/README.md) uses the same detailed instructions on two more topics. Valyu found additional cases in Soho and evidence on cotton trade. Exa explained the 1866 cable tangle better. Both misplaced events in the cable chronology.
 
 [Exa High versus Medium on the same long request](2026-12-13-exa-high/README.md) changes only the effort setting. High added primary texts, a Pompeian inscription and a film seizure case, but dropped Peru and the Sambia study. Medium remains the better value for geographic breadth in this pair.
