@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Exa High versus Medium on the same long request](2026-12-13-exa-high/README.md) changes only the effort setting. High added primary texts, a Pompeian inscription and a film seizure case, but dropped Peru and the Sambia study. Medium remains the better value for geographic breadth in this pair.
+
 [Repeating the three-provider comparison with detailed instructions](2026-12-13-research-long/README.md) brought distinct new material on Peru and Japan from Exa and a specific Ming novel from Gemini. All three found the same Sambia study. Valyu kept both film leads but lost several stories from its first long run.
 
 [Valyu Standard, Gemini and Exa Medium on one short brief](2026-12-13-research-short/README.md) compares three full research reports. Valyu followed the JAMA dispute, Gemini traced the actor's trial and Exa compared two generations. None developed an East Asian case. The previous Valyu report had more independent stories for a longer episode.
