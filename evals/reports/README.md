@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Gemini and Exa Medium on the same cross-cultural question](2026-12-14-gemini-focus/README.md) compares two hour-long plans with Exa Low follow-ups. Gemini added China and a medical dispute, passed the standard review cycle and took much longer. Exa brought in interviews from Ibadan. Both needed help with Peru.
+
 [One hour on attitudes across cultures and eras](2026-12-14-focus/README.md) gave US history 11 of 58 minutes, down from 24:30 of 59. The new Exa dossier supplied the broader range. All four follow-ups concerned Peru or the US. Acceptance required an extra revision.
 
 [Contents on two saved dossiers](2026-12-14-contents/README.md) found 109 of 229 Valyu excerpts via Exa versus 83 with the existing loader. Exa returned text at all 25 of its own URLs, including some metadata-only results. Valyu Contents declined the first batch for insufficient credits.
