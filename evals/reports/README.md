@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Exa Medium and Valyu Standard vs Heavy](2026-12-13-breadth-depth/README.md) compares three research reports on the same open historical question. Standard developed more independent stories, Heavy caught conflicting translations, and none developed a specific East Asian case. No planning or recording ran.
+
 [Tavily Research Pro versus Gemini Deep Research](2026-12-13-research-providers/README.md) compares the same 45-minute research assignment. Tavily added a dispute in Jewish law and a better Kinsey lead, but both reports missed East Asia and Peru. This was a research-only trial.
 
 [Letting Gemini choose its research strategy](2026-12-13-research-strategy/README.md) yielded the same broad chronology and dropped the East Asian material, the film and the JAMA story. The new case on medieval Rus' was nested below the initial table of contents. This trial stopped at the research report. The prompt remains experimental.
