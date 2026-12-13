@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Exa for five planner follow-ups](2026-12-14-exa-line/README.md) compares Low and Medium with the short in-house researcher. Low plus Contents recovered the missing journal article and matched 15 of 18 quotes for $0.139. Only five matched with the usual page loader. The resulting plans have yet to be tested.
+
 [Short follow-up searches before allocating minutes](2026-12-13-explore/README.md) gave India and Peru 13:30 instead of 5:00 on the same Exa dossier. US-centred chapters still took about 24 minutes. Supplemental searches cost $0.77 instead of $2.69. Both plans required an extra revision.
 
 [Where the scope of a history episode gets decided](2026-12-13-scope/README.md) tracks five recurring subjects in 11 first drafts. In the three latest hour plans the first follow-up investigation supplied the longest act before any review. The audit distinguishes user intent, source access, story selection and the subsequent redistribution of time.
