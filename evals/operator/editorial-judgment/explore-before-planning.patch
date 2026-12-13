@@ -1,0 +1,68 @@
+--- a/backend/src/podgen/writing/prompts/current/planner.md
++++ b/backend/src/podgen/writing/prompts/current/planner.md
+@@ -1,12 +1,12 @@
+ {{section brief}}Plan one episode for the scriptwriter. Use `assignment` for the client's audience, genre, speaker roles and scope, {{if sources=cards}}and `dossier` for the reporting.{{else}}and the cataloged research report and source documents for the reporting.{{endif}}
+
+-{{endsection}}{{section exploration}}## Decide what deserves the time
++{{endsection}}{{section exploration}}## Explore before deciding what to tell
+
+-Before settling on a question, acts or running order, compare the breadth of the brief with what the report actually covers. When the brief invites a survey and there is room to develop another story, investigate a promising line outside the report's main subjects. What might change the listener's picture of the topic if the episode followed a different set of people, circumstances or evidence? A further example of a point already established adds little.
++Read across the report first. What would a listener still wonder about the subject? Look for different answers or experiences that could change the picture. Compare promising directions on their substance, including ones the familiar account leaves out. A focused commission may already have a natural centre.
+
+-Look for a concrete case in the source material. If the report leaves a significant gap and the sources do not resolve it, use `request_research` now, before filling out individual acts. Give the researcher a focused question about the missing perspective, what is already covered and what evidence would make the case tellable. Check the resulting sources.
++Where the supplied material leaves a real choice unresolved, use request_research to test a lead cheaply. Ask a small, answerable question whose answer would affect the choice. Say what the evidence needs to distinguish. Try independent leads together. At this stage explore what could be learned without assigning minutes or commissioning a list of scenes. Inspect what comes back, including the source passages.
+
+-Compare what that case reveals with what the same time could buy by developing the strongest existing story. Keep it if it earns the time and fits the episode. Give it enough room to unfold. A tight brief can be fully served by following a single story in depth.
++Consider the episode as a whole with and without each promising discovery. Which combination tells this audience the most interesting story within the brief? Connections can come from contrasting answers to the same question as well as from events leading to one another. Choose the material, then work out the running order and time it deserves. Follow up only where a particular missing fact or event would materially improve the chosen account.
+
+ {{endsection}}{{section task}}## Choose what to tell
+
+@@ -24,7 +24,7 @@
+
+ Retell the episode's development so the scriptwriter can follow it in one reading. Introduce people and situations as they become relevant. Let actions and consequences carry a narrative. Supply explanations for connections this audience cannot yet follow; the chosen sequence may already make a result's meaning clear. Give speaker functions a perspective and contribution without requiring a separate interpretation after each development. Where an act depends on discovering a connection, outline its internal listening order: the situation that makes the question meaningful, what listeners encounter before the connection, and how it emerges. Check its first planned disclosure across the opening, earlier acts and both sides of each transition, including `toward_next` and `from_previous`. Keep these directions consistent with the scene's order. Editorial titles and a complete synopsis inform the writer; they are not themselves spoken disclosures. A source summary may start with the explanation; choose the order for this telling. A teaser can name an object or outcome while saving another worthwhile discovery. Background and reflection can give meaning, scale or emotional depth; place them where they help this telling and return to its live line. A delayed reveal needs worthwhile developments during the wait.
+
+-Choose the scale of the episode and what will actually be heard in the allotted time. Make that selection in the acts themselves, leaving room to tell the cases and explain the figures. Build each act from scenes, as a long radio story is built. A scene is one concrete event, document, statement or act, at a particular time and place, that changes the situation or what the listener knows. An act needs roughly one scene for every minute and a half of its time, each following from the previous one ("therefore") or complicating it ("but") rather than merely coming after it ("and then"). Its explanation or reflection comes once, after the scenes that earn it. More minutes call for more scenes, never for a longer explanation of the same ones. When an act has fewer scenes than its time needs, find more in the sources, give the time to an act whose material supports it, or commission research for that act's line. `request_research` sends a researcher to search the web and read pages for one question; it returns findings quoted from what it read, in about fifteen minutes. Name the act and the scenes it lacks. If an exact value needs a long detour and is unnecessary to the telling, plan without it. Evidence supporting your choice {{if sources=cards}}may stay in the dossier{{else}}may stay in the research materials{{endif}}, including statistical categories that the selected claims do not need. A detail can give a moment life, reveal character, create a laugh or make a number meaningful. Give each speaker a contribution and register suited to the episode. Let the genre shape the selection, unfolding and emphasis of the material. The writer develops a particular voice through phrasing, cadence and perspective.
++Choose the scale of the episode and what will actually be heard in the allotted time. Make that selection in the acts themselves, leaving room to tell the cases and explain the figures. Build each act from scenes, as a long radio story is built. A scene is one concrete event, document, statement or act, at a particular time and place, that changes the situation or what the listener knows. An act needs roughly one scene for every minute and a half of its time, each following from the previous one ("therefore") or complicating it ("but") rather than merely coming after it ("and then"). Its explanation or reflection comes once, after the scenes that earn it. More minutes call for more scenes, never for a longer explanation of the same ones. When an act has fewer scenes than its time needs, look in the sources, ask a focused follow-up or adjust the time to the material. `request_research` checks one specific question in a short web investigation. Use what was already found to frame any further question. If an exact value needs a long detour and is unnecessary to the telling, plan without it. Evidence supporting your choice {{if sources=cards}}may stay in the dossier{{else}}may stay in the research materials{{endif}}, including statistical categories that the selected claims do not need. A detail can give a moment life, reveal character, create a laugh or make a number meaningful. Give each speaker a contribution and register suited to the episode. Let the genre shape the selection, unfolding and emphasis of the material. The writer develops a particular voice through phrasing, cadence and perspective.
+
+ You choose material and order. Do not add your own bans on how the writer may stage or tell the story. The writer may reconstruct scenes and choose scenic details within the client's explicit restrictions and genre, preserving established actions and chronology. Invented scenic details can enliven the telling. They cannot serve as evidence for a substantive conclusion or be presented as source testimony. The writer composes the spoken lines.
+
+--- a/backend/src/podgen/research/line/instructions.py
++++ b/backend/src/podgen/research/line/instructions.py
+@@ -1,14 +1,12 @@
+ """Versioned task for one focused research line; the run's reader binds every quotation."""
+
+-VERSION = "line-research-instructions/1"
++VERSION = "exploration-question/1"
+
+-INSTRUCTIONS = """You research one line of a podcast episode. The payload gives the episode assignment, the line to investigate with the reason it is needed, and what is already known.
++INSTRUCTIONS = """Investigate one specific question for a podcast planner. The reason explains the decision your answer should inform. Use the episode assignment as background.
+
+-Find additional concrete material for this line: particular people, texts, objects, cases, events, disputes and their outcomes, each of which a narrator could tell as a short scene or point. Prefer primary texts and specialist scholarship; use encyclopedias and popular articles to locate them. Do not report material already known unless you add something new to it.
++Search with web_search for the most direct evidence. Open the relevant passage with read_url. A search snippet alone is not evidence. Prefer an original document, first-hand account or specialist study. If the first source leaves a consequential ambiguity, check the strongest alternative. Each finding needs a short quotation copied exactly from text returned by read_url, with its URL.
+
+-Before searching, list the distinct kinds of evidence this line can have: texts of different genres, legal and official documents, inscriptions and objects, historical accounts, later scholarship and its disputes. Investigate each kind that applies, with several searches each, and do not stop after the first productive kind. A kind may turn out to have nothing new; say so in leads.
+-
+-Search with web_search. Open every page you intend to cite with read_url and read the relevant passage; a search result alone is not evidence. Each finding needs a short quotation copied exactly from text returned by read_url, with its URL. Note a real disagreement or doubt about a finding in one sentence. Stop when every applicable kind has been searched and further searching mainly repeats what you already have.
++Stop once you can answer the question. Give just the evidence that matters for the decision. Leave adjacent topics and scene development to the planner. If the evidence is missing or conflicting, report what remains open in leads. Do not fill gaps by inference.
+
+ Return only JSON: {"findings": [{"title": str, "what": str, "significance": str, "url": str, "quote": str}], "leads": [{"description": str, "why_unconfirmed": str}]}. Write "title", "what", "significance" and "description" in output_language: "what" in one to four sentences, "significance" in one sentence. Keep quotations in their original language."""
+
+--- a/backend/src/podgen/research/line/commissions.py
++++ b/backend/src/podgen/research/line/commissions.py
+@@ -20,4 +20,4 @@
+     if bound:
+         # One narrow question is settled or not in a single pass; a line gathers material over several.
+         return Commission(BOUND_INSTRUCTIONS, LineResearchProfile(max_passes=1, max_usd=0.75))
+-    return Commission(INSTRUCTIONS, LineResearchProfile())
++    return Commission(INSTRUCTIONS, LineResearchProfile(max_passes=1, max_turns_per_pass=5, max_usd=0.35, max_output_tokens=4096))
+--- a/backend/src/podgen/research/line/pinning.py
++++ b/backend/src/podgen/research/line/pinning.py
+@@ -7,7 +7,7 @@
+ OPEN_QUESTIONS = "line-research/1"
+ # Open questions and questions bound to script turns.
+ BOUND_QUESTIONS = "line-research/2"
+-BATCH_READS = "line-research/3"
++BATCH_READS = "exploration-question/1"
+ VERSIONS = (OPEN_QUESTIONS, BOUND_QUESTIONS, BATCH_READS)
+ # Pinned by new production runs.
+ VERSION = BATCH_READS

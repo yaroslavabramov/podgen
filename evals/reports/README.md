@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Short follow-up searches before allocating minutes](2026-12-13-explore/README.md) gave India and Peru 13:30 instead of 5:00 on the same Exa dossier. US-centred chapters still took about 24 minutes. Supplemental searches cost $0.77 instead of $2.69. Both plans required an extra revision.
+
 [Where the scope of a history episode gets decided](2026-12-13-scope/README.md) tracks five recurring subjects in 11 first drafts. In the three latest hour plans the first follow-up investigation supplied the longest act before any review. The audit distinguishes user intent, source access, story selection and the subsequent redistribution of time.
 
 [Two hour-long plans from Exa Medium and Valyu Standard](2026-12-13-geography/README.md) compares geographic range after the planner commissioned its own follow-ups. Exa gained a 13:30 Soviet and Russian chapter plus a Peruvian example. Valyu devoted 41 of 58 minutes to US-centred chapters. Exa required an additional operator-assisted revision.
