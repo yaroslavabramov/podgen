@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Tavily Research Pro versus Gemini Deep Research](2026-12-13-research-providers/README.md) compares the same 45-minute research assignment. Tavily added a dispute in Jewish law and a better Kinsey lead, but both reports missed East Asia and Peru. This was a research-only trial.
+
 [Letting Gemini choose its research strategy](2026-12-13-research-strategy/README.md) yielded the same broad chronology and dropped the East Asian material, the film and the JAMA story. The new case on medieval Rus' was nested below the initial table of contents. This trial stopped at the research report. The prompt remains experimental.
 
 [Exploring gaps before choosing acts](2026-12-13-open-selection/README.md) gave the 59:30 plan a new 14-minute story about community responses to AIDS. Medicine and Kinsey fell from 19:30 to 7:00. The geographic range stayed the same. Only the first planning request with research changed. The full supplemental report reached the accepted plan's author materials.
