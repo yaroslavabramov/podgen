@@ -105,6 +105,8 @@ def publish_document(
     acquisition_ref,
     state,
     reasons,
+    *,
+    transfer_failure=None,
 ):
     from podgen.persistence.acquisition_policy import SOURCE
     from podgen.persistence.archive_authorization import archive_write
@@ -239,9 +241,12 @@ def publish_document(
         status=state,
         diagnostics=(extracted.warnings if extracted is not None else []) + reasons,
     )
-    runtime_nodes = [store.node(outcome_key, dict(source=source_value))]
+    outcome = dict(source=source_value)
+    if transfer_failure:
+        outcome["transfer_failure"] = transfer_failure
+    runtime_nodes = [store.node(outcome_key, outcome)]
     completed = (
-        store.completion(role, source_value, extracted.text if extracted is not None else None)
+        store.completion(role, outcome, extracted.text if extracted is not None else None)
         if store.completion
         else None
     )

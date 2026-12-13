@@ -9,7 +9,7 @@ from podgen.domain.errors import Conflict
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one, query
 
-from .contracts import VERSION
+from .contracts import VERSION, AcquisitionRequest
 
 
 class AcquisitionStore:
@@ -38,7 +38,17 @@ class AcquisitionStore:
         def initialize(tx):
             loaded = load(self.repo, self.project, tuple(refs.values()))
             records = {key: loaded.get(ref.record_id) for key, ref in refs.items()}
-            if records["request"] is not None and records["request"] != raw:
+            saved = records["request"]
+            # Reconstructed requests inherit the operation's pinned transport on resume.
+            if (
+                saved
+                and isinstance(request, AcquisitionRequest)
+                and "contract" not in request.model_fields_set
+            ):
+                expected = dict(raw, contract=saved["contract"])
+            else:
+                expected = raw
+            if saved is not None and saved != expected:
                 raise Conflict("source_acquisition_record_changed")
             if records["result"] is not None:
                 return None, records

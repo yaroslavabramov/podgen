@@ -95,7 +95,7 @@ def setup_episode(repo, scope, producer, monkeypatch, *, hosts=None, models=None
     )
     fetcher = Fetcher()
 
-    monkeypatch.setattr(service, "HttpSourceFetcher", lambda: fetcher)
+    monkeypatch.setattr(service, "HttpSourceFetcher", lambda **kwargs: fetcher)
 
     hosted = Provider(
         response("completed", steps=[dict(type="model_output", content=[dict(type="text", text=REPORT)])])

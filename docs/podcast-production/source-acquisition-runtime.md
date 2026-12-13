@@ -43,6 +43,16 @@ result = await acquire_source(repo, project_id, request)
 
 Retry with the same request, including its operation ID. The runtime reuses the saved original and extractor output. A changed request with a reused ID is rejected. Concurrent acquisition of the same operation returns `source_acquisition_busy`. Fetching a new version of a URL requires a new operation.
 
+## HTTP transfer and recovery
+
+New operations store `source-acquisition-request/2`. A reconstructed request without an explicit version uses the original operation's stored version. An explicit version mismatch conflicts. Existing `/1` requests retain the single profile deadline and prior fallback rules.
+
+For `/2`, the initial HTTP request including redirects has up to 12 seconds to obtain response headers. Each nonempty chunk resets a 15-second idle timer. A shorter profile timeout limits both waits. The body has a separate five-minute ceiling that includes any range continuation. Byte limits apply to the declared size, received bytes and decoded content.
+
+An interrupted 200 response with a known length and a nonempty prefix can continue once within the same operation. The client checks dispatch again and sends `Range` and `If-Range` to the final URL. It requires a strong ETag or, in the absence of an ETag, a Last-Modified date at least 60 seconds older than the response Date. The 206 response must match the validator, byte range, total length and content encoding. The original receipt records the continuation offset. Partial bytes stay in memory and do not survive process termination. They cannot be published or extracted on their own.
+
+A size violation, timeout or incomplete transfer of the original stops browser and Jina retries for that URL. A distinct MediaWiki endpoint remains eligible. The browser can still render a challenge page. See `backend/tests/test_source_transfer.py`.
+
 ## What gets saved
 
 The original HTTP body and acquisition record are saved first. The record captures requested and final URLs, redirect chain, response headers, status and acquisition time. Streaming limits bound the response and its decompressed body. Connections use a validated destination IP and ignore environment proxies. Cross-origin redirects drop credentials.

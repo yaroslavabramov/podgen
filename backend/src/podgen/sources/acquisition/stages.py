@@ -13,6 +13,7 @@ from .contracts import AcquiredSource
 from .persistence import load_original, save_original
 from .receipt_publication import RestrictedSourceBytes
 from .representation import save_representation
+from .transfer import ByteLimitExceeded, IncompleteTransfer
 
 
 async def acquire_document(
@@ -189,6 +190,7 @@ def extraction_failure(
         acquisition_ref,
         "extraction_failed",
         [type(error).__name__ + ":" + str(error)],
+        transfer_failure="size_limit" if isinstance(error, ByteLimitExceeded) else None,
     )
     store.outcomes[role] = value
     return AcquiredSource.model_validate(value["source"])
@@ -196,6 +198,12 @@ def extraction_failure(
 
 def unavailable_document(store, role, error):
     value = dict(source=None, diagnostics=[type(error).__name__ + ":" + str(error)])
+    if isinstance(error, ByteLimitExceeded):
+        value["transfer_failure"] = "size_limit"
+    elif isinstance(error, (TimeoutError, httpx.TimeoutException)):
+        value["transfer_failure"] = "timeout"
+    elif isinstance(error, IncompleteTransfer):
+        value["transfer_failure"] = "incomplete"
     store.put(role + ":outcome", value)
     store.outcomes[role] = value
     return None

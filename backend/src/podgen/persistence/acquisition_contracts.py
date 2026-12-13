@@ -50,6 +50,7 @@ class ExtractedReceipt(Contract):
 
 
 class DocumentOutcome(Contract):
+    transfer_failure: Literal["size_limit", "timeout", "incomplete"] | None = None
     source: AcquiredSource | None
     diagnostics: list[str] | None = None
 
