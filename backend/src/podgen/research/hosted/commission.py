@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from podgen.domain.canonical import canonical_bytes, digest
 from podgen.domain.errors import Conflict, ContractError
 
-from .contracts import Approval, is_line_request
+from .contracts import Approval
 
 
 class MissingManifest(ContractError):
@@ -69,7 +69,7 @@ def approve(journal, approval):
 def authorized(journal, approval_if_missing=None, *, hosted_only=False):
     """The caller holds the run lock until the provider exchange is journalled."""
     value, saved = _commission(journal)
-    if hosted_only and is_line_request(value["request"]):
+    if hosted_only and value["request"].get("kind") == "line-research/1":
         raise LineResearchRequired()
     if saved:
         _verify(value, Approval.model_validate(saved["approval"]))

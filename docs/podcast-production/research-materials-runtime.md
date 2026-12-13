@@ -202,15 +202,6 @@ Runs pinned with `supplemental_research: line-research/1` send open (untargeted)
 
 New production runs pin `supplemental_research: line-research/3`. One model turn can read several windows of the same page or independent URLs. Under the writing run lock the reader checks the packet and previously admitted sources once and groups transport-equivalent URLs. It uses the same three-worker scheduler and shared browser/extraction slot as initial corpus acquisition. Each worker saves its own outcome under the existing URL, profile and rights identity. The reader reauthorizes existing admissions after network waits and assigns new source numbers in call order. A failed batch drains active acquisitions and leaves the model response and completed downloads available for replay. Tool output is saved only after the full turn succeeds. A later turn may retry a temporary refusal. Versions 1 and 2 keep sequential reads. See `backend/tests/test_line_document_batch.py`.
 
-An evaluation can pin `supplemental_research` to `quote-first/1` when creating a new run. This changes only open questions. The commission uses one pass, five turns before forced synthesis, a soft $0.35 target and a 4,096-token output limit. Script-bound questions keep version 3 behavior. Existing manifests retain their own prompt, tools and verification rules.
-
-- The researcher can use `read_url` for context and propose a direct URL and quotation from web search. The reader reuses explicit reads and acquires the remaining cited URLs in one batch. Other search hits stay in the provider trace.
-- The verifier compares each quote against the full retained text. Only whitespace may vary. It keeps the original substring and character offsets. This establishes the presence of the passage. Assessing its meaning still requires editorial review.
-- Each check records URL bindings, the accepted count and failed candidates in the child journal. On resume the reader resolves saved bindings in the current writing run and repeats local verification. Paid responses use the existing turn journal.
-- If budget and turns remain, one correction receives failed items with up to 900 characters per available passage. It can search again. The verifier retains earlier matches, checks replacements and excludes unsupported items from the report. Acquisition and indexing still finish before handoff.
-
-See `backend/tests/test_quote_first.py` and the [five-question replay](../../evals/reports/2026-12-14-quote-first/README.md).
-
 Versions 2 and 3 share the same question routing. A fact question bound to script turns (`targeted-script-context/1`) is then also executed by the line researcher, with its own task (`BOUND_INSTRUCTIONS`: settle the claim as worded in the anchored turns) and a single pass capped at `max_usd=0.75`. Ownership and lifetimes:
 
 - The bound order stays one shared commission per question, script and configuration. Its ledger scope records the executor that actually runs it (the researcher's instructions and profile), so an order created under `line-research/1` or without a researcher is a different, hosted order and resumes unchanged.

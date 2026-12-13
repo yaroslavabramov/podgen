@@ -8,7 +8,6 @@ from pathlib import Path
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 
-from .contracts import is_line_request
 from .receipt import read_body
 from .service import manifest
 from .state import exchanges, status
@@ -62,7 +61,7 @@ def export(journal, folder):
     write_json(folder / "manifest.json", value)
     write_json(folder / "request.json", value["request"])
     write_json(folder / "approval.json", journal.get("approval"))
-    if is_line_request(value["request"]):
+    if value["request"].get("kind") == "line-research/1":
         from podgen.research.line.export import turns
 
         (folder / "request.txt").write_text(

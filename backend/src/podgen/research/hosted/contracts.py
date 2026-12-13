@@ -14,18 +14,11 @@ class GeminiProfile(Contract):
     request_timeout_seconds: float = Field(default=120, ge=1, le=600)
 
 
-SEARCH_FIRST = "quote-first/1"
-
-
-def is_line_request(request):
-    return request.get("kind") in ("line-research/1", SEARCH_FIRST)
-
-
 class LineResearchProfile(Contract):
     """A focused line investigated by a project model with web search and the run's source reader."""
 
     provider: Literal["line-research"] = "line-research"
-    version: Literal["line-research/1", "quote-first/1"] = "line-research/1"
+    version: Literal["line-research/1"] = "line-research/1"
     model: Literal["gpt-6.1-terra"] = "gpt-6.1-terra"
     reasoning_effort: Literal["medium"] = "medium"
     search_context_size: Literal["low"] = "low"

@@ -5,19 +5,19 @@ resume replays saved work for free. A provider rejection is retried at no charge
 attempt without an answer may have been charged: it is counted at its largest possible
 price and replaced by a new attempt, because one lost turn costs cents and a line that
 can never continue costs the episode. Repeated failures stop this invocation and leave
-the line resumable. Quotations are bound by code to retained source text.
+the line resumable. Quotations are bound by code to the text the reader returned.
 """
 
 import json
+import re
 import time
 
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import authorized, now
-from podgen.research.hosted.contracts import SEARCH_FIRST, ResearchConfig
+from podgen.research.hosted.contracts import ResearchConfig
 from podgen.runtime.evaluation import cost_budget
 
 from .errors import Rejected, Unknown
-from .evidence import output_text, parse_output, verify
 from .instructions import BUDGET_REACHED, READ_URL, TURNS_REACHED
 from .report import render
 
@@ -46,6 +46,37 @@ class Health:
             self.sleep(2**self.failures)
 
 
+def normalized(text):
+    return re.sub(r"[\W_]+", "", text.casefold())
+
+
+def locate(quote, text):
+    """Exact character range of a quotation matched after normalization, or None."""
+    wanted = normalized(quote)
+    if not wanted:
+        return None
+    positions, letters = [], []
+    for match in re.finditer(r"[^\W_]", text):
+        folded = match.group().casefold()
+        # casefold can expand a character; every produced character maps to its source.
+        positions.extend([match.start()] * len(folded))
+        letters.append(folded)
+    found = "".join(letters).find(wanted)
+    if found < 0:
+        return None
+    return positions[found], positions[found + len(wanted) - 1] + 1
+
+
+def parse_output(text):
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        raise ContractError("line_research_output_not_json")
+    value = json.loads(text[start : end + 1])
+    if not isinstance(value, dict) or not isinstance(value.get("findings"), list):
+        raise ContractError("line_research_output_invalid")
+    return value
+
+
 def status(journal):
     result = journal.get("result")
     value = dict(run_id=str(journal.run_id), approved=journal.get("approval") is not None)
@@ -58,6 +89,16 @@ def status(journal):
             cost_basis=result["cost_basis"],
         )
     return dict(value, state="prepared")
+
+
+def output_text(response):
+    return "".join(
+        part.get("text", "")
+        for item in response.get("output", [])
+        if item.get("type") == "message"
+        for part in item.get("content", [])
+        if part.get("type") == "output_text"
+    )
 
 
 def wait(client, body, indexer):
@@ -92,13 +133,6 @@ class Pass:
             web_search_reserved_calls=cost_budget.WEB_SEARCH_RESERVED_CALLS,
         )
 
-    def stop_reason(self):
-        if self.spent >= HARD_BUDGET * cost_budget.microusd(self.profile.max_usd):
-            return "budget_consumed_by_unanswered_attempts"
-        if self.health.rejected + self.health.uncertain + self.health.incomplete >= MAX_FAILED_ATTEMPTS:
-            return "provider_unavailable_repeatedly"
-        return None
-
     def largest_charge(self, body):
         """Upper bound for an attempt whose usage never arrived."""
         added = len(json.dumps(body["input"], ensure_ascii=False))  # at most one token per character
@@ -110,7 +144,7 @@ class Pass:
             web_search=True,
         )
 
-    def exchange(self, turn, items, previous, *, repair=False):
+    def exchange(self, turn, items, previous):
         """The completed response of this turn, or None when the provider keeps failing."""
         attempt = 0
         while True:
@@ -119,9 +153,9 @@ class Pass:
             request, response, failure = (saved.get(k) for k in keys)
             fresh = request is None
             if fresh:
-                if self.health.failures >= MAX_FAILURES or (repair and self.stop_reason()):
+                if self.health.failures >= MAX_FAILURES:
                     return None
-                body, final = self.body(turn, items, previous, repair=repair)
+                body, final = self.body(turn, items, previous)
                 self.guard()
                 self.journal.put(keys[0], dict(body=body, final=final, created_at=now()))
                 request = dict(body=body, final=final)
@@ -175,19 +209,16 @@ class Pass:
             payload["already_found"] = [dict(title=f["title"], what=f["what"]) for f in self.known]
         return json.dumps(payload, ensure_ascii=False)
 
-    def body(self, turn, items, previous, *, repair=False):
+    def body(self, turn, items, previous):
         over_budget = self.spent >= cost_budget.microusd(self.profile.max_usd)
         final = over_budget or turn >= self.profile.max_turns_per_pass
         if final:
             items = [*items, dict(role="user", content=BUDGET_REACHED if over_budget else TURNS_REACHED)]
-        tools = [dict(type="web_search", search_context_size=self.profile.search_context_size)]
-        if not repair:
-            tools.append(READ_URL)
         body = dict(
             model=self.profile.model,
             instructions=self.request["instructions"],
             input=items,
-            tools=tools,
+            tools=[dict(type="web_search", search_context_size=self.profile.search_context_size), READ_URL],
             tool_choice="none" if final else "auto",
             reasoning=dict(effort=self.profile.reasoning_effort),
             include=["web_search_call.action.sources"],
@@ -231,17 +262,9 @@ class Pass:
                     source_id = self.reader.source_for(row["url"], source_id)
                 if source_id:
                     reads[row["url"]] = source_id
-                elif row["url"] and self.profile.version == SEARCH_FIRST:
-                    # An explicit failed read is already an answer for automatic verification.
-                    reads.setdefault(row["url"], None)
             if not calls or request["final"]:
                 return dict(
-                    state="completed",
-                    spent=self.spent,
-                    reads=reads,
-                    response_id=value.get("id"),
-                    text=output_text(value),
-                    turns=turn + 1,
+                    state="completed", spent=self.spent, reads=reads, text=output_text(value), turns=turn + 1
                 )
             items = [
                 dict(
@@ -267,6 +290,38 @@ def read_arguments(call):
     return url, start
 
 
+def verify(parsed, reads, reader, known):
+    seen = {(normalized(f["quote"]), f["source_id"]) for f in known}
+    accepted, rejected = [], []
+    for item in parsed.get("findings", []):
+        if not isinstance(item, dict):
+            rejected.append(dict(reason="incomplete_finding"))
+            continue
+        fields = {k: item.get(k) for k in ("title", "what", "significance", "url", "quote")}
+        if not all(isinstance(v, str) and v.strip() for v in fields.values()):
+            rejected.append(dict(fields, reason="incomplete_finding"))
+            continue
+        source_id = reads.get(fields["url"])
+        if source_id is None:
+            rejected.append(dict(fields, reason="url_not_read"))
+            continue
+        quote = normalized(fields["quote"])
+        span = locate(fields["quote"], reader.text(source_id))
+        if span is None:
+            rejected.append(dict(fields, source_id=source_id, reason="quote_not_in_read_text"))
+            continue
+        if (quote, source_id) in seen:
+            continue
+        seen.add((quote, source_id))
+        accepted.append(dict(fields, source_id=source_id, start=span[0], end=span[1]))
+    leads = [
+        dict(description=row["description"], why_unconfirmed=row.get("why_unconfirmed", ""))
+        for row in (parsed.get("leads") if isinstance(parsed.get("leads"), list) else [])
+        if isinstance(row, dict) and isinstance(row.get("description"), str)
+    ]
+    return accepted, rejected, leads
+
+
 def advance(
     journal, client, reader, *, approval_if_missing=None, guard=lambda: None, indexer=None, sleep=time.sleep
 ):
@@ -280,7 +335,7 @@ def advance(
         profile, findings, rejected, leads, passes, spent = config.profile, [], [], [], [], 0
         health, closed = Health(sleep), None
         for index in range(1, profile.max_passes + 1):
-            session = Pass(
+            outcome = Pass(
                 journal,
                 profile,
                 value["request"],
@@ -292,12 +347,15 @@ def advance(
                 spent,
                 indexer,
                 health,
-            )
-            outcome = session.run()
+            ).run()
             spent = outcome["spent"]
             if outcome["state"] != "completed":
-                closed = session.stop_reason()
-                if not closed:
+                if spent >= HARD_BUDGET * cost_budget.microusd(profile.max_usd):
+                    # Unanswered attempts consumed the line's money: keep what earlier passes verified.
+                    closed = "budget_consumed_by_unanswered_attempts"
+                elif health.rejected + health.uncertain + health.incomplete >= MAX_FAILED_ATTEMPTS:
+                    closed = "provider_unavailable_repeatedly"
+                else:
                     return dict(status(journal), state=outcome["state"], turn=outcome["turn"])
                 break
             try:
@@ -306,28 +364,12 @@ def advance(
                 # The answer is saved and paid; replaying it cannot change it. Keep earlier passes.
                 passes.append(dict(index=index, turns=outcome["turns"], output_error="not_findings_json"))
                 break
-            if profile.version == SEARCH_FIRST:
-                from .proposals import evaluate
-
-                checked = evaluate(session, outcome, parsed)
-                spent = session.spent
-                if checked is None:
-                    return dict(
-                        status(journal), state="provider_unavailable", spent=spent, turn=outcome["turns"]
-                    )
-                new, wrong, found_leads = checked
-                closed = session.stop_reason()
-            else:
-                new, wrong, found_leads = verify(parsed, outcome["reads"], reader, findings)
+            new, wrong, found_leads = verify(parsed, outcome["reads"], reader, findings)
             findings += new
             rejected += [dict(row, pass_index=index) for row in wrong]
             leads = found_leads or leads
             passes.append(dict(index=index, turns=outcome["turns"], findings=len(new), rejected=len(wrong)))
-            if (
-                closed
-                or len(new) < profile.min_new_findings
-                or spent >= cost_budget.microusd(profile.max_usd)
-            ):
+            if len(new) < profile.min_new_findings or spent >= cost_budget.microusd(profile.max_usd):
                 break
         if indexer is not None:
             # Pages read before an interruption were admitted earlier; completed ones are skipped.
