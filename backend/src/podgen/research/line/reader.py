@@ -62,9 +62,9 @@ class RunSourceReader:
         return self.read(url, 0, 1).get("source_id")
 
     def read_many(self, requests, window):
-        from .pinning import BATCH_READS
+        from .pinning import BATCH_READS, SEARCH_FIRST
 
-        if self.resolver.research_backend != BATCH_READS:
+        if self.resolver.research_backend not in (BATCH_READS, SEARCH_FIRST):
             return [self.read(url, start, window) for url, start in requests]
         with self.store.lock():
             resolutions = self.resolver.documents(self.store, [url for url, _ in requests], self.guard)
@@ -77,10 +77,16 @@ class RunSourceReader:
         with self.store.lock():
             return self._window(url, start, window, self.resolver.document(self.store, url, self.guard))
 
-    def _window(self, url, start, window, resolution):
+    def acquire_urls(self, urls):
+        """Bind candidates to full retained documents without producing model windows."""
+        with self.store.lock():
+            resolutions = self.resolver.documents(self.store, urls, self.guard)
+            return {url: self._bind(resolution) for url, resolution in zip(urls, resolutions, strict=True)}
+
+    def _bind(self, resolution):
         result = resolution.result
         if result.get("status") != "resolved":
-            return dict(status=result.get("status", "unavailable"), url=url, error=result.get("error"))
+            return None
         source_id = result["source_id"]
         for admission in resolution.admissions:
             if admission.source_id == source_id:
@@ -91,6 +97,13 @@ class RunSourceReader:
                     self.documents[source_id] = (catalog.get("reported_url"), catalog.get("resolved_url"))
                 if self.admitted is not None:
                     self.admitted(admission)
+        return source_id
+
+    def _window(self, url, start, window, resolution):
+        result = resolution.result
+        source_id = self._bind(resolution)
+        if not source_id:
+            return dict(status=result.get("status", "unavailable"), url=url, error=result.get("error"))
         text = self.text(source_id)
         start = max(0, min(int(start), len(text)))
         end = min(len(text), start + window)

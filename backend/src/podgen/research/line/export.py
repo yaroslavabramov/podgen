@@ -17,7 +17,7 @@ def turns(journal):
                 for attempt in range(MAX_FAILED_ATTEMPTS + 1)
                 for part in PARTS
             ]
-            keys.append(_key(index, turn, "tools"))
+            keys.extend(_key(index, turn, part) for part in ("tools", "check"))
             saved = journal.get_many(keys)
             if not saved:
                 if turn == 0:

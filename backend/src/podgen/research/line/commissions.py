@@ -20,4 +20,17 @@ def commission(backend, *, bound):
     if bound:
         # One narrow question is settled or not in a single pass; a line gathers material over several.
         return Commission(BOUND_INSTRUCTIONS, LineResearchProfile(max_passes=1, max_usd=0.75))
+    if backend == pinning.SEARCH_FIRST:
+        from .proposals import INSTRUCTIONS as proposal_instructions
+
+        return Commission(
+            proposal_instructions,
+            LineResearchProfile(
+                version=pinning.SEARCH_FIRST,
+                max_passes=1,
+                max_turns_per_pass=5,
+                max_usd=0.35,
+                max_output_tokens=4096,
+            ),
+        )
     return Commission(INSTRUCTIONS, LineResearchProfile())
