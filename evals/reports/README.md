@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Repeating the three-provider comparison with detailed instructions](2026-12-13-research-long/README.md) brought distinct new material on Peru and Japan from Exa and a specific Ming novel from Gemini. All three found the same Sambia study. Valyu kept both film leads but lost several stories from its first long run.
+
 [Valyu Standard, Gemini and Exa Medium on one short brief](2026-12-13-research-short/README.md) compares three full research reports. Valyu followed the JAMA dispute, Gemini traced the actor's trial and Exa compared two generations. None developed an East Asian case. The previous Valyu report had more independent stories for a longer episode.
 
 [Exa Medium and Valyu Standard vs Heavy](2026-12-13-breadth-depth/README.md) compares three research reports on the same open historical question. Standard developed more independent stories, Heavy caught conflicting translations, and none developed a specific East Asian case. No planning or recording ran.
