@@ -241,12 +241,14 @@ class Pass:
             calls = [item for item in value.get("output", []) if item.get("type") == "function_call"]
             replayed = tools is not None
             if tools is None and calls:
+                self.guard()
+                arguments = [read_arguments(call) for call in calls]
+                requests = [(url, start) for url, start in arguments if url]
+                results = iter(self.reader.read_many(requests, self.profile.window_chars))
                 outputs = []
-                for call in calls:
-                    self.guard()
-                    url, start = read_arguments(call)
+                for call, (url, _) in zip(calls, arguments, strict=True):
                     result = (
-                        self.reader.read(url, start, self.profile.window_chars)
+                        next(results)
                         if url
                         else dict(status="invalid_arguments", error="read_url needs a url and a start offset")
                     )

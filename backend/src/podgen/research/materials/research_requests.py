@@ -10,7 +10,7 @@ from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import prepare
 from podgen.sources.material_requests import MaterialResolution
 
-from .admissions import admit_outcome, admit_report
+from .admissions import DocumentAdmissions, admit_report
 from .resolver import same_document
 from .sections import source_mapping
 
@@ -89,6 +89,7 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
     report = child.bytes("result", child.get("result")["report_text_blob"]).decode("utf-8")
     numbered = source_mapping(report)
     source_map = []
+    admissions = DocumentAdmissions(store, resolver.materials)
     for row in acquired["sources"]:
         guard()
         try:
@@ -103,7 +104,7 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
             ),
             None,
         )
-        admitted = None if known else admit_outcome(store, resolver.materials, url, row["acquisition"])
+        admitted = None if known else admissions.admit(url, row["acquisition"])
         source_map.append(
             dict(
                 reported_url=row["reported_url"],

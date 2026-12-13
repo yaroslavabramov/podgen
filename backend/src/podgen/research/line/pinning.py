@@ -7,9 +7,10 @@ KEY = "supplemental_research"
 OPEN_QUESTIONS = "line-research/1"
 # Open questions and questions bound to script turns.
 BOUND_QUESTIONS = "line-research/2"
-VERSIONS = (OPEN_QUESTIONS, BOUND_QUESTIONS)
+BATCH_READS = "line-research/3"
+VERSIONS = (OPEN_QUESTIONS, BOUND_QUESTIONS, BATCH_READS)
 # Pinned by new production runs.
-VERSION = BOUND_QUESTIONS
+VERSION = BATCH_READS
 
 
 def validate(value):
@@ -24,4 +25,4 @@ def from_manifest(manifest):
 
 def answers(value, *, bound):
     """Whether this pinned researcher, rather than hosted research, executes the request."""
-    return validate(value) == BOUND_QUESTIONS or value == OPEN_QUESTIONS and not bound
+    return validate(value) in (BOUND_QUESTIONS, BATCH_READS) or value == OPEN_QUESTIONS and not bound

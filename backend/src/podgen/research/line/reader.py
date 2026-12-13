@@ -61,15 +61,31 @@ class RunSourceReader:
             return saved
         return self.read(url, 0, 1).get("source_id")
 
+    def read_many(self, requests, window):
+        from .pinning import BATCH_READS
+
+        if self.resolver.research_backend != BATCH_READS:
+            return [self.read(url, start, window) for url, start in requests]
+        with self.store.lock():
+            resolutions = self.resolver.documents(self.store, [url for url, _ in requests], self.guard)
+            return [
+                self._window(url, start, window, resolution)
+                for (url, start), resolution in zip(requests, resolutions, strict=True)
+            ]
+
     def read(self, url, start, window):
-        resolution = self.resolver.document(self.store, url, self.guard)
+        with self.store.lock():
+            return self._window(url, start, window, self.resolver.document(self.store, url, self.guard))
+
+    def _window(self, url, start, window, resolution):
         result = resolution.result
         if result.get("status") != "resolved":
             return dict(status=result.get("status", "unavailable"), url=url, error=result.get("error"))
         source_id = result["source_id"]
         for admission in resolution.admissions:
             if admission.source_id == source_id:
-                self.cache[source_id] = str(admission.text)
+                if source_id not in self.cache:
+                    self.cache[source_id] = str(admission.text)
                 if self.documents is not None:
                     catalog = admission.catalog
                     self.documents[source_id] = (catalog.get("reported_url"), catalog.get("resolved_url"))

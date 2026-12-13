@@ -33,6 +33,13 @@ def document_url(url):
     return urlunsplit((parsed.scheme.lower(), host, parsed.path or "/", parsed.query, ""))
 
 
+def canonical_url(url):
+    try:
+        return document_url(url) if url else None
+    except (ValueError, ContractError):
+        return None
+
+
 def reusable_outcomes(journal, config):
     result = {}
     for selection_id in config.reuse_selection_ids:

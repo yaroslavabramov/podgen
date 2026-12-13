@@ -19,6 +19,9 @@ PAGES = {
 
 
 class Reader:
+    def read_many(self, requests, window):
+        return [self.read(url, start, window) for url, start in requests]
+
     def __init__(self):
         self.calls = []
 
@@ -78,6 +81,10 @@ class Client:
 
 @pytest.fixture
 def line(repo, scope):
+    return make_line(repo, scope)
+
+
+def make_line(repo, scope):
     project, _ = scope
     journal = ResearchJournal(Repository(repo.database, repo.objects, repo.actor_id), project, uuid4())
     config = ResearchConfig(
