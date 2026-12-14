@@ -2,7 +2,7 @@
 
 ## Comparing plans for dialogue episodes
 
-[OpenAI, Gemini and Voyage retrieval](2026-12-14-cloud-retrieval/README.md). Full-corpus tests cover OpenAI and Gemini. Voyage was rate-limited to a smaller pool. On identical shortlists Voyage rerank-3 placed the target in the first three for all 16 questions.
+[OpenAI, Gemini and Voyage retrieval](2026-12-14-cloud-retrieval/README.md). Full-corpus tests cover OpenAI and Gemini. Voyage was rate-limited to a smaller pool. The reranker test inserted the target in every shortlist. The follow-up audit found alternative sources and a tie at six results on these shortlists.
 
 [Retrieval across 88 documents](2026-12-14-retrieval-review/README.md). Tested eight facts in two languages, compared BM25 and E5, and isolated how exclusions, reranking and short previews affect the evidence shown to the planner.
 
