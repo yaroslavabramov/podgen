@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Valyu Standard alongside Gemini and Exa Medium](2026-12-14-valyu-focus/README.md) produced a 59:30 plan for $1.93 in 25 minutes. Two Exa follow-ups made the Japanese chapter possible. US-centred chapters took 18 minutes. The plan passed the standard review cycle.
+
 [Gemini and Exa Medium on the same cross-cultural question](2026-12-14-gemini-focus/README.md) compares two hour-long plans with Exa Low follow-ups. Gemini added China and a medical dispute, passed the standard review cycle and took much longer. Exa brought in interviews from Ibadan. Both needed help with Peru.
 
 [One hour on attitudes across cultures and eras](2026-12-14-focus/README.md) gave US history 11 of 58 minutes, down from 24:30 of 59. The new Exa dossier supplied the broader range. All four follow-ups concerned Peru or the US. Acceptance required an extra revision.
