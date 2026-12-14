@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Testing alternatives before choosing stories](2026-12-14-discovery/README.md). New research plans investigate an alternative first. The streaming search page shows ranked windows. Three independent decision probes cover the first search, reading the Tahiti passage and requesting follow-up research. No new plan was generated.
+
 [One hour on the retained Gemini dossier, 14 December](2026-12-14-product-hour.md). The planner searched across documents first. A South African ruling replaced Clinton inside the legal chapter. The same eight chapters stayed in order and the survey of participants disappeared. The editor cleared 57 min 30 s. A trace audit identified a Tahiti lead in the fifth search result and traced why the planner skipped further research.
 
 [Production story selection, 14 December](2026-12-14-topic-audit/README.md#selection). New episodes use the [Gemini brief](../../backend/src/podgen/episodes/production/dossier-v2.md) from the broad investigation and the [planner](../../backend/src/podgen/writing/prompts/current/planner.md) checks retained sources before focused Exa questions. It compares alternatives before assigning time. The [separate shortlist](2026-12-06-two-step-hour-plan.md) stayed out. Earlier experiments below used different combinations. Fresh and archived requests were verified offline.

@@ -33,7 +33,11 @@ def test_only_first_research_plan_explores_alternatives_before_choosing_the_stor
         composition.render(f"planner.md#{section}", sources="research")
         for section in ("brief", "exploration", "task")
     )
-    assert "`request_research`" in exploration
+    assert "Use your first search to investigate a promising alternative" in exploration
+    assert "what it could replace" in exploration
+    assert "Search each distinct question separately" in exploration
+    assert exploration.index("read_start") < exploration.index("After reading, revisit the choice")
+    assert "use `request_research` to test the lead even when" in exploration
     initial = composition.research("plan", "solo")
     revision = composition.research("plan-revise", "solo")
     assert initial.startswith(brief + exploration + task)

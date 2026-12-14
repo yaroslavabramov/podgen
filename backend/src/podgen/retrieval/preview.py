@@ -6,7 +6,7 @@ import re
 from podgen.persistence.source_reading import read_sources
 
 from . import RetrievalUnavailable
-from .config import diverse
+from .config import WINDOW_POLICY, diverse
 from .lexical import words
 
 
@@ -23,6 +23,26 @@ def excerpt(doc, start, end, query, width):
     return dict(
         preview=content[start - original_start : stop - original_start], preview_start=start, preview_end=stop
     )
+
+
+def _locator(doc, row, query, profile):
+    start, end = row["start"], row["end"]
+    if profile.get("preview_policy") == WINDOW_POLICY and query.strip():
+        return dict(
+            read_start=max(0, start - profile["read_lead_characters"]),
+            preview=doc.text[start:end],
+            preview_start=start,
+            preview_end=end,
+        )
+    return dict(
+        read_start=row["read_start"],
+        **excerpt(doc, start, end, query, profile["preview_characters"]),
+    )
+
+
+def _fits(result, profile):
+    size = len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode())
+    return size <= profile["max_response_bytes"]
 
 
 def page(rows, documents, query, offset, profile, *, aliases_of=None, within=None, metadata=None):
@@ -67,8 +87,7 @@ def _page(rows, documents, query, offset, profile, *, within=None, metadata=None
             source_id=key,
             start=row["start"],
             end=row["end"],
-            read_start=row["read_start"],
-            **excerpt(doc, row["start"], row["end"], query, profile["preview_characters"]),
+            **_locator(doc, row, query, profile),
         )
         previous_sources = dict(result["sources"])
         if diverse(profile) and "aliases" in row:
@@ -95,14 +114,18 @@ def _page(rows, documents, query, offset, profile, *, within=None, metadata=None
         result["hits"].append(hit)
         following = offset + len(result["hits"])
         result["next_offset"] = following if following < len(rows) else None
-        if (
-            len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode())
-            > profile["max_response_bytes"]
-        ):
-            result["hits"].pop()
-            result["sources"] = previous_sources
-            result["next_offset"] = offset + len(result["hits"])
-            if not result["hits"]:
-                raise RetrievalUnavailable("source_search_preview_budget_exceeded")
-            break
+        if _fits(result, profile):
+            continue
+        if len(result["hits"]) == 1:
+            # A token window can span long runs of whitespace. Keep the
+            # selector reachable even if this window alone exceeds the page.
+            if "preview_policy" in profile:
+                hit.update(excerpt(doc, row["start"], row["end"], query, profile["preview_characters"]))
+                if _fits(result, profile):
+                    break
+            raise RetrievalUnavailable("source_search_preview_budget_exceeded")
+        result["hits"].pop()
+        result["sources"] = previous_sources
+        result["next_offset"] = offset + len(result["hits"])
+        break
     return result

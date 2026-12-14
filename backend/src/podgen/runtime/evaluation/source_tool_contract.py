@@ -217,7 +217,7 @@ def bind(body, stage, profile, contract):
 
 
 def validate_durable(manifest, value):
-    from podgen.retrieval.config import STREAMING_PROFILE, streaming_profile
+    from podgen.retrieval.config import streaming_profiles
 
     fields = {"version", "definitions", "retrieval", "max_read_chars", "default_read_chars", "context_policy"}
     if value["version"] == CURRENT_RESEARCH_VERSION:
@@ -247,7 +247,7 @@ def validate_durable(manifest, value):
     if (
         manifest.get("behavior_profile") != "production/1"
         or set(value) != fields
-        or value["retrieval"] not in (STREAMING_PROFILE, streaming_profile())
+        or value["retrieval"] not in streaming_profiles()
         or value["context_policy"] != "durable-model-window/1"
         or type(value["max_read_chars"]) is not int
         or value["max_read_chars"] != 9600

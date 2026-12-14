@@ -4,7 +4,7 @@ The planner selects a way through the material, the writer delivers spoken text,
 
 ## Plan a complete account
 
-The [planner](../../backend/src/podgen/writing/prompts/current/planner.md) compares the brief with the research before assigning time to acts. For a broad subject it looks for a perspective outside the main account. For each promising lead it considers what including the case would add and displace. A focused question may warrant a single story. There is no quota for topics or follow-ups.
+The [planner](../../backend/src/podgen/writing/prompts/current/planner.md) compares the brief with the research before assigning time to acts. For a broad subject its first search investigates a perspective outside the main account. It considers what evidence would justify including the case and what it would displace. If the available documents leave a consequential choice unresolved, it should test the alternative through focused research even when the familiar stories could fill the episode. A focused question may warrant a single story. There is no quota for topics or follow-ups.
 
 The first plan and its revisions share the same research rule. Check retained sources and read promising passages before commissioning a focused follow-up in a later turn. A follow-up identifies a question and the decision it would change. It needs no act, list of scenes or planned duration. Revision starts from the candidate and the editorial findings. Both instructions are frozen in the writing manifest. These are instructions to the model, with no new round of review or automatic request for research.
 
