@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Follow-up delivery audit](2026-12-14-followup-integrity/README.md). All 16 Exa Low orders returned `resolved`. The planner read four reports with leads alone and two containing only its own question. Plan acceptance does not establish follow-up quality. Check the delivered text of each order before drawing conclusions about the researcher.
+
 [Which planner ran and where the Canadian study came from](2026-12-14-planner-provenance.md). All four December 14 hour-plan runs used the same separate planner snapshot with Exa Low follow-ups. The main backend has a different planning instruction and follow-up provider.
 
 [Historical source search audit](2026-12-14-search-audit.md) reproduced the original 12/13 result. Both profiles reached the same 20 of 30 additional targets after opening results. The [local benchmark](../operator/source-search/README.md) measures preview, ranked passage and proposed read separately.
