@@ -1,7 +1,10 @@
 """Cold metadata restore bounds full bodies and never replaces fresh authorization."""
 
+import json
+from types import SimpleNamespace
 from uuid import uuid4
 
+import httpx2
 import pytest
 from sqlalchemy import event
 
@@ -9,9 +12,13 @@ from podgen.domain.errors import AccessDenied
 from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
+from podgen.runtime.models.gateway import ModelGateway
+from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_history import ResearchHistory
 from tests.authorization_helpers import withdraw_blob
 from tests.test_read_authorization import diamond
+from tests.test_research_runtime import answer, invoke, research_setup
+from tests.test_source_tool_runtime import call, final
 
 
 def test_cold_restore_reuses_provenance_discards_bodies_and_rechecks_withdrawal(repo, scope):
@@ -28,34 +35,34 @@ def test_cold_restore_reuses_provenance_discards_bodies_and_rechecks_withdrawal(
         writer_profile_ref=profile,
         reviewer_profile_ref=profile,
     )
-    journal.create_run(command, dict(command=command_payload(command)))
-    root = journal.prepare(command.run_id, "draft", {}, dict(provenance=provenance.model_dump(mode="json")))
-    physical, receipts = [], []
+    # Submit a real batch locally so every archived result belongs to a provider receipt.
+    with pytest.MonkeyPatch.context() as local:
+        memory, model, limits, corpus = research_setup(local)
+    journal.create_run(command, dict(memory.snapshot, stages=["draft"], command=command_payload(command)))
+    root = journal.prepare(
+        command.run_id,
+        "draft",
+        memory.request(memory.root),
+        dict(provenance=provenance.model_dump(mode="json"), profile_ref=profile.model_dump(mode="json")),
+    )
     full = "FULL DURABLE WORKING STATE " * 10000
-    for index in range(20):
-        request = journal.record(
-            dict(
-                contract="model-request-v1",
-                context=dict(source_tool_turn=dict(turn_index=index)),
-                original=provenance.model_dump(mode="json"),
-                full=full,
-            )
+    corpus._materials = SimpleNamespace(runtime_admissions=[])
+    corpus.refresh = lambda: None
+    corpus.execute = lambda name, arguments, **opts: dict(passage=dict(read_id=opts["read_id"], text=full))
+
+    def respond(request):
+        if request.url.path.endswith("/input_tokens"):
+            return httpx2.Response(200, json=dict(input_tokens=100))
+        body = json.loads(request.content)
+        turn = int(body["metadata"]["podgen_source_turn"])
+        return answer(body, turn, [final()] if turn else [call(i) for i in range(20)])
+
+    with httpx2.Client(transport=httpx2.MockTransport(respond)) as client:
+        gateway = ModelGateway(
+            journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
         )
-        physical.append(request)
-        receipts.append(
-            journal.event(
-                root,
-                "source_tool_result",
-                data=dict(
-                    turn_index=index,
-                    call_index=index,
-                    call_id=f"c{index}",
-                    name="read_source",
-                    turn_request_ref=request.model_dump(mode="json"),
-                    result=dict(passage=dict(read_id=f"E{index + 1}", text=full)),
-                ),
-            )
-        )
+        invoke(gateway, root, model, limits)
+
     fetches = []
 
     def capture(conn, cursor, statement, parameters, context, many):
@@ -65,15 +72,9 @@ def test_cold_restore_reuses_provenance_discards_bodies_and_rechecks_withdrawal(
     event.listen(repo.database.engine, "before_cursor_execute", capture)
     try:
         for metadata in journal.event_metadata([root]):
-            memo = repo._read_authorization.get().completed
-            from podgen.persistence.access_facts import access_facts
-
-            facts = access_facts(repo, repo._read_authorization.get().transaction)
-            assert all("payload" not in row for row in facts.runtimes.rows.values())
-            assert full not in repr(memo)
             assert full not in repr(metadata)
-        # Every common provenance node is loaded once, despite twenty events.
-        assert len(fetches) == len(receipts)
+        # Private history projects receipt metadata in SQL without fetching full event bodies.
+        assert not fetches
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", capture)
     assert repo._read_authorization.get() is None

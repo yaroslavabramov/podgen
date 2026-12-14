@@ -3,6 +3,7 @@
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import query
+from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.private_journal import access
 from podgen.persistence.read_authorization import _read_connection
 
@@ -71,32 +72,7 @@ def records(journal, root, fields):
         ).scalar_one()
     cursor = 0
     while cursor < end:
-        with _read_connection(journal.repo) as tx:
-            access.run_access(journal.repo, tx, journal.project, root["run_id"])
-            rows = list(
-                query(
-                    tx,
-                    f"""SELECT e.entry_id,e.input_set_id,e.revision,e.projection_version,
-                    json_array_length(e.archive_payloads)=jsonb_array_length(e.archive_views) AS balanced,
-                    {projection}
-                FROM execution_entries e WHERE project_id=:p AND run_id=:r AND attempt_id=:a
-                AND revision>:cursor AND revision<=:end ORDER BY revision LIMIT :batch""",
-                    p=journal.project,
-                    r=root["run_id"],
-                    a=root["invocation_id"],
-                    cursor=cursor,
-                    end=end,
-                    batch=BATCH,
-                ).mappings()
-            )
-            access.input_sets(
-                journal.repo,
-                tx,
-                journal.project,
-                root["run_id"],
-                [(s, False) for s in {row["input_set_id"] for row in rows}],
-            )
-            access.entry_privacy(tx, journal.project, [row["entry_id"] for row in rows])
+        rows = _private_page(journal.repo, journal.project, root, projection, cursor, end)
         if not rows:
             break
         for row in rows:
@@ -108,3 +84,35 @@ def records(journal, root, fields):
                     raise Conflict("research_history_event_binding_changed")
                 yield RuntimeRef.model_validate(item["reference"]), item["declared_kind"], record
         cursor = rows[-1]["revision"]
+
+
+@current_inputs
+def _private_page(repo, project, root, projection, cursor, end):
+    """Refresh stale input membership before releasing any of this page to the iterator."""
+    with _read_connection(repo) as tx:
+        access.run_access(repo, tx, project, root["run_id"])
+        rows = list(
+            query(
+                tx,
+                f"""SELECT e.entry_id,e.input_set_id,e.revision,e.projection_version,
+                json_array_length(e.archive_payloads)=jsonb_array_length(e.archive_views) AS balanced,
+                {projection}
+            FROM execution_entries e WHERE project_id=:p AND run_id=:r AND attempt_id=:a
+            AND revision>:cursor AND revision<=:end ORDER BY revision LIMIT :batch""",
+                p=project,
+                r=root["run_id"],
+                a=root["invocation_id"],
+                cursor=cursor,
+                end=end,
+                batch=BATCH,
+            ).mappings()
+        )
+        access.input_sets(
+            repo,
+            tx,
+            project,
+            root["run_id"],
+            [(s, False) for s in {row["input_set_id"] for row in rows}],
+        )
+        access.entry_privacy(tx, project, [row["entry_id"] for row in rows])
+    return rows

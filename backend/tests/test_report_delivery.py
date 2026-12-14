@@ -31,6 +31,9 @@ class Store:
     def get(self, key):
         return deepcopy(self.records.get(key))
 
+    def get_many(self, keys):
+        return {key: self.get(key) for key in keys if key in self.records}
+
     def put(self, key, value):
         if key in self.records:
             assert self.records[key] == value

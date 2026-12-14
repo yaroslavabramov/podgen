@@ -263,6 +263,7 @@ def test_saved_preview_keeps_initial_catalog_after_later_admissions(monkeypatch)
     manifest["source_tool_contract"][KEY] = VERSION
     manifest["materials_hash"] = materials_hash({})
     manifest["prompt_refs"] = {}
+    manifest["command"] = {}
     frozen = dict(reports=[dict(result_id="X1", question="Original question, exactly.")])
     journal.root["request_record_id"] = journal.store_request(
         dict(

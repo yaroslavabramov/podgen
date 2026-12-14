@@ -196,7 +196,8 @@ def authorize_technical_recovery(
             data=dict(policy=VERSION, previous_status=target["status"]),
         )
         return journal.transition(target, "tool_running" if physical else "response_completed")
-    if receipt["submit_event_ref"] and temporary_background(journal.request(target)):
+    # A proven tool-schema refusal has its own evidence and no ambiguous submission.
+    if receipt.get("submit_event_ref") and temporary_background(journal.request(target)):
         raise RunFailure(
             "response_not_retrievable"
             if turn.get("provider_response_id")

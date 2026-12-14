@@ -4,13 +4,13 @@ import json
 from copy import deepcopy
 
 import httpx
+
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.evaluation.source_tool_contract import from_manifest
 from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.writing.source_tools import definitions
-
 from tests.source_excerpt_cases import data_and_profile, release
 from tests.test_source_tool_runtime import final, setup
 
@@ -71,7 +71,7 @@ def test_search_diagnostics_are_archived_but_never_sent_to_model(monkeypatch):
             call_id="search1",
             name="search_sources",
             status="completed",
-            arguments=json.dumps(dict(query="why", within=None, offset=0)),
+            arguments=json.dumps(dict(query="why", within=None, offset=0, aliases_of=None)),
         )
         return httpx.Response(
             200,
