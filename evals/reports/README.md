@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Separate word and meaning search](2026-12-14-search-split/README.md). Routing keyword queries to the existing text search reduced first-page passage recovery from 32 to 27 of 43. Adding a second hybrid page reached 34. The replay covers eight more planner searches, including a name lookup that helped locate a mention but did not answer the question.
+
 [Planner search before follow-up research](2026-12-14-planner-search.md). Two live turns on saved Gemini material. Six local searches led to five document reads and two refined searches. The planner used keywords and did not order research in those turns. No plan generated.
 
 [Production Exa integration](2026-12-14-exa-production.md). New episodes use Gemini for the dossier, Exa Low for open follow-ups and Contents for both sets of links. Script checks remain on Terra. Earlier comparisons below describe the versions used on their run dates.
