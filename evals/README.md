@@ -4,6 +4,7 @@ Use these materials to test a particular decision in the production workflow. A 
 
 | To investigate | Start here |
 | --- | --- |
+| Can a search locate a known answer, and can the planner see it before opening a result? | [Local retrieval benchmark](operator/source-search/README.md) |
 | Can readers follow a dialogue about GPS or a solo narrative about John Snow? | [Frozen development corpus and export instructions](cases/development/README.md) |
 | Can a planner select a route through a dossier? | [GPS shared and fixed inputs](editorial-inputs/current/gps-clock/README.md) and [Snow own-plan input](editorial-inputs/current/snow-pump/README.md) |
 | Can an editor distinguish a material error from a harmless storytelling choice? | [Paired plan controls](operator/editorial-judgment/README.md) and [blind script readings](operator/script-listening/README.md) |

@@ -1,0 +1,230 @@
+[
+  {
+    "case": "cable-S25",
+    "sources": {
+      "S25": {
+        "sha256": "8bbd77eed98c97b73a62c8492615244e8e9c49160310a9326a947bc2d5822aa4",
+        "title": "Heroes of the Telegraph/Chapter 4"
+      }
+    },
+    "checks": [
+      {
+        "source": "S25",
+        "within": "S25",
+        "markers": [
+          "the cable parted under the heavy strain"
+        ],
+        "queries": [
+          "brake strain slack splice gutta percha 1857",
+          "Что произошло с кабелем, когда инженер затянул тормоза?"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "cable-S64",
+    "sources": {
+      "S64": {
+        "sha256": "81a87e14ed78c0e45e8677685afc1545520433836dd334ca035b8339bc6760a8",
+        "title": "Field,+Henry+Martyn,+The+Story+of+the+Atlantic+Telegraph"
+      }
+    },
+    "checks": [
+      {
+        "source": "S64",
+        "within": "S64",
+        "markers": [
+          "invention of Mr. Appold"
+        ],
+        "queries": [
+          "\"Appold\" \"brake\" Everett machinery",
+          "Кто изобрёл самораспускающийся тормоз для укладки кабеля?"
+        ]
+      },
+      {
+        "source": "S64",
+        "within": "S64",
+        "markers": [
+          "Entered Trinity Bay at half-past twelve"
+        ],
+        "queries": [
+          "\"fourth\" \"fifth\" \"Trinity Bay\" Niagara August 1858 arrived",
+          "В котором часу «Ниагара» вошла в залив Тринити в августе 1858 года?"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "cable-S12",
+    "sources": {
+      "S12": {
+        "sha256": "cb3225492a80eefe975c763b2e69c75752f45897fcf9294886aea84a4d5dd794",
+        "title": "Imperial Science: Cable Telegraphy and Electrical Physics in the Victorian British Empire 9781108830669, 9781108902700, 2020047668, 2020047669 - DOKUMEN.PUB"
+      }
+    },
+    "checks": [
+      {
+        "source": "S12",
+        "within": "S12",
+        "markers": [
+          "sixteen hours to send just ninety-nine words"
+        ],
+        "queries": [
+          "Queen message sixteen hours interrupted examination cable",
+          "Сколько времени заняла передача послания королевы?"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "cable-S61",
+    "sources": {
+      "S61": {
+        "sha256": "4ff68567833ae43ba393391cf1a47766851763df74c77039a4bb377a5abea7f8",
+        "title": "The Cable Under The Sea"
+      }
+    },
+    "checks": [
+      {
+        "source": "S61",
+        "within": "S61",
+        "markers": [
+          "forty-five degrees off the vertical"
+        ],
+        "queries": [
+          "\"45\" \"degrees\" \"Agamemnon\" storm",
+          "Насколько сильно накренился корабль во время шторма?"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "pisa-S13",
+    "sources": {
+      "S13": {
+        "sha256": "285b88985f375503b0997bc4f60e5de951f4f05f790ca966eda711038f703f86",
+        "title": "pdf"
+      }
+    },
+    "checks": [
+      {
+        "source": "S13",
+        "within": "S13",
+        "markers": [
+          "0.2 arc second"
+        ],
+        "queries": [
+          "2008 monitoring northward rotation slowed 0.2 arc seconds underexcavation",
+          "До какой скорости замедлился поворот башни на север?"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "pisa-S15",
+    "sources": {
+      "S15": {
+        "sha256": "e47bee0fefa2ed75c77807d941059e28cc0b707fc3b1f48f75330c271d51fc44",
+        "title": "The stabilisation of the Leaning Tower of Pisa"
+      }
+    },
+    "checks": [
+      {
+        "source": "S15",
+        "within": "S15",
+        "markers": [
+          "twice-daily faxes"
+        ],
+        "queries": [
+          "23 February 1999 wind north soil extraction settlement fax",
+          "Как часто со стройки отправляли результаты измерений по факсу?"
+        ]
+      },
+      {
+        "source": "S15",
+        "within": "S15",
+        "markers": [
+          "increased due to consolidation"
+        ],
+        "queries": [
+          "construction pause consolidation clay strengthening north initial lean 1178 1272",
+          "Чем башне помогли длительные остановки строительства?"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "pisa-S72",
+    "sources": {
+      "S72": {
+        "sha256": "c7b68d222303f47652a7ecf547e54029f496c174a75fc96bda01ebf204ee6baa",
+        "title": "May: Leaning Tower of Pisa | News and features | University of Bristol"
+      }
+    },
+    "checks": [
+      {
+        "source": "S72",
+        "within": "S72",
+        "markers": [
+          "dynamic soil-structure interaction"
+        ],
+        "queries": [
+          "earthquakes dynamic soil structure interaction tall stiff tower soft soil resonance",
+          "Почему Пизанская башня выдержала землетрясения?"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "pisa-S40",
+    "sources": {
+      "S40": {
+        "sha256": "a2f74a9db564c3f915b5443065858bca85f49f5040b5a0fb11782b03cc77dbd8",
+        "title": "La grande bellezza di Pisa. La Torre celebra venticinque anni della riapertura al pubblico"
+      }
+    },
+    "checks": [
+      {
+        "source": "S40",
+        "within": "S40",
+        "markers": [
+          "sensori, misurazioni"
+        ],
+        "queries": [
+          "monitoring 2026 25 anniversary tower sensors",
+          "Как сейчас наблюдают за состоянием башни?"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "medicine-S75",
+    "sources": {
+      "S75": {
+        "sha256": "8439566bc92400b75f84d9bb5280884572deacc007a098747d849faa6b538073",
+        "title": "The Project Gutenberg eBook of Psychopathia Sexualis, by Charles Gilbert Chaddock"
+      }
+    },
+    "checks": [
+      {
+        "source": "S75",
+        "within": "S75",
+        "markers": [
+          "Cunnilingus and fellare"
+        ],
+        "queries": [
+          "oral fellatio mouth",
+          "fellare fellator fellat",
+          "fellatio perverse perversity disease",
+          "fellatio fellare lingere fellation oral coitus pathological",
+          "Как Крафт-Эбинг относился к минету?",
+          "Считал ли Крафт-Эбинг минет болезнью?",
+          "Как автор оценивает фелляцию с медицинской точки зрения?",
+          "Does the author consider fellatio a disease?",
+          "Does Krafft-Ebing consider fellatio pathological?",
+          "fellatio fellare immissio oris perverse"
+        ]
+      }
+    ]
+  }
+]
