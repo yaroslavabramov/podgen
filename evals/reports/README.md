@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Live planner choice between question and literal search](2026-12-14-search-choice/README.md). The planner asked three complete questions, ran two literal lookups and opened 14 documents from the start. It requested research before opening any returned hit. Stopped before Exa dispatch.
+
 [Separate word and meaning search](2026-12-14-search-split/README.md). Routing keyword queries to the existing text search reduced first-page passage recovery from 32 to 27 of 43. Adding a second hybrid page reached 34. The replay covers eight more planner searches, including a name lookup that helped locate a mention but did not answer the question.
 
 [Planner search before follow-up research](2026-12-14-planner-search.md). Two live turns on saved Gemini material. Six local searches led to five document reads and two refined searches. The planner used keywords and did not order research in those turns. No plan generated.
