@@ -2,7 +2,9 @@
 
 ## Comparing plans for dialogue episodes
 
-[Testing alternatives before choosing stories](2026-12-14-discovery/README.md). New research plans investigate an alternative first. The streaming search page shows ranked windows. Three independent decision probes cover the first search, reading the Tahiti passage and requesting follow-up research. No new plan was generated.
+[Full hour after the search change, 14 December](2026-12-14-discovery-hour.md). The planner read and rejected the Tahiti passage. It kept the same eight chapters in order, with no Exa follow-up. The second review confirmed all five requested changes and rejected two unsupported claims about the letter writer. No plan was accepted.
+
+[Testing alternatives before choosing stories](2026-12-14-discovery/README.md). New research plans investigate an alternative first. The streaming search page shows ranked windows. Three independent decision probes cover the first search, reading the Tahiti passage and requesting follow-up research. Those probes stopped before drafting.
 
 [One hour on the retained Gemini dossier, 14 December](2026-12-14-product-hour.md). The planner searched across documents first. A South African ruling replaced Clinton inside the legal chapter. The same eight chapters stayed in order and the survey of participants disappeared. The editor cleared 57 min 30 s. A trace audit identified a Tahiti lead in the fifth search result and traced why the planner skipped further research.
 
