@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Gemini hour-plan search retest](2026-12-14-search-retest.md) recovered the missed passage before review. All 16 initial searches still used keywords. A local replay traced an earlier miss to reranking past the six visible hits.
+
 [Research tool audit](2026-12-14-research-tools.md) found the same missing search instructions in all three hour-plan comparisons. New runs pin the corrected declarations. Historical requests retain their original wording.
 
 [Valyu Standard alongside Gemini and Exa Medium](2026-12-14-valyu-focus/README.md) produced a 59:30 plan for $1.93 in 25 minutes. Two Exa follow-ups made the Japanese chapter possible. US-centred chapters took 18 minutes. The plan passed the standard review cycle.
