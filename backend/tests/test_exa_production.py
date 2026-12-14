@@ -88,6 +88,11 @@ def test_episode_gemini_and_exa_share_contents_and_script_checks_still_use_terra
     waiting = runner.run(wait=False)
     assert waiting["phase"] == "research_handoff" and waiting["status"] == "waiting"
     assert exa.calls == [("contents", [MAIN]), ("submit", "low")]
+    # The planner can commission a lead directly after reading the report.
+    early = [r for r in models.requests if r["metadata"]["podgen_stage"] == "plan"][-1]
+    calls = {i["name"] for i in early["input"] if i.get("type") == "function_call"}
+    assert "read_material" in calls and "search_sources" not in calls
+    assert "same turn as independent searches" in early["instructions"]
     done = runner.run(wait=False)
     assert done["status"] == "assembled", done["progress"].get("error_code")
     assert runner.run(wait=False) == done

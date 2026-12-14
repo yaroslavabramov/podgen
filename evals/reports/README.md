@@ -2,6 +2,10 @@
 
 ## Comparing plans for dialogue episodes
 
+[Reference for the hour on attitudes across cultures](2026-12-14-search-retest.md). The accepted 58:30 Gemini repeat included a separate chapter on participants’ own experiences, supported by a Canadian survey. Compare what the listener learns from the extra perspective. Neither the chapter count nor the specific survey is required.
+
+The [initial planner](../../backend/src/podgen/writing/prompts/current/planner.md) can again request independent research directly after reading the report. The first request on the same assignment matches the reference in model, input and research tool, and retains the newer local search. Both [intervening](2026-12-14-product-hour.md) [runs](2026-12-14-discovery-hour.md) reproduced their archived requests apart from metadata. Offline tests verified early dispatch and receipt with a simulated Exa provider. The effect on story selection is still unmeasured.
+
 [Full hour after the search change, 14 December](2026-12-14-discovery-hour.md). The planner read and rejected the Tahiti passage. It kept the same eight chapters in order, with no Exa follow-up. The second review confirmed all five requested changes and rejected two unsupported claims about the letter writer. No plan was accepted.
 
 [Testing alternatives before choosing stories](2026-12-14-discovery/README.md). New research plans investigate an alternative first. The streaming search page shows ranked windows. Three independent decision probes cover the first search, reading the Tahiti passage and requesting follow-up research. Those probes stopped before drafting.

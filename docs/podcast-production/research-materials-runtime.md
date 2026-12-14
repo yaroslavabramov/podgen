@@ -28,10 +28,11 @@ and an anchored research request. Both the initial request and later turns selec
 A forced checkpoint exposes only the state saver.
 
 For a concept, choose a question in the likely source language. Cross-language retrieval remains
-available. Exact names, numbers and wording can be searched directly. The planner and its revision
-step first search retained documents and inspect promising passages. A new investigation belongs in
-a later turn if a significant gap remains. This is a planning instruction. The runtime still permits
-parallel tool calls.
+available. Exact names, numbers and wording can be searched directly. During initial planning,
+the model can request research as soon as the report raises a question that affects story selection.
+Local searches and independent research requests can share a turn. During revision the planner
+checks retained documents first and requests research in a later turn if a significant gap remains.
+The [planning instructions](03-story-and-writing.md#plan-a-complete-account) govern this choice.
 An S scope selects one document. An M scope selects documents cited by a report section.
 Source-only review omits M and report tools. Multiple windows containing the same text do not
 establish independent support. Search previews identify where to read. Only reading an original

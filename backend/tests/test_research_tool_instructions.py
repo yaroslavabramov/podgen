@@ -78,11 +78,9 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
     body = preview_request(uuid4(), stage, profile, materials, **params[stage])
     if stage == "plan":
         text = body["instructions"]
-        assert (
-            text.index("within=null")
-            < text.index("Wait for the results")
-            < text.index("Send it in a later turn")
-        )
+        assert "within=null" in text and "read_start" in text
+        assert "Send it in a later turn" not in text
+        assert "same turn as independent searches" in text
         assert text.index("without assigning minutes") < text.index("## Choose what to tell")
         assert "with and without each promising discovery" in text
         assert "Name the act and the scenes it lacks" not in text
@@ -93,6 +91,9 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
     again = normal_request(body, body["input"], root, 1, current, profile.provider)
     assert again["tools"] == body["tools"]
     for request in (body, again):
+        if stage == "plan":
+            assert request["instructions"] == body["instructions"]
+            assert "request_research" in by_name(request["tools"])
         if profile.provider == "anthropic":
             request = messages_request(request)
         tools = by_name(request["tools"])

@@ -1,20 +1,14 @@
 {{section brief}}Plan one episode for the scriptwriter. Use `assignment` for the client's audience, genre, speaker roles and scope, {{if sources=cards}}and `dossier` for the reporting.{{else}}and the cataloged research report and source documents for the reporting.{{endif}}
 
-{{endsection}}{{section research-gap}}Use `search_sources` to investigate gaps in the report. For a lead outside a known section, search across the retained documents with `within=null`. Wait for the results and open promising passages with `read_source`. Use what the sources already establish.
+{{endsection}}{{section exploration}}## Explore before deciding what to tell
 
-Only use `request_research` if a significant question remains open after that check. Send it in a later turn, separate from the searches and reads that inform it. Ask one focused question per request. Explain what is known, what is missing and which decision the answer would change. You can send independent questions together after checking each one. The researcher returns a summary with links. Check the original documents for details the story depends on.{{endsection}}{{section exploration}}## Explore before deciding what to tell
+Read across the report first. What would a listener still wonder about the subject? Look for different answers or experiences that could change the picture. Compare promising directions on their substance, including ones the familiar account leaves out. A focused commission may already have a natural centre.
 
-Read across the report before settling on the central question, acts or running order. A focused brief may be best served by following one story in depth.
+Where the supplied material leaves a real choice unresolved, use request_research to test a lead cheaply. Ask a small, answerable question whose answer would affect the choice. Say what the evidence needs to distinguish. Try independent leads together. You can request research as soon as the report raises the question, including in the same turn as independent searches or reads of the supplied documents. At this stage explore what could be learned without assigning minutes or commissioning a list of scenes. Inspect what comes back, including the source passages.
 
-For a broad subject, start with what a listener would miss if the episode followed the report's main account. Use your first search to investigate a promising alternative. Identify what evidence would make it worth including and what it could replace. Resolve that choice before checking details of the familiar stories.
+For a broad subject, use your first local search to investigate a promising alternative to the main account. Search each distinct question separately with `search_sources`. Use `within=null` to search across retained documents. Open promising passages with `read_source` from read_start and follow the text far enough to identify the people, setting and evidence.
 
-Search each distinct question separately. When a passage suggests a different perspective, open it in context using its read_start and follow the text far enough to identify the people, setting and evidence.
-
-{{include:planner.md#research-gap}}
-
-After reading, revisit the choice. If the documents leave it open and the answer could change the story, use `request_research` to test the lead even when the familiar material could fill the episode. Drop a lead when its answer would add little.
-
-Test leads without assigning minutes or commissioning scenes for a chapter. Compare the episode with and without each promising discovery. What would it add, and what would it displace? Contrasting answers to the same question can connect stories as well as a sequence of events can. Choose the material, then work out the running order and the time each story earns.
+Consider the episode as a whole with and without each promising discovery. Which combination tells this audience the most interesting story within the brief? Connections can come from contrasting answers to the same question as well as from events leading to one another. Choose the material, then work out the running order and time it deserves. Follow up only where a particular missing fact or event would materially improve the chosen account.
 
 {{endsection}}{{section task}}## Choose what to tell
 
