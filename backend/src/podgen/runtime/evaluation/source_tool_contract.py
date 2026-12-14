@@ -4,12 +4,11 @@ from copy import deepcopy
 
 from podgen.domain.errors import ContractError
 from podgen.research.materials.report_navigation import KEY as REPORT_DELIVERY_KEY
-from podgen.research.materials.report_navigation import VERSION as REPORT_DELIVERY_VERSION
 from podgen.research.materials.report_navigation import VERSIONS as REPORT_DELIVERY_VERSIONS
 from podgen.runtime.models import research_window, web_search
 from podgen.runtime.models.search_argument_errors import KEY as SEARCH_ARGUMENT_KEY
-from podgen.runtime.models.search_argument_errors import PAGING as SEARCH_PAGING
 from podgen.runtime.models.search_argument_errors import VERSION as SEARCH_ARGUMENT_VERSION
+from podgen.writing.research_materials import fact_source_mode, tool_catalog
 from podgen.writing.research_materials.fact_navigation import KEY as NAVIGATION_KEY
 from podgen.writing.research_materials.fact_navigation import VERSION as NAVIGATION_VERSION
 from podgen.writing.research_materials.fact_navigation import enabled as navigation_enabled
@@ -46,6 +45,43 @@ RESEARCH_ROLES = (
 ROLES = ("draft", "revise", "fact-review")
 
 
+# Several independent tool calls may share one physical turn instead of one turn per call.
+BATCH_KEY = "tool_call_batching"
+BATCH_VERSION = "batched-tool-calls/1"
+
+
+def batched(contract):
+    return bool(contract) and contract.get(BATCH_KEY) == BATCH_VERSION
+
+
+# /8 added features independently. The last supported version is the one pinned on new runs.
+_FEATURES = {
+    SEARCH_ARGUMENT_KEY: ((SEARCH_ARGUMENT_VERSION,), "unsupported_search_argument_policy"),
+    web_search.KEY: (web_search.VERSIONED, "unsupported_web_search_receipt_contract"),
+    NAVIGATION_KEY: ((NAVIGATION_VERSION,), "unsupported_fact_research_navigation"),
+    REPORT_DELIVERY_KEY: (REPORT_DELIVERY_VERSIONS, "unsupported_targeted_report_delivery"),
+    ROLE_TOOL_KEY: ((ROLE_TOOL_VERSION,), "unsupported_role_tool_scope"),
+    research_window.FACT_KEY: ((research_window.MEASURED,), "unsupported_fact_context_policy"),
+    BATCH_KEY: ((BATCH_VERSION,), "unsupported_tool_call_batching"),
+    tool_catalog.KEY: ((tool_catalog.VERSION,), "unsupported_tool_instructions"),
+}
+
+
+def _declarations(contract):
+    restricted = fact_source_mode.KEY in contract
+    if tool_catalog.KEY not in contract:
+        from .legacy_source_tools import declarations
+
+        return declarations(contract, sources_only=restricted)
+    if contract[tool_catalog.KEY] != tool_catalog.VERSION:
+        raise ContractError("unsupported_tool_instructions")
+    return tool_catalog.declarations(
+        policy=contract["retrieval"].get("retrieval_policy"),
+        reports=not restricted,
+        batched=batched(contract),
+    )
+
+
 def create(behavior, materials=None):
     research = (
         materials is not None and getattr(materials.packet, "contract", None) == "research-editorial-input/1"
@@ -57,39 +93,25 @@ def create(behavior, materials=None):
     from podgen.retrieval.config import profile
     from podgen.writing.source_tools import definitions
 
-    retrieval = profile()
-    declarations = definitions(retrieval=True, retrieval_policy=retrieval.get("retrieval_policy"))
     if research:
-        from podgen.writing.research_materials.tools import definitions as research_definitions
-
-        declarations = research_definitions(declarations)
         from podgen.retrieval.config import streaming_profile
         from podgen.runtime.models.research_history_view import VERSION as history_view
-        from podgen.writing.research_materials.runtime_tools import definitions as runtime_definitions
-        from podgen.writing.research_materials.runtime_tools import source_definitions
 
-        return dict(
+        contract = dict(
             version=CURRENT_RESEARCH_VERSION,
-            **{SEARCH_ARGUMENT_KEY: SEARCH_ARGUMENT_VERSION, web_search.KEY: web_search.CURRENT},
-            **{NAVIGATION_KEY: NAVIGATION_VERSION},
-            **{REPORT_DELIVERY_KEY: REPORT_DELIVERY_VERSION},
-            **{ROLE_TOOL_KEY: ROLE_TOOL_VERSION},
-            **{research_window.FACT_KEY: research_window.MEASURED},
-            **{BATCH_KEY: BATCH_VERSION},
-            fact_request_research=targeted_definition(history_view),
+            **{key: versions[-1] for key, (versions, _) in _FEATURES.items()},
             web_search_definition=dict(type="web_search", search_context_size="low"),
-            definitions=source_definitions(declarations, retrieval_policy=retrieval.get("retrieval_policy"))
-            + runtime_definitions(history_view=history_view),
             retrieval=streaming_profile(),
             max_read_chars=9600,
             default_read_chars=9600,
             context_policy="durable-model-window/1",
             history_view=history_view,
         )
+        return dict(contract, **_declarations(contract))
+    retrieval = profile()
     return dict(
-        **({"default_read_chars": 9600} if research else {}),
-        version=PAGED_RESEARCH_VERSION if research else VERSION,
-        definitions=declarations,
+        version=VERSION,
+        definitions=definitions(retrieval=True, retrieval_policy=retrieval.get("retrieval_policy")),
         retrieval=retrieval,
         max_model_turns=12,
         max_tool_calls=24,
@@ -160,20 +182,21 @@ def from_manifest(manifest):
     return value
 
 
-# Several independent tool calls may share one physical turn instead of one turn per call.
-BATCH_KEY = "tool_call_batching"
-BATCH_VERSION = "batched-tool-calls/1"
-
-
-def batched(contract):
-    return bool(contract) and contract.get(BATCH_KEY) == BATCH_VERSION
-
-
 def applies(stage, contract):
     if contract is None:
         return False
     roles = RESEARCH_ROLES if contract["version"] in RESEARCH_VERSIONS else ROLES
     return base_stage(stage) in roles
+
+
+def catalog_view(contract, *, recording=False):
+    from podgen.writing.research_materials.views import CatalogView
+
+    if not contract or contract["version"] not in DURABLE_VERSIONS:
+        return None
+    if tool_catalog.KEY not in contract:
+        return CatalogView.LEGACY_PAGE
+    return CatalogView.NO_TOOLS if recording else CatalogView.PAGE
 
 
 def bind(body, stage, profile, contract):
@@ -194,56 +217,26 @@ def bind(body, stage, profile, contract):
 
 def validate_durable(manifest, value):
     from podgen.retrieval.config import STREAMING_PROFILE, streaming_profile
-    from podgen.writing.research_materials.runtime_tools import definitions as runtime_definitions
-    from podgen.writing.research_materials.runtime_tools import source_definitions
 
     fields = {"version", "definitions", "retrieval", "max_read_chars", "default_read_chars", "context_policy"}
     if value["version"] == CURRENT_RESEARCH_VERSION:
         fields.update({"fact_request_research", "web_search_definition"})
-    from podgen.writing.research_materials.fact_source_mode import KEY, VERSION, tools
-
-    if research_window.FACT_KEY in value:
+    for key, (supported, error) in _FEATURES.items():
+        if key in value:
+            if value["version"] != CURRENT_RESEARCH_VERSION or value[key] not in supported:
+                raise ContractError(error)
+            fields.add(key)
+    if tool_catalog.KEY in value:
+        fields.add("fact_search_sources")
+    if fact_source_mode.KEY in value:
+        mode = value[fact_source_mode.KEY]
         if (
-            value["version"] != CURRENT_RESEARCH_VERSION
-            or value[research_window.FACT_KEY] != research_window.MEASURED
+            mode != fact_source_mode.VERSION
+            or manifest.get(fact_source_mode.KEY) != mode
+            or manifest.get("stages") != ["fact-review"]
         ):
-            raise ContractError("unsupported_fact_context_policy")
-        fields.add(research_window.FACT_KEY)
-    if web_search.KEY in value:
-        if value["version"] != CURRENT_RESEARCH_VERSION or value[web_search.KEY] not in web_search.VERSIONED:
-            raise ContractError("unsupported_web_search_receipt_contract")
-        fields.add(web_search.KEY)
-    if SEARCH_ARGUMENT_KEY in value:
-        if (
-            value["version"] != CURRENT_RESEARCH_VERSION
-            or value[SEARCH_ARGUMENT_KEY] != SEARCH_ARGUMENT_VERSION
-        ):
-            raise ContractError("unsupported_search_argument_policy")
-        fields.add(SEARCH_ARGUMENT_KEY)
-    if NAVIGATION_KEY in value:
-        if value["version"] != CURRENT_RESEARCH_VERSION or value[NAVIGATION_KEY] != NAVIGATION_VERSION:
-            raise ContractError("unsupported_fact_research_navigation")
-        fields.add(NAVIGATION_KEY)
-    mode = value.get(KEY)
-    if ROLE_TOOL_KEY in value:
-        if value["version"] != CURRENT_RESEARCH_VERSION or value[ROLE_TOOL_KEY] != ROLE_TOOL_VERSION:
-            raise ContractError("unsupported_role_tool_scope")
-        fields.add(ROLE_TOOL_KEY)
-    if BATCH_KEY in value:
-        if value["version"] != CURRENT_RESEARCH_VERSION or value[BATCH_KEY] != BATCH_VERSION:
-            raise ContractError("unsupported_tool_call_batching")
-        fields.add(BATCH_KEY)
-    if REPORT_DELIVERY_KEY in value:
-        if (
-            value["version"] != CURRENT_RESEARCH_VERSION
-            or value[REPORT_DELIVERY_KEY] not in REPORT_DELIVERY_VERSIONS
-        ):
-            raise ContractError("unsupported_targeted_report_delivery")
-        fields.add(REPORT_DELIVERY_KEY)
-    if KEY in value:
-        if mode != VERSION or manifest.get(KEY) != mode or manifest.get("stages") != ["fact-review"]:
             raise ContractError("invalid_fact_review_input_mode")
-        fields.add(KEY)
+        fields.add(fact_source_mode.KEY)
     history_view = value.get("history_view")
     if "history_view" in value:
         if history_view != "research-work-history/1":
@@ -261,21 +254,18 @@ def validate_durable(manifest, value):
         or value["default_read_chars"] != 9600
     ):
         raise ContractError("unsupported_durable_source_tool_contract")
-    from podgen.writing.research_materials.tools import definitions as research_definitions
-    from podgen.writing.source_tools import definitions
-
-    policy = value["retrieval"].get("retrieval_policy")
-    expected = source_definitions(
-        research_definitions(definitions(retrieval=True, retrieval_policy=policy)), retrieval_policy=policy
-    ) + runtime_definitions(history_view=history_view)
-    if mode is not None:
-        expected = tools(expected)
-    if value["version"] == CURRENT_RESEARCH_VERSION and (
-        value.get("fact_request_research") != targeted_definition(history_view)
-        or value.get("web_search_definition") != dict(type="web_search", search_context_size="low")
+    if value["version"] == CURRENT_RESEARCH_VERSION and value["web_search_definition"] != dict(
+        type="web_search", search_context_size="low"
     ):
         raise ContractError("fact_search_tool_definitions_changed")
-    if value["definitions"] != expected:
+    if tool_catalog.KEY in value and (
+        not history_view or NAVIGATION_KEY not in value or ROLE_TOOL_KEY not in value
+    ):
+        raise ContractError("durable_source_tool_definitions_changed")
+    expected = _declarations(value)
+    if value.get("fact_request_research") != expected.get("fact_request_research"):
+        raise ContractError("fact_search_tool_definitions_changed")
+    if any(value[key] != declaration for key, declaration in expected.items()):
         raise ContractError("durable_source_tool_definitions_changed")
     if NAVIGATION_KEY in value and history_view != "research-work-history/1":
         raise ContractError("unsupported_fact_research_navigation")
@@ -321,39 +311,39 @@ def offers_report_selection(contract, stage):
     return ROLE_TOOL_KEY not in contract or stage in REPORT_SELECTION_STAGES
 
 
+def source_only(contract):
+    """Derive an independent experiment contract. Never edit a bound request's tools."""
+    restricted = deepcopy(contract)
+    restricted[fact_source_mode.KEY] = fact_source_mode.VERSION
+    restricted.update(_declarations(restricted))
+    return restricted
+
+
 def role_definitions(contract, stage, provider):
-    result = deepcopy(contract["definitions"])
-    if not offers_report_selection(contract, stage):
-        result = [t for t in result if t["name"] != "select_research_result"]
-    if anchored_research(contract, stage):
-        result = [
-            deepcopy(contract["fact_request_research"]) if t["name"] == "request_research" else t
-            for t in result
+    current = tool_catalog.KEY in contract
+    if current and contract[tool_catalog.KEY] != tool_catalog.VERSION:
+        raise ContractError("unsupported_tool_instructions")
+    fact = anchored_research(contract, stage)
+    replacements = {}
+    if fact:
+        replacements["request_research"] = contract["fact_request_research"]
+        if current and history_enabled(contract, stage):
+            replacements["search_sources"] = contract["fact_search_sources"]
+    result = deepcopy(
+        [
+            replacements.get(tool["name"], tool)
+            for tool in contract["definitions"]
+            if tool["name"] != "select_research_result" or offers_report_selection(contract, stage)
         ]
-    if anchored_research(contract, stage) and contract.get(SEARCH_ARGUMENT_KEY) == SEARCH_ARGUMENT_VERSION:
-        search = next(tool for tool in result if tool["name"] == "search_sources")
-        search["description"] += SEARCH_PAGING
+    )
+    if not current and (fact or history_enabled(contract, stage)):
+        from .legacy_source_tools import fact_hints
+
+        fact_hints(
+            result,
+            paging=fact and contract.get(SEARCH_ARGUMENT_KEY) == SEARCH_ARGUMENT_VERSION,
+            history=history_enabled(contract, stage),
+        )
     if quick_search(contract, stage, provider):
         result.append(deepcopy(contract["web_search_definition"]))
-    if history_enabled(contract, stage):
-        for tool in result:
-            if tool.get("name") == "search_sources":
-                tool["description"] += (
-                    " Repeated hits include previous_result: a history index and same_text or same_location_new_excerpt. A repeated location may show a new quotation; this is not a reading receipt."
-                )
-            elif tool.get("name") == "read_work_history":
-                tool["description"] += (
-                    " Read at most 9600 characters: end=null selects one page; follow next_start."
-                )
-                tool["parameters"]["properties"]["end"]["description"] = (
-                    "Exclusive character end, at most start+9600; null selects one page. Follow next_start."
-                )
     return result
-
-
-def targeted_definition(history_view):
-    from podgen.writing.research_materials.runtime_tools import definitions
-
-    return next(
-        t for t in definitions(history_view=history_view, anchored=True) if t["name"] == "request_research"
-    )

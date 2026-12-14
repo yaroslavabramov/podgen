@@ -9,7 +9,7 @@ from podgen.domain.contracts.common import CodeProducer, RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.repository import timestamp
 from podgen.writing.reading_audit.input import initial_context
-from podgen.writing.research_materials.fact_source_mode import KEY, VERSION, request, schema, tools
+from podgen.writing.research_materials.fact_source_mode import KEY, VERSION, request, schema
 from podgen.writing.research_materials.source_instruction_variant import from_manifest as source_variant
 from podgen.writing.research_materials.source_instruction_variant import resolve as source_instructions
 from podgen.writing.research_materials.views import source_catalog
@@ -21,6 +21,7 @@ from ..preview import preview_request
 from ..preview_snapshot import PreviewSnapshot
 from ..profiles import load_profile
 from ..service import WritingEvaluation
+from ..source_tool_contract import role_definitions, source_only
 
 
 @dataclass
@@ -79,8 +80,7 @@ def prepare(repo, generation, journal, source_run_id, run_id):
     manifest.update(
         command=command_payload(command), stages=["fact-review"], created_at=timestamp(), **{KEY: VERSION}
     )
-    contract = deepcopy(manifest["source_tool_contract"])
-    contract.update(definitions=tools(contract["definitions"]), **{KEY: VERSION})
+    contract = source_only(manifest["source_tool_contract"])
     manifest["source_tool_contract"] = contract
     manifest["response_schemas"]["fact-review"] = schema(manifest["response_schemas"]["fact-review"])
     pinned_variant = source_variant(source)
@@ -107,7 +107,15 @@ def prepare(repo, generation, journal, source_run_id, run_id):
     body = preview_request(
         run_id, "fact-review", profile, materials, snapshot=snapshot, draft=script, approved_plan=plan
     )
-    expected = request(source_body, VERSION, source_instruction_variant=pinned_variant)
+    if source_body["tools"] != role_definitions(
+        source["source_tool_contract"], "fact-review", profile.provider
+    ):
+        raise Conflict("fact_experiment_uncontrolled_request_difference")
+    expected = request(
+        dict(source_body, tools=role_definitions(contract, "fact-review", profile.provider)),
+        VERSION,
+        source_instruction_variant=pinned_variant,
+    )
     expected["metadata"].update(
         podgen_run_id=str(run_id), podgen_invocation_id=str(uuid5(run_id, "invocation:fact-review"))
     )

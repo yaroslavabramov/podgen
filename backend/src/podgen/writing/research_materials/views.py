@@ -1,5 +1,6 @@
 """Navigation and complete selected sections; no report-to-fact rewriting."""
 
+from enum import Enum, auto
 from urllib.parse import urlsplit
 
 from podgen.domain.errors import ContractError
@@ -57,15 +58,29 @@ def source_catalog(materials, *, offset=0, limit=None, include_reported_url=Fals
     return result
 
 
-def planning_view(materials, *, paginated=False):
+class CatalogView(Enum):
+    LEGACY_PAGE = auto()
+    PAGE = auto()
+    NO_TOOLS = auto()
+
+    def entry(self, **metadata):
+        if self is CatalogView.NO_TOOLS:
+            raise ContractError("catalog_requires_navigation_tools")
+        if self is CatalogView.LEGACY_PAGE:
+            return dict(tool="list_sources", **metadata)
+        return {"tool": "list_sources", "offset": 0, "version": None, **metadata}
+
+
+def planning_view(materials, *, navigation=None):
     from podgen.writing.projections import assignment_view, validate_model_content
 
-    catalog = (
-        dict(tool="list_sources", offset=0, initial_source_count=len(materials.packet.sources))
-        if paginated
-        else source_catalog(materials)
-    )
-    view = dict(research_contents=contents(materials.packet), source_catalog=catalog)
+    view = dict(research_contents=contents(materials.packet))
+    if navigation is None:
+        view["source_catalog"] = source_catalog(materials)
+    elif navigation is not CatalogView.NO_TOOLS:
+        view["source_catalog"] = navigation.entry(
+            offset=0, initial_source_count=len(materials.packet.sources)
+        )
     validate_model_content(dict(assignment=assignment_view(materials.packet), **view), materials.documents)
     return view
 

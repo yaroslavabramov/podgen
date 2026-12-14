@@ -11,15 +11,18 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.retrieval.config import STREAMING_PROFILE, streaming_profile
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects
 from podgen.runtime.evaluation.fact_source_experiment.service import ApprovalBoundGateway
+from podgen.runtime.evaluation.legacy_source_tools import declarations
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.source_tool_contract import from_manifest
+from podgen.runtime.evaluation.source_tool_contract import (
+    create,
+    from_manifest,
+    role_definitions,
+    source_only,
+)
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.research_materials import fact_source_mode as mode
-from podgen.writing.research_materials.runtime_tools import definitions as runtime_definitions
-from podgen.writing.research_materials.runtime_tools import source_definitions
-from podgen.writing.research_materials.tools import definitions as research_definitions
-from podgen.writing.source_tools import SourceCorpus, definitions
+from podgen.writing.source_tools import SourceCorpus
 from tests.test_research_navigation_contract import SOURCE_TEXT, _profile
 from tests.test_research_navigation_contract import research_materials as materials_fixture
 
@@ -39,7 +42,11 @@ def test_exact_wire_changes_keep_the_existing_fact_judgment(research_materials):
     from podgen.writing.research_materials.source_instruction_variant import pin
 
     variant = pin(resolve_behavior(), "fact-review", research_materials.format, before["instructions"])
-    after = mode.request(before, mode.VERSION, source_instruction_variant=variant)
+    restricted = source_only(create(resolve_behavior(), research_materials))
+    bound = dict(before, tools=role_definitions(restricted, "fact-review", "openai"))
+    after = mode.request(bound, mode.VERSION, source_instruction_variant=variant)
+    with pytest.raises(ContractError, match="fact_source_only_tool_baseline_mismatch"):
+        mode.request(before, mode.VERSION, source_instruction_variant=variant)
     assert before == frozen
     assert mode.request(before, None) is before
     assert mode.request(after, mode.VERSION, source_instruction_variant=variant) == after
@@ -112,16 +119,14 @@ def test_raw_history_contract_is_preserved_and_mode_is_explicit():
     contract = dict(
         version="frozen-corpus-tools/7",
         retrieval=deepcopy(STREAMING_PROFILE),
-        definitions=source_definitions(research_definitions(definitions(retrieval=True)))
-        + runtime_definitions(),
         context_policy="durable-model-window/1",
         max_read_chars=9600,
         default_read_chars=9600,
     )
+    contract.update(declarations(contract))
     old = deepcopy(contract)
     assert from_manifest(dict(behavior_profile="production/1", source_tool_contract=contract)) == old
-    contract[mode.KEY] = mode.VERSION
-    contract["definitions"] = mode.tools(contract["definitions"])
+    contract = source_only(contract)
     manifest = dict(
         behavior_profile="production/1",
         source_tool_contract=contract,
@@ -205,13 +210,12 @@ def test_later_report_admission_cannot_expose_report(research_materials):
 
 def test_new_source_only_search_and_history_hints_match_execution(research_materials):
     from podgen.domain.canonical import digest
-    from podgen.runtime.evaluation.source_tool_contract import create, role_definitions
     from podgen.writing.behavior import resolve_behavior
     from podgen.writing.research_materials.fact_navigation import enabled, history_enabled
     from podgen.writing.research_materials.runtime_tools import ROLE_TOOL_KEY
 
     contract = create(resolve_behavior(), research_materials)
-    contract.update(definitions=mode.tools(contract["definitions"]), **{mode.KEY: mode.VERSION})
+    contract = source_only(contract)
     assert not enabled(contract, "fact-review")  # No report catalog enters the packet.
     assert history_enabled(contract, "fact-review")
     assert not history_enabled({k: v for k, v in contract.items() if k != ROLE_TOOL_KEY}, "fact-review")

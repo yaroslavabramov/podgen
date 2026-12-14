@@ -3,10 +3,10 @@
 from types import SimpleNamespace
 
 import pytest
+
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.source_tool_contract import create, from_manifest
 from podgen.writing.source_tools import SourceCorpus
-
 from tests.test_frozen_source_tools import materials as source_materials
 
 
@@ -29,11 +29,15 @@ def test_read_source_default_is_explicitly_pinned_not_inferred_from_maximum():
 
 
 def test_contract_v5_stays_valid_and_v6_default_cannot_be_changed_silently():
-    from podgen.writing.research_materials.tools import definitions
+    import json
+
+    from tests import FIXTURES
 
     new = create(SimpleNamespace(name="production/1"))
     new.update(
-        version="frozen-corpus-tools/6", default_read_chars=9600, definitions=definitions(new["definitions"])
+        version="frozen-corpus-tools/6",
+        default_read_chars=9600,
+        definitions=json.loads((FIXTURES / "research-navigation" / "plan.json").read_text())["tools"],
     )
     assert (
         new["version"] == "frozen-corpus-tools/6"

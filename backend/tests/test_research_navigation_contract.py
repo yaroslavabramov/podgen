@@ -437,7 +437,7 @@ def test_v8_preserves_complete_non_fact_request(research_materials, monkeypatch,
 
     run = uuid4()
     inputs = dict(approved_plan=_plan(research_materials)) if stage == "draft" else {}
-    current = create(SimpleNamespace(name="production/1"), research_materials)
+    current = json.loads((BASELINE / "contract-v8.json").read_text())
     # Compare the two released contracts before the explicit planning-tool scoping change.
     current.pop("role_tool_scope")
     original = deepcopy(current)
@@ -487,7 +487,8 @@ def test_selection_instructions_match_tools_executable_by_the_role(stage):
 
     assert ("select_research_result" in offered(policy)) == selects
     assert ("select_research_result" in contract.instructions("Task", stage, policy)) == selects
-    historical = {k: v for k, v in policy.items() if k != ROLE_TOOL_KEY}
+    historical = json.loads((BASELINE / "contract-v8.json").read_text())
+    historical.pop(ROLE_TOOL_KEY)
     assert "select_research_result" in offered(historical)
     assert "select_research_result" in contract.instructions("Task", stage, historical)
     assert offered(policy) == (

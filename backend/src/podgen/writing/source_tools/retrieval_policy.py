@@ -15,6 +15,26 @@ class DiverseSearch(Search):
     )
 
 
+class PersistentSearch(Search):
+    result_version: str | None = Field(
+        description="Null for a new search; reuse returned result_version with next_offset for exact persistent result pages, including after corpus expansion."
+    )
+
+
+class DiversePersistentSearch(PersistentSearch, DiverseSearch):
+    pass
+
+
+def search_model(*, persistent, policy):
+    from podgen.domain.errors import ContractError
+
+    if policy not in (None, PASSAGE_POLICY):
+        raise ContractError("unsupported_search_retrieval_policy")
+    if persistent:
+        return DiversePersistentSearch if policy else PersistentSearch
+    return DiverseSearch if policy else Search
+
+
 def schema(model):
     value = model.model_json_schema()
     value["required"] = list(value["properties"])
@@ -22,14 +42,9 @@ def schema(model):
     return value
 
 
-def bind(tools, policy):
-    if policy == PASSAGE_POLICY:
-        search = next(tool for tool in tools if tool["name"] == "search_sources")
-        extended = schema(DiverseSearch)
-        for name, field in search["parameters"]["properties"].items():
-            extended["properties"][name] = field
-        search["parameters"] = extended
-        search["description"] += (
-            " Shared original text is grouped, not independent confirmation. Overlapping text variants are not equivalent: inspect their exact differences and both original contexts. Aliases are original window selectors, not claims of exact equivalence. Use next_alias_page to inspect all original source selectors."
-        )
-    return tools
+GROUPING = (
+    "Shared original text is grouped, not independent confirmation. "
+    "Overlapping text variants are not equivalent: inspect their exact differences and both original contexts. "
+    "Aliases are original window selectors, not claims of exact equivalence. "
+    "Use next_alias_page to inspect all original source selectors."
+)

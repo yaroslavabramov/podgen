@@ -39,10 +39,7 @@ class Trial:
         self.contract = deepcopy(case.manifest["source_tool_contract"])
         if self.contract["version"] != source_tool_contract.DURABLE_RESEARCH_VERSION:
             raise Conflict("fact_scope_requires_frozen_source_snapshot_v7")
-        self.contract.update(
-            definitions=fact_source_mode.tools(self.contract["definitions"]),
-            **{fact_source_mode.KEY: fact_source_mode.VERSION},
-        )
+        self.contract = source_tool_contract.source_only(self.contract)
         role = resolve_behavior("production/1").instructions("fact-review", case.materials.format)
         self.instructions = fact_source_instructions.adapt(
             material_instructions(case.materials, "fact-review", role.body)

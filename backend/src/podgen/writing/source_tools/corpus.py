@@ -208,26 +208,14 @@ class SourceCorpus:
             return {"error": "unknown_source_tool"}
         try:
             model = METHODS[name][0]
-            if (
-                name == "search_sources"
-                and self.retrieval is not None
-                and self.retrieval.profile.get("retrieval_policy") is not None
-            ):
-                from .retrieval_policy import DiverseSearch
+            if name == "search_sources" and self.retrieval is not None:
+                from .retrieval_policy import search_model
 
-                model = DiverseSearch
-            if (
-                name == "search_sources"
-                and self.retrieval is not None
-                and self.retrieval.profile["version"] == "hybrid-local/2"
-            ):
-                from podgen.writing.research_materials.runtime_tools import PersistentSearch
-
-                model = PersistentSearch
-                if self.retrieval.profile.get("retrieval_policy") is not None:
-                    from podgen.writing.research_materials.runtime_tools import DiversePersistentSearch
-
-                    model = DiversePersistentSearch
+                profile = self.retrieval.profile
+                model = search_model(
+                    persistent=profile["version"] == "hybrid-local/2",
+                    policy=profile.get("retrieval_policy"),
+                )
             args = model.model_validate(arguments)
         except ValidationError as error:
             return {

@@ -44,6 +44,15 @@ KEY = "conversation_recording"
 WIRE = dict(version="recorded-turns/1", end=END, silent=SILENT)
 
 
+def prompt_roles():
+    """Pin exactly the roles the active recording format can call."""
+    if WIRE["version"] == "recorded-turns/5":
+        from podgen.writing.recording_opening import OPENING_ROLE
+
+        return TELLER, LISTENER, OPENING_ROLE
+    return TELLER, LISTENER
+
+
 def pin(spec, prompt_refs):
     return dict(spec=spec.model_dump(mode="json"), prompt_refs=prompt_refs, wire=dict(WIRE))
 
@@ -91,7 +100,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     from .research_annex import restore as restore_annex
 
     tools = source_tool_contract.from_manifest(manifest)
-    durable = bool(tools and tools["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8"))
+    navigation = source_tool_contract.catalog_view(tools, recording=True)
     restore_annex(journal, command.run_id, materials)
     teller_base = role_payload(
         "draft",
@@ -101,12 +110,12 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
         plan_selection_contract=selection_from_manifest(manifest),
         author_plan_handoff=author_plan.from_manifest(manifest),
         author_source_excerpts=source_passages.from_manifest(manifest),
-        research_navigation=durable,
+        research_navigation=navigation,
     )
     if story_planning.from_manifest(manifest):
         # A story plan describes its narrator, not these hosts; who they are comes from `hosts`.
         teller_base["story"].pop("speaker_contributions", None)
-    if durable:
+    if navigation:
         attach_annex(teller_base, materials, plan)
     references = run_references(materials, manifest)
     if references is not None:  # model-facing labels replace technical identities, as for the writer

@@ -16,6 +16,28 @@ The writer receives the **complete selected sections**, the accepted plan and co
 
 `research_material_contract` pins admission digest/reference, sectioning, projection, instruction-adapter and evidence-description versions. `frozen-corpus-tools/5` adds report reading and planning tool access. Existing inputs keep their previous tool definitions, instructions and frozen manifests. Admission and reading reauthorize the repository dependency closure; stale in-memory text cannot bypass revoked access.
 
+### Research tool instructions
+
+New runs pin `tool_instructions=research-tool-instructions/1` inside `frozen-corpus-tools/8`.
+[The catalog](../../backend/src/podgen/writing/research_materials/tool_catalog.py) renders each declaration
+from the execution argument model once per variant. Search capabilities, document scope, grouping,
+pagination and repeated results have independent wording. Only a field without an owner in the argument
+model can receive scope-specific guidance. The contract stores a complete fact-review search declaration
+and an anchored research request. Both the initial request and later turns select whole declarations.
+A forced checkpoint exposes only the state saver.
+
+The author and reviewer can ask a question in the episode language across the retained documents.
+An S scope selects one document. An M scope selects documents cited by a report section.
+Source-only review omits M and report tools. Multiple windows containing the same text do not
+establish independent support. Search previews identify where to read. Only reading an original
+issues E evidence. The recording hosts receive no tools, so the storyteller keeps the selected text
+without a catalog action. The cold reader has no research access.
+
+Unmarked durable manifests use the archived declarations in `writing/prompts/history/runtime/research-tools.json`.
+Their original per-role hints and payloads are preserved. Change the instruction version with any future
+wire change and run [the final request checks](../../backend/tests/test_research_tool_instructions.py)
+against both transports, source-only mode and saved requests.
+
 ## Commands
 
 Use the ordinary `podgen.writing_cli` with project, actor, object store and `PODGEN_DATABASE_URL` configured. In Bash, define `pgn=(python -m podgen.writing_cli --project PROJECT_UUID --actor ACTOR_UUID --objects OBJECTS_DIRECTORY)`. `prepare.json` follows `PrepareResearchMaterials` in `podgen.research.materials.contracts`: operation ID, hosted run ID, saved selection IDs, explicit assignment and optional access assessments.

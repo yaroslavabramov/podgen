@@ -9,13 +9,13 @@ import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.runtime.evaluation.legacy_source_tools import declarations
 from podgen.runtime.evaluation.source_tool_contract import from_manifest
 from podgen.runtime.models import research_history_view as view
 from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_history import ResearchHistory
 from podgen.runtime.models.research_tools import ResearchTools
-from podgen.writing.research_materials.runtime_tools import definitions
 from tests.test_research_runtime import answer, invoke, research_setup
 from tests.test_source_tool_runtime import call, final
 
@@ -62,8 +62,9 @@ def test_checkpoint_history_is_semantic_for_new_runs_and_exact_for_existing_runs
         contract.pop("web_search_definition")
         contract.pop("history_view")
         contract.pop("tool_call_batching")
-        replacements = {item["name"]: item for item in definitions()}
-        contract["definitions"] = [replacements.get(item["name"], item) for item in contract["definitions"]]
+        contract.pop("tool_instructions")
+        contract.pop("fact_search_sources")
+        contract.update(declarations(contract))
         original = journal.request(journal.root)
         original["tools"] = contract["definitions"]
         journal.root["request_record_id"] = journal.store_request(original)

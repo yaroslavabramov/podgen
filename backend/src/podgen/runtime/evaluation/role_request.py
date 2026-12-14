@@ -7,6 +7,7 @@ from podgen.writing.projection_versions import CURRENT
 from podgen.writing.projections import role_payload, validate_model_content
 
 from .compiler import response_request
+from .source_tool_contract import bind, catalog_view
 
 
 def compile_role_request(
@@ -26,21 +27,15 @@ def compile_role_request(
     **inputs,
 ):
     prompt_cache.validate(prompt_cache_layout, projection_version)
+    navigation = catalog_view(source_tool_contract)
     payload = role_payload(
         stage,
         materials,
         projection_version=projection_version,
-        research_navigation=bool(
-            source_tool_contract
-            and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        ),
+        research_navigation=navigation,
         **inputs,
     )
-    if (
-        source_tool_contract
-        and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        and stage == "draft"
-    ):
+    if navigation and stage == "draft":
         from .research_annex import attach as attach_annex
 
         attach_annex(
@@ -49,10 +44,7 @@ def compile_role_request(
             inputs.get("approved_plan")
             or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None),
         )
-    if source_tool_contract and source_tool_contract["version"] in (
-        "frozen-corpus-tools/7",
-        "frozen-corpus-tools/8",
-    ):
+    if navigation:
         payload["research_results"] = dict(tool="list_research_results", offset=0, version=None)
     references = reference_catalog or preview_references(materials, projection_version)
     if references is not None:
@@ -75,7 +67,6 @@ def compile_role_request(
         prompt_cache_layout=prompt_cache_layout,
         messages_tool_policy=messages_tool_policy,
     )
-    from .source_tool_contract import bind
 
     return bind(body, stage, profile, source_tool_contract)
 
@@ -103,21 +94,15 @@ def compile_reading_request(
 
     from .reading_workflow import base_stage
 
+    navigation = catalog_view(source_tool_contract)
     payload = reading_payload(
         base_stage(stage),
         materials,
         prompt_cache_layout=prompt_cache_layout,
-        research_navigation=bool(
-            source_tool_contract
-            and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        ),
+        research_navigation=navigation,
         **inputs,
     )
-    if (
-        source_tool_contract
-        and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        and base_stage(stage) == "revise"
-    ):
+    if navigation and base_stage(stage) == "revise":
         from .research_annex import attach as attach_annex
 
         attach_annex(
@@ -126,11 +111,7 @@ def compile_reading_request(
             inputs.get("approved_plan")
             or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None),
         )
-    if (
-        source_tool_contract
-        and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        and base_stage(stage) != "reader-review"
-    ):
+    if navigation and base_stage(stage) != "reader-review":
         payload["research_results"] = dict(tool="list_research_results", offset=0, version=None)
         from podgen.writing.research_materials.fact_navigation import enabled
 
@@ -191,7 +172,6 @@ def compile_reading_request(
     from podgen.writing.research_materials.fact_source_mode import KEY, request
 
     from .reader_transport import compile_body
-    from .source_tool_contract import bind
 
     return request(
         bind(

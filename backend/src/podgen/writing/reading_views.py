@@ -61,7 +61,7 @@ def reading_payload(
     author_source_excerpts=None,
     prompt_cache_layout=None,
     fact_context_contract=None,
-    research_navigation=False,
+    research_navigation=None,
 ):
     fact_context.validate(fact_context_contract, projection_version)
     validate_cache_layout(prompt_cache_layout, projection_version)
@@ -109,13 +109,13 @@ def reading_payload(
             payload.update(
                 evidence=primary_evidence,
                 source_bibliography=(
-                    dict(tool="list_sources", offset=0)
+                    research_navigation.entry(offset=0)
                     if research_navigation
                     else fact_context.bibliography(materials)
                 ),
                 context=context,
                 research_cautions=(
-                    dict(tool="list_sources", includes="coverage_and_limitations")
+                    research_navigation.entry(includes="coverage_and_limitations")
                     if research_navigation
                     else fact_context.research_cautions(packet)
                 ),

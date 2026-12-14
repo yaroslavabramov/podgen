@@ -10,7 +10,7 @@ from podgen.persistence.repository import Repository
 from podgen.runtime.evaluation import cost_budget
 from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
 from podgen.runtime.evaluation.profiles import load_profile
-from podgen.runtime.evaluation.recording_stage import WIRE
+from podgen.runtime.evaluation.recording_stage import WIRE, prompt_roles
 from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.writing.prompts.composition import read
 from podgen.writing.prompts.snapshot import instruction_snapshot
@@ -32,10 +32,8 @@ def prepare(store, config, body, voices):
         audience=body.audience,
     )
     semantic = dict(settings, cast=semantics(cast))
-    roles = ["record-teller", "record-listener"] if preset.config.hosts else ["draft"]
-    if preset.config.hosts and WIRE["version"] == "recorded-turns/5":
-        roles.append("record-opening")
-    release = {role: digest(read(role + ".md")) for role in roles if role != "draft"}
+    roles = prompt_roles() if preset.config.hosts else ()
+    release = {role: digest(read(role + ".md")) for role in roles}
     # The preset pins the solo writer configuration; its production draft prompt is pinned by native admission.
     if not preset.config.hosts:
         from podgen.writing.behavior import resolve_behavior

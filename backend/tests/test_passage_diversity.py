@@ -19,7 +19,7 @@ from podgen.retrieval.preview import page
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
-from podgen.writing.research_materials.runtime_tools import source_definitions
+from podgen.writing.research_materials.tool_catalog import search as search_declaration
 from podgen.writing.source_tools.contracts import definitions
 from podgen.writing.source_tools.corpus import Source
 from tests.source_search_support import TinyModels
@@ -219,13 +219,12 @@ def test_preview_checks_access_for_visible_variant_sources_beyond_inline_aliases
 
 @pytest.mark.parametrize("persistent", [False, True])
 def test_new_tool_schema_preserves_complete_existing_field_instructions(persistent):
-    old = definitions(retrieval=True)
-    new = definitions(retrieval=True, retrieval_policy=PASSAGE_POLICY)
-    if persistent:
-        old = source_definitions(old)
-        new = source_definitions(new, retrieval_policy=PASSAGE_POLICY)
-    before = next(t for t in old if t["name"] == "search_sources")["parameters"]
-    after = next(t for t in new if t["name"] == "search_sources")["parameters"]
+    def parameters(policy):
+        if persistent:
+            return search_declaration(policy=policy, reports=True, repeated=False)["parameters"]
+        return definitions(retrieval=True, retrieval_policy=policy)[0]["parameters"]
+
+    before, after = parameters(None), parameters(PASSAGE_POLICY)
     for key, value in before["properties"].items():
         assert after["properties"][key] == value
     assert "any supported language" in after["properties"]["query"]["description"]

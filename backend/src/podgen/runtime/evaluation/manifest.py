@@ -210,14 +210,13 @@ def create_manifest(repo, generation, command, journal, materials):
     )
     if command.recording is not None:
         from podgen.writing.prompts.composition import read as read_prompt
-        from podgen.writing.recording import LISTENER, TELLER
-        from podgen.writing.recording_opening import OPENING_ROLE
 
         from .recording_stage import KEY as RECORDING_KEY
         from .recording_stage import pin as recording_pin
+        from .recording_stage import prompt_roles
 
         recording_prompts = {}
-        for role in (TELLER, LISTENER, OPENING_ROLE):
+        for role in prompt_roles():
             prompt = repo.create(
                 command.project_id,
                 "PromptDefinition",
