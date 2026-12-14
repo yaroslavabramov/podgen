@@ -28,7 +28,7 @@ def test_commission_is_pinned_separately_from_script_evidence():
         legacy = commission(version, bound=False)
         assert legacy.profile.version == LINE_QUOTATIONS
         assert '"quote"' in legacy.instructions
-    current = commission(pinning.VERSION, bound=False)
+    current = commission(pinning.SYNTHESIS, bound=False)
     assert current.profile.version == LINE_SYNTHESIS
     assert current.profile.max_passes == 1 and current.profile.max_turns_per_pass > 1
     assert '"quote"' not in current.instructions
@@ -39,7 +39,7 @@ def test_commission_is_pinned_separately_from_script_evidence():
 def order(repo, scope, producer, monkeypatch):
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
     resolver = ResearchMaterialResolver(
-        EvaluationJournal(repo, scope[0]), materials, acquire=acquire, research_backend=pinning.VERSION
+        EvaluationJournal(repo, scope[0]), materials, acquire=acquire, research_backend=pinning.SYNTHESIS
     )
     operation, run = uuid4(), uuid4()
 

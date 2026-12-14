@@ -15,7 +15,8 @@ class Response:
 
 
 class HttpTransport:
-    def __init__(self, timeout=120, max_response_bytes=64 * 1024 * 1024):
+    def __init__(self, timeout=120, max_response_bytes=64 * 1024 * 1024, *, key_header="x-goog-api-key"):
+        self.key_header = key_header
         self.timeout, self.max_response_bytes = timeout, max_response_bytes
 
     def request(self, method, url, headers, credential, body=None):
@@ -23,7 +24,7 @@ class HttpTransport:
         try:
             with httpx.Client(timeout=self.timeout, follow_redirects=False, trust_env=False) as client:
                 with client.stream(
-                    method, url, headers={**headers, "x-goog-api-key": credential}, json=body
+                    method, url, headers={**headers, self.key_header: credential}, json=body
                 ) as r:
                     status = r.status_code
                     response_headers = {k: v for k, v in r.headers.items() if k.lower() != "set-cookie"}

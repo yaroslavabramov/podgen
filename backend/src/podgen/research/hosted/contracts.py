@@ -14,6 +14,16 @@ class GeminiProfile(Contract):
     request_timeout_seconds: float = Field(default=120, ge=1, le=600)
 
 
+EXA_AGENT = "exa-agent-low/1"
+
+
+class ExaProfile(Contract):
+    provider: Literal["exa"] = "exa"
+    version: Literal["exa-agent-low/1"] = EXA_AGENT
+    credential_env: Literal["EXA_API_KEY"] = "EXA_API_KEY"
+    request_timeout_seconds: float = Field(default=135, ge=1, le=600)
+
+
 LINE_SYNTHESIS = "line-synthesis/1"
 LINE_QUOTATIONS = "line-research/1"
 
@@ -52,7 +62,9 @@ class ResearchConfig(Contract):
     assignment: dict[str, JsonValue]
     instructions: Text
     profile: Annotated[
-        Annotated[GeminiProfile, Tag("gemini")] | Annotated[LineResearchProfile, Tag("line-research")],
+        Annotated[GeminiProfile, Tag("gemini")]
+        | Annotated[LineResearchProfile, Tag("line-research")]
+        | Annotated[ExaProfile, Tag("exa")],
         Discriminator(_provider),
     ]
     episode_spec_ref: ArtifactRef | None = None
@@ -66,8 +78,8 @@ class ResearchConfig(Contract):
         if not isinstance(scope, dict) or scope.get("source_mode") != "open_web":
             raise ValueError("hosted_research_requires_explicit_open_web_scope")
         if (
-            isinstance(self.profile, LineResearchProfile)
-            and self.profile.version == LINE_SYNTHESIS
+            isinstance(self.profile, (LineResearchProfile, ExaProfile))
+            and self.profile.version in (LINE_SYNTHESIS, EXA_AGENT)
             and "script_context" in self.assignment
         ):
             raise ValueError("script_question_requires_quotation_profile")

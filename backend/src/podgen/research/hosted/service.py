@@ -5,10 +5,10 @@ import os
 from podgen.domain.canonical import canonical_bytes, digest
 from podgen.domain.errors import Conflict, ContractError
 
+from .commission import LineResearchRequired, authorized, now
 from .commission import approve as approve
-from .commission import authorized, now
 from .commission import manifest as manifest
-from .contracts import TERMINAL_STATUSES, ResearchConfig
+from .contracts import EXA_AGENT, TERMINAL_STATUSES, ResearchConfig
 from .material import report
 from .projection import intent_head, receipt_head
 from .provider import prepare as prepare_request
@@ -72,11 +72,19 @@ def process(journal, current, *, projection=None):
     return status(journal, projection=projection)
 
 
-def advance(journal, provider, *, operation="resume", approval_if_missing=None):
+def advance(journal, provider, *, operation="resume", approval_if_missing=None, exa_factory=None):
     if operation not in ("resume", "cancel", "reprocess"):
         raise ValueError("invalid_research_operation")
     with journal.lock():
         value = authorized(journal, approval_if_missing, hosted_only=True)
+        finish = process
+        if value["request"].get("kind") == EXA_AGENT:
+            if exa_factory is None:
+                raise LineResearchRequired()
+            if operation == "cancel":
+                raise ContractError("exa_agent_cancel_unsupported")
+            agent = exa_factory(journal, ResearchConfig.model_validate(value["config"]).profile)
+            provider, finish = agent.client, agent.finish
         saved = journal.ensure_job(head(journal, locked=True))
         if journal.get("result") and operation != "reprocess":
             return status(journal, projection=saved)
@@ -84,9 +92,9 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None):
         if operation == "reprocess":
             if not current or current[1]["status"] != "completed":
                 raise ContractError("hosted_research_no_completed_receipt")
-            return process(journal, current, projection=saved)
+            return finish(journal, current, projection=saved)
         if current and current[1]["status"] in TERMINAL_STATUSES:
-            return process(journal, current, projection=saved)
+            return finish(journal, current, projection=saved)
         if not current and saved["exchanges"]:
             return status(journal, projection=saved)  # Unknown submit outcome never triggers another POST.
         if operation == "cancel" and not current:
@@ -123,7 +131,7 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None):
         journal.exchange(key + ":receipt", receipt, submitting, captured)
         updated = latest(journal, projection=captured)
         if updated:
-            result = process(journal, updated, projection=captured)
+            result = finish(journal, updated, projection=captured)
         else:
             result = status(journal, projection=captured)
         if (

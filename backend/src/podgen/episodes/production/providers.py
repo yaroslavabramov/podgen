@@ -4,12 +4,15 @@ import os
 
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import Repository
+from podgen.research.exa.client import KEY as EXA_KEY
 from podgen.runtime.evaluation.profiles import load_profile
 
 
-def credentials(repo, project, settings):
+def credentials(repo, project, settings, progress=None):
     generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
     required = {settings.research_profile.credential_env, settings.audio_profile.credential_env}
+    if (progress or {}).get("source_loader"):
+        required.add(EXA_KEY)
     if settings.audio_verification is not None:
         required.add(settings.audio_verification.credential_env)
     for ref, stage in (

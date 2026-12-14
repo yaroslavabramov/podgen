@@ -52,6 +52,14 @@ class Speech:
 def setup_episode(repo, scope, producer, monkeypatch, *, hosts=None, models=None):
     request, _ = setup(repo, scope, producer)
     monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
+    from podgen.research.exa.client import Client
+    from podgen.research.hosted.transport import Response
+
+    monkeypatch.setenv("EXA_API_KEY", "fixture")
+    monkeypatch.setattr("podgen.research.exa.pages._check_ssrf", lambda url: None)
+    monkeypatch.setattr(
+        Client, "contents", lambda self, body: Response(200, {}, b'{"results":[],"costDollars":{"total":0}}')
+    )
     monkeypatch.setenv("TEST_RESEARCH_KEY", "fixture")
     monkeypatch.setenv("TEST_SYNTHESIS_KEY", "fixture")
     refs = {}

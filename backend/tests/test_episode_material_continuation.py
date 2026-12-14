@@ -299,7 +299,10 @@ class LineModel:
 def test_planner_and_fact_questions_are_answered_by_the_line_researcher_inside_the_episode(
     repo, scope, producer, monkeypatch
 ):
+    from podgen.research.line import pinning
     from podgen.research.line.instructions import BOUND_INSTRUCTIONS, SYNTHESIS_INSTRUCTIONS
+
+    monkeypatch.setattr(pinning, "VERSION", pinning.SYNTHESIS)
 
     config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
     config = config.model_copy(

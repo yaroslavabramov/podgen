@@ -11,7 +11,7 @@ from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import advance
 
 
-def advance_job(parent, config, progress, run_id, provider, *, line=None):
+def advance_job(parent, config, progress, run_id, provider, *, line=None, exa_factory=None):
     identity = str(run_id)
     jobs = progress.setdefault("research_jobs", [])
     if identity not in jobs:
@@ -28,7 +28,7 @@ def advance_job(parent, config, progress, run_id, provider, *, line=None):
         )
 
     try:
-        state = advance(child, provider, approval_if_missing=episode_approval)
+        state = advance(child, provider, approval_if_missing=episode_approval, exa_factory=exa_factory)
     except LineResearchRequired:
         if line is None:
             raise
@@ -86,11 +86,19 @@ def resolve_terminal(parent, writing_runner, progress, question, *, guard=lambda
     ).result
 
 
-def run_line(child, writing_runner, progress, approval, guard=lambda: None, *, client=None, sleep=None):
-    """Read pages into the paused writing run's sources, then record the researcher's result."""
-    from podgen.research.hosted.contracts import ResearchConfig
-    from podgen.research.line.client import OpenAIResponses
-    from podgen.research.line.engine import advance as advance_line
+def source_loader(parent, version, research_id, client, guard, fallback):
+    from podgen.research.exa.client import Client
+    from podgen.research.exa.contents import VERSION, Contents
+    from podgen.sources.acquisition.service import acquire_source
+
+    if version != VERSION:
+        raise ContractError("unsupported_source_loader")
+    journal = ResearchJournal(parent.repo, parent.project, research_id)
+    return Contents(journal, client or Client(), guard, fallback or acquire_source)
+
+
+def _sources(child, writing_runner, progress, guard, *, contents_client=None):
+    """Only open the writing corpus when an agent has pages to admit or reads them directly."""
     from podgen.research.line.indexing import RunIndexer
     from podgen.research.line.reader import RunSourceReader
     from podgen.runtime.evaluation.journal import EvaluationJournal
@@ -102,10 +110,33 @@ def run_line(child, writing_runner, progress, approval, guard=lambda: None, *, c
     manifest = EvaluationJournal(child.repo, child.project).manifest(run_id)
     materials = writing_runner._materials(command)
     resolver = writing_runner.material_resolver(command, materials, manifest=manifest)
+    if contents_client is not None:
+        from podgen.research.exa.contents import Contents
+
+        resolver.acquire = Contents(child, contents_client, guard, resolver.acquire)
     indexer = RunIndexer.for_run(EvaluationJournal(child.repo, child.project), materials, manifest, run_id)
     reader = RunSourceReader(
         resolver, resolver.store(run_id), guard, admitted=indexer.add if indexer is not None else None
     )
+    return reader, indexer
+
+
+def exa_agent(child, profile, writing_runner, progress, guard, client):
+    from podgen.research.exa.agent import Agent
+    from podgen.research.exa.client import Client
+
+    transport = client or Client(profile.request_timeout_seconds)
+    return Agent(
+        transport, lambda: _sources(child, writing_runner, progress, guard, contents_client=transport)
+    )
+
+
+def run_line(child, writing_runner, progress, approval, guard=lambda: None, *, client=None, sleep=None):
+    from podgen.research.hosted.contracts import ResearchConfig
+    from podgen.research.line.client import OpenAIResponses
+    from podgen.research.line.engine import advance as advance_line
+
+    reader, indexer = _sources(child, writing_runner, progress, guard)
     profile = ResearchConfig.model_validate(child.get("manifest")["config"]).profile
     return advance_line(
         child,

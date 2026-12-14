@@ -9,9 +9,10 @@ OPEN_QUESTIONS = "line-research/1"
 BOUND_QUESTIONS = "line-research/2"
 BATCH_READS = "line-research/3"
 SYNTHESIS = "line-research/4"
-VERSIONS = (OPEN_QUESTIONS, BOUND_QUESTIONS, BATCH_READS, SYNTHESIS)
+EXA = "line-research/5"
+VERSIONS = (OPEN_QUESTIONS, BOUND_QUESTIONS, BATCH_READS, SYNTHESIS, EXA)
 # Pinned by new production runs.
-VERSION = SYNTHESIS
+VERSION = EXA
 
 
 def validate(value):

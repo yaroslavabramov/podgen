@@ -232,7 +232,7 @@ def operate(args, repo, project):
     if args.poll_seconds <= 0:
         raise ContractError("episode_poll_interval_must_be_positive")
     settings = ProductionConfig.model_validate(row["configuration"]).settings
-    providers.credentials(repo, project, settings)
+    providers.credentials(repo, project, settings, row["progress"])
     runner = EpisodeProduction(
         repo,
         project,

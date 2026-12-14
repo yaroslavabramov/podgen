@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Production Exa integration](2026-12-14-exa-production.md). New episodes use Gemini for the dossier, Exa Low for open follow-ups and Contents for both sets of links. Script checks remain on Terra. Earlier comparisons below describe the versions used on their run dates.
+
 [Follow-up synthesis replay](2026-12-14-followup-synthesis.md). The production report reader delivered all 29 summaries and URLs across 16 archived Exa answers, up from 15. Script checks still require matching source passages. No live model ran.
 
 [Follow-up delivery audit](2026-12-14-followup-integrity/README.md). All 16 Exa Low orders returned `resolved`. The planner read four reports with leads alone and two containing only its own question. Plan acceptance does not establish follow-up quality. Check the delivered text of each order before drawing conclusions about the researcher.

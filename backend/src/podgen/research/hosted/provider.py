@@ -21,6 +21,10 @@ class HostedResearchProvider(Protocol):
 
 def prepare(config):
     payload = model_payload(config.assignment)
+    if config.profile.provider == "exa":
+        from podgen.research.exa.agent import request
+
+        return request(config, payload)
     if config.profile.provider == "line-research":
         return dict(
             kind=config.profile.version,
@@ -45,6 +49,8 @@ def snapshot(raw):
     value = json.loads(raw)
     if not isinstance(value, dict) or not isinstance(value.get("id"), str) or not value["id"]:
         raise ContractError("hosted_research_missing_job_id")
+    if value.get("object") == "agent_run" and value.get("status") in ("queued", "running"):
+        value["status"] = "in_progress"
     if value.get("status") not in {
         "in_progress",
         "completed",

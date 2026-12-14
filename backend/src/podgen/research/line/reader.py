@@ -68,9 +68,9 @@ class RunSourceReader:
             return {url: row.result.get("source_id") for url, row in zip(urls, results, strict=True)}
 
     def read_many(self, requests, window):
-        from .pinning import BATCH_READS, SYNTHESIS
+        from .pinning import BATCH_READS, EXA, SYNTHESIS
 
-        if self.resolver.research_backend not in (BATCH_READS, SYNTHESIS):
+        if self.resolver.research_backend not in (BATCH_READS, SYNTHESIS, EXA):
             return [self.read(url, start, window) for url, start in requests]
         with self.store.lock():
             resolutions = self.resolver.documents(self.store, [url for url, _ in requests], self.guard)

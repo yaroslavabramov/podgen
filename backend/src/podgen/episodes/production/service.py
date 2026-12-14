@@ -37,14 +37,16 @@ class EpisodeProduction:
         sleep=time.sleep,
         recognition_transport=None,
         line_client=None,
+        exa_client=None,
     ):
         self.journal = ProductionJournal(repo, project, run_id)
         self.research_provider, self.audio_transport = research_provider, audio_transport
         self.recognition_transport = recognition_transport
         self.writer = WritingEvaluation(repo, model_provider, material_acquirer=acquire)
         self.acquire, self.sleep = acquire, sleep
-        # The researcher's model transport; None builds the pinned profile's OpenAI client.
+        # Test transports replace only the provider selected by the saved commission.
         self.line_client = line_client
+        self.exa_client = exa_client
         self.repo, self.project = repo, project
 
     def _save(self, phase, status="running"):
@@ -64,6 +66,14 @@ class EpisodeProduction:
             self.progress,
             run_id,
             self.research_provider,
+            exa_factory=lambda child, profile: research.exa_agent(
+                child,
+                profile,
+                self.writer,
+                self.progress,
+                lambda: self.journal.check_dispatch(self.epoch),
+                self.exa_client,
+            ),
             line=lambda child, approval: research.run_line(
                 child,
                 self.writer,
@@ -91,6 +101,15 @@ class EpisodeProduction:
             assignment=assignment(self.config),
         )
         options = dict(acquire=self.acquire) if self.acquire is not None else {}
+        if self.progress.get("source_loader"):
+            options["acquire"] = research.source_loader(
+                self.journal,
+                self.progress["source_loader"],
+                research_id,
+                self.exa_client,
+                lambda: self.journal.check_dispatch(self.epoch),
+                self.acquire,
+            )
         ref = asyncio.run(prepare_complete_materials(self.repo, self.project, config, **options))
         self.progress["materials_ref"] = ref.model_dump(mode="json")
         self._save("writing")

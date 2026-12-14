@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
+from podgen.research.exa.contents import VERSION as CONTENTS
 from podgen.runtime.evaluation import cost_budget, episode_editorial_policy
 from podgen.writing import plan_editing
 
@@ -62,6 +63,7 @@ class ProductionJournal:
                 hash=digest(raw),
                 progress=json_text(
                     {
+                        "source_loader": CONTENTS,
                         plan_editing.KEY: plan_editing.DIRECT,
                         episode_editorial_policy.KEY: episode_editorial_policy.VERSION,
                         episode_editorial_policy.INITIAL_COST_KEY: (

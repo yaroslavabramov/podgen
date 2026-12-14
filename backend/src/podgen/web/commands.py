@@ -71,7 +71,7 @@ def execute(repo, project, job, *, paid):
             return journal.transition(row["epoch"], row["progress"], row["phase"], "paused")
         validate(row, operation, payload, paid=paid)
         settings = ProductionConfig.model_validate(row["configuration"]).settings
-        providers.credentials(repo, project, settings)
+        providers.credentials(repo, project, settings, row["progress"])
         if operation == "resume":
             journal.request("running")
         options = {}

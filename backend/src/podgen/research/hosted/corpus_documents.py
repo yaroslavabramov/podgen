@@ -50,5 +50,14 @@ async def acquire_documents(journal, operation_id, config, root, documents, reus
             journal, operation_id, config, keys[url], url, documents[url], reusable, acquire, native
         )
 
-    await run_batch([url for url in documents if url not in outcomes], acquire, process)
+    pending = []
+    for url, valid in documents.items():
+        if url in outcomes:
+            continue
+        if not valid or url in reusable:
+            await process(url, acquire)
+        else:
+            pending.append(url)
+    if pending:
+        await run_batch(pending, acquire, process)
     return outcomes

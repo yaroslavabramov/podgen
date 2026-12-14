@@ -8,7 +8,7 @@ from pathlib import Path
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 
-from .contracts import is_line_request
+from .contracts import EXA_AGENT, is_line_request
 from .receipt import read_body
 from .service import manifest
 from .state import exchanges, status
@@ -62,7 +62,9 @@ def export(journal, folder):
     write_json(folder / "manifest.json", value)
     write_json(folder / "request.json", value["request"])
     write_json(folder / "approval.json", journal.get("approval"))
-    if is_line_request(value["request"]):
+    if value["request"].get("kind") == EXA_AGENT:
+        (folder / "request.txt").write_text(value["request"]["body"]["query"])
+    elif is_line_request(value["request"]):
         from podgen.research.line.export import turns
 
         (folder / "request.txt").write_text(
@@ -82,6 +84,17 @@ def export(journal, folder):
         if receipt:
             write_json(directory / "receipt.json", receipt)
             (directory / "response.bin").write_bytes(read_body(journal, key, receipt))
+    from podgen.research.exa.contents import PLAN, batches, costs
+
+    if contents := journal.get(PLAN):
+        write_json(folder / "contents/selection.json", contents)
+        write_json(folder / "contents/costs.json", costs(journal))
+        for key, intent, receipt in batches(journal):
+            directory = folder / "contents" / key.replace(":", "-")
+            write_json(directory / "intent.json", intent)
+            if receipt:
+                write_json(directory / "receipt.json", receipt)
+                (directory / "response.bin").write_bytes(read_body(journal, key, receipt))
     result = journal.get("result")
     if result:
         write_json(folder / "result.json", result)

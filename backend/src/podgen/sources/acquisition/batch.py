@@ -10,6 +10,9 @@ DOCUMENT_WORKERS = 3
 
 
 async def run_batch(items, acquire, process):
+    batch = getattr(acquire, "acquire_batch", None)
+    if batch is not None:
+        return await batch(items, process)
     if acquire is acquire_source:
         acquire = partial(acquire_source, local_slot=asyncio.Lock())
     pending = iter(items)
