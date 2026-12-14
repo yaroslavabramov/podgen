@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Actual planner and reviewer searches](2026-12-14-agent-search/README.md). Matched 61 searches to tool responses in three episodes. Replayed 38 verbatim queries on the available corpus. The hour-long draft and its first review never searched across the whole library.
+
 [OpenAI, Gemini and Voyage retrieval](2026-12-14-cloud-retrieval/README.md). Full-corpus tests cover OpenAI and Gemini. Voyage was rate-limited to a smaller pool. The reranker test inserted the target in every shortlist. The follow-up audit found alternative sources and a tie at six results on these shortlists.
 
 [Retrieval across 88 documents](2026-12-14-retrieval-review/README.md). Tested eight facts in two languages, compared BM25 and E5, and isolated how exclusions, reranking and short previews affect the evidence shown to the planner.
