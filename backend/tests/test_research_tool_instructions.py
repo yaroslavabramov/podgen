@@ -77,8 +77,15 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
     profile = _profile(stage)
     body = preview_request(uuid4(), stage, profile, materials, **params[stage])
     if stage == "plan":
-        assert "Wait for the results" in body["instructions"]
-        assert "Send it in a later turn" in body["instructions"]
+        text = body["instructions"]
+        assert (
+            text.index("within=null")
+            < text.index("Wait for the results")
+            < text.index("Send it in a later turn")
+        )
+        assert text.index("without assigning minutes") < text.index("## Choose what to tell")
+        assert "with and without each promising discovery" in text
+        assert "Name the act and the scenes it lacks" not in text
     payload = request_payload(body)
     entry = payload["source_bibliography" if stage == "fact-review" else "source_catalog"]
     assert entry["tool"] == "list_sources" and entry["offset"] == 0 and entry["version"] is None

@@ -25,7 +25,7 @@ def from_references(
     acquisition = dict(shared["preparation"]["acquisition"], reuse_selection_ids=[])
     profiles = state["profiles"]
     return ProductionSettings(
-        research_instructions=research["instructions"],
+        research_instructions=research.get("instructions"),
         research_profile=research["profile"],
         acquisition=acquisition,
         writer_profile_ref=profiles["author"],

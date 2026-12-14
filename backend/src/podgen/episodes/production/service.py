@@ -16,7 +16,7 @@ from . import audio, budget_recovery, research, writing
 from .contracts import ProductionConfig
 from .control import ProductionPaused, ProductionSuperseded, bind
 from .journal import ProductionJournal
-from .topic import assignment, initial_research
+from .topic import assignment, initial_research_id
 
 # One local rewrite with both rechecks used about 170k input and 19k output tokens on a 30-minute episode.
 FINAL_REPAIR_INPUT_TOKENS = 600000
@@ -93,7 +93,7 @@ class EpisodeProduction:
         return True
 
     def _materials(self):
-        research_id = initial_research(self.config).run_id
+        research_id = initial_research_id(self.config)
         config = CompleteResearchPreparation(
             operation_id=uuid5(self.config.run_id, "materials/1"),
             research_run_id=research_id,
@@ -282,7 +282,7 @@ class EpisodeProduction:
                         self.journal.check_dispatch(self.epoch)
                         ready = True
                         if self.phase == "research":
-                            ready = self._research(initial_research(self.config).run_id, "research")
+                            ready = self._research(initial_research_id(self.config), "research")
                             if ready:
                                 self._save("materials")
                         elif self.phase == "materials":

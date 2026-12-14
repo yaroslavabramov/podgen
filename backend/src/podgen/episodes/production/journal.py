@@ -9,6 +9,7 @@ from podgen.research.exa.contents import VERSION as CONTENTS
 from podgen.runtime.evaluation import cost_budget, episode_editorial_policy
 from podgen.writing import plan_editing
 
+from . import dossier
 from .control import ProductionPaused, ProductionSuperseded
 
 # Automated work is over; only review steps may change an assembled or accepted run.
@@ -63,6 +64,7 @@ class ProductionJournal:
                 hash=digest(raw),
                 progress=json_text(
                     {
+                        dossier.KEY: dossier.select(config.settings.research_instructions),
                         "source_loader": CONTENTS,
                         plan_editing.KEY: plan_editing.DIRECT,
                         episode_editorial_policy.KEY: episode_editorial_policy.VERSION,

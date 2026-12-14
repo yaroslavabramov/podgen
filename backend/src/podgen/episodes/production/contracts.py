@@ -29,7 +29,7 @@ class AudioVerification(Contract):
 
 
 class ProductionSettings(Contract):
-    research_instructions: Text
+    research_instructions: Text | None = None
     research_profile: GeminiProfile
     acquisition: CorpusAcquisition
     writer_profile_ref: ArtifactRef
@@ -49,7 +49,12 @@ class ProductionSettings(Contract):
     @model_serializer(mode="wrap")
     def preserve_historical_shape(self, handler):
         data = handler(self)
-        for optional in ("duration_reference", "audio_verification", "writing_max_cost_usd"):
+        for optional in (
+            "duration_reference",
+            "audio_verification",
+            "writing_max_cost_usd",
+            "research_instructions",
+        ):
             if data.get(optional) is None:
                 data.pop(optional, None)
         return data

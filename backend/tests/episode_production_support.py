@@ -80,7 +80,6 @@ def setup_episode(repo, scope, producer, monkeypatch, *, hosts=None, models=None
         ).ref
     candidate = audio_config().profiles[0]
     settings = ProductionSettings(
-        research_instructions="Research the supplied assignment.",
         research_profile=dict(agent="deep-research-preview-04-2026", credential_env="TEST_RESEARCH_KEY"),
         acquisition=dict(profile_ref=request.profile_ref, rights=request.rights),
         writer_profile_ref=refs["writer"],

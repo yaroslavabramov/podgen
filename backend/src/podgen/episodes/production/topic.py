@@ -5,6 +5,8 @@ from uuid import uuid5
 from podgen.research.hosted.contracts import ResearchConfig
 from podgen.writing.editorial_contract import Assignment
 
+from . import dossier
+
 
 def speakers(config):
     if config.hosts is None:
@@ -47,10 +49,19 @@ def assignment(config):
     )
 
 
-def initial_research(config):
+def initial_research_id(config):
+    return uuid5(config.run_id, "initial-research/1")
+
+
+def initial_research(config, *, progress=None):
+    """Preview a fresh commission or recover the policy chosen at episode creation."""
+    configured = config.settings.research_instructions
+    version = (
+        dossier.select(configured) if progress is None else progress.get(dossier.KEY, dossier.CONFIGURED)
+    )
     return ResearchConfig(
-        run_id=uuid5(config.run_id, "initial-research/1"),
-        instructions=config.settings.research_instructions,
+        run_id=initial_research_id(config),
+        instructions=dossier.instructions(version, configured),
         profile=config.settings.research_profile,
         assignment=dict(
             user_request=config.topic,

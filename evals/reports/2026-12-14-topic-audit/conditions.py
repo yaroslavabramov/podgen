@@ -1,12 +1,18 @@
-"""Check actual request differences, without submitting anything to a provider."""
+"""Check archived requests, fresh previews and deployed presets without provider calls."""
 
+from uuid import uuid4
+
+from podgen.episodes.production import dossier
 from podgen.episodes.production.topic import initial_research
 from podgen.research.hosted.provider import prepare
+from podgen.web.casting.compilation import compile_production
 from podgen.web.config import WebConfig
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.research_materials.runtime_instructions import attach
 
-from audit import ARCHIVE, HERE, RUNS, TMP, load, payload, run
+from audit import ARCHIVE, RUNS, TMP, load, payload, run
+
+RELEASE = TMP / "2026-12-14-selection-release"
 
 
 def first(case):
@@ -47,24 +53,32 @@ def check_initial_research():
     assert extended["input"].replace(addition + "\n\n", "") == old["input"]
     broad = load(TMP / "2026-12-14-gemini-focus/gemini/request.json")["body"]
     assert broad == load(ARCHIVE / "5393d023-f6f4-5805-b32e-b949c5058db6.json")["body"]
-    template = HERE.parents[1] / "operator/editorial-judgment/research-stories.md"
-    assert instruction(broad) == template.read_text().strip()
+    assert instruction(broad) == dossier.instructions(dossier.CURRENT)
     installation = WebConfig.load(TMP / "web-live/installation.json")
-    for preset in ("dialogue", "solo"):
-        config = installation.presets[preset].config.model_copy(
-            update={
-                "topic": "Как в разных культурах и эпохах относились к минету?",
-                "target_seconds": 3600,
-                "min_seconds": 3240,
-                "max_seconds": 3960,
-            }
+    fingerprints = load(RELEASE / "fingerprints.json")
+    for name, preset in installation.presets.items():
+        assert preset.fingerprint == fingerprints[name]
+        config = compile_production(
+            preset,
+            {"audience": preset.config.audience},
+            run_id=uuid4(),
+            topic="Как в разных культурах и эпохах относились к минету?",
+            minutes=60,
+            cutoff="2026-12-14",
         )
-        body = prepare(initial_research(config))["body"]
-        assert body == load(ARCHIVE / (preset + ".json"))["body"]
-        assert differences(body, broad) == {"input"}
-
-        assert instruction(old) == instruction(body) != instruction(broad)
-        print(preset, body["agent"], instruction(body).splitlines()[4][:77])
+        previous = prepare(initial_research(config, progress={}))
+        fresh = prepare(initial_research(config))
+        if name in ("dialogue", "solo"):
+            assert previous == load(ARCHIVE / (name + ".json"))
+        assert instruction(previous["body"]) == instruction(old)
+        assert instruction(fresh["body"]) == instruction(broad)
+        assert differences(previous, fresh) == {"body"}
+        assert differences(previous["body"], fresh["body"]) == {"input"}
+        assert (
+            previous["body"]["input"].partition("User payload:")[2]
+            == (fresh["body"]["input"].partition("User payload:")[2])
+        )
+        print(name, fresh["body"]["agent"], dossier.CURRENT)
 
 
 def check_planners():
@@ -90,11 +104,32 @@ def check_planners():
     for turn in (1, 2):
         short = load(TMP / f"2026-12-14-planner-search/{turn}.request.json")
         assert differences(actual, short) == {"metadata", "input", "max_output_tokens"}
-    live = resolve_behavior().instructions("plan", "solo", sources="research")
-    assert attach(live.body) == actual["instructions"]
     assert actual["instructions"] not in groups
     assert "reporting_shortlist" not in payload(actual)
-    print("Current planner matches the two-turn probe only.")
+    live = resolve_behavior().instructions("plan", "solo", sources="research")
+    for k in ("R", "G", "E", "V"):
+        original = first(k)
+        saved = load(RELEASE / f"{k}-saved.json")
+        fresh = load(RELEASE / f"{k}-fresh.json")
+        assert differences(original, saved) == {"metadata"}
+        assert differences(original["metadata"], saved["metadata"]) == {
+            "podgen_invocation_id",
+            "podgen_source_turn",
+        }
+        assert fresh["instructions"] == attach(live.body)
+        assert fresh["tools"] == actual["tools"]
+        assert differences(fresh, original) <= {
+            "input",
+            "instructions",
+            "metadata",
+            "tools",
+        }
+        old_payload = payload(original)
+        old_payload["source_catalog"].setdefault("version", None)
+        assert payload(fresh) == old_payload
+        if k == "R":
+            assert differences(actual, fresh) == {"metadata", "instructions"}
+        print(k, "archived request preserved, current planner verified")
 
 
 if __name__ == "__main__":

@@ -40,11 +40,24 @@ def test_only_first_research_plan_explores_alternatives_before_choosing_the_stor
     assert initial.count(exploration) == 1
     check = composition.render("planner.md#research-gap", sources="research")
     assert initial.count(check) == revision.count(check) == 1
+    assert "one focused question per request" in check
+    assert "Name the act and the scenes it lacks" not in revision
     assert revision.startswith(brief + task)
     assert exploration not in revision
     for role in ("plan", "plan-revise"):
         assert exploration not in composition.body(role, sources="cards")
         assert check not in composition.body(role, sources="cards")
+
+
+def test_wheel_includes_the_versioned_initial_research_brief(installed_package):
+    from podgen.episodes.production import dossier
+
+    script = """
+import json
+from podgen.episodes.production import dossier
+print(json.dumps(dossier.instructions(dossier.CURRENT)))
+"""
+    assert deployed_python(installed_package, script) == dossier.instructions(dossier.CURRENT)
 
 
 @pytest.mark.parametrize("format", ["solo", "dialogue"])

@@ -4,14 +4,13 @@ import argparse
 import json
 from pathlib import Path
 
+from podgen.episodes.production import dossier
 from podgen.research.hosted.brief import brief, model_payload
 from podgen.research.hosted.contracts import ResearchConfig
 
-TEMPLATE = Path(__file__).with_name("research-stories.md")
-
 
 def requests(config):
-    goal, strategy, report = TEMPLATE.read_text().strip().split("\n\n## ")
+    goal, strategy, report = dossier.instructions(dossier.CURRENT).split("\n\n## ")
     valyu = {
         "query": brief(goal, model_payload(config.assignment)),
         "research_strategy": "## " + strategy,

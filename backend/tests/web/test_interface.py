@@ -30,6 +30,31 @@ def create_episode(web, show_body):
     return body, response.json()
 
 
+def test_existing_show_uses_current_brief_for_a_new_episode_without_changing_preset(web, show_body):
+    from podgen.episodes.production import dossier
+    from podgen.episodes.production.topic import initial_research_id
+    from podgen.research.hosted.journal import ResearchJournal
+    from podgen.web.config import Preset
+    from tests import FIXTURES
+
+    client, store, installation, production = web
+    original = (FIXTURES / "episode-research-v1.md").read_text()
+    settings = production.settings.model_copy(update={"research_instructions": original})
+    preset = Preset("stock", "Stock", production.model_copy(update={"settings": settings}))
+    installation.presets[preset.id] = preset
+    show = dict(show_body, preset_id=preset.id, preset_hash=preset.fingerprint)
+    body, first = create_episode(web, show)
+    row = ProductionJournal(store.repo, store.project, UUID(body["run_id"])).read()
+    episode = production.model_validate(row["configuration"])
+    child = ResearchJournal(store.repo, store.project, initial_research_id(episode))
+    manifest = child.get("manifest")
+    assert episode.settings.research_instructions == original
+    assert manifest["config"]["instructions"] == dossier.instructions(dossier.CURRENT)
+    assert client.post("/api/episodes", json=body).json() == first
+    assert child.get("manifest") == manifest
+    assert preset.fingerprint == show["preset_hash"]
+
+
 def test_show_persistence_revision_and_stale_write(web, show_body):
     client, store, *_ = web
     initial = client.post("/api/shows", json=show_body).json()

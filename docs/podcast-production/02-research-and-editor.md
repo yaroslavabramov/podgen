@@ -4,6 +4,8 @@ An episode needs an explanation rich enough to support a story. A list of extrac
 
 The current production path commissions [hosted research](research/2026-11-13-hosted-research-integration.md), retains the source corpus and gives the writing roles tools to inspect it. The contracts below describe the more general research and editorial design.
 
+The [initial research brief](../../backend/src/podgen/episodes/production/dossier-v2.md) asks Gemini to develop independent leads and keep supported alternatives available. The scope comes from the request. A survey can draw on different communities and periods. A focused question can draw on competing explanations of the same event. The planner chooses the angle, order and allocation of time. Exa Low receives a separate focused question only when the retained material leaves a consequential gap.
+
 ## Questions and decisions
 
 An editorial state connects the user's assignment to current questions, accepted notes and the decision to proceed. Authors can ask for an investigation when a gap affects an actual passage. The editor weighs the significance of the gap against the alternatives of narrowing or dropping the passage.

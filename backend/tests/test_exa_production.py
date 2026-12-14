@@ -3,6 +3,7 @@
 import json
 from uuid import UUID
 
+from podgen.episodes.production import dossier
 from podgen.episodes.production.prepare import prepare
 from podgen.research.exa.contents import VERSION, costs
 from podgen.research.hosted.export import export
@@ -83,6 +84,7 @@ def test_episode_gemini_and_exa_share_contents_and_script_checks_still_use_terra
     runner.line_client = terra = LineModel()
     prepared = prepare(repo, scope[0], config)
     assert prepared["progress"]["source_loader"] == VERSION and not exa.calls
+    assert prepared["progress"][dossier.KEY] == dossier.CURRENT
     waiting = runner.run(wait=False)
     assert waiting["phase"] == "research_handoff" and waiting["status"] == "waiting"
     assert exa.calls == [("contents", [MAIN]), ("submit", "low")]
@@ -98,6 +100,10 @@ def test_episode_gemini_and_exa_share_contents_and_script_checks_still_use_terra
     assert not fetcher.calls
     main, child, check = [ResearchJournal(repo, scope[0], UUID(i)) for i in done["progress"]["research_jobs"]]
     assert len(hosted.calls) == 1 and len(terra.bodies) == 2
+    assert hosted.calls[0][1][0]["body"]["input"].startswith(dossier.instructions(dossier.CURRENT))
+    plans = [r for r in models.requests if r["metadata"]["podgen_stage"] == "plan"]
+    assert all("without assigning minutes" in r["instructions"] for r in plans)
+    assert "Investigate one specific question" in child.get("manifest")["request"]["body"]["query"]
     assert costs(main) == dict(known_usd=0.001, unpriced_batches=0, batches=1)
     assert check.get("result")["line_research"]["findings"][0]["quote"] == ARTICLE[:60]
     result = child.get("result")

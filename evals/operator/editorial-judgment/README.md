@@ -46,4 +46,4 @@ The [full-plan comparison](../../reports/2026-12-05-plan-recheck.md) includes th
 
 ## Preview a research comparison
 
-Run `PYTHONPATH=backend/src backend/.venv/bin/python evals/operator/editorial-judgment/prepare_research.py PATH_TO_MANIFEST` from the repository root. Use an initial research export's `manifest.json`. This reads the original assignment and renders the current [research instructions](research-stories.md) as Exa and Valyu input fields. It makes no provider calls. To inspect the original submission, read the exported `request.txt`.
+Run `PYTHONPATH=backend/src backend/.venv/bin/python evals/operator/editorial-judgment/prepare_research.py PATH_TO_MANIFEST` from the repository root. Use an initial research export's `manifest.json`. This reads the original assignment and renders the current [research instructions](../../../backend/src/podgen/episodes/production/dossier-v2.md) as Exa and Valyu input fields. It makes no provider calls. To inspect the original submission, read the exported `request.txt`.

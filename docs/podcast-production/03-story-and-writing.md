@@ -4,7 +4,9 @@ The planner selects a way through the material, the writer delivers spoken text,
 
 ## Plan a complete account
 
-For a broad brief with time for another story, the planner first looks for a perspective the research report misses. It checks the supplied sources and can commission a focused investigation before choosing the acts. It weighs the case against spending the same time on the strongest existing story. The initial choice carries no quota for additional topics or research requests. Revision starts from editorial findings and the candidate plan.
+The [planner](../../backend/src/podgen/writing/prompts/current/planner.md) compares the brief with the research before assigning time to acts. For a broad subject it looks for a perspective outside the main account. For each promising lead it considers what including the case would add and displace. A focused question may warrant a single story. There is no quota for topics or follow-ups.
+
+The first plan and its revisions share the same research rule. Check retained sources and read promising passages before commissioning a focused follow-up in a later turn. A follow-up identifies a question and the decision it would change. It needs no act, list of scenes or planned duration. Revision starts from the candidate and the editorial findings. Both instructions are frozen in the writing manifest. These are instructions to the model, with no new round of review or automatic request for research.
 
 The plan names the central question, listener promise, working answer, opening, development and ending. Each act changes what the audience understands. Specify what must already be clear and how the new scene, observation or decision makes the next act possible. Keep facts, source provenance and creative choices distinguishable. Available evidence leaves the planner free to choose its strongest route.
 

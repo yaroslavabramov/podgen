@@ -1,4 +1,4 @@
-"""Provider-free preparation validates exact settings and reuses the research instruction."""
+"""Provider-free preparation validates the settings and prepares the pinned commission."""
 
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.persistence.repository import Repository
@@ -36,6 +36,6 @@ def prepare(repo, project, config):
         validate(repo, project, settings.duration_reference, settings.audio_profile.synthesis)
     journal = ProductionJournal(repo, project, config.run_id)
     row = journal.prepare(config)
-    research = initial_research(config)
+    research = initial_research(config, progress=row["progress"])
     prepare_research(ResearchJournal(repo, project, research.run_id), research)
     return row

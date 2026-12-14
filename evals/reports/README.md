@@ -2,7 +2,7 @@
 
 ## Comparing plans for dialogue episodes
 
-[What shipped for story selection, 14 December](2026-12-14-topic-audit/README.md#selection). The initial production planner already explores alternatives before choosing acts. The [separate shortlist](2026-12-06-two-step-hour-plan.md) stayed out. The [short parallel inquiries](2026-12-13-explore/README.md) were used in five full plans, including all four on 14 December. The current planner matches the [two-turn search check](2026-12-14-planner-search.md). The local Gemini presets still use the earlier brief. Run `conditions.py` from the audit directory to verify the distinction.
+[Production story selection, 14 December](2026-12-14-topic-audit/README.md#selection). New episodes use the [Gemini brief](../../backend/src/podgen/episodes/production/dossier-v2.md) from the broad investigation and the [planner](../../backend/src/podgen/writing/prompts/current/planner.md) checks retained sources before focused Exa questions. It compares alternatives before assigning time. The [separate shortlist](2026-12-06-two-step-hour-plan.md) stayed out. Earlier experiments below used different combinations. Fresh and archived requests were verified offline. No new plan has been judged on this combination.
 
 [Where subject selection narrows](2026-12-14-topic-audit/README.md). Ten draft-to-acceptance histories, six dossiers and two earlier duration controls. Traces distinguish material missing from a report, available but unseen evidence, and deliberate exclusions. Includes an offline comparison with the local application presets.
 
