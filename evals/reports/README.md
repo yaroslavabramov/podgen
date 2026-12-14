@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Why candidate 239 ranked first](2026-12-14-ranking-diagnosis/README.md). Two incidental terms admitted corrupted OCR. Removing stray spaces reduced its score 79-fold. A 32-candidate cap still gave the book both top spots.
+
 [Live planner choice between question and literal search](2026-12-14-search-choice/README.md). The planner asked three complete questions, ran two literal lookups and opened 14 documents from the start. It requested research before opening any returned hit. Stopped before Exa dispatch.
 
 [Separate word and meaning search](2026-12-14-search-split/README.md). Routing keyword queries to the existing text search reduced first-page passage recovery from 32 to 27 of 43. Adding a second hybrid page reached 34. The replay covers eight more planner searches, including a name lookup that helped locate a mention but did not answer the question.
