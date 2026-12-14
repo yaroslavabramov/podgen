@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[What shipped for story selection, 14 December](2026-12-14-topic-audit/README.md#selection). The initial production planner already explores alternatives before choosing acts. The [separate shortlist](2026-12-06-two-step-hour-plan.md) stayed out. The [short parallel inquiries](2026-12-13-explore/README.md) were used in five full plans, including all four on 14 December. The current planner matches the [two-turn search check](2026-12-14-planner-search.md). The local Gemini presets still use the earlier brief. Run `conditions.py` from the audit directory to verify the distinction.
+
 [Where subject selection narrows](2026-12-14-topic-audit/README.md). Ten draft-to-acceptance histories, six dossiers and two earlier duration controls. Traces distinguish material missing from a report, available but unseen evidence, and deliberate exclusions. Includes an offline comparison with the local application presets.
 
 [Actual planner and reviewer searches](2026-12-14-agent-search/README.md). Matched 61 searches to tool responses in three episodes. Replayed 38 verbatim queries on the available corpus. The hour-long draft and its first review never searched across the whole library.
