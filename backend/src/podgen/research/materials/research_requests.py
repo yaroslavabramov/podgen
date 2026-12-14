@@ -4,7 +4,7 @@ import asyncio
 from uuid import UUID, uuid5
 
 from podgen.domain.errors import ContractError
-from podgen.research.hosted.contracts import ResearchConfig
+from podgen.research.hosted.contracts import LINE_SYNTHESIS, ResearchConfig
 from podgen.research.hosted.corpus_acquisition import acquire_corpus, document_url
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import prepare
@@ -113,43 +113,48 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
                 availability=known.status if known else row["acquisition"]["status"],
             )
         )
-    admitted_report = admit_report(store, resolver.materials, child, arguments["question"], source_map)
-    return MaterialResolution(
-        dict(
-            status="resolved",
-            report_id=admitted_report.source_id,
-            title=admitted_report.title,
-            reported_source_map=source_map,
-            relationship="research_context_not_primary_source_evidence",
-        ),
-        resolver.restore(run_id=store.run_id, guard=guard),
-    )
+    return _deliver(resolver, store, child, arguments, guard, source_map)
 
 
 def admit_line_result(resolver, store, child, arguments, guard):
-    """Pages were admitted to this run while the researcher read them; only the report is added."""
+    """Only deliver an X identifier when there is material for the planner to open."""
     guard()
-    findings = child.get("result")["line_research"]["findings"]
-    source_map = []
-    for item in findings:
-        if any(row["reported_url"] == item["url"] for row in source_map):
-            continue
-        source_map.append(
-            dict(
-                reported_url=item["url"],
-                report_numbers=[],
-                source_id=item["source_id"],
-                availability="available",
+    result = child.get("result")
+    line = result["line_research"]
+    reason = None
+    if line["version"] == LINE_SYNTHESIS and not line["findings"]:
+        if not line["leads"]:
+            usage = result["usage"]
+            reason = usage["closed"] or (
+                "invalid_research_response"
+                if line["rejected"] or any("output_error" in p for p in usage["passes"])
+                else "no_findings"
             )
+            return MaterialResolution(
+                dict(status="unresolved", reason=reason, title=arguments["question"]),
+                resolver.restore(run_id=store.run_id, guard=guard),
+            )
+        reason = "open_leads_only"
+    sources = {}
+    for item in line["findings"]:
+        sources[item["url"]] = dict(
+            reported_url=item["url"],
+            report_numbers=[],
+            source_id=item["source_id"],
+            availability="available" if item["source_id"] else "unavailable",
         )
-    admitted_report = admit_report(store, resolver.materials, child, arguments["question"], source_map)
-    return MaterialResolution(
-        dict(
-            status="resolved",
-            report_id=admitted_report.source_id,
-            title=admitted_report.title,
-            reported_source_map=source_map,
-            relationship="research_context_not_primary_source_evidence",
-        ),
-        resolver.restore(run_id=store.run_id, guard=guard),
+    return _deliver(resolver, store, child, arguments, guard, list(sources.values()), reason)
+
+
+def _deliver(resolver, store, child, arguments, guard, source_map, reason=None):
+    report = admit_report(store, resolver.materials, child, arguments["question"], source_map)
+    receipt = dict(
+        status="unresolved" if reason else "resolved",
+        report_id=report.source_id,
+        title=report.title,
+        reported_source_map=source_map,
+        relationship="research_context_not_primary_source_evidence",
     )
+    if reason:
+        receipt["reason"] = reason
+    return MaterialResolution(receipt, resolver.restore(run_id=store.run_id, guard=guard))

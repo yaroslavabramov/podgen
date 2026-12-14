@@ -5,11 +5,10 @@ resume replays saved work for free. A provider rejection is retried at no charge
 attempt without an answer may have been charged: it is counted at its largest possible
 price and replaced by a new attempt, because one lost turn costs cents and a line that
 can never continue costs the episode. Repeated failures stop this invocation and leave
-the line resumable. Quotations are bound by code to the text the reader returned.
+the line resumable. The pinned commission determines how the report is assembled.
 """
 
 import json
-import re
 import time
 
 from podgen.domain.errors import ContractError
@@ -18,8 +17,12 @@ from podgen.research.hosted.contracts import ResearchConfig
 from podgen.runtime.evaluation import cost_budget
 
 from .errors import Rejected, Unknown
+from .findings import Findings
 from .instructions import BUDGET_REACHED, READ_URL, TURNS_REACHED
-from .report import render
+from .quotations import locate as locate
+from .quotations import normalized as normalized
+from .quotations import verify as verify
+from .report import material, render
 
 RESULT_CONTRACT = "hosted-research-result/1"
 # Consecutive failed attempts before this invocation stops and waits for a resume.
@@ -44,27 +47,6 @@ class Health:
         self.failures += 1
         if self.failures < MAX_FAILURES:
             self.sleep(2**self.failures)
-
-
-def normalized(text):
-    return re.sub(r"[\W_]+", "", text.casefold())
-
-
-def locate(quote, text):
-    """Exact character range of a quotation matched after normalization, or None."""
-    wanted = normalized(quote)
-    if not wanted:
-        return None
-    positions, letters = [], []
-    for match in re.finditer(r"[^\W_]", text):
-        folded = match.group().casefold()
-        # casefold can expand a character; every produced character maps to its source.
-        positions.extend([match.start()] * len(folded))
-        letters.append(folded)
-    found = "".join(letters).find(wanted)
-    if found < 0:
-        return None
-    return positions[found], positions[found + len(wanted) - 1] + 1
 
 
 def parse_output(text):
@@ -262,6 +244,8 @@ class Pass:
                     source_id = self.reader.source_for(row["url"], source_id)
                 if source_id:
                     reads[row["url"]] = source_id
+                elif row["url"]:
+                    reads.setdefault(row["url"], None)
             if not calls or request["final"]:
                 return dict(
                     state="completed", spent=self.spent, reads=reads, text=output_text(value), turns=turn + 1
@@ -290,38 +274,6 @@ def read_arguments(call):
     return url, start
 
 
-def verify(parsed, reads, reader, known):
-    seen = {(normalized(f["quote"]), f["source_id"]) for f in known}
-    accepted, rejected = [], []
-    for item in parsed.get("findings", []):
-        if not isinstance(item, dict):
-            rejected.append(dict(reason="incomplete_finding"))
-            continue
-        fields = {k: item.get(k) for k in ("title", "what", "significance", "url", "quote")}
-        if not all(isinstance(v, str) and v.strip() for v in fields.values()):
-            rejected.append(dict(fields, reason="incomplete_finding"))
-            continue
-        source_id = reads.get(fields["url"])
-        if source_id is None:
-            rejected.append(dict(fields, reason="url_not_read"))
-            continue
-        quote = normalized(fields["quote"])
-        span = locate(fields["quote"], reader.text(source_id))
-        if span is None:
-            rejected.append(dict(fields, source_id=source_id, reason="quote_not_in_read_text"))
-            continue
-        if (quote, source_id) in seen:
-            continue
-        seen.add((quote, source_id))
-        accepted.append(dict(fields, source_id=source_id, start=span[0], end=span[1]))
-    leads = [
-        dict(description=row["description"], why_unconfirmed=row.get("why_unconfirmed", ""))
-        for row in (parsed.get("leads") if isinstance(parsed.get("leads"), list) else [])
-        if isinstance(row, dict) and isinstance(row.get("description"), str)
-    ]
-    return accepted, rejected, leads
-
-
 def advance(
     journal, client, reader, *, approval_if_missing=None, guard=lambda: None, indexer=None, sleep=time.sleep
 ):
@@ -332,7 +284,8 @@ def advance(
             raise ContractError("line_research_requires_line_profile")
         if journal.get("result"):
             return status(journal)
-        profile, findings, rejected, leads, passes, spent = config.profile, [], [], [], [], 0
+        profile, passes, spent = config.profile, [], 0
+        report = Findings(profile.version)
         health, closed = Health(sleep), None
         for index in range(1, profile.max_passes + 1):
             outcome = Pass(
@@ -340,7 +293,7 @@ def advance(
                 profile,
                 value["request"],
                 index,
-                findings,
+                report.items,
                 client,
                 reader,
                 guard,
@@ -351,7 +304,7 @@ def advance(
             spent = outcome["spent"]
             if outcome["state"] != "completed":
                 if spent >= HARD_BUDGET * cost_budget.microusd(profile.max_usd):
-                    # Unanswered attempts consumed the line's money: keep what earlier passes verified.
+                    # Unanswered attempts consumed the line's money: keep earlier results.
                     closed = "budget_consumed_by_unanswered_attempts"
                 elif health.rejected + health.uncertain + health.incomplete >= MAX_FAILED_ATTEMPTS:
                     closed = "provider_unavailable_repeatedly"
@@ -364,35 +317,25 @@ def advance(
                 # The answer is saved and paid; replaying it cannot change it. Keep earlier passes.
                 passes.append(dict(index=index, turns=outcome["turns"], output_error="not_findings_json"))
                 break
-            new, wrong, found_leads = verify(parsed, outcome["reads"], reader, findings)
-            findings += new
-            rejected += [dict(row, pass_index=index) for row in wrong]
-            leads = found_leads or leads
-            passes.append(dict(index=index, turns=outcome["turns"], findings=len(new), rejected=len(wrong)))
-            if len(new) < profile.min_new_findings or spent >= cost_budget.microusd(profile.max_usd):
+            new, wrong = report.add(parsed, outcome["reads"], reader, index)
+            passes.append(dict(index=index, turns=outcome["turns"], findings=new, rejected=wrong))
+            if new < profile.min_new_findings or spent >= cost_budget.microusd(profile.max_usd):
                 break
+        report.bind_sources(reader)
         if indexer is not None:
             # Pages read before an interruption were admitted earlier; completed ones are skipped.
             for admission in reader.admissions():
                 indexer.add(admission)
             indexer.drain()
-        report = render(config, findings, leads)
+        text = render(config, report.items, report.leads)
         journal.put(
             "result",
             dict(
                 contract=RESULT_CONTRACT,
                 provider_job_id=None,
                 manifest_ref=journal.ref("manifest").model_dump(mode="json"),
-                report_text_blob=journal.blob(report.encode(), "text/markdown"),
-                material=dict(
-                    blocks=[],
-                    reported_sources=[
-                        dict(url=f["url"], origin="line_research_finding", evidence_status="read_and_quoted")
-                        for f in findings
-                    ],
-                    source_list_scope="pages_read_and_quoted",
-                    annotation_offsets="none",
-                ),
+                report_text_blob=journal.blob(text.encode(), "text/markdown"),
+                material=material(profile.version, report.items),
                 usage=dict(
                     passes=passes,
                     uncertain_attempts=health.uncertain,
@@ -405,9 +348,9 @@ def advance(
                 cost_basis=cost_budget.VERSION + ":" + cost_budget.CHECKED_AT,
                 line_research=dict(
                     version=profile.version,
-                    findings=findings,
-                    rejected=rejected,
-                    leads=leads,
+                    findings=report.items,
+                    rejected=report.rejected,
+                    leads=report.leads,
                     indexing=dict(diagnostics=indexer.diagnostics) if indexer is not None else None,
                 ),
             ),

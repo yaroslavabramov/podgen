@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass
 
-from podgen.research.hosted.contracts import LineResearchProfile
+from podgen.research.hosted.contracts import LINE_SYNTHESIS, LineResearchProfile
 
 from . import pinning
-from .instructions import BOUND_INSTRUCTIONS, INSTRUCTIONS
+from .instructions import BOUND_INSTRUCTIONS, INSTRUCTIONS, SYNTHESIS_INSTRUCTIONS
 
 
 @dataclass(frozen=True)
@@ -18,6 +18,9 @@ def commission(backend, *, bound):
     if not pinning.answers(backend, bound=bound):
         return None
     if bound:
-        # One narrow question is settled or not in a single pass; a line gathers material over several.
         return Commission(BOUND_INSTRUCTIONS, LineResearchProfile(max_passes=1, max_usd=0.75))
+    if backend == pinning.SYNTHESIS:
+        # One investigation can search and read repeatedly. Its length in findings is no reason
+        # to commission an independent investigation after the model gives its answer.
+        return Commission(SYNTHESIS_INSTRUCTIONS, LineResearchProfile(version=LINE_SYNTHESIS, max_passes=1))
     return Commission(INSTRUCTIONS, LineResearchProfile())

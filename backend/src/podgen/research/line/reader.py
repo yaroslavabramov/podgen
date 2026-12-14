@@ -61,10 +61,16 @@ class RunSourceReader:
             return saved
         return self.read(url, 0, 1).get("source_id")
 
-    def read_many(self, requests, window):
-        from .pinning import BATCH_READS
+    def retain_links(self, urls):
+        """Admit cited documents without generating read windows or implying a model read."""
+        with self.store.lock():
+            results = self.resolver.documents(self.store, urls, self.guard)
+            return {url: row.result.get("source_id") for url, row in zip(urls, results, strict=True)}
 
-        if self.resolver.research_backend != BATCH_READS:
+    def read_many(self, requests, window):
+        from .pinning import BATCH_READS, SYNTHESIS
+
+        if self.resolver.research_backend not in (BATCH_READS, SYNTHESIS):
             return [self.read(url, start, window) for url, start in requests]
         with self.store.lock():
             resolutions = self.resolver.documents(self.store, [url for url, _ in requests], self.guard)

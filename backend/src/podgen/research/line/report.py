@@ -1,26 +1,41 @@
-"""The researcher's findings as a supplemental report: each item names the page it was read from."""
+"""Render the pinned report and label links by what was actually verified."""
+
+from podgen.research.hosted.contracts import LINE_SYNTHESIS
+
+
+def material(version, findings):
+    synthesis = version == LINE_SYNTHESIS
+    return dict(
+        blocks=[],
+        reported_sources=[
+            dict(
+                url=f["url"],
+                origin="line_research_finding",
+                evidence_status="reported_only" if synthesis else "read_and_quoted",
+            )
+            for f in findings
+        ],
+        source_list_scope="reported_links" if synthesis else "pages_read_and_quoted",
+        annotation_offsets="none",
+    )
 
 
 def render(config, findings, leads):
-    # A question bound to script turns is one order shared by every run that asks it, and each run
-    # names its sources itself. Its report cites pages by URL; a run's own line cites its sources.
+    # Bound orders are shared across runs. Only the requesting run can assign its own S names.
     shared = "script_context" in config.assignment
     lines = ["# " + config.assignment["user_request"], ""]
     for item in findings:
-        lines += [
-            "## " + item["title"],
-            "",
-            item["what"] + " " + item["significance"],
-            "",
-            "> " + item["quote"],
-            "",
-            f"Source: {item['url']}"
-            if shared
-            else f"Source {item['source_id']}, characters {item['start']}–{item['end']}: {item['url']}"
-            if "start" in item
-            else f"Source {item['source_id']}: {item['url']}",
-            "",
-        ]
+        if item["title"]:
+            lines += ["## " + item["title"], ""]
+        lines += [" ".join(filter(None, (item["what"], item["significance"]))), ""]
+        if "quote" in item:
+            lines += ["> " + item["quote"], ""]
+        label = "Source"
+        if not shared:
+            label += " " + item["source_id"] if item["source_id"] else " (document unavailable)"
+            if "start" in item:
+                label += f", characters {item['start']}–{item['end']}"
+        lines += [f"{label}: {item['url']}", ""]
     if leads:
         lines += ["## Open leads", ""]
         lines += [

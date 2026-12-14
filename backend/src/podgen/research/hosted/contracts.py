@@ -14,11 +14,19 @@ class GeminiProfile(Contract):
     request_timeout_seconds: float = Field(default=120, ge=1, le=600)
 
 
+LINE_SYNTHESIS = "line-synthesis/1"
+LINE_QUOTATIONS = "line-research/1"
+
+
+def is_line_request(request):
+    return request.get("kind") in (LINE_QUOTATIONS, LINE_SYNTHESIS)
+
+
 class LineResearchProfile(Contract):
     """A focused line investigated by a project model with web search and the run's source reader."""
 
     provider: Literal["line-research"] = "line-research"
-    version: Literal["line-research/1"] = "line-research/1"
+    version: Literal["line-research/1", "line-synthesis/1"] = LINE_QUOTATIONS
     model: Literal["gpt-6.1-terra"] = "gpt-6.1-terra"
     reasoning_effort: Literal["medium"] = "medium"
     search_context_size: Literal["low"] = "low"
@@ -57,6 +65,12 @@ class ResearchConfig(Contract):
         scope = self.assignment.get("scope")
         if not isinstance(scope, dict) or scope.get("source_mode") != "open_web":
             raise ValueError("hosted_research_requires_explicit_open_web_scope")
+        if (
+            isinstance(self.profile, LineResearchProfile)
+            and self.profile.version == LINE_SYNTHESIS
+            and "script_context" in self.assignment
+        ):
+            raise ValueError("script_question_requires_quotation_profile")
         return self
 
 

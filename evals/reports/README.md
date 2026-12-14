@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Follow-up synthesis replay](2026-12-14-followup-synthesis.md). The production report reader delivered all 29 summaries and URLs across 16 archived Exa answers, up from 15. Script checks still require matching source passages. No live model ran.
+
 [Follow-up delivery audit](2026-12-14-followup-integrity/README.md). All 16 Exa Low orders returned `resolved`. The planner read four reports with leads alone and two containing only its own question. Plan acceptance does not establish follow-up quality. Check the delivered text of each order before drawing conclusions about the researcher.
 
 [Which planner ran and where the Canadian study came from](2026-12-14-planner-provenance.md). All four December 14 hour-plan runs used the same separate planner snapshot with Exa Low follow-ups. The main backend has a different planning instruction and follow-up provider.

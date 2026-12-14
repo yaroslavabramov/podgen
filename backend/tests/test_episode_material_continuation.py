@@ -261,7 +261,7 @@ def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, pr
 
 
 class LineModel:
-    """The researcher's model: open the retained article, then report one quoted finding."""
+    """Open the retained article. Only the evidence task returns a quote."""
 
     def __init__(self):
         self.bodies = []
@@ -287,6 +287,10 @@ class LineModel:
                 quote=ARTICLE[:60],
             )
         ]
+        from podgen.research.line.instructions import SYNTHESIS_INSTRUCTIONS
+
+        if body["instructions"] == SYNTHESIS_INSTRUCTIONS:
+            del found[0]["quote"]
         text = json.dumps(dict(findings=found, leads=[]))
         message = dict(type="message", content=[dict(type="output_text", text=text)])
         return dict(id=f"line_{n}", status="completed", output=[message], usage=usage)
@@ -295,7 +299,7 @@ class LineModel:
 def test_planner_and_fact_questions_are_answered_by_the_line_researcher_inside_the_episode(
     repo, scope, producer, monkeypatch
 ):
-    from podgen.research.line.instructions import BOUND_INSTRUCTIONS, INSTRUCTIONS
+    from podgen.research.line.instructions import BOUND_INSTRUCTIONS, SYNTHESIS_INSTRUCTIONS
 
     config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
     config = config.model_copy(
@@ -319,13 +323,14 @@ def test_planner_and_fact_questions_are_answered_by_the_line_researcher_inside_t
     ]
     # Only the dossier was hosted research; both questions went to the line researcher.
     assert [name for name, _ in hosted.calls] == ["submit"]
-    # One finding is below the pass threshold, so the planner's line ends after its first pass;
-    # a question bound to the script is a single pass by its commission.
+    # Each commission reads the article and answers once.
     assert len(line.bodies) == 4 and line.bodies[0]["model"] == "gpt-6.1-terra"
-    assert [c["instructions"] for c in configs[1:]] == [INSTRUCTIONS, BOUND_INSTRUCTIONS]
+    assert [c["instructions"] for c in configs[1:]] == [SYNTHESIS_INSTRUCTIONS, BOUND_INSTRUCTIONS]
     assert configs[2]["profile"]["max_passes"] == 1 and "script_context" in configs[2]["assignment"]
     findings = jobs[1].get("result")["line_research"]["findings"]
-    assert [f["source_id"] for f in findings] == ["S11"] and findings[0]["start"] == 0  # the dossier's source
+    assert [f["source_id"] for f in findings] == ["S11"] and "quote" not in findings[0]
+    assert jobs[2].get("result")["line_research"]["findings"][0]["start"] == 0
+    assert jobs[1].get("result")["material"]["reported_sources"][0]["evidence_status"] == "reported_only"
     run = UUID(result["progress"]["writing_run_id"])
     journal = EvaluationJournal(repo, project)
     assert journal.invocation(run, "plan")["status"] == "completed"

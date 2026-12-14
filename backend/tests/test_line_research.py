@@ -404,7 +404,8 @@ def test_pages_are_indexed_while_the_next_turn_waits_and_drained_before_the_resu
     assert "Source S7, characters" in report
 
 
-def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, producer, monkeypatch):
+@pytest.mark.parametrize("backend", ["line-research/1", "line-research/4"])
+def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, producer, monkeypatch, backend):
     from uuid import UUID
 
     from podgen.research.line.indexing import RunIndexer
@@ -426,9 +427,7 @@ def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, pro
         return SourceCorpus(materials, retrieval=profile, index=index)
 
     stage_search(TinyModels())  # The planner's first stage indexed the original dossier.
-    resolver = ResearchMaterialResolver(
-        journal, materials, acquire=acquire, research_backend="line-research/1"
-    )
+    resolver = ResearchMaterialResolver(journal, materials, acquire=acquire, research_backend=backend)
     args = dict(question="Hedgehogs and clocks", reason="The act lacks concrete material.")
     operation = uuid4()
     pending = resolver.resolve(
@@ -452,7 +451,13 @@ def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, pro
         dict(findings=[finding("Hedgehog", "https://example.com/new", "Ёжик и точные часы.")], leads=[])
     )
     empty = json.dumps(dict(findings=[], leads=[]))
-    client = Client([reading(["https://example.com/new"], 1), message(answer, 2), message(empty, 3)])
+    replies = [reading(["https://example.com/new"], 1), message(answer, 2), message(empty, 3)]
+    if backend == "line-research/4":
+        # A reported URL also reaches the index when the model did not call read_url.
+        replies = [
+            message(json.dumps(dict(findings=[dict(what="A clock.", url="https://example.com/new")])), 1)
+        ]
+    client = Client(replies)
     assert advance(child, client, reader, indexer=indexer)["state"] == "completed"
     assert network.embedded > 0 and indexer.diagnostics == []
     resolver.resolve("request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None)

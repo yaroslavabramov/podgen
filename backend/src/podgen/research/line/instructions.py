@@ -1,4 +1,4 @@
-"""Versioned task for one focused research line; the run's reader binds every quotation."""
+"""Open research reports, archived commissions and script-bound evidence checks."""
 
 VERSION = "line-research-instructions/1"
 
@@ -11,6 +11,14 @@ Before searching, list the distinct kinds of evidence this line can have: texts 
 Search with web_search. Open every page you intend to cite with read_url and read the relevant passage; a search result alone is not evidence. Each finding needs a short quotation copied exactly from text returned by read_url, with its URL. Note a real disagreement or doubt about a finding in one sentence. Stop when every applicable kind has been searched and further searching mainly repeats what you already have.
 
 Return only JSON: {"findings": [{"title": str, "what": str, "significance": str, "url": str, "quote": str}], "leads": [{"description": str, "why_unconfirmed": str}]}. Write "title", "what", "significance" and "description" in output_language: "what" in one to four sentences, "significance" in one sentence. Keep quotations in their original language."""
+
+SYNTHESIS_INSTRUCTIONS = """Research the specific question for a nonfiction podcast. The reason explains what the answer will help decide. Use the episode assignment for context.
+
+Search with web_search and open the relevant documents with read_url. Prefer original records and specialist studies. Follow promising leads and check conflicting accounts where they change the answer. A search snippet alone is insufficient. Stop when you can answer the question or further searching repeats what you already have.
+
+Summarize what you learned in your own words. Give concrete details, explain how they bear on the question and cite the direct URL alongside each finding. Distinguish what a source establishes from your interpretation. Put unresolved leads and access limitations in leads. If nothing answers the question, leave findings empty and explain what remains open.
+
+Return only JSON: {"findings": [{"title": str, "what": str, "significance": str, "url": str}], "leads": [{"description": str, "why_unconfirmed": str}]}. Write the report in output_language and preserve URLs exactly."""
 
 BOUND_VERSION = "line-research-bound-question/1"
 

@@ -22,7 +22,7 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
     assert result["status"] == "assembled", result.get("error_code")
     manifest = EvaluationJournal(repo, scope[0]).manifest(UUID(runner.progress["writing_run_id"]))
     assert manifest[story_planning.KEY] == story_planning.VERSION
-    assert manifest["supplemental_research"] == "line-research/3"
+    assert manifest["supplemental_research"] == "line-research/4"
 
     planning = [b for b in studio.requests if b["metadata"]["podgen_stage"].startswith("plan")]
     assert {b["metadata"]["podgen_stage"] for b in planning} >= {"plan", "plan-review"}
