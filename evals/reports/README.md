@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[OpenAI, Gemini and Voyage retrieval](2026-12-14-cloud-retrieval/README.md). Full-corpus tests cover OpenAI and Gemini. Voyage was rate-limited to a smaller pool. On identical shortlists Voyage rerank-3 placed the target in the first three for all 16 questions.
+
 [Retrieval across 88 documents](2026-12-14-retrieval-review/README.md). Tested eight facts in two languages, compared BM25 and E5, and isolated how exclusions, reranking and short previews affect the evidence shown to the planner.
 
 [Why candidate 239 ranked first](2026-12-14-ranking-diagnosis/README.md). Two incidental terms admitted corrupted OCR. Removing stray spaces reduced its score 79-fold. A 32-candidate cap still gave the book both top spots.
