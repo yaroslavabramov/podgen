@@ -48,7 +48,8 @@ def assert_search(tool, *, fact, reports):
         == {"query", "within", "offset", "result_version", "aliases_of"}
     )
     assert "by words and meaning" in description
-    assert "question in output_language" in description and "another language" in description
+    assert "language most likely to match the sources" in description
+    assert "Cross-language" in description and "output_language" not in description
     assert "exact names" in description
     assert "grouped, not independent confirmation" in description
     assert "Overlapping text variants" in description and "next_alias_page" in description
@@ -75,6 +76,9 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
     }
     profile = _profile(stage)
     body = preview_request(uuid4(), stage, profile, materials, **params[stage])
+    if stage == "plan":
+        assert "Wait for the results" in body["instructions"]
+        assert "Send it in a later turn" in body["instructions"]
     payload = request_payload(body)
     entry = payload["source_bibliography" if stage == "fact-review" else "source_catalog"]
     assert entry["tool"] == "list_sources" and entry["offset"] == 0 and entry["version"] is None
@@ -189,3 +193,16 @@ def test_field_guidance_has_exactly_one_owner(field):
 
     with pytest.raises(ContractError, match="invalid_tool_field_description"):
         function("search_sources", Search, "Find passages.", **{field: "Replacement"})
+
+
+def test_first_catalog_resumes_with_original_query_language(current):
+    from podgen.writing.research_materials import tool_catalog
+
+    current[tool_catalog.KEY] = tool_catalog.OUTPUT_LANGUAGE
+    current.update(contract._declarations(current))
+    restored = contract.from_manifest(dict(behavior_profile="production/1", source_tool_contract=current))
+    for stage, expected in {
+        "plan": "c09928ee0823a3c4b1e953e1f8eced0b8a8f9a64452a19df44c985cd7677aaaa",
+        "fact-review": "da865717c9cd44dc0657e7a80e4ca688c427c9fb8becc05e27b0314e373e3e57",
+    }.items():
+        assert digest(contract.role_definitions(restored, stage, "openai")) == expected

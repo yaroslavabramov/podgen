@@ -38,10 +38,13 @@ def test_only_first_research_plan_explores_alternatives_before_choosing_the_stor
     revision = composition.research("plan-revise", "solo")
     assert initial.startswith(brief + exploration + task)
     assert initial.count(exploration) == 1
+    check = composition.render("planner.md#research-gap", sources="research")
+    assert initial.count(check) == revision.count(check) == 1
     assert revision.startswith(brief + task)
     assert exploration not in revision
     for role in ("plan", "plan-revise"):
         assert exploration not in composition.body(role, sources="cards")
+        assert check not in composition.body(role, sources="cards")
 
 
 @pytest.mark.parametrize("format", ["solo", "dialogue"])

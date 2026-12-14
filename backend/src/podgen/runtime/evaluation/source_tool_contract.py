@@ -63,7 +63,7 @@ _FEATURES = {
     ROLE_TOOL_KEY: ((ROLE_TOOL_VERSION,), "unsupported_role_tool_scope"),
     research_window.FACT_KEY: ((research_window.MEASURED,), "unsupported_fact_context_policy"),
     BATCH_KEY: ((BATCH_VERSION,), "unsupported_tool_call_batching"),
-    tool_catalog.KEY: ((tool_catalog.VERSION,), "unsupported_tool_instructions"),
+    tool_catalog.KEY: (tool_catalog.VERSIONS, "unsupported_tool_instructions"),
 }
 
 
@@ -73,9 +73,10 @@ def _declarations(contract):
         from .legacy_source_tools import declarations
 
         return declarations(contract, sources_only=restricted)
-    if contract[tool_catalog.KEY] != tool_catalog.VERSION:
+    if contract[tool_catalog.KEY] not in tool_catalog.VERSIONS:
         raise ContractError("unsupported_tool_instructions")
     return tool_catalog.declarations(
+        version=contract[tool_catalog.KEY],
         policy=contract["retrieval"].get("retrieval_policy"),
         reports=not restricted,
         batched=batched(contract),
@@ -321,7 +322,7 @@ def source_only(contract):
 
 def role_definitions(contract, stage, provider):
     current = tool_catalog.KEY in contract
-    if current and contract[tool_catalog.KEY] != tool_catalog.VERSION:
+    if current and contract[tool_catalog.KEY] not in tool_catalog.VERSIONS:
         raise ContractError("unsupported_tool_instructions")
     fact = anchored_research(contract, stage)
     replacements = {}

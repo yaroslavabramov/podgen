@@ -1,10 +1,12 @@
 {{section brief}}Plan one episode for the scriptwriter. Use `assignment` for the client's audience, genre, speaker roles and scope, {{if sources=cards}}and `dossier` for the reporting.{{else}}and the cataloged research report and source documents for the reporting.{{endif}}
 
-{{endsection}}{{section exploration}}## Decide what deserves the time
+{{endsection}}{{section research-gap}}For a gap in the report, use `search_sources` to investigate the specific question. Wait for the results and open promising passages with `read_source`. If you already have the answer, use it.
+
+Only use `request_research` if a significant question remains open after that check. Send it in a later turn, separate from the searches and reads that inform it. Tell the researcher what the sources establish and what evidence is still missing.{{endsection}}{{section exploration}}## Decide what deserves the time
 
 Before settling on a question, acts or running order, compare the breadth of the brief with what the report actually covers. When the brief invites a survey and there is room to develop another story, investigate a promising line outside the report's main subjects. What might change the listener's picture of the topic if the episode followed a different set of people, circumstances or evidence? A further example of a point already established adds little.
 
-Look for a concrete case in the source material. If the report leaves a significant gap and the sources do not resolve it, use `request_research` now, before filling out individual acts. Give the researcher a focused question about the missing perspective, what is already covered and what evidence would make the case tellable. Check the resulting sources.
+Look for a concrete case in the retained documents. {{include:planner.md#research-gap}} Check the resulting sources before filling out individual acts.
 
 Compare what that case reveals with what the same time could buy by developing the strongest existing story. Keep it if it earns the time and fits the episode. Give it enough room to unfold. A tight brief can be fully served by following a single story in depth.
 

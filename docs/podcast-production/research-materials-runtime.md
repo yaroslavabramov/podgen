@@ -18,7 +18,8 @@ The writer receives the **complete selected sections**, the accepted plan and co
 
 ### Research tool instructions
 
-New runs pin `tool_instructions=research-tool-instructions/1` inside `frozen-corpus-tools/8`.
+New runs pin `tool_instructions=research-tool-instructions/2` inside `frozen-corpus-tools/8`.
+Version 1 keeps its original guidance to ask conceptual questions in the episode language.
 [The catalog](../../backend/src/podgen/writing/research_materials/tool_catalog.py) renders each declaration
 from the execution argument model once per variant. Search capabilities, document scope, grouping,
 pagination and repeated results have independent wording. Only a field without an owner in the argument
@@ -26,7 +27,11 @@ model can receive scope-specific guidance. The contract stores a complete fact-r
 and an anchored research request. Both the initial request and later turns select whole declarations.
 A forced checkpoint exposes only the state saver.
 
-The author and reviewer can ask a question in the episode language across the retained documents.
+For a concept, choose a question in the likely source language. Cross-language retrieval remains
+available. Exact names, numbers and wording can be searched directly. The planner and its revision
+step first search retained documents and inspect promising passages. A new investigation belongs in
+a later turn if a significant gap remains. This is a planning instruction. The runtime still permits
+parallel tool calls.
 An S scope selects one document. An M scope selects documents cited by a report section.
 Source-only review omits M and report tools. Multiple windows containing the same text do not
 establish independent support. Search previews identify where to read. Only reading an original

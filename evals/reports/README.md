@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Planner search before follow-up research](2026-12-14-planner-search.md). Two live turns on saved Gemini material. Six local searches led to five document reads and two refined searches. The planner used keywords and did not order research in those turns. No plan generated.
+
 [Production Exa integration](2026-12-14-exa-production.md). New episodes use Gemini for the dossier, Exa Low for open follow-ups and Contents for both sets of links. Script checks remain on Terra. Earlier comparisons below describe the versions used on their run dates.
 
 [Follow-up synthesis replay](2026-12-14-followup-synthesis.md). The production report reader delivered all 29 summaries and URLs across 16 archived Exa answers, up from 15. Script checks still require matching source passages. No live model ran.
