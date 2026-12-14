@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Where subject selection narrows](2026-12-14-topic-audit/README.md). Ten draft-to-acceptance histories, six dossiers and two earlier duration controls. Traces distinguish material missing from a report, available but unseen evidence, and deliberate exclusions. Includes an offline comparison with the local application presets.
+
 [Actual planner and reviewer searches](2026-12-14-agent-search/README.md). Matched 61 searches to tool responses in three episodes. Replayed 38 verbatim queries on the available corpus. The hour-long draft and its first review never searched across the whole library.
 
 [OpenAI, Gemini and Voyage retrieval](2026-12-14-cloud-retrieval/README.md). Full-corpus tests cover OpenAI and Gemini. Voyage was rate-limited to a smaller pool. The reranker test inserted the target in every shortlist. The follow-up audit found alternative sources and a tie at six results on these shortlists.
