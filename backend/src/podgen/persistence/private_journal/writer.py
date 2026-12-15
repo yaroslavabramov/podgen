@@ -8,10 +8,11 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.execution.inputs import publish_with_refresh
+from podgen.persistence.execution.live import authorize_many
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import authorized_read
 
-from . import access, bindings, control, transaction_scope
+from . import bindings, control, transaction_scope
 from .accounting import changes
 from .contracts import PrivateBytes, PrivateObjectUse
 from .encoding import JSON_COLUMNS, encode, entry_row
@@ -48,41 +49,29 @@ def commit(repo, project, command):
         upload(repo, project, pending_bytes)
 
     def write(tx):
-        previous = transaction_scope.load(repo, tx, project, command, lock=True)
+        previous, parent_rows = transaction_scope.load(
+            repo, tx, project, command, lock=True, prepared=prepared_parents
+        )
         if (previous["revision"] if previous else 0) != command.expected_revision:
             existing = _existing(tx, project, command, fingerprint)
             if existing is not None:
-                authorize_command(repo, tx, project, command, parent_rows=prepared_parents)
+                authorize_command(repo, tx, project, command, parent_rows)
                 return existing
             raise Conflict("private_checkpoint_revision_conflict")
-        parent_rows = (
-            prepared_parents
-            if prepared_parents is not None
-            else control.parents(repo, tx, project, command, authorize=False)
-        )
         control.validate(repo, tx, project, command, previous, parent_rows)
         charge_facts = changes(tx, project, command)
         head = next_head(previous, command)
         objects = list({obj.reference for obj in command.objects.values()})
         fresh_hashes = register(tx, project, command.entry_id, objects)
         row = entry_row(project, command, head, fingerprint, body, charge_facts)
-        aliases = row["archive_ids"]
-        if aliases and one(
-            tx,
-            """SELECT 1 FROM runtime_records WHERE project_id=:p AND record_id=ANY(CAST(:ids AS uuid[]))
-            UNION ALL SELECT 1 FROM execution_entries WHERE project_id=:p AND archive_ids && CAST(:ids AS uuid[]) LIMIT 1""",
-            p=project,
-            ids=aliases,
-        ):
-            raise Conflict("private_archive_reference_already_owned")
         insert_rows(tx, "execution_entries", [row], json_columns=JSON_COLUMNS)
         if fresh_hashes:
             from .privacy import protect_private_owned
 
             protect_private_owned(tx, project, command.entry_id, fresh_hashes)
-        # This is the first input/graph authorization inside this transaction;
-        # private classification is already visible, with no stale prewrite facts.
-        authorize_command(repo, tx, project, command, parent_rows=parent_rows)
+        # Authorize live inputs after first private classification, including
+        # aliases of bytes owned by this checkpoint.
+        authorize_command(repo, tx, project, command, parent_rows)
         if command.semantic_result is not None:
             from .semantic import publish
 
@@ -123,22 +112,19 @@ def commit(repo, project, command):
         ):
             raise
         with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-            transaction_scope.load(repo, tx, project, command, lock=False)
-            authorize_command(repo, tx, project, command)
+            _, parents = transaction_scope.load(repo, tx, project, command, lock=False)
+            authorize_command(repo, tx, project, command, parents)
             existing = _existing(tx, project, command, fingerprint)
             if existing is None:
                 raise
             return existing
 
 
-def authorize_command(repo, tx, project, command, *, parent_rows=None):
-    if parent_rows is None:
-        parent_rows = control.parents(repo, tx, project, command, authorize=False)
+def authorize_command(repo, tx, project, command, parent_rows):
+    """The scope query proves ownership. Recheck all purposes and bindings in this snapshot."""
     requests = [(command.input_set_id, command.action)]
     requests.extend((set_id, False) for set_id in {row["input_set_id"] for row in parent_rows.values()})
-    access.input_sets(
-        repo, tx, project, command.run_id, requests, write=True, adopt=command.kind == "legacy_adopted"
-    )
+    authorize_many(repo, tx, project, requests)
     bindings.validate(tx, project, command, parent_rows)
     for obj in command.objects.values():
         if isinstance(obj, PrivateObjectUse):
@@ -148,18 +134,14 @@ def authorize_command(repo, tx, project, command, *, parent_rows=None):
                 or obj.reference.model_dump(mode="json") not in parent["owned_objects"].values()
             ):
                 raise ContractError("private_object_use_owner_mismatch")
-    access.conditions(
-        tx, project, parent_rows, {value.reference.sha256 for value in command.objects.values()}
-    )
-    return parent_rows
 
 
 @current_inputs
 def preflight(repo, project, command, fingerprint):
     # No authorization snapshot survives the external object upload.
     with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        previous = transaction_scope.load(repo, tx, project, command, lock=False)
-        parents = authorize_command(repo, tx, project, command)
+        previous, parents = transaction_scope.load(repo, tx, project, command, lock=False)
+        authorize_command(repo, tx, project, command, parents)
         if (previous["revision"] if previous else 0) != command.expected_revision:
             existing = _existing(tx, project, command, fingerprint)
             if existing is None:

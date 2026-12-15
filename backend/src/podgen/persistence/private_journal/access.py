@@ -93,22 +93,3 @@ def entry_privacy(tx, project, entry_ids):
     )
     if denied["denied"]:
         raise AccessDenied()
-
-
-def conditions(tx, project, parents, owned_hashes):
-    """One live privacy check over already loaded immutable parent descriptors."""
-    hashes = set(owned_hashes) | {sha for row in parents.values() for sha in row["owned_hashes"]}
-    if not parents and not hashes:
-        return
-    row = one(
-        tx,
-        """SELECT EXISTS(SELECT 1 FROM execution_entry_denials
-        WHERE project_id=:p AND entry_id=ANY(CAST(:entries AS uuid[]))) OR
-        EXISTS(SELECT 1 FROM blob_access_revocations
-        WHERE project_id=:p AND sha256=ANY(CAST(:hashes AS text[]))) AS denied""",
-        p=project,
-        entries=list(parents),
-        hashes=list(hashes),
-    )
-    if row["denied"]:
-        raise AccessDenied()

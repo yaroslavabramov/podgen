@@ -5,8 +5,6 @@ from uuid import UUID
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import query
 
-from . import access
-
 POINTERS = {
     "submit_entry_id": {"submit_intent", "count_receipt_submit_intent", "legacy_adopted"},
     "request_entry_id": {
@@ -24,28 +22,6 @@ POINTERS = {
         "legacy_adopted",
     },
 }
-
-
-def parents(repo, tx, project, command, *, authorize=True):
-    if not command.parents:
-        rows = {}
-    else:
-        rows = {
-            row["entry_id"]: dict(row)
-            for row in query(
-                tx,
-                """SELECT entry_id,input_set_id,checkpoint_kind,step_id,attempt_id,operation_id,data,owned_objects,archive_views,owned_hashes FROM execution_entries WHERE project_id=:p AND run_id=:r
-            AND entry_id=ANY(CAST(:ids AS uuid[]))""",
-                p=project,
-                r=command.run_id,
-                ids=list(command.parents),
-            ).mappings()
-        }
-        if set(rows) != set(command.parents):
-            raise ContractError("private_control_owner_mismatch")
-        if authorize:
-            authorize_parents(repo, tx, project, command, rows)
-    return rows
 
 
 def validate(repo, tx, project, command, previous, rows):
@@ -197,18 +173,3 @@ def recovery(repo, tx, project, command, previous, rows):
     ).scalar_one()
     if count >= authorization["maximum_stage_replacements"]:
         raise Conflict("private_replacement_limit_exceeded")
-
-
-def authorize_parents(repo, tx, project, command, rows, *, privacy=True):
-    access.input_sets(
-        repo,
-        tx,
-        project,
-        command.run_id,
-        [
-            (set_id, False)
-            for set_id in {row["input_set_id"] for row in rows.values()} - {command.input_set_id}
-        ],
-    )
-    if privacy:
-        access.conditions(tx, project, rows, ())

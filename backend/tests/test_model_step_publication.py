@@ -501,11 +501,12 @@ def test_upload_rechecks_membership_after_preflight_parent_reuse(repo, scope, mo
     phase = journal.publication(root)
     ref = phase.event("probe", reply=WireReply(b'{"complete":"SYNTHETIC received bytes"}'))
     uploads, parent_reads = [], []
-    original_upload, original_parents = writer.upload, writer.control.parents
+    original_upload = writer.upload
+    from sqlalchemy import event
 
-    def parents(*args, **kwargs):
-        parent_reads.append(1)
-        return original_parents(*args, **kwargs)
+    def observe(conn, cursor, statement, parameters, context, many):
+        if "e.owned_objects AS parent_owned_objects" in statement:
+            parent_reads.append(1)
 
     def upload_then_revoke(repo, project, values):
         assert repo._read_authorization.get() is None
@@ -519,10 +520,13 @@ def test_upload_rechecks_membership_after_preflight_parent_reuse(repo, scope, mo
                 actor=repo.actor_id,
             )
 
-    monkeypatch.setattr(writer.control, "parents", parents)
     monkeypatch.setattr(writer, "upload", upload_then_revoke)
-    with pytest.raises(AccessDenied):
-        phase.commit()
+    event.listen(repo.database.engine, "before_cursor_execute", observe)
+    try:
+        with pytest.raises(AccessDenied):
+            phase.commit()
+    finally:
+        event.remove(repo.database.engine, "before_cursor_execute", observe)
     assert uploads == [1] and parent_reads == [1]
     assert not phase.finished and repo._read_authorization.get() is None
     with repo.database.read_transaction() as tx:
