@@ -10,6 +10,8 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import query
+from podgen.persistence.read_authorization import authorized_read, invalidate_publication_facts
+from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_publication import append_evaluation_batch
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.source_search_access import IndexAccess
@@ -24,11 +26,15 @@ def test_locked_role_is_not_selected_again_in_same_transaction(repo, scope, boun
     roles = []
 
     def capture(conn, cursor, sql, parameters, context, many):
-        if sql.startswith("SELECT role FROM project_members"):
+        if "SELECT role FROM project_members" in sql:
             roles.append(sql)
 
     def write(tx):
         journal.authorize(tx)
+        for purpose in ("generation", "evaluation"):
+            reader = repo.for_purpose(purpose)
+            with authorized_read(reader, tx):
+                assert reader.authorize_project(tx, project) == "owner"
         append_evaluation_batch(
             repo,
             tx,
@@ -59,6 +65,51 @@ def test_locked_role_is_not_selected_again_in_same_transaction(repo, scope, boun
         event.remove(repo.database.engine, "before_cursor_execute", capture)
     assert len(roles) == 1 and "FOR SHARE" in roles[0]
     assert repo._read_authorization.get() is None
+
+
+def test_locked_role_matches_actor_project_and_transaction_state(repo, scope):
+    project = scope[0]
+    stranger = Repository(repo.database, repo.objects, uuid4())
+    public = repo.for_purpose("generation")
+
+    def write(tx):
+        with authorized_read(stranger, tx), authorized_read(public, tx):
+            with pytest.raises(AccessDenied):
+                stranger.authorize_project(tx, project)
+            with pytest.raises(AccessDenied):
+                public.authorize_project(tx, uuid4())
+            assert public.authorize_project(tx, project) == "owner"
+        with tx.begin_nested() as savepoint:
+            query(
+                tx,
+                "UPDATE project_members SET role='viewer' WHERE project_id=:p AND actor_id=:a",
+                p=project,
+                a=repo.actor_id,
+            )
+            invalidate_publication_facts(repo, tx)
+            with authorized_read(public, tx), pytest.raises(AccessDenied):
+                public.authorize_project(tx, project, write=True)
+            savepoint.rollback()
+        assert repo.authorize_project(tx, project, write=True) == "owner"
+
+    archive_write(repo, project, write)
+
+
+def test_unlocked_membership_cannot_survive_an_unknown_mutation(repo, scope):
+    project = scope[0]
+    with repo.database.transaction() as tx, authorized_read(repo, tx):
+        facts = access_facts(repo, tx)
+        assert repo.authorize_project(tx, project, write=True) == "owner"
+        query(
+            tx,
+            "UPDATE project_members SET role='viewer' WHERE project_id=:p AND actor_id=:a",
+            p=project,
+            a=repo.actor_id,
+        )
+        invalidate_publication_facts(repo, tx)
+        assert facts.role(project)["role"] == "viewer"
+        with pytest.raises(AccessDenied):
+            repo.authorize_project(tx, project, write=True)
 
 
 @pytest.mark.parametrize("boundary", ["archive", "index"])

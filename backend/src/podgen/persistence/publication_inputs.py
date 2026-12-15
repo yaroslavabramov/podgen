@@ -19,8 +19,8 @@ class BatchInputs:
 
         public = repo if repo.purpose == "generation" else repo.for_purpose("generation")
         self.external = {
-            "project": ArtifactInputs(repo, tx, project, {}, (), {"kind": "code"}, public),
-            "evaluator": ArtifactInputs(repo, tx, project, {}, (), {"kind": "code"}, None),
+            "project": ArtifactInputs(repo, tx, project, public),
+            "evaluator": ArtifactInputs(repo, tx, project, None),
         }
         self.body_refs = {"project": set(), "evaluator": set()}
 
@@ -58,13 +58,7 @@ class BatchInputs:
                 external[audience].update(dict.fromkeys(refs))
             for audience, refs in external.items():
                 if refs:
-                    validate_runtime_inputs(
-                        self.repo,
-                        self.tx,
-                        self.project,
-                        [ref.model_dump(mode="json") for ref in refs],
-                        audience,
-                    )
+                    validate_runtime_inputs(self.repo, self.tx, self.project, refs, audience)
             for audience, refs in self.body_refs.items():
                 self.external[audience].load(ref for ref in refs if ref.revision_id not in self.locals)
             return stack

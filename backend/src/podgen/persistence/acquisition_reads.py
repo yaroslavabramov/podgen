@@ -53,9 +53,7 @@ def load(repo, project, references):
             if outputs:
                 from .runtime_records import validate_runtime_inputs
 
-                validate_runtime_inputs(
-                    repo, tx, project, [ref.model_dump(mode="json") for ref in outputs], "project"
-                )
+                validate_runtime_inputs(repo, tx, project, outputs, "project")
         if legacy:
             result.update(
                 zip((ref.record_id for ref in legacy), repo.get_runtime_many(project, legacy), strict=True)

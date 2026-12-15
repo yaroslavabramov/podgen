@@ -30,7 +30,7 @@ def test_validation_is_union_before_insert_and_classification_is_union(repo, sco
     original, validations = runtime_publication.validate_runtime_inputs, []
 
     def validate(*args):
-        validations.append(args[3])
+        validations.append(list(args[3]))
         return original(*args)
 
     monkeypatch.setattr(runtime_publication, "validate_runtime_inputs", validate)
@@ -50,7 +50,7 @@ def test_validation_is_union_before_insert_and_classification_is_union(repo, sco
         publish(repo, project, records)
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", capture)
-    assert len(validations) == 1 and validations[0] == [blob.model_dump(mode="json")]
+    assert validations == [[blob]]
     assert sum(sql.startswith("INSERT INTO runtime_records") for sql in statements) == 1
     assert sum("INSERT INTO evaluator_blob_classifications" in sql for sql in statements) == 1
     assert repo.get_runtime(project, records[-1][0])["parent"] == root.model_dump(mode="json")

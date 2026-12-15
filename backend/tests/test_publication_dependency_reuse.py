@@ -1,6 +1,7 @@
 """Unchanged dependencies stay read once; access mutations remain authoritative."""
 
 from collections import Counter
+from io import BytesIO
 from uuid import uuid4
 
 import pytest
@@ -35,13 +36,20 @@ def test_1_20_100_batch_records_authorize_each_external_closure_once(repo, scope
         project, "Policy", dict(policy_kind="data", rules={}), producer=producer, operation_id=uuid4()
     )
     root = ref()
-    repo.append_runtime(project, root, dict(policy=policy.ref.model_dump(mode="json")))
+    blob = repo.save_blob(project, BytesIO(b"public source"), "text/plain")
+    direct = repo.save_blob(project, BytesIO(b"public result"), "text/plain")
+    repo.append_runtime(
+        project, root, dict(policy=policy.ref.model_dump(mode="json"), blob=blob.model_dump(mode="json"))
+    )
     counts, measurements = Counter(), []
 
     def count(conn, cursor, statement, parameters, context, many):
         for kind, fragment in (
             ("artifact_frontier", "AS access_graph"),
             ("runtime_frontier", "WITH RECURSIVE runtime_reach"),
+            ("provenance", "FROM semantic_execution_links l JOIN execution_entries"),
+            ("blob_frontier", "FROM blobs b WHERE project_id="),
+            ("membership", "SELECT role FROM project_members"),
             ("artifact_body", "SELECT * FROM artifact_revisions"),
             ("inserts", "INSERT INTO runtime_records"),
         ):
@@ -56,7 +64,11 @@ def test_1_20_100_batch_records_authorize_each_external_closure_once(repo, scope
                 RuntimeNode(
                     str(i),
                     ref(),
-                    dict(parent=root.model_dump(mode="json"), policy=policy.ref.model_dump(mode="json")),
+                    dict(
+                        parent=root.model_dump(mode="json"),
+                        policy=policy.ref.model_dump(mode="json"),
+                        result=direct.model_dump(mode="json"),
+                    ),
                 )
                 for i in range(number)
             )
@@ -66,13 +78,32 @@ def test_1_20_100_batch_records_authorize_each_external_closure_once(repo, scope
                 lambda tx, nodes=nodes: publish(repo, tx, project, PublicationBatch(runtimes=nodes)),
             )
             measurements.append(dict(records=number, **counts))
-            assert (
-                counts["artifact_frontier"] == counts["runtime_frontier"] == 2
-            )  # Evaluation and generation views.
+            assert counts["artifact_frontier"] == counts["runtime_frontier"] == 1
+            assert counts["provenance"] == counts["blob_frontier"] == counts["membership"] == 1
             assert counts["artifact_body"] == 0 and counts["inserts"] == (number + 63) // 64
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", count)
     record_property("batch_dependency_reads", measurements)
+
+
+def test_project_publication_rechecks_provenance_for_generation(repo, scope, monkeypatch):
+    from podgen.persistence.private_journal import semantic_access
+    from tests.support.execution_input_sets import inputs, publish
+
+    project = scope[0]
+    _, run, bound, *_ = inputs(repo, scope)
+    private = publish(repo, project, run, bound, dict(text="restricted"))
+    purposes = []
+    original = semantic_access.authorize_many
+
+    def authorize(reader, tx, project, requests):
+        purposes.append(reader.purpose)
+        return original(reader, tx, project, requests)
+
+    monkeypatch.setattr(semantic_access, "authorize_many", authorize)
+    with pytest.raises(AccessDenied):
+        repo.append_runtime(project, ref(), dict(parent=private.model_dump(mode="json")))
+    assert purposes == ["evaluation", "generation"]
 
 
 def test_unknown_mutation_discards_cached_runtime_topology(repo, scope):
@@ -124,8 +155,6 @@ def test_targeted_topology_change_evicts_previously_committed_runtime_graph(repo
 
 
 def test_direct_protect_owned_changes_access_but_empty_known_are_noops(repo, scope):
-    from io import BytesIO
-
     project, root = scope[0], ref()
     blob = repo.save_blob(project, BytesIO(b"new owned protection"), "text/plain")
     repo.append_runtime(project, root, dict(blob=blob.model_dump(mode="json")))
@@ -172,8 +201,6 @@ def test_root_replacement_failure_remains_sticky(repo, scope):
 
 @pytest.mark.parametrize("first", ["artifact_load", "artifact_expand", "runtime", "blob"])
 def test_held_fact_objects_recheck_local_hits_after_savepoint_rollback(repo, scope, producer, first):
-    from io import BytesIO
-
     from podgen.persistence.access_facts import access_facts
 
     project, root = scope[0], ref()

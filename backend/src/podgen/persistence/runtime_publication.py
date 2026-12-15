@@ -65,7 +65,7 @@ def append_evaluation_batch(repo, tx, project, records):
                     audience="evaluator",
                 )
             )
-    validate_runtime_inputs(repo, tx, project, [ref.model_dump(mode="json") for ref in external], "evaluator")
+    validate_runtime_inputs(repo, tx, project, external, "evaluator")
     if not pending:
         return
     insert_rows(tx, "runtime_records", pending, json_columns=("payload",))

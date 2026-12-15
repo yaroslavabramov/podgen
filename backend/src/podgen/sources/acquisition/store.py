@@ -71,9 +71,7 @@ class AcquisitionStore:
                 from podgen.persistence.runtime_records import validate_runtime_inputs
 
                 required = semantic_inputs(JournalBinding(self.operation, "request"), raw)
-                validate_runtime_inputs(
-                    self.repo, tx, self.project, [ref.model_dump(mode="json") for ref in required], "project"
-                )
+                validate_runtime_inputs(self.repo, tx, self.project, required, "project")
             request_row = next(
                 (row for row in loaded.rows if row["record_id"] == self.ref("request").record_id), None
             )

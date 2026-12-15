@@ -11,8 +11,8 @@ FRONTIER = 64
 
 
 class ArtifactFacts:
-    def __init__(self, tx, blobs, *, publication=None):
-        self.tx, self.blobs = tx, blobs
+    def __init__(self, tx, blob_rows, *, publication=None):
+        self.tx, self.blob_rows = tx, blob_rows
         self.publication = publication
         self.reset()
 
@@ -69,7 +69,7 @@ class ArtifactFacts:
                 self._block([identity])
             for blob in graph["blobs"]:
                 blob["project_id"] = UUID(blob["project_id"])
-                self.blobs.rows[blob["project_id"], blob["storage_key"]] = blob
+                self.blob_rows[blob["project_id"], blob["storage_key"]] = blob
                 self.integrity_blobs[identity].append(
                     dict(purpose=blob["binding_purpose"], hash=blob["sha256"])
                 )

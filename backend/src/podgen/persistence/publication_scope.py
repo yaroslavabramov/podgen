@@ -32,8 +32,8 @@ def changed(tx, effect=None):
 
 
 @contextmanager
-def publication_scope(tx, project):
-    owner = Scope(tx, project)
+def publication_scope(tx, project, actor, member):
+    owner = Scope(tx, project, actor, member)
     token = _OWNERS.set((*_OWNERS.get(), owner))
     try:
         yield owner
@@ -42,10 +42,16 @@ def publication_scope(tx, project):
 
 
 class Scope:
-    def __init__(self, tx, project):
+    def __init__(self, tx, project, actor, member):
         self.tx, self.project, self.states = tx, project, []
+        # A role is a fact about this exact membership. Each purpose still checks
+        # what that role permits. Unknown writes and savepoints drop the fact.
+        self.locked_roles = {actor: {project: member}}
         self.scope = self.identity()
         self.root = self.scope[0]
+
+    def roles_for(self, actor):
+        return dict(self.locked_roles.get(actor, {}))
 
     def identity(self):
         return self.tx.get_transaction(), self.tx.get_nested_transaction()
@@ -63,6 +69,8 @@ class Scope:
             self.reset_states(scope_changed=True)
 
     def reset_states(self, *, scope_changed=False, preserve_identity=False):
+        if not preserve_identity:
+            self.locked_roles.clear()
         for state, _repo in self.states:
             if scope_changed:
                 state.write_projects.intersection_update(

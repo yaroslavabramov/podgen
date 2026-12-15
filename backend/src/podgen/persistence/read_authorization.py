@@ -82,7 +82,7 @@ def access_mutation(method):
 
 
 def invalidate_publication_facts(repo, transaction, *, effect=None):
-    """Publication changes refs/privacy, never roles in this same locked snapshot."""
+    """Only a publication scope can prove which facts survive a mutation."""
 
     if changed(transaction, effect):
         return
@@ -95,17 +95,11 @@ def invalidate_transaction(transaction, *, current=None):
     if current is not None and current.transaction is transaction and all(s is not current for s in states):
         states.append(current)
     for state in states:
-        _invalidate_state(state)
-
-
-def _invalidate_state(state):
-    if state is None:
-        return
-    previous = state.completed.get(("access_facts",))
-    roles = dict(previous.roles) if previous is not None else {}
-    state.completed.clear()
-    if roles:
-        state.completed[("access_facts",)] = previous.with_roles(roles)
+        facts = state.completed.get(("access_facts",))
+        if facts is not None:
+            facts.reset()
+        state.completed.clear()
+        state.write_projects.clear()
 
 
 def checked_node(repo, transaction, key, load):
@@ -134,6 +128,7 @@ class ReadOperation:
         self.state = ReadAuthorization(None, repo.actor_id, repo.purpose, owner=self)
         self.resources = ExitStack()
         self.borrowers = 0
+        self.stale = False
 
     def connection(self):
         if self.state.transaction is None:
@@ -148,6 +143,18 @@ class ReadOperation:
         finally:
             self.state.transaction = None
             self.state.completed.clear()
+            self.stale = False
+
+
+def before_publication(repo):
+    """An outer read must not resume with a snapshot predating our write."""
+    for operation in _OPERATIONS.get():
+        if operation.repo.database is repo.database and operation.state.transaction is not None:
+            if operation.borrowers:
+                # An active traversal must finish on one coherent snapshot.
+                operation.stale = True
+            else:
+                operation.release()
 
 
 @contextmanager
@@ -188,6 +195,8 @@ def read_connection(repo):
             yield tx
         finally:
             state.owner.borrowers -= 1
+            if state.owner.stale and not state.owner.borrowers:
+                state.owner.release()
 
 
 @contextmanager

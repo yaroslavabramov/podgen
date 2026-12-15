@@ -1,7 +1,10 @@
 """One append boundary for immutable runtime records, including package and staging imports."""
 
+from collections.abc import Iterable
+from contextlib import ExitStack
+
 from podgen.domain.canonical import canonical_bytes
-from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.project_access import require_evaluation
@@ -28,9 +31,11 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
             or existing["audience"] != audience
         ):
             raise Conflict("runtime_id_reused_with_different_input")
-        repo._runtime(tx, project, ref)
+        # A previously public record can acquire private dependencies later.
+        # Replaying it must pass the same audience checks as a new publication.
+        validate_runtime_inputs(repo, tx, project, (ref,), audience)
         return ref
-    validate_runtime_inputs(repo, tx, project, payload, audience)
+    validate_runtime_inputs(repo, tx, project, (linked for _, _, linked in walk_values(payload)), audience)
     query(
         tx,
         "INSERT INTO runtime_records VALUES(:p,:r,:k,CAST(:body AS json),:a)",
@@ -53,34 +58,37 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
     return ref
 
 
-def validate_runtime_inputs(repo, tx, project, payload, audience):
-    """A complete input graph per principal, scoped strictly before the INSERT."""
-    from contextlib import ExitStack
-
+def validate_runtime_inputs(
+    repo, tx, project, references: Iterable[ArtifactRef | BlobRef | RuntimeRef], audience
+):
+    """Check each purpose on the same typed references, retaining every binding."""
     from .access_facts import access_facts
     from .read_authorization import authorized_read
 
+    references = tuple(dict.fromkeys(references))
+    if not references:
+        return
+    artifacts = [ref.revision_id for ref in references if isinstance(ref, ArtifactRef)]
+    runtimes = [ref for ref in references if isinstance(ref, RuntimeRef)]
+    blobs = [ref.storage_key for ref in references if isinstance(ref, BlobRef)]
     readers = [repo]
     if audience == "project" and repo.purpose != "generation":
         readers.append(repo.for_purpose("generation"))
-    references = tuple(dict.fromkeys(ref for _, _, ref in walk_values(payload)))
     with ExitStack() as stack:
+        inputs = None
         for reader in readers:
             stack.enter_context(authorized_read(reader, tx))
-            facts = access_facts(reader, tx)
-            facts.artifacts.expand([ref.revision_id for ref in references if isinstance(ref, ArtifactRef)])
-            facts.runtimes.require(
-                reader, project, [ref for ref in references if isinstance(ref, RuntimeRef)]
-            )
+            facts = access_facts(reader, tx, same_inputs_as=inputs)
+            inputs = facts
+            facts.artifacts.expand(artifacts)
+            facts.runtimes.require(reader, project, runtimes, blob_keys=blobs)
             facts.prefetch_runtime_links()
-            facts.blobs.load(
-                project,
-                [ref.storage_key for ref in references if not isinstance(ref, (ArtifactRef, RuntimeRef))],
-            )
             for linked in references:
                 if isinstance(linked, ArtifactRef):
                     reader._authorize_artifact(tx, project, linked)
                 elif isinstance(linked, RuntimeRef):
                     reader._runtime(tx, project, linked)
-                else:
+                elif isinstance(linked, BlobRef):
                     facts.blobs.check(project, linked, public_only=audience == "project")
+                else:
+                    raise ContractError("invalid_publication_reference")

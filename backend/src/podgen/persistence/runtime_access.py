@@ -15,18 +15,25 @@ class RuntimeFacts:
         self.cache_writes = cache_writes
         self.publication = publication
 
+    def for_reader(self, blobs):
+        """Share raw metadata, keeping the new reader's provenance checks independent."""
+        view = RuntimeFacts(self.tx, blobs, self.artifacts, publication=self.publication)
+        view.rows, view.references, view.missing = self.rows, self.references, self.missing
+        view.semantic_sources = self.semantic_sources
+        return view
+
     def reset(self):
         self.rows, self.references, self.missing = {}, {}, set()
         self.semantic_sources = {}
         self.checked_provenance = set()
 
-    def prefetch(self, project, references):
-        self._closure(project, [reference.record_id for reference in references])
+    def prefetch(self, project, references, *, blob_keys=()):
+        self._closure(project, [reference.record_id for reference in references], blob_keys=blob_keys)
 
-    def require(self, repo, project, references):
+    def require(self, repo, project, references, *, blob_keys=()):
         from .private_journal.semantic_access import authorize_closure
 
-        self.prefetch(project, references)
+        self.prefetch(project, references, blob_keys=blob_keys)
         authorize_closure(repo, self, project, references)
 
     def row(self, project, reference):
@@ -34,7 +41,7 @@ class RuntimeFacts:
         row = self.rows.get((project, reference.record_id))
         return row if row is not None and row["record_kind"] == reference.record_kind else None
 
-    def _closure(self, project, identities):
+    def _closure(self, project, identities, *, blob_keys=()):
         from .runtime_frontier import load
 
         if self.publication is not None:
@@ -46,8 +53,10 @@ class RuntimeFacts:
             if (project, identity) not in self.rows and (project, identity) not in self.missing
         }
         if not pending:
+            if blob_keys:
+                self.blobs.load(project, blob_keys)
             return
-        artifact_ids, blob_keys = set(), set()
+        loaded = set()
         while pending:
             requested = pending
             pending = set()
@@ -62,6 +71,7 @@ class RuntimeFacts:
                 else:
                     self.rows[key] = node.header()
                     self.references[key] = node.references
+                    loaded.add(identity)
                     if node.execution_input_set_id is None:
                         pending.update(
                             ref.record_id for ref in node.references if isinstance(ref, RuntimeRef)
@@ -81,17 +91,18 @@ class RuntimeFacts:
                     pending.update(ref.record_id for ref in references if isinstance(ref, RuntimeRef))
                 if graph is not None and self.cache_writes:
                     graph.remember(header, references)
+            loaded.update(found)
             self.missing.update((project, identity) for identity in unknown - found)
         # Live blob/role/privacy facts are loaded into this snapshot only, even
         # when every immutable runtime edge came from the invocation owner.
-        for (owner, _), references in self.references.items():
-            if owner != project:
-                continue
+        artifact_ids, blob_keys = set(), set(blob_keys)
+        for identity in loaded:
+            references = self.references[project, identity]
             artifact_ids.update(ref.revision_id for ref in references if isinstance(ref, ArtifactRef))
             blob_keys.update(ref.storage_key for ref in references if isinstance(ref, BlobRef))
         self.artifacts.expand(artifact_ids)
         self.blobs.load(project, blob_keys)
-        self._semantic_sources(project)
+        self._semantic_sources(project, loaded)
 
     def _accept(self, row):
         key = row["project_id"], row["record_id"]
@@ -113,15 +124,14 @@ class RuntimeFacts:
         refs.extend(BlobRef.model_validate(value) for value in row["blob_references"])
         self.references[key] = refs
 
-    def _semantic_sources(self, project):
-        for key, row in self.rows.items():
-            if row.get("reference_policy") == "acquisition-journal/2":
+    def _semantic_sources(self, project, loaded):
+        pending = []
+        for identity in loaded:
+            key = project, identity
+            if self.rows[key].get("reference_policy") == "acquisition-journal/2":
                 self.semantic_sources[key] = []
-        pending = [
-            identity
-            for owner, identity in self.rows
-            if owner == project and (owner, identity) not in self.semantic_sources
-        ]
+            else:
+                pending.append(identity)
         for offset in range(0, len(pending), 64):
             batch = pending[offset : offset + 64]
             for identity in batch:
