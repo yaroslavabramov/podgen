@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 
+from podgen.audio.synthesis import speech
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
@@ -66,6 +67,7 @@ class ProductionJournal:
                     {
                         dossier.KEY: dossier.select(config.settings.research_instructions),
                         "source_loader": CONTENTS,
+                        **speech.pin(config.hosts),
                         plan_editing.KEY: plan_editing.DIRECT,
                         episode_editorial_policy.KEY: episode_editorial_policy.VERSION,
                         episode_editorial_policy.INITIAL_COST_KEY: (

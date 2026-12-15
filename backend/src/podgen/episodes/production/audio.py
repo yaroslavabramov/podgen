@@ -6,6 +6,7 @@ from uuid import uuid5
 
 from pydantic import Field
 
+from podgen.audio.synthesis import speech
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.audio.assembly.contracts import AssemblyConfig
@@ -34,7 +35,7 @@ class FullRenderConfig(TargetedComparisonConfig):
         return ASSEMBLY_INPUT
 
 
-def partition(script, outcome_ref, limit, speaker_voices=None):
+def partition(script, outcome_ref, limit, speaker_voices=None, *, speech_projection=None):
     fragments, selections, size = [], [], 0
 
     def flush():
@@ -45,15 +46,14 @@ def partition(script, outcome_ref, limit, speaker_voices=None):
                     fragment_id=f"part-{len(fragments) + 1:04d}",
                     outcome_ref=outcome_ref,
                     selections=selections,
+                    speech_projection=speech_projection,
                     **(dict(speaker_voices=speaker_voices) if speaker_voices else {}),
                 )
             )
             selections, size = [], 0
 
-    for index, utterance in enumerate(script["utterances"]):
+    for index, utterance in speech.spoken_rows(script, speech_projection):
         text, start = utterance["text"], 0
-        if not text:
-            raise ContractError("episode_audio_empty_utterance")
         if size + len(text) > limit:
             flush()
         if len(text) <= limit:
@@ -82,11 +82,17 @@ def partition(script, outcome_ref, limit, speaker_voices=None):
     return fragments
 
 
-def configuration(config, outcome, script):
+def configuration(config, outcome, script, *, speech_projection=None):
     profile = config.settings.audio_profile
     provider = profile.synthesis.provider
     voices = {host.speaker_id: host.voice_id for host in config.hosts.hosts} if config.hosts else None
-    parts = partition(script, outcome, config.settings.audio_max_part_characters, voices)
+    parts = partition(
+        script,
+        outcome,
+        config.settings.audio_max_part_characters,
+        voices,
+        speech_projection=speech_projection,
+    )
     verification = config.settings.audio_verification
     # A verified render may retake every part once per repair round.
     return FullRenderConfig(
@@ -113,7 +119,9 @@ def render(parent, config, progress, transport, recognition_transport=None):
     if checked is None or checked["status"] != "keep":
         raise ContractError("episode_audio_requires_native_keep_outcome")
     outcome = RuntimeRef.model_validate(progress["outcome_ref"])
-    render_config = configuration(config, outcome, checked["output"])
+    render_config = configuration(
+        config, outcome, checked["output"], speech_projection=progress.get(speech.KEY)
+    )
     audio = AudioJournal(parent.repo, parent.project, render_config.run_id)
     with audio.lock():
         manifest = prepare(audio, render_config, outcomes=[validated])

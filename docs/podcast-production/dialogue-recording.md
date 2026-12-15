@@ -68,6 +68,21 @@ The finished recording goes through the existing cycle: listener and fact-check,
 
 Each host's `voice_id` binds its speaker to a voice of the episode's synthesis profile; every synthesis part carries `speaker_voices` for the speakers it contains. Parts are cut at whole utterances. Recognition checks the words of a dialogue part as of a solo one, and a phrase replacement is rendered in the voice of the speaker whose utterance it replaces, with neighbouring utterances for intonation.
 
+### Speech and editorial text
+
+The hosts are still asked to write spoken words only. For new dialogues,
+`dialogue-speech/1` reserves a standalone italic parenthetical such as
+`*(after a pause)*` for a silent performance cue. Its content can be in any
+language. Ordinary parentheses, bare words and unrecognized notation remain
+speech. The approved text stays intact. No laugh or sound effect is generated.
+
+The same spoken text drives previews, partitioning, synthesis, assembly and
+word verification. Utterance IDs keep their original script indices. Character
+offsets inside a fragment refer to its spoken text. Cue-only turns have no
+audio interval. An entirely silent script fails before a synthesis request.
+The production journal and audition requests bind this version at admission.
+Earlier requests without it keep their original text and offsets on replay.
+
 ## Operating
 
 `episode_cli prepare|start --hosts hosts.json` records the episode as a conversation of the given `ShowHosts`. Without `--hosts` an episode stays solo and its saved configuration keeps its shape.

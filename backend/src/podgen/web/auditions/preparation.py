@@ -3,6 +3,7 @@
 from decimal import Decimal
 from uuid import uuid5
 
+from podgen.audio.synthesis import speech
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.providers import model_provider
@@ -58,6 +59,7 @@ def identity(preset, settings):
     if preset.config.format == "dialogue":
         roles = prompt_roles()
         release["recording_wire"] = WIRE["version"]
+        release.update(speech.pin(preset.config.hosts))
     release.update({role: digest(read(role + ".md")) for role in roles})
     return digest(
         dict(
@@ -129,6 +131,7 @@ def prepare(store, config, body, voices):
     prepared = dict(
         version=VERSION,
         kind="conversation",
+        **speech.pin(production.hosts),
         production=production.model_dump(mode="json"),
         command=manifest["command"],
         manifest_hash=digest(manifest),

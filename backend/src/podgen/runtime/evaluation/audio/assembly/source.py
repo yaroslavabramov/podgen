@@ -1,3 +1,4 @@
+from podgen.audio.synthesis import speech
 from podgen.audio.synthesis.contracts import SparseDirection
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
@@ -26,6 +27,7 @@ def prepare_sources(journal, config, *, samples=None, outcomes=()):
         return dict(
             profile=p["profile"],
             script_ref=p["source"]["source_script_ref"],
+            speech_projection=p["source"].get("speech_projection"),
             script_hash=p["source"]["source_script_hash"],
             outcome_ref=p["source"]["outcome_ref"],
             direction=p["source"]["source"]["direction"],
@@ -35,13 +37,16 @@ def prepare_sources(journal, config, *, samples=None, outcomes=()):
         raise ContractError("assembly_parts_profile_style_or_script_mismatch")
     outcome_ref = RuntimeRef.model_validate(first["source"]["outcome_ref"])
     outcome = journal.base.read(outcome_ref)
+    projection = first["source"].get(speech.KEY)
     full = import_fragment(
         journal,
         Fragment(
             fragment_id="assembly-full-source",
             outcome_ref=outcome_ref,
+            speech_projection=projection,
             selections=[
-                UtteranceSelection(utterance_index=i) for i in range(len(outcome["output"]["utterances"]))
+                UtteranceSelection(utterance_index=i)
+                for i, _ in speech.spoken_rows(outcome["output"], projection)
             ],
             direction=SparseDirection.model_validate(first["source"]["source"]["direction"]),
             speaker_voices=merged_voices(p["source"]["source"] for p in parts),

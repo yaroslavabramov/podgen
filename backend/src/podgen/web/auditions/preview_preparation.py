@@ -3,6 +3,7 @@
 from decimal import Decimal
 from uuid import uuid5
 
+from podgen.audio.synthesis import speech
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import CodeProducer
 from podgen.domain.errors import ContractError
@@ -47,6 +48,7 @@ def prepare(store, config, body, voices):
             story=story.VERSION,
             prompts=release,
             recording_wire=WIRE,
+            **speech.pin(preset.config.hosts),
         )
     )
     existing = store.by_fingerprint(fingerprint)
@@ -114,6 +116,7 @@ def prepare(store, config, body, voices):
     prepared = dict(
         version=VERSION,
         kind="conversation",
+        **speech.pin(production.hosts),
         production=production.model_dump(mode="json"),
         command=manifest["command"],
         scene=scene,

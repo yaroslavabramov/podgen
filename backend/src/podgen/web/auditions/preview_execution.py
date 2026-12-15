@@ -4,6 +4,7 @@ import time
 from decimal import Decimal
 from uuid import uuid5
 
+from podgen.audio.synthesis import speech
 from podgen.audio.synthesis.contracts import SynthesisInput
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
@@ -81,14 +82,17 @@ def execute(store, job, model_provider=None, audio_transport=None):
             output = result.output
             head = journal.execution.current_head(command.run_id) or {}
             text_cost = head.get("accounting", {}).get("cost_microusd")
-        voices = {h.speaker_id: h.voice_id for h in production.hosts.hosts} if production.hosts else {}
+        lines = list(speech.spoken_rows(output, prepared.get(speech.KEY)))
+        speakers = {u["speaker"] for _, u in lines}
+        voices = (
+            {h.speaker_id: h.voice_id for h in production.hosts.hosts if h.speaker_id in speakers}
+            if production.hosts
+            else {}
+        )
         source = SynthesisInput(
             output_language=production.output_language,
             speaker_voices=voices,
-            utterances=[
-                dict(utterance_id=uuid5(command.run_id, f"utterance:{i}"), **u)
-                for i, u in enumerate(output["utterances"])
-            ],
+            utterances=[dict(utterance_id=uuid5(command.run_id, f"utterance:{i}"), **u) for i, u in lines],
         )
         profile = production.settings.audio_profile
         spec = VoiceSampleConfig(profile=profile, source=source, max_cost_usd=profile.reservation_usd)

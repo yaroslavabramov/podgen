@@ -3,6 +3,7 @@
 from decimal import Decimal
 from types import SimpleNamespace
 
+from podgen.audio.synthesis import speech
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production import audio as production_audio
@@ -50,7 +51,11 @@ def _execute(store, job, *, paid, model_provider=None, audio_transport=None):
         audio, assembly, ref, _ = production_audio.render(
             SimpleNamespace(repo=store.repo, project=store.project),
             config,
-            dict(writing_run_id=str(command.run_id), outcome_ref=result["outcome_ref"]),
+            dict(
+                writing_run_id=str(command.run_id),
+                outcome_ref=result["outcome_ref"],
+                speech_projection=prepared.get(speech.KEY),
+            ),
             audio_transport or providers.audio_transport(),
         )
         saved = audio.base.read(RuntimeRef.model_validate(ref))
