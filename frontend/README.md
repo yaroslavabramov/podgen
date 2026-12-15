@@ -93,6 +93,10 @@ uv run --project backend pytest -q backend/tests/web
 uv run --project backend ruff check backend/src/podgen/web backend/src/podgen/web_cli.py backend/src/podgen/web_setup_cli.py backend/tests/web
 ```
 
+The [import test](tests/architecture.test.ts) follows TypeScript imports, re-exports,
+type references and literal dynamic imports in the configured source files. A failure
+prints the circular path. Computed module names are outside this check.
+
 Integration tests use `PODGEN_TEST_DATABASE_URL`, a separate migrated PostgreSQL
 database. They do not use `tmp/`, retained evaluation exports or paid providers.
 One test runs the complete native production path with local transport fixtures;
