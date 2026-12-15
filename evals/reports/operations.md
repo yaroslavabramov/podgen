@@ -157,3 +157,55 @@ from 21.74 to 2.11 ms. EXPLAIN ANALYZE showed 82 vs 6 shared buffer hits for
 the page query. The 50-item list plus lookahead now reads PostgreSQL's advisory
 lock view once instead of 51 times (257 vs 157 buffer hits, two client statements
 in both cases). These timings exclude network latency.
+
+### Publication, concurrency and recovery
+
+A bounded publication owns one repeatable-read transaction and locks the project
+and current membership before writing. Role, graph and blob facts can be shared
+for identical inputs in this snapshot. Each audience still checks its own rules.
+A newly published identity, an access mutation or a savepoint change invalidates
+the affected facts. Remote object I/O releases read snapshots. Staging, provider
+requests and polling happen outside the publication retry. A failed commit with
+an uncertain result cannot enter the retry loop. See the
+[publication races](../../backend/tests/test_archive_authorization.py),
+[access checks](../../backend/tests/test_publication_role_facts.py) and
+[checkpoint interruption cases](../../backend/tests/test_checkpoint_publication.py).
+
+An isolated research publication comparison on schema 0045 included manifest,
+intent, receipt, job, progress, individual document writes, a replay and a batch
+read. The later atomic HTTP receipt change is included in the whole-episode
+comparison below. Repeats here count identical SQL and parameters in the same
+transaction.
+
+| Documents | Client SQL before / after | Repeats before / after | Bytes stored in each case |
+| ---: | ---: | ---: | ---: |
+| 1 | 94 / 55 | 30 / 0 | 4,130 |
+| 20 | 474 / 264 | 163 / 0 | 81,983 |
+| 100 | 2,081 / 1,150 | 723 / 0 | 409,823 |
+
+At 100 documents, traced Python peak allocations were 5.49 / 3.58 MB and elapsed
+time was 1.83 / 1.03 s in one pair. Each document still has its own durable
+publication. Locks and post-upload reads are separate from preflight checks.
+
+Six rounds at each of 2, 4, 8 and 12 writers, across three scenarios, completed
+468 deliveries and produced the expected 336 distinct records. At 12 writers
+the median results were as follows. PostgreSQL logged no lock waits above the
+one-second threshold. The two-second retry window limits the start of a retry
+and does not cap a query blocked on a lock.
+
+| Concurrent publications | Statements | Rolled back retries | Wall time (ms) |
+| --- | ---: | ---: | ---: |
+| Different projects | 36 | 0 | 22.7 |
+| Different operations in one project | 62 | 26 | 95.1 |
+| Duplicate operation in one project | 79 | 32 | 158.7 |
+
+A cold source reader asked for one 24,246-byte document from an already admitted
+set. At 1, 8, 16 and 32 documents the earlier implementation opened all of them,
+using 29 / 64 / 104 / 185 statements and 4 / 11 / 19 / 35 transactions. The
+[bounded restoration path](../../backend/tests/test_source_handoff_index.py)
+opened one object using 24 / 24 / 24 / 25 statements and three transactions in
+every case. Three cold reopens at eight documents gave identical work and no
+external requests. The material catalog and its authorization are still checked.
+A separate comparison of the recovery changes alone reduced material restoration
+and additions from 826 to 406 statements over four handoffs. All 25 requests
+matched except run and invocation identity. Read and published bytes matched.

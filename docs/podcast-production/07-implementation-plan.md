@@ -40,14 +40,14 @@ Keep raw traces and private replays out of Git.
   Compare decisions with a full rebuild. An unrelated append must cause zero
   rebuilds or resource rewrites for existing sets. A changed dependency must
   take effect before the next affected read or action.
-- [ ] **A4. Share reads within a transaction.** Follow [research publication](../../backend/src/podgen/persistence/runtime_records.py)
+- [x] **A4. Share reads within a transaction.** Follow [research publication](../../backend/src/podgen/persistence/runtime_records.py)
   through both evaluation and generation checks. Load common role, artifact,
   runtime and blob facts once in a stable snapshot. Evaluate each purpose and
   binding separately. Preserve lock strength and invalidate on relevant writes.
   Check fresh access at public reads, dispatch and publication. Release snapshots
   before remote I/O. Account for every remaining repeated read in the measured
   paths, including locks and reads after mutations.
-- [ ] **A5. Resume from recorded progress.** Trace [material restoration](../../backend/src/podgen/research/materials/resolver.py),
+- [x] **A5. Resume from recorded progress.** Trace [material restoration](../../backend/src/podgen/research/materials/resolver.py),
   [stage recovery](../../backend/src/podgen/runtime/evaluation/technical_recovery.py)
   and tool replay. Use [current descriptors](current-execution-state.md) and
   bounded reads for pending work, material additions and prior usage. Avoid
