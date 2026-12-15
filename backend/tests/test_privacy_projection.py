@@ -428,3 +428,26 @@ def test_migration_backfills_legacy_payloads_and_preserves_old_witnesses(databas
         finally:
             query(tx, "SET LOCAL search_path TO public")
             query(tx, f"DROP SCHEMA {schema} CASCADE")
+
+
+def test_reference_walk_preserves_shape_multiplicity_and_terminal_objects(database):
+    # Raw provider JSON can contain duplicate keys, literal escapes and numbers
+    # beyond PostgreSQL numeric. These are intentionally not jsonb documents.
+    ref = '{"record_kind":"tool_execution","record_id":"x"}'
+    nested = '{"kind":"Policy","artifact_id":"y","revision_id":' + ref + "}"
+    other = '{"record_kind":"a","record_kind":"b","record_id":"z"}'
+    raw = "[" + ",".join([ref, "[" + ref + "]", nested, other, "1e999999", '"text"']) + "]"
+
+    def walk(tx, doc):
+        return sorted(
+            query(
+                tx,
+                "SELECT reference_kind,reference::text FROM podgen_runtime_references(CAST(:doc AS json))",
+                doc=doc,
+            )
+        )
+
+    with database.read_transaction() as tx:
+        assert walk(tx, ref) == [("runtime", ref)]
+        assert walk(tx, raw) == [("artifact", nested), ("runtime", ref), ("runtime", ref)]
+        assert walk(tx, '"no references"') == []
