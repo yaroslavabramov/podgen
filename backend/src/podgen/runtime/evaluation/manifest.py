@@ -4,9 +4,7 @@ import json
 import platform
 from dataclasses import asdict
 from importlib.metadata import version
-from uuid import uuid5
 
-from podgen.domain.contracts.common import CodeProducer
 from podgen.persistence.repository import timestamp
 from podgen.research.materials.contracts import is_research
 from podgen.runtime.evaluation import source_tool_contract
@@ -40,7 +38,8 @@ from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
 
 from .compiler import COMPILER_VERSION, materials_hash
 from .contracts import command_payload
-from .profiles import load_profile
+from .manifest_prompts import publish_prompts
+from .profiles import load_profiles
 from .reading_workflow import VERSION, base_stage, independent
 from .role_schema import stage_schema
 from .script_revision import schemas as revision_schemas
@@ -83,24 +82,19 @@ def create_manifest(repo, generation, command, journal, materials):
     )
     references = preview_references(materials, behavior.projection)
     tools = source_tool_contract.create(behavior, materials) if editorial else None
-    producer = CodeProducer(
-        kind="code",
-        component="whole-episode-evaluation",
-        build_id=COMPILER_VERSION,
-        operation_id=command.run_id,
-    )
     from podgen.runtime.models.provider_contracts import KEY as PROVIDER_KEY
     from podgen.runtime.models.provider_contracts import contract as provider_contract
 
     provider_contracts = {}
-    prompts = {}
-    shared_plan_prompts = {}
+    templates = {}
     schemas = {}
     prompt_versions = {}
     source_variants = {}
     reader_response_transport = None
-    for stage in stages_for(command):
-        profile = load_profile(generation, command.project_id, profile_for(command, stage), stage)
+    roles = {stage: profile_for(command, stage) for stage in stages_for(command)}
+    profiles = load_profiles(generation, command.project_id, roles)
+    for stage, ref in roles.items():
+        profile = profiles[ref]
         behavior.validate_model(stage, profile)
         provider_contracts[stage] = provider_contract(profile)
         base = base_stage(stage)
@@ -134,27 +128,7 @@ def create_manifest(repo, generation, command, journal, materials):
             and is_research(getattr(materials, "packet", None))
         ):
             source_variants[stage] = pin_source_instructions(behavior, role, materials.format, instructions)
-        share = command.plan_editorial_policy and stage.startswith("plan")
-        identity = prompt_versions[stage]
-        prompt_ref = shared_plan_prompts.get(identity) if share else None
-        if prompt_ref is None:
-            prompt = repo.create(
-                command.project_id,
-                "PromptDefinition",
-                dict(
-                    role=stage,
-                    template=instructions,
-                    placeholders=[],
-                    examples=[],
-                    compiler_version=COMPILER_VERSION,
-                ),
-                producer=producer,
-                operation_id=uuid5(command.run_id, "prompt:" + stage),
-            )
-            prompt_ref = prompt.ref.model_dump(mode="json")
-            if share:
-                shared_plan_prompts[identity] = prompt_ref
-        prompts[stage] = prompt_ref
+        templates[stage] = instructions
         schemas[stage] = stage_schema(
             command,
             materials,
@@ -169,6 +143,12 @@ def create_manifest(repo, generation, command, journal, materials):
             fact_schema_version=behavior.fact_schema if revised else None,
             reading_audit_consistency_contract=CONSISTENCY_VERSION if behavior.reading_audit else None,
         )
+    recording_roles = ()
+    if command.recording is not None:
+        from .recording_stage import prompt_roles
+
+        recording_roles = tuple(prompt_roles())
+    prompts, recording_prompts = publish_prompts(repo, command, templates, prompt_versions, recording_roles)
     blob = journal.blob(
         json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
     )
@@ -176,7 +156,7 @@ def create_manifest(repo, generation, command, journal, materials):
         contract="writing-evaluation-run-v1",
         input_contract=command.input_contract,
         output_language=materials.output_language,
-        stages=list(stages_for(command)),
+        stages=list(roles),
         plan_mode=command.plan_mode,
         runtime_versions={"python": platform.python_version(), "openai_sdk": version("openai")},
         compiler_version=COMPILER_VERSION,
@@ -210,28 +190,9 @@ def create_manifest(repo, generation, command, journal, materials):
         ],
     )
     if command.recording is not None:
-        from podgen.writing.prompts.composition import read as read_prompt
-
         from .recording_stage import KEY as RECORDING_KEY
         from .recording_stage import pin as recording_pin
-        from .recording_stage import prompt_roles
 
-        recording_prompts = {}
-        for role in prompt_roles():
-            prompt = repo.create(
-                command.project_id,
-                "PromptDefinition",
-                dict(
-                    role=role,
-                    template=read_prompt(role + ".md"),
-                    placeholders=[],
-                    examples=[],
-                    compiler_version=COMPILER_VERSION,
-                ),
-                producer=producer,
-                operation_id=uuid5(command.run_id, "prompt:" + role),
-            )
-            recording_prompts[role] = prompt.ref.model_dump(mode="json")
         manifest[RECORDING_KEY] = recording_pin(command.recording, recording_prompts)
     from podgen.writing.research_materials.pinning import KEY as RESEARCH_KEY
     from podgen.writing.research_materials.pinning import pin as research_pin
@@ -297,7 +258,7 @@ def create_manifest(repo, generation, command, journal, materials):
     if editorial and behavior.name == "production/1":
         from podgen.domain import cost_budget
 
-        manifest[cost_budget.KEY] = run_cost_policy(generation, journal, command)
+        manifest[cost_budget.KEY] = run_cost_policy(profiles, journal, command)
         manifest["limitations"][1] = (
             "independent model readings; not evidence of human listening or production approval"
         )
@@ -335,11 +296,9 @@ def create_manifest(repo, generation, command, journal, materials):
     return journal.create_run(command, manifest)
 
 
-def run_cost_policy(generation, journal, command):
+def run_cost_policy(profiles, journal, command):
     """Pin rates for every configured role model; material continuations share the parent's budget."""
     from podgen.domain import cost_budget
-    from podgen.domain.contracts.common import ArtifactRef
-    from podgen.domain.contracts.configuration import ModelProfile
 
     if command.episode_editorial_policy is not None and command.material_parent_run_id is not None:
         from .total_input_recovery import material_continuation
@@ -351,13 +310,7 @@ def run_cost_policy(generation, journal, command):
         command.planner_profile_ref,
         command.plan_reviewer_profile_ref,
     ]
-    models = [
-        ModelProfile.model_validate(
-            generation.get(command.project_id, ArtifactRef.model_validate(ref)).payload
-        ).model_revision_or_alias
-        for ref in refs
-        if ref is not None
-    ]
+    models = [profiles[ref].model_revision_or_alias for ref in refs if ref is not None]
     spent, parent = 0, command.material_parent_run_id
     while parent is not None:
         parent_manifest = journal.manifest(parent)

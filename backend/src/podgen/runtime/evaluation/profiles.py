@@ -105,3 +105,17 @@ def load_profile(generation, project, ref, stage):
     profile = ModelProfile.model_validate(generation.get(project, ref).payload)
     validate_profile(profile, stage)
     return profile
+
+
+def load_profiles(generation, project, roles):
+    """Authorize one bounded set of profiles, then validate every role separately."""
+    refs = tuple(dict.fromkeys(roles.values()))
+    if any(ref.kind != "ModelProfile" for ref in refs):
+        raise ContractError("expected_model_profile")
+    profiles = {
+        ref: ModelProfile.model_validate(revision.payload)
+        for ref, revision in zip(refs, generation.get_many(project, refs), strict=True)
+    }
+    for stage, ref in roles.items():
+        validate_profile(profiles[ref], stage)
+    return profiles
