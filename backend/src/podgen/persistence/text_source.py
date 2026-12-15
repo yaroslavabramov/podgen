@@ -102,6 +102,10 @@ class VerifiedText:
             self.blob_project = owner
             self._ensure()
 
+    def authorize(self):
+        """Check this exact binding for metadata use, without opening its content."""
+        _authorize_binding(self.repo, self.project, self.reference, self.blob, self.prepared)
+
     def __len__(self):
         if not self.path.exists():
             self.verify()

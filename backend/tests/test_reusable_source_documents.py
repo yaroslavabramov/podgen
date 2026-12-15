@@ -14,7 +14,13 @@ from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from tests.source_search_support import TinyModels
-from tests.support.reusable_source_documents import build, document, search_args, table_count
+from tests.support.reusable_source_documents import (
+    build,
+    document,
+    retained_document,
+    search_args,
+    table_count,
+)
 from tests.support.source_search_index import admitted
 from tests.support.streaming_source_search import CharacterModels
 
@@ -273,7 +279,9 @@ def test_reusable_document_data_is_never_shared_between_projects(repo, scope):
 
 
 @pytest.mark.parametrize("completed", [True, False])
-def test_existing_v2_projection_is_adopted_with_exact_cursor_and_without_reembedding(repo, scope, completed):
+def test_existing_v2_projection_is_adopted_with_exact_cursor_and_without_reembedding(
+    repo, scope, producer, completed
+):
     from podgen.retrieval.lexical import language
     from podgen.retrieval.streaming_chunks import batches
     from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
@@ -282,7 +290,7 @@ def test_existing_v2_projection_is_adopted_with_exact_cursor_and_without_reembed
     profile, network = streaming_profile(), CharacterModels()
     doc = document("Legacy bacteria record. " * 1000)
     run = uuid4()
-    index = StreamingSearchIndex(journal, ref, profile, run_id=run)
+    index = StreamingSearchIndex(journal, ref, profile, run_id=run, reopen=True)
     legacy = PostgresSearchIndex(journal, index.access.reference, profile)
     prepared = list(batches(doc.text, network, profile))
     old_batches = prepared if completed else prepared[:1]
@@ -299,6 +307,7 @@ def test_existing_v2_projection_is_adopted_with_exact_cursor_and_without_reembed
         )
     old_count = len(ranges)
     emitted = network.embedded
+    doc = retained_document(repo, scope[0], producer, doc.text)
     reopened = StreamingSearch({"S1": doc}, {}, profile, index=index, network=network)
     total = table_count(repo, scope[0], "source_search_document_chunks")
     assert network.embedded == total

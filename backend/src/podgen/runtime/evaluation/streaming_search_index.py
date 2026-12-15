@@ -18,7 +18,7 @@ from .source_search_membership import bind, register_dependencies
 class StreamingSearchIndex(PostgresSearchIndex):
     passage_table = "source_search_document_chunks"
 
-    def __init__(self, journal, shared_input_ref, profile, *, run_id):
+    def __init__(self, journal, shared_input_ref, profile, *, run_id, reopen=False):
         from uuid import uuid5
 
         scope = journal.record(
@@ -33,6 +33,7 @@ class StreamingSearchIndex(PostgresSearchIndex):
         self.projections = DocumentProjection(self)
         self.registered_dependencies = set()
         self.document_keys = {}
+        self.reopen = reopen
 
     @contextmanager
     def transaction(self):
@@ -70,6 +71,34 @@ class StreamingSearchIndex(PostgresSearchIndex):
             if imported is not None:
                 state = imported
         return state
+
+    def restore_documents(self, documents):
+        """Skip old language samples only for content-bound sources in this run."""
+        from podgen.persistence.source_reading import read_sources
+        from podgen.persistence.text_source import VerifiedText
+
+        if len(documents) > 64:
+            raise Conflict("source_search_prepare_batch_too_large")
+        sources = {
+            name: doc
+            for name, doc in documents
+            if (self.reopen or name in self.document_keys)
+            and isinstance(doc.text, VerifiedText)
+            and doc.text.sha256 == doc.text.blob.sha256 == doc.digest
+        }
+        if not sources:
+            return set()
+        identities = {name: doc.digest for name, doc in sources.items()}
+        self.access.source_hashes.update(identities.values())
+        with self.transaction() as (tx, hashes):
+            with read_sources(sources.values(), prefetch_all=True):
+                for doc in sources.values():
+                    doc.text.authorize()
+            ready = self.projections.restored(tx, identities)
+            register_dependencies(self, tx, hashes)
+        self.registered_dependencies.update(hashes)
+        self.document_keys.update(ready)
+        return set(ready)
 
     def prepare_documents(self, documents):
         """Bind one bounded metadata batch, reusing completed work before inference."""

@@ -16,13 +16,22 @@ PREPARE_BATCH = 64
 def refresh(search):
     sources = iter(search.documents.items())
     while group := list(islice(sources, PREPARE_BATCH)):
-        with read_sources([doc for _, doc in group]):
-            documents = [(key, doc, language(doc.text[:16000])) for key, doc in group]
-        prepare = getattr(search.index, "prepare_documents", None)
-        ready = prepare(documents) if prepare else set()
-        for source_id, doc, code in documents:
-            if source_id not in ready:
-                build(search, source_id, doc, code)
+        for source_id, doc, code in pending_documents(search.index, group):
+            build(search, source_id, doc, code)
+
+
+def pending_documents(index, group):
+    """Restore existing labels before reading text, then share completed work by content."""
+    restore = getattr(index, "restore_documents", None)
+    ready = restore(group) if restore else set()
+    missing = [(key, doc) for key, doc in group if key not in ready]
+    if not missing:
+        return []
+    with read_sources([doc for _, doc in missing], prefetch_all=True):
+        documents = [(key, doc, language(doc.text[:16000])) for key, doc in missing]
+    prepare = getattr(index, "prepare_documents", None)
+    ready = prepare(documents) if prepare else set()
+    return [item for item in documents if item[0] not in ready]
 
 
 def build(search, source_id, doc, code):

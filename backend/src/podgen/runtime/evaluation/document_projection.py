@@ -16,12 +16,16 @@ VERSION = "source-document-projection/1"
 
 
 def identity(doc, profile, language):
+    return _key(doc.digest, len(doc.text), profile, language)
+
+
+def _key(sha, length, profile, language):
     # The explicit result policy changes ranking, never document computation.
     return digest(
         dict(
             version=VERSION,
-            source_sha256=doc.digest,
-            source_length=len(doc.text),
+            source_sha256=sha,
+            source_length=length,
             profile=storage_profile(profile),
             language=language,
             coordinates="python-unicode-codepoints/1",
@@ -35,6 +39,34 @@ class DocumentProjection:
 
     def lock_key(self, key):
         return f"source-document:{self.index.journal.project}:{key}"
+
+    def restored(self, tx, sources):
+        """Check existing run labels against their immutable Unicode projections."""
+        rows = query(
+            tx,
+            """SELECT m.source_id, d.* FROM source_search_memberships m
+               JOIN source_search_documents d USING(project_id,document_key)
+               WHERE m.project_id=:p AND m.shared_input_record_id=:r AND m.profile_sha256=:h
+                 AND m.source_id=ANY(:ids) ORDER BY d.document_key,m.source_id FOR SHARE OF d,m""",
+            **self.index.params,
+            ids=list(sources),
+        ).mappings()
+        ready = {}
+        for row in rows:
+            name = row["source_id"]
+            # The original builder measured the length and detected the language from
+            # the exact retained UTF-8 bytes. Both belong to the key, including on resume.
+            key = _key(sources[name], row["source_length"], self.index.profile, row["language"])
+            if (
+                row["source_sha256"] != sources[name]
+                or row["profile_sha256"] != self.index.params["h"]
+                or row["profile"] != self.index.storage_profile
+                or row["document_key"] != key
+            ):
+                raise Conflict("source_search_document_binding_changed")
+            if row["completed"]:
+                ready[name] = key
+        return ready
 
     def prepared(self, tx, documents):
         """Inspect a bounded set under the same locks used by individual builders."""

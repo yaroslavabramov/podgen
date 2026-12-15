@@ -14,6 +14,24 @@ def document(text):
     return SimpleNamespace(title="Retained original", text=text, digest=sha256(text.encode()).hexdigest())
 
 
+def retained_document(repo, project, producer, content):
+    from io import BytesIO
+
+    from podgen.persistence.text_source import verified_text
+
+    blob = repo.save_blob(project, BytesIO(content.encode()), "text/plain")
+    owner = repo.create(
+        project,
+        "Policy",
+        dict(policy_kind="data", rules=dict(text=blob.model_dump(mode="json"))),
+        producer=producer,
+        operation_id=uuid4(),
+    ).ref
+    doc = document(content)
+    doc.text = verified_text(repo, project, owner, blob)
+    return doc
+
+
 def build(journal, ref, documents, network, *, run_id=None, profile=None):
     profile = profile or streaming_profile()
     index = StreamingSearchIndex(journal, ref, profile, run_id=run_id or uuid4())

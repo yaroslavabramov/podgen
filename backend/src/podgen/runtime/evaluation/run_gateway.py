@@ -10,11 +10,13 @@ from .source_tool_contract import from_manifest as source_contract
 from .total_input_recovery import attempt_snapshot, effective_ceiling, effective_cost_limit
 
 
-def _index(journal, run_id, shared_ref, retrieval):
+def _index(journal, run, shared_ref, retrieval):
     if retrieval.get("version") == "hybrid-local/2":
         from .streaming_search_index import StreamingSearchIndex
 
-        return StreamingSearchIndex(journal, shared_ref, retrieval, run_id=run_id)
+        return StreamingSearchIndex(
+            journal, shared_ref, retrieval, run_id=run.command.run_id, reopen=run.resumed
+        )
     from .source_search_index import PostgresSearchIndex
 
     return PostgresSearchIndex(journal, shared_ref, retrieval)
@@ -29,11 +31,7 @@ def _corpus(journal, run, materials, source, guard):
         from podgen.writing.source_tools import SourceCorpus
 
         retrieval = contract.get("retrieval")
-        index = (
-            _index(journal, command.run_id, materials.shared_ref, retrieval)
-            if retrieval is not None
-            else None
-        )
+        index = _index(journal, run, materials.shared_ref, retrieval) if retrieval is not None else None
         # Bind provenance before the corpus can start lazy document/index preparation.
         if index is not None and guard.supports_publication_snapshot:
             index.access.run_id = command.run_id
