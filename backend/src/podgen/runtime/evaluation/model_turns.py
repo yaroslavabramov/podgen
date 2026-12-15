@@ -1,5 +1,7 @@
 """Durable physical turns; the semantic stage and operational attempt lineage do not change."""
 
+from contextlib import nullcontext
+
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 
 
@@ -145,20 +147,28 @@ class TurnJournal:
         return None
 
 
-def charged_rows(journal, root, *, history=None, all_rows=None):
-    all_rows = rows(journal, root) if all_rows is None else all_rows
-    if history is not None and hasattr(history, "submitted_turns"):
-        submitted = history.submitted_turns()
-    else:
-        submitted = {
+def _submitted(journal, root, history):
+    if history is not None:
+        if hasattr(history, "submitted_turns"):
+            return history.submitted_turns()
+        return {
             record["data"]["source_turn_index"]
-            for record in (
-                history.of_kind("submit_intent")
-                if history is not None
-                else events(journal, root, kinds={"submit_intent"})
-            )
+            for record in history.of_kind("submit_intent")
             if "source_turn_index" in record["data"]
         }
+    # Legacy event rows and private archive views project the same immutable
+    # turn index at publication. Authorize each receipt without reading its body.
+    intents = [event for event in journal.events(root) if event["event_kind"] == "submit_intent"]
+    journal.authorize_many(
+        [RuntimeRef(record_kind="tool_execution", record_id=event["record_id"]) for event in intents]
+    )
+    return {event["source_turn_index"] for event in intents if event["source_turn_index"] is not None}
+
+
+def charged_rows(journal, root, *, history=None, all_rows=None):
+    with journal.read_operation() if history is None else nullcontext():
+        all_rows = rows(journal, root) if all_rows is None else all_rows
+        submitted = _submitted(journal, root, history)
     charged = []
     for row in all_rows:
         if row["turn_index"] not in submitted:

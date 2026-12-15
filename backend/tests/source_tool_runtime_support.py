@@ -84,6 +84,9 @@ class MemoryJournal:
     def read_many(self, references):
         return [self.read(ref) for ref in references]
 
+    def authorize_many(self, references):
+        assert all(ref.record_id in self.records for ref in references)
+
     def read_blob(self, ref, blob):
         return self.blobs[blob.sha256]
 
