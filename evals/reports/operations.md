@@ -209,3 +209,27 @@ external requests. The material catalog and its authorization are still checked.
 A separate comparison of the recovery changes alone reduced material restoration
 and additions from 826 to 406 statements over four handoffs. All 25 requests
 matched except run and invocation identity. Read and published bytes matched.
+
+### Checkpoint and exchange costs
+
+The four-handoff comparison has 131 checkpoint inserts on both revisions.
+The private writer used 1,965 / 1,355 statements (15.0 / 10.3 per insert)
+across the same 226 transaction starts. This includes 95 preflight checks
+before transferring objects. The zero-handoff case kept 102 inserts and
+182 transaction starts, with 1,530 / 1,089 statements. Preflight and final
+publication must see live privacy and entry denials on opposite sides of I/O.
+
+On the same four-handoff path, advancing hosted research (excluding Exa answer
+processing) changed from 670 statements / 113 transaction starts to 365 / 74.
+Exa contents loading changed from 120 / 40 to 80 / 30. The immutable intent is
+still committed before submission. A [response, its blob identity, job and
+cursor](../../backend/tests/test_hosted_research_head_persistence.py) now
+commit together. The live response is decoded once. A restart reopens committed
+bytes only when required. An interrupted upload can leave unreferenced object
+bytes. A missing receipt for an existing submission keeps the outcome unknown.
+
+The runtime reference trigger comparison covered 58 retained records with 207
+references, including duplicate fields and numeric and NUL edge cases. Both
+walks agreed. Local elapsed time for the comparison input was approximately
+0.55 / 0.08 s. Live denial checks, charge facts and recovery operations are
+separate from this derived index.
