@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Duration check on the second reading, 15 December](2026-12-15-review-density.md). The same revised plan passed with zero findings when the first reading’s scene and timing instructions were included. The editor addressed the longer opening acts together.
+
 [Hour with early Exa requests, 15 December](2026-12-15-early-hour.md). The editor cleared 56:45. Ibadan brought back participants’ motives, China dropped out, and eight chapters remained. The saved-dossier run used four Exa jobs. Local app presets allow only one after Gemini, so the second request would stop a full episode.
 
 [Reference for the hour on attitudes across cultures](2026-12-14-search-retest.md). The accepted 58:30 Gemini repeat included a separate chapter on participants’ own experiences, supported by a Canadian survey. Compare what the listener learns from the extra perspective. Neither the chapter count nor the specific survey is required.
