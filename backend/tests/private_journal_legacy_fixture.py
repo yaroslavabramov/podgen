@@ -17,7 +17,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
-WRITERS = {"v1": "45d0ee0c", "v2": "60aec210"}
+# Prefer the commits reachable from main. The original v1 fixtures were built
+# before integration from the identical Git tree 27072241c774ee27dbb54dc9751e589d0c2cc8e4.
+WRITERS = {
+    "v1": ("42644fc49e0698db72f3c7e3b9ff3560314f5a80", "45d0ee0c79d22c0b720d2188156b8d170807e300"),
+    "v2": ("60aec2101faf963905e7a320ced940ed9611373e",),
+}
 HISTORY_TABLES = (
     "runtime_records",
     "evaluation_model_invocations",
@@ -32,12 +37,10 @@ def build(args):
     checkout = args.source_checkout.resolve()
     git = ["git", "-C", str(checkout)]
     commit = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
-    if not commit.startswith(WRITERS[args.writer]):
+    if commit not in WRITERS[args.writer]:
         raise ValueError("source checkout is not the requested historical writer")
-    subprocess.run(
-        [*git, "diff", "--quiet", "HEAD", "--", "backend/src", "backend/migrations", "backend/tests"],
-        check=True,
-    )
+    if subprocess.check_output([*git, "status", "--porcelain", "--untracked-files=normal", "--", "backend"]):
+        raise ValueError("historical writer checkout has local changes under backend/")
     sys.path[:0] = [str(checkout / "backend/src"), str(checkout / "backend")]
 
     from alembic.config import Config

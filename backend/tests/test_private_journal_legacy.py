@@ -1,6 +1,11 @@
 """Qualify genuine v1/v2 archives through the public journal and gateway.
 
-Restore each pinned source.dump into its own clean database and migrate to the
+Build each source.dump with tests/private_journal_legacy_fixture.py. Use the first
+commit in WRITERS for each version and migrate a disposable database from that
+checkout. Generate all four states into one directory per version, sharing its
+database and objects/ directory. Save the database with pg_dump -Fc.
+
+Restore each source.dump into its own clean database and migrate to the
 current head before running. Set PODGEN_PRIVATE_JOURNAL_LEGACY_FIXTURES and
 PODGEN_PRIVATE_JOURNAL_LEGACY_DATABASE_URL_V1/V2. Each run consumes the restored
 interrupted states; restore again before rerunning. No PostgreSQL lifecycle,
@@ -113,7 +118,7 @@ def _case(archive, state):
     baseline = json.loads((directory / f"{state}.json").read_text())
     assert baseline["contract"] == "synthetic-legacy-journal-fixture/1"
     assert baseline["writer"] == writer and baseline["state"] == state
-    assert baseline["source_commit"].startswith(WRITERS[writer])
+    assert baseline["source_commit"] in WRITERS[writer]
     assert baseline["provider_calls"] == dict(count=1, submit=int(state != "counted"))
     project, run_id = UUID(baseline["project_id"]), UUID(baseline["run_id"])
     repo = Repository(database, FileObjectStore(objects), UUID(baseline["actor_id"]), purpose="evaluation")
