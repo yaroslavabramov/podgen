@@ -9,7 +9,7 @@ from decimal import Decimal
 from podgen.domain.dispatch import before_external
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import now
-from podgen.research.hosted.receipt import capture, read_body
+from podgen.research.hosted.receipt import capture, exchanges, read_body
 from podgen.sources.acquisition.batch import run_batch
 from podgen.sources.acquisition.service import acquire_source
 
@@ -34,17 +34,18 @@ def _batches(links):
     return [targets[i : i + BATCH_SIZE] for i in range(0, len(targets), BATCH_SIZE)]
 
 
-def batches(journal):
-    plan = journal.get(PLAN)
+def batches(journal, plan):
     if not plan:
         return []
-    keys = [f"contents:{i}" for i in range(len(plan["batches"]))]
-    saved = journal.get_many([k + suffix for k in keys for suffix in (":intent", ":receipt")])
-    return [(k, saved[k + ":intent"], saved.get(k + ":receipt")) for k in keys if k + ":intent" in saved]
+    keys = (f"contents:{i}" for i in range(len(plan["batches"])))
+    return [row for row in exchanges(journal, keys) if row[1] is not None]
 
 
 def costs(journal):
-    records = batches(journal)
+    return cost_summary(batches(journal, journal.get(PLAN)))
+
+
+def cost_summary(records):
     known = sum(
         (Decimal(str(r["cost_usd"])) for _, _, r in records if r and r["cost_usd"] is not None), Decimal()
     )

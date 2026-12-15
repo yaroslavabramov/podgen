@@ -8,9 +8,9 @@ from pathlib import Path
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.research.hosted.contracts import EXA_AGENT, is_line_request
-from podgen.research.hosted.receipt import read_body
+from podgen.research.hosted.receipt import exchanges, read_body
 from podgen.research.hosted.service import manifest
-from podgen.research.hosted.state import exchanges, status
+from podgen.research.hosted.state import head, status
 
 
 def write_json(path, value):
@@ -60,7 +60,10 @@ def export(journal, folder):
         bind(path, binding)
     write_json(folder / "manifest.json", value)
     write_json(folder / "request.json", value["request"])
-    write_json(folder / "approval.json", journal.get("approval"))
+    from podgen.research.exa.contents import PLAN, batches, cost_summary
+
+    records = journal.get_many(("approval", PLAN, "result"))
+    write_json(folder / "approval.json", records.get("approval"))
     if value["request"].get("kind") == EXA_AGENT:
         (folder / "request.txt").write_text(value["request"]["body"]["query"])
     elif is_line_request(value["request"]):
@@ -76,25 +79,24 @@ def export(journal, folder):
             write_json(folder / "turns" / (key.replace(":", "-") + ".json"), record)
     else:
         (folder / "request.txt").write_text(value["request"]["body"]["input"])
-    for key in exchanges(journal):
+    keys = (f"exchange:{index}" for index in range(1, head(journal)["exchanges"] + 1))
+    for key, intent, receipt in exchanges(journal, keys):
         directory = folder / key.replace(":", "-")
-        write_json(directory / "intent.json", journal.get(key + ":intent"))
-        receipt = journal.get(key + ":receipt")
+        write_json(directory / "intent.json", intent)
         if receipt:
             write_json(directory / "receipt.json", receipt)
             (directory / "response.bin").write_bytes(read_body(journal, key, receipt))
-    from podgen.research.exa.contents import PLAN, batches, costs
-
-    if contents := journal.get(PLAN):
+    if contents := records.get(PLAN):
         write_json(folder / "contents/selection.json", contents)
-        write_json(folder / "contents/costs.json", costs(journal))
-        for key, intent, receipt in batches(journal):
+        pages = batches(journal, contents)
+        write_json(folder / "contents/costs.json", cost_summary(pages))
+        for key, intent, receipt in pages:
             directory = folder / "contents" / key.replace(":", "-")
             write_json(directory / "intent.json", intent)
             if receipt:
                 write_json(directory / "receipt.json", receipt)
                 (directory / "response.bin").write_bytes(read_body(journal, key, receipt))
-    result = journal.get("result")
+    result = records.get("result")
     if result:
         write_json(folder / "result.json", result)
         (folder / "report.md").write_bytes(journal.bytes("result", result["report_text_blob"]))

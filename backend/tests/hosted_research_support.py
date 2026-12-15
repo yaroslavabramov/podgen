@@ -80,7 +80,7 @@ class MemoryJournal:
         return RuntimeRef(record_kind="tool_execution", record_id=uuid5(self.run_id, key))
 
     def get_many(self, keys):
-        return {key: self.get(key) for key in keys if key in self.records}
+        return {key: value for key in keys if (value := self.get(key)) is not None}
 
     def get(self, key):
         return self.records.get(key)

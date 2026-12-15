@@ -263,3 +263,41 @@ def test_episode_uses_one_commission_per_dispatch(monkeypatch, approved):
         before = approval
     assert progress["research_jobs"] == [str(journal.run_id)]
     assert [kind for kind, _ in provider.calls] == ["submit", "get"]
+
+
+def test_export_pairs_receipts_in_bounded_groups_and_preserves_pending_intent(monkeypatch, tmp_path):
+    from podgen.research.export import export
+
+    journal, _ = ready(monkeypatch)
+    provider = Provider(*(response() for _ in range(33)))
+    for _ in range(33):
+        advance(journal, provider)
+    journal.records.pop("exchange:33:receipt")
+    journal.projection = None
+    # Rebuild the pre-head archive before observing the normal export.
+    status(journal)
+    groups = []
+    original = journal.get_many
+
+    def observe(keys):
+        keys = tuple(keys)
+        if any(key.startswith("exchange:") for key in keys):
+            groups.append(keys)
+        return original(keys)
+
+    monkeypatch.setattr(journal, "get_many", observe)
+    folder = tmp_path / "archive"
+    export(journal, folder)
+    assert [len(group) for group in groups] == [64, 2]
+    for number in range(1, 34):
+        path = folder / f"exchange-{number}"
+        key = f"exchange:{number}"
+        assert json.loads((path / "intent.json").read_text()) == journal.records[key + ":intent"]
+        if number == 33:
+            assert not (path / "receipt.json").exists() and not (path / "response.bin").exists()
+        else:
+            receipt = journal.records[key + ":receipt"]
+            assert json.loads((path / "receipt.json").read_text()) == receipt
+            assert (path / "response.bin").read_bytes() == journal.bytes(
+                key + ":receipt", receipt["raw_response_blob"]
+            )

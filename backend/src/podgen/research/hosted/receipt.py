@@ -1,5 +1,7 @@
 """Lossless HTTP receipts, including exchanges with no response bytes."""
 
+from itertools import batched
+
 from podgen.domain.errors import ContractError
 
 from .commission import now
@@ -30,3 +32,11 @@ def read_body(journal, key, receipt):
     if receipt["contract"] != BLOB_RECEIPT or blob is None:
         raise ContractError("hosted_research_invalid_receipt_body")
     return journal.bytes(key + ":receipt", blob)
+
+
+def exchanges(journal, keys):
+    """Pair intent and receipt in one bounded read. Missing receipts remain visible."""
+    for group in batched(keys, 32):
+        saved = journal.get_many([key + suffix for key in group for suffix in (":intent", ":receipt")])
+        for key in group:
+            yield key, saved.get(key + ":intent"), saved.get(key + ":receipt")

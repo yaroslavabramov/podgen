@@ -44,11 +44,6 @@ def head(journal, *, locked=False):
         return journal.adopt_head(value)
 
 
-def exchanges(journal):
-    for index in range(1, head(journal)["exchanges"] + 1):
-        yield f"exchange:{index}"
-
-
 def latest(journal, *, projection=None):
     saved = head(journal) if projection is None else projection
     if saved.get("integrity_error"):
@@ -65,10 +60,11 @@ def latest(journal, *, projection=None):
 
 def status(journal, *, projection=None):
     saved = head(journal) if projection is None else projection
-    result, current = journal.get("result"), saved["current"]
+    records = journal.get_many(("result", "approval"))
+    result, current = records.get("result"), saved["current"]
     value = dict(
         run_id=str(journal.run_id),
-        approved=journal.get("approval") is not None,
+        approved="approval" in records,
         submissions=saved["submissions"],
         provider_job_id=current["id"] if current else None,
         usage=current.get("usage") if current else None,
