@@ -6,6 +6,7 @@ import time
 import tracemalloc
 import wave
 from pathlib import Path
+from uuid import UUID
 
 from fastapi.testclient import TestClient
 from sqlalchemy import event
@@ -18,7 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--episode", action="append", default=[])
+    parser.add_argument("--episode", action="append", type=UUID, default=[])
     parser.add_argument("--media", action="store_true", help="Build or reuse the immutable waveform twice")
     args = parser.parse_args()
     app = create_app(WebConfig.load(args.config), start_worker=False)
@@ -72,17 +73,22 @@ def main():
                 event.remove(store.repo.database.engine, "before_cursor_execute", query)
                 store.repo.objects.read = original
             results.append(value)
+            response.raise_for_status()
+            if headers and "Range" in headers and response.status_code != 206:
+                raise AssertionError("Audio request did not return a byte range")
             return response
 
         page = measure("/api/episodes")
         measure("/api/shows")
         items = page.json()["items"]
-        selected = (
-            [item for item in items if str(item["run_id"]) in args.episode] if args.episode else items[:1]
-        )
-        for episode in selected:
-            base = f"/api/episodes/{episode['run_id']}"
-            measure(base)
+        selected = args.episode or [item["run_id"] for item in items[:1]]
+        if args.media and not selected:
+            raise ValueError("Select a recorded episode with --episode to measure media")
+        for identity in selected:
+            base = f"/api/episodes/{identity}"
+            episode = measure(base).json()
+            if args.media and episode["status"] not in ("assembled", "accepted"):
+                raise ValueError(f"Episode {identity} has no recording")
             measure(base + "/history")
             if episode["status"] in ("assembled", "accepted"):
                 measure(base + "/script")

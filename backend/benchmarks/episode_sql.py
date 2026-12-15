@@ -39,6 +39,8 @@ class EpisodeSQL:
         self.measurement = measurement
         self.engine = measurement.database.engine
         self.sites = Counter()
+        self.starts = Counter()
+        self.repeats = Counter()
         self.metrics = defaultdict(Counter)
         self.current = "other"
         self.server = None
@@ -49,6 +51,9 @@ class EpisodeSQL:
 
     def _begin(self, conn):
         self.metrics[self.current]["transactions"] += 1
+        if conn.get_execution_options().get("isolation_level") == "AUTOCOMMIT":
+            self.metrics[self.current]["autocommit_connections"] += 1
+        conn.info["probe_first"] = True
         conn.info["probe_reads"] = set()
 
     def _observe(self, connection, cursor, statement, parameters, context, many):
@@ -56,12 +61,15 @@ class EpisodeSQL:
         sql = " ".join(statement.split())
         self.sites[(stack, sql)] += 1
         metrics = self.metrics[self.current]
+        if connection.info.pop("probe_first", False):
+            self.starts[(stack, sql)] += 1
         metrics[_stage(stack)] += 1
         if sql.startswith("SELECT ") or (sql.startswith("WITH ") and not _WRITE.search(sql)):
             seen = connection.info["probe_reads"]
             key = hashlib.sha256(repr((sql, parameters)).encode()).digest()
             if key in seen:
                 metrics["repeated_reads"] += 1
+                self.repeats[(stack, sql)] += 1
             seen.add(key)
         elif "DELETE FROM execution_input_resources " in sql:
             metrics["expansion_replacements"] += 1
@@ -93,7 +101,14 @@ class EpisodeSQL:
         output = self.measurement.snapshot()
         output["sql_by_phase"] = dict(self.metrics)
         output["sql_sites"] = [
-            dict(stack=list(stack), sql=sql, calls=n) for (stack, sql), n in self.sites.most_common()
+            dict(
+                stack=list(stack),
+                sql=sql,
+                calls=n,
+                starts=self.starts[stack, sql],
+                repeats=self.repeats[stack, sql],
+            )
+            for (stack, sql), n in self.sites.most_common()
         ]
         if self.server:
             output["server_sql"] = self.server.report()
