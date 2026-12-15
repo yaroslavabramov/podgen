@@ -11,7 +11,7 @@ from podgen.persistence.private_journal.contracts import Checkpoint, HeadChange,
 from podgen.persistence.private_journal.head import next_head
 from podgen.persistence.private_journal.objects import prepare as prepare_bytes
 from podgen.persistence.private_journal.writer import commit
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 from .attempts import attempt_identity, validate_preparation
 
@@ -57,7 +57,7 @@ def prepare(
     )
     parents, replacement = set(), None
     if parent:
-        with _read_connection(journal.repo) as tx:
+        with read_connection(journal.repo) as tx:
             ids = list(
                 {
                     ref.record_id

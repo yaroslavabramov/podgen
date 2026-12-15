@@ -3,6 +3,7 @@ from uuid import uuid4
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.contracts.runtime import CatalogPublication
 from podgen.domain.errors import AccessDenied, ContractError
+from podgen.persistence.project_access import require_evaluation
 
 from .artifact_policy import CONFIG_KINDS
 from .database import json_text, one, query
@@ -16,7 +17,7 @@ class ConfigRefResolver:
     def publish(self, project_id, ref, consumer_project_ids, *, published_assets=()):
         repo = self.repo
         with repo.database.transaction() as tx:
-            repo._acl(tx, project_id, operator=True)
+            repo.authorize_project(tx, project_id, operator=True)
             repo._lock(tx, project_id)
             row = repo._resolve(tx, project_id, ref)
             namespace = one(tx, "SELECT namespace_kind FROM projects WHERE project_id=:p", p=project_id)
@@ -56,7 +57,7 @@ class ConfigRefResolver:
     def revoke(self, project_id, publication_id, reason):
         repo = self.repo
         with repo.database.transaction() as tx:
-            repo._acl(tx, project_id, operator=True)
+            repo.authorize_project(tx, project_id, operator=True)
             repo._lock(tx, project_id)
             if not one(
                 tx,
@@ -146,11 +147,8 @@ class ConfigRefResolver:
         with repo.database.transaction() as tx:
             row = repo._resolve(tx, consumer_project, ref)
             publication = repo._publication(tx, consumer_project, row)
-            if role == "evaluator" and (
-                repo.purpose != "evaluation"
-                or repo._acl(tx, consumer_project) not in ("owner", "evaluator", "operator")
-            ):
-                raise AccessDenied()
+            if role == "evaluator":
+                require_evaluation(repo, tx, consumer_project)
             for asset in CatalogPublication.model_validate(publication["config"]).published_assets:
                 if asset.blob_ref.sha256 == asset_sha256 and role in asset.allowed_roles:
                     repo._check_blob(tx, row["project_id"], asset.blob_ref, public_only=True)

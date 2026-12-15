@@ -4,7 +4,7 @@ from podgen.domain.errors import ContractError
 
 from .access_facts import access_facts
 from .database import query
-from .read_authorization import _read_connection
+from .read_authorization import read_connection
 
 
 def read_many(repo, project_id, references):
@@ -13,8 +13,8 @@ def read_many(repo, project_id, references):
         raise ContractError("artifact_read_batch_too_large")
     if not references:
         return []
-    with _read_connection(repo) as tx:
-        repo._acl(tx, project_id)
+    with read_connection(repo) as tx:
+        repo.authorize_project(tx, project_id)
         facts = access_facts(repo, tx)
         identities = {ref.revision_id for ref in references}
         facts.artifacts.expand(identities)

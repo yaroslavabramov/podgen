@@ -3,6 +3,7 @@ from uuid import uuid4
 from podgen.domain.contracts.common import ArtifactRef, DependencyDisposition
 from podgen.domain.contracts.runtime import AcceptanceRecord, DependencyRevalidationEvent
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.persistence.project_access import EVALUATION_ROLES
 
 from .database import json_text, one, query
 
@@ -62,7 +63,7 @@ class DependencyLedger:
 
     def validity_version(self, project_id):
         with self.repo.database.transaction() as tx:
-            self.repo._acl(tx, project_id)
+            self.repo.authorize_project(tx, project_id)
             return self.repo._validity(tx, project_id)
 
     def invalidate(self, project_id, ref, *, reason, category):
@@ -70,7 +71,7 @@ class DependencyLedger:
             raise ContractError("invalid_invalidation")
         repo = self.repo
         with repo.database.transaction() as tx:
-            if repo._acl(tx, project_id) not in ("owner", "evaluator", "operator"):
+            if repo.authorize_project(tx, project_id) not in EVALUATION_ROLES:
                 raise AccessDenied()
             repo._lock(tx, project_id)
             row = repo._resolve(tx, project_id, ref)
@@ -122,8 +123,7 @@ class DependencyLedger:
     def revalidate(self, project_id, event: DependencyRevalidationEvent):
         repo = self.repo
         with repo.database.transaction() as tx:
-            if repo._acl(tx, project_id) not in ("owner", "editor", "evaluator", "operator"):
-                raise AccessDenied()
+            repo.authorize_project(tx, project_id, write=True)
             repo._lock(tx, project_id)
             subject = repo._resolve(tx, project_id, event.subject_ref)
             assessment = repo._resolve(tx, project_id, event.assessment_ref)

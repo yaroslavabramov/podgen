@@ -11,7 +11,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import one
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 from .source_tool_recovery import lineage
 
@@ -23,7 +23,7 @@ def selection_ref(run_id):
 
 
 def _read_optional(journal, ref):
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         journal.authorize(tx)
         exists = one(
             tx,

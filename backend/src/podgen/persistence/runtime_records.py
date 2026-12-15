@@ -2,21 +2,20 @@
 
 from podgen.domain.canonical import canonical_bytes
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
+from podgen.persistence.project_access import require_evaluation
 
 from .database import json_text, one, query
 
 
 def append_runtime(repo, tx, project, ref, payload, audience="project", *, replay=False):
-    repo._acl(tx, project, write=True)
+    repo.authorize_project(tx, project, write=True)
     repo._lock(tx, project)
     if audience not in ("project", "evaluator"):
         raise ContractError("invalid_audience")
-    if audience == "evaluator" and (
-        repo.purpose != "evaluation" or repo._acl(tx, project) not in ("owner", "evaluator", "operator")
-    ):
-        raise AccessDenied()
+    if audience == "evaluator":
+        require_evaluation(repo, tx, project)
     canonical_bytes(payload)
     existing = one(
         tx, "SELECT * FROM runtime_records WHERE project_id=:p AND record_id=:r", p=project, r=ref.record_id
@@ -31,7 +30,7 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
             raise Conflict("runtime_id_reused_with_different_input")
         repo._runtime(tx, project, ref)
         return ref
-    _validate_inputs(repo, tx, project, payload, audience)
+    validate_runtime_inputs(repo, tx, project, payload, audience)
     query(
         tx,
         "INSERT INTO runtime_records VALUES(:p,:r,:k,CAST(:body AS json),:a)",
@@ -54,7 +53,7 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
     return ref
 
 
-def _validate_inputs(repo, tx, project, payload, audience):
+def validate_runtime_inputs(repo, tx, project, payload, audience):
     """A complete input graph per principal, scoped strictly before the INSERT."""
     from contextlib import ExitStack
 

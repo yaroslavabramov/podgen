@@ -13,15 +13,15 @@ def test_denial_sets_are_materialized_under_a_generic_plan(repo):
     # Inlined, that plan rescanned execution_entries for every requirement row: 23 s per
     # authorization on a run with 3,480 requirements and 40K entries, against 2 ms.
     sql = authorization_sql(1)
-    names = ["single_set", "single_action", "p", "actor", "reader"]
+    names = ["single_set", "single_action", "p", "actor", "reader", "evaluation_roles"]
     for position, name in enumerate(names, 1):
         sql = re.sub(rf":{name}\b", f"${position}", sql)
     with repo.database.engine.connect() as connection:
         raw = connection.connection.driver_connection
         raw.execute("SET plan_cache_mode=force_generic_plan")
-        raw.execute("PREPARE live_authorization(uuid,boolean,uuid,uuid,text) AS " + sql)
+        raw.execute("PREPARE live_authorization(uuid,boolean,uuid,uuid,text,text[]) AS " + sql)
         try:
-            call = f"EXECUTE live_authorization('{uuid4()}',true,'{uuid4()}','{uuid4()}','evaluation')"
+            call = f"EXECUTE live_authorization('{uuid4()}',true,'{uuid4()}','{uuid4()}','evaluation',ARRAY['owner','evaluator','operator'])"
             plan = "\n".join(row[0] for row in raw.execute("EXPLAIN " + call).fetchall())
         finally:
             raw.execute("DEALLOCATE live_authorization")

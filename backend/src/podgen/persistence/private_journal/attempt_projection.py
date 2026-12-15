@@ -3,14 +3,14 @@
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
 from podgen.persistence.execution.reads import current_inputs
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 from . import access
 
 
 def stage_for_attempt(journal, run_id, attempt_id):
     """Find a stage by its actual attempt header in either storage generation."""
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, run_id)
         rows = (
             query(
@@ -42,7 +42,7 @@ def _authorize(repo, tx, project, run_id, rows):
 def project_attempts(repo, project, run_id, stage):
     from .current_state import attempts
 
-    with _read_connection(repo) as tx:
+    with read_connection(repo) as tx:
         return attempts(repo, tx, project, run_id, stage)
 
 
@@ -50,5 +50,5 @@ def project_attempts(repo, project, run_id, stage):
 def project_attempts_many(repo, project, run_id, stages):
     from .current_state import attempts_many
 
-    with _read_connection(repo) as tx:
+    with read_connection(repo) as tx:
         return attempts_many(repo, tx, project, run_id, stages)

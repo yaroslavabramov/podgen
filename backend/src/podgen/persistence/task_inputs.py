@@ -57,7 +57,7 @@ class TaskInputs:
         )
 
     def _get(self, tx, project, kind, id):
-        self.repo._acl(tx, project)
+        self.repo.authorize_project(tx, project)
         row = one(
             tx,
             "SELECT payload FROM operational_records WHERE project_id=:p AND record_kind=:k AND record_id=:id",
@@ -73,7 +73,7 @@ class TaskInputs:
     def create_task(self, project, task: TaskSpec, manifest: InputManifest):
         repo = self.repo
         with repo.database.transaction() as tx:
-            repo._acl(tx, project, write=True)
+            repo.authorize_project(tx, project, write=True)
             repo._lock(tx, project)
             if task.role not in ROLE_OUTPUTS or task.output_kind not in ROLE_OUTPUTS[task.role]:
                 raise ContractError("role_output_kind_mismatch")
@@ -126,7 +126,7 @@ class TaskInputs:
     def register_run(self, project, run: TaskRun):
         repo = self.repo
         with repo.database.transaction() as tx:
-            repo._acl(tx, project, write=True)
+            repo.authorize_project(tx, project, write=True)
             task = self._get(tx, project, "task_spec", run.task_id)
             if run.current_manifest_id != TaskSpec.model_validate(task).input_manifest_id:
                 raise ContractError("run_initial_manifest_mismatch")
@@ -145,7 +145,7 @@ class TaskInputs:
     def admit(self, project, next_manifest, admission):
         repo = self.repo
         with repo.database.transaction() as tx:
-            repo._acl(tx, project, write=True)
+            repo.authorize_project(tx, project, write=True)
             repo._lock(tx, project)
             run = TaskRun.model_validate(self._get(tx, project, "task_run", admission.task_run_id))
             existing = one(
@@ -249,7 +249,7 @@ class TaskInputs:
     def save_result(self, project, record):
         repo = self.repo
         with repo.database.transaction() as tx:
-            repo._acl(tx, project, write=True)
+            repo.authorize_project(tx, project, write=True)
             repo._lock(tx, project)
             run = TaskRun.model_validate(self._get(tx, project, "task_run", record.run_id))
             if run.task_id != record.payload.task_id:

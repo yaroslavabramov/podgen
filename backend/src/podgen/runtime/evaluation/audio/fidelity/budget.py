@@ -4,7 +4,7 @@ from decimal import ROUND_CEILING, Decimal, localcontext
 
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import query
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 BUDGET_KEY = "recognition-delivery-budget"
 INTENT = "audio-recognition-submit-intent/1"
@@ -31,7 +31,7 @@ def admits(journal, config, amount):
         raise ContractError("recognition_delivery_budget_binding_mismatch")
     # The audio journal lock serializes this read with all submit intents for this scope.
     # Intent counts include rejected and uncertain outcomes, since payment is unconfirmed.
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         journal.base.authorize(tx)
         row = (
             query(

@@ -68,10 +68,10 @@ class AcquisitionStore:
                 )
             else:
                 from podgen.persistence.acquisition_policy import JournalBinding, semantic_inputs
-                from podgen.persistence.runtime_records import _validate_inputs
+                from podgen.persistence.runtime_records import validate_runtime_inputs
 
                 required = semantic_inputs(JournalBinding(self.operation, "request"), raw)
-                _validate_inputs(
+                validate_runtime_inputs(
                     self.repo, tx, self.project, [ref.model_dump(mode="json") for ref in required], "project"
                 )
             request_row = next(
@@ -139,7 +139,7 @@ class AcquisitionStore:
         from podgen.persistence.blob_publication import publish_staged
 
         with self.repo.database.transaction() as tx:
-            self.repo._acl(tx, self.project, write=True)
+            self.repo.authorize_project(tx, self.project, write=True)
 
         def publish(tx, refs):
             from .receipt_publication import require_public_bytes
@@ -166,7 +166,7 @@ class AcquisitionStore:
         with self.repo.database.engine.connect().execution_options(
             isolation_level="AUTOCOMMIT"
         ) as connection:
-            self.repo._acl(connection, self.project, write=True)
+            self.repo.authorize_project(connection, self.project, write=True)
             key = f"source-acquisition:{self.project}:{self.operation}"
             held = one(connection, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) AS held", key=key)[
                 "held"

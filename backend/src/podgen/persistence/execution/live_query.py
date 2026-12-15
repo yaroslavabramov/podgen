@@ -60,7 +60,7 @@ SELECT (SELECT set_id FROM stale) AS stale_set, NOT (
     WHERE e.project_id=:p AND (q.action OR e.purpose=:reader))
  OR EXISTS(SELECT 1 FROM requirements r JOIN roles m ON m.owner_id=r.owner_project_id
     WHERE r.resource_kind='membership' AND (m.role IS NULL OR
-      (r.identity='evaluator' AND (r.purpose<>'evaluation' OR m.role NOT IN ('owner','evaluator','operator')))))
+      (r.identity='evaluator' AND (r.purpose<>'evaluation' OR m.role <> ALL(:evaluation_roles)))))
  OR EXISTS(SELECT 1 FROM denied_identities d JOIN requirements r ON r.owner_project_id=d.project_id
     AND r.resource_kind=d.kind AND r.identity=d.identity)
  OR EXISTS(SELECT 1 FROM blob_access_revocations v JOIN requirements r ON r.owner_project_id=v.project_id
@@ -70,12 +70,12 @@ SELECT (SELECT set_id FROM stale) AS stale_set, NOT (
     FROM (
       SELECT o.set_id,o.owner_id,q.action,m.role FROM owners o JOIN requested q USING(set_id)
       JOIN roles m USING(owner_id) WHERE q.action OR :reader<>'evaluation'
-        OR m.role IS NULL OR m.role NOT IN ('owner','evaluator','operator')
+        OR m.role IS NULL OR m.role <> ALL(:evaluation_roles)
     ) eligible
     JOIN execution_input_resources r ON r.project_id=:p AND r.set_id=eligible.set_id
       AND r.owner_project_id=eligible.owner_id AND r.resource_kind='blob' AND r.read_required
       AND (eligible.action OR r.purpose=:reader)
-      AND (r.purpose<>'evaluation' OR eligible.role IS NULL OR eligible.role NOT IN ('owner','evaluator','operator'))
+      AND (r.purpose<>'evaluation' OR eligible.role IS NULL OR eligible.role <> ALL(:evaluation_roles))
  ) b WHERE EXISTS(SELECT 1 FROM evaluator_protected_hashes h
                   WHERE h.project_id=b.owner_project_id AND h.sha256=b.sha)
         OR EXISTS(SELECT 1 FROM execution_objects e WHERE e.project_id=b.owner_project_id AND e.sha256=b.sha))

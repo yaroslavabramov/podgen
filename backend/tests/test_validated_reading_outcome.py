@@ -124,13 +124,13 @@ def test_source_withdrawal_between_audit_and_commit_prevents_proof_publication(
 ):
     journal, run_id = native(repo, scope, producer, monkeypatch, legacy=True)
     blob = BlobRef.model_validate(journal.manifest(run_id)["materials_blob"])
-    publish = reading_validation._publish
+    publish = reading_validation.publish_with_refresh
 
     def withdraw_then_publish(*args):
         withdraw_blob(repo, scope[0], blob)
         return publish(*args)
 
-    monkeypatch.setattr(reading_validation, "_publish", withdraw_then_publish)
+    monkeypatch.setattr(reading_validation, "publish_with_refresh", withdraw_then_publish)
     with pytest.raises(AccessDenied):
         read_outcome(journal, run_id)
     assert count_proofs(repo, scope[0], run_id) == 0
@@ -150,7 +150,7 @@ def test_proof_never_caches_acl_or_grants_access_after_source_revocation(repo, s
 
 def test_competing_conflicting_proof_is_rejected_without_overwriting_it(repo, scope, producer, monkeypatch):
     journal, run_id = native(repo, scope, producer, monkeypatch, legacy=True)
-    publish = reading_validation._publish
+    publish = reading_validation.publish_with_refresh
 
     def conflict_then_publish(*args):
         with repo.database.transaction() as tx:
@@ -163,7 +163,7 @@ def test_competing_conflicting_proof_is_rejected_without_overwriting_it(repo, sc
             )
         return publish(*args)
 
-    monkeypatch.setattr(reading_validation, "_publish", conflict_then_publish)
+    monkeypatch.setattr(reading_validation, "publish_with_refresh", conflict_then_publish)
     with pytest.raises(Conflict, match="binding_mismatch"):
         read_outcome(journal, run_id)
     with pytest.raises(Conflict, match="binding_mismatch"):

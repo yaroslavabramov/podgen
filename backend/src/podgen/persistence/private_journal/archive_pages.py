@@ -4,7 +4,7 @@ from uuid import UUID, uuid5
 
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.reads import current_inputs
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 from . import access
 from .state import identity_row
@@ -14,7 +14,7 @@ BATCH = 64
 
 @current_inputs
 def _limits(journal, root):
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, root["run_id"])
         return dict(
             one(
@@ -46,7 +46,7 @@ def _authorize_entries(journal, tx, root, rows):
 
 @current_inputs
 def _old_events(journal, root, cursor, end):
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, root["run_id"])
         return [
             dict(row)
@@ -66,7 +66,7 @@ def _old_events(journal, root, cursor, end):
 
 @current_inputs
 def _event_entries(journal, root, cursor, end):
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, root["run_id"])
         rows = [
             dict(row)
@@ -132,7 +132,7 @@ def event_pages(journal, root):
 
 @current_inputs
 def _turn_indexes(journal, root, cursor, limits):
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, root["run_id"])
         # Limit each ordered source before merging, rather than sorting the
         # complete mixed history on every page. The private source uses the
@@ -165,7 +165,7 @@ def _turn_indexes(journal, root, cursor, limits):
 
 @current_inputs
 def _turn_batch(journal, root, indexes, limits):
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, root["run_id"])
         result = {
             row["turn_index"]: dict(row)

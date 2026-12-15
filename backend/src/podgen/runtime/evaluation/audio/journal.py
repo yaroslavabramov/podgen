@@ -5,7 +5,7 @@ from uuid import uuid5
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import query
-from podgen.persistence.read_authorization import _read_connection, read_operation
+from podgen.persistence.read_authorization import read_connection, read_operation
 
 from ..journal import EvaluationJournal
 
@@ -30,7 +30,7 @@ class AudioJournal:
             raise ContractError("audio_read_batch_too_large")
         references = [self.ref(key) for key in keys]
         with read_operation(self.repo):
-            with _read_connection(self.repo) as tx:
+            with read_connection(self.repo) as tx:
                 self.base.authorize(tx)
                 present = set(
                     query(
@@ -55,7 +55,7 @@ class AudioJournal:
 
         result = {cell["cell_id"]: [] for cell in cells}
         sources = [RuntimeRef.model_validate(cell["source_ref"]).record_id for cell in cells]
-        with _read_connection(self.repo) as tx:
+        with read_connection(self.repo) as tx:
             self.base.authorize(tx)
             rows = list(
                 query(
@@ -84,7 +84,7 @@ class AudioJournal:
     def processing_keys(self, attempt_keys):
         receipts = {self.ref(key + ":receipt").record_id: key for key in attempt_keys}
         grouped = {key: set() for key in attempt_keys}
-        with _read_connection(self.repo) as tx:
+        with read_connection(self.repo) as tx:
             self.base.authorize(tx)
             rows = list(
                 query(

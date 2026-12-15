@@ -7,6 +7,7 @@ from podgen.domain import cost_budget
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
+from podgen.persistence.project_access import EVALUATION_ROLES, require_evaluation
 from podgen.research.exa.contents import VERSION as CONTENTS
 from podgen.runtime.evaluation import episode_editorial_policy
 from podgen.writing import plan_editing
@@ -28,11 +29,12 @@ class ProductionJournal:
             """SELECT r.* FROM episode_production_runs r
             JOIN project_members m ON m.project_id=r.project_id AND m.actor_id=:actor
             WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor
-              AND m.role IN ('owner','evaluator','operator')"""
+              AND m.role = ANY(:roles)"""
             + (" FOR UPDATE OF r" if lock else ""),
             p=self.project,
             r=self.run_id,
             actor=self.repo.actor_id,
+            roles=list(EVALUATION_ROLES),
         )
         if row is None or self.repo.purpose != "evaluation":
             raise AccessDenied()
@@ -47,12 +49,7 @@ class ProductionJournal:
             raise ContractError("episode_production_run_mismatch")
         raw = config.model_dump(mode="json")
         with self.repo.database.transaction() as tx:
-            if self.repo.purpose != "evaluation" or self.repo._acl(tx, self.project, write=True) not in (
-                "owner",
-                "evaluator",
-                "operator",
-            ):
-                raise AccessDenied()
+            require_evaluation(self.repo, tx, self.project, write=True)
             query(
                 tx,
                 """INSERT INTO episode_production_runs

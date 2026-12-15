@@ -16,7 +16,7 @@ def require_public_bytes(repo, tx, project, blob):
     may be published or included in the source outcome. Revocation and lost membership
     remain authorization failures, not unavailable-source results.
     """
-    repo._acl(tx, project, write=True)
+    repo.authorize_project(tx, project, write=True)
     flags = one(
         tx,
         """SELECT

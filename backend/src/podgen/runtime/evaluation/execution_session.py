@@ -4,10 +4,10 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
-from podgen.persistence.execution.inputs import _publish, bind
+from podgen.persistence.execution.inputs import bind, publish_with_refresh
 from podgen.persistence.private_journal import access, state
 from podgen.persistence.private_journal.lineage import lineage
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 
 class ExecutionSession:
@@ -30,7 +30,7 @@ class ExecutionSession:
         ]
         technical = [ref for ref in evaluation if isinstance(ref, RuntimeRef)]
         if technical:
-            with _read_connection(self.repo) as tx:
+            with read_connection(self.repo) as tx:
                 rows = list(
                     query(
                         tx,
@@ -56,7 +56,7 @@ class ExecutionSession:
         if known and all(digest(root) in existing for root in roots):
             return known
         if not roots and known is None:
-            with _read_connection(self.repo) as tx:
+            with read_connection(self.repo) as tx:
                 latest = one(
                     tx,
                     "SELECT * FROM execution_input_sets WHERE project_id=:p AND run_id=:r ORDER BY generation DESC LIMIT 1",
@@ -109,7 +109,7 @@ class ExecutionSession:
     def publish(self, operation):
         # Compatibility for input-only authorization boundaries. LLM facts use
         # typed Checkpoint exclusively; there is no append/callback write API.
-        return _publish(self.repo, self.project, operation)
+        return publish_with_refresh(self.repo, self.project, operation)
 
     def charge_scope(self, run_id, step_id):
         if (self._charge_run, self._charge_step) != (run_id, step_id):
@@ -187,7 +187,7 @@ class ExecutionSession:
     def continuation(self, run_id, attempt_id):
         if self._continuation and self._continuation[:2] == (run_id, attempt_id):
             return self._continuation[2]
-        with _read_connection(self.repo) as tx:
+        with read_connection(self.repo) as tx:
             row = one(
                 tx,
                 """SELECT entry_id FROM execution_entries

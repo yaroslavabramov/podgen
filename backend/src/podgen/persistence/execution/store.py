@@ -8,6 +8,7 @@ from podgen.persistence.access_facts import access_facts
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.classification import protect_owned
 from podgen.persistence.database import json_text, one, query
+from podgen.persistence.project_access import require_evaluation
 from podgen.persistence.read_authorization import invalidate_publication_facts
 
 from .control import Controls
@@ -37,10 +38,9 @@ def append(repo, tx, project, run_id, set_id, records, owned_blobs, *, metadata=
         )
         if owner is not None:
             metadata.put(owner_key, dict(owner))
-    if owner is None or owner["actor_id"] != repo.actor_id or repo.purpose != "evaluation":
+    if owner is None or owner["actor_id"] != repo.actor_id:
         raise AccessDenied()
-    if repo._acl(tx, project, write=True) not in ("owner", "evaluator", "operator"):
-        raise AccessDenied()
+    require_evaluation(repo, tx, project, write=True)
     authorize(repo, tx, project, set_id)
     identities = {ref.record_id: ref for ref, _, _ in records}
     if len(identities) != len(records):

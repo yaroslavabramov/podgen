@@ -31,12 +31,12 @@ class ResearchJournal:
     def get_many(self, keys):
         """Read existing checkpoints together, authorizing every returned body."""
         from podgen.persistence.database import bounded_rows
-        from podgen.persistence.read_authorization import _read_connection
+        from podgen.persistence.read_authorization import read_connection
 
         refs = {self.ref(key).record_id: key for key in keys}
         with self.read_operation():
-            with _read_connection(self.repo) as tx:
-                self.repo._acl(tx, self.project)
+            with read_connection(self.repo) as tx:
+                self.repo.authorize_project(tx, self.project)
                 found = [
                     refs[row["record_id"]]
                     for row in bounded_rows(
@@ -85,13 +85,13 @@ class ResearchJournal:
         return self.repo.read_runtime_blob(self.project, self.ref(key), BlobRef.model_validate(blob))
 
     def head(self):
-        from podgen.persistence.read_authorization import _read_connection, read_operation
+        from podgen.persistence.read_authorization import read_connection, read_operation
 
         from .projection import CONTRACT
 
         with read_operation(self.repo):
-            with _read_connection(self.repo) as tx:
-                self.repo._acl(tx, self.project)
+            with read_connection(self.repo) as tx:
+                self.repo.authorize_project(tx, self.project)
                 row = one(
                     tx,
                     "SELECT manifest_record_id,projection FROM hosted_research_heads WHERE project_id=:p AND run_id=:r",
@@ -121,7 +121,7 @@ class ResearchJournal:
         with self.repo.database.transaction() as tx:
             # Rebuilding a derived projection does not authorize new research.
             # Readers retain status/export access to older project-visible runs.
-            self.repo._acl(tx, self.project)
+            self.repo.authorize_project(tx, self.project)
             self._insert_head(tx, value)
         return self.head()
 
@@ -175,7 +175,7 @@ class ResearchJournal:
     @contextmanager
     def lock(self, *, write=True):
         with self.repo.database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as tx:
-            self.repo._acl(tx, self.project, write=write)
+            self.repo.authorize_project(tx, self.project, write=write)
             key = f"hosted-research:{self.project}:{self.run_id}"
             if not one(tx, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) AS held", key=key)["held"]:
                 raise Conflict("hosted_research_run_busy")

@@ -298,7 +298,7 @@ def test_ordinary_counted_turn_uses_prepared_inputs_without_graph_or_history_rer
     context = ResearchContext(gateway, root, profile, body, history, lambda: None)
     # Pin the exact native identity validation, provider calls and every SQL phase
     # of one complete new turn, including authenticated tool intent and result.
-    monkeypatch.setattr(runtime_publication, "_validate_inputs", validate)
+    monkeypatch.setattr(runtime_publication, "validate_runtime_inputs", validate)
     monkeypatch.setattr("podgen.persistence.execution.inputs.replace_expansion", validate)
     event.listen(repo.database.engine, "before_cursor_execute", capture)
     try:

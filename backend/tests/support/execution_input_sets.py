@@ -30,9 +30,9 @@ def inputs(repo, scope, *, generation=False):
 
 def publish(repo, project, root, bound, payload, blobs=()):
     ref = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    from podgen.persistence.execution.inputs import _publish
+    from podgen.persistence.execution.inputs import publish_with_refresh
 
-    _publish(
+    publish_with_refresh(
         repo,
         project,
         lambda tx: append(repo, tx, project, root["run_id"], bound["set_id"], [(ref, payload, False)], blobs),

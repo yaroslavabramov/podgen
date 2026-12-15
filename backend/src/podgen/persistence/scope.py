@@ -2,6 +2,7 @@
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
+from podgen.persistence.project_access import require_evaluation
 
 from .artifact_policy import CONFIG_KINDS, HIDDEN_KINDS
 from .database import one
@@ -64,16 +65,14 @@ class ScopeAccess:
         return facts.artifacts.invalid(row)
 
     def resolve(self, tx, project_id, ref, seen=None):
-        self.repo._acl(tx, project_id)
+        self.repo.authorize_project(tx, project_id)
         row = self.metadata(tx, ref)
         if row is None:
             raise AccessDenied()
         if row["project_id"] != project_id:
             self.repo._publication(tx, project_id, row)
         if row["audience"] == "evaluator" or row["kind"] in HIDDEN_KINDS:
-            role = self.repo._acl(tx, row["project_id"])
-            if self.repo.purpose != "evaluation" or role not in ("evaluator", "owner", "operator"):
-                raise AccessDenied()
+            require_evaluation(self.repo, tx, row["project_id"])
         if seen is None and self.repo._access_invalid(tx, row):
             raise AccessDenied()
         from .access_facts import access_facts
@@ -110,20 +109,16 @@ class ScopeAccess:
         return row
 
     def runtime(self, tx, project_id, ref):
-        self.repo._acl(tx, project_id)
+        self.repo.authorize_project(tx, project_id)
         from .access_facts import access_facts
 
         facts = access_facts(self.repo, tx)
         row = facts.runtimes.row(project_id, ref)
         facts.prefetch_runtime_links()
-        if row is None or (
-            row["audience"] == "evaluator"
-            and (
-                self.repo.purpose != "evaluation"
-                or self.repo._acl(tx, project_id) not in ("owner", "evaluator", "operator")
-            )
-        ):
+        if row is None:
             raise AccessDenied()
+        if row["audience"] == "evaluator":
+            require_evaluation(self.repo, tx, project_id)
         from .private_journal.semantic_access import authorize_closure
 
         authorize_closure(self.repo, facts.runtimes, project_id, [ref])

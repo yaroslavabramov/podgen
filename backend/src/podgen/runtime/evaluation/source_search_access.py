@@ -2,11 +2,11 @@
 
 from contextlib import contextmanager
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
 from podgen.persistence.read_authorization import authorized_read
+from podgen.persistence.source_access import authorized_source_hashes
 
 
 class IndexAccess:
@@ -64,40 +64,10 @@ class IndexAccess:
                         raise AccessDenied()
                     yield tx, hashes
                     return
-                runtime_roots = [
-                    ref for ref in [self.reference, *self.admission_references] if isinstance(ref, RuntimeRef)
-                ]
-                facts.runtimes.prefetch(journal.project, runtime_roots)
-                hashes = set(self.source_hashes)
-                seen = set()
-
-                def visit(reference):
-                    identity = journal.project, reference.model_dump_json()
-                    if identity in seen:
-                        return
-                    seen.add(identity)
-                    if isinstance(reference, BlobRef):
-                        facts.blobs.check(journal.project, reference)
-                        hashes.add(reference.sha256)
-                        return
-                    if isinstance(reference, RuntimeRef):
-                        journal.repo._runtime(tx, journal.project, reference)
-                        references = facts.runtimes.references[journal.project, reference.record_id]
-                    else:
-                        row = journal.repo._authorize_artifact(tx, journal.project, reference)
-                        if row["project_id"] != journal.project:
-                            # Catalog configurations are fully authorized by
-                            # ScopeAccess, including their owner-scoped blobs and
-                            # publication grants. Their bytes are not local source
-                            # text and cannot enter a tenant's purge registry.
-                            return
-                        references = facts.artifacts.access_references(row)
-                    for linked in references:
-                        visit(linked)
-
-                visit(self.reference)
-                for reference in self.admission_references:
-                    visit(reference)
+                roots = [self.reference, *self.admission_references]
+                hashes = self.source_hashes | authorized_source_hashes(
+                    journal.repo, tx, journal.project, roots
+                )
                 if hashes and one(
                     tx,
                     "SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=ANY(:hashes)",

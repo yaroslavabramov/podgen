@@ -5,7 +5,7 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import query
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.private_journal import access
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 BATCH = 64
 
@@ -36,7 +36,7 @@ def records(journal, root, fields):
     # Retain the legacy prefix of an adopted run, with ordinary batch authorization.
     cursor = -1
     while True:
-        with _read_connection(journal.repo) as tx:
+        with read_connection(journal.repo) as tx:
             journal.authorize(tx)
             rows = list(
                 query(
@@ -60,7 +60,7 @@ def records(journal, root, fields):
         cursor = rows[-1]["sequence"]
 
     projection = _private_projection(fields)
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, root["run_id"])
         end = query(
             tx,
@@ -89,7 +89,7 @@ def records(journal, root, fields):
 @current_inputs
 def _private_page(repo, project, root, projection, cursor, end):
     """Refresh stale input membership before releasing any of this page to the iterator."""
-    with _read_connection(repo) as tx:
+    with read_connection(repo) as tx:
         access.run_access(repo, tx, project, root["run_id"])
         rows = list(
             query(

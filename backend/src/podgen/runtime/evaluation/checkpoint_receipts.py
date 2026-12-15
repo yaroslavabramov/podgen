@@ -3,7 +3,7 @@
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import one
 from podgen.persistence.private_journal import access
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 
 def inactive_owner(phase, step_id):
@@ -24,7 +24,7 @@ def bind(phase, step_id, operation, data):
         observation = previous["observation_no"] + 1 if previous.get("provider_entry_id") else 0
         return observation, False
     journal = phase.journal
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, phase.run_id)
         row = one(
             tx,

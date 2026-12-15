@@ -14,7 +14,7 @@ def own_plan_sources(repo, project, author_ref, case):
     if repo.purpose != "generation" or author_ref.record_kind != "user_input" or case not in CASE_SOURCES:
         raise AccessDenied()
     with repo.database.transaction() as tx:
-        repo._acl(tx, project)
+        repo.authorize_project(tx, project)
         # Task-specific projection: traversing the broad author's refs would also open its fixed plan.
         root = one(
             tx,

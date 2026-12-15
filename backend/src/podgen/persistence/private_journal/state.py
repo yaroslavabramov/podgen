@@ -4,7 +4,7 @@ from uuid import UUID, uuid5
 
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.reads import current_inputs
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 from . import access
 from .current_state import identity_row as identity_row
@@ -12,7 +12,7 @@ from .current_state import identity_row as identity_row
 
 @current_inputs
 def head(repo, project, run_id):
-    with _read_connection(repo) as tx:
+    with read_connection(repo) as tx:
         access.run_access(repo, tx, project, run_id)
         row = one(tx, "SELECT * FROM execution_heads WHERE project_id=:p AND run_id=:r", p=project, r=run_id)
         if row:
@@ -23,7 +23,7 @@ def head(repo, project, run_id):
 
 @current_inputs
 def facts(repo, project, run_id, *, attempt_id=None, step_id=None, include_data=True):
-    with _read_connection(repo) as tx:
+    with read_connection(repo) as tx:
         access.run_access(repo, tx, project, run_id)
         restriction = " AND step_id=CAST(:step AS uuid)" if step_id is not None else ""
         columns = "entry_id,revision,checkpoint_kind,attempt_id,step_id,step_index,input_set_id,archive_views"
@@ -65,7 +65,7 @@ def turns(journal, root):
 
 def events(journal, root, *, turn_index=None):
     restriction = " AND source_turn_index=:turn" if turn_index is not None else ""
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         journal.authorize(tx)
         old = [
             dict(row)

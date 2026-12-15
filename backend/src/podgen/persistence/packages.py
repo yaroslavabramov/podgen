@@ -31,7 +31,7 @@ class PackageImporter:
 
         prepared = prepare_package(repo, project_id, package, refs, runtimes, blobs, root)
         with repo.database.transaction() as tx:
-            repo._acl(tx, project_id, write=True)
+            repo.authorize_project(tx, project_id, write=True)
             repo._lock(tx, project_id)
             from .artifact_batch import publish
             from .publication_plan import ArtifactNode, PublicationBatch, RuntimeNode

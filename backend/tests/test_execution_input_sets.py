@@ -42,7 +42,7 @@ def test_receipt_append_and_read_never_authorize_semantic_graph(repo, scope, mon
     def forbidden(*args, **kwargs):
         pytest.fail("graph machinery entered ordinary journal checkpoint")
 
-    monkeypatch.setattr("podgen.persistence.runtime_records._validate_inputs", forbidden)
+    monkeypatch.setattr("podgen.persistence.runtime_records.validate_runtime_inputs", forbidden)
     monkeypatch.setattr("podgen.persistence.scope.ScopeAccess.resolve", forbidden)
     monkeypatch.setattr("podgen.persistence.privacy_graph._protected_origins", forbidden)
     payload = dict(response_blob=raw.model_dump(mode="json"), full="Uncut response")

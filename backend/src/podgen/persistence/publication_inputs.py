@@ -9,7 +9,7 @@ from podgen.domain.references import walk_values
 from .access_facts import access_facts
 from .artifact_inputs import ArtifactInputs
 from .read_authorization import authorized_read
-from .runtime_records import _validate_inputs
+from .runtime_records import validate_runtime_inputs
 
 
 class BatchInputs:
@@ -58,7 +58,7 @@ class BatchInputs:
                 external[audience].update(dict.fromkeys(refs))
             for audience, refs in external.items():
                 if refs:
-                    _validate_inputs(
+                    validate_runtime_inputs(
                         self.repo,
                         self.tx,
                         self.project,

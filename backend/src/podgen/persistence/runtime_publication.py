@@ -2,12 +2,13 @@
 
 from podgen.domain.canonical import canonical_bytes
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
+from podgen.persistence.project_access import require_evaluation
 
 from .batch_insert import insert_rows
 from .database import json_text, query
-from .runtime_records import _validate_inputs
+from .runtime_records import validate_runtime_inputs
 
 MAX_RECORDS = 64
 
@@ -21,10 +22,9 @@ def append_evaluation_batch(repo, tx, project, records):
     """
     if not records or len(records) > MAX_RECORDS:
         raise ContractError("invalid_runtime_publication_size")
-    repo._acl(tx, project, write=True)
+    repo.authorize_project(tx, project, write=True)
     repo._lock(tx, project)
-    if repo.purpose != "evaluation" or repo._acl(tx, project) not in ("owner", "evaluator", "operator"):
-        raise AccessDenied()
+    require_evaluation(repo, tx, project)
     identities = {ref.record_id: ref for ref, _, _ in records}
     if len(identities) != len(records):
         raise Conflict("duplicate_runtime_publication_identity")
@@ -65,7 +65,7 @@ def append_evaluation_batch(repo, tx, project, records):
                     audience="evaluator",
                 )
             )
-    _validate_inputs(repo, tx, project, [ref.model_dump(mode="json") for ref in external], "evaluator")
+    validate_runtime_inputs(repo, tx, project, [ref.model_dump(mode="json") for ref in external], "evaluator")
     if not pending:
         return
     insert_rows(tx, "runtime_records", pending, json_columns=("payload",))

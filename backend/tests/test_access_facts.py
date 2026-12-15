@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.dependencies import DependencyLedger
-from podgen.persistence.read_authorization import _read_connection, read_operation
+from podgen.persistence.read_authorization import read_connection, read_operation
 
 
 def test_cycle_does_not_cache_an_incomplete_negative_privacy_result(repo, scope, producer):
@@ -23,12 +23,12 @@ def test_cycle_does_not_cache_an_incomplete_negative_privacy_result(repo, scope,
         repo._edge(tx, project, a.ref.revision_id, b.ref.revision_id, "uses_content")
         repo._edge(tx, project, b.ref.revision_id, a.ref.revision_id, "uses_content")
         repo._edge(tx, project, a.ref.revision_id, c.ref.revision_id, "uses_content")
-    with read_operation(repo), _read_connection(repo) as tx:
+    with read_operation(repo), read_connection(repo) as tx:
         facts = access_facts(repo, tx)
         assert facts.artifacts.invalid(facts.artifacts.row(a.ref)) is False
         assert facts.artifacts.invalid(facts.artifacts.row(b.ref)) is False
     DependencyLedger(repo).invalidate(project, c.ref, reason="Test descendant withdrawal", category="access")
-    with read_operation(repo), _read_connection(repo) as tx:
+    with read_operation(repo), read_connection(repo) as tx:
         facts = access_facts(repo, tx)
         assert facts.artifacts.invalid(facts.artifacts.row(b.ref)) is True
         assert facts.artifacts.invalid(facts.artifacts.row(a.ref)) is True

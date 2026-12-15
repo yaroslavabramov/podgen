@@ -9,7 +9,7 @@ from podgen.domain.references import walk_values
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.execution.descriptors import DescriptorCache
 from podgen.persistence.execution.reads import current_inputs
-from podgen.persistence.read_authorization import _read_connection, checked_node, object_io, read_operation
+from podgen.persistence.read_authorization import checked_node, object_io, read_connection, read_operation
 
 
 class ExecutionArchiveAdapter:
@@ -24,7 +24,7 @@ class ExecutionArchiveAdapter:
             raise ContractError("private_archive_batch_too_large")
         if not references:
             return {}
-        with _read_connection(self.repo) as tx:
+        with read_connection(self.repo) as tx:
             # These grants belong only to this exact authorization snapshot.
             # Remote object I/O and publication clear it through ReadOperation.
             cache = self._cache(tx)
@@ -103,7 +103,7 @@ class ExecutionArchiveAdapter:
             # real v3 publication link authorizes decoding this projection.
             semantic_ids = set()
             if old:
-                with _read_connection(self.repo) as tx:
+                with read_connection(self.repo) as tx:
                     sources = access_facts(self.repo, tx).runtimes.semantic_sources
                     semantic_ids = {record for record in old if sources[self.project, record]}
 
@@ -157,7 +157,7 @@ class ExecutionArchiveAdapter:
         )
 
     def _private_binding(self, reference, blob):
-        with _read_connection(self.repo) as tx:
+        with read_connection(self.repo) as tx:
             grants = self._cache(tx).get((reference.record_id, reference.record_kind, "blob_bindings"))
             if grants is not None:
                 if blob.model_dump(mode="json") not in grants:

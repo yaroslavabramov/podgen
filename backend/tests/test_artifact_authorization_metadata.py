@@ -12,7 +12,7 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.artifact_access import ArtifactFacts
 from podgen.persistence.blob_access import BlobFacts
-from podgen.persistence.read_authorization import _read_connection, read_operation
+from podgen.persistence.read_authorization import read_connection, read_operation
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.source_search_access import IndexAccess
 from tests.authorization_helpers import withdraw_blob
@@ -97,7 +97,7 @@ def test_authorization_has_no_payload_and_explicit_full_reads_retain_hash_and_bo
 
     event.listen(repo.database.engine, "after_cursor_execute", capture)
     try:
-        with read_operation(repo), _read_connection(repo) as tx:
+        with read_operation(repo), read_connection(repo) as tx:
             repo._runtime(tx, project, root)
             facts = access_facts(repo, tx)
             assert all("payload" not in row for row in facts.artifacts.rows.values())

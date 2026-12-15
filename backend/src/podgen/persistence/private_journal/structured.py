@@ -3,14 +3,14 @@
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import one
 from podgen.persistence.execution.reads import current_inputs
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 from . import access
 
 
 @current_inputs
 def existing(repo, project, run_id, operation, provider_entry, calls):
-    with _read_connection(repo) as tx:
+    with read_connection(repo) as tx:
         row = one(
             tx,
             """SELECT entry_id,input_set_id,data FROM execution_entries

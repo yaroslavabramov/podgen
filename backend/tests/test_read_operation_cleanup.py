@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from podgen.persistence.read_authorization import (
-    _read_connection,
+    read_connection,
     read_operation,
     require_external_boundary,
 )
@@ -26,7 +26,7 @@ def test_failed_snapshot_close_clears_facts_and_restores_context():
         _read_authorization=ContextVar("test_failed_snapshot_close", default=None),
     )
     with pytest.raises(RuntimeError, match="snapshot close failed"):
-        with read_operation(repo), _read_connection(repo):
+        with read_operation(repo), read_connection(repo):
             state = repo._read_authorization.get()
             state.completed["proof"] = object()
     assert state.transaction is None

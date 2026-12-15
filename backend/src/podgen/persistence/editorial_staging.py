@@ -9,7 +9,8 @@ from uuid import NAMESPACE_URL, uuid5
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.editorial_staging import StagedEditorialFile, staged_spoken_view
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.domain.errors import Conflict, ContractError
+from podgen.persistence.project_access import require_evaluation
 
 from .runtime_records import append_runtime
 
@@ -99,12 +100,7 @@ class EditorialStaging:
     def import_directory(self, project, root):
         repo = self.repo
         with repo.database.transaction() as tx:
-            if repo.purpose != "evaluation" or repo._acl(tx, project, write=True) not in (
-                "owner",
-                "evaluator",
-                "operator",
-            ):
-                raise AccessDenied()
+            require_evaluation(repo, tx, project, write=True)
         files = snapshot(root)
         hashes = {path: hashlib.sha256(data).hexdigest() for path, data in files.items()}
         package_hash = digest(hashes)
@@ -128,7 +124,7 @@ class EditorialStaging:
         author_inputs = {case: [] for case in CASE_SOURCES}
         script_views = {}
         with repo.database.transaction() as tx:
-            repo._acl(tx, project, write=True)
+            repo.authorize_project(tx, project, write=True)
             repo._lock(tx, project)
             for path, data in files.items():
                 case = author_case(path)

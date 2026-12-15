@@ -1,12 +1,11 @@
 """One blob-access decision for scalar storage checks and operation graph facts."""
 
 from podgen.domain.errors import AccessDenied
+from podgen.persistence.project_access import allows_evaluation
 
 
 def validate_identity(*, evaluator_only, access_revoked, purpose, role, public_only=False):
-    if evaluator_only and (
-        public_only or purpose != "evaluation" or role not in ("owner", "evaluator", "operator")
-    ):
+    if evaluator_only and (public_only or not allows_evaluation(purpose, role)):
         raise AccessDenied()
     if access_revoked:
         raise AccessDenied()

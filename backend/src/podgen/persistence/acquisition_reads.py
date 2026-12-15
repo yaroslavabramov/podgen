@@ -7,7 +7,7 @@ from podgen.domain.references import walk_values
 from .acquisition_policy import VERSION
 from .blob_access import validate_identity
 from .database import query
-from .read_authorization import _read_connection, read_operation
+from .read_authorization import read_connection, read_operation
 
 
 def load(repo, project, references):
@@ -15,8 +15,8 @@ def load(repo, project, references):
     if not references:
         return {}
     with read_operation(repo):
-        with _read_connection(repo) as tx:
-            repo._acl(tx, project)
+        with read_connection(repo) as tx:
+            repo.authorize_project(tx, project)
             rows = list(
                 query(
                     tx,
@@ -41,7 +41,7 @@ def load(repo, project, references):
                     evaluator_only=row["protected"],
                     access_revoked=row["denied"],
                     purpose=repo.purpose,
-                    role=repo._acl(tx, project),
+                    role=repo.authorize_project(tx, project),
                 )
                 if row["audience"] != "project" or row["record_kind"] != "acquisition_record":
                     raise AccessDenied()
@@ -51,9 +51,9 @@ def load(repo, project, references):
                         ref for _, _, ref in walk_values(row["payload"]) if isinstance(ref, ArtifactRef)
                     )
             if outputs:
-                from .runtime_records import _validate_inputs
+                from .runtime_records import validate_runtime_inputs
 
-                _validate_inputs(
+                validate_runtime_inputs(
                     repo, tx, project, [ref.model_dump(mode="json") for ref in outputs], "project"
                 )
         if legacy:

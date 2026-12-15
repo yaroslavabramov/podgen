@@ -9,7 +9,8 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one, query
-from podgen.persistence.execution.inputs import _publish
+from podgen.persistence.execution.inputs import publish_with_refresh
+from podgen.persistence.project_access import require_evaluation
 from podgen.persistence.runtime_records import append_runtime
 
 from .attempts import validate_lineage
@@ -37,12 +38,7 @@ class EvaluationJournal:
         return read_operation(self.repo)
 
     def authorize(self, tx):
-        if self.repo.purpose != "evaluation" or self.repo._acl(tx, self.project) not in (
-            "owner",
-            "evaluator",
-            "operator",
-        ):
-            raise AccessDenied()
+        require_evaluation(self.repo, tx, self.project)
 
     @contextmanager
     def lock(self, run_id):
@@ -86,7 +82,7 @@ class EvaluationJournal:
                 self.authorize(tx)
                 append_runtime(self.repo, tx, self.project, ref, payload, "evaluator", replay=True)
 
-            _publish(self.repo, self.project, write)
+            publish_with_refresh(self.repo, self.project, write)
         return ref
 
     def read(self, ref):
@@ -113,9 +109,9 @@ class EvaluationJournal:
 
     def run(self, run_id):
         from podgen.persistence.private_journal.metadata_access import run
-        from podgen.persistence.read_authorization import _read_connection
+        from podgen.persistence.read_authorization import read_connection
 
-        with _read_connection(self.repo) as tx:
+        with read_connection(self.repo) as tx:
             return run(self.repo, tx, self.project, run_id)
 
     def manifest(self, run_id):
@@ -151,7 +147,7 @@ class EvaluationJournal:
         # A new manifest can reuse private accepted plan/script outputs whose
         # disposable input expansion predates the new blob. Refresh outside
         # the failed snapshot using the existing input owner's bounded retry.
-        _publish(self.repo, self.project, write)
+        publish_with_refresh(self.repo, self.project, write)
         return manifest
 
     def status(self, run_id, status, failure=None):

@@ -3,6 +3,7 @@
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one
+from podgen.persistence.project_access import allows_evaluation
 from podgen.persistence.read_authorization import authorization_state
 
 
@@ -32,12 +33,8 @@ def load(repo, tx, project, command, *, lock):
     facts = access_facts(repo, tx)
     if not lock:
         facts.roles[project] = dict(role=row["member_role"])
-    role = repo._acl(tx, project, write=True)
-    if (
-        repo.purpose != "evaluation"
-        or role not in ("owner", "evaluator", "operator")
-        or row["owner_actor_id"] != repo.actor_id
-    ):
+    role = repo.authorize_project(tx, project, write=True)
+    if not allows_evaluation(repo.purpose, role) or row["owner_actor_id"] != repo.actor_id:
         raise AccessDenied()
     if row["run_storage"] != "private/3" and not (
         command.kind == "legacy_adopted" and row["run_storage"] == "legacy"

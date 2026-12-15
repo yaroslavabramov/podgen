@@ -13,10 +13,9 @@ from .artifact_policy import CONFIG_KINDS as CONFIG_KINDS
 from .artifact_policy import HIDDEN_KINDS as HIDDEN_KINDS
 from .database import Database, one, query
 from .execution.reads import current_inputs
+from .project_access import WRITE_ROLES
 from .publication_rows import timestamp as timestamp
-from .read_authorization import _read_connection, authorization_state, authorized_read, checked_node
-
-WRITE_ROLES = {"owner", "editor", "evaluator", "operator"}
+from .read_authorization import authorization_state, authorized_read, checked_node, read_connection
 
 
 class Repository:
@@ -55,7 +54,8 @@ class Repository:
         finally:
             self._read_path.reset(token)
 
-    def _acl(self, tx, project_id, *, write=False, operator=False):
+    def authorize_project(self, tx, project_id, *, write=False, operator=False):
+        """Return the actor's current role or deny access in the caller's transaction."""
         from .access_facts import access_facts
 
         facts = access_facts(self, tx)
@@ -161,7 +161,7 @@ class Repository:
 
     @current_inputs
     def get(self, project_id, ref):
-        with _read_connection(self) as tx:
+        with read_connection(self) as tx:
             row = self._resolve(tx, project_id, ref)
             self._verify_hash(tx, row)
             return self._envelope(row)
@@ -306,7 +306,7 @@ class Repository:
         from .access_facts import access_facts
 
         references = tuple(references)
-        with _read_connection(self) as tx:
+        with read_connection(self) as tx:
             facts = access_facts(self, tx)
             facts.runtimes.require(self, project_id, references)
             from .execution.parents import authorize_parents
@@ -327,7 +327,7 @@ class Repository:
 
     @current_inputs
     def get_runtime(self, project_id, ref):
-        with _read_connection(self) as tx:
+        with read_connection(self) as tx:
             self._runtime(tx, project_id, ref)
             from .access_facts import access_facts
 
@@ -349,7 +349,7 @@ class Repository:
             raise ContractError("runtime_read_batch_too_large")
         if not references:
             return []
-        with _read_connection(self) as tx:
+        with read_connection(self) as tx:
             facts = access_facts(self, tx)
             facts.runtimes.require(self, project_id, references)
             from .execution.parents import authorize_parents

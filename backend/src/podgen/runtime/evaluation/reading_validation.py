@@ -7,8 +7,8 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import json_text, one, query
-from podgen.persistence.execution.inputs import _publish
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.execution.inputs import publish_with_refresh
+from podgen.persistence.read_authorization import read_connection
 
 from .reading_workflow import outcome_ref
 
@@ -33,7 +33,7 @@ class ValidatedOutcome:
 
 
 def _stored(journal, run_id):
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         journal.authorize(tx)
         row = one(
             tx,
@@ -123,7 +123,7 @@ def certify(journal, run_id):
 
         def publish(tx):
             journal.authorize(tx)
-            journal.repo._acl(tx, journal.project, write=True)
+            journal.repo.authorize_project(tx, journal.project, write=True)
             journal.authorize_many([RuntimeRef.model_validate(row["ref"]) for row in binding["records"]])
             query(
                 tx,
@@ -145,7 +145,7 @@ def certify(journal, run_id):
             if stored["binding"] != binding:
                 raise Conflict("validated_reading_outcome_binding_mismatch")
 
-        _publish(journal.repo, journal.project, publish)
+        publish_with_refresh(journal.repo, journal.project, publish)
         return outcome
 
 
@@ -162,7 +162,7 @@ def read_descriptor(journal, run_id, *, outcome=None):
             if binding != saved:
                 raise Conflict("validated_reading_outcome_binding_mismatch")
             return ValidatedOutcome(run_id, outcome, binding, language)
-        with _read_connection(journal.repo) as tx:
+        with read_connection(journal.repo) as tx:
             journal.authorize(tx)
             exists = one(
                 tx,

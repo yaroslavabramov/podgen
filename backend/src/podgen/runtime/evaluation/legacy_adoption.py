@@ -8,7 +8,7 @@ from podgen.persistence.database import one, query
 from podgen.persistence.private_journal.contracts import ChargeChange, Checkpoint, HeadChange, operation_id
 from podgen.persistence.private_journal.head import next_head
 from podgen.persistence.private_journal.writer import commit
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 
 def before_prepare(journal, run_id, stage, attempt_id, parent):
@@ -18,7 +18,7 @@ def before_prepare(journal, run_id, stage, attempt_id, parent):
     if journal.run(run_id)["execution_storage"] != "legacy":
         return
     root = parent
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         journal.authorize(tx)
         if root is None:
             stages = journal.manifest(run_id)["stages"]
@@ -78,7 +78,7 @@ def adopt(journal, root, invocation):
         if profile_ref
         else 0
     )
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         journal.authorize(tx)
         events = {
             row["event_kind"]: row["n"]

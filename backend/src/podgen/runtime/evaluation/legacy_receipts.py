@@ -10,14 +10,14 @@ from podgen.persistence.private_journal import access
 from podgen.persistence.private_journal.contracts import Checkpoint, HeadChange, operation_id
 from podgen.persistence.private_journal.head import next_head
 from podgen.persistence.private_journal.writer import commit
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 
 def adopt(journal, root, ref, record, raw, calls):
     physical = UUID(record["data"].get("source_turn_id", str(root["invocation_id"])))
     index = record["data"].get("source_turn_index")
     operation = operation_id(physical, "legacy_receipt", str(ref.record_id))
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         found = one(
             tx,
             """SELECT entry_id,input_set_id FROM execution_entries

@@ -175,8 +175,8 @@ def read_operation(repo):
 
 
 @contextmanager
-def _read_connection(repo):
-    """Private SQL phase. No storage/network I/O while its connection is borrowed."""
+def read_connection(repo):
+    """Borrow a SQL connection for a bounded read. Release it before storage or network I/O."""
     with read_operation(repo):
         state = repo._read_authorization.get()
         if state.owner is None:

@@ -63,7 +63,7 @@ def describe(repo, project, row):
         raise ContractError("blob_integrity_error")
     # Serialize only derivation of this immutable content, never provider work.
     with repo.database.transaction() as tx:
-        repo._acl(tx, project)
+        repo.authorize_project(tx, project)
         query(
             tx,
             "SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",

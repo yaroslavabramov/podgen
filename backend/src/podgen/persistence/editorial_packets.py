@@ -14,7 +14,7 @@ FIXED = {"contract", "content", "source_ref", "shared_input_ref", "original_inpu
 
 def peek_packet(repo, project, ref, *, fixed=False):
     with repo.database.read_transaction() as tx:
-        repo._acl(tx, project)
+        repo.authorize_project(tx, project)
         row = one(
             tx,
             "SELECT record_kind,audience,payload FROM runtime_records WHERE project_id=:p AND record_id=:r",

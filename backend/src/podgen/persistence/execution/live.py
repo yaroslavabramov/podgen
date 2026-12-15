@@ -2,6 +2,7 @@
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
+from podgen.persistence.project_access import EVALUATION_ROLES
 from podgen.persistence.read_authorization import authorization_state, checked_node
 
 from .live_query import authorization_sql
@@ -50,6 +51,7 @@ def authorize_many(repo, tx, project, requests):
             single_action=batch[0][1],
             actor=repo.actor_id,
             reader=repo.purpose,
+            evaluation_roles=list(EVALUATION_ROLES),
         )
         if row["stale_set"] is not None:
             raise StaleInputs(project, row["stale_set"])

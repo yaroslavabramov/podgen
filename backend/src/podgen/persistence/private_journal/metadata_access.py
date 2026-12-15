@@ -3,13 +3,14 @@
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
+from podgen.persistence.project_access import allows_evaluation
 from podgen.persistence.read_authorization import checked_node
 
 from . import access
 
 
 def _role(repo, tx, project, role):
-    if repo.purpose != "evaluation" or role not in ("owner", "evaluator", "operator"):
+    if not allows_evaluation(repo.purpose, role):
         raise AccessDenied()
     facts = access_facts(repo, tx)
     if facts is not None:

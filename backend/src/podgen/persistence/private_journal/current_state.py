@@ -5,7 +5,7 @@ from uuid import UUID, uuid5
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.reads import current_inputs
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 from . import access
 
@@ -140,5 +140,5 @@ def turns(journal, tx, root, *, index=None):
 
 @current_inputs
 def read_turns(repo, journal, root, *, index=None):
-    with _read_connection(repo) as tx:
+    with read_connection(repo) as tx:
         return turns(journal, tx, root, index=index)

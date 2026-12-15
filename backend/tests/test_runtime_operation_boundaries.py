@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
-from podgen.persistence.read_authorization import _read_connection, object_io, read_operation
+from podgen.persistence.read_authorization import object_io, read_connection, read_operation
 from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.model_turns import TurnJournal
@@ -33,7 +33,7 @@ def test_remote_read_has_no_sql_lease_and_reauthorizes_before_returning_bytes(re
 def test_remote_io_cannot_invalidate_a_borrowed_sql_connection(repo, scope):
     repo.objects = RemoteStore(repo)
     with read_operation(repo):
-        with _read_connection(repo):
+        with read_connection(repo):
             with pytest.raises(RuntimeError, match="object_io_inside_metadata_phase"), object_io(repo):
                 pytest.fail("remote request must not start")
     assert repo._read_authorization.get() is None

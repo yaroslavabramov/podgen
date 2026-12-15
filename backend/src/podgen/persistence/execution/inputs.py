@@ -82,7 +82,7 @@ def bind(repo, project, run_id, roots):
     """Only input/admission owners call this; publication never adds unknown refs."""
 
     def write(tx):
-        repo._acl(tx, project, write=True)
+        repo.authorize_project(tx, project, write=True)
         run = one(
             tx,
             "SELECT actor_id FROM evaluation_writing_runs WHERE project_id=:p AND run_id=:r",
@@ -123,10 +123,11 @@ def bind(repo, project, run_id, roots):
         authorize(repo, tx, project, row["set_id"], action=True)
         return row
 
-    return _publish(repo, project, write)
+    return publish_with_refresh(repo, project, write)
 
 
-def _publish(repo, project, write):
+def publish_with_refresh(repo, project, write):
+    """Retry the archive transaction only after refreshing stale input expansions."""
     retries = {}
     while True:
         try:
@@ -141,10 +142,10 @@ def _publish(repo, project, write):
 
 def refresh(repo, project, set_id):
     def write(tx):
-        repo._acl(tx, project)
+        repo.authorize_project(tx, project)
         row = get(tx, project, set_id)
         # Metadata is derived under current complete rules; no original payload,
         # root identity or input generation is modified.
         replace_expansion(repo, tx, row)
 
-    return _publish(repo, project, write)
+    return publish_with_refresh(repo, project, write)

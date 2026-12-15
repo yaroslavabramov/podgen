@@ -59,9 +59,9 @@ def register_structured(journal, root, event, requests, calls, turn, history):
     from podgen.persistence.database import one
     from podgen.persistence.private_journal.contracts import operation_id
     from podgen.persistence.private_journal.structured import existing
-    from podgen.persistence.read_authorization import _read_connection
+    from podgen.persistence.read_authorization import read_connection
 
-    with _read_connection(journal.repo) as tx:
+    with read_connection(journal.repo) as tx:
         parent = one(
             tx,
             "SELECT entry_id,step_id FROM execution_entries WHERE project_id=:p AND archive_ids @> ARRAY[CAST(:id AS uuid)]",

@@ -15,7 +15,7 @@ def staged_scope(repo, project, ref, path, purpose):
     if case is None:
         raise AccessDenied()
     with repo.database.read_transaction() as tx:
-        repo._acl(tx, project)
+        repo.authorize_project(tx, project)
         indices = list(
             query(
                 tx,
@@ -46,7 +46,7 @@ def staged_scope(repo, project, ref, path, purpose):
 
 def excluded_checksums(repo, project):
     with repo.database.read_transaction() as tx:
-        repo._acl(tx, project)
+        repo.authorize_project(tx, project)
         return {
             row["checksum"]
             for row in query(
@@ -62,7 +62,7 @@ def excluded_checksums(repo, project):
 def representation_scopes(repo, project, checksum):
     """A canonical wrapper cannot remove a known frozen representation's corpus provenance."""
     with repo.database.read_transaction() as tx:
-        repo._acl(tx, project)
+        repo.authorize_project(tx, project)
         rows = list(
             query(
                 tx,

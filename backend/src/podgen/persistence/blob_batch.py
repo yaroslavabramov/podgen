@@ -12,7 +12,7 @@ def save_blobs(repo, project, values):
     if not values or len(values) > 64:
         raise ContractError("invalid_blob_publication_size")
     with repo.database.transaction() as tx:
-        repo._acl(tx, project, write=True)
+        repo.authorize_project(tx, project, write=True)
     with ExitStack() as stack:
         staged = [
             stack.enter_context(repo.objects.stage(project, io.BytesIO(data), media))

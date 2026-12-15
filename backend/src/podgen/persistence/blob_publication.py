@@ -20,7 +20,7 @@ def check_identity(repo, tx, project_id, sha256, *, public_only=False):
         sha=sha256,
     )
     role = (
-        repo._acl(tx, project_id)
+        repo.authorize_project(tx, project_id)
         if facts["evaluator_only"] and not public_only and repo.purpose == "evaluation"
         else None
     )
@@ -29,7 +29,7 @@ def check_identity(repo, tx, project_id, sha256, *, public_only=False):
 
 def save_blob(repo, project_id, stream, media_type, **kwargs):
     with repo.database.transaction() as tx:
-        repo._acl(tx, project_id, write=True)
+        repo.authorize_project(tx, project_id, write=True)
     with repo.objects.stage(project_id, stream, media_type, **kwargs) as staged:
         return publish_staged(repo, project_id, [staged])[0]
 

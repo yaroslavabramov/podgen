@@ -9,6 +9,7 @@ from podgen.domain.contracts import validate_payload
 from podgen.domain.contracts.common import ArtifactRef, ProducerRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
+from podgen.persistence.project_access import allows_evaluation
 
 from .artifact_policy import HIDDEN_KINDS
 from .batch_insert import insert_rows
@@ -22,7 +23,7 @@ from .read_authorization import authorized_read, invalidate_publication_facts
 def publish(repo, tx, project, batch, *, identities=None):
     batch.validate_size()
     with authorized_read(repo, tx):
-        role = repo._acl(tx, project, write=True)
+        role = repo.authorize_project(tx, project, write=True)
         repo._lock(tx, project)
         batch.artifacts = tuple(
             replace(node, audience="evaluator") if node.kind in HIDDEN_KINDS else node
@@ -31,9 +32,7 @@ def publish(repo, tx, project, batch, *, identities=None):
         for node in (*batch.artifacts, *batch.runtimes):
             if node.audience not in ("project", "evaluator"):
                 raise ContractError("invalid_audience")
-            if node.audience == "evaluator" and (
-                repo.purpose != "evaluation" or role not in ("owner", "evaluator", "operator")
-            ):
+            if node.audience == "evaluator" and (not allows_evaluation(repo.purpose, role)):
                 raise AccessDenied()
         old, runtime_old, refs, runtimes = resolve(tx, project, batch, identities)
         groups = {table: [] for table in TABLES}

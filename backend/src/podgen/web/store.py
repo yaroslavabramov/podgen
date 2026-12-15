@@ -5,6 +5,7 @@ from uuid import uuid4
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
+from podgen.persistence.project_access import require_evaluation
 
 
 class WebStore:
@@ -12,12 +13,7 @@ class WebStore:
         self.repo, self.project = repo, project
 
     def authorize(self, tx, *, write=False):
-        if self.repo.purpose != "evaluation" or self.repo._acl(tx, self.project, write=write) not in (
-            "owner",
-            "operator",
-            "evaluator",
-        ):
-            raise AccessDenied()
+        require_evaluation(self.repo, tx, self.project, write=write)
 
     def shows(self):
         with self.repo.database.read_transaction() as tx:

@@ -16,7 +16,7 @@ from podgen.persistence.database import Database, query
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.read_authorization import authorized_read
 from podgen.persistence.repository import Repository
-from podgen.persistence.runtime_records import _validate_inputs
+from podgen.persistence.runtime_records import validate_runtime_inputs
 from podgen.runtime.evaluation.journal import EvaluationJournal
 
 state = json.loads(Path(os.environ["PODGEN_REPLAY_STATE"]).read_text())
@@ -59,7 +59,7 @@ try:
             )
             with database.read_transaction() as tx, authorized_read(repo, tx):
                 journal.authorize(tx)
-                _validate_inputs(repo, tx, journal.project, payload, "evaluator")
+                validate_runtime_inputs(repo, tx, journal.project, payload, "evaluator")
             probes.append(current)
             current = None
         validation_cpu = time.process_time() - cpu_started

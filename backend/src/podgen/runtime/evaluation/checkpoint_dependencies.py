@@ -7,7 +7,7 @@ from podgen.domain.references import walk_values
 from podgen.persistence.database import query
 from podgen.persistence.private_journal.contracts import PrivateObjectUse
 from podgen.persistence.private_journal.lineage import lineage
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 
 def resolve(phase, kind, data, by_kind):
@@ -28,7 +28,7 @@ def resolve(phase, kind, data, by_kind):
     by_alias = {str(identity): journal.execution.reference_owner(str(identity)) for identity in references}
     missing = [identity for identity in references if by_alias[str(identity)] is None]
     if missing:
-        with _read_connection(journal.repo) as tx:
+        with read_connection(journal.repo) as tx:
             rows = query(
                 tx,
                 """SELECT entry_id,archive_ids FROM execution_entries

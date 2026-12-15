@@ -3,11 +3,12 @@
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.live import authorize_many
+from podgen.persistence.project_access import allows_evaluation
 from podgen.persistence.read_authorization import authorization_state, checked_node
 
 
 def run_access(repo, tx, project, run_id, *, write=False, adopt=False):
-    role = repo._acl(tx, project, write=write)
+    role = repo.authorize_project(tx, project, write=write)
     row = checked_node(
         repo,
         tx,
@@ -19,7 +20,7 @@ def run_access(repo, tx, project, run_id, *, write=False, adopt=False):
             r=run_id,
         ),
     )
-    if row is None or repo.purpose != "evaluation" or role not in ("owner", "evaluator", "operator"):
+    if row is None or not allows_evaluation(repo.purpose, role):
         raise AccessDenied()
     if write and (
         row["actor_id"] != repo.actor_id

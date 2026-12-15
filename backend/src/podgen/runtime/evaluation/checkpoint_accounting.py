@@ -5,7 +5,7 @@ from uuid import UUID
 
 from podgen.persistence.private_journal.accounting import effective
 from podgen.persistence.private_journal.contracts import ChargeChange, operation_id
-from podgen.persistence.read_authorization import _read_connection
+from podgen.persistence.read_authorization import read_connection
 
 
 def compile_charges(phase, command, by_kind, intent, receipt):
@@ -78,5 +78,5 @@ def compile_charges(phase, command, by_kind, intent, receipt):
 
 
 def load(owner, operation):
-    with _read_connection(owner.repo) as tx:
+    with read_connection(owner.repo) as tx:
         return effective(tx, owner.project, owner._charge_run, operation)

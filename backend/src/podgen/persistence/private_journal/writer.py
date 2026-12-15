@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, one, query
-from podgen.persistence.execution.inputs import _publish
+from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import authorized_read
 
@@ -115,7 +115,7 @@ def commit(repo, project, command):
         )
 
     try:
-        return _publish(repo, project, write)
+        return publish_with_refresh(repo, project, write)
     except IntegrityError as error:
         if (
             getattr(getattr(error.orig, "diag", None), "constraint_name", None)

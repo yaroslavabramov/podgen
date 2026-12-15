@@ -19,7 +19,7 @@ def read_document(repo, project, ref, *, source_path, sha256, purpose):
         if ref.kind != "SourceRepresentation" or purpose not in ("primary",):
             raise ContractError("unsupported_editorial_source")
         with repo.database.read_transaction() as tx:
-            repo._acl(tx, project)
+            repo.authorize_project(tx, project)
             row = (
                 query(
                     tx,
@@ -46,7 +46,7 @@ def read_document(repo, project, ref, *, source_path, sha256, purpose):
         raw = repo.read_blob(project, ref, blob)
     else:
         with repo.database.read_transaction() as tx:
-            repo._acl(tx, project)
+            repo.authorize_project(tx, project)
             row = (
                 query(
                     tx,
@@ -76,7 +76,7 @@ def read_document(repo, project, ref, *, source_path, sha256, purpose):
             return AuthorDocument(source_path, raw.decode("utf-8"), sha256, ref)
         # Inspect only type/path/hash metadata before opening a potential excluded source body.
         with repo.database.transaction() as tx:
-            repo._acl(tx, project)
+            repo.authorize_project(tx, project)
             rows = list(
                 query(
                     tx,

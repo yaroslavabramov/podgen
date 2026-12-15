@@ -121,7 +121,7 @@ def instrument_function(module, name, tag):
     setattr(module, name, wrapped)
 
 
-instrument_function(runtime_publication, "_validate_inputs", "legacy_input_union")
+instrument_function(runtime_publication, "validate_runtime_inputs", "legacy_input_union")
 instrument_function(execution_inputs, "replace_expansion", "prepare_input_expansion")
 instrument_function(execution_inputs, "compile_resources", "compile_input_resources")
 instrument_function(execution_store, "append", "legacy_execution_append")

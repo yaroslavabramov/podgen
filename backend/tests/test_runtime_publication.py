@@ -27,13 +27,13 @@ def test_validation_is_union_before_insert_and_classification_is_union(repo, sco
     from podgen.persistence import runtime_publication
 
     project, _ = scope
-    original, validations = runtime_publication._validate_inputs, []
+    original, validations = runtime_publication.validate_runtime_inputs, []
 
     def validate(*args):
         validations.append(args[3])
         return original(*args)
 
-    monkeypatch.setattr(runtime_publication, "_validate_inputs", validate)
+    monkeypatch.setattr(runtime_publication, "validate_runtime_inputs", validate)
     blob = repo.save_blob(project, BytesIO(b"complete uncut input"), "text/plain")
     root, records = reference(), []
     records.append((root, dict(blob=blob.model_dump(mode="json")), False))

@@ -47,7 +47,7 @@ def prepare_blobs(repo, project, references, *, public_only, verified=(), text_r
     missing = (set(references) - value.blobs) | text_refs
     if missing:
         with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-            repo._acl(tx, project, write=True)
+            repo.authorize_project(tx, project, write=True)
             facts = access_facts(repo, tx)
             facts.blobs.load(project, [ref.storage_key for ref in missing])
             for ref in missing:

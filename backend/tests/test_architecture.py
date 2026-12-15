@@ -11,11 +11,19 @@ import podgen
 def imports(path, module, modules):
     tree = ast.parse(path.read_bytes(), filename=str(path))
     package = module if path.stem == "__init__" else module.rpartition(".")[0]
+    outside_store = module.startswith("podgen.") and package_name(module) != "persistence"
     for node in ast.walk(tree):
+        if outside_store and isinstance(node, ast.Attribute) and node.attr.startswith("_"):
+            match node.value:
+                case ast.Name(id="repo" | "repository") | ast.Attribute(attr="repo" | "repository"):
+                    raise AssertionError(f"{module}:{node.lineno} accesses repository.{node.attr}")
         if isinstance(node, ast.Import):
             targets = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
             base = resolve_name("." * node.level + (node.module or ""), package)
+            if outside_store and package_name(base) == "persistence" and base.startswith("podgen."):
+                for alias in node.names:
+                    assert not alias.name.startswith("_"), f"{module} imports private {base}.{alias.name}"
             targets = [
                 f"{base}.{alias.name}" if f"{base}.{alias.name}" in modules else base for alias in node.names
             ]

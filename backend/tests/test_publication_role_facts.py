@@ -89,3 +89,41 @@ def test_next_transaction_observes_missing_or_demoted_locked_member(repo, scope,
     with pytest.raises(AccessDenied):
         access()
     assert repo._read_authorization.get() is None
+
+
+def test_episode_reads_and_writes_recheck_membership_across_interfaces(repo, scope, producer, monkeypatch):
+    from podgen.episodes.production.journal import ProductionJournal
+    from podgen.web.store import WebStore
+    from tests.episode_production_support import setup_episode
+
+    project, _ = scope
+    config, *_ = setup_episode(repo, scope, producer, monkeypatch)
+    episode = ProductionJournal(repo, project, config.run_id)
+    episode.prepare(config)
+    writing = EvaluationJournal(repo, project)
+    web = WebStore(repo, project)
+    for role in ("viewer", "operator", "editor", "evaluator", "owner"):
+        with repo.database.transaction() as tx:
+            query(
+                tx,
+                "UPDATE project_members SET role=:role WHERE project_id=:p AND actor_id=:a",
+                role=role,
+                p=project,
+                a=repo.actor_id,
+            )
+        with repo.database.read_transaction() as tx:
+            if role in ("viewer", "editor"):
+                with pytest.raises(AccessDenied):
+                    episode.read()
+                with pytest.raises(AccessDenied):
+                    episode.prepare(config)
+                with pytest.raises(AccessDenied):
+                    writing.authorize(tx)
+                with pytest.raises(AccessDenied):
+                    web.authorize(tx, write=True)
+            else:
+                assert episode.read() == episode.prepare(config)
+                writing.authorize(tx)
+                web.authorize(tx, write=True)
+    with pytest.raises(AccessDenied):
+        ProductionJournal(repo.for_purpose("generation"), project, config.run_id).read()

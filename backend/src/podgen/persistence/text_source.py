@@ -9,7 +9,7 @@ from threading import Lock
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import AccessDenied
 
-from .read_authorization import _read_connection, checked_node, object_io, read_operation
+from .read_authorization import checked_node, object_io, read_connection, read_operation
 
 _CACHE = tempfile.TemporaryDirectory(prefix="podgen-unicode-")
 _LOCK = Lock()
@@ -20,7 +20,7 @@ def _authorize_binding(repo, project, reference, blob, prepared=None):
         from .execution.text import authorize_text
 
         return authorize_text(repo, *prepared, project, reference, blob)
-    with _read_connection(repo) as tx:
+    with read_connection(repo) as tx:
 
         def check():
             from .access_facts import access_facts
