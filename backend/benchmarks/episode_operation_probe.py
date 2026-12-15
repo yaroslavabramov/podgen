@@ -3,7 +3,8 @@
 From backend/, with PODGEN_TEST_DATABASE_URL pointing at an isolated migrated database:
 PYTHONPATH=benchmarks:. python -m pytest 'benchmarks/test_episode_handoffs.py::test_handoffs[4]' \
   -p episode_operation_probe --episode-probe-output=../tmp/four
-Add --episode-server-sql when pg_stat_statements.track=all. The whole measurement
+Use --episode-server-sql when pg_stat_statements.track=all. Add --episode-check-budgets
+for release candidates. The whole measurement
 includes export and the append control when present. For the original episode
 boundary sum test_setup, http_prepare, run_* and completed_resume only.
 """
@@ -21,6 +22,24 @@ from episode_sql import EpisodeSQL
 def pytest_addoption(parser):
     parser.addoption("--episode-probe-output")
     parser.addoption("--episode-server-sql", action="store_true")
+    parser.addoption("--episode-check-budgets", action="store_true")
+
+
+def check_budgets(summary):
+    phases = summary["phases"]
+    invocations = [key for key in phases if key.startswith("run_")]
+    if not invocations:
+        raise ValueError("Select a complete handoff case to check the release budgets")
+    names = ("test_setup", "http_prepare", *invocations, "completed_resume")
+    metrics = summary["sql_by_phase"]
+    budget = {0: (4000, 750), 4: (8000, 1500)}.get(len(invocations) - 1)
+    if budget:
+        assert sum(phases[k]["sql_calls"] for k in names) <= budget[0]
+        assert sum(metrics[k]["transactions"] for k in names) <= budget[1]
+    for key in ("control_before", "control_after"):
+        assert not metrics[key].get("expansion_replacements")
+    assert phases["control_after"]["sql_calls"] == phases["control_before"]["sql_calls"]
+    assert metrics["control_after"]["transactions"] == metrics["control_before"]["transactions"]
 
 
 def _capture(monkeypatch, model):
@@ -46,7 +65,10 @@ def _capture(monkeypatch, model):
 @pytest.fixture(autouse=True)
 def episode_probe(request, monkeypatch):
     destination = request.config.getoption("--episode-probe-output")
+    enforce = request.config.getoption("--episode-check-budgets")
     if not destination:
+        if enforce:
+            raise pytest.UsageError("--episode-check-budgets requires --episode-probe-output")
         yield nullcontext
         return
     from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
@@ -97,3 +119,5 @@ def episode_probe(request, monkeypatch):
         for path in request.getfixturevalue("tmp_path").rglob("master.wav")
     ]
     (output / "metrics.json").write_text(json.dumps(summary, indent=2))
+    if enforce:
+        check_budgets(summary)
