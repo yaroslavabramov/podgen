@@ -54,10 +54,11 @@ def test_concurrent_withdrawal_uses_one_snapshot_and_next_read_is_fresh(repo, sc
         return result
 
     monkeypatch.setattr(ScopeAccess, "runtime", revoke_after_leaf)
-    assert repo.get_runtime(project, root)
-    assert withdrawn
-    with pytest.raises(AccessDenied):
-        repo.get_runtime(project, root)
+    with read_operation(repo):
+        assert repo.get_runtime(project, root)
+        assert withdrawn
+        with pytest.raises(AccessDenied):
+            repo.get_runtime(project, root)
 
 
 def test_completed_memo_does_not_hide_cycles_or_cross_purpose_acl(repo, scope):

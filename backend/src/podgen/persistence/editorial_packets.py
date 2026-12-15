@@ -6,7 +6,6 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, ContractError
 
 from .database import one
-from .runtime_records import append_runtime
 
 SHARED = {"contract", "content", "source_refs", "original_input_blob"}
 FIXED = {"contract", "content", "source_ref", "shared_input_ref", "original_input_blob"}
@@ -56,6 +55,4 @@ def peek_packet(repo, project, ref, *, fixed=False):
 
 
 def publish(repo, project, ref, payload):
-    with repo.database.transaction() as tx:
-        repo._lock(tx, project)
-        return append_runtime(repo, tx, project, ref, payload, replay=True)
+    return repo.append_runtime(project, ref, payload, replay=True)

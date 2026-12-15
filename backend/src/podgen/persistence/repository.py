@@ -13,7 +13,7 @@ from .artifact_policy import CONFIG_KINDS as CONFIG_KINDS
 from .artifact_policy import HIDDEN_KINDS as HIDDEN_KINDS
 from .database import Database, one, query
 from .execution.reads import current_inputs
-from .project_access import WRITE_ROLES
+from .project_access import WRITE_ROLES, lock_project
 from .publication_rows import timestamp as timestamp
 from .read_authorization import authorization_state, authorized_read, checked_node, read_connection
 
@@ -80,9 +80,7 @@ class Repository:
         state = authorization_state(self, tx)
         if state is not None and state.transaction is tx and project_id in state.write_projects:
             return
-        # A write fence, not a topology change: waiting RR writers must retry
-        # rather than validate against a snapshot predating first SHA protection.
-        query(tx, "UPDATE projects SET validity_version=validity_version WHERE project_id=:p", p=project_id)
+        lock_project(tx, project_id)
         if state is not None and state.transaction is tx:
             state.write_projects.add(project_id)
 
@@ -218,23 +216,20 @@ class Repository:
         episode_id=None,
         audience="project",
     ):
-        from .artifact_preparation import prepare
+        from .artifact_writer import publish_revision
 
-        prepared = prepare(self, project_id, kind, payload, audience=audience)
-        with self.database.transaction() as tx:
-            return self._create(
-                tx,
-                project_id,
-                kind,
-                payload,
-                prepared=prepared,
-                producer=producer,
-                operation_id=operation_id,
-                input_refs=input_refs,
-                artifact_id=artifact_id,
-                episode_id=episode_id,
-                audience=audience,
-            )
+        return publish_revision(
+            self,
+            project_id,
+            kind,
+            payload,
+            producer=producer,
+            operation_id=operation_id,
+            input_refs=input_refs,
+            artifact_id=artifact_id,
+            episode_id=episode_id,
+            audience=audience,
+        )
 
     def create_from_stream(self, project_id, kind, stream, **kwargs):
         """Full JSON document route; the inline transport limit never truncates meaning."""
@@ -262,11 +257,9 @@ class Repository:
                 return result
 
             payload = json.load(staged, object_pairs_hook=unique)
-        from .artifact_preparation import prepare
+        from .artifact_writer import publish_revision
 
-        prepared = prepare(self, project_id, kind, payload, audience=kwargs.get("audience", "project"))
-        with self.database.transaction() as tx:
-            return self._create(tx, project_id, kind, payload, streaming=True, prepared=prepared, **kwargs)
+        return publish_revision(self, project_id, kind, payload, streaming=True, **kwargs)
 
     def _create(self, tx, project_id, kind, payload, **kwargs):
         from .artifact_writer import create_revision
@@ -291,39 +284,24 @@ class Repository:
             key = ("runtime", project_id, ref.record_kind, ref.record_id)
             return checked_node(self, tx, key, lambda: ScopeAccess(self).runtime(tx, project_id, ref))
 
-    def append_runtime(self, project_id, ref, payload, audience="project"):
+    def append_runtime(self, project_id, ref, payload, audience="project", *, replay=False):
+        from .archive_authorization import archive_write
         from .runtime_records import append_runtime
 
-        with self.database.transaction() as tx:
-            return append_runtime(self, tx, project_id, ref, payload, audience)
+        return archive_write(
+            self,
+            project_id,
+            lambda tx: append_runtime(self, tx, project_id, ref, payload, audience, replay=replay),
+        )
 
     def authorize_runtime(self, project_id, ref):
         """Freshly authorize a frozen reference without fetching its semantic body."""
         self.authorize_runtime_many(project_id, [ref])
 
-    @current_inputs
     def authorize_runtime_many(self, project_id, references):
-        from .access_facts import access_facts
+        from .runtime_reads import authorize_many
 
-        references = tuple(references)
-        with read_connection(self) as tx:
-            facts = access_facts(self, tx)
-            facts.runtimes.require(self, project_id, references)
-            from .execution.parents import authorize_parents
-
-            authorize_parents(
-                self,
-                tx,
-                project_id,
-                [
-                    ref.record_id
-                    for ref in references
-                    if facts.runtimes.rows.get((project_id, ref.record_id), {}).get("execution_input_set_id")
-                    is not None
-                ],
-            )
-            for reference in references:
-                self._runtime(tx, project_id, reference)
+        authorize_many(self, project_id, tuple(references))
 
     @current_inputs
     def get_runtime(self, project_id, ref):
@@ -334,7 +312,6 @@ class Repository:
             facts = access_facts(self, tx)
             return facts.runtimes.payload(project_id, ref)
 
-    @current_inputs
     def get_runtime_many(self, project_id, references):
         """Read at most 64 requested bodies in order, preserving duplicate references.
 
@@ -342,41 +319,17 @@ class Repository:
         metadata; returned payloads belong to this caller, not the snapshot memo.
         This local operation exposes neither its connection nor a blob-I/O lease.
         """
-        from .access_facts import access_facts
+        from .runtime_reads import read_many
 
         references = tuple(references)
-        if len(references) > 64:
-            raise ContractError("runtime_read_batch_too_large")
-        if not references:
-            return []
-        with read_connection(self) as tx:
-            facts = access_facts(self, tx)
-            facts.runtimes.require(self, project_id, references)
-            from .execution.parents import authorize_parents
+        values = read_many(self, project_id, references)
+        return [values[ref] for ref in references]
 
-            authorize_parents(
-                self,
-                tx,
-                project_id,
-                [
-                    ref.record_id
-                    for ref in references
-                    if facts.runtimes.rows.get((project_id, ref.record_id), {}).get("execution_input_set_id")
-                    is not None
-                ],
-            )
-            for reference in references:
-                self._runtime(tx, project_id, reference)
-            payloads = {
-                row["record_id"]: row["payload"]
-                for row in query(
-                    tx,
-                    "SELECT record_id,payload FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
-                    p=project_id,
-                    ids=list({reference.record_id for reference in references}),
-                ).mappings()
-            }
-            return [payloads[reference.record_id] for reference in references]
+    def get_existing_runtimes(self, project_id, references):
+        """Return a mapping of accessible checkpoints, skipping only absent IDs."""
+        from .runtime_reads import read_many
+
+        return read_many(self, project_id, tuple(references), existing_only=True)
 
     @current_inputs
     def read_runtime_blob(self, project_id, runtime_ref, blob_ref):

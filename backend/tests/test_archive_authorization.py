@@ -2,15 +2,77 @@
 
 import io
 from concurrent.futures import ThreadPoolExecutor
-from threading import Event
+from contextlib import contextmanager
+from threading import Barrier, Event
+from uuid import uuid4
 
 import pytest
+from psycopg.errors import SerializationFailure
 from sqlalchemy import event
+from sqlalchemy.exc import OperationalError
 
 from podgen.domain.errors import AccessDenied
+from podgen.persistence import archive_authorization
+from podgen.persistence.database import query
+from podgen.research.hosted.journal import ResearchJournal
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.authorization_helpers import withdraw_blob
 from tests.support.read_authorization import diamond
+
+
+def test_concurrent_publications_preserve_distinct_records_and_idempotent_replays(repo, scope):
+    journal = ResearchJournal(repo, scope[0], uuid4())
+    ready = Barrier(8)
+
+    def publish(index):
+        ready.wait(timeout=10)
+        key = str(index % 4)
+        return journal.put(key, dict(value=key))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        saved = list(pool.map(publish, range(8)))
+    assert saved[:4] == saved[4:]
+    expected = {str(i): dict(value=str(i)) for i in range(4)}
+    assert journal.get_many(expected) == expected
+
+
+def test_repeated_callback_failure_rolls_back_and_releases_connection_before_backoff(
+    repo, scope, monkeypatch
+):
+    writes, waits = [], []
+
+    def fail(tx):
+        writes.append(1)
+        query(tx, "DO $$ BEGIN RAISE EXCEPTION 'retry' USING ERRCODE='40001'; END $$")
+
+    def wait(delay):
+        assert repo.database.engine.pool.checkedout() == 0
+        waits.append(delay)
+
+    monkeypatch.setattr(archive_authorization, "sleep", wait)
+    with pytest.raises(OperationalError):
+        archive_authorization.archive_write(repo, scope[0], fail)
+    assert len(writes) == 3 and len(waits) == 2
+
+
+def test_post_commit_error_cannot_repeat_publication(repo, scope, monkeypatch):
+    journal = ResearchJournal(repo, scope[0], uuid4())
+    transaction = repo.database.snapshot_transaction
+    commits = []
+
+    @contextmanager
+    def ambiguous_commit():
+        with transaction() as tx:
+            yield tx
+        commits.append(1)
+        raise OperationalError(None, None, SerializationFailure("connection lost after commit"))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(repo.database, "snapshot_transaction", ambiguous_commit)
+        with pytest.raises(OperationalError):
+            journal.put("result", dict(value="recorded"))
+    assert len(commits) == 1
+    assert journal.get("result") == dict(value="recorded")
 
 
 def test_journal_record_checks_diamond_once_in_its_publication_transaction(repo, scope):

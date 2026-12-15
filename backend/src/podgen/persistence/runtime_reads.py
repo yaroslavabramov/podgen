@@ -1,0 +1,66 @@
+"""Authorize complete runtime roots before fetching any requested payload."""
+
+from podgen.domain.errors import ContractError
+
+from .access_facts import access_facts
+from .database import bounded_rows
+from .execution.parents import authorize_parents
+from .execution.reads import current_inputs
+from .read_authorization import read_connection
+
+
+def _authorize(repo, tx, project, references, *, existing_only=False):
+    facts = access_facts(repo, tx).runtimes
+    facts.require(repo, project, references)
+    if existing_only:
+        # Absence comes from the metadata query. A present row with the wrong
+        # kind or an inaccessible dependency must fail the entire read.
+        references = [ref for ref in references if (project, ref.record_id) not in facts.missing]
+    authorize_parents(
+        repo,
+        tx,
+        project,
+        [
+            ref.record_id
+            for ref in references
+            if facts.rows.get((project, ref.record_id), {}).get("execution_input_set_id") is not None
+        ],
+    )
+    for ref in references:
+        repo._runtime(tx, project, ref)
+    return references
+
+
+# The repository has already materialized even one-shot iterators. A stale
+# input refresh must authorize exactly the same roots on every attempt.
+@current_inputs
+def authorize_many(repo, project, references):
+    if not references:
+        return
+    with read_connection(repo) as tx:
+        repo.authorize_project(tx, project)
+        _authorize(repo, tx, project, references)
+
+
+@current_inputs
+def read_many(repo, project, references, *, existing_only=False):
+    if not existing_only and len(references) > 64:
+        raise ContractError("runtime_read_batch_too_large")
+    if not references and not existing_only:
+        return {}
+    with read_connection(repo) as tx:
+        repo.authorize_project(tx, project)
+        selected = {}
+        for offset in range(0, len(references), 64):
+            batch = references[offset : offset + 64]
+            checked = _authorize(repo, tx, project, batch, existing_only=existing_only)
+            selected.update((ref.record_id, ref) for ref in checked)
+        return {
+            selected[row["record_id"]]: row["payload"]
+            for row in bounded_rows(
+                tx,
+                "SELECT record_id,payload FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
+                selected,
+                p=project,
+            )
+        }

@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import json_text, one, query
 
 
@@ -12,9 +13,9 @@ class EditorialBranches:
 
     def bootstrap(self, project_id, episode_id, spec_ref, *, producer, operation_id, branch_id):
         repo = self.repo
-        with repo.database.transaction() as tx:
+
+        def write(tx):
             repo.authorize_project(tx, project_id, write=True)
-            repo._lock(tx, project_id)
             spec = repo._resolve(tx, project_id, spec_ref)
             if spec_ref.kind != "EpisodeSpec" or spec["episode_id"] != episode_id:
                 raise ContractError("bootstrap_spec_episode_mismatch")
@@ -62,6 +63,8 @@ class EditorialBranches:
             )
             return state
 
+        return archive_write(repo, project_id, write)
+
     def integrate(
         self,
         project_id,
@@ -76,11 +79,11 @@ class EditorialBranches:
         operation_id,
     ):
         repo = self.repo
-        with repo.database.transaction() as tx:
+
+        def write(tx):
             role = repo.authorize_project(tx, project_id, write=True)
             if role not in ("owner", "editor", "evaluator"):
                 raise AccessDenied()
-            repo._lock(tx, project_id)
             head = one(
                 tx,
                 """SELECT * FROM branch_heads WHERE project_id=:p AND episode_id=:e AND branch_id=:b FOR UPDATE""",
@@ -115,8 +118,8 @@ class EditorialBranches:
             if head is None or head["generation_epoch"] != expected_epoch:
                 raise Conflict("branch_head_or_epoch_conflict")
             # Validate current access even when returning a committed historical result.
-            repo._resolve(tx, project_id, expected_head)
-            repo._resolve(tx, project_id, decision_ref)
+            previous = repo._resolve(tx, project_id, expected_head)
+            decision = repo._resolve(tx, project_id, decision_ref)
             if receipt:
                 result = repo._resolve(
                     tx, project_id, ArtifactRef.model_validate(receipt["output"]["state_ref"])
@@ -124,14 +127,12 @@ class EditorialBranches:
                 return repo._envelope(result), UUID(receipt["output"]["event_id"])
             if head["editorial_state_id"] != expected_head.revision_id:
                 raise Conflict("branch_head_or_epoch_conflict")
-            decision = repo._resolve(tx, project_id, decision_ref)
             if (
                 decision_ref.kind != "EditorialDecision"
                 or decision["payload"]["state_ref"] != expected_head.model_dump(mode="json")
                 or decision_ref.model_dump(mode="json") not in state_payload["current_decision_refs"]
             ):
                 raise ContractError("integration_decision_binding_mismatch")
-            previous = repo._resolve(tx, project_id, expected_head)
             if state_payload["episode_spec_ref"] != previous["payload"]["episode_spec_ref"]:
                 raise ContractError("integration_changes_spec")
             state = repo._create(
@@ -192,3 +193,5 @@ class EditorialBranches:
             )
             repo._bump(tx, project_id)
             return state, event_id
+
+        return archive_write(repo, project_id, write)

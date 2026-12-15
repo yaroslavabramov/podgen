@@ -12,6 +12,7 @@ from podgen.domain.editorial_staging import StagedEditorialFile, staged_spoken_v
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.project_access import require_evaluation
 
+from .archive_authorization import archive_write
 from .runtime_records import append_runtime
 
 STAGING_IMPORTER_VERSION = "1.1"
@@ -121,11 +122,11 @@ class EditorialStaging:
         # No partial runtime publication if an active editorial rewrite changes the captured package.
         if {p: hashlib.sha256(data).hexdigest() for p, data in snapshot(root).items()} != hashes:
             raise Conflict("editorial_package_changed_during_import")
-        author_inputs = {case: [] for case in CASE_SOURCES}
-        script_views = {}
-        with repo.database.transaction() as tx:
-            repo.authorize_project(tx, project, write=True)
-            repo._lock(tx, project)
+
+        def write(tx):
+            require_evaluation(repo, tx, project, write=True)
+            author_inputs = {case: [] for case in CASE_SOURCES}
+            script_views = {}
             for path, data in files.items():
                 case = author_case(path)
                 audience = "project" if case else "evaluator"
@@ -210,6 +211,9 @@ class EditorialStaging:
                 audience="evaluator",
                 replay=True,
             )
+            return author_refs, evaluator, script_views
+
+        author_refs, evaluator, script_views = archive_write(repo, project, write)
         # Full round-trip compares current snapshot bytes/text/utterance order, never old counts/hashes.
         for path, ref in refs.items():
             saved = repo.get_runtime(project, ref)

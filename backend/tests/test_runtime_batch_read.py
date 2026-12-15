@@ -8,6 +8,7 @@ from sqlalchemy import event
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.repository import Repository
+from podgen.research.hosted.journal import ResearchJournal
 from tests.authorization_helpers import withdraw_blob
 from tests.support.read_authorization import diamond
 
@@ -56,3 +57,95 @@ def test_batch_fails_atomically_and_rechecks_withdrawal_and_purpose(repo, scope)
     withdraw_blob(repo, project, blob)
     with pytest.raises(AccessDenied):
         repo.get_runtime_many(project, [root, leaf])
+
+
+def test_outsider_cannot_trigger_dependency_reads_or_refresh(repo, scope):
+    project = scope[0]
+    root, *_ = diamond(repo, project, depth=2)
+    outsider = Repository(repo.database, repo.objects, uuid4())
+    statements = []
+
+    def capture(conn, cursor, sql, parameters, context, many):
+        statements.append(sql)
+
+    event.listen(repo.database.engine, "before_cursor_execute", capture)
+    try:
+        for check in (
+            outsider.authorize_runtime_many,
+            outsider.get_runtime_many,
+            outsider.get_existing_runtimes,
+        ):
+            with pytest.raises(AccessDenied):
+                check(project, [root])
+    finally:
+        event.remove(repo.database.engine, "before_cursor_execute", capture)
+    assert not any("runtime_records" in sql for sql in statements)
+
+
+def test_optional_checkpoints_use_the_authorization_graph_for_presence(repo, scope):
+    project = scope[0]
+    journal = ResearchJournal(repo.for_purpose("generation"), project, uuid4())
+    journal.put("present", dict(value=1))
+    repo.append_runtime(project, journal.ref("private"), dict(value=2), audience="evaluator")
+    wrong_kind = RuntimeRef(record_kind="user_input", record_id=journal.ref("wrong").record_id)
+    repo.append_runtime(project, wrong_kind, dict(value=3))
+    statements = []
+
+    def capture(conn, cursor, sql, parameters, context, many):
+        statements.append(sql)
+
+    event.listen(repo.database.engine, "before_cursor_execute", capture)
+    try:
+        assert journal.get_many(["missing"]) == {}
+        assert not any("record_id,payload FROM runtime_records" in sql for sql in statements)
+        assert journal.get_many(["missing", "present", "present"]) == {"present": dict(value=1)}
+        assert not any("SELECT record_id FROM runtime_records" in sql for sql in statements)
+        assert sum("record_id,payload FROM runtime_records" in sql for sql in statements) == 1
+        statements.clear()
+        for inaccessible in ("private", "wrong"):
+            with pytest.raises(AccessDenied):
+                journal.get_many(["present", *map(str, range(63)), inaccessible])
+        assert not any("record_id,payload FROM runtime_records" in sql for sql in statements)
+    finally:
+        event.remove(repo.database.engine, "before_cursor_execute", capture)
+
+
+def test_outer_read_observes_publication_and_later_private_alias(repo, scope):
+    project = scope[0]
+    journal = ResearchJournal(repo.for_purpose("generation"), project, uuid4())
+    value = dict(blob=journal.blob(b"new public bytes", "text/plain"))
+    with journal.read_operation():
+        assert journal.get("new") is None
+        journal.put("new", value)
+        assert journal.get("new") == value
+        repo.append_runtime(project, journal.ref("private"), value, audience="evaluator")
+        with pytest.raises(AccessDenied):
+            journal.get("new")
+
+
+@pytest.mark.parametrize("read", ["authorize_runtime_many", "get_runtime_many", "get_existing_runtimes"])
+def test_refresh_rechecks_the_original_roots_even_for_an_iterator(repo, scope, monkeypatch, read):
+    from podgen.persistence.execution import inputs
+    from podgen.persistence.execution.live import StaleInputs
+    from podgen.persistence.scope import ScopeAccess
+
+    project = scope[0]
+    root, _, blob, _ = diamond(repo, project, depth=2)
+    runtime = ScopeAccess.runtime
+    set_id = uuid4()
+    refreshed = []
+
+    def stale_once(self, tx, owner, ref):
+        if not refreshed:
+            raise StaleInputs(project, [set_id])
+        return runtime(self, tx, owner, ref)
+
+    def refresh(repo, owner, sets):
+        refreshed.extend(sets)
+        withdraw_blob(repo, owner, blob)
+
+    monkeypatch.setattr(ScopeAccess, "runtime", stale_once)
+    monkeypatch.setattr(inputs, "refresh_stale", refresh)
+    with pytest.raises(AccessDenied):
+        getattr(repo, read)(project, iter([root]))
+    assert refreshed == [set_id]

@@ -7,8 +7,6 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 
-from .runtime_records import append_runtime
-
 PURPOSES = ("brief", "dossier", "primary", "fixed_plan")
 
 
@@ -26,10 +24,7 @@ def import_document(repo, project, raw, *, source_path, purpose, scope_key):
     ref = RuntimeRef(
         record_kind="user_input", record_id=uuid5(project, "editorial-source:" + digest(payload))
     )
-    with repo.database.transaction() as tx:
-        repo._lock(tx, project)
-        append_runtime(repo, tx, project, ref, payload, replay=True)
-    return ref
+    return repo.append_runtime(project, ref, payload, replay=True)
 
 
 def read_admitted(repo, project, ref, payload, *, path, checksum, purpose):

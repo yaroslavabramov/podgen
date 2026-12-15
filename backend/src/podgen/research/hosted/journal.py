@@ -7,6 +7,7 @@ from uuid import uuid5
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict
+from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.runtime_records import append_runtime
 
@@ -30,41 +31,22 @@ class ResearchJournal:
 
     def get_many(self, keys):
         """Read existing checkpoints together, authorizing every returned body."""
-        from podgen.persistence.database import bounded_rows
-        from podgen.persistence.read_authorization import read_connection
-
-        refs = {self.ref(key).record_id: key for key in keys}
-        with self.read_operation():
-            with read_connection(self.repo) as tx:
-                self.repo.authorize_project(tx, self.project)
-                found = [
-                    refs[row["record_id"]]
-                    for row in bounded_rows(
-                        tx,
-                        "SELECT record_id FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
-                        refs,
-                        p=self.project,
-                    )
-                ]
-            values = {}
-            for offset in range(0, len(found), 64):
-                batch = found[offset : offset + 64]
-                bodies = self.repo.get_runtime_many(self.project, [self.ref(key) for key in batch])
-                values.update(zip(batch, bodies, strict=True))
-            return values
+        refs = {self.ref(key): key for key in keys}
+        values = self.repo.get_existing_runtimes(self.project, refs)
+        return {refs[ref]: body for ref, body in values.items()}
 
     def put(self, key, value):
-        with self.repo.database.transaction() as tx:
-            append_runtime(self.repo, tx, self.project, self.ref(key), value, "project", replay=True)
-        return self.ref(key)
+        return self.repo.append_runtime(self.project, self.ref(key), value, replay=True)
 
     def create_manifest(self, value):
         from .projection import empty
 
-        with self.repo.database.transaction() as tx:
-            append_runtime(self.repo, tx, self.project, self.ref("manifest"), value, "project", replay=True)
+        def write(tx):
+            ref = append_runtime(self.repo, tx, self.project, self.ref("manifest"), value, replay=True)
             self._insert_head(tx, empty())
-        return self.ref("manifest")
+            return ref
+
+        return archive_write(self.repo, self.project, write)
 
     def _insert_head(self, tx, value):
         query(
@@ -127,12 +109,15 @@ class ResearchJournal:
 
     def exchange(self, key, value, previous, updated):
         """The immutable exchange and its bounded projection commit together."""
-        with self.repo.database.transaction() as tx:
-            append_runtime(self.repo, tx, self.project, self.ref(key), value, "project", replay=True)
+
+        def write(tx):
+            ref = append_runtime(self.repo, tx, self.project, self.ref(key), value, replay=True)
             if updated["job_recorded"] and not previous["job_recorded"]:
                 self._append_job(tx, updated)
             self._update_head(tx, previous, updated)
-        return self.ref(key)
+            return ref
+
+        return archive_write(self.repo, self.project, write)
 
     def _append_job(self, tx, value):
         append_runtime(
@@ -144,7 +129,6 @@ class ResearchJournal:
                 provider_job_id=value["current"]["id"],
                 manifest_ref=self.ref("manifest").model_dump(mode="json"),
             ),
-            "project",
             replay=True,
         )
 
@@ -167,10 +151,13 @@ class ResearchJournal:
             return previous
         updated = deepcopy(previous)
         updated.update(revision=previous["revision"] + 1, job_recorded=True)
-        with self.repo.database.transaction() as tx:
+
+        def write(tx):
             self._append_job(tx, updated)
             self._update_head(tx, previous, updated)
-        return updated
+            return updated
+
+        return archive_write(self.repo, self.project, write)
 
     @contextmanager
     def lock(self, *, write=True):
