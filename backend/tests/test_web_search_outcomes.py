@@ -112,3 +112,55 @@ def test_search_failure_reaches_next_turn_and_survives_credit_retry(monkeypatch,
     assert len(successful_read_passages(journal, retry)) == int(local_read)
     usage = export_saved(journal, tmp_path, monkeypatch)["web_search"]
     assert usage["search_calls"] == usage["unsuccessful_tool_calls"] == 1 and not usage["uncertain_turns"]
+
+
+@pytest.mark.parametrize("version", [web_search.CURRENT, web_search.PARTIAL])
+@pytest.mark.parametrize("mixed", [True, False])
+def test_completed_action_missing_with_final_answer(monkeypatch, tmp_path, version, mixed):
+    from podgen.runtime.evaluation.search_receipt_recovery import reconcile
+
+    journal, profile, limits, corpus = setup_role(monkeypatch)
+    journal.snapshot["source_tool_contract"][web_search.KEY] = version
+    requests = []
+
+    def handler(request):
+        requests.append(request.url.path)
+        if request.url.path.endswith("/input_tokens"):
+            return httpx2.Response(200, json=dict(input_tokens=100))
+        item = dict(type="web_search_call", id="ws_2", status="completed")
+        return answer(json.loads(request.content), 0, ([search()] if mixed else []) + [item, final()])
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
+        gateway = ModelGateway(
+            journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
+        )
+        if version == web_search.PARTIAL:
+            with pytest.raises(RunFailure, match="provider_web_search_incomplete_or_invalid"):
+                invoke(gateway, journal.root, profile, limits)
+            assert reconcile(journal, journal.root.copy(), lambda: None)["status"] == "tool_running"
+        assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
+        journal.root["status"] = "tool_running"
+        assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
+    assert len(requests) == 2
+    usage = export_saved(journal, tmp_path, monkeypatch)["web_search"]
+    assert usage["tool_calls"] == 1 + int(mixed)
+    assert usage["search_calls"] == int(mixed)
+    assert usage["unknown_action_calls"] == 1
+    assert usage["unsuccessful_tool_calls"] == 0
+    assert successful_read_passages(journal, journal.root) == []
+
+
+def test_continuation_omits_opaque_items_and_rejects_malformed_actions():
+    unknown = dict(type="web_search_call", id="ws_2", status="completed")
+    response = dict(output=[search(), unknown, call(1)])
+    assert web_search.continuation_response(response, [])["output"] == [search(), call(1)]
+    assert response["output"][1] == unknown
+    for invalid in [
+        dict(unknown, id=""),
+        dict(unknown, status="running"),
+        dict(unknown, action={}),
+        dict(unknown, action={"type": "unexpected"}),
+        dict(unknown, id=search()["id"]),
+    ]:
+        _, error = web_search.outcomes(dict(output=[search(), invalid]), web_search.CURRENT)
+        assert error is not None

@@ -7,6 +7,7 @@ from podgen.writing.projection_versions import CURRENT
 from podgen.writing.projections import role_payload, validate_model_content
 
 from .compiler import response_request
+from .source_tool_contract import bind, catalog_view
 
 
 def compile_role_request(
@@ -22,24 +23,19 @@ def compile_role_request(
     prompt_cache_layout=None,
     source_tool_contract=None,
     messages_tool_policy=None,
+    plan_revision_check=None,
     **inputs,
 ):
     prompt_cache.validate(prompt_cache_layout, projection_version)
+    navigation = catalog_view(source_tool_contract)
     payload = role_payload(
         stage,
         materials,
         projection_version=projection_version,
-        research_navigation=bool(
-            source_tool_contract
-            and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        ),
+        research_navigation=navigation,
         **inputs,
     )
-    if (
-        source_tool_contract
-        and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        and stage == "draft"
-    ):
+    if navigation and stage == "draft":
         from .research_annex import attach as attach_annex
 
         attach_annex(
@@ -48,15 +44,16 @@ def compile_role_request(
             inputs.get("approved_plan")
             or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None),
         )
-    if source_tool_contract and source_tool_contract["version"] in (
-        "frozen-corpus-tools/7",
-        "frozen-corpus-tools/8",
-    ):
+    if navigation:
         payload["research_results"] = dict(tool="list_research_results", offset=0, version=None)
     references = reference_catalog or preview_references(materials, projection_version)
     if references is not None:
         payload = references.translate(payload)
         schema = bind_schema(schema, references)
+    if plan_revision_check is not None:
+        from podgen.writing.plan_editing.recheck import wire_comparison
+
+        payload["revision_check"] = wire_comparison(plan_revision_check, references)
     if offered(stage, projection_version):
         schema = wire_schema(schema, speaker_labels=materials.speaker_labels)
     validate_model_content(dict(instructions=instructions, schema=schema), materials.documents)
@@ -70,7 +67,6 @@ def compile_role_request(
         prompt_cache_layout=prompt_cache_layout,
         messages_tool_policy=messages_tool_policy,
     )
-    from .source_tool_contract import bind
 
     return bind(body, stage, profile, source_tool_contract)
 
@@ -91,27 +87,22 @@ def compile_reading_request(
     source_tool_contract=None,
     source_instruction_variant=None,
     messages_tool_policy=None,
+    reader_response_transport=None,
     **inputs,
 ):
     from podgen.writing.reading_views import reading_payload
 
     from .reading_workflow import base_stage
 
+    navigation = catalog_view(source_tool_contract)
     payload = reading_payload(
         base_stage(stage),
         materials,
         prompt_cache_layout=prompt_cache_layout,
-        research_navigation=bool(
-            source_tool_contract
-            and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        ),
+        research_navigation=navigation,
         **inputs,
     )
-    if (
-        source_tool_contract
-        and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        and base_stage(stage) == "revise"
-    ):
+    if navigation and base_stage(stage) == "revise":
         from .research_annex import attach as attach_annex
 
         attach_annex(
@@ -120,11 +111,7 @@ def compile_reading_request(
             inputs.get("approved_plan")
             or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None),
         )
-    if (
-        source_tool_contract
-        and source_tool_contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8")
-        and base_stage(stage) != "reader-review"
-    ):
+    if navigation and base_stage(stage) != "reader-review":
         payload["research_results"] = dict(tool="list_research_results", offset=0, version=None)
         from podgen.writing.research_materials.fact_navigation import enabled
 
@@ -134,12 +121,18 @@ def compile_reading_request(
             payload["research_results"] = (
                 fact_navigation_view if fact_navigation_view is not None else entry_catalog(materials)
             )
+    from podgen.writing.revision.context import DIALOGUE_VERSION, compact_assignment
+
     if reading_audit_context is not None:
         from podgen.writing.reading_audit.input import attach
         from podgen.writing.revision.verification import bind_assignments
 
         payload = attach(payload, reading_audit_context, fact=base_stage(stage) == "fact-review")
-        schema = bind_assignments(schema, reading_audit_context)
+        schema = bind_assignments(
+            schema,
+            reading_audit_context,
+            dialogue=inputs.get("revision_context_contract") == DIALOGUE_VERSION,
+        )
     if revision_comparison is not None:
         from podgen.writing.revision.verification import STAGES, bind_assignments
 
@@ -155,11 +148,10 @@ def compile_reading_request(
         schema = bind_schema(schema, references)
     if offered(stage, inputs.get("projection_version", CURRENT)):
         schema = wire_schema(schema, speaker_labels=materials.speaker_labels)
-    from podgen.writing.revision.context import COMPACT_VERSION
     from podgen.writing.story_views import selected_labels
 
     stable_support_ids = None
-    if base_stage(stage) == "revise" and inputs.get("revision_context_contract") == COMPACT_VERSION:
+    if base_stage(stage) == "revise" and compact_assignment(inputs.get("revision_context_contract")):
         plan = inputs.get("approved_plan") or (
             materials.fixed.plan.model_dump(mode="json") if materials.fixed else None
         )
@@ -179,10 +171,15 @@ def compile_reading_request(
     )
     from podgen.writing.research_materials.fact_source_mode import KEY, request
 
-    from .source_tool_contract import bind
+    from .reader_transport import compile_body
 
     return request(
-        bind(body, stage, profile, source_tool_contract),
+        bind(
+            compile_body(body, stage, profile, reader_response_transport),
+            stage,
+            profile,
+            source_tool_contract,
+        ),
         (source_tool_contract or {}).get(KEY),
         source_instruction_variant=source_instruction_variant,
     )

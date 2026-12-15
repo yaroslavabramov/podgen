@@ -57,9 +57,13 @@ qdrant_data/
 *.log
 logs/
 tmp/
-# Local evaluation exports and raw model replies
+
+# Keep evaluation runs private. Only decision notes belong in new reports.
 /evals/reports/**/export/
-/evals/reports/**/model-response.json
+/evals/reports/**/*.json
+/evals/reports/**/*.jsonl
+/evals/reports/**/*.py
+/evals/reports/**/*.patch
 
 # Coverage
 htmlcov/

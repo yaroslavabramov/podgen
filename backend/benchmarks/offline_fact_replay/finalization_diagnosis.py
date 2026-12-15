@@ -21,7 +21,7 @@ from podgen.runtime.evaluation.contracts import WritingRunCommand
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.reading_audit import evidence, lifecycle
 from podgen.runtime.evaluation.reading_audit.source import prepare
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.evaluation.run_materials import RunMaterials
 from podgen.writing.model_references import context_references
 from podgen.writing.reading_audit.registry import model
 from podgen.writing.source_tools import SourceCorpus
@@ -35,7 +35,7 @@ journal = EvaluationJournal(repo, UUID(state["project"]))
 run_id = UUID("a07cc6d1-c399-5979-a698-084ece565c47")
 manifest = journal.manifest(run_id)
 command = WritingRunCommand.model_validate(manifest["command"])
-materials = WritingEvaluation(repo, lambda _: None)._materials(command)
+materials = RunMaterials.for_replay(repo).load(command)
 root = journal.invocation(run_id, "fact-review")
 request = journal.read(RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"]))
 saved = journal.output(root)

@@ -8,19 +8,16 @@ from io import BytesIO
 from typing import TYPE_CHECKING
 from uuid import uuid5
 
-from pydantic import TypeAdapter
-
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.writing.card_catalog import catalog
 from podgen.writing.editorial_contract import EditorialInput, FixedEditorialInput
 
 from .editorial_packets import peek_packet
-from .editorial_source_reader import read_document, validate_bindings
+from .editorial_source_reader import SOURCE_REF, read_document, validate_bindings
 from .runtime_records import append_runtime
 
-SOURCE_REF = TypeAdapter(ArtifactRef | RuntimeRef)
 INPUT_CONTRACT = "editorial-role-packets/1"
 
 

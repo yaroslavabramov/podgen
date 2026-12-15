@@ -4,7 +4,6 @@ from copy import deepcopy
 
 from podgen.writing import ending_guidance
 from podgen.writing.ending_context_descriptions import REQUESTED_CHANGE, REVIEW_FIELDS, WHY
-
 from tests.test_neutral_planner_ending import schema
 
 
@@ -22,4 +21,6 @@ def test_exact_contextual_delta_keeps_all_other_schema_content_and_roles():
             )
         assert schema(stage, ending_guidance.CONTEXT_VERSION) == expected
     for stage in ("draft", "revise", "fact-review", "reader-review"):
-        assert schema(stage, ending_guidance.CONTEXT_VERSION) == schema(stage, ending_guidance.NEUTRAL_VERSION)
+        assert schema(stage, ending_guidance.CONTEXT_VERSION) == schema(
+            stage, ending_guidance.NEUTRAL_VERSION
+        )

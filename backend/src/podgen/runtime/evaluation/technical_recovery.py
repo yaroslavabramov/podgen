@@ -8,6 +8,7 @@ from podgen.domain.errors import Conflict
 
 from .contracts import RunFailure
 from .count_failure_evidence import count_failure_evidence
+from .reader_transport import temporary_background
 from .source_tool_recovery import evidence_target, resume_authorization, retry_request
 from .technical_recovery_policy import KIND, MAX_STAGE_REPLACEMENTS, STATES, VERSION
 
@@ -161,6 +162,20 @@ def authorize_technical_recovery(
                 data=dict(policy=VERSION, previous_status=target["status"], origin="archived_physical_turns"),
             )
             return journal.transition(target, "tool_running")
+    if allow_create and rows[-1]["invocation_id"] == target_id and interrupted_tool_call(journal, target):
+        guard()
+        from . import model_turns
+
+        last = model_turns.rows(journal, target)[-1]
+        if last["status"] == "validation_failed":  # its response was received; only our tool code failed
+            view = model_turns.TurnJournal(journal, target, last["turn_index"])
+            view.transition(view._row(), "response_completed")
+        journal.event(
+            target,
+            "technical_reconciliation_completed",
+            data=dict(policy=VERSION, previous_status=target["status"], origin="interrupted_local_tool_call"),
+        )
+        return journal.transition(target, "tool_running")
     receipt = evidence(journal, target)
     if not allow_create or rows[-1]["invocation_id"] != target_id:
         raise RunFailure("technical_recovery_not_current", run_id=command.run_id, invocation_id=target_id)
@@ -181,6 +196,15 @@ def authorize_technical_recovery(
             data=dict(policy=VERSION, previous_status=target["status"]),
         )
         return journal.transition(target, "tool_running" if physical else "response_completed")
+    # A proven tool-schema refusal has its own evidence and no ambiguous submission.
+    if receipt.get("submit_event_ref") and temporary_background(journal.request(target)):
+        raise RunFailure(
+            "response_not_retrievable"
+            if turn.get("provider_response_id")
+            else "submission_acknowledgement_unknown",
+            run_id=command.run_id,
+            invocation_id=target_id,
+        )
     if sum(row["attempt_kind"] == KIND for row in rows) >= MAX_STAGE_REPLACEMENTS:
         raise RunFailure("technical_recovery_limit_exhausted", run_id=command.run_id, invocation_id=target_id)
     original = _record(journal, target)
@@ -234,7 +258,18 @@ def resume_current(journal, command, *, gateway, load_profile, guard):
         current = rows[-1]
         if current["status"] == "completed":
             continue
-        if current["status"] not in STATES:
+        from .local_readmission import authorize as readmit
+        from .local_readmission import readmissible_access_refusal
+
+        if readmissible_access_refusal(journal, current):
+            # The saved response is admitted again without a provider call; fresh access decides.
+            return readmit(journal, command, current["invocation_id"], guard=guard)
+        if current["status"] == "validation_failed":
+            from .search_receipt_recovery import reconcile
+
+            if recovered := reconcile(journal, current, guard):
+                return recovered
+        if current["status"] not in STATES and not interrupted_tool_call(journal, current):
             return None
         try:
             # A durable intent alone says nothing about the remote outcome.
@@ -257,3 +292,31 @@ def resume_current(journal, command, *, gateway, load_profile, guard):
                 return None
             raise
     return None
+
+
+def interrupted_tool_call(journal, row):
+    """A role whose model turns all completed but whose own tool code failed on a recorded call.
+
+    Such a stop was recorded as a validation failure before local tool failures were kept resumable.
+    The model's output was never rejected, so the call can run again from the saved responses.
+    """
+    from . import model_turns
+
+    if row["status"] != "validation_failed" or row["operation_kind"] != "role":
+        return False
+    events = journal.events(row)
+    kinds = [event["event_kind"] for event in events]
+    if len(kinds) < 2 or kinds[-2:] != ["source_tool_call", "failure"] or "output_validation_error" in kinds:
+        return False
+    turns = model_turns.rows(journal, row)
+    if (
+        not turns
+        or any(turn["status"] != "response_completed" for turn in turns[:-1])
+        or turns[-1]["status"] not in ("response_completed", "validation_failed")
+        or not turns[-1].get("provider_response_id")
+    ):
+        return False
+    history = model_turns.EventHistory(journal, row)
+    calls = {record["data"]["call_index"] for record in history.of_kind("source_tool_call")}
+    results = {record["data"]["call_index"] for record in history.of_kind("source_tool_result")}
+    return bool(calls - results)

@@ -19,6 +19,12 @@ Both roles add:
 - `late_findings[]`: `{finding_index, reason_kind, previous_decision_ids[], previous_coverage_indices[], assignment_ids[], current_decision_ids[], grounds, substantive_consequence}`. One entry for each later mandatory finding. `reason_kind` is `unresolved_assignment`, `introduced_or_regression`, `context_or_evidence_changed`, or `substantive_missed_issue`. References must resolve to the exact bound prior audit, current decisions or writer tasks. Grounds and consequence are actual prose, not just an enum. Real substantive omissions remain reportable. The server validates structure and links, not whether the judgment is true.
 - `effect_on_episode`: null on the initial audit; on reread, an assessment of the edit's effect on the whole episode.
 
+### Dialogue continuity
+
+New production dialogues pin `revision_context_contract=script-edit-assignment/4`. Solo episodes retain `/3`. Preview and replay use the saved contract. A local or sequence repair may offer an additional text target marked `reply_to` for the opening sentence of the next speaker's turn. The writer can use this target only together with a direct text edit of the indicated turn or replacement of a sequence containing it. Insertions and conditional edits confer no further permissions. Later dependencies need explicit anchors. The terminal cut retains its single delete-or-decline contract.
+
+The listener recheck adds one J check per contiguous changed block from the same comparison that reconstructs the previous script. Inclusive zero-based ranges include a neighboring turn on each side where available, including across insertions and deletions. The reader judges what the surviving words presuppose in context. Every J result must be `achieved` or `still_open`. An open check requires a mandatory finding on the current script even if the original R or F assignment succeeded. Fact rechecks still receive only factual assignments. The server checks coverage and permissions. The reader judges meaning.
+
 ### Fact audit
 
 `audit = {coverage[], areas[], claim_checks[], overall_judgment}`.
@@ -155,7 +161,7 @@ The original review, source receipts and verbatim script anchors remain immutabl
 
 ### Delta factual rechecks: decision-findings/4
 
-New production manifests pin `/4` together with the English instruction in
+Production manifests pinned to `/4` use the English instruction in
 `writing/prompts/current/fact-verification.md`. First factual audits and reader
 reports retain their complete forms. Subsequent fact reviews receive the full
 current script, exact before/after edit windows, original assignments, previous
@@ -198,3 +204,38 @@ Saved `/2` and `/3` schemas, instructions, payloads, evidence transfer rules and
 existing local-readmission grants keep their pins. `/4` changes new ordinary
 rechecks; it does not replace the separately authorized local admission of a
 previously rejected response.
+
+### Evidence requirements in decision-findings/5
+
+New runs use the same delta recheck as `/4`. The provider schema for both
+readings requires at least one evidence reference for each supported or
+contradicted claim. The server still resolves references against inspected
+evidence. The reviewer decides whether a passage makes a factual assertion.
+A greeting or question may belong in coverage alone.
+
+If an initial factual report already requires revision, the reviewer may have
+also marked an unrelated claim as supported without citing evidence. Admission
+records that decision as unchecked and lists its ID in
+`reading_audit.deferred_evidence_checks`. The original response, all findings
+and the writer's assignments remain intact. The next factual review receives
+`requires_update` and an explicit reason even if the words did not change.
+It must reassess the decision or retire it with grounds. Blanket confirmation
+cannot clear it. This recovery never approves a script, invents a citation,
+changes a finding's basis or excuses a missing reference for a contradiction.
+
+A saved `/4` first fact review rejected with `audit_verdict_evidence_missing`
+can use `resume --readmit-reading INVOCATION_UUID` under the same conditions.
+The grant binds the original response to the new admission rules. The run keeps
+its original prompts, provider schemas and rejection history. A completed
+readmission replays locally and the subsequent review receives the outstanding
+decision. Tests live in `backend/tests/test_uncited_claims.py`.
+
+## Bounded recheck evidence
+
+A factual recheck receives the evidence behind the previous reading's decisions. Under `shared-packet-evidence/2` every passage behind a decision under review was sent as full text, so a thorough first reading could make the recheck request exceed the model window: on the hour history episode 36 passages (207K characters, one passage twice) produced a 116K-token first request that could not be sent (`research_context_checkpoint_unavailable`).
+
+New runs pin `reading_audit_recheck_evidence: bounded-recheck-evidence/1`. Readable passages behind decisions under review are kept as text within 60,000 characters, contradicted and unsupported decisions first; a passage already sent is not repeated; every other readable passage goes as its exact `read_source` range. A passage without one unambiguous readable range stays as text. Runs without the pin keep the earlier projection.
+
+A run created before the pin whose recheck stopped before its first request was sent may be retried once explicitly (`recheck_evidence_retry`, authorization `recheck-evidence-retry/1`). The new attempt carries the original request with only `previous_evidence` replaced by the bounded projection, binds the failure event, and is verified with the same projection; the stopped attempt and its count stay unchanged. On the episode above the retry reduced the request from 443K to 300K characters (evidence 210K to 70K, 10 of 49 passages as text) and the recheck completed.
+
+Tests: `backend/tests/test_fact_recheck_evidence.py` (budget, priority, repeated passage), `backend/tests/test_recheck_evidence_retry.py` (lineage, exact request swap). The retry authorization itself was exercised only on the production database run.

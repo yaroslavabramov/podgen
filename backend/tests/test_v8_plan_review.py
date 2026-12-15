@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
@@ -16,7 +17,6 @@ from podgen.writing.plan_review_descriptions import FIELDS
 from podgen.writing.projection_versions import V7, V8
 from podgen.writing.projections import role_payload
 from podgen.writing.reading_views import reading_payload
-
 from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
 from tests.own_plan_provider import proposal

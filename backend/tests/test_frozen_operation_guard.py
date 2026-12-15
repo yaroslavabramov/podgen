@@ -2,14 +2,15 @@
 
 import io
 from dataclasses import replace
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from podgen.domain.errors import AccessDenied
+from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.operation_guard import OperationGuard
+from podgen.runtime.evaluation.profiles import create_profile
 from tests.authorization_helpers import withdraw_blob
 from tests.test_research_material_resolver import fixture
 
@@ -31,12 +32,25 @@ def test_boundary_reauthorizes_frozen_references_without_rebuilding_materials(
     )
     fixed = journal.record(dict(blob=blob.model_dump(mode="json")))
     materials = replace(materials, fixed_ref=fixed)
+    profile = create_profile(repo, project, model="synthetic-guard", context_limit=100000).ref
+    command = WritingRunCommand(
+        run_id=uuid4(),
+        project_id=project,
+        actor_id=repo.actor_id,
+        case_id="frozen-guard",
+        author_ref=materials.shared_ref,
+        writer_profile_ref=profile,
+        reviewer_profile_ref=profile,
+        fixed_plan_input_ref=fixed,
+    )
+    manifest = dict(command=command_payload(command))
+    journal.create_run(command, manifest)
     checks = []
     guard = OperationGuard(
         generation=repo,
         journal=journal,
-        command=SimpleNamespace(project_id=project),
-        manifest={},
+        command=command,
+        manifest=manifest,
         materials=materials,
         loader=lambda _: pytest.fail("rebuilding frozen materials"),
         checkpoint=lambda: checks.append(True),

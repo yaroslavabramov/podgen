@@ -9,13 +9,19 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.writing.projections import indexed_draft
 from podgen.writing.reading_audit import VERSION
-from podgen.writing.reading_audit.consistency import DELTA_VERSION
+from podgen.writing.reading_audit.consistency import DELTA_VERSIONS
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.reading_audit.memory_projection import STABLE_REFERENCES
 from podgen.writing.reading_audit.memory_projection import from_manifest as memory_from_manifest
+from podgen.writing.reading_audit.recheck_evidence_budget import BUDGET_CHARS as EVIDENCE_BUDGET
+from podgen.writing.reading_audit.recheck_evidence_budget import KEY as EVIDENCE_KEY
+from podgen.writing.reading_audit.recheck_evidence_budget import VERSION as EVIDENCE_VERSION
+from podgen.writing.reading_audit.recheck_evidence_budget import from_manifest as evidence_from_manifest
 from podgen.writing.reading_audit.registry import from_manifest
 from podgen.writing.reading_audit.validation import decisions
+from podgen.writing.revision.context import DIALOGUE_VERSION
+from podgen.writing.revision.context import from_manifest as revision_context
 from podgen.writing.revision.task_verification import comparison
 
 from ..reading_workflow import base_stage
@@ -23,6 +29,18 @@ from ..request_payload import request_payload
 from .evidence import snapshots
 from .memory import current_packet, fingerprint, project
 from .reference_text import alias_number, fields, text_aliases
+
+
+def bounded_recheck(journal, run_id, stage, manifest):
+    """Pinned by the run, or authorized for this stage's current attempt after it did not fit."""
+    if base_stage(stage) != "fact-review" or stage == base_stage(stage):
+        return False  # only a factual recheck receives previous evidence
+    if evidence_from_manifest(manifest) == EVIDENCE_VERSION:
+        return True
+    from ..recheck_evidence_recovery import KIND
+
+    current = journal.invocation(run_id, stage)
+    return current is not None and current["attempt_kind"] == KIND
 
 
 @dataclass(frozen=True)
@@ -35,9 +53,12 @@ class AuditContext:
     retained_decisions: tuple[dict, ...] = ()
 
 
-def prepare(journal, run_id, stage, manifest, materials, script, script_ref):
+def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, bounded_evidence=None):
+    """`bounded_evidence` None infers the projection from the run pin and the stage's attempt."""
     if from_manifest(manifest) is None or base_stage(stage) not in ("reader-review", "fact-review"):
         return None
+    if bounded_evidence is None:
+        bounded_evidence = bounded_recheck(journal, run_id, stage, manifest)
     consistency = consistency_from_manifest(manifest)
     memory_projection = memory_from_manifest(manifest)
     fact = base_stage(stage) == "fact-review"
@@ -147,9 +168,15 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref):
             if fact:
                 compact["source_refs"] = [dict(ref) for ref in row["source_refs"]]
             prior_decisions.append(compact)
-            if fact and consistency == DELTA_VERSION:
+            if fact and consistency in DELTA_VERSIONS:
                 retained_decisions.append(row)
-        compared = comparison(before, script, writer, prior["output"])
+        compared = comparison(
+            before,
+            script,
+            writer,
+            prior["output"],
+            dialogue=not fact and revision_context(manifest) == DIALOGUE_VERSION,
+        )
         assignments = compared["assignments"]
         if fact:
             assignments = [row for row in assignments if row["origin"] == "fact"]
@@ -163,10 +190,14 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref):
             previous_script_in_order=compared["previous_script_in_order"],
             revision_operation=compared["revision_operation"],
         )
-        if fact and consistency == DELTA_VERSION:
+        if fact and consistency in DELTA_VERSIONS:
             from podgen.writing.reading_audit.recheck_changes import attach
 
             attach(view, before, script, stable_occurrences=stable_references)
+            if deferred := prior["reading_audit"].get("deferred_evidence_checks"):
+                from podgen.writing.reading_audit.uncited import require_reassessment
+
+                require_reassessment(view["previous_decisions"], deferred)
             complete_decisions = {row["decision_id"]: row for row in retained_decisions}
             for row in view["previous_decisions"]:
                 if row["requires_update"]:
@@ -190,7 +221,7 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref):
             )
             for alias, value in previous_evidence.items()
         ]
-        if consistency == DELTA_VERSION and view["phase"] == "recheck":
+        if consistency in DELTA_VERSIONS and view["phase"] == "recheck":
             from .. import source_tool_contract
             from .recheck_evidence import compact
 
@@ -206,7 +237,10 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref):
                 materials,
                 snapshot_index,
                 read_source_available=readable,
+                budget=EVIDENCE_BUDGET if bounded_evidence else None,
             )
+            if bounded_evidence:
+                binding[EVIDENCE_KEY] = EVIDENCE_VERSION
     binding["memory_view_hash"] = digest(view)
     binding["previous_evidence_hash"] = digest(previous_evidence)
     return AuditContext(

@@ -1,0 +1,232 @@
+# Web interface implementation
+
+## Scope and ownership
+
+`design/ui-mockup/` is the visual reference, preserved unchanged. The application
+lives in `frontend/`; feature components use shared layout, forms, dialogs and
+media controls. React owns UI state, TanStack Query owns server state, and the
+HTTP client owns transport errors. PostgreSQL is authoritative; browser storage
+contains only an unsent brief and provisional listening-check answers. No synthetic progress, charges, playback or success.
+
+The HTTP adapter lives in `podgen.web`. It owns show revisions, episode membership,
+archival and durable command submission. Existing production services exclusively
+own research, writing, paid calls, repair, acceptance and recovery. New episodes
+pin a show revision and an operator-provisioned production preset. Editing a show
+never changes a running episode. Stale edits and mismatched master revisions fail.
+
+The initial deployment is a loopback-only local operator application for one
+configured actor/project. Existing project authorization is checked on each read
+and mutation. It is not internet-facing account authentication. API credentials
+and raw production profiles are never sent to the browser. Same-origin mutation
+checks and a per-process CSRF token protect local actions.
+
+## Implementation order
+
+1. Freeze design reference and list supported capabilities.
+2. Add versioned show persistence, bounded episode reads and durable commands.
+3. Add an HTTP adapter and a single fenced background command consumer. A browser
+   disconnect cannot cancel a submitted operation. Interrupted jobs need explicit
+   resumption; the worker never blindly repeats an uncertain paid request.
+4. Implement the shell, library, show editor, composer, episode tabs and account.
+5. Bind actual WAV playback, findings, repairs, acceptance and downloads to the
+   exact episode revision. Serve media with HTTP ranges and fresh authorization.
+6. Check API authorization, concurrency, restart and idempotency; check UI empty,
+   error, pending, ready and accepted states; compare desktop/mobile to prototype.
+7. Record measurements, checks and remaining gaps here; commit only owned files.
+
+## Capability boundary
+
+Supported: persistent shows and immutable revisions; audience and target duration;
+operator-provisioned solo/dialogue profiles; editable names, host roles, manners and
+relationships with suggestions; Gemini voice discovery, confirmed samples and
+native conversation auditions (see [casting ownership](show-casting.md)); episode preparation and
+explicit start/resume; pause; archive/restore; actual production status/history;
+accepted script; audio recognition findings; contextual repair of confirmed
+findings; final acceptance; WAV, script and acceptance downloads.
+
+An installation can offer higher limits for long episodes. Set the optional
+`long_episode_limits` alongside `id`, `name` and `configuration` in the preset.
+The local installation uses the following values.
+
+```json
+{"min_minutes":60,"max_research_jobs":5,"writing_max_cost_usd":"10.00"}
+```
+
+The composer displays the offer before generation and submits both limits
+explicitly. A manually entered writing budget takes precedence. The dollar
+ceiling covers planning, writing and their reviews together. Research and audio
+are separate. One initial report and up to four follow-ups share the five jobs
+across the entire episode, including fact checking. Polling a job consumes no
+additional slot. The server enforces the research maximum for that duration.
+
+Clients omitting these fields use the original preset values. The offer does
+not change show revision identity. Each prepared episode pins the actual
+limits in its configuration. Retrying its exact request reuses those limits even
+after an offer changes. An altered configuration requires a new episode ID.
+
+A writing budget stop shows the exact stage, the writing run’s recorded cost,
+the stage ceiling and the current writing ceiling. From Progress, **Raise budget
+and continue** accepts a larger absolute USD ceiling. The worker authorizes one
+proven unsent request under the episode and writing leases. It resumes the same
+writing run with completed work retained. The ceiling and recorded cost apply to
+that writing run. Hosted research and audio keep their separate accounting.
+
+Deferred: registration/login and teams, payments/subscriptions, notifications,
+monthly spending limits, catalogs for other synthesis providers, independent language
+qualification, style/policy/lexicon controls, strict-duration guarantees, user
+plan/script approval, arbitrary text/intonation editing, source uploads and
+supplied-only research, share links, publication, MP3/captions/chapters/show notes.
+These controls must explain unavailability, never simulate success. Existing
+runtime accounting remains authoritative; no invented cost estimates or totals.
+
+## Acceptance and verification
+
+No paid generation is part of interface validation. Exercise adapters with injected
+transports and isolated test databases. Keep regression cases in tests, never tmp.
+Verify persistence after reload, stale writes, duplicate command IDs, foreign
+references, concurrent commands, denied cross-origin mutations, master version
+conflicts, range playback and download filenames. The final report must distinguish
+verified offline paths from untested provider generation.
+
+## Delivered implementation
+
+- `frontend/src/app`: routing, error boundary and responsive shell.
+- `frontend/src/components`: shared surfaces, forms, dialogs, status and feedback.
+- `frontend/src/features`: library, show editor, composer, episode views and account.
+- `frontend/src/lib`: typed transport, server queries, formatting and form lifetime.
+- `frontend/src/styles/reference`: the visual reference split into focused stylesheets
+  without changing its cascade; application-only responsive rules stay separate.
+- `podgen.web`: contracts/configuration, PostgreSQL store, preparation adapter,
+  command validation, fenced consumer, retained content views and HTTP routes.
+- Migration 0037 owns only web tables/indexes. Domain and provider behavior remain
+  in the existing production owners. Prototype files are unchanged.
+
+The local setup and operating instructions are in `frontend/README.md`. Existing
+production configurations can be provisioned without a provider call using
+`podgen.web_setup_cli`; it enables the current CLI's recognition default for new
+presets without altering the archived episode. Actual new generation still needs
+an explicit UI confirmation and enabled paid actions on the installation.
+
+Search/filtering runs in PostgreSQL before keyset pagination. Episode listing is
+bounded to 50 items; history to 100. A show catalog is currently bounded to 200
+shows per operator; creation beyond that contract fails explicitly. Larger catalogs
+need a separate paginated catalog workflow.
+A process restart marks claimed commands interrupted and keeps queued commands.
+A second consumer for the same actor/project fails startup. A dead consumer is
+reported by episode reads and blocks new command submission.
+
+## Verification
+
+[Interface verification and measurements](../../evals/reports/operations.md#interface)
+records the native HTTP tests, browser checks, complete-operation measurements and
+remaining limits. No live paid generation was used for interface validation.
+
+## Product projections and media ownership
+
+The web layer owns presentation, never canonical production state. `active` means
+an actual queued/running web command or the coordinator's live advisory lease;
+a saved `running`/`needs_attention` head alone is not activity. Historical stopped
+attempts do not enter Needs You. Only verified recordings awaiting acceptance and
+failed explicit web commands do. No historical run is silently accepted, resumed,
+merged with another run, or assigned to a fabricated show.
+
+History projects first production milestones, recording updates and explicit
+pause/resume/acceptance decisions from the retained journal. Retry codes and
+repeated internal transitions stay in the archive. It paginates milestones rather
+than filtering already paginated raw events.
+
+`editorial.py` owns independent plan/script reads. A final local script repair can
+reuse its episode's earlier approved plan. A retained draft remains readable and
+is labelled Draft. A plan failure cannot prevent the script endpoint from loading.
+`sources.py` projects the acquired research packet's titles, origin URLs and
+availability; it does not claim full reading or on-air citation from acquisition.
+No document bodies or provider transport annotations are added to the catalog.
+
+`media.py` resolves the exact authorized audio subject before every public read.
+Migration 0038 owns immutable RMS derivatives keyed by project, audio SHA-256 and
+versioned algorithm. Concurrent derivation is serialized per content key. Waveform
+construction reads at most 65,536 PCM frames at once, retains 256 bins, and invokes
+no provider. Cached peaks never cache access or episode membership. Transcript
+positions come only from the current master's saved script timeline; missing
+positions remain absent. Editorial act/chapter timestamps are not invented from
+planned durations. Archived masters without that timeline remain playable.
+
+Input expansion is constraint metadata, not a new model-use grant. Evaluators may
+refresh an old archive's constraints after a source becomes evaluator-only;
+binding/admission still explicitly authorizes all generation conditions in the
+same transaction. Revocation still closes reads. No source classification or
+archived request is changed to make an episode displayable.
+
+### One-click episode launch and episode-specific host roles
+
+The composer submits `POST /api/episodes/start`. That action owns provider-free
+preparation, exact show/episode binding and admission of one deterministic durable
+`run` command. A per-run admission lock serializes double clicks independently of
+the production execution lock. Enqueueing rechecks write authorization after
+preparation. A network replay verifies the frozen configuration and reuses its
+original command; once a command exists it does not reopen a research child that
+may already be executing. A failed enqueue leaves recoverable preparation and can
+be retried with the same run ID. The existing serial worker, coordinator, receipts
+and recovery retain ownership of all paid execution. Disabling paid actions rejects
+launch before preparation; worker unavailability is reported before admission.
+
+A two-host composer selects one stable `host-1`/`host-2` identity as storyteller.
+The compiler applies the roles to a copy of the saved cast for this episode, leaving
+names, voices, characters, relationship and saved show revision unchanged. Listener
+knowledge boundaries are compiled through the existing host contract. The resulting
+configuration and host revision are frozen normally. Solo shows omit the selector.
+
+Generate episode is the initial paid action, with no second preparation/start or
+confirmation screen. Existing prepared episodes can also be launched directly.
+Recovery and repair retain their existing controls. Local deployments must enable
+`--enable-paid-actions`; disabled installations visibly disable composer launch.
+
+
+### Guided listening review
+
+The listening-check card follows the prototype: one passage, bounded playback,
+exact script context and highlighted selection, yes/no verdicts, previous/skip,
+review progress and a summary before contextual repair. Space controls playback;
+Y/N answer without intercepting form or dialog input. A single audio element
+serves full-episode playback and previews; seeking the full player removes the
+preview boundary. Preview/navigation invokes no provider and creates no audio.
+
+`review/` owns passage projection, playback request contracts and provisional UI
+answers. Browser progress keeps one current master per actor/project/episode and review kind,
+with audio SHA-256 in its value. A replacement master ignores prior answers;
+browser storage failure leaves review usable in memory. These answers are neither
+canonical audio judgments nor acceptance records and do not synchronize devices.
+Only an explicitly confirmed repair command persists the selected defects through
+the existing authorized, revision-checked server path. Accepted masters are read-only.
+
+The findings projection exposes compact `script_spans` from existing retained
+selectors. It performs no additional archive or SQL read. Source offsets count
+Unicode code points and the view converts them to UTF-16 before highlighting.
+This preserves exact speaker/context even when archived masters lack transcript
+timestamps. Audio ranges remain recognizer hypotheses; text positions never invent
+acoustic timing. Missing spans fall back to saved timing or the expected words.
+
+After a replacement, old findings never seek the new master. Existing repair
+results are displayed; this change does not add arbitrary line editing or a new
+automatic full-master listening check after repair. See the
+[verification report](../../evals/reports/operations.md#listening).
+
+
+### Review of new takes
+
+After contextual repair, the current master's retained edits supply exact inserted
+frame ranges and script spans. The same guided card switches to **Check the new
+takes** and reviews only those replacements. Playback includes retained context
+on both sides and is bound to the replacement's audio SHA. The native master
+record ID additionally identifies the review round, because different takes may
+produce identical audio bytes. Recognition's target check is not the listener's
+verdict; no automatic “Checked” badge substitutes for a human answer.
+
+A rejected replacement can be submitted through the existing paid repair command.
+`repair_targets.py` validates the selected IDs against the latest master's saved
+replacement groups. The native V2 proposal uses the midpoint of its exact timeline
+group and replaces that whole group; it never reuses an old recognizer range on
+new audio. Proposal identity is versioned by current master and original candidate.
+The existing journal lease, immutable approval, receipt recovery, command revision
+checks and idempotency own execution. There is no new full-master recognition pass
+or change to production writing. Playback/decisions incur no provider calls.

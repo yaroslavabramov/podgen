@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.editorial_documents import import_document
@@ -25,7 +26,6 @@ from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.projection_versions import V6
 from podgen.writing.projections import role_payload
-
 from tests.author_responses import author_response, read_work
 from tests.planning_choice_cases import answer_requested_selection
 from tests.test_writing_evaluation import setup_writer as setup_writer
@@ -591,7 +591,6 @@ def test_forged_shared_envelope_cannot_open_fixed_source(repo, editorial, monkey
 
 def test_pending_raw_resume_is_disabled_but_archive_preserved(repo, setup_writer):
     from podgen.runtime.evaluation.contracts import RunFailure
-
     from tests.test_writing_evaluation import FakeProvider
 
     command, loader, _ = setup_writer
@@ -614,7 +613,6 @@ def test_real_editorial_packets_bind_every_exact_source_and_fit(repo, scope, cas
     from podgen.persistence.editorial_staging import EditorialStaging
     from podgen.runtime.evaluation.profiles import load_profile
     from podgen.runtime.evaluation.wire_budget import check_visible, visible_sizes
-
     from tests.historical_preview import replay_preview as preview_request
     from tests.test_writing_cli import ROOT as CORPUS
 
@@ -852,5 +850,11 @@ def test_keep_cannot_be_previewed_as_a_paid_revision(repo, editorial, monkeypatc
     )
     with pytest.raises(ContractError, match="preview_revision_not_required"):
         preview.preview_request(
-            uuid4(), "revise", parsed, materials, behavior_profile="existing/1", draft=draft, feedback=feedback
+            uuid4(),
+            "revise",
+            parsed,
+            materials,
+            behavior_profile="existing/1",
+            draft=draft,
+            feedback=feedback,
         )

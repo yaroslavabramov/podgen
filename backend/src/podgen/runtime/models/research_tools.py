@@ -7,23 +7,9 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.writing.research_materials.runtime_tools import REPORT_SELECTION_STAGES
 
 from . import research_history_view, search_argument_errors
+from .research_history_view import text_page
 
-PAGE = 9600
 CATALOG_PAGE = 6
-
-
-def text_page(text, start, end):
-    length = len(text)
-    stop = min(length, start + PAGE) if end is None else end
-    if not 0 <= start < stop <= length or stop - start > PAGE:
-        return dict(error="invalid_history_range", length=length)
-    return dict(
-        text=text[start:stop],
-        start=start,
-        end=stop,
-        length=length,
-        next_start=stop if stop < length else None,
-    )
 
 
 class ResearchTools:

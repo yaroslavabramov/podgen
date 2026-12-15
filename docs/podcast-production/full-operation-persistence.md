@@ -6,6 +6,14 @@ It does not replace the private execution journal or change model requests.
 ## Document acquisition and publication
 
 An acquisition operation owns its received original, extraction and publication.
+A complete research corpus runs up to three independent document acquisitions
+at once. The corpus shares one slot for browser work and extraction, including
+OCR. A worker checks the dispatch guard after acquiring the slot. Each canonical
+URL keeps its operation ID and each reported URL keeps its original position and
+citations. On a document exception, active workers finish their documents before
+the corpus lock is released. A retry resumes the saved document operations. The
+final corpus is published after every document has an outcome.
+
 The original HTTP response becomes durable before extraction starts. A received
 body and its verified content descriptor can be passed to the next local stage;
 recovery loads the archived body instead of fetching it again.
@@ -63,6 +71,12 @@ Successful steps return them to render and accounting directly. Recovery reads t
 existing journal in bounded batches; no additional audio state machine is added.
 An uncertain submit never permits automatic resend. If a write acknowledgement is
 lost, in-memory state cannot be treated as authoritative for another step.
+
+The mastering operation converts the assembled PCM into a mono playback source,
+measures it, chooses the gain against the configured loudness and headroom, then
+renders the final master. Full decoding of the delivered master supplies both
+the final measurements and the normalization check. The decoder counts frames
+and full-scale samples in blocks of 65,536 frames.
 
 ## Qualification
 

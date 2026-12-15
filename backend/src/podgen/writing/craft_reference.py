@@ -5,7 +5,7 @@ from importlib.resources import files
 
 from podgen.domain.errors import ContractError
 
-AUTHOR_STAGES = ("draft", "revise", "dual-revise", "revise-1", "revise-2")
+AUTHOR_STAGES = ("draft", "revise", "dual-revise", "revise-1", "revise-2", "revise-3")
 
 
 def load_reference(output_language):

@@ -174,6 +174,13 @@ class Repository:
             self._verify_hash(tx, row)
             return self._envelope(row)
 
+    @current_inputs
+    def get_many(self, project_id, references):
+        """Authorize the union once and return verified revisions in request order."""
+        from .artifact_reads import read_many
+
+        return read_many(self, project_id, references)
+
     def save_blob(self, project_id, stream, media_type, **kwargs):
         from .blob_publication import save_blob
 
@@ -306,9 +313,10 @@ class Repository:
     def authorize_runtime_many(self, project_id, references):
         from .access_facts import access_facts
 
+        references = tuple(references)
         with _read_connection(self) as tx:
             facts = access_facts(self, tx)
-            facts.runtimes.prefetch(project_id, references)
+            facts.runtimes.require(self, project_id, references)
             from .execution.parents import authorize_parents
 
             authorize_parents(
@@ -351,7 +359,7 @@ class Repository:
             return []
         with _read_connection(self) as tx:
             facts = access_facts(self, tx)
-            facts.runtimes.prefetch(project_id, references)
+            facts.runtimes.require(self, project_id, references)
             from .execution.parents import authorize_parents
 
             authorize_parents(

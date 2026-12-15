@@ -17,8 +17,11 @@ COST_AUTHORIZATION = "run-cost-budget-retry/1"
 COST_FAILURE = "run_cost_budget_exceeded"
 
 
-def _attempts(journal, run_id):
-    return [row for stage in journal.manifest(run_id)["stages"] for row in journal.attempts(run_id, stage)]
+def attempt_snapshot(journal, run_id, *, manifest=None):
+    manifest = manifest if manifest is not None else journal.manifest(run_id)
+    stages = manifest["stages"]
+    rows = journal.attempts_many(run_id, stages)
+    return [row for stage in stages for row in rows[stage]]
 
 
 def _charged_before(journal, target, rows):
@@ -51,10 +54,11 @@ def _evidence(journal, target):
     return receipt, rejected["input_tokens"]
 
 
-def effective_ceiling(journal, run_id):
+def effective_ceiling(journal, run_id, *, manifest=None, attempts=None):
     """Validate every immutable grant against its original failure and exact request, in run order."""
-    ceiling = journal.manifest(run_id)["command"]["limits"]["max_total_input_tokens"]
-    rows = _attempts(journal, run_id)
+    manifest = manifest if manifest is not None else journal.manifest(run_id)
+    ceiling = manifest["command"]["limits"]["max_total_input_tokens"]
+    rows = attempts if attempts is not None else attempt_snapshot(journal, run_id, manifest=manifest)
     previous = {}
     for row in rows:
         if row["attempt_kind"] == KIND:
@@ -109,15 +113,16 @@ def _same_request(journal, row, parent):
     }
 
 
-def effective_cost_limit(journal, run_id):
+def effective_cost_limit(journal, run_id, *, manifest=None, attempts=None):
     """The pinned USD limit raised only by validated grants, in run order; None without a budget."""
     from . import cost_budget
 
-    budget = cost_budget.active(journal.manifest(run_id))
+    manifest = manifest if manifest is not None else journal.manifest(run_id)
+    budget = cost_budget.active(manifest)
     if budget is None:
         return None
     limit, previous = budget["limit_microusd"], {}
-    for row in _attempts(journal, run_id):
+    for row in attempts if attempts is not None else attempt_snapshot(journal, run_id, manifest=manifest):
         auth = (
             (request_record(journal, row).get("authorization") or {}) if row["attempt_kind"] == KIND else {}
         )
@@ -152,7 +157,7 @@ def effective_cost_limit(journal, run_id):
 def authorize_total_input_retry(
     journal, command, target_id, ceiling, *, guard, allow_create=True, max_total_usd=None
 ):
-    rows = _attempts(journal, command.run_id)
+    rows = attempt_snapshot(journal, command.run_id)
     target = next((row for row in rows if row["invocation_id"] == target_id), None)
     if target is None:
         raise RunFailure("total_input_retry_not_eligible", run_id=command.run_id)
@@ -230,6 +235,10 @@ def _authorize_cost(journal, command, rows, target, receipt, count, max_total_us
     if _failure_code(journal, receipt) != COST_FAILURE or max_total_usd is None:
         raise RunFailure("run_cost_retry_not_eligible", run_id=command.run_id, invocation_id=target_id)
     requested = cost_budget.microusd(max_total_usd)
+    manifest = journal.manifest(command.run_id)
+    budget = cost_budget.active(manifest)
+    if command.episode_editorial_policy is not None and budget is not None:
+        requested -= budget["spent_before_microusd"]
     child = next(
         (row for row in rows if row["attempt_kind"] == KIND and row["parent_invocation_id"] == target_id),
         None,
@@ -239,7 +248,7 @@ def _authorize_cost(journal, command, rows, target, receipt, count, max_total_us
             raise Conflict("run_cost_allowance_changed")
         effective_cost_limit(journal, command.run_id)
         return child
-    previous = effective_cost_limit(journal, command.run_id)
+    previous = effective_cost_limit(journal, command.run_id, manifest=manifest, attempts=rows)
     if previous is None or requested <= previous:
         raise RunFailure("run_cost_allowance_invalid", run_id=command.run_id, invocation_id=target_id)
     if not allow_create or rows[-1]["invocation_id"] != target_id:

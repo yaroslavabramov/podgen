@@ -4,6 +4,10 @@ The planner selects a way through the material, the writer delivers spoken text,
 
 ## Plan a complete account
 
+The [planner](../../backend/src/podgen/writing/prompts/current/planner.md) reads the research report and compares possible stories before assigning time to acts. When a question could change the selection, the planner may commission a focused investigation immediately, alongside independent searches and reads. Each question should distinguish between real choices. The planner inspects the results and the underlying evidence before deciding. For a broad subject the first local search explores an alternative to the main account. A focused question may warrant a single story. There is no quota for topics or follow-ups.
+
+[Revision](../../backend/src/podgen/writing/prompts/current/plan-revision.md) starts from the candidate and the editorial findings. The planner checks retained sources and reads promising passages before commissioning a follow-up in a later turn if a significant gap remains. Both instructions are frozen in the writing manifest. Neither triggers automatic research.
+
 The plan names the central question, listener promise, working answer, opening, development and ending. Each act changes what the audience understands. Specify what must already be clear and how the new scene, observation or decision makes the next act possible. Keep facts, source provenance and creative choices distinguishable. Available evidence leaves the planner free to choose its strongest route.
 
 ```text

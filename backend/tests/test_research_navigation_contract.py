@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
+
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.research.materials.contracts import ResearchPacket, ResearchSource
@@ -23,8 +24,8 @@ from podgen.runtime.models.research_tools import ResearchTools
 from podgen.sources.material_requests import MaterialResolution, SourceAdmission
 from podgen.writing.editorial_contract import Assignment, SourceDocument
 from podgen.writing.materials import AuthorDocument
+from podgen.writing.prompts import composition
 from podgen.writing.source_tools import SourceCorpus, attach_task_passages, resolve_review_reads
-
 from tests import FIXTURES
 from tests.own_plan_provider import proposal
 
@@ -192,9 +193,8 @@ def test_v7_plan_has_catalog_navigation_and_keeps_the_literary_instructions(rese
     for source in research_materials.packet.sources:
         assert source.reported_url not in json.dumps(payload)
     assert "RESEARCH_ONLY" not in json.dumps(payload)
-    old = json.loads((BASELINE / "plan.json").read_text())["instructions"]
-    marker = "# Reading the supplied research materials"
-    assert body["instructions"].split(marker)[0] == old.split(marker)[0]
+    # A fresh request uses the complete current role. The archived bytes are checked in replay above.
+    assert body["instructions"].startswith(composition.research("plan", "solo"))
     names = {tool["name"] for tool in body["tools"]}
     assert {"list_sources", "request_source", "request_research", "save_working_state"} <= names
     contract = create(SimpleNamespace(name="production/1"), research_materials)
@@ -236,8 +236,7 @@ def test_research_navigation_respects_independent_reading_inputs(research_materi
             "audit_context",
         }
         assert body["tools"] == [] and body["tool_choice"] == "none"
-        archived = json.loads((BASELINE / "reader-review.json").read_text())
-        assert body["instructions"] == archived["instructions"]
+        assert body["instructions"] == composition.body("reader-review", payload["format"])
     else:
         assert payload["evidence"] == []
         assert payload["source_bibliography"]["tool"] == "list_sources"
@@ -438,7 +437,7 @@ def test_v8_preserves_complete_non_fact_request(research_materials, monkeypatch,
 
     run = uuid4()
     inputs = dict(approved_plan=_plan(research_materials)) if stage == "draft" else {}
-    current = create(SimpleNamespace(name="production/1"), research_materials)
+    current = json.loads((BASELINE / "contract-v8.json").read_text())
     # Compare the two released contracts before the explicit planning-tool scoping change.
     current.pop("role_tool_scope")
     original = deepcopy(current)
@@ -488,7 +487,8 @@ def test_selection_instructions_match_tools_executable_by_the_role(stage):
 
     assert ("select_research_result" in offered(policy)) == selects
     assert ("select_research_result" in contract.instructions("Task", stage, policy)) == selects
-    historical = {k: v for k, v in policy.items() if k != ROLE_TOOL_KEY}
+    historical = json.loads((BASELINE / "contract-v8.json").read_text())
+    historical.pop(ROLE_TOOL_KEY)
     assert "select_research_result" in offered(historical)
     assert "select_research_result" in contract.instructions("Task", stage, historical)
     assert offered(policy) == (

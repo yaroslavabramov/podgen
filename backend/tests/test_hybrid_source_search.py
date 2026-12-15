@@ -5,6 +5,7 @@ import io
 import json
 
 import pytest
+
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.assets import prepare, verify
 from podgen.retrieval.config import profile
@@ -12,7 +13,6 @@ from podgen.retrieval.hybrid import HybridSearch
 from podgen.retrieval.memory import MemoryIndex
 from podgen.writing.source_tools.contracts import Search
 from podgen.writing.source_tools.corpus import Source
-
 from tests.source_search_support import TinyModels
 
 

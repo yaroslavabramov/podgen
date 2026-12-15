@@ -33,6 +33,7 @@ def next_head(previous, command):
         },
         "tool_intent": {"tool_running", "response_completed"},
         "tool_result": {"tool_running", "response_completed"},
+        "tool_reconciled": {"tool_running"},
         "attempt_output": {"completed"},
         "attempt_failed": {"failed", "validation_failed", "outcome_unknown"},
         "authorized_replacement": {"prepared"},

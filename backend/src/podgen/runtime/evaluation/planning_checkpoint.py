@@ -7,7 +7,7 @@ from uuid import UUID, uuid5
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
 
-from .planning import clearance_ref
+from .plan_clearance import clearance_ref
 
 
 def _mark_id(run_id, event):

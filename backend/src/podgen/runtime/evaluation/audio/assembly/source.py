@@ -1,3 +1,4 @@
+from podgen.audio.synthesis import speech
 from podgen.audio.synthesis.contracts import SparseDirection
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
@@ -26,6 +27,7 @@ def prepare_sources(journal, config, *, samples=None, outcomes=()):
         return dict(
             profile=p["profile"],
             script_ref=p["source"]["source_script_ref"],
+            speech_projection=p["source"].get("speech_projection"),
             script_hash=p["source"]["source_script_hash"],
             outcome_ref=p["source"]["outcome_ref"],
             direction=p["source"]["source"]["direction"],
@@ -35,15 +37,19 @@ def prepare_sources(journal, config, *, samples=None, outcomes=()):
         raise ContractError("assembly_parts_profile_style_or_script_mismatch")
     outcome_ref = RuntimeRef.model_validate(first["source"]["outcome_ref"])
     outcome = journal.base.read(outcome_ref)
+    projection = first["source"].get(speech.KEY)
     full = import_fragment(
         journal,
         Fragment(
             fragment_id="assembly-full-source",
             outcome_ref=outcome_ref,
+            speech_projection=projection,
             selections=[
-                UtteranceSelection(utterance_index=i) for i in range(len(outcome["output"]["utterances"]))
+                UtteranceSelection(utterance_index=i)
+                for i, _ in speech.spoken_rows(outcome["output"], projection)
             ],
             direction=SparseDirection.model_validate(first["source"]["source"]["direction"]),
+            speaker_voices=merged_voices(p["source"]["source"] for p in parts),
         ),
         {RuntimeRef.model_validate(value.binding["records"][0]["ref"]): value for value in outcomes},
     )
@@ -55,3 +61,13 @@ def prepare_sources(journal, config, *, samples=None, outcomes=()):
     if selectors != full["selectors"] or utterances != full["source"]["utterances"]:
         raise ContractError("assembly_requires_full_ordered_utterance_coverage")
     return full, parts
+
+
+def merged_voices(sources):
+    """The one voice of each dialogue speaker across the parts; a solo episode has none."""
+    voices = {}
+    for source in sources:
+        for speaker, voice in source.get("speaker_voices", {}).items():
+            if voices.setdefault(speaker, voice) != voice:
+                raise ContractError("assembly_speaker_voice_conflict")
+    return voices

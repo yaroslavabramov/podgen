@@ -31,7 +31,7 @@ def completed_result(generation, journal, command, manifest):
             generation.get(command.project_id, ArtifactRef.model_validate(value))
     proof = None
     if command.plan_mode == "own-plan":
-        from .planning import verify_clearance
+        from .plan_clearance import verify_clearance
 
         proof = verify_clearance(journal, command.run_id)
     from .finalization import final_ref, finalization_view, read_finalization

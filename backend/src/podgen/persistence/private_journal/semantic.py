@@ -82,6 +82,10 @@ def publish(repo, tx, project, command):
         raise ContractError("invalid_semantic_execution_sources")
     if command.entry_id not in sources:
         raise ContractError("semantic_result_missing_own_checkpoint")
+    from .lineage import lineage
+
+    # A continuation may cite reads retained by the runs it continues, under their own access.
+    runs = lineage(tx, project, command.run_id)
     # A complete audit may cite many earlier reads. Its semantic provenance is
     # separate from the few control parents of an individual external operation.
     for offset in range(0, len(sources), 64):
@@ -90,16 +94,19 @@ def publish(repo, tx, project, command):
             query(
                 tx,
                 """SELECT entry_id,run_id,input_set_id FROM execution_entries
-            WHERE project_id=:p AND run_id=:r AND entry_id=ANY(CAST(:ids AS uuid[]))""",
+            WHERE project_id=:p AND run_id=ANY(CAST(:runs AS uuid[])) AND entry_id=ANY(CAST(:ids AS uuid[]))""",
                 p=project,
-                r=command.run_id,
+                runs=runs,
                 ids=list(batch),
             ).mappings()
         )
         if {row["entry_id"] for row in rows} != set(batch):
             raise ContractError("semantic_execution_source_missing")
-        for run_id, set_id in {(row["run_id"], row["input_set_id"]) for row in rows}:
-            access.inputs(repo, tx, project, run_id, set_id)
+        sets_by_run = {}
+        for row in rows:
+            sets_by_run.setdefault(row["run_id"], set()).add(row["input_set_id"])
+        for run_id, sets in sets_by_run.items():
+            access.input_sets(repo, tx, project, run_id, [(s, False) for s in sets])
         access.entry_privacy(tx, project, batch)
     references = {ref.record_id for _, _, ref in walk_values(result.payload) if isinstance(ref, RuntimeRef)}
     aliases = {}

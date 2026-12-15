@@ -3,7 +3,7 @@
 from uuid import UUID
 
 from podgen.domain.errors import Conflict, ContractError
-from podgen.persistence.database import one
+from podgen.persistence.database import one, query
 
 from .contracts import ACCOUNTING_FIELDS, ChargeChange
 
@@ -31,24 +31,32 @@ def changes(tx, project, command):
             raise ContractError("invalid_private_charge_revision")
         if change.evidence_entry_id not in (*command.parents, command.entry_id):
             raise ContractError("private_charge_evidence_not_bound")
-        old, new = vector(change.old), vector(change.new)
-        row = one(
+        vector(change.old)
+        vector(change.new)
+    previous = {}
+    if command.charges:
+        for row in query(
             tx,
-            """SELECT charge_changes FROM execution_entries
-            WHERE project_id=:p AND run_id=:r AND charge_operations @> ARRAY[CAST(:op AS uuid)]
-            ORDER BY revision DESC LIMIT 1""",
+            """SELECT requested.operation_id,prior.charge_changes
+            FROM unnest(CAST(:ids AS uuid[])) requested(operation_id)
+            LEFT JOIN LATERAL(SELECT charge_changes FROM execution_entries
+              WHERE project_id=:p AND run_id=:r AND charge_operations @> ARRAY[requested.operation_id]
+              ORDER BY revision DESC LIMIT 1) prior ON true""",
             p=project,
             r=command.run_id,
-            op=change.operation_id,
-        )
-        prior = (
-            next(
-                (item for item in row["charge_changes"] if item["operation_id"] == str(change.operation_id)),
+            ids=[c.operation_id for c in command.charges],
+        ).mappings():
+            previous[row["operation_id"]] = next(
+                (
+                    item
+                    for item in row["charge_changes"] or []
+                    if item["operation_id"] == str(row["operation_id"])
+                ),
                 None,
             )
-            if row
-            else None
-        )
+    for change in command.charges:
+        old, new = vector(change.old), vector(change.new)
+        prior = previous[change.operation_id]
         if (prior["revision"] if prior else 0) != change.expected_revision or (
             vector(prior["new"]) if prior else {}
         ) != old:

@@ -4,14 +4,14 @@ import json
 from copy import deepcopy
 
 import pytest
+from pydantic import ValidationError
+
 from podgen import writing_cli
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.reading_outcome import read_outcome
 from podgen.runtime.models.contracts import WireReply
-from pydantic import ValidationError
-
 from tests.source_excerpt_cases import pin_before_reading_audit
 from tests.test_editorial_independence import invoke, payload
 from tests.test_independent_readings import setup_review
@@ -123,6 +123,9 @@ def test_normal_cycle_rejects_open_required_task_before_false_finalization(
     # Simulate a finalized /2 record written before the validator fix. The
     # original immutable fixture is not modified in storage.
     with monkeypatch.context() as corrupt:
+        # A legacy outcome predates the current validation proof. Force a new
+        # validator identity so all three entry points replay the saved review.
+        corrupt.setattr("podgen.runtime.evaluation.reading_validation.VERSION", "test-recertification/1")
         corrupt.setattr(EvaluationJournal, "output", invalid_saved_review)
         with pytest.raises(ValidationError, match="keep_has_open_task"):
             read_outcome(journal, options["run_id"])

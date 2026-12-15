@@ -19,7 +19,7 @@ from podgen.retrieval.preview import page
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
-from podgen.writing.research_materials.runtime_tools import source_definitions
+from podgen.writing.research_materials.tool_catalog import search as search_declaration
 from podgen.writing.source_tools.contracts import definitions
 from podgen.writing.source_tools.corpus import Source
 from tests.source_search_support import TinyModels
@@ -219,13 +219,12 @@ def test_preview_checks_access_for_visible_variant_sources_beyond_inline_aliases
 
 @pytest.mark.parametrize("persistent", [False, True])
 def test_new_tool_schema_preserves_complete_existing_field_instructions(persistent):
-    old = definitions(retrieval=True)
-    new = definitions(retrieval=True, retrieval_policy=PASSAGE_POLICY)
-    if persistent:
-        old = source_definitions(old)
-        new = source_definitions(new, retrieval_policy=PASSAGE_POLICY)
-    before = next(t for t in old if t["name"] == "search_sources")["parameters"]
-    after = next(t for t in new if t["name"] == "search_sources")["parameters"]
+    def parameters(policy):
+        if persistent:
+            return search_declaration(policy=policy, reports=True, repeated=False)["parameters"]
+        return definitions(retrieval=True, retrieval_policy=policy)[0]["parameters"]
+
+    before, after = parameters(None), parameters(PASSAGE_POLICY)
     for key, value in before["properties"].items():
         assert after["properties"][key] == value
     assert "any supported language" in after["properties"]["query"]["description"]
@@ -324,3 +323,17 @@ def test_fingerprint_backfill_accepts_an_identical_concurrent_writer(repo, scope
     monkeypatch.setattr(passage_index, "read_sources", concurrent)
     index.prepare_passages({"S1": doc})
     assert index.candidates("needle", vector[0], {"S1"}, 2, group_exact=True)["dense"]
+
+
+def test_grouped_search_still_rejects_missing_fingerprints(repo, scope):
+    from podgen.retrieval import RetrievalUnavailable
+
+    journal, ref = admitted(repo, scope[0])
+    index = PostgresSearchIndex(journal, ref, profile())
+    doc = document("needle precise original evidence")
+    vector = np.eye(1, 384, dtype=np.float32)
+    index.add_document("S1", doc, [(0, len(doc.text))], "en", vector)
+    with repo.database.transaction() as tx:
+        query(tx, "UPDATE source_search_chunks SET passage_sha256=NULL WHERE project_id=:p", p=scope[0])
+    with pytest.raises(RetrievalUnavailable, match="source_search_passage_fingerprint_missing"):
+        index.candidates("needle", vector[0], {"S1"}, 3, group_exact=True)

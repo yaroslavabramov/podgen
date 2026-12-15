@@ -112,6 +112,14 @@ Render the approved target with its neighboring sentences and the same voice and
 
 Provide one continuous after-preview containing both joins and the complete corrected passage. Save the new master, timeline delta, frame map and unresolved timing references. Keep playback, captions and chapters pinned to the same edition. A wrong parent hash, an uncertain boundary or missing context prevents application to that master.
 
+### Recognition review and finding-based replacement
+
+Fidelity candidates compare the script with independent recognition. Version 6 treats a digit token and exactly one spoken form of that number (`num2words-ru-integer-forms/1`, `num2words==0.5.14`) as equivalent. Version 7 adds a `review_route` to each candidate under `fidelity-review-routing/1` ([schema](audio/fidelity-candidates-v7.schema.json)): `automatic_repair` when the recording adds or loses at least three content words, which the system re-synthesises itself; `recognition_variant` when the recogniser wrote the same words differently (another form of the same lemma under `pymorphy3==2.0.6`, or a name in another script), folded away from the user; and user review for everything else.
+
+Proposal `/3` derives its range from a confirmed recognition finding, not from a time: `candidate_id` and `recognition_audit_id` are required, and `approximate_seconds` and offsets are forbidden. It takes every consecutive spoken unit of the frame map that contains the finding's script words, or for an insertion the script position between the neighbouring words; the selected range must contain them. The approximate-time proposal remains for a defect a person reports by ear.
+
+After localisation `audio-local-extraction/2` carries `target_check` (`audio-local-target-check/1`): the recognised words of the inserted phrase are compared with its script text using the same alignment and routes as the full check. `heard_as_written` is true when only recogniser variants remain. This is the check after a replacement; the rest of the master is unchanged audio and is not transcribed again.
+
 ## Operator entry points
 
 The [episode CLI](episode-production.md) owns production rendering. The following dedicated entry points cover evaluation and repair. Each supports `--help` without calling a provider.

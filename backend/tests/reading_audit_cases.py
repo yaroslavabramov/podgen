@@ -68,7 +68,11 @@ def report(
     assignments = [
         dict(
             assignment_id=row["id"],
-            outcome="still_open" if still_open else "solved_differently",
+            outcome="still_open"
+            if still_open
+            else "achieved"
+            if row.get("origin") == "dialogue"
+            else "solved_differently",
             judgment="The actual change was compared with this assignment.",
             followup_finding=0 if still_open else None,
         )

@@ -89,8 +89,8 @@ def test_turn_selection_reads_only_target_bodies_and_enforces_projection_binding
     fetched = []
 
     def capture(conn, cursor, statement, parameters, context, many):
-        if "SELECT payload FROM runtime_records WHERE" in statement:
-            fetched.append(parameters)
+        if "SELECT e.*,w.actor_id" in statement and "e.archive_ids &&" in statement:
+            fetched.append(parameters["ids"])
 
     event.listen(repo.database.engine, "before_cursor_execute", capture)
     try:
@@ -98,11 +98,24 @@ def test_turn_selection_reads_only_target_bodies_and_enforces_projection_binding
         assert len(evidence.events(evidence.turn)) == 3
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", capture)
-    assert len(fetched) == 3
-    assert not any(str(ref.record_id) in repr(fetched) for ref in other_refs)
-    malformed = journal.read(selected_refs[0])
-    malformed["data"]["source_turn_index"] = 62
-    malformed_ref = journal.record(malformed)
+    assert len(fetched) == 1
+    assert set(fetched[0]) == {ref.record_id for ref in selected_refs}
+    assert set(fetched[0]).isdisjoint(ref.record_id for ref in other_refs)
+    # Only a legacy invocation can own a legacy event. A private request alias
+    # is not a runtime record referenced by that table's foreign key.
+    request_ref = journal.record(dict(body="historical request"))
+    malformed_ref = journal.record(dict(data=dict(source_turn_index=62)))
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            """INSERT INTO evaluation_model_invocations
+               (project_id,run_id,invocation_id,stage,status,request_record_id)
+               VALUES(:p,:r,:i,'draft','prepared',:request)""",
+            p=project,
+            r=command.run_id,
+            i=root["invocation_id"],
+            request=request_ref.record_id,
+        )
     with (
         pytest.raises(IntegrityError, match="evaluation_event_turn_mismatch"),
         repo.database.transaction() as tx,

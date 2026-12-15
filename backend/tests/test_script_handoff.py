@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.role_schema import response_schema
@@ -15,7 +16,6 @@ from podgen.writing.model_references import ModelReferences
 from podgen.writing.projection_versions import V6, V7, V8
 from podgen.writing.projections import actionable_feedback, role_payload
 from podgen.writing.reading_views import reading_payload
-
 from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
 from tests.schema_cases import wire_hash

@@ -15,6 +15,15 @@ from podgen.runtime.models.research_binding import bind, request_arguments
 VERSION = "episode-material-question/2"
 
 
+def material_questions(journal, result):
+    if result.get("material_request"):
+        return [result["material_request"]], result.get("last_script_ref")
+    if result.get("review_status") != "needs_material":
+        return [], None
+    outcome = journal.read(RuntimeRef.model_validate(result["outcome_ref"]))
+    return collect(journal, outcome)
+
+
 def collect(journal, outcome):
     references = [RuntimeRef.model_validate(ref) for ref in outcome["reading_refs"].values()]
     records = journal.read_many(references)
@@ -72,8 +81,8 @@ def resolve(parent, writing_runner, progress, question, guard):
     if arguments["script_context"]["script_hash"] != record["script_hash"]:
         raise ContractError("episode_material_question_script_mismatch")
     command = saved_command(parent.repo, parent.project, run_id)
-    resolver = writing_runner.material_resolver(
-        command, writing_runner._materials(command), manifest=manifest
+    resolver = writing_runner.materials.resolver(
+        command, writing_runner.materials.load(command), manifest=manifest
     )
     operation = uuid5(parent.run_id, "terminal-material/2:" + digest(question))
     result = resolver.resolve(

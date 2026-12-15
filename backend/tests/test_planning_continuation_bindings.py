@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
@@ -15,7 +16,6 @@ from podgen.runtime.evaluation.planning_continuation.source import build_command
 from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
 from podgen.runtime.evaluation.profiles import load_profile
 from podgen.runtime.evaluation.service import WritingEvaluation
-
 from tests.historical_preview import replay_preview as preview_request
 from tests.planning_continuation_cases import ContinuationProvider, failed_source
 from tests.test_own_plan import own_dataset as own_dataset

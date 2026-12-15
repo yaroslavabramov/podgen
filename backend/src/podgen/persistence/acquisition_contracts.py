@@ -27,7 +27,7 @@ class OriginalReceipt(Contract):
     status_code: int
     headers: dict[str, str]
     acquired_at: Text
-    acquisition_kind: Literal["http", "browser_snapshot", "upload", "connector"]
+    acquisition_kind: Literal["http", "browser_snapshot", "browser_download", "upload", "connector"]
     limitations: list[str]
 
 
@@ -50,6 +50,7 @@ class ExtractedReceipt(Contract):
 
 
 class DocumentOutcome(Contract):
+    transfer_failure: Literal["size_limit", "timeout", "incomplete"] | None = None
     source: AcquiredSource | None
     diagnostics: list[str] | None = None
 

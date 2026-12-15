@@ -1,0 +1,34 @@
+# Editorial decisions
+
+The numbers describe individual saved cases. They are not estimates of population-level quality.
+
+## Plan review
+
+A qualification is useful when it changes what the evidence establishes. Repeating the same warning about incomplete evidence in every scene distracts from the story. Removing every caveat can turn a defensible claim into a false one.
+
+| Comparison | What happened | Decision |
+| --- | --- | --- |
+| Stronger first instruction, then planner self-review | Both left repeated qualifications in an eight-chapter history plan. Repeating an instruction gave no reliable check on what the planner had just written. | Keep an independent review. |
+| Single general reading with an extra instruction | It detected both known factual problems and none of the 12 annotated qualifications in one control. A dedicated reading found seven. | Give the general and qualification readings separate tasks. |
+| Direct copyedits to saved plans | Two passes removed ten of eleven marked instances in one comparison. Different samples had different denominators. Edited text alone did not test the planner's response to an assignment. | Retain the offline comparison. In production the editor reports findings and the planner makes the changes. |
+| Require every observation to disappear | Already acceptable text could return to revision over preferences. On the original cable plan five observations produced no required change. The original Snow plan had a real dating problem. Both revised controls passed. | Only required assignments trigger another pass. Recheck the revised plan against what was requested, including consequences elsewhere. |
+
+The [operator controls](../operator/editorial-judgment/README.md) separate the old copyedit experiment from the production revision contract. For each comparison read the entire candidate, both reviews and the revision. An empty findings list is inconclusive on its own.
+
+## Long form
+
+The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
+
+Evaluate additional time by looking for a new event, dispute, piece of evidence or viewpoint. A return to an earlier detail can be useful when it answers a different question. In the Rome passage the examples changed but several turns explained the same rule about status. Cutting a paragraph alone would shorten the episode without finding new material.
+
+On 15 December the [accepted plan](research.md#research-breadth) led to 138 turns and 7,775 words after two revisions. At 150 words per minute that predicts 51:50. The actual listening cut ran 50:59 against a 60-minute target with a 54-minute lower bound. Opening and closing happened inside the acts. Repeating the first review's timing instructions on the second reading did not change the verdict on this plan. Acceptance did not establish duration or conversational quality.
+
+## Two-host recording
+
+* The cable comparison uses an accepted solo plan with separate host turns. Some later cable listening cuts reused existing text. Label a new recording of a script separately from a new writing run.
+* Comparing introductions on the Wright brothers, GPS and Apollo 13 exposed speaker confusion and awkward invitations to respond. The shared opening establishes the show's name and both speakers. The teller then receives the story and selected material. The listener hears the conversation so far. The [recording contract](../../docs/podcast-production/dialogue-recording.md) preserves earlier formats.
+* Paired pauses in Pisa did not settle the character question. A longer comparison with the earlier cable direction produced shorter listener turns. Dense strings of numbers also occurred in the older cable material. Giving the narrator research only on demand reduced some lists but left the busiest scene difficult to follow. The 15 December recording used the selected reports directly.
+* An edit removed a duration from the teller while the listener still referred to it. Check changed turns in context and preserve the antecedent of a reply. The later review of callbacks, including the Linda passage, did not justify treating every repeated fact as an error.
+* In the 15 December run the listener spoke at all 68 pauses. A marked laugh first appeared in the listener's response at turn seven of the conversation, then became part of the history. There were 20 in the draft and 18 after editing. Ten prior drafts totalling 812 turns contained none in that notation. The same instruction had already been used in Pisa. The first occurrence has no established cause. The [audio rule](operations.md#listening) addresses delivery only.
+
+Open issues include the listener paraphrasing the previous turn, redundant explanations by both hosts, and the gap between approved plan duration and actual audio. Keep the complete exchange when judging a possible repetition.

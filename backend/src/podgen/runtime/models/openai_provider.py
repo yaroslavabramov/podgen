@@ -29,8 +29,12 @@ class OpenAIProvider:
         )
 
     def _reply(self, body, status, request_id, request_body=None):
-        clean = body.replace(self._secret, b"[REDACTED_API_KEY]")
-        clean = re.sub(rb"(?i)(authorization[\s\"\x27:]+bearer\s+)[^\s\"\x27,}]+", rb"\1[REDACTED]", clean)
+        clean = None
+        if body is not None:
+            clean = body.replace(self._secret, b"[REDACTED_API_KEY]")
+            clean = re.sub(
+                rb"(?i)(authorization[\s\"\x27:]+bearer\s+)[^\s\"\x27,}]+", rb"\1[REDACTED]", clean
+            )
         return WireReply(
             clean,
             status,
@@ -69,7 +73,7 @@ class OpenAIProvider:
                 body = request.content if request else None
             except httpx2.RequestNotRead:
                 body = None
-            reply = self._reply(b"", 0, None, body) if body else None
+            reply = self._reply(None, 0, None, body) if body else None
             raise ProviderFault(
                 "provider_transport_outcome_unknown" if submit else "provider_transport_error",
                 ambiguous=submit,

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.reading_audit.source import prepare
@@ -16,7 +17,6 @@ from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.reading_audit.registry import from_manifest as audit_from_manifest
 from podgen.writing.reading_audit.registry import model
 from podgen.writing.reading_audit.validation import validate
-
 from tests.reading_audit_cases import SCRIPT, report
 from tests.revision_cases import scope
 
@@ -125,7 +125,6 @@ def test_memory_binding_only_changes_for_explicit_new_pin():
 @pytest.mark.parametrize("stage", ["reader-review", "fact-review", "reader-review-1", "fact-review-2"])
 def test_only_new_pin_exposes_bidirectional_rule_to_the_model(stage):
     from podgen.runtime.evaluation.role_schema import response_schema
-
     from tests.schema_cases import without_descriptions
     from tests.test_model_wire_schema import assert_reference_nodes
 

@@ -1,5 +1,7 @@
 """Authorized exact source reads and excerpt/scope verification."""
 
+from pydantic import TypeAdapter
+
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.editorial_staging import StagedEditorialFile
 from podgen.domain.errors import AccessDenied, ContractError
@@ -7,6 +9,8 @@ from podgen.persistence.database import query
 from podgen.writing.materials import AuthorDocument
 
 from .editorial_provenance import excluded_checksums, representation_scopes, staged_scope
+
+SOURCE_REF = TypeAdapter(ArtifactRef | RuntimeRef)
 
 
 def read_document(repo, project, ref, *, source_path, sha256, purpose):

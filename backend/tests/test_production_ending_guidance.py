@@ -3,6 +3,8 @@
 from copy import deepcopy
 
 import pytest
+from pydantic import ValidationError
+
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation import stage
 from podgen.runtime.evaluation.preview import preview_request
@@ -13,8 +15,6 @@ from podgen.writing.behavior import resolve_behavior
 from podgen.writing.model_references import bind_schema, run_references
 from podgen.writing.projection_versions import V8, V9
 from podgen.writing.revision.scopes import FactAssessmentV2
-from pydantic import ValidationError
-
 from tests.revision_cases import scope
 from tests.source_excerpt_cases import Captured, CaptureGateway, data_and_profile, release
 

@@ -5,11 +5,11 @@ from copy import deepcopy
 from pathlib import Path
 
 import pytest
+
 from podgen import writing_cli
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.projection_versions import CURRENT
-
 from tests import FIXTURES
 from tests.author_responses import author_response
 from tests.planning_choice_cases import answer_requested_selection

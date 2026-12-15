@@ -52,6 +52,23 @@ def deployed_python(target, script, *args):
     return json.loads(completed.stdout)
 
 
+def test_installed_research_brief_and_revision_schema_match_source(installed_package):
+    from podgen.episodes.production import dossier
+    from podgen.writing.revision import verification
+
+    deployed = deployed_python(
+        installed_package,
+        """
+import json
+from podgen.episodes.production import dossier
+from podgen.writing.revision import verification
+print(json.dumps([dossier.instructions(dossier.CURRENT), verification.schema("editorial-recheck/1")]))
+""",
+    )
+    assert deployed[0] == dossier.instructions(dossier.CURRENT)
+    assert json.dumps(deployed[1]) == json.dumps(verification.schema("editorial-recheck/1"))
+
+
 SNAPSHOT = """
 import hashlib, json
 from podgen.writing.prompts import load_anchor_repair_instructions, load_instruction_set, role_instructions, role_instructions_for_version

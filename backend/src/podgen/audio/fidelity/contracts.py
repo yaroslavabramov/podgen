@@ -65,15 +65,47 @@ class AlignmentProvenance(Contract):
     engine_version: Literal["0.12.0"]
     merge_compounds: Literal["alphabetic_literal_units_only"]
     sclite_mode: Literal[False]
-    integer_rule: Literal["literal-ru-integer-surface-equivalence/1"]
+    integer_rule: Literal[
+        "literal-ru-integer-surface-equivalence/1",
+        "num2words-ru-integer-forms/1",
+        "num2words-en-integer-forms/1",
+    ]
     compound_rule: Literal["literal-alphabetic-compound-equivalence/1"]
 
 
+ReviewRouting = Literal[
+    "fidelity-review-routing/1",
+    "fidelity-review-routing/2",
+    "fidelity-review-routing/3",
+    "fidelity-review-routing-en/1",
+]
+
+
 class CandidateReportV5(CandidateReport):
-    contract: Literal["literal-fidelity-candidates/5"]
+    contract: Literal[
+        "literal-fidelity-candidates/5", "literal-fidelity-candidates/6", "literal-fidelity-candidates/7"
+    ]
+    review_routing: ReviewRouting | None = None
     alignment: AlignmentProvenance
 
 
+class CandidateV7(Candidate):
+    review_route: Literal["automatic_repair", "recognition_variant", "user_confirmation"]
+
+
+class CandidateReportV7(CandidateReportV5):
+    contract: Literal["literal-fidelity-candidates/7"]
+    review_routing: ReviewRouting
+    candidates: list[CandidateV7]
+
+
 def validate_report(value):
-    model = CandidateReportV5 if value.get("contract") == "literal-fidelity-candidates/5" else CandidateReport
+    contract = value.get("contract")
+    if contract == "literal-fidelity-candidates/7":
+        return CandidateReportV7.model_validate(value)
+    model = (
+        CandidateReportV5
+        if contract in ("literal-fidelity-candidates/5", "literal-fidelity-candidates/6")
+        else CandidateReport
+    )
     return model.model_validate(value)

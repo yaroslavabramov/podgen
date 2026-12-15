@@ -9,7 +9,6 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.reading_outcome import read_outcome
 from podgen.runtime.models.contracts import WireReply
-
 from tests.source_excerpt_cases import pin_before_reading_audit
 from tests.test_editorial_independence import invoke, payload
 from tests.test_independent_readings import ReadingProvider, setup_review

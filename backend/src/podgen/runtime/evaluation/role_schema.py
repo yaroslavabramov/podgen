@@ -136,3 +136,19 @@ def response_schema(
                 describe_review(schema)
     ending_guidance.describe(schema, stage, planning_ending_guidance)
     return describe_fact_schema(schema, base_stage(stage), fact_schema_version)
+
+
+def stage_schema(command, materials, stage, references, **options):
+    """Manifest creation and recovery must compile identical schema templates."""
+    from podgen.writing import plan_editing
+    from podgen.writing.model_references import bind_schema
+    from podgen.writing.plan_editing import contract
+    from podgen.writing.research_materials.schemas import adapt
+
+    if command.plan_editorial_policy and stage in plan_editing.DEDICATED:
+        return contract.schema(stage, None)
+    role = plan_editing.role(stage) if command.plan_editorial_policy else stage
+    base = bind_schema(
+        adapt(materials, stage, response_schema(role, command.input_contract, **options)), references
+    )
+    return contract.schema(stage, base) if command.plan_editorial_policy else base

@@ -18,7 +18,6 @@ from podgen.writing.reader_schema import (
     VERSION,
     feedback_model,
 )
-
 from tests.schema_cases import without_descriptions
 from tests.source_excerpt_cases import data_and_profile, release
 

@@ -1,6 +1,8 @@
 """Admit only stage inputs that the ordinary runner can supply."""
 
 from podgen.domain.errors import ContractError
+from podgen.writing import plan_editing
+from podgen.writing import story_planning as story
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
@@ -10,7 +12,7 @@ from podgen.writing.scene_plan import is_scene_plan
 
 from .contracts import RunFailure
 from .finalization import review_action
-from .reading_workflow import ALL_READING_STAGES, BASES, base_stage
+from .reading_workflow import ALL_READING_STAGES, BASES, REVISION_STAGES, base_stage
 
 REQUIRED = {
     "plan": set(),
@@ -19,16 +21,26 @@ REQUIRED = {
     "plan-revise": {"candidate", "plan_review"},
     "reader-review": {"draft"},
     "fact-review": {"draft"},
-    "revise-1": {"draft", "reader_feedback", "fact_feedback"},
-    "revise-2": {"draft", "reader_feedback", "fact_feedback"},
     "draft": set(),
     "review": {"draft"},
     "revise": {"draft", "feedback"},
     "anchor-repair": {"draft", "feedback"},
     "plan-target-repair": {"candidate", "plan_review"},
 }
+REQUIRED.update(
+    {
+        stage: {"candidate"}
+        for stage in (
+            *plan_editing.BLIND,
+            *plan_editing.JUDGMENT,
+            plan_editing.POLISH,
+            plan_editing.ORDINARY[-1],
+        )
+    }
+)
 READINGS = {stage for stage in ALL_READING_STAGES if base_stage(stage) in BASES}
 REQUIRED.update({stage: {"draft"} for stage in READINGS})
+REQUIRED.update({stage: {"draft", "reader_feedback", "fact_feedback"} for stage in REVISION_STAGES})
 WRITING = {"draft", "review", "revise"}
 
 
@@ -40,9 +52,9 @@ def validate_preview_inputs(stage, *, fixed, inputs):
     allowed = required | ({"approved_plan"} if stage in WRITING else set())
     if base_stage(stage) == "fact-review" and not fixed:
         allowed.add("approved_plan")
-    if stage in ("revise-1", "revise-2"):
+    if stage in REVISION_STAGES:
         allowed |= {"approved_plan", "composition"}
-    if supplied - allowed or fixed and stage not in (WRITING | READINGS | {"revise-1", "revise-2"}):
+    if supplied - allowed or fixed and stage not in (WRITING | READINGS | set(REVISION_STAGES)):
         raise ContractError("preview_incompatible_inputs")
     if required - supplied:
         raise ContractError("preview_required_input_missing", ",".join(sorted(required - supplied)))
@@ -54,7 +66,13 @@ def validate_preview_inputs(stage, *, fixed, inputs):
 
 
 def validate_preview_snapshots(
-    stage, materials, inputs, *, projection_version=CURRENT, revision_verification_contract=None
+    stage,
+    materials,
+    inputs,
+    *,
+    projection_version=CURRENT,
+    revision_verification_contract=None,
+    story_planning=None,
 ):
     if base_stage(stage) == "fact-review" and inputs.get("approved_plan") is not None:
         if not is_scene_plan(inputs["approved_plan"]):
@@ -68,7 +86,8 @@ def validate_preview_snapshots(
         if value is not None:
             plan = planning_snapshot(value)
             plan.validate_against(
-                material_locators=materials.material_catalog, speaker_ids=materials.speaker_labels
+                material_locators=materials.material_catalog,
+                speaker_ids=story.speaker_labels(materials.speaker_labels, story_planning),
             )
             if plan.status != "ready":
                 raise ContractError("preview_plan_not_ready")

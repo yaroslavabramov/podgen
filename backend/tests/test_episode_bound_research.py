@@ -19,6 +19,15 @@ from tests.research_material_provider import ResearchProvider
 from tests.revision_providers import reply
 from tests.test_episode_material_continuation import completed
 
+
+@pytest.fixture(autouse=True)
+def hosted_bound_questions(monkeypatch):
+    """These runs pin the researcher for open questions only, so bound orders are hosted jobs."""
+    from podgen.research.line import pinning
+
+    monkeypatch.setattr(pinning, "VERSION", pinning.OPEN_QUESTIONS)
+
+
 SCRIPT = ["The investigation begins here.", "Согласный на письме один и тот же.", "The account ends here."]
 
 

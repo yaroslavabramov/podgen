@@ -4,7 +4,6 @@ import json
 from copy import deepcopy
 
 from podgen.runtime.models.contracts import WireReply
-
 from tests.revision_cases import scope
 from tests.test_editorial_independence import payload
 from tests.test_independent_readings import ReadingProvider

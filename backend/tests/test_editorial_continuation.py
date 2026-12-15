@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
@@ -19,13 +20,12 @@ from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.evaluation.reading_cycle import combine
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.evaluation.workflow import stages_for
-
+from tests.assignment_cases import audited_case
 from tests.source_excerpt_cases import Captured, CaptureGateway, release
-from tests.test_required_revision_assignment import case
 
 
 def fixture(monkeypatch, consumed=2):
-    materials, _, script, readings, profile = case("local")
+    materials, _, script, readings, profile = audited_case("local")
     store, journal, root, parent = release(monkeypatch, materials, profile)
     root = WritingRunCommand.model_validate(
         dict(

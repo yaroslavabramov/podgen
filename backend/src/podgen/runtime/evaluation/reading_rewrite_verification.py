@@ -36,10 +36,13 @@ def verify_rewrite(journal, run_id, index, previous, script, readings, reading_r
             speakers={row["speaker"] for row in script["utterances"]},
             version=offset(manifest) + index - 1,
             revision_context_contract=revision_context_from_manifest(manifest),
+            final_cut=manifest["command"].get("editorial_terminal_cut", False),
             unresolved_questions=journal.read(
                 RuntimeRef(record_kind="tool_execution", record_id=rewrite["request_record_id"])
             )["context"]["unresolved_questions"],
         )
+        if rewritten["revision"]["application"].get("decline_reason") is not None:
+            raise Conflict("terminal_cut_decline_cannot_publish_outcome")
     return RuntimeRef(record_kind="tool_execution", record_id=rewrite["output_record_id"]).model_dump(
         mode="json"
     )

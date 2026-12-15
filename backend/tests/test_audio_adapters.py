@@ -1,11 +1,11 @@
 import httpx
 import pytest
+from pydantic import ValidationError
+
 from podgen.audio.synthesis.contracts import MODELS
 from podgen.audio.synthesis.registry import adapter
 from podgen.audio.synthesis.transport import HttpSynthesisTransport, encode_request
 from podgen.domain.errors import ContractError
-from pydantic import ValidationError
-
 from tests.audio_cases import profile, response, signal, source
 
 

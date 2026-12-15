@@ -19,16 +19,16 @@ from podgen.writing import author_plan
 from podgen.writing.revision.context import COMPACT_VERSION, KEY, REQUIRED_VERSION
 from podgen.writing.revision.frame import FIELDS
 from podgen.writing.story_views import selected_labels
+from tests.assignment_cases import audited_case, case
 from tests.revision_cases import composition
 from tests.source_excerpt_cases import Captured, CaptureGateway, release, release_before_reading_audit
-from tests.test_required_revision_assignment import case
 
 
 @pytest.mark.parametrize(
     "scale,mode", [("local", "targeted"), ("sequence", "sequence"), ("whole_episode", "structural")]
 )
 def test_live_preview_current_frame_sources_and_cache_survive_both_rewrites(monkeypatch, scale, mode):
-    materials, plan, script, original_readings, profile = case(scale)
+    materials, plan, script, original_readings, profile = audited_case(scale)
     plan["plan"]["duration_strategy"]["assumptions"] = ["DETAILED_PLAN_ONLY"]
     frozen_plan = deepcopy(plan)
     store, journal, command, manifest = release(monkeypatch, materials, profile)
@@ -165,7 +165,7 @@ def test_every_v2_rewrite_reproduces_the_complete_pre_change_request_bytes(monke
 
 
 def test_standalone_rewrite_without_plan_keeps_fact_cards_in_the_changing_part():
-    materials, _, script, readings, profile = case("local")
+    materials, _, script, readings, profile = audited_case("local")
     body = preview_request(
         UUID("00000000-0000-4000-8000-000000000001"),
         "revise-1",

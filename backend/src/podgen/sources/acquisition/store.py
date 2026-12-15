@@ -9,7 +9,7 @@ from podgen.domain.errors import Conflict
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one, query
 
-from .contracts import VERSION
+from .contracts import VERSION, AcquisitionRequest
 
 
 class AcquisitionStore:
@@ -38,7 +38,17 @@ class AcquisitionStore:
         def initialize(tx):
             loaded = load(self.repo, self.project, tuple(refs.values()))
             records = {key: loaded.get(ref.record_id) for key, ref in refs.items()}
-            if records["request"] is not None and records["request"] != raw:
+            saved = records["request"]
+            # Reconstructed requests inherit the operation's pinned transport on resume.
+            if (
+                saved
+                and isinstance(request, AcquisitionRequest)
+                and "contract" not in request.model_fields_set
+            ):
+                expected = dict(raw, contract=saved["contract"])
+            else:
+                expected = raw
+            if saved is not None and saved != expected:
                 raise Conflict("source_acquisition_record_changed")
             if records["result"] is not None:
                 return None, records
@@ -131,10 +141,15 @@ class AcquisitionStore:
 
         with self.repo.database.transaction() as tx:
             self.repo._acl(tx, self.project, write=True)
+
+        def publish(tx, refs):
+            from .receipt_publication import require_public_bytes
+
+            require_public_bytes(self.repo, tx, self.project, refs[0])
+            return self._put(tx, key, build(refs[0]))
+
         with self.repo.objects.stage(self.project, io.BytesIO(body), media_type) as staged:
-            return publish_staged(
-                self.repo, self.project, [staged], publish=lambda tx, refs: self._put(tx, key, build(refs[0]))
-            )
+            return publish_staged(self.repo, self.project, [staged], publish=publish)
 
     def bytes(self, key, blob):
         return self.repo.read_runtime_blob(self.project, self.ref(key), blob)

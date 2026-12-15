@@ -192,9 +192,12 @@ def test_current_snow_informed_cli_and_every_role_receive_the_assignment(repo, s
         body = preview_request(uuid4(), stage, parsed_profile, materials, **values)
         assert payload(body)["assignment"] == expected_assignment
         assert payload(body)["output_language"] == data["assignment"]["output_language"]
-        assert body["instructions"] == resolve_behavior("existing/1").instructions(
-            "plan-review" if stage == "plan-review-revised" else stage, materials.format
-        ).body
+        assert (
+            body["instructions"]
+            == resolve_behavior("existing/1")
+            .instructions("plan-review" if stage == "plan-review-revised" else stage, materials.format)
+            .body
+        )
         check_visible(body, CONTRACT)
     for stage in ("reader-review", "fact-review"):
         body = preview_request(uuid4(), stage, parsed_profile, materials, draft=provider.script)

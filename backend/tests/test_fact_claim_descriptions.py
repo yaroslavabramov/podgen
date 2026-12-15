@@ -4,7 +4,6 @@ from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.fact_context import SCHEMA_VERSION
 from podgen.writing.fact_review import feedback_model
 from podgen.writing.revision.contracts import FACT_VERSION
-
 from tests.schema_cases import without_descriptions
 
 

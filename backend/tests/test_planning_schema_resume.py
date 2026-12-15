@@ -63,6 +63,8 @@ def test_pending_planning_schema_is_pinned_and_drift_still_blocks_resume(
     assert pending["text"]["format"]["schema"] == saved_manifest["response_schemas"]["plan-revise"]
     call_count = len(provider.requests)
 
+    from podgen.runtime.evaluation import role_schema
+
     def drift(stage, contract, **kwargs):
         schema = response_schema(stage, contract, **kwargs)
         if stage == "plan":
@@ -71,12 +73,12 @@ def test_pending_planning_schema_is_pinned_and_drift_still_blocks_resume(
             )
         return schema
 
-    monkeypatch.setattr(service_module, "response_schema", drift)
+    monkeypatch.setattr(role_schema, "response_schema", drift)
     command = WritingRunCommand.model_validate(saved_manifest["command"])
     with pytest.raises(Conflict, match="role_output_contract_changed"):
         service_module.WritingEvaluation(own_dataset[0], lambda _: provider).run(command)
     assert len(provider.requests) == call_count
-    monkeypatch.setattr(service_module, "response_schema", response_schema)
+    monkeypatch.setattr(role_schema, "response_schema", response_schema)
     monkeypatch.setattr(
         manifest_module, "resolve_behavior", lambda *a, **k: pytest.fail("Resume must use pinned prompts")
     )

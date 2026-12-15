@@ -1,20 +1,19 @@
 """One paid submission per immutable commission; resume polls the known job."""
 
 import os
-from datetime import datetime, timezone
 
 from podgen.domain.canonical import canonical_bytes, digest
 from podgen.domain.errors import Conflict, ContractError
 
-from .contracts import TERMINAL_STATUSES, Approval, ResearchConfig
+from .commission import LineResearchRequired, authorized, now
+from .commission import approve as approve
+from .commission import manifest as manifest
+from .contracts import EXA_AGENT, TERMINAL_STATUSES, ResearchConfig
 from .material import report
 from .projection import intent_head, receipt_head
 from .provider import prepare as prepare_request
+from .receipt import capture
 from .state import head, latest, status
-
-
-def now():
-    return datetime.now(timezone.utc).isoformat()
 
 
 def prepare(journal, config):
@@ -36,7 +35,7 @@ def prepare(journal, config):
                 raise ContractError("hosted_research_open_web_not_authorized")
         request = prepare_request(config)
         manifest = dict(
-            contract="hosted-research-manifest/1",
+            contract="hosted-research-manifest/2",
             config=raw,
             episode_spec=episode,
             request=request,
@@ -48,51 +47,9 @@ def prepare(journal, config):
         return manifest
 
 
-def manifest(journal):
-    value = journal.get("manifest")
-    if not value or digest(value["request"]) != value["request_hash"]:
-        raise ContractError("hosted_research_manifest_missing_or_changed")
-    if journal.bytes("manifest", value["request_blob"]) != canonical_bytes(value["request"]):
-        raise ContractError("hosted_research_request_bytes_changed")
-    return value
-
-
-def approve(journal, approval):
-    with journal.lock():
-        value = manifest(journal)
-        if approval.request_hash != value["request_hash"]:
-            raise ContractError("hosted_research_approval_request_mismatch")
-        saved = journal.get("approval")
-        raw = approval.model_dump(mode="json")
-        if saved:
-            if saved["approval"] != raw:
-                raise Conflict("hosted_research_approval_changed")
-            return saved
-        saved = dict(
-            approval=raw,
-            actor_id=str(journal.repo.actor_id),
-            approved_at=now(),
-            manifest_ref=journal.ref("manifest").model_dump(mode="json"),
-        )
-        journal.put("approval", saved)
-        return saved
-
-
-def authorized(journal):
-    value, approval = manifest(journal), journal.get("approval")
-    if not approval:
-        raise ContractError("hosted_research_requires_approval")
-    checked = Approval.model_validate(approval["approval"])
-    if checked.request_hash != value["request_hash"]:
-        raise ContractError("hosted_research_approval_request_mismatch")
-    return value
-
-
 def process(journal, current, *, projection=None):
-    if journal.get("result"):
-        return status(journal, projection=projection)
     key, value = current
-    if value["status"] != "completed":
+    if value["status"] != "completed" or journal.get("result"):
         return status(journal, projection=projection)
     material = report(value)
     receipt = journal.get(key + ":receipt")
@@ -115,11 +72,19 @@ def process(journal, current, *, projection=None):
     return status(journal, projection=projection)
 
 
-def advance(journal, provider, *, operation="resume"):
+def advance(journal, provider, *, operation="resume", approval_if_missing=None, exa_factory=None):
     if operation not in ("resume", "cancel", "reprocess"):
         raise ValueError("invalid_research_operation")
     with journal.lock():
-        value = authorized(journal)
+        value = authorized(journal, approval_if_missing, hosted_only=True)
+        finish = process
+        if value["request"].get("kind") == EXA_AGENT:
+            if exa_factory is None:
+                raise LineResearchRequired()
+            if operation == "cancel":
+                raise ContractError("exa_agent_cancel_unsupported")
+            agent = exa_factory(journal, ResearchConfig.model_validate(value["config"]).profile)
+            provider, finish = agent.client, agent.finish
         saved = journal.ensure_job(head(journal, locked=True))
         if journal.get("result") and operation != "reprocess":
             return status(journal, projection=saved)
@@ -127,9 +92,9 @@ def advance(journal, provider, *, operation="resume"):
         if operation == "reprocess":
             if not current or current[1]["status"] != "completed":
                 raise ContractError("hosted_research_no_completed_receipt")
-            return process(journal, current, projection=saved)
+            return finish(journal, current, projection=saved)
         if current and current[1]["status"] in TERMINAL_STATUSES:
-            return process(journal, current, projection=saved)
+            return finish(journal, current, projection=saved)
         if not current and saved["exchanges"]:
             return status(journal, projection=saved)  # Unknown submit outcome never triggers another POST.
         if operation == "cancel" and not current:
@@ -161,21 +126,12 @@ def advance(journal, provider, *, operation="resume"):
             response = provider.submit(request, credential)
         else:
             response = getattr(provider, action)(request, current[1]["id"], credential)
-        receipt = dict(
-            contract="hosted-research-http/1",
-            status_code=response.status_code,
-            headers=response.headers,
-            complete=response.complete,
-            error=response.error,
-            raw_response_blob=journal.blob(response.body),
-            received_at=now(),
-            intent_ref=journal.ref(key + ":intent").model_dump(mode="json"),
-        )
+        receipt = capture(journal, key, response)
         captured = receipt_head(submitting, key, receipt, response.body)
         journal.exchange(key + ":receipt", receipt, submitting, captured)
         updated = latest(journal, projection=captured)
         if updated:
-            result = process(journal, updated, projection=captured)
+            result = finish(journal, updated, projection=captured)
         else:
             result = status(journal, projection=captured)
         if (

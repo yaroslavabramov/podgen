@@ -208,3 +208,64 @@ def test_event_prefix_is_frozen_before_later_legacy_and_private_appends(mixed_ar
             record=case.request.record_id,
         )
     assert [*first, *(row for page in pages for row in page)] == expected
+
+
+def test_current_turns_read_descriptors_without_replaying_history(mixed_archive):
+    case = mixed_archive
+    expected = [row for page in archive_pages.turn_pages(case.journal, case.root) for row in page]
+    statements = []
+
+    def capture(conn, cursor, sql, params, context, many):
+        statements.append(sql)
+
+    event.listen(case.repo.database.engine, "before_cursor_execute", capture)
+    try:
+        assert state.turns(case.journal, case.root) == expected
+        assert state.turn(case.journal, case.root, 65) == expected[65]
+        assert state.turn(case.journal, case.root, 130) is None
+    finally:
+        event.remove(case.repo.database.engine, "before_cursor_execute", capture)
+    assert any("execution_step_states" in sql for sql in statements)
+    assert not any("archive_views" in sql or "data->'physical'" in sql for sql in statements)
+
+
+def test_current_turn_uses_addressed_index_with_thousands_of_other_steps(mixed_archive, monkeypatch):
+    from podgen.persistence.private_journal import current_state
+
+    case = mixed_archive
+    with case.repo.database.transaction() as tx:
+        for offset in range(0, 4096, 64):
+            rows = [_fact(case, 131 + i, 262 + i, physical=True) for i in range(offset, offset + 64)]
+            insert_rows(
+                tx, "execution_entries", rows, json_columns=("data", "archive_views", "archive_payloads")
+            )
+        query(tx, "ANALYZE execution_step_states")
+    plans = []
+    original = current_state.query
+
+    def measured(tx, sql, **params):
+        if "FROM execution_step_states" in sql:
+            plans.append(original(tx, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + sql, **params).scalar()[0])
+        return original(tx, sql, **params)
+
+    monkeypatch.setattr(current_state, "query", measured)
+    assert state.turn(case.journal, case.root, 65)["turn_index"] == 65
+
+    def nodes(plan):
+        yield plan
+        for child in plan.get("Plans", []):
+            yield from nodes(child)
+
+    scans = [
+        node
+        for plan in plans
+        for node in nodes(plan["Plan"])
+        if node.get("Relation Name") == "execution_step_states"
+    ]
+    assert scans
+    assert any(
+        node.get("Index Name") == "execution_step_states_turn"
+        for plan in plans
+        for node in nodes(plan["Plan"])
+    )
+    assert sum(node["Actual Rows"] * node["Actual Loops"] for node in scans) == 1

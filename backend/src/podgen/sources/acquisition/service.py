@@ -3,7 +3,7 @@
 from podgen.sources.extraction.extract import DocumentExtractors
 
 from .browser import BrowserSourceFetcher
-from .contracts import AcquisitionRequest, AcquisitionResult
+from .contracts import LEGACY_REQUEST, AcquisitionRequest, AcquisitionResult
 from .flow import AcquisitionFlow, FetchStep
 from .http import HttpSourceFetcher
 from .network import _check_ssrf
@@ -11,13 +11,17 @@ from .stages import acquire_document, saved_extracted_text
 from .store import AcquisitionStore
 
 
-async def acquire_source(repo, project_id, request, *, fetcher=None, extractors=None, browser_fetcher=None):
+async def acquire_source(
+    repo, project_id, request, *, fetcher=None, extractors=None, browser_fetcher=None, local_slot=None
+):
     request = AcquisitionRequest.model_validate(request)
     store = AcquisitionStore(repo, project_id, request.operation_id)
     with store.lock():
         profile, saved = store.start(request)
         if saved is not None:
             return AcquisitionResult.model_validate(saved)
+        if store.initial["request"] is not None:
+            request = AcquisitionRequest.model_validate(store.initial["request"])
         try:
             _check_ssrf(request.url)
         except ValueError as error:
@@ -31,11 +35,24 @@ async def acquire_source(repo, project_id, request, *, fetcher=None, extractors=
             return result
         flow = AcquisitionFlow(request, profile, store.ref("request"))
         store.completion = flow.candidate
-        fetcher, extractors = fetcher or HttpSourceFetcher(), extractors or DocumentExtractors()
+        extractors = extractors or DocumentExtractors()
         while isinstance(step := flow.decide(), FetchStep):
-            transport = (browser_fetcher or BrowserSourceFetcher()) if step.role == "browser" else fetcher
+            if step.role == "browser":
+                transport = browser_fetcher or BrowserSourceFetcher()
+            else:
+                transport = fetcher or HttpSourceFetcher(
+                    legacy=request.contract == LEGACY_REQUEST, identity=f"{request.operation_id}:{step.role}"
+                )
             source = await acquire_document(
-                store, request, profile, step.role, step.url, transport, extractors, headers=step.headers
+                store,
+                request,
+                profile,
+                step.role,
+                step.url,
+                transport,
+                extractors,
+                headers=step.headers,
+                local_slot=local_slot,
             )
             outcome = store.outcomes[step.role]
             text = store.texts.get(step.role)

@@ -1,17 +1,12 @@
 """Durable, run-scoped document acquisition inside an unfinished editorial check."""
 
-import asyncio
-from uuid import uuid5
-
-from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.corpus_acquisition import CorpusAcquisition, document_url
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.sources.acquisition.contracts import AcquisitionRequest
 from podgen.sources.acquisition.service import acquire_source
 from podgen.sources.material_requests import MaterialResolution
 
-from .admissions import admit_outcome, entries, load_admission
+from .admissions import entries, load_admission
 
 
 def same_document(reported_url, canonical):
@@ -19,17 +14,6 @@ def same_document(reported_url, canonical):
         return document_url(reported_url) == canonical
     except (ValueError, ContractError):
         return False
-
-
-TEMPORARY_RETRIES = 2
-TEMPORARY = {"http_status_429", "http_status_503", "maintenance_page"}
-
-
-def temporary(outcome):
-    """Rate limiting and maintenance refuse now, not the document itself."""
-    if outcome["status"] == "available" or not outcome["sources"]:
-        return False
-    return any(TEMPORARY & set(source["diagnostics"]) for source in outcome["sources"])
 
 
 class ResearchMaterialResolver:
@@ -41,10 +25,14 @@ class ResearchMaterialResolver:
         acquire=acquire_source,
         parent_run_ids=(),
         report_delivery=None,
+        research_backend=None,
     ):
+        from podgen.research.line.pinning import validate as validate_backend
+
         from .report_navigation import validate
 
         self.report_delivery = validate(report_delivery)
+        self.research_backend = validate_backend(research_backend)
         self.journal, self.materials, self.acquire = journal, materials, acquire
         self.parent_run_ids = tuple(parent_run_ids)
         self.preparation = journal.repo.get_runtime(journal.project, materials.shared_ref)["preparation"]
@@ -56,7 +44,7 @@ class ResearchMaterialResolver:
 
     def restore(self, *, run_id, guard):
         store = self.store(run_id)
-        from .inheritance import freeze
+        from .inheritance import freeze, retold
 
         # Freeze may publish inheritance. Finish it before the read-only batch.
         guard()
@@ -66,7 +54,9 @@ class ResearchMaterialResolver:
         with read_operation(self.journal.repo):
             admissions, references = [], [self.materials.shared_ref]
             for row in entries(store):
-                if row["shared_input_ref"] != self.materials.shared_ref.model_dump(mode="json"):
+                if row["shared_input_ref"] != self.materials.shared_ref.model_dump(
+                    mode="json"
+                ) and not retold(store, row["shared_input_ref"], self.materials):
                     raise ContractError("research_added_source_input_mismatch")
                 admissions.append(load_admission(store, row))
                 from podgen.domain.contracts.common import RuntimeRef
@@ -135,89 +125,9 @@ class ResearchMaterialResolver:
             return resolution
 
     def document(self, store, url, guard):
-        try:
-            canonical = document_url(url)
-        except (ValueError, ContractError):
-            return MaterialResolution(dict(error="invalid_source_url"))
-        for source in self.materials.packet.sources:
-            if source.document and (
-                same_document(source.reported_url, canonical)
-                or self.report_delivery
-                and source.resolved_url
-                and same_document(source.resolved_url, canonical)
-            ):
-                return MaterialResolution(
-                    dict(
-                        status="resolved",
-                        source_id=source.source_id,
-                        title=source.title,
-                        availability=source.status,
-                        reused=True,
-                    )
-                )
-        for row in entries(store):
-            if row["url"] == canonical or (
-                self.report_delivery
-                and row["source"].get("resolved_url")
-                and same_document(row["source"]["resolved_url"], canonical)
-            ):
-                admission = load_admission(store, row)
-                return MaterialResolution(
-                    dict(
-                        status="resolved", source_id=admission.source_id, title=admission.title, reused=True
-                    ),
-                    (admission,),
-                )
-        scope = digest(
-            dict(
-                url=canonical,
-                profile=self.config.profile_ref.model_dump(mode="json"),
-                rights=self.config.rights.model_dump(mode="json"),
-            )
-        )
-        key = "material-document:" + scope
-        outcome = store.get(key)
-        # A temporary refusal is answered once; a later request for the same URL tries again.
-        for attempt in range(1, TEMPORARY_RETRIES + 1):
-            if outcome is None or not temporary(outcome):
-                break
-            following = f"{key}:retry:{attempt}"
-            saved = store.get(following)
-            key = following
-            if saved is None:
-                outcome = None
-                break
-            outcome = saved
-        if outcome is None:
-            guard()
-            request = AcquisitionRequest(
-                operation_id=uuid5(store.run_id, key),
-                source_id=uuid5(store.project, "reported-source:" + canonical),
-                url=canonical,
-                profile_ref=self.config.profile_ref,
-                rights=self.config.rights,
-            )
-            outcome = asyncio.run(self.acquire(store.repo, store.project, request)).model_dump(mode="json")
-            store.put(key, outcome)
-        guard()
-        admission = admit_outcome(store, self.materials, canonical, outcome)
-        if admission is None:
-            return MaterialResolution(
-                dict(
-                    status="unavailable",
-                    url=canonical,
-                    attempt_ref=store.ref(key).model_dump(mode="json"),
-                    diagnostics=outcome["diagnostics"],
-                    representations=outcome["sources"],
-                )
-            )
-        return MaterialResolution(
-            dict(
-                status="resolved",
-                source_id=admission.source_id,
-                title=admission.title,
-                availability=admission.catalog["status"],
-                admission_ref=admission.catalog["admission_ref"],
-            ),
-            (admission,),
-        )
+        return self.documents(store, [url], guard)[0]
+
+    def documents(self, store, urls, guard):
+        from .documents import resolve_documents
+
+        return resolve_documents(self, store, urls, guard)

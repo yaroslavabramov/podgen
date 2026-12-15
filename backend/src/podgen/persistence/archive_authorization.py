@@ -16,8 +16,7 @@ def archive_write(repo, project, write):
     """
     for attempt in range(3):
         try:
-            with repo.database.engine.begin() as tx:
-                tx.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            with repo.database.snapshot_transaction() as tx:
                 # DependencyLedger withdraws under the project's FOR UPDATE lock. If a
                 # withdrawal won before this snapshot acquired its lock, PostgreSQL
                 # raises 40001; retry takes a fresh snapshot and sees the withdrawal.

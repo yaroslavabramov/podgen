@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timedelta
 
 import pytest
+
 from podgen import writing_cli
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
@@ -11,7 +12,6 @@ from podgen.research_writing_cli import main as research_main
 from podgen.runtime.evaluation import service
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.journal import EvaluationJournal
-
 from tests.planning_continuation_cases import failed_source
 from tests.test_editorial_independence import prepare
 from tests.test_independent_readings import ReadingProvider

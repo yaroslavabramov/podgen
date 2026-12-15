@@ -63,7 +63,8 @@ class StreamingSearchIndex(PostgresSearchIndex):
 
     def _begin(self, tx, source_id, key, doc, language, hashes):
         state = self.projections.begin(tx, key, doc, language)
-        bind(self, tx, source_id, key, hashes)
+        register_dependencies(self, tx, hashes)
+        bind(self, tx, {source_id: key})
         if state["cursor_position"] == 0 and not state["completed"]:
             imported = adopt_legacy(self, tx, source_id, key, doc, language)
             if imported is not None:
@@ -75,20 +76,20 @@ class StreamingSearchIndex(PostgresSearchIndex):
         if len(documents) > 64:
             raise Conflict("source_search_prepare_batch_too_large")
         self.access.source_hashes.update(doc.digest for _, doc, _ in documents)
-        ready, keys, locked = set(), {}, set()
+        keys, unique = {}, {}
+        for source_id, doc, language in documents:
+            key = identity(doc, self.profile, language)
+            if keys.setdefault(source_id, key) != key:
+                raise Conflict("source_search_document_binding_changed")
+            unique[key] = doc, language
         with self.transaction() as (tx, hashes):
-            for source_id, doc, language in documents:
-                key = identity(doc, self.profile, language)
-                if key not in locked:
-                    self.projections.lock_transaction(tx, key)
-                    locked.add(key)
-                state = self._begin(tx, source_id, key, doc, language, hashes if not keys else set())
-                keys[source_id] = key
-                if state["completed"]:
-                    ready.add(source_id)
+            completed = self.projections.prepared(tx, unique)
+            ready = {source: key for source, key in keys.items() if key in completed}
+            register_dependencies(self, tx, hashes)
+            bind(self, tx, ready, expected=keys)
         self.registered_dependencies.update(hashes)
-        self.document_keys.update(keys)
-        return ready
+        self.document_keys.update(ready)
+        return set(ready)
 
     def refresh_dependencies(self):
         """Bind fresh provenance even when document/ranking identity is unchanged."""
@@ -118,7 +119,7 @@ class StreamingSearchIndex(PostgresSearchIndex):
         # Exhaustive branches operate over this run's labels and completed data.
         # Shared vectors never imply that another run may search a document.
         return (
-            "WITH permitted AS (SELECT m.source_id,c.start_offset,c.end_offset,c.language,c.lexical,c.exact_terms,c.phrase_text,c.embedding,c.passage_sha256 "
+            "WITH permitted AS NOT MATERIALIZED (SELECT m.source_id,c.start_offset,c.end_offset,c.language,c.lexical,c.exact_terms,c.phrase_text,c.embedding,c.passage_sha256 "
             "FROM source_search_memberships m JOIN source_search_documents d ON d.project_id=m.project_id AND d.document_key=m.document_key "
             "JOIN source_search_document_chunks c ON c.project_id=d.project_id AND c.document_key=d.document_key WHERE "
             + " AND ".join("m." + part for part in WHERE.split(" AND "))

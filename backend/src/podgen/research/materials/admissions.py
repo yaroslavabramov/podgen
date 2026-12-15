@@ -7,19 +7,33 @@ from podgen.sources.material_requests import SourceAdmission
 
 from .sources import freeze_sources
 
+BATCH = 64
+
 
 def own_entries(journal):
+    """Admissions are numbered without gaps; read them in authorized batches, not one by one."""
     index = 0
-    while (row := journal.get(f"material-admission:{index}")) is not None:
-        yield dict(row, _admission_ref=journal.ref(f"material-admission:{index}").model_dump(mode="json"))
-        index += 1
+    while True:
+        keys = [f"material-admission:{i}" for i in range(index, index + BATCH)]
+        rows = journal.get_many(keys)
+        for key in keys:
+            row = rows.get(key)
+            if row is None:
+                return
+            yield dict(row, _admission_ref=journal.ref(key).model_dump(mode="json"))
+        index += BATCH
 
 
 def entries(journal):
     inherited = journal.get("material-inheritance") or {}
-    for ref in inherited.get("admission_refs", []):
-        row = journal.repo.get_runtime(journal.project, RuntimeRef.model_validate(ref))
-        yield dict(row, _admission_ref=ref)
+    refs = inherited.get("admission_refs", [])
+    for offset in range(0, len(refs), BATCH):
+        batch = refs[offset : offset + BATCH]
+        rows = journal.repo.get_runtime_many(
+            journal.project, [RuntimeRef.model_validate(ref) for ref in batch]
+        )
+        for row, ref in zip(rows, batch, strict=True):
+            yield dict(row, _admission_ref=ref)
     yield from own_entries(journal)
 
 
@@ -49,16 +63,62 @@ def load_admission(journal, row):
     return SourceAdmission(source["source_id"], source["title"], text, blob.sha256, ref, source)
 
 
-def admit_outcome(journal, materials, url, outcome):
-    prior = list(entries(journal))
-    matching = next((row for row in prior if row["url"] == url), None)
-    if matching:
-        return load_admission(journal, matching)
-    numbers = [int(source.source_id[1:]) for source in materials.packet.sources]
-    numbers.extend(
-        int(row["source"]["source_id"][1:]) for row in prior if row["source"]["source_id"].startswith("S")
-    )
-    number = max(numbers, default=0) + 1
+class DocumentAdmissions:
+    """Allocate gapless record positions and source IDs under the writing run lock."""
+
+    def __init__(self, journal, materials, *, aliases=False):
+        self.journal, self.materials = journal, materials
+        self.aliases = aliases
+        self.position = 0
+        self.number = max((int(s.source_id[1:]) for s in materials.packet.sources), default=0)
+        self.known = {}
+        for row in entries(journal):
+            ref = RuntimeRef.model_validate(row["_admission_ref"])
+            if ref == journal.ref(row["record_key"]):
+                self.position += 1
+            name = row["source"]["source_id"]
+            if name.startswith("S"):
+                self.number = max(self.number, int(name[1:]))
+                self.register(row["url"], row["source"], ref)
+
+    def register(self, url, source, ref):
+        self.known.setdefault(url, ref)
+        if self.aliases and source.get("resolved_url"):
+            from podgen.research.hosted.corpus_acquisition import canonical_url
+
+            if resolved := canonical_url(source["resolved_url"]):
+                self.known.setdefault(resolved, ref)
+
+    def load(self, urls):
+        """Reauthorize matching references after downloads, once per unique source."""
+        refs = list(dict.fromkeys(self.known[url] for url in urls if url in self.known))
+        loaded = {}
+        with self.journal.read_operation():
+            for offset in range(0, len(refs), BATCH):
+                batch = refs[offset : offset + BATCH]
+                rows = self.journal.repo.get_runtime_many(self.journal.project, batch)
+                for ref, row in zip(batch, rows, strict=True):
+                    loaded[ref] = load_admission(
+                        self.journal, dict(row, _admission_ref=ref.model_dump(mode="json"))
+                    )
+        return loaded
+
+    def admit(self, url, outcome):
+        if url in self.known:
+            return self.load([url])[self.known[url]]
+        admission = _publish_document(
+            self.journal, self.materials, url, outcome, self.number + 1, self.position
+        )
+        if admission:
+            self.number += 1
+            self.position += 1
+            self.register(
+                url, admission.catalog, RuntimeRef.model_validate(admission.catalog["admission_ref"])
+            )
+        return admission
+
+
+def _publish_document(journal, materials, url, outcome, number, position):
     sources, documents, _ = freeze_sources(
         journal.repo,
         journal.project,
@@ -70,7 +130,7 @@ def admit_outcome(journal, materials, url, outcome):
     source = sources[0]
     if not source.document:
         return None
-    record_key = f"material-admission:{sum(1 for _ in own_entries(journal))}"
+    record_key = f"material-admission:{position}"
     catalog = source.model_dump(mode="json")
     journal.put(
         record_key,

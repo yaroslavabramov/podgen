@@ -10,10 +10,7 @@ from podgen.persistence.repository import timestamp
 
 from .contracts import FetchedDocument
 from .network import GuardedTransport, _check_ssrf
-
-
-class ByteLimitExceeded(ValueError):
-    pass
+from .transfer import MAX_HEADER_SECONDS, MAX_TRANSFER_SECONDS, ByteLimitExceeded, receive
 
 
 def origin(url):
@@ -40,7 +37,8 @@ def decoded_body(document, maximum):
 
 
 class HttpSourceFetcher:
-    def __init__(self, *, transport=None):
+    def __init__(self, *, transport=None, legacy=False, identity="http-range"):
+        self.legacy, self.identity = legacy, identity
         self.transport = transport
 
     async def fetch(self, url, profile, *, headers=None):
@@ -51,7 +49,8 @@ class HttpSourceFetcher:
             "Accept": "text/html,application/pdf,*/*;q=0.8",
         }
         request_headers.update(headers or {})
-        async with asyncio.timeout(profile.timeout_seconds):
+        initial = profile.timeout_seconds if self.legacy else min(profile.timeout_seconds, MAX_HEADER_SECONDS)
+        async with asyncio.timeout(initial) as deadline:
             async with httpx.AsyncClient(
                 timeout=profile.timeout_seconds,
                 follow_redirects=False,
@@ -91,22 +90,19 @@ class HttpSourceFetcher:
                                 client.cookies.clear()
                             current = target
                             continue
-                        length = response.headers.get("content-length")
-                        if length and int(length) > profile.max_bytes:
-                            raise ByteLimitExceeded("source_declared_byte_limit")
-                        chunks, size = [], 0
-                        async for chunk in response.aiter_raw():
-                            size += len(chunk)
-                            if size > profile.max_bytes:
-                                raise ByteLimitExceeded("source_streaming_byte_limit")
-                            chunks.append(chunk)
+                        if not self.legacy:
+                            deadline.reschedule(asyncio.get_running_loop().time() + MAX_TRANSFER_SECONDS)
+                        body, limitations = await receive(
+                            client, response, profile, legacy=self.legacy, identity=self.identity
+                        )
                         return FetchedDocument(
                             url,
                             str(response.url),
                             redirects,
                             response.status_code,
                             response_headers,
-                            b"".join(chunks),
+                            body,
                             timestamp(),
+                            limitations=limitations,
                         )
                 raise ValueError("source_redirect_limit")

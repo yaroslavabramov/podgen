@@ -6,6 +6,7 @@ from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.inputs import _publish, bind
 from podgen.persistence.private_journal import access, state
+from podgen.persistence.private_journal.lineage import lineage
 from podgen.persistence.read_authorization import _read_connection
 
 
@@ -41,11 +42,12 @@ class ExecutionSession:
                 )
                 private = {str(identity) for row in rows for identity in row["archive_ids"]}
                 for row in rows:
-                    if row["run_id"] != run_id:
+                    # A continuation may cite evidence retained by the runs it continues, under their access.
+                    if row["run_id"] != run_id and row["run_id"] not in lineage(tx, self.project, run_id):
                         from podgen.domain.errors import AccessDenied
 
                         raise AccessDenied()
-                    access.inputs(self.repo, tx, self.project, run_id, row["input_set_id"])
+                    access.inputs(self.repo, tx, self.project, row["run_id"], row["input_set_id"])
             roots = [root for root in roots if root["ref"].get("record_id") not in private]
         known = self.sets.get(run_id)
         if known and not roots:

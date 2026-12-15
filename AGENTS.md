@@ -34,11 +34,11 @@ in `docs/podcast-production/`.
   Preserve unrelated changes. Report known defects instead of declaring readiness
   merely because tests pass.
 - Write full evaluation exports and raw provider responses to `tmp/`. Keep
-  evaluation conclusions in `evals/reports/`. Automated tests must run from a
-  clean checkout with that directory absent. Put product regression inputs in
-  `backend/tests/fixtures/` and shared evaluation cases alongside their operator
-  or in `evals/editorial-inputs/`. Run checks of a past experiment explicitly
-  from its report directory.
+  concise English conclusions in the relevant `evals/reports/` guide. Record the
+  comparison, evidence, decision and limits. Keep one-off scripts and settings in
+  `tmp/`. Automated tests must run from a clean checkout without the reports.
+  Put product regression inputs in `backend/tests/fixtures/` and shared evaluation
+  cases alongside their operator or in `evals/editorial-inputs/`.
 
 Run only one heavy Podgen test suite on this machine at a time. Coordinate the slot
 with other agents and chats. Do not resume paid generation unless the current user
@@ -46,6 +46,10 @@ request authorizes it.
 
 ## Agent contracts
 
+- Keep research briefs in `backend/src/podgen/research/prompts/` and writing
+  instructions in `backend/src/podgen/writing/prompts/`. Keep packaged schemas
+  in the owning module's `schemas/` directory. Check these resources from an
+  installed wheel when changing their location.
 - Write production system prompts in English. Set the language of scripts and
   other generated text through `output_language` in the user payload. Preserve
   source quotations and identifiers exactly.
@@ -61,5 +65,16 @@ request authorizes it.
 - When reviewing a prompt, compare the complete model-facing request with the last
   verified version. State which decisions should change and inspect the resulting
   output at that stage. For planning, read both the plan and its separate review.
+- Before a planning experiment, check [previous runs](evals/reports/README.md)
+  and the actual planning request. Under [story-planning/1](backend/src/podgen/writing/story_planning.py),
+  even a dialogue is planned, reviewed and revised for one narrator. Host characters
+  enter at recording. Keep the same planning format for duration comparisons. For
+  plan-only runs use `stop_after_plan=True`.
 - Preserve reproducibility of saved requests. Version changed model-facing or
   transport behavior explicitly; do not silently alter archived preview or resume.
+
+## Interface prototype
+
+`design/ui-mockup/` is a static clickable prototype (no build). Serve it with
+`python3 -m http.server 4173 --bind 127.0.0.1` from that directory. State is kept in
+`localStorage`; use "Reset demo data" in the prototype panel to start over.

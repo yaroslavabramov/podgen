@@ -8,6 +8,7 @@ from podgen.domain.canonical import digest
 from ..roles import WriteOutput
 from .buffers import normalize_edits, replacement_separator_check
 from .contracts import SequenceRevision, StructuralRevision, TargetedRevision
+from .replies import validate_replies
 from .sequences import replacements as sequence_replacements
 
 
@@ -74,6 +75,7 @@ def apply_targeted(script, revision, catalog, speakers, *, expected_hash, sequen
         trace.append(
             dict(operation_index=index, operation=edit.operation, target_id=edit.target_id, **effect)
         )
+    validate_replies(revision.edits, offered, spans)
     for spans_allowed in permissions.values():
         cursor = -1
         for start, end in sorted(spans_allowed):

@@ -64,8 +64,10 @@ def _comparison_results(journal, result_refs, *, samples):
             or prepared["source_ref"] != cell["source_ref"]
         ):
             raise ContractError("fidelity_subject_decoded_binding_mismatch")
-        if len({u["speaker"] for u in source["source"]["utterances"]}) != 1:
-            raise ContractError("fidelity_requires_one_narrator")
+        speakers = {u["speaker"] for u in source["source"]["utterances"]}
+        # Recognition checks the words; a dialogue part must bind every speaker to an explicit voice.
+        if len(speakers) != 1 and set(source["source"].get("speaker_voices", {})) != speakers:
+            raise ContractError("fidelity_dialogue_voices_unbound")
         parts.append(
             dict(
                 result=result,

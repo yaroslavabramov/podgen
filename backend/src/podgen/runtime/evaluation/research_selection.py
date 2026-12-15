@@ -35,7 +35,7 @@ def _read_optional(journal, ref):
 
 
 def load(journal, run_id):
-    from .planning import clearance_ref
+    from .plan_clearance import clearance_ref
 
     with journal.read_operation():
         clearance = _read_optional(journal, clearance_ref(run_id))
@@ -61,29 +61,39 @@ def load(journal, run_id):
 
 
 def capture(journal, run_id, clearance):
-    from .planning import clearance_ref, verify_clearance
+    with journal.read_operation():
+        saved, created = _capture(journal, run_id, clearance)
+    if created:
+        journal.record(saved, record_id=selection_ref(run_id).record_id)
+    return saved
+
+
+def _capture(journal, run_id, clearance):
+    from .plan_clearance import clearance_ref, verify_clearance
 
     existing = _read_optional(journal, selection_ref(run_id))
     if existing is not None:
         if existing["clearance_hash"] != digest(clearance):
             raise ContractError("research_annex_plan_binding_changed")
-        return existing
+        return existing, False
     if verify_clearance(journal, run_id) != clearance:
         raise ContractError("research_annex_plan_binding_changed")
     rows = []
-    for stage in ("plan", "plan-revise", "plan-review", "plan-review-revised"):
-        row = journal.invocation(run_id, stage)
-        if row is not None and row["status"] == "completed":
+    stages = ("plan", "plan-revise", "plan-review", "plan-review-revised")
+    if "plan-review-polished" in clearance.get("executed_stages", ()):
+        stages += ("plan-polish", "plan-review-polished")
+    attempts = journal.attempts_many(run_id, stages)
+    for stage, attempts_for_stage in attempts.items():
+        if attempts_for_stage and (row := attempts_for_stage[-1])["status"] == "completed":
             rows.append((stage, row, journal.output(row)))
-    accepted = {
-        record["candidate_plan_ref"]["record_id"]: record["candidate_plan_hash"]
-        for stage, _, record in rows
-        if stage.startswith("plan-review") and record["output"].get("decision") == "accept"
-    }
+    accepted = {clearance["candidate_plan_ref"]["record_id"]: clearance["candidate_plan_hash"]}
     selections, evidence = {}, []
     for stage, row, record in rows:
         if stage.startswith("plan-review"):
-            if record["output"].get("decision") != "accept":
+            if (
+                record["candidate_plan_ref"] != clearance["candidate_plan_ref"]
+                or record["output"].get("decision") != "accept"
+            ):
                 continue
             plan_hash = record["candidate_plan_hash"]
         else:
@@ -93,20 +103,19 @@ def capture(journal, run_id, clearance):
             if accepted[str(row["output_record_id"])] != plan_hash:
                 raise ContractError("research_annex_plan_binding_changed")
         selected = selections.setdefault(plan_hash, [])
-        for ancestor in lineage(journal, row):
-            for event in journal.events(ancestor):
-                if event["event_kind"] != "source_tool_result":
-                    continue
-                ref = RuntimeRef(record_kind="tool_execution", record_id=event["record_id"])
-                receipt = journal.read(ref)
+        references = [
+            item.reference
+            for item in journal.event_metadata(lineage(journal, row))
+            if item.kind == "source_tool_result" and item.data.get("name") == "select_research_result"
+        ]
+        for offset in range(0, len(references), 64):
+            batch = references[offset : offset + 64]
+            for ref, receipt in zip(batch, journal.read_many(batch), strict=True):
                 data = receipt["data"]
                 if data["name"] == "select_research_result" and data["result"].get("selected"):
                     selected.append(
                         dict(result_id=data["arguments"]["result_id"], reason=data["arguments"]["reason"])
                     )
-                    # Private event aliases are audit identities, not generic
-                    # runtime dependencies. The accepted semantic plan/review
-                    # own execution provenance and fresh access checks.
                     evidence.append(dict(event_id=str(ref.record_id), sha256=digest(receipt)))
     saved = dict(
         contract=VERSION,
@@ -118,5 +127,4 @@ def capture(journal, run_id, clearance):
         selections_by_plan=selections,
         selection_event_receipts=evidence,
     )
-    journal.record(saved, record_id=selection_ref(run_id).record_id)
-    return saved
+    return saved, True

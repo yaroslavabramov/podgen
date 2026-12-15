@@ -66,9 +66,7 @@ class EditingProvider(ReadingProvider):
                             dict(
                                 type="message",
                                 role="assistant",
-                                content=[
-                                    dict(type="output_text", text=author_response(body, result))
-                                ],
+                                content=[dict(type="output_text", text=author_response(body, result))],
                             )
                         ],
                         usage=dict(input_tokens=100, output_tokens=100),

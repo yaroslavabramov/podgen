@@ -10,7 +10,13 @@ from uuid import uuid5
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.private_journal.attempt_projection import stage_for_attempt
-from podgen.writing.reading_audit.consistency import ADMISSIBILITY_VERSION, KEY, RETAINED_EVIDENCE_VERSION
+from podgen.writing.reading_audit.consistency import (
+    ADMISSIBILITY_VERSION,
+    DELTA_VERSION,
+    EVIDENCE_VERSION,
+    KEY,
+    RETAINED_EVIDENCE_VERSION,
+)
 
 from .contracts import RunFailure
 from .reading_workflow import is_reading
@@ -20,7 +26,22 @@ KIND = "local_readmission"
 LEGACY_AUTHORIZATION = "local-readmission/1"
 AUTHORIZATION = "local-readmission/2"
 # A rejection is readmissible only under the successor contract that owns its repair.
-SUCCESSORS = {("audit_retained_evidence_missing", ADMISSIBILITY_VERSION): RETAINED_EVIDENCE_VERSION}
+SUCCESSORS = {
+    ("audit_retained_evidence_missing", ADMISSIBILITY_VERSION): RETAINED_EVIDENCE_VERSION,
+    ("audit_verdict_evidence_missing", DELTA_VERSION): EVIDENCE_VERSION,
+}
+ACCESS_REFUSAL = "reference_unavailable"
+
+
+def readmissible_access_refusal(journal, row):
+    """A reading rejected only because saved evidence was refused access; the response itself was not judged."""
+    if not is_reading(row["stage"]) or row["status"] != "validation_failed" or row["attempt_kind"] == KIND:
+        return False
+    failures = [event for event in journal.events(row) if event["event_kind"] == "output_validation_error"]
+    if len(failures) != 1:
+        return False
+    data = journal.read(RuntimeRef(record_kind="tool_execution", record_id=failures[0]["record_id"]))["data"]
+    return data.get("code") == ACCESS_REFUSAL
 
 
 def _request_record(journal, row):
@@ -58,10 +79,18 @@ def _rejected(journal, target, grant_version=AUTHORIZATION):
     if target["stage"] not in manifest["stages"]:
         refuse()
     pinned = manifest.get(KEY)
-    successor = SUCCESSORS.get((code, pinned))
+    # An access refusal of saved evidence is checked again under the same contract: fresh access decides.
+    successor = SUCCESSORS.get((code, pinned)) or (pinned if code == ACCESS_REFUSAL and pinned else None)
     if successor is None:
         refuse()
     text, request, _ = saved_text(journal, target, code="local_readmission_not_eligible", events=events)
+    if code == "audit_verdict_evidence_missing":
+        from podgen.writing.reading_audit.uncited import eligible
+
+        from .validation import load_unique_json
+
+        if target["stage"] != "fact-review" or not eligible(load_unique_json(text)):
+            refuse()
     authorization = dict(
         kind=grant_version,
         actor_id=str(journal.repo.actor_id),

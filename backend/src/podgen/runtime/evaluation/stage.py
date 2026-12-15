@@ -9,7 +9,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.models.provider_contracts import tool_policy
-from podgen.writing import author_plan, prompt_cache, source_passages
+from podgen.writing import author_plan, prompt_cache, source_passages, story_planning
 from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.plan_selection import from_manifest as selection_from_manifest
@@ -31,6 +31,7 @@ class StageResult:
     ref: RuntimeRef
     input_tokens: int
     output_tokens_or_reservation: int
+    declined: bool = False
 
 
 def execute_stage(
@@ -76,6 +77,7 @@ def execute_stage(
             plan_selection_contract=selection_from_manifest(manifest),
             author_plan_handoff=author_plan.from_manifest(manifest),
             author_source_excerpts=source_passages.from_manifest(manifest),
+            story_planning=story_planning.from_manifest(manifest),
             craft_reference=pinned_reference(manifest),
             approved_plan=own_plan["accepted_plan"] if own_plan else None,
             draft=outputs.get("draft"),
@@ -150,7 +152,14 @@ def execute_stage(
             record = journal.output(invocation)
             output = record["output"]
             break
-        raw = gateway.invoke(invocation, profile, limits=command.limits, totals=charged, guard=guard)
+        raw = gateway.invoke(
+            invocation,
+            profile,
+            limits=command.limits,
+            totals=charged,
+            guard=guard,
+            manifest_snapshot=manifest,
+        )
         repair_choices = None
         try:
             if invocation["operation_kind"] == "anchor_repair":

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.projection_versions import V1, V2, V3, V4, V5, V6, V7, V8
 from podgen.writing.prompts import load_reading_instructions
@@ -15,7 +16,6 @@ from podgen.writing.reader_schema import V5 as READER_V5
 from podgen.writing.reader_schema import VERSION, feedback_model
 from podgen.writing.reader_story import ORDER as STORY_ORDER
 from podgen.writing.reader_wording import ORDER
-
 from tests import FIXTURES
 from tests.schema_cases import wire_hash
 from tests.test_model_wire_schema import assert_reference_nodes
@@ -66,11 +66,7 @@ def test_worked_edits_are_bound_to_the_full_reader_prompt_only():
     assert samples.count("- Draft:") == samples.count("- Assignment:") == samples.count("- Edited:") == 3
     from podgen.writing.prompts import RoleInstructions
 
-    text = (
-        (FIXTURES / "writing-instructions/reader-wording/reader-review.md").read_text()
-        + "\n"
-        + samples
-    )
+    text = (FIXTURES / "writing-instructions/reader-wording/reader-review.md").read_text() + "\n" + samples
     prompt = RoleInstructions("reader-review/sha256:" + sha256(text.encode()).hexdigest(), text)
     assert prompt.body.endswith(samples)
     assert prompt.version == "reader-review/sha256:" + sha256(prompt.body.encode()).hexdigest()

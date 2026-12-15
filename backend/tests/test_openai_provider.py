@@ -120,6 +120,8 @@ def test_transport_timeout_remains_ambiguous():
     with pytest.raises(ProviderFault) as caught:
         provider.submit({"model": "test", "input": "synthetic"}, client_request_id="id")
     assert caught.value.ambiguous
+    assert caught.value.reply.status_code == 0 and caught.value.reply.body is None
+    assert b"[REDACTED_API_KEY]" in caught.value.reply.request_body
 
 
 @pytest.mark.parametrize("name", ["plan-initial", "plan-continuation", "plan-count"])

@@ -222,3 +222,99 @@ def test_control_edges_are_not_read_dependencies_cold_or_warm(repo, scope, produ
             assert journal.read(receipt)["event_kind"] == "provider_response"
             repo.authorize_runtime_many(scope[0], [receipt])
     assert receipt.record_id in seen
+
+
+def test_action_proves_read_only_within_its_snapshot(repo, scope, monkeypatch):
+    from podgen.persistence.execution import live
+
+    _, root, bound, _, _ = inputs(repo, scope)
+    original, calls = live.one, []
+
+    def measured(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(live, "one", measured)
+    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
+        authorize(repo, tx, scope[0], bound["set_id"], action=True)
+        assert len(calls) == 1
+        authorize(repo, tx, scope[0], bound["set_id"])
+        assert len(calls) == 1
+    # A new operation needs a fresh check; a read cannot authorize an action.
+    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
+        authorize(repo, tx, scope[0], bound["set_id"])
+        authorize(repo, tx, scope[0], bound["set_id"], action=True)
+        assert len(calls) == 3
+    with repo.database.transaction() as tx:
+        query(
+            tx, "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a", p=scope[0], a=repo.actor_id
+        )
+    with pytest.raises(AccessDenied), repo.database.read_transaction() as tx, authorized_read(repo, tx):
+        authorize(repo, tx, scope[0], bound["set_id"], action=True)
+
+
+def test_authorization_union_keeps_purposes_and_complete_bindings(repo, scope):
+    from podgen.persistence.execution.live import authorize_many
+
+    _, root, first, _, _ = inputs(repo, scope)
+    added, blob = source(repo, scope[0], b"SYNTHETIC generation-only source")
+    second = bind(
+        repo, scope[0], root["run_id"], [dict(purpose="generation", ref=added.model_dump(mode="json"))]
+    )
+    # Protect only the generation resource; evaluator-only reads must still work.
+    repo.append_runtime(
+        scope[0],
+        RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
+        dict(blob=blob.model_dump(mode="json")),
+        audience="evaluator",
+    )
+    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
+        authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], False)])
+        with pytest.raises(AccessDenied):
+            authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], True)])
+    # The same artifact identity with a different binding must not be deduplicated.
+    with repo.database.transaction() as tx:
+        row = (
+            query(
+                tx,
+                "SELECT identity FROM execution_input_resources WHERE project_id=:p AND set_id=:s AND resource_kind='artifact' LIMIT 1",
+                p=scope[0],
+                s=first["set_id"],
+            )
+            .mappings()
+            .one()
+        )
+        query(
+            tx,
+            "UPDATE execution_input_resources SET binding=jsonb_set(binding,'{artifact_id}',to_jsonb(CAST(:wrong AS text))) WHERE project_id=:p AND set_id=:s AND identity=:i AND resource_kind='artifact'",
+            p=scope[0],
+            s=second["set_id"],
+            i=row["identity"],
+            wrong=str(uuid4()),
+        )
+    with pytest.raises(AccessDenied), repo.database.read_transaction() as tx, authorized_read(repo, tx):
+        authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], False)])
+
+
+def test_authorization_union_rejects_a_missing_expansion_before_granting(repo, scope):
+    from podgen.persistence.execution.live import StaleInputs, authorize_many
+    from podgen.persistence.read_authorization import authorization_state
+
+    _, root, first, _, _ = inputs(repo, scope)
+    added, _ = source(repo, scope[0], b"SYNTHETIC later source")
+    second = bind(
+        repo, scope[0], root["run_id"], [dict(purpose="evaluation", ref=added.model_dump(mode="json"))]
+    )
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            "DELETE FROM execution_input_expansions WHERE project_id=:p AND set_id=:s",
+            p=scope[0],
+            s=second["set_id"],
+        )
+    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
+        with pytest.raises(StaleInputs) as error:
+            authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], False)])
+        assert error.value.project == scope[0]
+        assert error.value.set_id == second["set_id"]
+        assert not any(key[0] == "execution_inputs" for key in authorization_state(repo, tx).completed)

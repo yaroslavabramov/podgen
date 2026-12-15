@@ -8,7 +8,6 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.materials import AuthorDocument
-
 from tests.source_excerpt_cases import data_and_profile
 
 ROOT = Path(__file__).resolve().parents[2]

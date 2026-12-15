@@ -13,12 +13,14 @@ from podgen.runtime.evaluation.export import export_run
 
 from .audio import configuration
 from .contracts import ProductionConfig
+from .editorial_recovery import revision_allowance
 
 
 def status(row):
     progress = row["progress"]
     return dict(
         run_id=str(row["run_id"]),
+        revision=row["revision"],
         topic=row["configuration"]["topic"],
         state=row["status"],
         phase=row["phase"],
@@ -26,7 +28,7 @@ def status(row):
         research=progress.get("research_status"),
         writing_run_id=progress.get("writing_run_id"),
         revisions_used=progress.get("revisions_used", 0),
-        max_script_revisions=2,
+        max_script_revisions=revision_allowance(progress),
         error_code=progress.get("error_code") if row["status"] == "needs_attention" else None,
         assembly_ref=progress.get("assembly_ref"),
         acoustic_review="pending",
@@ -65,7 +67,7 @@ def export(journal, folder):
         writing = EvaluationJournal(journal.repo, journal.project)
         if writing.run(UUID(run_id)):
             export_run(journal.repo, journal.project, UUID(run_id), folder / "writing" / run_id)
-    if row["status"] == "assembled":
+    if row["status"] in ("assembled", "accepted"):
         writing = EvaluationJournal(journal.repo, journal.project)
         outcome = read_outcome(writing, UUID(progress["writing_run_id"]))
         if outcome is None or outcome["status"] != "keep":
@@ -74,7 +76,9 @@ def export(journal, folder):
         audio = AudioJournal(journal.repo, journal.project, render.run_id)
         from podgen.runtime.evaluation.audio.assembly.contracts import prefix
 
-        assembly_id = uuid5(journal.run_id, "audio-assembly/1")
+        rounds = (progress.get("audio_verification") or {}).get("repair_rounds", 0)
+        # A verified render that re-synthesized parts ends with its last repair assembly.
+        assembly_id = uuid5(journal.run_id, "audio-assembly/1" + (f":repair:{rounds}" if rounds else ""))
         manifest = audio.get(prefix(assembly_id) + ":manifest")
         assembly = AssemblyConfig.model_validate(manifest["configuration"])
         exported = export_assembly(audio, assembly, folder / "audio")

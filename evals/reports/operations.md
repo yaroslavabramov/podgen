@@ -1,0 +1,27 @@
+# Operational checks
+
+## Interface
+
+The December 2026 web tests ran the coordinator on a migrated PostgreSQL database with local replacements for external providers. Review, byte-range playback, acceptance and receipt download incurred no further generation calls. Both mobile (390 × 844) and desktop (1280 × 720) were checked. The browser keeps provisional answers for the current episode and master. The server owns confirmed acceptance and repair. Answers for an old master cannot authorize work on its replacement.
+
+On the original December web fixture, loading the plan and script fell from 54 to 38 SQL statements. A 64 KiB playback range fell from 124 to 34. This measured complete HTTP responses over saved material. It did not measure live synthesis or large-document growth.
+
+A recognition budget test reserved $0.27 for 45 minutes. An 18-minute repair and an authorized retry brought the reservation to $0.486. The next three minutes exceeded the ceiling and were blocked before submission. Retrying the blocked audit or resuming a completed master sent no duplicate requests. The reservation includes uncertain deliveries. It is an upper bound on possible charges.
+
+## Casting
+
+The audition and episode preparation paths share the show configuration. Checks covered stable speaker identities across renames, role swaps, old show revisions and the distinction between trial and episode contexts. The installation returned two locale-specific voices alongside 30 studio voices. Catalog availability varies by installation. Selecting a voice provides a duration estimate. Calibration and listening require a recording.
+
+## Listening
+
+On 15 December the listening copy used ten parts and removed 18 written stage directions before synthesis. Recognition covered all 138 turns. At turn 109 a host sounded like the other host despite a perfect word match. A listener identified it. Only that turn was recorded again and both joins were checked. The MP3 had eight chapter markers. Some pronunciations remained unclear.
+
+The [speech projection](../../backend/src/podgen/audio/synthesis/speech.py) recognizes explicitly marked directions and preserves the editorial text. The application prepared nine parts on the same script. The listening MP3 therefore cannot establish exact parity with the application WAV. Recognition alone cannot certify speaker identity.
+
+## Persistence and resume
+
+The 1 December acquisition-to-resume comparison reduced SQL statements from 9,145 to 6,932 for one short document and from 13,576 to 11,301 for 32. The paired WAV files matched. This established a reduction in fixed overhead. Fetching and indexing still scale with source count.
+
+During the repository cleanup, the [hour-long episode test](../../backend/tests/web/test_hour_recording.py) exercised four follow-ups, recording, assembly and a completed resume on PostgreSQL with local transports. The before and after measurements were 10,728 and 10,416 SQL statements, 13.25 and 13.33 seconds, and 1.14 and 1.18 GB peak process memory. Direct reads (1,699,528 bytes), streamed reads (3,488,245 bytes) and published object lengths (3,470,942 bytes) matched. These counters include verification and are not physical disk traffic. Resume made no additional provider requests. One sample cannot establish a speedup, memory trend or live delivery quality.
+
+An older staging format still checks access to the entire input set. Revoking the unused fixed plan can therefore block an own-plan run even though the selector omitted the text. The [access regression tests](../../backend/tests/test_own_plan.py) distinguish selection from authorization.

@@ -28,7 +28,7 @@ class ResearchProvider:
             dict(body, input=[next(item for item in body["input"] if item.get("role") == "user")])
         )
         turn = int(body["metadata"].get("podgen_source_turn", 0))
-        reads = stage.startswith("plan") or stage == "fact-review"
+        reads = bool(body.get("tools")) and (stage.startswith("plan") or stage == "fact-review")
         if reads and turn == 0:
             output = [
                 dict(
@@ -63,6 +63,8 @@ class ResearchProvider:
                     why_end_here="The promised account reaches its answer.",
                     promises_to_close=[],
                 )
+            elif stage.startswith("plan-qualifications"):
+                value = {"findings": []}
             elif stage.startswith("plan-review"):
                 revise = stage == "plan-review"
                 value = dict(
@@ -85,6 +87,16 @@ class ResearchProvider:
                     research_requests=[],
                     duration_note="No timed reading.",
                 )
+                if "revision_check" in data:
+                    value["assignment_results"] = [
+                        dict(
+                            assignment_id=id_,
+                            outcome="achieved",
+                            judgment="The revision resolves it.",
+                            followup_finding=None,
+                        )
+                        for id_ in data["revision_check"]["your_assignment_ids"]
+                    ]
             elif stage == "draft":
                 assert data["support"][0]["card_id"] == "M1"
                 value = dict(

@@ -112,23 +112,18 @@ class EvaluationJournal:
         return verified_text(self.repo, self.project, ref, blob)
 
     def run(self, run_id):
-        with self.repo.database.transaction() as tx:
-            self.authorize(tx)
-            row = one(
-                tx,
-                "SELECT * FROM evaluation_writing_runs WHERE project_id=:p AND run_id=:r",
-                p=self.project,
-                r=run_id,
-            )
-            if row and row["actor_id"] != self.repo.actor_id:
-                raise AccessDenied()
-        return dict(row) if row else None
+        from podgen.persistence.private_journal.metadata_access import run
+        from podgen.persistence.read_authorization import _read_connection
+
+        with _read_connection(self.repo) as tx:
+            return run(self.repo, tx, self.project, run_id)
 
     def manifest(self, run_id):
-        row = self.run(run_id)
-        if row is None:
-            raise AccessDenied()
-        return self.read(RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"]))
+        with self.read_operation():
+            row = self.run(run_id)
+            if row is None:
+                raise AccessDenied()
+            return self.read(RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"]))
 
     def create_run(self, command, manifest):
         fingerprint = digest(command_payload(command))
@@ -172,12 +167,21 @@ class EvaluationJournal:
             )
 
     def attempts(self, run_id, stage):
-        from podgen.persistence.private_journal.state import attempts
+        return self.attempts_many(run_id, [stage])[stage]
 
-        self.run(run_id)
-        rows = attempts(self, run_id, stage)
-        validate_lineage(rows, stage)
-        return rows
+    def attempts_many(self, run_id, stages):
+        from podgen.domain.errors import ContractError
+        from podgen.persistence.private_journal.attempt_projection import project_attempts_many
+
+        stages = tuple(dict.fromkeys(stages))
+        if len(stages) > 64:
+            raise ContractError("stage_read_batch_too_large")
+        with self.read_operation():
+            self.run(run_id)
+            grouped = project_attempts_many(self.repo, self.project, run_id, stages)
+            for stage, rows in grouped.items():
+                validate_lineage(rows, stage)
+            return grouped
 
     def invocation(self, run_id, stage, attempt_index=None):
         attempts = self.attempts(run_id, stage)

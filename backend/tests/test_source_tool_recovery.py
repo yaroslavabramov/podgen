@@ -17,6 +17,17 @@ from podgen.writing.projections import CONTRACT
 from tests.test_source_tool_runtime import call, final, setup
 
 
+def fixed_plan_command(run_id):
+    return SimpleNamespace(
+        run_id=run_id,
+        planning_parent_run_id=None,
+        editorial_parent_run_id=None,
+        plan_mode="fixed-plan",
+        plan_editorial_policy=None,
+        review_mode=None,
+    )
+
+
 class Server:
     def __init__(self, mode):
         self.mode, self.sent = mode, []
@@ -94,13 +105,7 @@ def test_second_turn_recovery_preserves_paid_history_and_evidence(monkeypatch, m
                 return authorize_credit_retry(
                     journal, original["run_id"], original["invocation_id"], guard=lambda: None
                 )
-            command = SimpleNamespace(
-                run_id=original["run_id"],
-                planning_parent_run_id=None,
-                editorial_parent_run_id=None,
-                plan_mode="fixed-plan",
-                review_mode=None,
-            )
+            command = fixed_plan_command(original["run_id"])
             return authorize_input_retry(
                 journal, command, original["invocation_id"], None, 400, guard=lambda: None
             )
@@ -209,13 +214,7 @@ def test_input_allowance_is_not_inherited_by_credit_retry_on_later_turn(monkeypa
         )
         with pytest.raises(RunFailure):
             invoke(gateway, journal.root, profile, limits)
-        command = SimpleNamespace(
-            run_id=journal.root["run_id"],
-            planning_parent_run_id=None,
-            editorial_parent_run_id=None,
-            plan_mode="fixed-plan",
-            review_mode=None,
-        )
+        command = fixed_plan_command(journal.root["run_id"])
         child = authorize_input_retry(
             journal, command, journal.root["invocation_id"], None, 400, guard=lambda: None
         )
@@ -249,13 +248,7 @@ def test_next_turn_needs_its_own_explicit_input_allowance(monkeypatch):
         )
         with pytest.raises(RunFailure):
             invoke(gateway, journal.root, profile, limits)
-        command = SimpleNamespace(
-            run_id=journal.root["run_id"],
-            planning_parent_run_id=None,
-            editorial_parent_run_id=None,
-            plan_mode="fixed-plan",
-            review_mode=None,
-        )
+        command = fixed_plan_command(journal.root["run_id"])
         child = authorize_input_retry(
             journal, command, journal.root["invocation_id"], None, 400, guard=lambda: None
         )
@@ -294,13 +287,7 @@ def test_credit_retry_of_same_turn_keeps_exact_input_allowance(monkeypatch):
         )
         with pytest.raises(RunFailure):
             invoke(gateway, journal.root, profile, limits)
-        command = SimpleNamespace(
-            run_id=journal.root["run_id"],
-            planning_parent_run_id=None,
-            editorial_parent_run_id=None,
-            plan_mode="fixed-plan",
-            review_mode=None,
-        )
+        command = fixed_plan_command(journal.root["run_id"])
         child = authorize_input_retry(
             journal, command, journal.root["invocation_id"], None, 400, guard=lambda: None
         )

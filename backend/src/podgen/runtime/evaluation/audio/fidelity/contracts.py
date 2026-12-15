@@ -65,11 +65,20 @@ class FidelityConfigV2(FidelityConfigBase):
         return self.subject.kind
 
 
+class FidelityConfigV3(FidelityConfigV2):
+    """An audit whose deliveries reserve their duration-based cost against one render budget."""
+
+    contract: Literal["audio-fidelity-evaluation/3"] = "audio-fidelity-evaluation/3"
+    delivery_budget_ref: RuntimeRef
+
+
 def load_fidelity_config(text):
     raw = json.loads(text)
-    return (
-        FidelityConfigV2 if raw.get("contract") == "audio-fidelity-evaluation/2" else FidelityConfig
-    ).model_validate(raw)
+    versions = {
+        "audio-fidelity-evaluation/2": FidelityConfigV2,
+        "audio-fidelity-evaluation/3": FidelityConfigV3,
+    }
+    return versions.get(raw.get("contract"), FidelityConfig).model_validate(raw)
 
 
 def prefix(audit_id):

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.domain.contracts.configuration import ModelProfile
 from podgen.domain.errors import Conflict
 
 from .compiler import materials_hash
@@ -20,6 +21,9 @@ class PreviewSnapshot:
     continuation_inputs: dict | None = None
     reading_audit_context: dict | None = None
     fact_navigation_view: dict | None = None
+    plan_editorial_request: dict | None = None
+    plan_editorial_candidate_hash: str | None = None
+    plan_editorial_profile: ModelProfile | None = None
 
 
 def load_preview_snapshot(journal, generation, run_id, stage, materials):
@@ -46,6 +50,11 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
         if prompt is not None
         else None
     )
+    from .plan_editing.preview import attach as attach_plan
+
+    plan = attach_plan(PreviewSnapshot(manifest, instructions), journal, generation, run_id, stage)
+    if plan is not None:
+        return plan
     from .reading_workflow import base_stage
     from .script_revision import enabled
 
@@ -85,7 +94,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
 
     fact_plan = None
     if base_stage(stage) == "fact-review" and manifest.get(KEY) == SCENE_VERSION:
-        from .planning import verify_clearance
+        from .plan_clearance import verify_clearance
 
         if manifest.get("editorial_continuation"):
             from .editorial_continuation.source import own_plan

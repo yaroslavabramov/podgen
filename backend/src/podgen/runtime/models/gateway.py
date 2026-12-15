@@ -5,7 +5,9 @@ import re
 import time
 
 from podgen.domain.errors import ContractError
+from podgen.runtime.dispatch import before_external
 from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.reader_transport import temporary_background
 
 from .contracts import ProviderFault
 from .response_content import binding_error, output_text
@@ -53,7 +55,7 @@ class ModelGateway:
             fault.code, run_id=invocation["run_id"], invocation_id=invocation["invocation_id"]
         ) from None
 
-    def invoke(self, invocation, profile, *, limits, totals, guard):
+    def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None):
         from podgen.runtime.evaluation.technical_recovery import validate_stage
 
         if invocation.get("attempt_index", 0):
@@ -62,7 +64,12 @@ class ModelGateway:
             return json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False)
         from podgen.runtime.evaluation.source_tool_contract import applies, from_manifest
 
-        contract = from_manifest(self.journal.manifest(invocation["run_id"]))
+        manifest_snapshot = (
+            manifest_snapshot
+            if manifest_snapshot is not None
+            else self.journal.manifest(invocation["run_id"])
+        )
+        contract = from_manifest(manifest_snapshot)
         if (
             contract is not None
             and invocation["operation_kind"] == "role"
@@ -74,11 +81,25 @@ class ModelGateway:
 
             try:
                 return invoke_tools(
-                    self, invocation, profile, contract, limits=limits, totals=totals, guard=guard
+                    self,
+                    invocation,
+                    profile,
+                    contract,
+                    limits=limits,
+                    totals=totals,
+                    guard=guard,
+                    manifest_snapshot=manifest_snapshot,
                 )
             except ContractError as error:
                 self._fail(invocation, error.code, status="validation_failed")
-        return self.invoke_once(invocation, profile, limits=limits, totals=totals, guard=guard)
+        return self.invoke_once(
+            invocation,
+            profile,
+            limits=limits,
+            totals=totals,
+            guard=guard,
+            manifest_snapshot=manifest_snapshot,
+        )
 
     def invoke_once(self, invocation, profile, *, prepared_phase=None, **options):
         from .model_step import ModelStep
@@ -86,21 +107,35 @@ class ModelGateway:
         return ModelStep(self, invocation, prepared_phase).invoke(profile, **options)
 
     def _receive(
-        self, invocation, profile, body, provider, raw, guard, *, full_response=False, reconciled=False
+        self,
+        invocation,
+        profile,
+        body,
+        provider,
+        raw,
+        guard,
+        *,
+        full_response=False,
+        reconciled=False,
+        manifest_snapshot=None,
     ):
         """Validate a submitted response identically on initial receipt and reconciliation."""
         j = self.journal
+        background = temporary_background(body)
         deadline = time.monotonic() + float(profile.timeout_policy.get("poll_deadline_seconds", 1800))
         while True:
+            unreadable = (
+                "waiting" if background and invocation.get("provider_response_id") else "outcome_unknown"
+            )
             try:
                 response = json.loads(raw)
             except (ValueError, TypeError):
-                self._fail(invocation, "provider_malformed_response", status="outcome_unknown")
+                self._fail(invocation, "provider_malformed_response", status=unreadable)
             if not isinstance(response, dict):
-                self._fail(invocation, "provider_malformed_response", status="outcome_unknown")
+                self._fail(invocation, "provider_malformed_response", status=unreadable)
             mismatch = binding_error(response, body, invocation.get("provider_response_id"))
             if mismatch:
-                self._fail(invocation, mismatch)
+                self._fail(invocation, mismatch, status=unreadable if background else "failed")
             status = response.get("status")
             response_id = response.get("id")
             if not isinstance(response_id, str) or not re.fullmatch(r"resp_[A-Za-z0-9_-]+", response_id):
@@ -133,7 +168,7 @@ class ModelGateway:
                     "cancelled": "provider_cancelled",
                 }.get(status, "provider_unknown_status")
                 self._fail(invocation, code)
-            if not reconciled and not profile.generation_parameters.get("store"):
+            if not (background or reconciled or profile.generation_parameters.get("store")):
                 self._fail(invocation, "response_not_retrievable", status="outcome_unknown")
             if time.monotonic() >= deadline:
                 j.transition(invocation, "waiting", provider_id=response_id)
@@ -142,8 +177,10 @@ class ModelGateway:
                     run_id=invocation["run_id"],
                     invocation_id=invocation["invocation_id"],
                 )
-            guard()
             self.sleep(self.poll_seconds)
+            if background:
+                before_external("model_retrieve", str(invocation["invocation_id"]))
+            guard()
             try:
                 if provider is None:
                     provider = self.provider_factory(profile)
@@ -155,9 +192,11 @@ class ModelGateway:
                 raise RunFailure(
                     fault.code, run_id=invocation["run_id"], invocation_id=invocation["invocation_id"]
                 ) from None
-            raw = self._archive_reply(invocation, reply, body, expected_id=response_id)
+            raw = self._archive_reply(
+                invocation, reply, body, expected_id=response_id, manifest_snapshot=manifest_snapshot
+            )
 
-    def _archive_reply(self, invocation, reply, body, expected_id=None):
+    def _archive_reply(self, invocation, reply, body, expected_id=None, *, manifest_snapshot=None):
         provider_id = None
         try:
             value = json.loads(reply.body)
@@ -172,6 +211,8 @@ class ModelGateway:
             pass
         phase = self.journal.publication(invocation)
         phase.event("provider_response", reply=reply, data={"provider_response_id": provider_id})
+        if provider_id and temporary_background(body) and value.get("status") in ("queued", "in_progress"):
+            phase.transition("waiting", provider_id=provider_id)
         if provider_id and value.get("status") == "completed":
             usage = value.get("usage") or {}
             if isinstance(usage, dict) and all(
@@ -187,7 +228,12 @@ class ModelGateway:
                     phase.cached_input_tokens = cached
                 from podgen.runtime.evaluation import cost_budget
 
-                budget = cost_budget.active(self.journal.manifest(invocation["run_id"]))
+                manifest = (
+                    manifest_snapshot
+                    if manifest_snapshot is not None
+                    else self.journal.manifest(invocation["run_id"])
+                )
+                budget = cost_budget.active(manifest)
                 if budget is not None and usage.get("output_tokens") is not None:
                     try:
                         phase.cost_microusd = cost_budget.charge(budget, body["model"], value)

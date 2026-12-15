@@ -7,6 +7,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 
 from .contracts import RunFailure
+from .episode_editorial_policy import may_rewrite, repair_round
 from .reading_stage import execute_reading_stage
 from .reading_workflow import VERSION, round_stage
 from .script_import import load_script
@@ -75,6 +76,8 @@ def execute_reading_cycle(
             decision=combine(readings, consistency_contract=consistency_from_manifest(manifest)),
             approved_plan=own_plan["accepted_plan"] if own_plan else None,
         )
+        if result.declined:
+            raise RunFailure("terminal_editorial_cut_declined", run_id=command.run_id)
         outputs[stage], records[stage] = result.output, result.ref.model_dump(mode="json")
         totals["input"] += result.input_tokens
         totals["output"] += result.output_tokens_or_reservation
@@ -94,13 +97,19 @@ def execute_reading_cycle(
             raise RunFailure("initial_script_changed", run_id=command.run_id)
         outputs["draft"], records["draft"] = script, script_ref
     else:
-        initial = execute_stage("draft", **common, outputs=outputs, records=records, own_plan=own_plan)
+        if command.recording is not None:
+            from .recording_stage import execute_recording
+
+            initial = execute_recording(**common, own_plan=own_plan)
+        else:
+            initial = execute_stage("draft", **common, outputs=outputs, records=records, own_plan=own_plan)
         script, script_ref = initial.output, initial.ref.model_dump(mode="json")
         outputs["draft"], records["draft"] = script, script_ref
         totals["input"] += initial.input_tokens
         totals["output"] += initial.output_tokens_or_reservation
     rounds = []
-    for index in range(1 if continuing else 0, command.max_script_revisions + 1):
+    repair = repair_round(manifest["command"])
+    for index in range(1 if continuing else 0, (repair or command.max_script_revisions) + 1):
         readings, refs = {}, {}
         for origin, base in (("reader", "reader-review"), ("fact", "fact-review")):
             guard()
@@ -132,7 +141,9 @@ def execute_reading_cycle(
             round_record["global_revision_index"] = offset(manifest) + index
         ref = journal.record(round_record, record_id=uuid5(command.run_id, f"reading-round:{index}"))
         rounds.append(ref.model_dump(mode="json"))
-        terminal = decision["recommendation"] != "revise" or index == command.max_script_revisions
+        terminal = decision["recommendation"] != "revise" or not may_rewrite(
+            manifest["command"], index, readings
+        )
         if terminal:
             status = decision["recommendation"]
             if status == "revise":

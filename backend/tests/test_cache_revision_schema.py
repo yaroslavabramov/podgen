@@ -4,13 +4,13 @@ from copy import deepcopy
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.canonical import digest
 from podgen.runtime.evaluation import script_revision
 from podgen.runtime.evaluation.compiler import response_request
 from podgen.writing import prompt_cache
 from podgen.writing.author_reply import wire_schema
 from podgen.writing.projection_versions import V9
-
 from tests.revision_cases import composition, reviews_for, scope
 from tests.source_excerpt_cases import data_and_profile
 

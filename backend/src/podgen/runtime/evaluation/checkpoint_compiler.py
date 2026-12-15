@@ -97,6 +97,15 @@ def compile_checkpoint(phase, *, action):
     elif "provider_response" in kinds:
         kind = "provider_receipt"
         observation, late_receipt = bind(phase, step_id, operation, data)
+    elif (
+        "technical_reconciliation_completed" in kinds
+        and status == "tool_running"
+        and (restored := by_kind["technical_reconciliation_completed"]["data"]).get("provider_response_ref")
+    ):
+        kind = "tool_reconciled"
+        operation = operation_id(step_id, kind, restored["provider_response_ref"]["record_id"])
+        data["provider_entry_id"] = str(previous["provider_entry_id"])
+        data["provider_response_id"] = restored["provider_response_id"]
     elif "source_tool_result" in kinds or "source_tool_call" in kinds:
         kind = "tool_result" if "source_tool_result" in kinds else "tool_intent"
         tool = by_kind.get("source_tool_result", by_kind.get("source_tool_call"))["data"]
@@ -123,7 +132,7 @@ def compile_checkpoint(phase, *, action):
         kind = "observation"
         operation = operation_id(step_id, "observation", sorted(kinds), previous.get("revision", 0))
         status = previous.get("phase", status)
-    if kind in ("tool_intent", "tool_result"):
+    if kind in ("tool_intent", "tool_result", "tool_reconciled"):
         data["state"] = dict(status="response_completed")
     elif kind == "count_receipt" and "state" not in data:
         data["state"] = dict(status=status)

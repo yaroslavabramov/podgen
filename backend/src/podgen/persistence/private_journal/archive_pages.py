@@ -34,8 +34,13 @@ def _limits(journal, root):
 
 
 def _authorize_entries(journal, tx, root, rows):
-    for set_id in {row["input_set_id"] for row in rows}:
-        access.inputs(journal.repo, tx, journal.project, root["run_id"], set_id)
+    access.input_sets(
+        journal.repo,
+        tx,
+        journal.project,
+        root["run_id"],
+        [(s, False) for s in {row["input_set_id"] for row in rows}],
+    )
     access.entry_privacy(tx, journal.project, [row["entry_id"] for row in rows])
 
 

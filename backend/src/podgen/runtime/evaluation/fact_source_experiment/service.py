@@ -14,7 +14,7 @@ from ..contracts import RunFailure
 from ..export import export_run
 from ..operation_guard import OperationGuard
 from ..reading_stage import execute_reading_stage
-from ..service import WritingEvaluation
+from ..run_materials import RunMaterials
 from ..streaming_search_index import StreamingSearchIndex
 from .preparation import admit, prepare
 
@@ -57,14 +57,14 @@ def run(
                     if elapsed > command.limits.max_elapsed_seconds:
                         raise RunFailure("run_elapsed_budget_exceeded", run_id=run_id)
 
-                loader = WritingEvaluation(repo, provider_factory)
+                loader = RunMaterials(repo, generation)
                 guard = OperationGuard(
                     generation=generation,
                     journal=journal,
                     command=command,
                     manifest=manifest,
                     materials=materials,
-                    loader=loader._materials,
+                    loader=loader.load,
                     checkpoint=checkpoint,
                 )
                 guard()

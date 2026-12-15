@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.canonical import digest
 from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.role_request import compile_reading_request
@@ -17,7 +18,6 @@ from podgen.writing.prompts import load_reading_instructions
 from podgen.writing.reader_schema import VERSION as READER_VERSION
 from podgen.writing.reader_schema import snapshot_model
 from podgen.writing.revision import verification as checks
-
 from tests import FIXTURES
 from tests.test_editorial_independence import payload
 from tests.test_v5_role_wire import fixture

@@ -3,9 +3,10 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_serializer, model_validator
 
 from podgen.audio.synthesis.contracts import Provider, SparseDirection, SynthesisProfile
+from podgen.audio.synthesis.speech import Projection
 from podgen.domain.contracts.common import Contract, DecimalString, RuntimeRef, Text
 
 VERSION = "audio-comparison/1"
@@ -49,6 +50,18 @@ class Fragment(Contract):
     outcome_ref: RuntimeRef
     selections: list[UtteranceSelection] = Field(min_length=1)
     direction: SparseDirection = Field(default_factory=SparseDirection)
+    # Dialogue: the voice of each script speaker; a solo fragment keeps its profile voice and saved shape.
+    speaker_voices: dict[str, str] = Field(default_factory=dict)
+    speech_projection: Projection | None = None
+
+    @model_serializer(mode="wrap")
+    def preserve_solo_shape(self, handler):
+        data = handler(self)
+        if self.speech_projection is None:
+            data.pop("speech_projection", None)
+        if not data.get("speaker_voices"):
+            data.pop("speaker_voices", None)
+        return data
 
 
 class ComparisonConfig(Contract):

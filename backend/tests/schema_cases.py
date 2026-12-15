@@ -1,6 +1,5 @@
 """Compare field tasks independently of the published shape and property order."""
 
-
 import hashlib
 import json
 

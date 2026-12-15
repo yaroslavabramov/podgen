@@ -17,7 +17,7 @@ class Inworld:
         opts = options(profile, ("deliveryMode", "speakingRate", "timestampType"))
         body = dict(
             modelId=profile.model_id,
-            language="ru-RU",
+            language={"ru": "ru-RU", "en": "en-US"}[source.output_language],
             outputMode="COMBINED",
             audioConfig=dict(audioEncoding=encoding, sampleRateHertz=profile.sample_rate_hz),
             script=dict(

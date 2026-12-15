@@ -161,6 +161,18 @@ class SourceCorpus:
 
         from podgen.persistence.source_reading import read_sources
 
+        # Indexed search owns its own metadata/text phases. Its model inference
+        # must not inherit a corpus-wide read snapshot from a local page read.
+        if name == "search_sources" and self.retrieval is not None:
+            result = self._execute(
+                name,
+                arguments,
+                read_id=read_id,
+                max_read_chars=max_read_chars,
+                default_read_chars=default_read_chars,
+            )
+            self._authorize_materials()
+            return result
         # Local retained-source tools share one bounded operation. Acquisition
         # and provider calls have separate guards outside these snapshots.
         sources = chain(self.documents.values(), getattr(self._materials, "documents", ()))
@@ -196,26 +208,14 @@ class SourceCorpus:
             return {"error": "unknown_source_tool"}
         try:
             model = METHODS[name][0]
-            if (
-                name == "search_sources"
-                and self.retrieval is not None
-                and self.retrieval.profile.get("retrieval_policy") is not None
-            ):
-                from .retrieval_policy import DiverseSearch
+            if name == "search_sources" and self.retrieval is not None:
+                from .retrieval_policy import search_model
 
-                model = DiverseSearch
-            if (
-                name == "search_sources"
-                and self.retrieval is not None
-                and self.retrieval.profile["version"] == "hybrid-local/2"
-            ):
-                from podgen.writing.research_materials.runtime_tools import PersistentSearch
-
-                model = PersistentSearch
-                if self.retrieval.profile.get("retrieval_policy") is not None:
-                    from podgen.writing.research_materials.runtime_tools import DiversePersistentSearch
-
-                    model = DiversePersistentSearch
+                profile = self.retrieval.profile
+                model = search_model(
+                    persistent=profile["version"] == "hybrid-local/2",
+                    policy=profile.get("retrieval_policy"),
+                )
             args = model.model_validate(arguments)
         except ValidationError as error:
             return {
@@ -266,8 +266,7 @@ class SourceCorpus:
 
     def locate(self, locator):
         """Open a persisted read in this packet; reject a locator that belongs to another source."""
-        if self.research_materials is not None and self.research_materials.authorize is not None:
-            self.research_materials.authorize()
+        self._authorize_materials()
         try:
             key, fingerprint, start, end = locator.split(":")
             doc = self.documents[key]

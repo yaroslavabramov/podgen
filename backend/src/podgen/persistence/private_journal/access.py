@@ -1,9 +1,9 @@
 """Live run/input/entry access. Immutable locators never grant byte access."""
 
 from podgen.domain.errors import AccessDenied
-from podgen.persistence.database import one
-from podgen.persistence.execution.live import authorize
-from podgen.persistence.read_authorization import checked_node
+from podgen.persistence.database import one, query
+from podgen.persistence.execution.live import authorize_many
+from podgen.persistence.read_authorization import authorization_state, checked_node
 
 
 def run_access(repo, tx, project, run_id, *, write=False, adopt=False):
@@ -30,22 +30,41 @@ def run_access(repo, tx, project, run_id, *, write=False, adopt=False):
 
 
 def inputs(repo, tx, project, run_id, set_id, *, action=False, write=False, adopt=False):
+    return input_sets(repo, tx, project, run_id, [(set_id, action)], write=write, adopt=adopt)
+
+
+def input_sets(repo, tx, project, run_id, requests, *, write=False, adopt=False):
+    requests = tuple(requests)
     run_access(repo, tx, project, run_id, write=write, adopt=adopt)
-    owner = checked_node(
-        repo,
-        tx,
-        ("private_input_owner", project, run_id, set_id),
-        lambda: one(
-            tx,
-            "SELECT 1 FROM execution_input_sets WHERE project_id=:p AND run_id=:r AND set_id=:s",
-            p=project,
-            r=run_id,
-            s=set_id,
-        ),
+    state = authorization_state(repo, tx)
+    active = (
+        state is not None
+        and state.transaction is tx
+        and state.actor == repo.actor_id
+        and state.purpose == repo.purpose
     )
-    if owner is None:
-        raise AccessDenied()
-    authorize(repo, tx, project, set_id, action=action)
+    pending = {
+        s
+        for s, _ in requests
+        if not active or ("private_input_owner", project, run_id, s) not in state.completed
+    }
+    values = list(pending)
+    for offset in range(0, len(values), 64):
+        batch = values[offset : offset + 64]
+        found = set(
+            query(
+                tx,
+                "SELECT set_id FROM execution_input_sets WHERE project_id=:p AND run_id=:r AND set_id=ANY(CAST(:ids AS uuid[]))",
+                p=project,
+                r=run_id,
+                ids=batch,
+            ).scalars()
+        )
+        if found != set(batch):
+            raise AccessDenied()
+        for identity in batch:
+            checked_node(repo, tx, ("private_input_owner", project, run_id, identity), lambda: True)
+    return authorize_many(repo, tx, project, requests)
 
 
 def private_hashes(tx, project, hashes):

@@ -8,6 +8,23 @@ from podgen.runtime.evaluation.validation import load_unique_json
 VERSION = "research-work-history/1"
 
 
+PAGE = 9600
+
+
+def text_page(text, start, end):
+    length = len(text)
+    stop = min(length, start + PAGE) if end is None else end
+    if not 0 <= start < stop <= length or stop - start > PAGE:
+        return dict(error="invalid_history_range", length=length)
+    return dict(
+        text=text[start:stop],
+        start=start,
+        end=stop,
+        length=length,
+        next_start=stop if stop < length else None,
+    )
+
+
 def encoded(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
@@ -73,7 +90,13 @@ def conversation(items):
         elif kind == "message" or kind is None and "role" in item:
             message(item["role"], item["content"])
         elif kind == "web_search_call":
-            entries.append(dict(action="web_search", arguments=item.get("action"), relationship="navigation_not_source_evidence"))
+            entries.append(
+                dict(
+                    action="web_search",
+                    arguments=item.get("action"),
+                    relationship="navigation_not_source_evidence",
+                )
+            )
         elif kind != "reasoning":
             raise ContractError("unsupported_history_item")
     return entries

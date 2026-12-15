@@ -28,12 +28,47 @@ def test_planner_and_revision_have_no_implicit_format_or_common_dependencies(mon
         assert prompts.role_instructions("plan-revise", format) == "Choose the story.\r\n\n\nRevise.\n"
 
 
+def test_only_first_research_plan_explores_alternatives_before_choosing_the_story():
+    brief, exploration, task = (
+        composition.render(f"planner.md#{section}", sources="research")
+        for section in ("brief", "exploration", "task")
+    )
+    assert "first local search to investigate a promising alternative" in exploration
+    assert "Try independent leads together" in exploration
+    assert "Search each distinct question separately" in exploration
+    assert "read_start" in exploration
+    initial = composition.research("plan", "solo")
+    revision = composition.research("plan-revise", "solo")
+    assert initial.startswith(brief + exploration + task)
+    assert initial.count(exploration) == 1
+    assert "Send it in a later turn" not in initial
+    assert revision.index("Wait for the results") < revision.index("Send it in a later turn")
+    assert "one focused question per request" in revision
+    assert "Name the act and the scenes it lacks" not in revision
+    assert revision.startswith(brief + task)
+    assert exploration not in revision
+    for role in ("plan", "plan-revise"):
+        assert exploration not in composition.body(role, sources="cards")
+        assert "Send it in a later turn" not in composition.body(role, sources="cards")
+
+
+def test_wheel_includes_the_versioned_initial_research_brief(installed_package):
+    from podgen.episodes.production import dossier
+
+    script = """
+import json
+from podgen.episodes.production import dossier
+print(json.dumps(dossier.instructions(dossier.CURRENT)))
+"""
+    assert deployed_python(installed_package, script) == dossier.instructions(dossier.CURRENT)
+
+
 @pytest.mark.parametrize("format", ["solo", "dialogue"])
 def test_current_ids_hash_actual_bodies_and_planning_format_is_explicit(format):
     assembled = prompts.load_instruction_set(format, include_planning=True)
     other = prompts.load_instruction_set("dialogue" if format == "solo" else "solo", include_planning=True)
-    assert assembled["plan"] == other["plan"]
-    assert assembled["plan-revise"] == other["plan-revise"]
+    for stage in ("plan", "plan-revise"):
+        assert assembled[stage] == other[stage]
     assert assembled["plan-review"] != other["plan-review"]
     for prompt in assembled.values():
         assert prompt.version == "whole-episode-a/sha256:" + hashlib.sha256(prompt.body.encode()).hexdigest()

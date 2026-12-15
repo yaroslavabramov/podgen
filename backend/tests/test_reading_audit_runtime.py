@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
@@ -13,16 +15,41 @@ from podgen.runtime.evaluation.profiles import create_profile, load_profile
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.evaluation.workflow import profile_for
 from tests.reading_audit_provider import AuditProvider
+from tests.source_search_support import TinyModels
 from tests.test_editorial_independence import invoke
 from tests.test_independent_readings import setup_review
 from tests.test_own_plan import own_dataset as own_dataset
 
 
+def dialogue_review(dataset, directory, monkeypatch):
+    prefix, options, script = setup_review(dataset, directory, monkeypatch)
+    shared = directory / "shared.json"
+    packet = json.loads(shared.read_text())
+    packet["assignment"]["format"] = "dialogue"
+    packet["assignment"]["speakers"].append(dict(label="SECOND", function="Ask", speech_register="Plain"))
+    shared.write_text(json.dumps(packet, ensure_ascii=False))
+    ref = directory / "dialogue-ref.json"
+    assert (
+        invoke(prefix, "editorial-import", input=shared, source_map=directory / "source-map.json", out=ref)
+        == 0
+    )
+    options["author_ref"] = "@" + str(ref)
+    script["utterances"][1]["speaker"] = "SECOND"
+    path, ref = directory / "dialogue.json", directory / "script-dialogue-ref.json"
+    path.write_text(json.dumps(script, ensure_ascii=False))
+    assert invoke(prefix, "script-import", file=path, out=ref) == 0
+    options["initial_script_ref"] = "@" + str(ref)
+    return prefix, options, script
+
+
+@pytest.mark.parametrize("dialogue", [False, True])
 def test_full_audit_memory_retains_old_read_without_reexecuting_it_and_replays(
-    own_dataset, tmp_path, monkeypatch
+    own_dataset, tmp_path, monkeypatch, dialogue
 ):
+    monkeypatch.setattr("podgen.retrieval.hybrid.models", lambda _: TinyModels())
     repo, project, *_ = own_dataset
-    prefix, options, _ = setup_review(own_dataset, tmp_path, monkeypatch)
+    setup = dialogue_review if dialogue else setup_review
+    prefix, options, _ = setup(own_dataset, tmp_path, monkeypatch)
     for role, model in (("writer", "claude-opus-5-5"), ("reviewer", "gpt-6.1-terra")):
         ref = create_profile(
             repo,
@@ -46,7 +73,7 @@ def test_full_audit_memory_retains_old_read_without_reexecuting_it_and_replays(
     manifest = journal.manifest(run_id)
     command = WritingRunCommand.model_validate(manifest["command"])
     assert manifest["reading_audit_contract"] == "reading-audit/1"
-    assert manifest["reading_audit_consistency_contract"] == "decision-findings/4"
+    assert manifest["reading_audit_consistency_contract"] == "decision-findings/5"
     assert manifest["reading_audit_memory_projection"] == "shared-packet-evidence/2"
     fact_calls = [
         body for body in provider.requests if body["metadata"]["podgen_stage"].startswith("fact-review")
@@ -66,6 +93,9 @@ def test_full_audit_memory_retains_old_read_without_reexecuting_it_and_replays(
         assert len(fact["previous_evidence"]) == 1
         assert dict(from_review="current", evidence_id="B1") in fact["previous_decisions"][0]["source_refs"]
         writer = request_payload(journal.request(journal.invocation(run_id, f"revise-{number}")))
+        assert [row["id"] for row in reader["assignments"]] == (["F1", "J1"] if dialogue else ["F1"])
+        replies = [row for row in writer["revision_operation"]["targets"] if "reply_to" in row]
+        assert [row["reply_to"] for row in replies] == ([0] if dialogue else [])
         assert writer["review_source_passages"][0]["text"] == fact["previous_evidence"][0]["content"]["text"]
         assert "audit_context" not in writer and "FULL_PERSISTED_REASON" not in json.dumps(writer)
         stored = journal.output(journal.invocation(run_id, f"fact-review-{number}"))

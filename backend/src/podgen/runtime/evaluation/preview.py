@@ -3,7 +3,14 @@
 from podgen.domain.errors import ContractError
 from podgen.runtime.models.messages_tool_policy import VERSION as TOOL_POLICY
 from podgen.runtime.models.provider_contracts import tool_policy
-from podgen.writing import author_plan, ending_guidance, fact_context, prompt_cache, source_passages
+from podgen.writing import (
+    author_plan,
+    ending_guidance,
+    fact_context,
+    prompt_cache,
+    source_passages,
+    story_planning,
+)
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.craft_reference import AUTHOR_STAGES, pinned_reference
 from podgen.writing.model_references import preview_references
@@ -37,13 +44,34 @@ from .workflow import prompt_stage
 
 @instruction_snapshot()
 def preview_request(
-    run_id, stage, profile, materials, *, snapshot=None, behavior_profile=None, editorial_pass=None, **inputs
+    run_id,
+    stage,
+    profile,
+    materials,
+    *,
+    snapshot=None,
+    behavior_profile=None,
+    editorial_pass=None,
+    plan_editorial_policy=None,
+    reader_response_transport=None,
+    **inputs,
 ):
+    from podgen.writing import plan_editing
+    from podgen.writing.plan_editing import contract as plan_contract
+
     from .editorial_continuation.preview import resolve as resolve_editorial_inputs
     from .planning_continuation.preview import validate as validate_continuation_preview
     from .preview_inputs import validate_preview_inputs, validate_preview_snapshots
 
     inputs = resolve_editorial_inputs(snapshot, inputs)
+    if plan_editorial_policy is not None and (
+        plan_editorial_policy not in plan_editing.VERSIONS
+        or snapshot
+        and snapshot.manifest["command"].get(plan_editing.KEY) != plan_editorial_policy
+    ):
+        raise ContractError("preview_plan_editorial_policy_mismatch")
+    if not snapshot and plan_editorial_policy and stage in plan_editing.ORDINARY[1:]:
+        raise ContractError("preview_requires_prepared_plan_reading")
 
     if snapshot and (
         behavior_profile is not None
@@ -65,7 +93,10 @@ def preview_request(
     if snapshot:
         from podgen.runtime.models.provider_contracts import validate as validate_provider_contract
 
+        from .reader_transport import for_stage
+
         validate_provider_contract(snapshot.manifest, stage, profile)
+        reader_response_transport = for_stage(snapshot.manifest, stage)
         from podgen.writing.author_reply import verify_pin
 
         verify_pin(snapshot.manifest, materials.speaker_labels)
@@ -73,14 +104,23 @@ def preview_request(
         if inputs.get("approved_plan") not in (None, snapshot.fact_plan):
             raise ContractError("preview_claim_scope_plan_mismatch")
         inputs["approved_plan"] = snapshot.fact_plan
+    from .plan_editing.preview import preview as plan_preview
+
+    edited = plan_preview(
+        run_id, stage, profile, materials, snapshot, behavior, projection, inputs, messages_tool_policy
+    )
+    if edited is not None:
+        return edited
     validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
     verification_pin = snapshot.manifest.get(verification.KEY) if snapshot else behavior.verification
+    story = story_planning.from_manifest(snapshot.manifest) if snapshot else behavior.story_planning
     validate_preview_snapshots(
         stage,
         materials,
         inputs,
         projection_version=projection,
         revision_verification_contract=verification_pin,
+        story_planning=story,
     )
     validate_continuation_preview(stage, snapshot, inputs)
     inputs = {key: value for key, value in inputs.items() if value is not None}
@@ -106,7 +146,9 @@ def preview_request(
 
     references = run_references(materials, snapshot.manifest) if snapshot else None
     revision_context = (
-        revision_context_from_manifest(snapshot.manifest) if snapshot else behavior.revision_context
+        revision_context_from_manifest(snapshot.manifest)
+        if snapshot
+        else behavior.revision_context_for(materials.format)
     )
     if stage not in AUTHOR_STAGES or (stage.startswith("revise-") and revision_context is not None):
         reference = None
@@ -220,6 +262,7 @@ def preview_request(
             if snapshot
             else None,
             messages_tool_policy=messages_tool_policy,
+            reader_response_transport=reader_response_transport,
             prompt_cache_layout=cache_layout,
             fact_context_contract=fact_context.from_manifest(snapshot.manifest)
             if snapshot
@@ -256,8 +299,12 @@ def preview_request(
             if snapshot:
                 raise ContractError("preview_stage_not_pinned")
             role = prompt_stage(stage)
-            instructions = role_instructions(materials, role, behavior).body
+            instructions = role_instructions(
+                materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
+            ).body
             instructions = source_tool_contract.instructions(instructions, stage, tools)
+            if plan_editorial_policy and stage == plan_editing.ORDINARY[0]:
+                instructions = plan_contract.instructions(stage, instructions)
         return compile_role_request(
             run_id,
             stage,
@@ -274,6 +321,7 @@ def preview_request(
             author_plan_handoff=handoff,
             author_source_excerpts=excerpts,
             planning_duration_contract=planning_duration,
+            story_planning=story,
             craft_reference=reference,
             **inputs,
         )

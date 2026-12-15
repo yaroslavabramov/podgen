@@ -27,31 +27,6 @@ def validate(mode):
     return mode
 
 
-def tools(definitions):
-    result = [deepcopy(t) for t in definitions if t.get("name") in ALLOWED_TOOLS]
-    if {t["name"] for t in result} != ALLOWED_TOOLS:
-        raise ContractError("fact_source_only_tool_baseline_mismatch")
-    for tool in result:
-        if tool["name"] == "search_sources":
-            tool["description"] = tool["description"].replace(
-                "S identifiers match the report's final Sources numbers and may be sparse; source_catalog also lists unavailable sources. An M scope searches readable documents explicitly cited by that report section, not verified support.",
-                "S identifiers may be sparse; source_catalog also lists unavailable sources. An S scope searches that retained document; null searches all readable retained source documents.",
-            )
-            tool["parameters"]["properties"]["within"]["description"] = (
-                "Optional S identifier from source_catalog or search_sources. S restricts the search to that retained document; null searches all readable retained source documents."
-            )
-        if tool["name"] == "read_source":
-            field = tool["parameters"]["properties"]["source_id"]
-            field["description"] = field["description"].replace(", not a report section", "")
-        if tool["name"] == "save_working_state":
-            field = tool["parameters"]["properties"]["receipt_ids"]
-            field["description"] = field["description"].replace("E/R", "E")
-        if tool["name"] in ("list_work_history", "read_work_history"):
-            tool["description"] = tool["description"].replace("E/R", "E")
-    result.extend(deepcopy(t) for t in definitions if t.get("type") == "web_search")
-    return result
-
-
 def schema(value):
     result = deepcopy(value)
     fields = result.get("$defs", {}).get("SourcedFactFinding", {}).get("properties", {})
@@ -77,7 +52,8 @@ def request(body, mode, *, source_instruction_variant=None):
 
     result = deepcopy(body)
     result["instructions"] = resolve(source_instruction_variant, result["instructions"])
-    result["tools"] = tools(result["tools"])
+    if {t["name"] for t in result["tools"] if t["type"] == "function"} != ALLOWED_TOOLS:
+        raise ContractError("fact_source_only_tool_baseline_mismatch")
     result["text"]["format"]["schema"] = schema(result["text"]["format"]["schema"])
     for message in result["input"]:
         if message.get("role") != "user":

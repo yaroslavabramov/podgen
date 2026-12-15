@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_inputs import EditorialMaterials
@@ -16,7 +17,6 @@ from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import CATALOG_KEY, preview_references
 from podgen.writing.planning_duration import KEY, VERSION, from_manifest
 from podgen.writing.projection_versions import V8, V9
-
 from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
 from tests.test_editorial_independence import payload

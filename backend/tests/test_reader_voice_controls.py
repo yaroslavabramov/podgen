@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 from podgen.domain.canonical import digest
 from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.projection_versions import V8

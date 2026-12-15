@@ -3,6 +3,7 @@
 from uuid import UUID, uuid5
 
 from podgen.audio.synthesis.contracts import SynthesisInput, SynthesisUtterance
+from podgen.audio.synthesis.speech import spoken_text
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 
@@ -35,16 +36,24 @@ def import_fragment(journal, fragment, cache):
         if index >= len(script["utterances"]):
             raise ContractError("audio_fragment_utterance_outside_script")
         row = script["utterances"][index]
-        start, end = selection.start_char, selection.end_char or len(row["text"])
-        if not 0 <= start < end <= len(row["text"]) or (index, start) < previous:
+        text = spoken_text(row["text"], fragment.speech_projection)
+        start, end = selection.start_char, selection.end_char or len(text)
+        if not 0 <= start < end <= len(text) or (index, start) < previous:
             raise ContractError("audio_fragment_ranges_invalid_or_overlapping")
         previous = (index, end)
         uid = uuid5(script_id, f"utterance:{index}")
-        utterances.append(
-            SynthesisUtterance(utterance_id=uid, speaker=row["speaker"], text=row["text"][start:end])
-        )
+        utterances.append(SynthesisUtterance(utterance_id=uid, speaker=row["speaker"], text=text[start:end]))
         selectors.append(dict(utterance_id=str(uid), utterance_index=index, char_start=start, char_end=end))
-    source = SynthesisInput(utterances=utterances, direction=fragment.direction)
+    speakers = {utterance.speaker for utterance in utterances}
+    voices = {speaker: voice for speaker, voice in fragment.speaker_voices.items() if speaker in speakers}
+    if fragment.speaker_voices and set(voices) != speakers:
+        raise ContractError("audio_fragment_speaker_voice_missing")
+    source = SynthesisInput(
+        utterances=utterances,
+        direction=fragment.direction,
+        speaker_voices=voices,
+        output_language=descriptor.output_language,
+    )
     return dict(
         contract="evaluation-audio-source/1",
         purpose="evaluation",
@@ -55,5 +64,6 @@ def import_fragment(journal, fragment, cache):
         source_script_hash=outcome["script_hash"],
         reading_refs=outcome["reading_refs"],
         selectors=selectors,
+        **(dict(speech_projection=fragment.speech_projection) if fragment.speech_projection else {}),
         source=source.model_dump(mode="json"),
     )

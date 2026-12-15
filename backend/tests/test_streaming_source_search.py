@@ -210,8 +210,10 @@ def test_real_sql_search_retrieves_and_pages_a_needle_beyond_every_old_corpus_li
             and row["start"] == grouped["start"]
             and row["end"] == grouped["end"]
         )
+
         def coordinates(value):
             return value["source_id"], value["start"], value["end"]
+
         retained = {coordinates(alias) for alias in all_aliases}
         with repo.database.read_transaction() as tx:
             indexed = list(

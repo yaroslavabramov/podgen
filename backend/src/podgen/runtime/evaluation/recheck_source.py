@@ -60,7 +60,8 @@ def previous_reader_decision(journal, run_id, revision_stage, revision, before):
     request = journal.read(RuntimeRef.model_validate(record["request_ref"]))
     if (
         revision["reading_refs"]["reader"] != expected_ref
-        or seed_ref is not None and seed_ref != expected_ref
+        or seed_ref is not None
+        and seed_ref != expected_ref
         or record["script_ref"] != revision["script_ref"]
         or record["script_hash"] != digest(before)
         or record["stage"] != stage

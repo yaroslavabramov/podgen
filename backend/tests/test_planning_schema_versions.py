@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
 import pytest
+
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.role_request import compile_reading_request, compile_role_request
@@ -15,7 +16,6 @@ from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences
 from podgen.writing.planning_descriptions import STORY_DESCRIPTIONS
 from podgen.writing.projection_versions import V5, V6
-
 from tests import FIXTURES
 from tests.test_editorial_independence import payload
 from tests.test_v5_role_wire import fixture

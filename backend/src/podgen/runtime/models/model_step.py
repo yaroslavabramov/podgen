@@ -86,10 +86,15 @@ class ModelStep:
             if register is not None:
                 register(j, step.phase)
             contract = record["context"].get("role_input_contract")
+            from podgen.runtime.evaluation.reader_transport import validate as validate_reader_transport
+
             from .provider_contracts import validate as validate_provider_contract
 
             validate_provider_contract(
                 manifest, body["metadata"].get("podgen_stage", invocation.get("stage")), profile
+            )
+            validate_reader_transport(
+                body, manifest, invocation.get("stage"), profile, role=invocation["operation_kind"] == "role"
             )
             expected_contract = manifest.get("input_contract")
             if expected_contract == "editorial-role-packets/1" and contract != expected_contract:
@@ -253,12 +258,23 @@ class ModelStep:
             except ProviderFault as fault:
                 self.gateway._fault(invocation, fault, "submit")
             raw = self.gateway._archive_reply(
-                invocation, reply, body, expected_id=invocation.get("provider_response_id")
+                invocation,
+                reply,
+                body,
+                expected_id=invocation.get("provider_response_id"),
+                manifest_snapshot=manifest,
             )
         else:
             raw = j.last_response(invocation)
             if raw is None:
                 step.fail(invocation, "submission_acknowledgement_unknown", status="outcome_unknown")
         return self.gateway._receive(
-            invocation, profile, body, provider, raw, guard, full_response=full_response
+            invocation,
+            profile,
+            body,
+            provider,
+            raw,
+            guard,
+            full_response=full_response,
+            manifest_snapshot=manifest,
         )

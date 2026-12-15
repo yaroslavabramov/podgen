@@ -68,6 +68,7 @@ def test_request_is_an_idempotent_stop_bound_to_actual_script_and_can_restart(
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     exported = tmp_path / "export"
     if stage == "revise-1":
+
         class PublicationInterrupted(Exception):
             pass
 

@@ -4,6 +4,7 @@ import hashlib
 from types import SimpleNamespace
 
 import pytest
+
 from podgen.domain.errors import ContractError
 from podgen.writing.source_signatures import signature_evidence
 

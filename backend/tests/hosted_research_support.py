@@ -20,6 +20,9 @@ class MemoryJournal:
         self.records, self.blobs = {}, {}
         self.projection = None
 
+    def read_operation(self):
+        return nullcontext()
+
     def head(self):
         return self.projection
 
@@ -75,6 +78,9 @@ class MemoryJournal:
 
     def ref(self, key):
         return RuntimeRef(record_kind="tool_execution", record_id=uuid5(self.run_id, key))
+
+    def get_many(self, keys):
+        return {key: self.get(key) for key in keys if key in self.records}
 
     def get(self, key):
         return self.records.get(key)

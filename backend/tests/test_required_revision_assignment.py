@@ -13,56 +13,21 @@ from podgen.runtime.evaluation.reading_cycle import combine
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.writing.revision.assignment import tasks
 from podgen.writing.revision.context import COMPACT_VERSION, KEY, REQUIRED_VERSION, from_manifest
+from tests.assignment_cases import audited_case, case
 from tests.revision_cases import composition, scope
 from tests.source_excerpt_cases import (
     Captured,
     CaptureGateway,
-    data_and_profile,
     release,
     release_before_reading_audit,
 )
-
-
-def case(scale):
-    materials, plan, _, extra, script, reader, fact, _, profile = data_and_profile()
-    script["utterances"].append(
-        dict(speaker=script["utterances"][0]["speaker"], text="Optional map comparison.")
-    )
-    first = dict(utterance_index=0, quote="First observation.")
-    last = dict(utterance_index=1, quote="The result follows.")
-    optional = dict(utterance_index=2, quote="Optional map comparison.")
-    reader["revision_scope"] = scope(
-        scale,
-        anchors=[first],
-        **(
-            dict(sequence_ranges=[dict(anchors=[first, last], reason="Required scene order.")])
-            if scale == "sequence"
-            else {}
-        ),
-    )
-    fact["revision_scope"] = scope("local", anchors=[first])
-    for review in (reader, fact):
-        review["findings"] = [review["findings"][0]]
-        review["findings"][0]["anchors"] = [first]
-        spare = deepcopy(review["findings"][0])
-        spare.update(
-            priority="optional",
-            anchors=[optional],
-            observation="OPTIONAL_PROBLEM",
-            requested_change="OPTIONAL_ACTION",
-        )
-        review["findings"].append(spare)
-        review["strengths"] = [dict(anchors=[first], reason="GENERAL_PRAISE")]
-        review["listener_answer"] = "REVIEW_SUMMARY"
-        review["duration_note"] = "GENERAL_TIMING_ASSESSMENT"
-    return materials, plan, script, dict(reader=reader, fact=fact), profile
 
 
 @pytest.mark.parametrize(
     "scale,mode", [("local", "targeted"), ("sequence", "sequence"), ("whole_episode", "structural")]
 )
 def test_both_real_rewrites_share_exact_tasks_permissions_and_existing_sources(monkeypatch, scale, mode):
-    materials, plan, script, readings, profile = case(scale)
+    materials, plan, script, readings, profile = audited_case(scale)
     original = deepcopy((plan, script, readings))
     store, journal, command, manifest = release(monkeypatch, materials, profile)
     assert manifest[KEY] == COMPACT_VERSION

@@ -1,5 +1,6 @@
 """Derive flat conditions from a complete successful authorization, never permissions."""
 
+from collections import defaultdict
 from uuid import UUID
 
 from podgen.domain.canonical import digest
@@ -48,8 +49,7 @@ class Resources:
             )
         self.add(purpose, "blob", owner, ref.storage_key, ref.model_dump(mode="json"), read=read)
 
-    def collect(self, reader, tx):
-        purpose = reader.purpose
+    def collect(self, reader, tx, purpose):
         facts = access_facts(reader, tx)
         self.member(purpose, self.project)
         for row in facts.artifacts.rows.values():
@@ -65,6 +65,7 @@ class Resources:
             for blob in facts.artifacts.bindings[row["revision_id"]]:
                 self.blob(purpose, row["project_id"], blob, read=False)
         state = authorization_state(reader, tx)
+        inherited = defaultdict(set)
         for key, row in tuple(state.completed.items()):
             if key[0] == "artifact":
                 consumer = key[1]
@@ -98,25 +99,31 @@ class Resources:
                     if isinstance(linked, BlobRef):
                         self.blob(purpose, owner, linked, read=True, source=ref)
             elif key[0] == "execution_inputs":
-                # A semantic root can be an earlier bound execution output. Its
-                # already derived conditions are metadata, not a saved grant.
-                for resource in query(
-                    tx,
-                    """SELECT * FROM execution_input_resources
-                    WHERE project_id=:p AND set_id=:s AND purpose='evaluation'""",
-                    p=key[1],
-                    s=key[2],
-                    purpose=purpose,
-                ).mappings():
-                    self.add(
-                        purpose,
-                        resource["resource_kind"],
-                        resource["owner_project_id"],
-                        resource["identity"],
-                        resource["binding"],
-                        read=resource["read_required"],
-                        privacy=resource["privacy_required"],
-                    )
+                inherited[key[1]].add(key[2])
+        for owner, identities in inherited.items():
+            self.inherit(tx, purpose, owner, sorted(identities))
+
+    def inherit(self, tx, purpose, owner, identities):
+        # Generations overlap. Import each distinct condition once per bounded page.
+        for offset in range(0, len(identities), 64):
+            rows = query(
+                tx,
+                """SELECT DISTINCT resource_kind,owner_project_id,identity,binding,read_required,privacy_required
+                FROM execution_input_resources
+                WHERE project_id=:p AND set_id=ANY(CAST(:sets AS uuid[])) AND purpose='evaluation'""",
+                p=owner,
+                sets=identities[offset : offset + 64],
+            )
+            for resource in rows.mappings():
+                self.add(
+                    purpose,
+                    resource["resource_kind"],
+                    resource["owner_project_id"],
+                    resource["identity"],
+                    resource["binding"],
+                    read=resource["read_required"],
+                    privacy=resource["privacy_required"],
+                )
 
 
 def compile_resources(repo, tx, project, roots):
@@ -125,7 +132,11 @@ def compile_resources(repo, tx, project, roots):
         selected = [root["ref"] for root in roots if purpose == "evaluation" or root["purpose"] == purpose]
         if not selected:
             continue
-        reader = Repository(repo.database, repo.objects, repo.actor_id, purpose=purpose)
+        # Expansion derives constraints, not permission to send data to a model.
+        # An evaluator must be able to refresh a retained result even when a
+        # source subsequently became evaluator-only. Generation admission checks
+        # the emitted generation constraints separately, in the same transaction.
+        reader = Repository(repo.database, repo.objects, repo.actor_id, purpose="evaluation")
         with authorized_read(reader, tx):
             facts = access_facts(reader, tx)
             artifacts, runtimes, blobs = [], [], []
@@ -137,7 +148,7 @@ def compile_resources(repo, tx, project, roots):
                 else:
                     blobs.append(BlobRef.model_validate(value))
             facts.artifacts.expand([ref.revision_id for ref in artifacts])
-            facts.runtimes.prefetch(project, runtimes)
+            facts.runtimes.require(reader, project, runtimes)
             facts.prefetch_runtime_links()
             for ref in artifacts:
                 reader._authorize_artifact(tx, project, ref)
@@ -146,7 +157,7 @@ def compile_resources(repo, tx, project, roots):
             for ref in blobs:
                 facts.blobs.check(project, ref)
                 collected.blob(purpose, project, ref, read=True)
-            collected.collect(reader, tx)
+            collected.collect(reader, tx, purpose)
     owners = {project, *(row["owner_project_id"] for row in collected.rows.values())}
     versions = {
         str(row["project_id"]): row["validity_version"]

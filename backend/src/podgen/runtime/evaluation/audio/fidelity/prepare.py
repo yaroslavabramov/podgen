@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from podgen.audio.fidelity.candidates import VERSION_CANDIDATES
-from podgen.audio.fidelity.contracts import CandidateReportV5
+from podgen.audio.fidelity.contracts import CandidateReportV7
 from podgen.audio.media.processing import tools
 from podgen.audio.media.recognition import lossless_flac
 from podgen.audio.recognition.contracts import VERSION, Recognition
@@ -10,7 +10,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 
-from .contracts import prefix
+from .contracts import FidelityConfigV3, prefix
 from .snapshots import schema_blob
 from .subject import resolve
 
@@ -30,7 +30,7 @@ def prepare(journal, config):
     transport, proof = lossless_flac(audio)
     duration = Decimal(proof["sample_frames"]) / Decimal(proof["sample_rate_hz"])
     estimated = duration / 60 * Decimal(config.price.usd_per_audio_minute)
-    if estimated > Decimal(config.reservation_usd):
+    if not isinstance(config, FidelityConfigV3) and estimated > Decimal(config.reservation_usd):
         raise ContractError("recognition_reservation_below_submitted_audio_estimate")
     request, wire = prepare_request(config.recognition, transport)
     value = dict(
@@ -57,7 +57,7 @@ def prepare(journal, config):
         expected_text_sent_to_recognizer=False,
         config_schema_blob=schema_blob(journal, type(config)),
         recognition_schema_blob=schema_blob(journal, Recognition),
-        candidates_schema_blob=schema_blob(journal, CandidateReportV5),
+        candidates_schema_blob=schema_blob(journal, CandidateReportV7),
         recognition_contract=VERSION,
         candidates_contract=VERSION_CANDIDATES,
         tool_versions=tools(),

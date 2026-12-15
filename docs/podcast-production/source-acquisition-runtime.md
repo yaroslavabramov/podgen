@@ -43,6 +43,16 @@ result = await acquire_source(repo, project_id, request)
 
 Retry with the same request, including its operation ID. The runtime reuses the saved original and extractor output. A changed request with a reused ID is rejected. Concurrent acquisition of the same operation returns `source_acquisition_busy`. Fetching a new version of a URL requires a new operation.
 
+## HTTP transfer and recovery
+
+New operations store `source-acquisition-request/2`. A reconstructed request without an explicit version uses the original operation's stored version. An explicit version mismatch conflicts. Existing `/1` requests retain the single profile deadline and prior fallback rules.
+
+For `/2`, the initial HTTP request including redirects has up to 12 seconds to obtain response headers. Each nonempty chunk resets a 15-second idle timer. A shorter profile timeout limits both waits. The body has a separate five-minute ceiling that includes any range continuation. Byte limits apply to the declared size, received bytes and decoded content.
+
+An interrupted 200 response with a known length and a nonempty prefix can continue once within the same operation. The client checks dispatch again and sends `Range` and `If-Range` to the final URL. It requires a strong ETag or, in the absence of an ETag, a Last-Modified date at least 60 seconds older than the response Date. The 206 response must match the validator, byte range, total length and content encoding. The original receipt records the continuation offset. Partial bytes stay in memory and do not survive process termination. They cannot be published or extracted on their own.
+
+A size violation, timeout or incomplete transfer of the original stops browser and Jina retries for that URL. A distinct MediaWiki endpoint remains eligible. The browser can still render a challenge page. See `backend/tests/test_source_transfer.py`.
+
 ## What gets saved
 
 The original HTTP body and acquisition record are saved first. The record captures requested and final URLs, redirect chain, response headers, status and acquisition time. Streaming limits bound the response and its decompressed body. Connections use a validated destination IP and ignore environment proxies. Cross-origin redirects drop credentials.
@@ -52,6 +62,10 @@ The original HTTP body and acquisition record are saved first. The record captur
 `AcquisitionStore.publication` publishes the original revision and checkpoint atomically. A second short transaction publishes metadata, the extractor profile, representation and outcome. Extracted text survives rollback of that transaction, allowing retry without a second fetch or extraction. Legacy checkpoints are still readable. The underlying `archive_write` transaction uses repeatable read, a project fence and a shared membership lock. A serialization retry repeats only the rolled-back SQL work. Byte processing stays outside the transaction.
 
 The artifact writer batches distinct dependency references and verifies subtype, lineage, current access, withdrawal and publication policy. Replaying an immutable revision leaves its links intact. Blob and selector checks are prepared outside SQL. A byte descriptor establishes content identity. Authorization is checked again at publication. [Blob publication](blob-publication.md)
+
+Empty or whitespace-only extractor output is an extraction failure. The original bytes and failure outcome are retained without publishing an empty text blob or representation. Configured fallbacks still run; a terminal unavailable source does not abort the corpus.
+
+All new original and extracted-byte receipts check publication rights inside the locked receipt transaction. Bytes whose SHA is private to the technical archive are never included in project-visible receipts or representations. An unpublishable original becomes a durable failed-fetch outcome without body/SHA references; unpublishable derived text becomes an extraction-failure outcome retaining its accessible original. Both allow configured fallbacks and reuse their saved outcomes on retry. Project membership loss, byte revocation and inaccessible retained inputs remain fatal. No private-byte protection is removed.
 
 MediaWiki responses, Jina responses, discovered PDFs and browser captures each have their own acquisition record and bytes. The result distinguishes technical availability, an unconfirmed document and a failed extraction. Check diagnostics for login or consent pages, challenges, publisher shells and error responses. A successful read can still describe an incomplete or factually incorrect document.
 

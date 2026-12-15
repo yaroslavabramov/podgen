@@ -6,12 +6,12 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+
 from podgen import writing_cli
 from podgen.persistence.editorial_staging import EditorialStaging
 from podgen.research_writing_cli import main as research_main
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
-
 from tests.test_writing_evaluation import FakeProvider
 
 ROOT = Path(

@@ -1,5 +1,6 @@
 """Real PostgreSQL atomicity and complete-operation work bounds (no provider API)."""
 
+import io
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -9,15 +10,18 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import event
 
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one, query
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.repository import Repository
 from podgen.research.hosted.contracts import Approval, GeminiProfile, ResearchConfig
+from podgen.research.hosted.export import export
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.projection import intent_head
 from podgen.research.hosted.service import advance, approve, prepare
 from podgen.research.hosted.state import status
+from podgen.research.hosted.transport import Response
 from tests.hosted_research_support import Provider, response
 
 
@@ -149,6 +153,45 @@ def test_receipt_commit_survives_crash_before_result_and_reopen(research, monkey
     assert reopened.head()["job_recorded"] is True and reopened.get("job")["provider_job_id"] == "job/one"
     assert advance(reopened, provider)["state"] == "completed"
     assert len(provider.calls) == 1
+
+
+@pytest.mark.parametrize("purpose", ["generation", "evaluation"])
+def test_empty_poll_captures_receipt_when_empty_blob_is_private(research, repo, tmp_path, purpose):
+    project = research.project
+    empty = repo.save_blob(project, io.BytesIO(b""), "text/plain")
+    private = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
+    repo.append_runtime(project, private, dict(body=empty.model_dump(mode="json")), audience="evaluator")
+    with repo.database.read_transaction() as tx:
+        assert one(
+            tx,
+            "SELECT 1 FROM protected_byte_hashes WHERE project_id=:p AND sha256=:sha",
+            p=project,
+            sha=empty.sha256,
+        )
+    journal = research if purpose == "generation" else ResearchJournal(repo, project, research.run_id)
+    provider = Provider(
+        response(),
+        Response(None, {}, b"", False, "ReadTimeout"),
+        response(
+            "completed", steps=[dict(type="model_output", content=[dict(type="text", text="Full report")])]
+        ),
+    )
+    assert advance(journal, provider)["state"] == "in_progress"
+    failed = advance(reopen(journal), provider)
+    assert (failed["state"], failed["operation_error"]) == ("in_progress", "ReadTimeout")
+    archived = reopen(journal)
+    assert archived.head()["last_exchange"]["receipt"] is True
+    receipt = archived.get("exchange:2:receipt")
+    assert receipt["contract"] == "hosted-research-http/2"
+    assert receipt["raw_response_blob"] is None
+    assert (receipt["status_code"], receipt["complete"], receipt["error"]) == (None, False, "ReadTimeout")
+    assert advance(archived, provider)["state"] == "completed"
+    assert advance(reopen(journal), provider)["state"] == "completed"
+    assert [kind for kind, _ in provider.calls] == ["submit", "get", "get"]
+    assert provider.calls[1][1][1] == provider.calls[2][1][1] == "job/one"
+    exported = tmp_path / "export"
+    assert export(archived, exported)["state"] == "completed"
+    assert (exported / "exchange-2" / "response.bin").read_bytes() == b""
 
 
 def test_stale_head_writer_cannot_append_an_exchange(research):

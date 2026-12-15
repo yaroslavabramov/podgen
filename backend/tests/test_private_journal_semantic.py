@@ -187,3 +187,62 @@ def test_semantic_result_cannot_shadow_a_private_archive_alias(private):
             ).scalar_one()
             == 0
         )
+
+
+def test_semantic_provenance_keeps_ancestor_access_after_first_page(private):
+    from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
+    from podgen.runtime.evaluation.journal import EvaluationJournal
+
+    repo, project, parent, _, _, _ = setup_result(private)
+    journal = EvaluationJournal(repo, project)
+    command = WritingRunCommand.model_validate(journal.manifest(parent.run_id)["command"])
+    child = command.model_copy(update={"run_id": uuid4(), "material_parent_run_id": parent.run_id})
+    journal.create_run(child, dict(command=command_payload(child)))
+    source = journal.record(dict(synthetic="child inputs"), kind="user_input")
+    bound = bind(
+        repo, project, child.run_id, [dict(purpose="evaluation", ref=source.model_dump(mode="json"))]
+    )
+    current = replace(
+        parent,
+        run_id=child.run_id,
+        attempt_id=uuid4(),
+        operation_id=uuid4(),
+        input_set_id=bound["set_id"],
+        objects={},
+        views=(),
+    )
+    commit(repo, project, current)
+    entries = [current.entry_id]
+    for revision in range(1, 64):
+        current = replace(current, kind="observation", operation_id=uuid4(), expected_revision=revision)
+        commit(repo, project, current)
+        entries.append(current.entry_id)
+    result = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
+    completed = replace(
+        current,
+        kind="attempt_output",
+        operation_id=uuid4(),
+        expected_revision=64,
+        parents=(current.entry_id,),
+        head=HeadChange(phase="completed"),
+    )
+    completed = replace(
+        completed,
+        semantic_result=SemanticResult(
+            result,
+            dict(output="SYNTHETIC cross-run evidence"),
+            (*entries, parent.entry_id, completed.entry_id),
+        ),
+    )
+    commit(repo, project, completed)
+    assert repo.get_runtime(project, result)["output"] == "SYNTHETIC cross-run evidence"
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            "INSERT INTO execution_entry_denials VALUES(:p,:e,:event,'SYNTHETIC ancestor withdrawal')",
+            p=project,
+            e=parent.entry_id,
+            event=uuid4(),
+        )
+    with pytest.raises(AccessDenied):
+        repo.get_runtime(project, result)

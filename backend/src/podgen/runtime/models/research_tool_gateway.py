@@ -27,13 +27,37 @@ from .research_turn_request import normal_request, turn_request
 from .search_argument_errors import KEY as SEARCH_ARGUMENT_KEY
 from .tool_gateway import _account, _calls, _execute
 
+# A model that garbles a state save gets the refusal back this many times before the role stops.
+REFUSED_SAVE_RETRIES = 2
 
-def invoke(gateway, root, profile, contract, *, limits, totals, guard):
+
+def _refused_saves(history, last):
+    """Consecutive refused state saves ending at this call, counted in the journal so a resumed role agrees."""
+    count_ = 0
+    while last - count_ >= 0:
+        rows = history.for_call("source_tool_result", last - count_)
+        data = rows[0]["data"] if rows else None
+        if not data or data["name"] != "save_working_state" or "error" not in data["result"]:
+            break
+        count_ += 1
+    return count_
+
+
+def invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
     with gateway.journal.runtime_graph():
-        return _invoke(gateway, root, profile, contract, limits=limits, totals=totals, guard=guard)
+        return _invoke(
+            gateway,
+            root,
+            profile,
+            contract,
+            limits=limits,
+            totals=totals,
+            guard=guard,
+            manifest_snapshot=manifest_snapshot,
+        )
 
 
-def _invoke(gateway, root, profile, contract, *, limits, totals, guard):
+def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
     from podgen.runtime.evaluation.source_tool_contract import batched
 
     journal = gateway.journal
@@ -52,13 +76,15 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard):
 
     history = ResearchHistory(journal, root)
     start_turn, prefix_receipts = continuation(journal, root, receipt_metadata=history.result_metadata)
-    input_policy = turn_input_policy(journal, root)
+    manifest_snapshot = (
+        manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
+    )
+    input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot)
     ancestors = lineage(journal, root)
     original = journal.request(root)
     original_record = journal.read(
         RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
     )
-    manifest_snapshot = journal.manifest(root["run_id"])
     task = (
         original if ancestors[0]["invocation_id"] == root["invocation_id"] else journal.request(ancestors[0])
     )
@@ -287,11 +313,16 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard):
             call_index += 1
         if checkpoints:
             if "error" in result:
-                raise RunFailure(
-                    "research_context_checkpoint_invalid",
-                    run_id=root["run_id"],
-                    invocation_id=root["invocation_id"],
-                )
+                # A refused save is a tool error like any other: the model sees it and saves again.
+                if _refused_saves(history, call_index - 1) > REFUSED_SAVE_RETRIES:
+                    raise RunFailure(
+                        "research_context_checkpoint_invalid",
+                        run_id=root["run_id"],
+                        invocation_id=root["invocation_id"],
+                    )
+                # The repeated request carries the whole exchange; it is never deferred a second time.
+                prior_input_items = None
+                continue
             segment = context.publish(conversation, call_index - 1, index)
             conversation = context.restart(segment)
             segment_start = index + 1

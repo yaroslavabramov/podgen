@@ -34,8 +34,12 @@ def commission(resolver, arguments, guard):
         or _anchors(arguments.get("anchors", [])) != _anchors(context["anchors"])
     ):
         raise ContractError("bound_research_requires_script_context")
+    from podgen.research.line.commissions import commission as line_commission
+
     from .targeted import INSTRUCTIONS
 
+    # The order names whoever executes it: the pinned line researcher or the dossier's hosted profile.
+    line = line_commission(resolver.research_backend, bound=True)
     ledger = ResearchJournal(
         resolver.journal.repo, resolver.journal.project, UUID(resolver.preparation["research_run_id"])
     )
@@ -47,8 +51,8 @@ def commission(resolver, arguments, guard):
         contract=VERSION,
         work=_work(arguments),
         output_language=resolver.materials.output_language,
-        instructions=INSTRUCTIONS,
-        profile=original["profile"],
+        instructions=line.instructions if line else INSTRUCTIONS,
+        profile=line.profile.model_dump(mode="json") if line else original["profile"],
     )
     identity = digest(scope)
     operation_id = uuid5(ledger.run_id, "bound-research-order:" + identity)

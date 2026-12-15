@@ -2,11 +2,19 @@
 
 from contextlib import contextmanager
 
+from podgen.audio.synthesis import speech
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
+from podgen.research.exa.contents import VERSION as CONTENTS
+from podgen.runtime.evaluation import cost_budget, episode_editorial_policy
+from podgen.writing import plan_editing
 
+from . import dossier
 from .control import ProductionPaused, ProductionSuperseded
+
+# Automated work is over; only review steps may change an assembled or accepted run.
+FINISHED = ("assembled", "accepted")
 
 
 class ProductionJournal:
@@ -47,13 +55,26 @@ class ProductionJournal:
             query(
                 tx,
                 """INSERT INTO episode_production_runs
-                (project_id,run_id,actor_id,configuration,configuration_hash)
-                VALUES(:p,:r,:actor,CAST(:config AS jsonb),:hash) ON CONFLICT DO NOTHING""",
+                (project_id,run_id,actor_id,configuration,configuration_hash,progress)
+                VALUES(:p,:r,:actor,CAST(:config AS jsonb),:hash,CAST(:progress AS jsonb))
+                ON CONFLICT DO NOTHING""",
                 p=self.project,
                 r=self.run_id,
                 actor=self.repo.actor_id,
                 config=json_text(raw),
                 hash=digest(raw),
+                progress=json_text(
+                    {
+                        dossier.KEY: dossier.select(config.settings.research_instructions),
+                        "source_loader": CONTENTS,
+                        **speech.pin(config.hosts),
+                        plan_editing.KEY: plan_editing.DIRECT,
+                        episode_editorial_policy.KEY: episode_editorial_policy.VERSION,
+                        episode_editorial_policy.INITIAL_COST_KEY: (
+                            config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
+                        ),
+                    }
+                ),
             )
             row = self._row(tx)
             if row["configuration_hash"] != digest(raw):
@@ -99,22 +120,28 @@ class ProductionJournal:
             raise ContractError("episode_invalid_desired_state")
         with self.repo.database.transaction() as tx:
             row = self._row(tx, lock=True)
-            if row["status"] == "assembled":
+            if row["status"] in FINISHED:
                 return row
             status = row["status"]
-            if desired == "paused" and status not in ("assembled", "paused"):
+            if desired == "paused" and status not in (*FINISHED, "paused"):
                 status = "pause_requested"
             return self._write(tx, row, desired_state=desired, status=status)
 
-    def claim(self):
+    def claim(self, *, resume_revision=None):
         with self.repo.database.transaction() as tx:
             row = self._row(tx, lock=True)
-            if row["status"] == "assembled":
+            if resume_revision is not None and row["revision"] != resume_revision:
+                raise Conflict("episode_changed_reload_before_action")
+            if row["status"] in FINISHED:
                 return row
-            if row["desired_state"] == "paused":
+            if row["desired_state"] == "paused" and resume_revision is None:
                 raise ProductionPaused()
             return self._write(
-                tx, row, epoch=row["epoch"] + 1, status="waiting" if row["status"] == "waiting" else "running"
+                tx,
+                row,
+                epoch=row["epoch"] + 1,
+                desired_state="running",
+                status="waiting" if row["status"] == "waiting" else "running",
             )
 
     def check_dispatch(self, epoch):
@@ -132,6 +159,20 @@ class ProductionJournal:
             if row["desired_state"] == "paused" and status in ("running", "waiting"):
                 status = "pause_requested"
             return self._write(tx, row, progress=progress, phase=phase, status=status)
+
+    def review(self, progress, status):
+        """Record a review step of an assembled master; acceptance is final."""
+        if status not in ("assembled", "accepted"):
+            raise ContractError("episode_invalid_review_status")
+        with self.repo.database.transaction() as tx:
+            row = self._row(tx, lock=True)
+            if (
+                row["status"] not in ("assembled", "accepted")
+                or row["status"] == "accepted"
+                and status != "accepted"
+            ):
+                raise Conflict("episode_review_state_changed")
+            return self._write(tx, row, progress=progress, status=status)
 
     @contextmanager
     def lock(self):

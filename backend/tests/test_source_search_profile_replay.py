@@ -4,6 +4,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
+
 from podgen.domain.errors import ContractError
 from podgen.retrieval.config import COMPACT_PROFILE_V1, PROFILE, validate
 from podgen.retrieval.hybrid import HybridSearch
@@ -11,7 +12,6 @@ from podgen.retrieval.memory import MemoryIndex
 from podgen.runtime.evaluation.source_tool_contract import create, from_manifest
 from podgen.writing.source_tools.contracts import Search
 from podgen.writing.source_tools.corpus import Source
-
 from tests.source_search_support import TinyModels
 
 FIXED_FIELDS = (

@@ -22,7 +22,7 @@ class MiniMax:
             text=text,
             stream=False,
             output_format="hex",
-            language_boost="Russian",
+            language_boost={"ru": "Russian", "en": "English"}[source.output_language],
             voice_setting=dict(voice_id=next(iter(cast.values())), **opts),
             audio_setting=dict(
                 sample_rate=profile.sample_rate_hz,

@@ -32,6 +32,10 @@ def own_dataset(database, tmp_path_factory):
     with database.transaction() as tx:
         query(tx, "INSERT INTO projects VALUES(:p,'tenant')", p=project)
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=repo.actor_id)
+    return _dataset(repo, project)
+
+
+def _dataset(repo, project):
     report = EditorialStaging(repo).import_directory(project, ROOT)
     writer = create_profile(
         repo, project, model="synthetic-pinned-snapshot", context_limit=1050000, output_limit=32768
@@ -280,7 +284,7 @@ def test_all_planning_calls_charge_the_same_run_budget(own_dataset):
     assert len(provider.counts) == 3
 
 
-def test_lost_planning_acknowledgement_resumes_through_a_linked_replacement(own_dataset):
+def test_lost_planning_acknowledgement_blocks_a_second_paid_submission(own_dataset):
     command = command_for(own_dataset)
     provider = OwnPlanProvider()
 
@@ -292,13 +296,16 @@ def test_lost_planning_acknowledgement_resumes_through_a_linked_replacement(own_
     with pytest.raises(KeyboardInterrupt):
         execute(own_dataset, command, provider)
     provider.on_submit = None
-    assert execute(own_dataset, command, provider)["status"] == "completed_unaccepted"
+    with pytest.raises(RunFailure, match="submission_acknowledgement_unknown"):
+        execute(own_dataset, command, provider)
     journal = EvaluationJournal(own_dataset[0], command.project_id)
     attempts = journal.attempts(command.run_id, "plan-revise")
-    assert [row["status"] for row in attempts] == ["submitting", "completed"]
-    assert [row["attempt_kind"] for row in attempts] == ["role", "technical_retry"]
-    assert sum(r["metadata"]["podgen_stage"] == "plan-revise" for r in provider.requests) == 2
-    assert sum(r["metadata"]["podgen_stage"] == "plan" for r in provider.requests) == 1
+    assert [(row["attempt_kind"], row["status"]) for row in attempts] == [("role", "outcome_unknown")]
+    assert [r["metadata"]["podgen_stage"] for r in provider.requests] == [
+        "plan",
+        "plan-review",
+        "plan-revise",
+    ]
 
 
 def test_live_access_is_rechecked_after_planning_count(own_dataset):
@@ -325,7 +332,7 @@ def test_live_access_is_rechecked_after_planning_count(own_dataset):
             query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=repo.actor_id)
 
 
-def test_a_prepared_review_cannot_be_rebound_to_a_changed_candidate(own_dataset):
+def test_a_prepared_review_cannot_be_rebound_to_a_changed_candidate(own_dataset, monkeypatch):
     command = command_for(own_dataset)
     provider = OwnPlanProvider()
 
@@ -340,24 +347,50 @@ def test_a_prepared_review_cannot_be_rebound_to_a_changed_candidate(own_dataset)
     original = journal.invocation(command.run_id, "plan")
     altered = journal.output(original)
     altered["output"]["plan"]["main_question"] += " SYNTHETIC substituted version."
-    substitute = journal.record(altered, record_id=uuid4())
-    journal.transition(original, "completed", output_ref=substitute)
+    # Simulate a corrupt read. A second completion cannot overwrite the immutable entry.
+    read = EvaluationJournal.output
+
+    def substituted(self, invocation):
+        if invocation["invocation_id"] == original["invocation_id"]:
+            return altered
+        return read(self, invocation)
+
+    monkeypatch.setattr(EvaluationJournal, "output", substituted)
     provider.on_count = None
     with pytest.raises(ContractError, match="planning_request_binding_mismatch"):
         execute(own_dataset, command, provider)
     assert len(provider.requests) == 1
 
 
-def test_access_withdrawal_closes_all_planning_archives_but_unused_fixed_plan_does_not(own_dataset):
+def test_legacy_selector_omits_fixed_text_but_execution_authorizes_the_whole_staging_root(repo, scope):
     from podgen.domain.contracts.common import BlobRef
-    from podgen.runtime.evaluation.planning import clearance_ref
-
-    repo, project, report, _, _ = own_dataset
-    fixed_ref = RuntimeRef.model_validate(report["file_refs"]["author/gps-clock/plan.md"])
-    fixed = repo.get_runtime(project, fixed_ref)
     from tests.authorization_helpers import withdraw_blob
 
+    project = scope[0]
+    data = _dataset(repo, project)
+    fixed_ref = RuntimeRef.model_validate(data[2]["file_refs"]["author/gps-clock/plan.md"])
+    fixed = repo.get_runtime(project, fixed_ref)
     withdraw_blob(repo, project, BlobRef.model_validate(fixed["original_blob"]))
+    command = command_for(data)
+    materials = load_own_plan_materials(
+        Repository(repo.database, repo.objects, repo.actor_id, purpose="generation"),
+        project,
+        command.author_ref,
+        case_id=command.case_id,
+    )
+    assert materials.documents and all(doc.ref != fixed_ref for doc in materials.documents)
+    provider = OwnPlanProvider()
+    with pytest.raises(AccessDenied):
+        execute(data, command, provider)
+    assert not provider.counts and not provider.requests
+
+
+def test_access_withdrawal_closes_all_planning_archives(own_dataset):
+    from podgen.domain.contracts.common import BlobRef
+    from podgen.runtime.evaluation.planning import clearance_ref
+    from tests.authorization_helpers import withdraw_blob
+
+    repo, project, report, _, _ = own_dataset
     command = command_for(own_dataset)
     provider = OwnPlanProvider(decisions=("accept", "accept"))
     execute(own_dataset, command, provider)

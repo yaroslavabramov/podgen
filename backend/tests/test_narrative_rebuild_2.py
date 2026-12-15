@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
 from podgen.runtime.evaluation.preview import preview_request
@@ -23,7 +24,6 @@ from podgen.writing.plan_review_descriptions import (
     schema_version_from_manifest,
 )
 from podgen.writing.projection_versions import V8, V9
-
 from tests.test_v5_role_wire import fixture
 
 

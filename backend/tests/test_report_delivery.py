@@ -31,6 +31,9 @@ class Store:
     def get(self, key):
         return deepcopy(self.records.get(key))
 
+    def get_many(self, keys):
+        return {key: self.get(key) for key in keys if key in self.records}
+
     def put(self, key, value):
         if key in self.records:
             assert self.records[key] == value
@@ -305,7 +308,7 @@ def test_structured_answer_preserves_literal_locations_and_rejects_fabrication(m
 
 def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch):
     from podgen.runtime.evaluation.journal import EvaluationJournal
-    from podgen.runtime.evaluation.service import WritingEvaluation
+    from podgen.runtime.evaluation.run_materials import RunMaterials
 
     journal, _, _, _ = research_setup(monkeypatch)
     snapshot = deepcopy(journal.snapshot)
@@ -315,9 +318,7 @@ def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch
     monkeypatch.setattr(
         "podgen.research.materials.resolver.ResearchMaterialResolver", lambda *a, **kw: NS(**kw)
     )
-    evaluation = WritingEvaluation.__new__(WritingEvaluation)
-    evaluation.repo = NS()
-    evaluation.material_acquirer = None
+    source = RunMaterials(NS(), NS())
     command = NS(
         project_id=uuid4(),
         run_id=uuid4(),
@@ -325,12 +326,12 @@ def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch
         editorial_parent_run_id=None,
         material_parent_run_id=None,
     )
-    assert evaluation.material_resolver(command, materials(), manifest=snapshot).report_delivery == VERSION
+    assert source.resolver(command, materials(), manifest=snapshot).report_delivery == VERSION
     snapshot["source_tool_contract"].pop(KEY)
-    assert evaluation.material_resolver(command, materials(), manifest=snapshot).report_delivery is None
+    assert source.resolver(command, materials(), manifest=snapshot).report_delivery is None
     snapshot["source_tool_contract"][KEY] = "unknown"
     with pytest.raises(ContractError, match="unsupported_targeted_report_delivery"):
-        evaluation.material_resolver(command, materials(), manifest=snapshot)
+        source.resolver(command, materials(), manifest=snapshot)
 
 
 def test_concurrent_local_recovery_interprets_saved_child_once(monkeypatch):

@@ -1,14 +1,19 @@
 """Native tool handoffs and terminal author/reviewer requests retain exact plans and paid work."""
 
+import io
 import json
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
 from podgen.domain.canonical import digest
+from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.errors import ContractError
 from podgen.episodes.production.prepare import prepare
+from podgen.episodes.production.service import EpisodeProduction
 from podgen.episodes.production.writing import saved_command
 from podgen.research.hosted.journal import ResearchJournal
+from podgen.research.hosted.transport import Response
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.reusable_plan import export_plan_ref
 from podgen.runtime.models.contracts import WireReply
@@ -178,24 +183,168 @@ class ToolHandoffProvider(ResearchProvider):
         return super().submit(body, client_request_id=client_request_id)
 
 
-def test_resolved_planning_handoff_does_not_mask_later_fact_handoff(repo, scope, producer, monkeypatch):
-    config, runner, _, _, _, _ = setup_episode(repo, scope, producer, monkeypatch)
+def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, producer, monkeypatch):
+    # A run pinned to the researcher for open questions only: the planner's question goes to the
+    # line researcher; the script-bound fact question is a hosted job whose empty poll and timeout
+    # must not repeat work.
+    from podgen.research.line import pinning
+
+    monkeypatch.setattr(pinning, "VERSION", pinning.OPEN_QUESTIONS)
+    config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
     config = config.model_copy(
         update=dict(settings=config.settings.model_copy(update=dict(max_research_jobs=3)))
     )
+    project = scope[0]
+    empty = repo.save_blob(project, io.BytesIO(b""), "application/json")
+    private = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
+    repo.append_runtime(project, private, dict(body=empty.model_dump(mode="json")), audience="evaluator")
     models = ToolHandoffProvider()
     runner.writer.provider_factory = lambda _: models
-    hosted = Provider(completed(), completed(), completed(targeted=True))
+    hosted = Provider(
+        completed(),
+        response(),
+        Response(None, {}, b"", False, "ReadTimeout"),
+        completed(targeted=True),
+    )
     runner.research_provider = hosted
-    prepare(repo, scope[0], config)
-    result = runner.run()
+    line = LineModel()
+    runner.line_client = line
+    prepare(repo, project, config)
+    waiting = runner.run(wait=False)
+    assert (waiting["status"], waiting["phase"]) == ("waiting", "research_handoff")
+    progress = waiting["progress"]
+    run = UUID(progress["writing_run_id"])
+    journal = EvaluationJournal(repo, project)
+    clearance = export_plan_ref(journal, run)
+    accepted = journal.read(clearance)
+    before_resume = len(models.requests)
+    child = ResearchJournal(repo, project, UUID(progress["pending_research_run_id"]))
+
+    with pytest.raises(ContractError, match="episode_research_ReadTimeout"):
+        runner.run(wait=False)
+    stopped = runner.journal.read()
+    assert (stopped["status"], stopped["phase"]) == ("needs_attention", "research_handoff")
+    assert stopped["progress"]["pending_research_run_id"] == str(child.run_id)
+    receipt = child.get("exchange:2:receipt")
+    assert receipt["error"] == "ReadTimeout" and receipt["raw_response_blob"] is None
+    assert not speech.calls
+
+    runner.journal.request("running")
+    restarted = EpisodeProduction(
+        repo,
+        project,
+        config.run_id,
+        research_provider=hosted,
+        model_provider=lambda _: models,
+        audio_transport=speech,
+        line_client=line,
+    )
+    result = restarted.run()
     assert result["status"] == "assembled" and models.requested == {"plan", "fact-review"}
     jobs = result["progress"]["research_jobs"]
-    assert len(set(jobs)) == 3 and [name for name, _ in hosted.calls] == ["submit"] * 3
+    assert jobs == progress["research_jobs"] and len(set(jobs)) == 3
+    assert [name for name, _ in hosted.calls] == ["submit", "submit", "get", "get"]
+    assert len(line.bodies) == 2
+    assert child.head()["submissions"] == 1 and child.head()["current"]["status"] == "completed"
+    request = child.get("manifest")["request"]
+    assert [args[:2] for _, args in hosted.calls[-2:]] == [(request, "job/one")] * 2
     questions = [
-        ResearchJournal(repo, scope[0], UUID(run_id)).get("manifest")["config"]["assignment"]["user_request"]
+        ResearchJournal(repo, project, UUID(run_id)).get("manifest")["config"]["assignment"]["user_request"]
         for run_id in jobs[1:]
     ]
     assert questions == ["Question for plan?", "Question for fact-review?"]
-    assert len(result["progress"]["writing_runs"]) == 1
+    assert result["progress"]["writing_runs"] == [str(run)]
+    assert export_plan_ref(journal, run) == clearance and journal.read(clearance) == accepted
+    resumed = [body["metadata"]["podgen_stage"] for body in models.requests[before_resume:]]
+    assert not any(stage.startswith("plan") for stage in resumed)
     assert sum(body["metadata"]["podgen_stage"] == "draft" for body in models.requests) == 1
+
+
+class LineModel:
+    """Open the retained article. Only the evidence task returns a quote."""
+
+    def __init__(self):
+        self.bodies = []
+
+    def create(self, body):
+        self.bodies.append(body)
+        n = len(self.bodies)
+        usage = dict(input_tokens=1000, output_tokens=100, input_tokens_details=dict(cached_tokens=0))
+        if "previous_response_id" not in body:
+            call = dict(
+                type="function_call",
+                call_id="read-article",
+                name="read_url",
+                arguments=json.dumps(dict(url="https://example.com/article", start=0)),
+            )
+            return dict(id="line_1", status="completed", output=[call], usage=usage)
+        found = [
+            dict(
+                title="The chronology",
+                what="The document explains the chronology.",
+                significance="It fills the act.",
+                url="https://example.com/article",
+                quote=ARTICLE[:60],
+            )
+        ]
+        from podgen.research.line.instructions import SYNTHESIS_INSTRUCTIONS
+
+        if body["instructions"] == SYNTHESIS_INSTRUCTIONS:
+            del found[0]["quote"]
+        text = json.dumps(dict(findings=found, leads=[]))
+        message = dict(type="message", content=[dict(type="output_text", text=text)])
+        return dict(id=f"line_{n}", status="completed", output=[message], usage=usage)
+
+
+def test_planner_and_fact_questions_are_answered_by_the_line_researcher_inside_the_episode(
+    repo, scope, producer, monkeypatch
+):
+    from podgen.research.line import pinning
+    from podgen.research.line.instructions import BOUND_INSTRUCTIONS, SYNTHESIS_INSTRUCTIONS
+
+    monkeypatch.setattr(pinning, "VERSION", pinning.SYNTHESIS)
+
+    config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
+    config = config.model_copy(
+        update=dict(settings=config.settings.model_copy(update=dict(max_research_jobs=3)))
+    )
+    project = scope[0]
+    models, line = ToolHandoffProvider(), LineModel()
+    runner.writer.provider_factory = lambda _: models
+    runner.line_client = line
+    hosted = Provider(completed())
+    runner.research_provider = hosted
+    prepare(repo, project, config)
+    result = runner.run()
+    assert result["status"] == "assembled" and models.requested == {"plan", "fact-review"}
+    jobs = [ResearchJournal(repo, project, UUID(run_id)) for run_id in result["progress"]["research_jobs"]]
+    configs = [job.get("manifest")["config"] for job in jobs]
+    assert [c["profile"].get("provider", "gemini") for c in configs] == [
+        "gemini",
+        "line-research",
+        "line-research",
+    ]
+    # Only the dossier was hosted research; both questions went to the line researcher.
+    assert [name for name, _ in hosted.calls] == ["submit"]
+    # Each commission reads the article and answers once.
+    assert len(line.bodies) == 4 and line.bodies[0]["model"] == "gpt-6.1-terra"
+    assert [c["instructions"] for c in configs[1:]] == [SYNTHESIS_INSTRUCTIONS, BOUND_INSTRUCTIONS]
+    assert configs[2]["profile"]["max_passes"] == 1 and "script_context" in configs[2]["assignment"]
+    findings = jobs[1].get("result")["line_research"]["findings"]
+    assert [f["source_id"] for f in findings] == ["S11"] and "quote" not in findings[0]
+    assert jobs[2].get("result")["line_research"]["findings"][0]["start"] == 0
+    assert jobs[1].get("result")["material"]["reported_sources"][0]["evidence_status"] == "reported_only"
+    run = UUID(result["progress"]["writing_run_id"])
+    journal = EvaluationJournal(repo, project)
+    assert journal.invocation(run, "plan")["status"] == "completed"
+    # The fact reviewer resumed with the answer as a retained report whose page is this run's source.
+    delivered = [
+        json.loads(item["output"])
+        for body in models.requests
+        if body["metadata"]["podgen_stage"] == "fact-review"
+        for item in body["input"]
+        if item.get("type") == "function_call_output" and item.get("call_id") == "fact-review_question"
+    ]
+    assert delivered and delivered[-1]["status"] == "resolved"
+    assert delivered[-1]["report_id"].startswith("X") and "S11" in json.dumps(delivered[-1]["sources"])
+    assert "Source: https://example.com/article" in delivered[-1]["report_excerpt"]["text"]

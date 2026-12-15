@@ -47,10 +47,9 @@ class LegacyDirectCount(LegacyExactCount):
             raise Conflict("legacy_count_receipt_request_changed")
         request_ref = RuntimeRef.model_validate(data.get("turn_request_ref", record["request_ref"]))
         request = journal.read(request_ref)
-        if (
-            request.get("invocation_id") != data.get("source_turn_id", record["invocation_id"])
-            or digest(_read(journal, request_ref, request["request_blob"])) != digest(body)
-        ):
+        if request.get("invocation_id") != data.get("source_turn_id", record["invocation_id"]) or digest(
+            _read(journal, request_ref, request["request_blob"])
+        ) != digest(body):
             raise Conflict("legacy_count_receipt_request_changed")
         profile_value = request.get("context", {}).get("profile_ref")
         if profile_value is None:

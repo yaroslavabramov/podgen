@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -11,7 +12,6 @@ from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.prompts import composition, load_role, markdown
 from podgen.writing.research_materials.fact_source_instructions import adapt as archived_sources
-from podgen.writing.research_materials.runtime_instructions import attach
 from tests.source_excerpt_cases import data_and_profile, release
 from tests.test_planning_v9 import selected
 from tests.test_prompt_resources import installed_package as installed_package
@@ -39,11 +39,8 @@ def test_final_manifest_identity_and_both_previews_follow_exact_current_text(mon
         manifest["role_instructions_versions"]["draft"]
         == "whole-episode-a/sha256:" + hashlib.sha256(frozen.encode()).hexdigest()
     )
+    # A story plan names only its narrator, whichever format then tells it.
     arguments = dict(approved_plan=selected(plan))
-    if format == "dialogue":
-        arguments["approved_plan"]["plan"]["host_functions"].append(
-            dict(arguments["approved_plan"]["plan"]["host_functions"][0], speaker_id="SECOND")
-        )
     fresh = preview_request(command.run_id, "draft", profile("draft"), materials, **arguments)
     saved = preview_request(
         command.run_id,
@@ -93,7 +90,10 @@ def test_historical_source_adapter_reads_no_current_and_rejects_unknown(monkeypa
         for path in registry.values()
         if path.endswith("fact-review.md") and "/production-1/" in path
     )
-    full = attach(original, anchored=True)
+    full = (
+        original
+        + (Path(__file__).parent / "fixtures/writing-instructions/legacy-anchored-tools.md").read_text()
+    )
     assert hashlib.sha256(full.encode()).hexdigest() in index
     expected = archived_sources(full)
     read = composition.read

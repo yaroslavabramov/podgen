@@ -4,6 +4,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
+
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
@@ -16,7 +17,6 @@ from podgen.writing import source_passages
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projection_versions import V8, V9
 from podgen.writing.projections import CONTRACT
-
 from tests.revision_cases import composition, scope
 from tests.source_excerpt_cases import (
     Captured,

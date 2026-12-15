@@ -1,0 +1,102 @@
+"""Public input contracts; unsupported options fail rather than being silently ignored."""
+
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID, uuid4
+
+from pydantic import Field, field_validator
+
+from .casting.contracts import CastInput
+from .input_types import Input, Nonempty, Title
+
+
+class ShowInput(Input):
+    cast: CastInput | None = None
+    name: Title
+    description: str = Field(default="", max_length=2000)
+    audience: Nonempty
+    minutes: int = Field(default=30, ge=3, le=120)
+    color: int = Field(default=0, ge=0, le=5)
+    preset_id: str = Field(min_length=1, max_length=100)
+    preset_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class ShowCreate(ShowInput):
+    show_id: UUID = Field(default_factory=uuid4)
+
+
+class ShowUpdate(ShowInput):
+    expected_revision: int = Field(ge=1)
+
+
+class EpisodeInput(Input):
+    max_research_jobs: int | None = Field(default=None, ge=1, le=20, strict=True)
+    writing_max_cost_usd: str | None = Field(default=None, pattern=r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,6})?$")
+    storyteller_id: Literal["host-1", "host-2"] | None = None
+    run_id: UUID
+    show_id: UUID
+    show_revision: int = Field(ge=1)
+    topic: Nonempty
+    minutes: int = Field(ge=3, le=120)
+    knowledge_cutoff: date
+
+    @field_validator("writing_max_cost_usd")
+    @classmethod
+    def positive_writing_budget(cls, value):
+        if value is not None and Decimal(value) <= 0:
+            raise ValueError("Writing budget must be positive.")
+        return value
+
+
+class CommandInput(Input):
+    command_id: UUID
+    operation: Literal["run", "resume", "repair", "accept", "continue_budget"]
+    expected_revision: int = Field(ge=0)
+    reason: Nonempty = "Requested through the episode interface."
+    candidate_ids: list[UUID] = Field(default_factory=list, max_length=50)
+    max_total_usd: str | None = Field(default=None, pattern=r"^[0-9]{1,9}(\.[0-9]{1,6})?$")
+    budget_stop_id: UUID | None = None
+
+
+class ArchiveInput(Input):
+    archived: bool
+
+
+DEFERRED = [
+    {"name": "Plan and script approval", "reason": "The coordinator has no user approval checkpoints."},
+    {
+        "name": "Materials and supplied-only research",
+        "reason": "Uploads are not connected to episode preparation.",
+    },
+    {
+        "name": "Style, editorial rules and pronunciation",
+        "reason": "No versioned show-level runtime binding yet.",
+    },
+    {"name": "Strict duration", "reason": "Duration is a target; the runtime cannot guarantee exact length."},
+    {
+        "name": "Free-form edits and undo",
+        "reason": "Only confirmed recognition findings support local audio repair.",
+    },
+    {
+        "name": "Accounts, teams and notifications",
+        "reason": "This installation uses a configured local operator.",
+    },
+    {
+        "name": "Billing and spending limits",
+        "reason": "No customer billing or cross-provider invoice aggregation.",
+    },
+    {"name": "Private links and publishing", "reason": "No public release or sharing service."},
+    {
+        "name": "Chapter navigation",
+        "reason": "Story acts are not yet linked to recording timestamps. Timed passages are available.",
+    },
+    {
+        "name": "Source passages and citations",
+        "reason": "Sources are saved, but links from each script passage to its evidence are not displayed yet.",
+    },
+    {
+        "name": "MP3, captions, chapters and show notes",
+        "reason": "The accepted package currently contains WAV, script and acceptance.",
+    },
+]

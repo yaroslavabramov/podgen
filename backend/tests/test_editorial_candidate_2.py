@@ -8,7 +8,6 @@ from uuid import uuid4
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.writing import prompts
 from podgen.writing.behavior import DEFAULT, NAMES, BehaviorProfile, resolve_behavior
-
 from tests.test_v5_role_wire import fixture
 
 

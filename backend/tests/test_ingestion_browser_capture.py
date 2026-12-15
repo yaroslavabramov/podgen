@@ -17,6 +17,9 @@ async def test_rendered_dom_has_its_own_bytes_metadata_and_closes_browser(monkey
     class Page:
         url = "https://example.com/article"
 
+        def on(self, event, handler):
+            assert event == "download" and callable(handler)
+
         async def content(self):
             return body
 

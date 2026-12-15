@@ -4,6 +4,7 @@ import json
 from copy import deepcopy
 
 import pytest
+
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.reading_cycle import combine
 from podgen.writing.reading_audit.admissibility import carry_retained
@@ -15,7 +16,6 @@ from podgen.writing.reading_audit.consistency import (
 from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.reading_audit.registry import model, schema
 from podgen.writing.reading_audit.validation import validate
-
 from tests import FIXTURES
 from tests.reading_audit_cases import SCRIPT, recheck_context, report
 from tests.revision_cases import scope

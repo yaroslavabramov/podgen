@@ -4,6 +4,7 @@ import json
 from copy import deepcopy
 
 import pytest
+
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
@@ -15,7 +16,6 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.evaluation.service import WritingEvaluation
-
 from tests.editorial_continuation_cases import EditorialProvider
 from tests.source_excerpt_cases import pin_before_reading_audit
 from tests.test_editorial_independence import invoke
@@ -122,7 +122,6 @@ def test_chained_continuations_stop_at_global_third_revision_and_keep_costs(
 
 def test_parent_planning_continuation_keeps_clearance_and_earlier_costs(own_dataset, tmp_path, monkeypatch):
     from podgen.runtime.evaluation.planning_continuation.source import build_command as continue_plan
-
     from tests.planning_continuation_cases import ContinuationProvider, failed_source
 
     original, journal, _ = failed_source(own_dataset, tmp_path, monkeypatch)

@@ -258,3 +258,11 @@ def test_explicit_get_still_rejects_incorrect_artifact_content_hash(repo, scope,
         )
     with pytest.raises(ContractError, match="artifact_integrity_error"):
         repo.get(project, bad)
+    assert [r.ref for r in repo.get_many(project, [good.ref, good.ref])] == [good.ref, good.ref]
+    with pytest.raises(ContractError, match="artifact_integrity_error"):
+        repo.get_many(project, [good.ref, bad])
+    from podgen.domain.errors import AccessDenied
+
+    mismatched = bad.model_copy(update={"revision_id": good.ref.revision_id, "artifact_id": uuid4()})
+    with pytest.raises(AccessDenied):
+        repo.get_many(project, [good.ref, mismatched])

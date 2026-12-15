@@ -71,7 +71,9 @@ def _validate_inputs(repo, tx, project, payload, audience):
             stack.enter_context(authorized_read(reader, tx))
             facts = access_facts(reader, tx)
             facts.artifacts.expand([ref.revision_id for ref in references if isinstance(ref, ArtifactRef)])
-            facts.runtimes.prefetch(project, [ref for ref in references if isinstance(ref, RuntimeRef)])
+            facts.runtimes.require(
+                reader, project, [ref for ref in references if isinstance(ref, RuntimeRef)]
+            )
             facts.prefetch_runtime_links()
             facts.blobs.load(
                 project,

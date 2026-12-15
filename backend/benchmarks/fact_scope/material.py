@@ -9,7 +9,7 @@ from podgen.persistence.source_reading import read_sources
 from podgen.runtime.evaluation.contracts import WritingRunCommand
 from podgen.runtime.evaluation.profiles import load_profile
 from podgen.runtime.evaluation.reading_audit.evidence import current_catalog, snapshots, validate_retained
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.evaluation.run_materials import RunMaterials
 from podgen.writing.research_materials import fact_source_mode
 from podgen.writing.source_tools import SourceCorpus
 
@@ -48,7 +48,7 @@ def load(repo, generation, journal, source, stage):
         raise Conflict("fact_scope_missing_script")
     current = journal.output(invocation)
     ref = RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"])
-    materials = WritingEvaluation(repo, lambda _: None)._materials(command)
+    materials = RunMaterials.for_replay(repo).load(command)
     corpus = SourceCorpus(materials)
     inventory = {
         k: dict(title=v.title, sha256=v.digest, characters=len(v.text)) for k, v in corpus.documents.items()

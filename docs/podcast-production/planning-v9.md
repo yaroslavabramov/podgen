@@ -87,3 +87,13 @@ The historical `editorial-candidate/1` bundle uses the separate `planning-scene-
 The comparison of story concepts and rationale for the selected version belong to planning. Where an editorial choice or the meaning of a claim depends on particular evidence, the planner can create a scene-addressed entry in `editorial_notes` with supporting references. The list may be empty. The plan editor and revising planner receive the full plan and excerpts referenced by those notes. The fact reviewer receives claim boundaries and their supporting material. The cold reader receives the spoken story.
 
 The writer receives the developed scenes and their selected materials. The reviser also receives the assigned change and the current composition. The archive retains the planner's original response, including its notes. Imported plans follow their own contracts. Historical plan fields are preserved without reinterpreting their free text.
+
+## Plan review before the writer
+
+New production own-plan runs pin `plan-editorial/2`. The ordinary editor reviews the complete plan with the usual sources. A separate reader sees the current plan and flags unnecessary qualifications. Every observation of that reader goes to the planner as required work; the planner decides what a qualification must keep. Either reading can require a change. A blocking research request stops the handoff.
+
+After a revision the ordinary editor receives the previous field values and the exact assignments delivered to the planner. The qualification reader sees the current plan afresh. A prior qualification assignment is resolved when the fresh reading no longer reports it.
+
+The planner owns every wording change. After the normal full revision, remaining qualification work can receive one local planner edit when it identifies specific prose fields and the ordinary reading has cleared the plan. Both readings then check the edited version. That last qualification reading has no further revision: its observations stay in the archive as optional notes and do not fail a plan the ordinary editor accepted. Outstanding ordinary work at the ceiling leaves the plan pending. The clearance binds the accepted candidate to the completed readings.
+
+`plan-editorial/1` placed an adjudication stage between the qualification reader and the planner. It was tuned on two good plans to avoid an extra round, then dismissed every qualification finding on the long history plans (7 of 7, 9 of 9 and all findings of a later run) as private notes to the writer, although recordings show the teller speaks them. Prepared episodes and saved runs retain their pinned workflow.

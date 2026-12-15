@@ -82,6 +82,17 @@ STREAMING_PROFILE = {
 PASSAGE_POLICY = "passage-diversity/1"
 DIVERSE_PROFILE = {**PROFILE, "retrieval_policy": PASSAGE_POLICY}
 DIVERSE_STREAMING_PROFILE = {**STREAMING_PROFILE, "retrieval_policy": PASSAGE_POLICY}
+WINDOW_POLICY = "ranked-window/1"
+WINDOW_PROFILE = {
+    **DIVERSE_STREAMING_PROFILE,
+    "preview_policy": WINDOW_POLICY,
+    "max_response_bytes": 12288,
+    "read_lead_characters": 1024,
+}
+
+
+def streaming_profiles():
+    return STREAMING_PROFILE, DIVERSE_STREAMING_PROFILE, WINDOW_PROFILE
 
 
 def diverse(value):
@@ -89,12 +100,18 @@ def diverse(value):
 
 
 def storage_profile(value):
-    """Only the published query policy is excluded from immutable document work."""
-    return deepcopy({key: item for key, item in value.items() if key != "retrieval_policy"})
+    """Keep the original projection identity across query and display policies."""
+    stored = deepcopy(value)
+    stored.pop("retrieval_policy", None)
+    if stored.pop("preview_policy", None) == WINDOW_POLICY:
+        stored.pop("read_lead_characters")
+        # The original page byte limit was included in the stored index key.
+        stored["max_response_bytes"] = DIVERSE_STREAMING_PROFILE["max_response_bytes"]
+    return stored
 
 
 def streaming_profile():
-    return deepcopy(DIVERSE_STREAMING_PROFILE)
+    return deepcopy(WINDOW_PROFILE)
 
 
 def profile():
@@ -109,9 +126,8 @@ def validate(value):
             for item in (
                 PROFILE,
                 COMPACT_PROFILE_V1,
-                STREAMING_PROFILE,
                 DIVERSE_PROFILE,
-                DIVERSE_STREAMING_PROFILE,
+                *streaming_profiles(),
             )
         ]
     except (ValueError, TypeError):

@@ -8,6 +8,8 @@ from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.compiler import COMPILER_VERSION, validate_profile
 from podgen.runtime.models.messages_versions import CURRENT_ADAPTER
 
+from . import reader_transport
+
 
 def create_profile(
     repo,
@@ -22,6 +24,7 @@ def create_profile(
     timeout_seconds=1800,
     background=False,
     store=False,
+    allow_reader_background=False,
     operation_id=None,
     roles=None,
 ):
@@ -38,6 +41,15 @@ def create_profile(
     )
     if background and not store:
         raise ValueError("background_requires_explicit_store")
+    if allow_reader_background and (
+        provider != "openai"
+        or model != reader_transport.MODEL
+        or background
+        or store
+        or roles is not None
+        and "editorial_reviewer" not in roles
+    ):
+        raise ContractError("unsupported_reader_background_profile")
     policy = repo.create(
         project,
         "Policy",
@@ -47,6 +59,7 @@ def create_profile(
                 "configuration_only": True,
                 "external_provider": provider,
                 "provider_response_storage": store,
+                **({reader_transport.POLICY_PERMISSION: True} if allow_reader_background else {}),
                 "app_archive_audience": "evaluator",
                 "production_qualification": False,
             },

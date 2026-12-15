@@ -106,6 +106,7 @@ def bind(repo, project, run_id, roots):
                 authorize(repo, tx, project, row["set_id"], action=True)
             except StaleInputs:
                 replace_expansion(repo, tx, row)
+                authorize(repo, tx, project, row["set_id"], action=True)
             return row
         row = dict(
             project_id=project,
@@ -119,6 +120,7 @@ def bind(repo, project, run_id, roots):
             tx, "execution_input_sets", [dict(row, roots=json_text(combined))], json_columns=("roots",)
         )
         replace_expansion(repo, tx, row)
+        authorize(repo, tx, project, row["set_id"], action=True)
         return row
 
     return _publish(repo, project, write)

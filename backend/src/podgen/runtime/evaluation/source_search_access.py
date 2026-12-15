@@ -53,7 +53,7 @@ class IndexAccess:
                     from podgen.persistence.execution.live import authorize
 
                     bound = journal.execution.sets[self.run_id]
-                    authorize(journal.repo, tx, journal.project, bound["set_id"])
+                    authorize(journal.repo, tx, journal.project, bound["set_id"], action=True)
                     hashes = set(self.source_hashes)
                     if hashes and one(
                         tx,

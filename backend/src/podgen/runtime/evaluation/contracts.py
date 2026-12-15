@@ -1,9 +1,11 @@
-from typing import Literal
+from decimal import Decimal
+from typing import Annotated, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AfterValidator, Field, StringConstraints, field_validator, model_validator
 
 from podgen.domain.contracts.common import UUID, ArtifactRef, Contract, PositiveInt, RuntimeRef
 from podgen.writing.behavior import CANDIDATES, NARRATIVES, PRODUCTION, ProfileName
+from podgen.writing.recording import RecordingSpec
 
 Stage = Literal[
     "draft",
@@ -13,18 +15,42 @@ Stage = Literal[
     "plan-review",
     "plan-revise",
     "plan-review-revised",
+    "plan-qualifications",
+    "plan-judgment",
+    "plan-qualifications-revised",
+    "plan-judgment-revised",
+    "plan-polish",
+    "plan-review-polished",
+    "plan-qualifications-polished",
+    "plan-judgment-polished",
     "reader-review",
     "fact-review",
     "reader-review-1",
     "fact-review-1",
     "reader-review-2",
     "fact-review-2",
+    "reader-review-3",
+    "fact-review-3",
     "revise-1",
     "revise-2",
+    "revise-3",
 ]
 STAGES = ("draft", "review", "revise")
 PLANNING_STAGES = ("plan", "plan-review", "plan-revise", "plan-review-revised")
 ALL_STAGES = (*PLANNING_STAGES, *STAGES)
+
+
+def _positive_writing_cost(value):
+    if Decimal(value) <= 0:
+        raise ValueError("episode_writing_budget_must_be_positive")
+    return value
+
+
+WritingCostUSD = Annotated[
+    str,
+    StringConstraints(pattern=r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,6})?$"),
+    AfterValidator(_positive_writing_cost),
+]
 
 
 class RunLimits(Contract):
@@ -60,9 +86,15 @@ class WritingRunCommand(Contract):
     material_parent_run_id: UUID | None = None
     editorial_additional_input_tokens: int | None = Field(default=None, ge=0)
     editorial_additional_output_tokens: int | None = Field(default=None, ge=0)
+    editorial_terminal_cut: bool = False
+    plan_editorial_policy: Literal["plan-editorial/1", "plan-editorial/2"] | None = None
+    episode_editorial_policy: Literal["episode-editorial/1"] | None = None
+    initial_writing_cost_usd: WritingCostUSD | None = None
     repeat_index: int = Field(default=0, ge=0)
     review_anchor_policy: Literal["strict", "bounded-selection-v1"] = "strict"
     limits: RunLimits = Field(default_factory=RunLimits)
+    # A dialogue draft recorded as a conversation of the show hosts instead of written by the author.
+    recording: RecordingSpec | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -97,6 +129,29 @@ class WritingRunCommand(Contract):
 
     @model_validator(mode="after")
     def planning_profiles(self):
+        if self.plan_editorial_policy and (
+            self.plan_mode != "own-plan" or self.input_contract != "editorial-role-packets/1"
+        ):
+            raise ValueError("plan_editorial_policy_requires_own_editorial_plan")
+        if self.episode_editorial_policy is not None and (
+            self.input_contract != "editorial-role-packets/1"
+            or self.review_mode != "independent-readings/1"
+            or self.editorial_parent_run_id is not None
+            or self.planning_parent_run_id is not None
+            or self.behavior_profile not in (None, PRODUCTION)
+        ):
+            raise ValueError("invalid_episode_editorial_policy")
+        if self.initial_writing_cost_usd is not None and (
+            self.episode_editorial_policy is None or self.material_parent_run_id is not None
+        ):
+            raise ValueError("initial_writing_cost_requires_new_episode")
+        if self.recording is not None and (
+            self.input_contract != "editorial-role-packets/1"
+            or self.review_mode != "independent-readings/1"
+            or self.initial_script_ref is not None
+            or self.editorial_parent_run_id is not None
+        ):
+            raise ValueError("recording_requires_editorial_inputs_and_independent_readings")
         if self.material_parent_run_id is not None and (
             self.material_parent_run_id == self.run_id
             or self.plan_mode != "fixed-plan"
@@ -110,6 +165,7 @@ class WritingRunCommand(Contract):
             if (
                 self.editorial_additional_input_tokens is not None
                 or self.editorial_additional_output_tokens is not None
+                or self.editorial_terminal_cut
             ):
                 raise ValueError("editorial_continuation_required")
         elif (
@@ -172,6 +228,16 @@ class RunFailure(Exception):
 def command_payload(command):
     """Keep fingerprints of pre-policy strict commands stable."""
     payload = command.model_dump(mode="json")
+    if command.plan_editorial_policy is None:
+        payload.pop("plan_editorial_policy")
+    if not command.editorial_terminal_cut:
+        payload.pop("editorial_terminal_cut")
+    if command.episode_editorial_policy is None:
+        payload.pop("episode_editorial_policy")
+    if command.initial_writing_cost_usd is None:
+        payload.pop("initial_writing_cost_usd")
+    if command.recording is None:
+        payload.pop("recording")
     if command.material_parent_run_id is None:
         payload.pop("material_parent_run_id")
     if command.behavior_profile is None:

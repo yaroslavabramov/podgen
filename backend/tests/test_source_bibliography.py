@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.writing.editorial_contract import EditorialInput

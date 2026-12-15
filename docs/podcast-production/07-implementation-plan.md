@@ -43,7 +43,7 @@ Qualification combines the evaluation harness, independent editorial research, t
 | EXP-01 | Change one role's model, assignment or tools while preserving its inputs and downstream assessment. Inspect the actual wire request. |
 | EXP-02 | Vary extraction and retrieval on the same documents. Verify original anchors and downstream factual judgments. |
 | EXP-03 | Compare sequential and independent research workers on the same questions, corpus and source access. |
-| EXP-04 | Compare whole-draft and act-based writing. For dialogue also compare direct writing, direct writing with revision and adaptation of researched prose. Use blind listening, whole-episode coherence and a professional reference where available. |
+| EXP-04 | Compare whole-draft and act-based writing. For dialogue also compare direct writing, direct writing with revision and adaptation of researched prose. Include the [recorded conversation](dialogue-recording.md) of two host agents working from the plan and research. Use blind listening, whole-episode coherence and a professional reference where available. |
 | EXP-05 | Compare voice, provider, conditioning and boundaries on the same speech. Listen to joined passages and full episodes. |
 | EXP-06 | Calibrate evaluators on known real defects, clean controls and harmless variation. Include false-positive and missed-error rates. |
 | EXP-07 | Compare the full product to a strong model with simple tools, matching assignment, source access and independent final QA. Give both writers an expert dossier only in the separate writing experiment. |

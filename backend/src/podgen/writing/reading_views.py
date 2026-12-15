@@ -25,8 +25,8 @@ from .projections import (
 from .prompt_cache import validate as validate_cache_layout
 from .revision import assignment as edit_assignment
 from .revision import feedback as legacy_feedback
-from .revision.context import COMPACT_VERSION, required_assignment
 from .revision.context import VERSION as EDIT_ASSIGNMENT
+from .revision.context import compact_assignment, required_assignment
 from .revision.frame import frame_view
 from .scene_plan import claim_scopes
 from .source_passages import validate_strategy as validate_excerpt_strategy
@@ -61,7 +61,7 @@ def reading_payload(
     author_source_excerpts=None,
     prompt_cache_layout=None,
     fact_context_contract=None,
-    research_navigation=False,
+    research_navigation=None,
 ):
     fact_context.validate(fact_context_contract, projection_version)
     validate_cache_layout(prompt_cache_layout, projection_version)
@@ -109,13 +109,13 @@ def reading_payload(
             payload.update(
                 evidence=primary_evidence,
                 source_bibliography=(
-                    dict(tool="list_sources", offset=0)
+                    research_navigation.entry(offset=0)
                     if research_navigation
                     else fact_context.bibliography(materials)
                 ),
                 context=context,
                 research_cautions=(
-                    dict(tool="list_sources", includes="coverage_and_limitations")
+                    research_navigation.entry(includes="coverage_and_limitations")
                     if research_navigation
                     else fact_context.research_cautions(packet)
                 ),
@@ -152,7 +152,7 @@ def reading_payload(
                 author_plan_handoff=author_plan_handoff,
                 prompt_cache_layout=prompt_cache_layout,
                 scoped="revision_scope" in readings["reader"],
-                compact=revision_context_contract == COMPACT_VERSION,
+                compact=compact_assignment(revision_context_contract),
                 mode=revision_operation["mode"] if revision_operation is not None else None,
             )
         )

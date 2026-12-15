@@ -15,25 +15,43 @@ class ResearchJournal:
     def __init__(self, repo, project, run_id):
         self.repo, self.project, self.run_id = repo, project, run_id
 
+    def read_operation(self):
+        from podgen.persistence.read_authorization import read_operation
+
+        return read_operation(self.repo)
+
     def ref(self, key):
         return RuntimeRef(
             record_kind="tool_execution", record_id=uuid5(self.run_id, "hosted-research:" + key)
         )
 
     def get(self, key):
-        ref = self.ref(key)
-        from podgen.persistence.read_authorization import _read_connection, read_operation
+        return self.get_many([key]).get(key)
 
-        with read_operation(self.repo):
+    def get_many(self, keys):
+        """Read existing checkpoints together, authorizing every returned body."""
+        from podgen.persistence.database import bounded_rows
+        from podgen.persistence.read_authorization import _read_connection
+
+        refs = {self.ref(key).record_id: key for key in keys}
+        with self.read_operation():
             with _read_connection(self.repo) as tx:
                 self.repo._acl(tx, self.project)
-                found = one(
-                    tx,
-                    "SELECT record_id FROM runtime_records WHERE project_id=:p AND record_id=:r",
-                    p=self.project,
-                    r=ref.record_id,
-                )
-            return self.repo.get_runtime(self.project, ref) if found else None
+                found = [
+                    refs[row["record_id"]]
+                    for row in bounded_rows(
+                        tx,
+                        "SELECT record_id FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
+                        refs,
+                        p=self.project,
+                    )
+                ]
+            values = {}
+            for offset in range(0, len(found), 64):
+                batch = found[offset : offset + 64]
+                bodies = self.repo.get_runtime_many(self.project, [self.ref(key) for key in batch])
+                values.update(zip(batch, bodies, strict=True))
+            return values
 
     def put(self, key, value):
         with self.repo.database.transaction() as tx:

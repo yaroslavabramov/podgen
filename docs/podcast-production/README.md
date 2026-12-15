@@ -2,6 +2,23 @@
 
 Podgen turns a topic into a researched, scripted and narrated podcast. The episode coordinator runs hosted research, acquires the cited sources, commissions a plan and its review, and sends the accepted plan to the writer. An editorial reader and a fact-checker assess the resulting script independently. An accepted reading outcome can proceed to synthesis and assembly. The exported master still requires listening.
 
+## Code ownership
+
+| Responsibility | Implementation |
+| --- | --- |
+| Screen state, playback, pending review answers | [Frontend](../../frontend/src). Server commands persist decisions. |
+| HTTP routing, worker availability and command admission | [Web](../../backend/src/podgen/web). Episode commands check access and revision in the enqueue transaction. |
+| Episode progress, child identity and restart | [Episode coordinator](../../backend/src/podgen/episodes/production). The CLI and HTTP worker use the same stages. |
+| Acquiring evidence and resolving follow-ups | [Sources](../../backend/src/podgen/sources), [research](../../backend/src/podgen/research) and [retrieval](../../backend/src/podgen/retrieval). Index reuse does not grant document access. |
+| Prompt composition and model requests | [Writing](../../backend/src/podgen/writing) defines role inputs. [Model execution](../../backend/src/podgen/runtime/models) handles provider calls and tools. |
+| Run admission, stage order, retries and delivery | [Production runtime](../../backend/src/podgen/runtime/evaluation). The separate [evaluation materials](../../evals/README.md) are offline inputs and comparisons. |
+| Contracts, authorization and durable records | [Domain](../../backend/src/podgen/domain) defines types and invariants. [Persistence](../../backend/src/podgen/persistence) owns the database, blobs and access checks. |
+| Speech, rendering and review | [Audio](../../backend/src/podgen/audio) owns signal and speech transformations. [Audio execution](../../backend/src/podgen/runtime/evaluation/audio) tracks submissions, results and repairs. |
+
+The [writing service](../../backend/src/podgen/runtime/evaluation/service.py) holds the run lock. Admission resolves the saved command and returns completed work before enabling any outbound action. Material loading is shared only during this synchronous check. Replays can read inputs and verify plan acceptance without instantiating a provider. The operation guard checks access again at execution boundaries. An uncertain submission retains its receipt and cannot silently become a new paid attempt.
+
+[Dependency checks](../../backend/tests/test_architecture.py) cover direct module import cycles, inward dependencies of the domain and audio packages, and separation from HTTP and offline experiments. Deferred dependencies remain, particularly between persistence and execution, and among retry handlers. These checks cannot detect dynamic imports.
+
 ## Read the implementation
 
 | Question | Guide |
@@ -21,7 +38,7 @@ The numbered documents describe the target product and its acceptance criteria. 
 1. [System contract](00-system-contract.md) defines ownership, identity, workflow and publication.
 2. [Sources and evidence](01-sources-and-evidence.md) distinguishes a saved document from a judgment about what it establishes.
 3. [Research and editorial direction](02-research-and-editor.md) specifies the working question and its handoff to the writer.
-4. [Story and writing](03-story-and-writing.md) covers structure, continuity and revision. [Editorial practice](03-editorial-practice.md) shows how this changes the words a listener hears.
+4. [Story and writing](03-story-and-writing.md) covers structure, continuity and revision. [Editorial practice](03-editorial-practice.md) shows how this changes the words a listener hears. A two-host episode is recorded as a conversation between two agents: [recorded conversation](dialogue-recording.md).
 5. [Verification and evaluation](04-verification-and-evaluation.md) covers claims, independent readings and comparative evaluation.
 6. [Audio production](05-audio-production.md) defines performance, rendering, editing and listening.
 7. [Platform and runtime](06-platform-and-runtime.md) covers execution, persistence and recovery.

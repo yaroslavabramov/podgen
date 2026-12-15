@@ -21,7 +21,7 @@ from podgen.writing.revision import verification
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.roles import WriteOutput
 
-from . import author_material, local_readmission, source_tool_contract
+from . import author_material, local_readmission, reader_transport, source_tool_contract
 from .contracts import RunFailure
 from .profiles import load_profile
 from .reading_workflow import VERSION, base_stage
@@ -145,6 +145,7 @@ def execute_reading_stage(
             source_tool_contract=source_tool_contract.from_manifest(manifest),
             source_instruction_variant=source_variant_for_request(manifest, stage),
             messages_tool_policy=tool_policy(manifest, stage),
+            reader_response_transport=reader_transport.for_stage(manifest, stage),
             fact_context_contract=fact_context.from_manifest(manifest),
             plan_selection_contract=selection_from_manifest(manifest),
             author_plan_handoff=author_plan.from_manifest(manifest),
@@ -182,10 +183,13 @@ def execute_reading_stage(
                 limits=command.limits,
                 totals={key: totals[key] + prior[key] for key in totals},
                 guard=guard,
+                manifest_snapshot=manifest,
             )
         try:
             raw = author_material.unwrap(raw, stage, manifest.get("role_projection_version"))
             if isinstance(raw, author_material.MaterialRequest):
+                if command.editorial_terminal_cut:
+                    raise ValueError("terminal_cut_requires_delete_or_decline")
                 author_material.pause(
                     journal,
                     command,
@@ -356,4 +360,5 @@ def execute_reading_stage(
         RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),
         used["input"] + prior["input"],
         used["output"] + prior["output"],
+        declined=bool(revision and record["revision"]["application"].get("decline_reason")),
     )

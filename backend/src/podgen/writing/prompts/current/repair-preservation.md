@@ -1,0 +1,1 @@
+Use `preserve` for meaning or effects this edit could lose. Read the surviving speech: if it already makes the point, leave it there. Name its location when the writer needs it to judge a cut or transition. Ask for a point in the edited passage only if the listener needs it there. When an inaccurate claim can be cut, give the supported wording as an option if the writer keeps it.

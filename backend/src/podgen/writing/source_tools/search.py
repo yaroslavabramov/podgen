@@ -16,6 +16,9 @@ def _pattern(word):
 
 def occurrences(text, terms, spans):
     """Prefer exact phrases then compact groups of distinct terms; keep pagination deterministic."""
+    # The unindexed reader also receives lazy, checksum-verified admissions.
+    # Materialize only the document being searched, inside the caller's authorized read.
+    text = str(text)
     expr = re.compile(r"\b(?:" + "|".join(_pattern(term) for term in terms) + r")\b", re.I)
     for start, end in spans:
         hits = [

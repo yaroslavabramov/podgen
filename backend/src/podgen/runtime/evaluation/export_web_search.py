@@ -7,7 +7,7 @@ from podgen.runtime.models import web_search
 
 class SearchUsage:
     def __init__(self, recover_tail):
-        self.counts = dict(tool_calls=0, search_calls=0, unsuccessful_tool_calls=0)
+        self.counts = dict(tool_calls=0, search_calls=0, unsuccessful_tool_calls=0, unknown_action_calls=0)
         self.recover_tail = recover_tail
         self.pending = None
 

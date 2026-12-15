@@ -5,6 +5,8 @@ from copy import deepcopy
 from hashlib import sha256
 
 import pytest
+from pydantic import ValidationError
+
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.evaluation import reading_stage, recheck_source
@@ -16,13 +18,11 @@ from podgen.runtime.evaluation.workflow import output_model
 from podgen.writing.reader_schema import COMPACT_VERSION, feedback_model, snapshot_model
 from podgen.writing.revision import verification as checks
 from podgen.writing.roles import WriteOutput
-from pydantic import ValidationError
-
+from tests.assignment_cases import case
 from tests.revision_cases import scope
 from tests.source_excerpt_cases import Captured, CaptureGateway
 from tests.source_excerpt_cases import release_before_reading_audit as release
 from tests.test_production_recheck import complete, previous_review
-from tests.test_required_revision_assignment import case
 
 
 def review(outcome="still_open", priority="optional", recommendation="keep", scale="none"):

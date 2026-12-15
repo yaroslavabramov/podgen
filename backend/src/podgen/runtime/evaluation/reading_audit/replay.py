@@ -6,10 +6,10 @@ from .lifecycle import verify_saved
 
 def load_materials(journal, manifest):
     """The run's own material loader, including sources admitted while reading."""
-    from ..service import WritingEvaluation
+    from ..run_materials import RunMaterials
 
     command = WritingRunCommand.model_validate(manifest["command"])
-    return WritingEvaluation(journal.repo, None)._materials(command)
+    return RunMaterials.for_replay(journal.repo).load(command)
 
 
 def verify_outcome_reading(

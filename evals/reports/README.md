@@ -1,4 +1,15 @@
-# Recorded evaluation results
+# Evaluation decisions
+
+Start with the question you are testing. Each record separates the production decision, its evidence and what remains uncertain.
+
+| Question | Record |
+| --- | --- |
+| Which source reached the planner, and what did provider comparisons actually measure? | [Research and search](research.md) |
+| Why do longer assignments repeat material? Who handles qualifications and revisions? | [Planning, writing and host behaviour](editorial.md) |
+| What was exercised through the application? What needed manual repair? | [Operations, recording and listening](operations.md) |
+| How do I run a comparison today? | [Cases and offline operators](../README.md) |
+
+For dialogue comparisons under [story-planning/1](../../backend/src/podgen/writing/story_planning.py), inspect the complete plan and its separate review. Both use one narrator. Hosts enter during recording. Compare like durations, input sets, language, planner, editor and stage boundaries. An accepted plan, an approved script, a rendered recording and a reviewed master answer different questions.
 
 ## Laying the Atlantic telegraph cable
 
@@ -20,12 +31,18 @@ In the opening scene, the *Niagara* is paying out cable from its stern. Here is 
 
 [Final Russian script](2026-11-23-atlantic-cost-budget/final.md) · [Token and cost ledger](2026-11-23-atlantic-cost-budget/accounting.json)
 
+## The cable episode from topic to accepted audio
+
+The same topic went on to synthesis, recognition of the whole master, automatic re-synthesis of a part with inserted foreign text and two local replacements the user confirmed by ear. The user accepted the 28:33 master. [Report](2026-11-23-atlantic-cable-episode/README.md)
+
+## A recorded two-host conversation
+
+[Opening a dialogue episode, 2 December](editorial.md#two-host-recording). The hosts introduce the show together before taking their usual turns. Includes comparisons with separate introductions and tests on the Wright brothers, GPS and Apollo 13.
+
+Two host agents recorded the full cable episode as a conversation from the accepted plan and research. A studio clock kept the length within 5% of the plan's budget, and the production fact-check found twelve errors that the targeted revision fixed. [Report](2026-11-24-dialogue-recording/README.md) · [Design](../../docs/podcast-production/dialogue-recording.md)
+
 ## From script to audio
 
 An earlier, shorter Russian episode on Egyptian hieroglyphs completed research, writing and synthesis. The exported assembly contained 35,122,560 audio frames at 48 kHz, or 12:11.72. The assembly verified full script coverage. An acoustic review is a separate production decision.
 
 The [Apollo 13 and rain–soil evaluations](2026-11-12-two-topic-cycles/README.md) retain the exact final decisions used by the shared audio fixtures. The adjacent Snow review records serve the same purpose.
-
-## Reproducing historical work
-
-Current cases and operator tools live in [the evaluations directory](../README.md). The development snapshot at `6b668a7c` contains the full collection of dated experiments, intermediate scripts and run notes. In a clone containing that history, use `git ls-tree --name-only 6b668a7c:evals/reports` to list them and `git show 6b668a7c:evals/reports/<experiment>/README.md` to inspect a report. Write new raw exports and provider responses under the ignored `tmp/` directory.

@@ -3,12 +3,12 @@
 import json
 
 import pytest
+
 from podgen import writing_cli
 from podgen.research_writing_cli import main as research_main
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.service import WritingEvaluation
-
 from tests.credit_provider import CreditProvider
 from tests.own_plan_provider import OwnPlanProvider
 from tests.test_own_plan import command_for

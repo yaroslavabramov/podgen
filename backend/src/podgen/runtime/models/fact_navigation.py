@@ -5,6 +5,8 @@ from copy import deepcopy
 from podgen.domain.canonical import digest
 from podgen.writing.research_materials.fact_navigation import VERSION
 
+from .research_history_view import PAGE, text_page
+
 
 def annotate(result, corpus, history):
     if "hits" not in result:
@@ -63,8 +65,6 @@ def source_result(result):
 
 
 def history_page(text, start, end):
-    from .research_tools import PAGE, text_page
-
     result = text_page(text, start, end)
     if "error" not in result:
         return result

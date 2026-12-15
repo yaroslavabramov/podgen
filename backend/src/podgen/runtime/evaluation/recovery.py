@@ -1,11 +1,45 @@
 """Explicit action admission precedes run status mutation; retries never happen by default."""
 
+from dataclasses import dataclass, fields
+from uuid import UUID
+
 from podgen.domain.errors import ContractError
 
 from .contracts import RunFailure
 from .credit_recovery import authorize_credit_retry
 from .plan_target_recovery import authorize_plan_target_repair
 from .workflow import stages_for
+
+
+@dataclass(frozen=True, kw_only=True)
+class RecoveryRequest:
+    """A request has at most one target. Only running work may create an attempt."""
+
+    credit_target: UUID | None = None
+    plan_target: UUID | None = None
+    budget_target: UUID | None = None
+    total_input_target: UUID | None = None
+    readmission_target: UUID | None = None
+    max_visible_bytes: int | None = None
+    max_input_tokens: int | None = None
+    max_total_input_tokens: int | None = None
+    max_total_usd: str | None = None
+
+    @property
+    def requested(self):
+        return any(getattr(self, field.name) is not None for field in fields(self))
+
+    def check_completed(self, journal, command):
+        return self.authorize(journal, command, guard=lambda: None, allow_create=False)
+
+    def authorize(self, journal, command, *, guard, allow_create=True):
+        return authorize_recovery(
+            journal,
+            command,
+            guard=guard,
+            allow_create=allow_create,
+            **{field.name: getattr(self, field.name) for field in fields(self)},
+        )
 
 
 def authorize_recovery(

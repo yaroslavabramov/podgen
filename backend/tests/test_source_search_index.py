@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import numpy as np
 import pytest
+
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
 from podgen.persistence.repository import Repository
@@ -13,7 +14,6 @@ from podgen.retrieval.config import profile
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
 from podgen.writing.source_tools import SourceCorpus
-
 from tests.source_search_support import TinyModels
 from tests.test_frozen_source_tools import materials, search
 
@@ -122,7 +122,6 @@ def test_blob_withdrawal_deletes_vectors_and_blocks_cached_results_and_rebuild(
     repo, scope, producer, monkeypatch
 ):
     from podgen.persistence.dependencies import DependencyLedger
-
     from tests.factories import Factory
 
     factory = Factory(repo, *scope, producer).setup()
@@ -159,7 +158,6 @@ def test_withdrawal_wins_while_embedding_and_stale_builder_cannot_republish(
     from threading import Event
 
     from podgen.persistence.dependencies import DependencyLedger
-
     from tests.factories import Factory
 
     factory = Factory(repo, *scope, producer).setup()

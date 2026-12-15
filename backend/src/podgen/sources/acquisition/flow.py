@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from .contracts import LEGACY_REQUEST
 from .fallbacks import jina_request, mediawiki_url, promoted_pdf
 
 
@@ -33,7 +34,8 @@ class AcquisitionFlow:
         diagnostics = [
             item for value in outcomes.values() if value["source"] is None for item in value["diagnostics"]
         ]
-        if not prior_available and self.profile.enable_jina:
+        terminal = self.request.contract != LEGACY_REQUEST and outcomes["original"].get("transfer_failure")
+        if not terminal and not prior_available and self.profile.enable_jina:
             if self.jina is None:
                 diagnostics.append("jina_credential_missing")
             else:
@@ -47,7 +49,7 @@ class AcquisitionFlow:
                     if target and "promoted_pdf" not in outcomes:
                         return FetchStep("promoted_pdf", target)
         available = any(value["status"] == "available" for value in sources)
-        if not available and self.profile.enable_browser and "browser" not in outcomes:
+        if not terminal and not available and self.profile.enable_browser and "browser" not in outcomes:
             return FetchStep("browser", self.request.url)
         return dict(
             contract="source-acquisition-result/1",
@@ -63,9 +65,9 @@ class AcquisitionFlow:
             diagnostics=diagnostics,
         )
 
-    def candidate(self, role, source, text):
+    def candidate(self, role, outcome, text):
         decision = self.decide(
-            self.outcomes | {role: dict(source=source)},
+            self.outcomes | {role: outcome},
             self.texts | ({role: text} if text is not None else {}),
         )
         return decision if isinstance(decision, dict) else None

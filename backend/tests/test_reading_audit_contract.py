@@ -3,6 +3,8 @@
 from copy import deepcopy
 
 import pytest
+from pydantic import ValidationError
+
 from podgen.domain.errors import ContractError
 from podgen.writing.fact_review import snapshot_model as fact_snapshot
 from podgen.writing.reader_schema import snapshot_model as reader_snapshot
@@ -11,8 +13,6 @@ from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.reading_audit.registry import from_manifest, model, schema
 from podgen.writing.reading_audit.validation import validate
 from podgen.writing.roles import WriteOutput
-from pydantic import ValidationError
-
 from tests.reading_audit_cases import SCRIPT, recheck_context, report
 
 
@@ -155,7 +155,6 @@ def test_audit_anchors_participate_in_validation_and_address_only_repair(fact):
 def test_all_audit_schemas_have_provider_supported_reference_nodes(stage):
     from podgen.runtime.evaluation.role_schema import response_schema
     from podgen.writing.revision.verification import bind_assignments
-
     from tests.test_model_wire_schema import assert_reference_nodes
 
     native = response_schema(
@@ -173,7 +172,6 @@ def test_actual_first_audit_requests_have_provider_supported_reference_nodes(sta
     from uuid import uuid4
 
     from podgen.runtime.evaluation.preview import preview_request
-
     from tests.source_excerpt_cases import data_and_profile
     from tests.test_model_wire_schema import assert_reference_nodes
 

@@ -5,35 +5,54 @@ from uuid import UUID, uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
+from podgen.research.hosted.commission import LineResearchRequired, MissingManifest
 from podgen.research.hosted.contracts import Approval
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.research.hosted.service import advance, approve
+from podgen.research.hosted.service import advance
 
 
-def advance_job(parent, config, progress, run_id, provider):
+def reserve_job(config, progress, run_id):
+    """One slot per distinct hosted job, including the initial report. Polling reuses its slot."""
     identity = str(run_id)
     jobs = progress.setdefault("research_jobs", [])
-    if identity not in jobs:
-        if len(jobs) >= config.settings.max_research_jobs:
-            raise ContractError("episode_research_job_allowance_exhausted")
-        jobs.append(identity)
+    if identity in jobs:
+        return False
+    if len(jobs) >= config.settings.max_research_jobs:
+        raise ContractError("episode_research_job_allowance_exhausted")
+    jobs.append(identity)
+    return True
+
+
+def advance_job(parent, config, progress, run_id, provider, *, line=None, exa_factory=None, on_reserve=None):
+    if reserve_job(config, progress, run_id) and on_reserve is not None:
+        on_reserve()
+    identity = str(run_id)
     child = ResearchJournal(parent.repo, parent.project, UUID(identity))
-    manifest = child.get("manifest")
-    if manifest is None:
-        raise ContractError("episode_research_job_not_prepared")
-    if child.get("approval") is None:
-        approve(
-            child,
-            Approval(
-                request_hash=manifest["request_hash"],
-                reason=f"Episode {config.run_id}: bounded research allowance in its immutable configuration",
-                accepts_variable_provider_cost=config.settings.accepts_variable_research_cost,
-            ),
+
+    def episode_approval(request_hash):
+        return Approval(
+            request_hash=request_hash,
+            reason=f"Episode {config.run_id}: bounded research allowance in its immutable configuration",
+            accepts_variable_provider_cost=config.settings.accepts_variable_research_cost,
         )
-    state = advance(child, provider)
+
+    try:
+        state = advance(child, provider, approval_if_missing=episode_approval, exa_factory=exa_factory)
+    except LineResearchRequired:
+        if line is None:
+            raise
+        state = line(child, episode_approval)
+    except MissingManifest as exc:
+        raise ContractError("episode_research_job_not_prepared") from exc
     if state["state"] == "completed":
         return state
-    if state["state"] not in ("in_progress", "prepared", "result_processing_required"):
+    # A line whose provider is failing waits like a running hosted job and resumes from its journal.
+    if state["state"] not in (
+        "in_progress",
+        "prepared",
+        "result_processing_required",
+        "provider_unavailable",
+    ):
         raise ContractError("episode_research_" + state["state"])
     if state.get("operation_error"):
         raise ContractError("episode_research_" + state["operation_error"])
@@ -61,8 +80,8 @@ def resolve_terminal(parent, writing_runner, progress, question, *, guard=lambda
 
     run_id = UUID(progress["writing_run_id"])
     command = saved_command(parent.repo, parent.project, run_id)
-    materials = writing_runner._materials(command)
-    resolver = writing_runner.material_resolver(command, materials)
+    materials = writing_runner.materials.load(command)
+    resolver = writing_runner.materials.resolver(command, materials)
     operation = uuid5(parent.run_id, "terminal-material/1:" + digest(question))
     return resolver.resolve(
         "request_research",
@@ -74,3 +93,66 @@ def resolve_terminal(parent, writing_runner, progress, question, *, guard=lambda
         run_id=run_id,
         guard=lambda: None,
     ).result
+
+
+def source_loader(parent, version, research_id, client, guard, fallback):
+    from podgen.research.exa.client import Client
+    from podgen.research.exa.contents import VERSION, Contents
+    from podgen.sources.acquisition.service import acquire_source
+
+    if version != VERSION:
+        raise ContractError("unsupported_source_loader")
+    journal = ResearchJournal(parent.repo, parent.project, research_id)
+    return Contents(journal, client or Client(), guard, fallback or acquire_source)
+
+
+def _sources(child, writing_runner, progress, guard, *, contents_client=None):
+    """Only open the writing corpus when an agent has pages to admit or reads them directly."""
+    from podgen.research.line.indexing import RunIndexer
+    from podgen.research.line.reader import RunSourceReader
+    from podgen.runtime.evaluation.journal import EvaluationJournal
+
+    from .writing import saved_command
+
+    run_id = UUID(progress["writing_run_id"])
+    command = saved_command(child.repo, child.project, run_id)
+    manifest = EvaluationJournal(child.repo, child.project).manifest(run_id)
+    materials = writing_runner.materials.load(command)
+    resolver = writing_runner.materials.resolver(command, materials, manifest=manifest)
+    if contents_client is not None:
+        from podgen.research.exa.contents import Contents
+
+        resolver.acquire = Contents(child, contents_client, guard, resolver.acquire)
+    indexer = RunIndexer.for_run(EvaluationJournal(child.repo, child.project), materials, manifest, run_id)
+    reader = RunSourceReader(
+        resolver, resolver.store(run_id), guard, admitted=indexer.add if indexer is not None else None
+    )
+    return reader, indexer
+
+
+def exa_agent(child, profile, writing_runner, progress, guard, client):
+    from podgen.research.exa.agent import Agent
+    from podgen.research.exa.client import Client
+
+    transport = client or Client(profile.request_timeout_seconds)
+    return Agent(
+        transport, lambda: _sources(child, writing_runner, progress, guard, contents_client=transport)
+    )
+
+
+def run_line(child, writing_runner, progress, approval, guard=lambda: None, *, client=None, sleep=None):
+    from podgen.research.hosted.contracts import ResearchConfig
+    from podgen.research.line.client import OpenAIResponses
+    from podgen.research.line.engine import advance as advance_line
+
+    reader, indexer = _sources(child, writing_runner, progress, guard)
+    profile = ResearchConfig.model_validate(child.get("manifest")["config"]).profile
+    return advance_line(
+        child,
+        client or OpenAIResponses(profile),
+        reader,
+        approval_if_missing=approval,
+        guard=guard,
+        indexer=indexer,
+        **(dict(sleep=sleep) if sleep is not None else {}),
+    )

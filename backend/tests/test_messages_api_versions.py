@@ -6,12 +6,12 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.messages_versions import CURRENT_API, LEGACY_API, validate_wire
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.models.provider_contracts import contract, validate
-
 from tests.messages_cases import author_request
 
 

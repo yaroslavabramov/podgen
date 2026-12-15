@@ -24,15 +24,11 @@ A no-call preview uses the same request compiler as the normal stage. Compare th
 
 ## V7 audio handoff
 
-<a id="передача-сценария-в-v7"></a>
-
 A native `keep` from both readers can freeze the current script as the writing outcome. A `revise` with allowance remaining commissions another edit. A material request routes through the relevant research handler. Exhaustion, refusal and an unvalidated response remain distinct outcomes.
 
 The synthesis stage receives the exact final script and speaker bindings through the saved outcome. It checks authorization at the external action and verifies the script hash used by the voice and assembler. Read the [outcome and audio descriptors](validated-outcome-and-audio-descriptors.md) for the validation and recovery boundaries.
 
 ## Editorial choices and reference examples
-
-<a id="авторские-решения-и-справочные-образцы"></a>
 
 A story can use an illustrative example or a clearly framed reconstruction. It must preserve the factual account, and the listener must understand whose perspective or knowledge it represents when that matters. A sample passage can demonstrate timing or a particular editorial choice. It must not supply compulsory facts or fixed scene directions for unrelated episodes.
 
