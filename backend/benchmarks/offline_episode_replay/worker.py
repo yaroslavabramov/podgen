@@ -3,17 +3,19 @@
 import functools
 import json
 import os
+import socket
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from urllib.parse import urlparse
 from uuid import UUID
 
 import httpx
 import httpx2
+from equivalence import compare
 from probe import Probe
 
 from podgen.audio.synthesis.contracts import HttpReceipt
-from podgen.domain.acquisition import FetchedDocument
 from podgen.domain.canonical import digest
 from podgen.episodes.production import audio
 from podgen.episodes.production.contracts import ProductionConfig
@@ -24,10 +26,13 @@ from podgen.persistence.database import Database
 from podgen.persistence.repository import Repository
 from podgen.research.hosted.transport import Response
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects
+from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.count_receipts import native_count
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.models.responses_wire import responses_request
+from podgen.sources.acquisition import network
+from podgen.sources.acquisition.http import FetchedDocument
 from podgen.sources.acquisition.service import acquire_source
 from podgen.sources.extraction.contracts import ExtractedDocument
 
@@ -48,6 +53,14 @@ def forbidden(*args, **kwargs):
     raise AssertionError("Offline audit forbids HTTP requests")
 
 
+def offline(event, args):
+    if event == "socket.getaddrinfo" or (
+        event in {"socket.connect", "socket.sendto"} and args[0].family in (socket.AF_INET, socket.AF_INET6)
+    ):
+        raise AssertionError("Replay cannot resolve a host or open an Internet socket")
+
+
+sys.addaudithook(offline)
 httpx.Client.send = forbidden
 httpx.AsyncClient.send = forbidden
 httpx2.Client.send = forbidden
@@ -55,6 +68,19 @@ httpx2.AsyncClient.send = forbidden
 
 fetches = json.loads((fixtures / "fetch-fixtures.json").read_text())
 fetched = {(v["document"]["requested_url"], v["role"]): v for v in fetches if "document" in v}
+recorded_hosts = {urlparse(item["request"]["url"]).hostname for item in fetches}
+recorded_hosts.update(urlparse(url).hostname for url, _ in fetched)
+
+
+def recorded_addresses(hostname):
+    # The source preflight runs before even an injected fetcher. Reproduce a
+    # positive lookup only for recorded sources. No socket can reach this IP.
+    if hostname not in recorded_hosts:
+        raise AssertionError("Unrecorded source host")
+    return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", 0))]
+
+
+network._resolve_host_infos = recorded_addresses
 
 
 class Fetcher:
@@ -120,7 +146,7 @@ class Tape:
                     self.values[(stage, "count" if kind != "provider_response" else "submit")].append(
                         (
                             p.read_bytes(),
-                            req.read_bytes() if req.exists() else None,
+                            req.read_bytes(),
                             wr.read_bytes() if wr.exists() else None,
                         )
                     )
@@ -147,54 +173,55 @@ class Tape:
                 index = tape.seen[key]
                 assert index < len(tape.values[key]), ("unexpected provider call", key, index)
                 raw, native, wire = tape.values[key][index]
-                if native:
-                    expected = json.loads(native)
-                    actual = (
-                        native_count(body, profile.provider)
-                        if kind == "count"
-                        else messages_request(body)
-                        if profile.provider == "anthropic"
-                        else responses_request(body)
-                    )
-                    if "metadata" in expected:
-                        expected["metadata"] = actual.get("metadata")
+                expected = json.loads(native)
+                actual = (
+                    native_count(body, profile.provider)
+                    if kind == "count"
+                    else messages_request(body)
+                    if profile.provider == "anthropic"
+                    else responses_request(body)
+                )
+                for field in ("podgen_run_id", "podgen_invocation_id"):
+                    if field in expected.get("metadata", {}) and field in actual.get("metadata", {}):
+                        expected["metadata"][field] = actual["metadata"][field]
 
-                    def versions(a, b):
-                        if isinstance(a, dict) and isinstance(b, dict):
-                            for k in a.keys() & b.keys():
-                                if (
-                                    k in ("catalog_version", "result_version")
-                                    and isinstance(a[k], str)
-                                    and isinstance(b[k], str)
-                                    and len(a[k]) == len(b[k]) == 64
-                                ):
-                                    tape.versions[a[k]] = b[k]
-                                else:
-                                    versions(a[k], b[k])
-                        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
-                            for x, y in zip(a, b, strict=True):
-                                versions(x, y)
-                        elif isinstance(a, str) and isinstance(b, str):
-                            try:
-                                x, y = json.loads(a), json.loads(b)
-                            except (ValueError, TypeError):
-                                return
+                def versions(a, b):
+                    if isinstance(a, dict) and isinstance(b, dict):
+                        for k in a.keys() & b.keys():
+                            if (
+                                k in ("catalog_version", "result_version")
+                                and isinstance(a[k], str)
+                                and isinstance(b[k], str)
+                                and len(a[k]) == len(b[k]) == 64
+                            ):
+                                if tape.versions.setdefault(a[k], b[k]) != b[k]:
+                                    raise AssertionError("Inconsistent replay version mapping")
+                            else:
+                                versions(a[k], b[k])
+                    elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+                        for x, y in zip(a, b, strict=True):
                             versions(x, y)
+                    elif isinstance(a, str) and isinstance(b, str):
+                        try:
+                            x, y = json.loads(a), json.loads(b)
+                        except (ValueError, TypeError):
+                            return
+                        versions(x, y)
 
-                    versions(expected, actual)
-                    raw_expected = json.dumps(expected, ensure_ascii=False)
-                    for old, new in tape.versions.items():
-                        raw_expected = raw_expected.replace(old, new)
-                    expected = json.loads(raw_expected)
-                    if digest(expected) != digest(actual):
-                        (out / "mismatched-request.json").write_text(
-                            json.dumps(
-                                dict(stage=stage, kind=kind, index=index, expected=expected, actual=actual),
-                                ensure_ascii=False,
-                            )
+                versions(expected, actual)
+                raw_expected = json.dumps(expected, ensure_ascii=False)
+                for old, new in tape.versions.items():
+                    raw_expected = raw_expected.replace(old, new)
+                expected = json.loads(raw_expected)
+                if digest(expected) != digest(actual):
+                    (out / "mismatched-request.json").write_text(
+                        json.dumps(
+                            dict(stage=stage, kind=kind, index=index, expected=expected, actual=actual),
+                            ensure_ascii=False,
                         )
-                        raise AssertionError(("Native request differs", stage, kind, index))
-                    native = json.dumps(actual, ensure_ascii=False, separators=(",", ":")).encode()
+                    )
+                    raise AssertionError(("Native request differs", stage, kind, index))
+                native = json.dumps(actual, ensure_ascii=False, separators=(",", ":")).encode()
                 if kind == "submit":
                     value = json.loads(raw)
                     if "metadata" in value:
@@ -243,7 +270,8 @@ class Speech:
         self.calls = 0
 
     def submit(self, request, credential):
-        row = next(v for v in samples if digest(v["request"]) == digest(request.model_dump(mode="json")))
+        row = samples[self.calls]
+        assert digest(row["request"]) == digest(request.model_dump(mode="json"))
         self.calls += 1
         r = row["receipt"]
         return HttpReceipt(
@@ -298,6 +326,21 @@ try:
         acquire=acquisition,
         sleep=lambda _: None,
     )
+    if os.environ.get("PODGEN_CAPTURE_ADMISSION") == "1":
+        # Intercept exactly one successful publication. The runner dumps the
+        # database after this process exits and leaves the producer checkout intact.
+        create = EvaluationJournal.create_run
+
+        def stop_after_commit(journal, *args, **kwargs):
+            create(journal, *args, **kwargs)
+            if tape.seen or speech.calls:
+                raise AssertionError("Provider calls preceded writing admission")
+            print("Captured writing admission", flush=True)
+            raise SystemExit(0)
+
+        EvaluationJournal.create_run = stop_after_commit
+        runner.run()
+        raise AssertionError("No new writing admission to capture")
     result = runner.run()
     with probe.scope("export"):
         export(runner.journal, out / "replay-export")
@@ -307,7 +350,6 @@ try:
         assert runner.run() == result
     assert (dict(tape.seen), hosted.calls, speech.calls) == calls_before
     probe.server.mark_completed_operation()
-    from podgen.runtime.evaluation.journal import EvaluationJournal
     from podgen.runtime.evaluation.reading_outcome import read_outcome
 
     # An additional public read is reported separately from the complete run.
@@ -329,6 +371,7 @@ try:
     original = json.loads((root / "writing" / original_id / "review-outcome.json").read_text())
     current = json.loads((actual_export / "writing" / writing_id / "review-outcome.json").read_text())
     oracle = dict(
+        **compare(root, actual_export),
         same_final_script_hash=original["script_hash"] == current["script_hash"],
         same_master_wav_sha256=checksum(root / "audio/master.wav")
         == checksum(actual_export / "audio/master.wav"),
@@ -336,6 +379,7 @@ try:
         expected_generation_counts={str(key): len(values) for key, values in tape.values.items()},
         actual_generation_counts={str(key): value for key, value in tape.seen.items()},
     )
+    assert speech.calls == len(samples)
     assert oracle["same_final_script_hash"] and oracle["same_master_wav_sha256"]
     assert oracle["expected_generation_counts"] == oracle["actual_generation_counts"]
     (out / "oracle.json").write_text(json.dumps(oracle, indent=2))

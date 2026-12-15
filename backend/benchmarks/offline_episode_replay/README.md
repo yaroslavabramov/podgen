@@ -3,11 +3,17 @@
 Run sequentially against a pre-episode PostgreSQL dump. The runner creates an
 isolated database/object directory, migrates it using `--code-root`, and invokes
 the ordinary episode product. It does not connect to the live database.
+The disposable cluster runs ANALYZE and CHECKPOINT before measurement, with
+autovacuum off and a 30-minute checkpoint interval. Keep other SQL clients off
+the replay database until the worker exits. These settings isolate benchmark
+noise and apply exclusively to the disposable cluster.
 
 Inputs are private retained artifacts, not checked into Git:
 
 - `--state`: actor/project identities and the source object-store directory.
-- `--dump`: database snapshot before the episode or its index was built.
+- `--dump`: database snapshot before the episode or after admission, before the first
+  writing turn. Use the latter to test resumability if provider or compiler defaults
+  have changed since the recording. Report which steps predate the snapshot.
 - `--export`: the complete original production export, including native requests,
   responses, count receipts, research exchanges and final audio.
 - `--fixtures`: `fetch-fixtures.json`, `audio-fixtures.json` and their `body_file`
@@ -18,15 +24,28 @@ Inputs are private retained artifacts, not checked into Git:
 - `--out`: a new directory. `--pg-bin`: PostgreSQL 17 binaries with pgvector and
   pg_stat_statements installed.
 
-Only external responses and extraction outputs are replaced. Retrieval inference,
-tools, SQL, storage, decoding, master assembly and export run normally. HTTP dispatch
-through both installed HTTP clients is forbidden. Local model assets must already
-be available. Do not load credentials for this benchmark.
+To reproduce the admission boundary, first use `--capture-admission` with the
+original producer checkout and pre-episode inputs. This mode stops immediately
+after the writing manifest is committed and fails if generation or synthesis
+already ran. Pass its `restore.json` and `admission.dump` as `--state` and
+`--dump` to both complete replays, without that flag. The capture is a fixture,
+not an equivalence result. Retain the immutable object directory until both
+replays have finished. Keep outputs on the same volume for hard-linking.
+
+Source preflight uses a synthetic DNS answer for recorded hosts. The replay
+substitutes external responses and extraction outputs. Python host lookups,
+Internet socket connections and both HTTP clients are blocked. Retrieval
+inference, tools, SQL, storage, decoding, master assembly and export run normally.
+Local model assets must already be available. Do not load credentials.
 
 Every native generation/count request is compared before a retained answer can be
-consumed. Run metadata and opaque catalog/result version identifiers are normalized;
-content, instructions, tools and other request parameters must agree. Final script
-identity and WAV bytes must match. A completed resume must consume no more responses.
+consumed. Run and invocation UUIDs and opaque catalog/result version identifiers
+are normalized. Content, instructions, tools and other request parameters must
+agree. Final script identity and WAV bytes must match. The comparison also
+covers document digests, source selectors, resolved evidence, review outputs,
+per-turn counts and usage, the research invoice state and token totals. Reallocated record and artifact UUIDs must have consistent bindings
+throughout the export. All saved speech requests must match in order. A completed
+resume must consume no more responses.
 
 Outputs include SQL call-site/phase metrics, object traffic, peak RSS, the equality
 oracle, complete export, completed database dump and immutable object copy. The
