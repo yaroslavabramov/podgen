@@ -32,7 +32,7 @@ Keep raw traces and private replays out of Git.
   every project version change, including revalidation, catalog links, privacy
   changes and withdrawal. Turn the resulting access matrix into tests for read,
   model use and publication, including older archives and concurrent revocation.
-- [ ] **A3. Stop rebuilding unchanged inputs.** In [execution inputs](../../backend/src/podgen/persistence/execution/inputs.py)
+- [x] **A3. Stop rebuilding unchanged inputs.** In [execution inputs](../../backend/src/podgen/persistence/execution/inputs.py)
   and [live checks](../../backend/src/podgen/persistence/execution/live_query.py),
   track changes that can alter a bound dependency list separately from project
   revision ordering. Keep quality history and write serialization intact. Refresh

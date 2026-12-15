@@ -118,3 +118,25 @@ sample again took 4,804 statements and 838 transactions. The
 and [access cases](../../backend/tests/test_execution_dependencies.py) cover
 replacement, revocation, visibility through older ancestors and external
 catalog owners. Their decisions are independent of the expansion algorithm.
+
+### Change-sensitive authorization
+
+The populated four-handoff control also matched its fresh baseline (10,416
+statements, 1,822 transactions). Separately, the eight-generation action in
+the [dependency tests](../../backend/tests/test_execution_dependencies.py)
+was measured on the original and combined dependency/lock changes.
+
+| Trigger | Original SQL | New SQL | Generations rebuilt before / after |
+| --- | ---: | ---: | ---: |
+| Same facts | 3 | 2 | 0 / 0 |
+| Unrelated append | 228 | 2 | 8 / 0 |
+| Replacement | 229 | 82 | 8 / 7 |
+| Revoked approval | 228 | 81 | 8 / 7 |
+
+The unrelated append no longer rewrote 377 resources. SQL parameter representation
+size for this case fell from 292,689 to 727 bytes. Rebuilding after a replacement
+still writes every required row of an affected generation. Privacy and membership
+remain live decisions. A populated downgrade from 0045 through 0044 to 0043 and
+upgrade to 0045 preserved row counts and checksums of the six source/expansion
+tables (35 projects, 221 sets, 219 expansions, 4,157 resources, 8 revalidations,
+6 revocations). The change index is reconstructed on upgrade.
