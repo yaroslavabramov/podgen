@@ -11,7 +11,7 @@ from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.repository import timestamp
 
 
-def report(f, script, source, disposition="removed"):
+def report(f, script, source, disposition="removed", *, replacements=()):
     view = spoken_view(script.ref, ScriptRevision.model_validate(script.payload))
     selectors = [
         dict(script_ref=script.ref.model_dump(mode="json"), selector=u["selector"])
@@ -49,7 +49,7 @@ def report(f, script, source, disposition="removed"):
             dependency_dispositions=[
                 dict(
                     prior_input_ref=source.ref.model_dump(mode="json"),
-                    current_input_refs=[],
+                    current_input_refs=[ref.model_dump(mode="json") for ref in replacements],
                     affected_selectors=selectors,
                     disposition=disposition,
                     basis="ТЕСТ: проверен весь исправленный текст; ошибочная опора больше не используется",
@@ -89,7 +89,7 @@ def event_for(f, script, review, acceptance, source):
         dispositions=[
             dict(
                 prior_input_ref=source.ref,
-                current_input_refs=[],
+                current_input_refs=body["current_input_refs"],
                 disposition=body["disposition"],
                 subject_selectors=body["affected_selectors"],
                 basis=body["basis"],

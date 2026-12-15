@@ -28,6 +28,31 @@ phase remains explicitly open in the evaluation report.
 
 ## Execution input ownership
 
+| Stored fact | Owner and readers | Lifetime, transaction and recovery |
+| --- | --- | --- |
+| Episode configuration, progress and control | Production journal, runner and review | Immutable configuration per run. Update the head and append its event together under a row lock and revision check. The runner lease and epoch fence competing work. Resume from the committed head. |
+| Admission, research documents and extracted content | Task inputs, acquisition and artifact writers, research and source readers | Keep exact manifest revisions, bytes and typed references. Stage bytes before publication. Lock the project for a manifest advance or artifact batch. Recover from the acquisition checkpoint and its verified body. |
+| Search passages, vectors and run membership | Source index builder and source tools | Rebuild by content and configuration. Preserve run labels separately. Hold project and membership share locks for a local write batch and its cursor. Reauthorize after inference. Withdrawal closes the index. |
+| Execution roots and derived requirements | Input binder, journal readers, model dispatch and checkpoint publication | Retain cumulative immutable generations. Rebuild a flat expansion only from the exact roots and authorized ancestors. Replace its resources and metadata together under the archive write fence. |
+| Provider counts, requests, responses and costs | Model, research and audio operation journals, accounting and recovery | Retain exact request identities, attempts, receipts and charge revisions. Commit checkpoint facts and their progress together. Resume from committed receipts. An uncertain submit requires reconciliation before another dispatch. |
+| Accepted script, audio and playback | Editorial acceptance, render and export writers, playback readers | Preserve the accepted revision and proof, segment attempts and verified master. Rebuild derived playback data from authorized bytes. Recheck membership, artifact and byte access before serving data. |
+| Access decisions | Membership, catalog, privacy and dependency ledgers, every reader and publisher | Fresh per metadata snapshot. Archive writes lock the project and membership, retrying only rolled-back SQL. Discard grants on relevant mutation, rollback, snapshot exit or remote I/O. |
+
+Project version ordering serves quality review and write conflicts. Artifact batches
+advance it by the number of new revisions. Task input and editorial head advances,
+acceptances, quality invalidations and new catalog publications also advance it
+without changing an existing dependency list. The project write fence alone leaves
+the value unchanged.
+
+A dependency revalidation can change a subject's active inputs and permanent
+privacy ancestry. Revoking its acceptance can remove active inputs while retaining
+privacy ancestry. Follow both kinds of edge through earlier generations and
+catalog owners. Revalidation never grants access to a withdrawn ancestor.
+Access invalidations and catalog revocations also advance the project version,
+but denial follows the live resource identity. Membership, protected hashes,
+runtime withdrawals and private entry denials can change without a version bump.
+Every fresh read, action and publication must apply the relevant live conditions.
+
 A stage owns its already admitted immutable manifest and passes it through the
 model/tool execution pipeline explicitly. A manifest value is not an authorization
 grant. Public journal reads retain their own fresh checks; dispatch and publication
