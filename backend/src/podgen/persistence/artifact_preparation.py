@@ -98,7 +98,7 @@ def prepare(repo, project, kind, payload, *, audience="project", verified=()):
     )
 
 
-def prepare_package(repo, project, package, refs, runtimes, blobs, root):
+def prepare_package_blobs(repo, project, package, refs, runtimes, blobs):
     """An atomic package may create the representation before its evidence.
 
     Discover only the canonical texts actually needed by text evidence; do not
@@ -122,7 +122,7 @@ def prepare_package(repo, project, package, refs, runtimes, blobs, root):
             reference = refs[key] if key is not None else ArtifactRef.model_validate(target)
             body = repo.get(project, reference).payload
         blob = BlobRef.model_validate(
-            substitute(body.get("canonical_text_blob") or body["content_blob"], refs, runtimes, blobs, root)
+            substitute(body.get("canonical_text_blob") or body["content_blob"], refs, runtimes, blobs)
         )
         texts.add(blob)
     return prepare_blobs(repo, project, required, public_only=False, text_refs=texts)

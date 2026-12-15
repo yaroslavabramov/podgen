@@ -1,10 +1,11 @@
 import copy
+from pathlib import Path
 
 import pytest
 
 from podgen.domain.errors import ContractError
 from podgen.domain.packages import ArtifactPackage, validate_package
-from podgen.persistence.database import one
+from podgen.persistence.database import one, query
 from podgen.persistence.packages import PackageImporter
 from tests.support.packages import package
 
@@ -19,6 +20,35 @@ def test_typed_package_preserves_full_text_and_import_retry(repo, scope, produce
     second = importer.import_package(*scope, p, tmp_path, producer=producer)
     assert first[0].ref == second[0].ref
     assert repo.get(scope[0], first[0].ref).payload["answer_markdown"] == text
+
+
+def test_serialization_retry_reuses_the_validated_file_contents(repo, scope, producer, tmp_path, monkeypatch):
+    from podgen.persistence import packages
+
+    path = tmp_path / "note.txt"
+    path.write_text("Verified text")
+    calls = []
+    read_bytes, publish = Path.read_bytes, packages.publish
+
+    def read(source):
+        if source == path.resolve():
+            calls.append("read")
+        return read_bytes(source)
+
+    def retry_after_insert(repo, tx, project, batch):
+        calls.append("publish")
+        result = publish(repo, tx, project, batch)
+        if calls.count("publish") == 1:
+            query(tx, "DO $$ BEGIN RAISE EXCEPTION 'retry' USING ERRCODE='40001'; END $$")
+        return result
+
+    monkeypatch.setattr(Path, "read_bytes", read)
+    monkeypatch.setattr(packages, "publish", retry_after_insert)
+    saved = PackageImporter(repo).import_package(
+        *scope, ArtifactPackage.model_validate(package()), tmp_path, producer=producer
+    )
+    assert calls == ["read", "publish", "publish"]
+    assert repo.get(scope[0], saved[0].ref).payload["answer_markdown"] == "Verified text"
 
 
 def test_bad_package_rolls_back_all_artifacts(repo, scope, producer, tmp_path):

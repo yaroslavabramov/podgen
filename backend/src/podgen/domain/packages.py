@@ -77,7 +77,33 @@ def load_package(path: Path):
     return ArtifactPackage.model_validate(json.loads(path.read_text(), object_pairs_hook=unique))
 
 
-def substitute(value, artifacts, runtimes, blobs, root):
+def _load_text(package, root):
+    """Freeze each text file once for validation and subsequent publication."""
+    texts = {}
+
+    def expand(value):
+        if isinstance(value, dict):
+            if "$text" in value:
+                path = value["$text"]
+                if len(value) != 1 or not isinstance(path, str):
+                    raise ContractError("malformed_text_binding")
+                if path not in texts:
+                    texts[path] = relative_path(root, path).read_bytes().decode("utf-8")
+                return texts[path]
+            return {key: expand(child) for key, child in value.items()}
+        if isinstance(value, list):
+            return [expand(child) for child in value]
+        return value
+
+    def load(items):
+        return [item.model_copy(update={"payload": expand(item.payload)}) for item in items]
+
+    return package.model_copy(
+        update=dict(artifacts=load(package.artifacts), runtime_records=load(package.runtime_records))
+    )
+
+
+def substitute(value, artifacts, runtimes, blobs):
     if isinstance(value, dict):
         for marker, lookup in [("$artifact", artifacts), ("$runtime", runtimes), ("$blob", blobs)]:
             if marker in value:
@@ -85,12 +111,10 @@ def substitute(value, artifacts, runtimes, blobs, root):
                     raise ContractError("unknown_or_malformed_package_binding", str(value))
                 return lookup[value[marker]].model_dump(mode="json")
         if "$text" in value:
-            if set(value) != {"$text"}:
-                raise ContractError("malformed_text_binding")
-            return relative_path(root, value["$text"]).read_bytes().decode("utf-8")
-        return {k: substitute(v, artifacts, runtimes, blobs, root) for k, v in value.items()}
+            raise ContractError("unprepared_text_binding")
+        return {k: substitute(v, artifacts, runtimes, blobs) for k, v in value.items()}
     if isinstance(value, list):
-        return [substitute(v, artifacts, runtimes, blobs, root) for v in value]
+        return [substitute(v, artifacts, runtimes, blobs) for v in value]
     return value
 
 
@@ -154,6 +178,12 @@ def package_order(package):
 
 
 def validate_package(package, root: Path):
+    return prepare_package(package, root)[1]
+
+
+def prepare_package(package, root: Path):
+    """Return the validated text snapshot in dependency order and its validation report."""
+    package = _load_text(package, root)
     order = package_order(package)
     refs = dict(package.external_refs)
     for item in order:
@@ -183,7 +213,7 @@ def validate_package(package, root: Path):
             media_type=blob.media_type,
         )
     by_id = {r.revision_id: key for key, r in refs.items()}
-    bodies = {item.key: substitute(item.payload, refs, runtime_refs, blob_refs, root) for item in order}
+    bodies = {item.key: substitute(item.payload, refs, runtime_refs, blob_refs) for item in order}
     for item in order:
         body = bodies[item.key]
         validate_payload(item.kind, body)
@@ -197,8 +227,8 @@ def validate_package(package, root: Path):
         if item.identity_of and refs[item.identity_of].kind != item.kind:
             raise ContractError("identity_kind_mismatch")
     for record in package.runtime_records:
-        canonical_bytes(substitute(record.payload, refs, runtime_refs, blob_refs, root))
-    return dict(
+        canonical_bytes(substitute(record.payload, refs, runtime_refs, blob_refs))
+    return package.model_copy(update={"artifacts": order}), dict(
         format=package.format,
         test_data=package.test_data,
         artifacts=len(order),

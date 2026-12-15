@@ -1,7 +1,6 @@
 """Bounded immutable publication inputs; identity resolution precedes substitution."""
 
 from dataclasses import dataclass, field
-from pathlib import Path
 from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
@@ -46,7 +45,6 @@ class PublicationBatch:
     external_runtimes: dict = field(default_factory=dict)
     blobs: dict = field(default_factory=dict)
     prepared: object = None
-    root: Path | None = None
 
     def validate_size(self):
         nodes = (*self.artifacts, *self.runtimes)
@@ -61,7 +59,7 @@ class PublicationBatch:
             raise ContractError("duplicate_runtime_publication_identity")
 
     def body(self, payload, artifacts, runtimes):
-        return substitute(payload, artifacts, runtimes, self.blobs, self.root)
+        return substitute(payload, artifacts, runtimes, self.blobs)
 
 
 class PublicationResult(dict):
