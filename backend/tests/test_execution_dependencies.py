@@ -294,3 +294,26 @@ def test_upgrade_rechecks_a_revoked_legacy_replacement(migration_database, tmp_p
     ]
     assert edges and all(not row["read_required"] and row["privacy_required"] for row in edges)
     compare_rebuild(repo, project, bound)
+
+
+def test_single_expansion_and_independent_generations_keep_evaluator_only_roots_separate(repo, scope):
+    from podgen.persistence.execution.resources import GenerationBatch, compile_resources
+    from tests.support.execution_input_sets import source
+
+    project = scope[0]
+    visible, _ = source(repo, project)
+    internal, _ = source(repo, project, b"retained evaluator note")
+    roots = [
+        dict(purpose="evaluation", ref=internal.model_dump(mode="json")),
+        dict(purpose="generation", ref=visible.model_dump(mode="json")),
+    ]
+    with repo.database.read_transaction() as tx:
+        rows, versions = compile_resources(repo, tx, project, roots)
+        with GenerationBatch(repo, tx) as batch:
+            assert (rows, versions) == compile_resources(repo, tx, project, roots, batch=batch)
+    selected = {(row["purpose"], row["identity"]) for row in rows if row["resource_kind"] == "runtime"}
+    assert selected == {
+        ("evaluation", str(visible.record_id)),
+        ("generation", str(visible.record_id)),
+        ("evaluation", str(internal.record_id)),
+    }

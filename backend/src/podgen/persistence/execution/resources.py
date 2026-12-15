@@ -135,23 +135,33 @@ class GenerationBatch(ExitStack):
         self.repo, self.tx = repo, tx
         self.readers, self.previous, self.versions = {}, {}, {}
 
-    def reader(self, purpose, selected):
+    def reader(self, group, selected):
         # Collect walks every completed node. A narrower selection must never
         # inherit those nodes, even if a legacy manifest was malformed.
         current = {digest(value) for value in selected}
-        if not self.previous.get(purpose, set()).issubset(current):
+        if not self.previous.get(group, set()).issubset(current):
             raise AccessDenied()
-        self.previous[purpose] = current
-        if purpose not in self.readers:
+        self.previous[group] = current
+        if group not in self.readers:
             reader = self.repo.for_purpose("evaluation")
             self.enter_context(authorized_read(reader, self.tx))
-            self.readers[purpose] = reader
-        return self.readers[purpose]
+            self.readers[group] = reader
+        return self.readers[group]
 
 
 def compile_resources(repo, tx, project, roots, *, batch=None):
+    if batch is not None:
+        return _compile(batch, project, roots, shared=False)
+    # For one generation, the writer's roots are a subset of the evaluator's.
+    # Across generations, a later writer must never inherit evaluator-only facts.
+    with GenerationBatch(repo, tx) as current:
+        return _compile(current, project, roots, shared=True)
+
+
+def _compile(batch, project, roots, *, shared):
     collected = Resources(project)
-    for purpose in ("evaluation", "generation"):
+    tx = batch.tx
+    for purpose in ("generation", "evaluation"):
         selected = [root["ref"] for root in roots if purpose == "evaluation" or root["purpose"] == purpose]
         if not selected:
             continue
@@ -159,30 +169,29 @@ def compile_resources(repo, tx, project, roots, *, batch=None):
         # An evaluator must be able to refresh a retained result even when a
         # source subsequently became evaluator-only. Generation admission checks
         # the emitted generation constraints separately, in the same transaction.
-        reader = batch.reader(purpose, selected) if batch else repo.for_purpose("evaluation")
-        with authorized_read(reader, tx):
-            facts = access_facts(reader, tx)
-            artifacts, runtimes, blobs = [], [], []
-            for value in selected:
-                if "revision_id" in value:
-                    artifacts.append(ArtifactRef.model_validate(value))
-                elif "record_id" in value:
-                    runtimes.append(RuntimeRef.model_validate(value))
-                else:
-                    blobs.append(BlobRef.model_validate(value))
-            facts.artifacts.expand([ref.revision_id for ref in artifacts])
-            facts.runtimes.require(reader, project, runtimes)
-            facts.prefetch_runtime_links()
-            for ref in artifacts:
-                reader._authorize_artifact(tx, project, ref)
-            for ref in runtimes:
-                reader._runtime(tx, project, ref)
-            for ref in blobs:
-                facts.blobs.check(project, ref)
-                collected.blob(purpose, project, ref, read=True)
-            collected.collect(reader, tx, purpose)
+        reader = batch.reader("all" if shared else purpose, selected)
+        facts = access_facts(reader, tx)
+        artifacts, runtimes, blobs = [], [], []
+        for value in selected:
+            if "revision_id" in value:
+                artifacts.append(ArtifactRef.model_validate(value))
+            elif "record_id" in value:
+                runtimes.append(RuntimeRef.model_validate(value))
+            else:
+                blobs.append(BlobRef.model_validate(value))
+        facts.artifacts.expand([ref.revision_id for ref in artifacts])
+        facts.runtimes.require(reader, project, runtimes)
+        facts.prefetch_runtime_links()
+        for ref in artifacts:
+            reader._authorize_artifact(tx, project, ref)
+        for ref in runtimes:
+            reader._runtime(tx, project, ref)
+        for ref in blobs:
+            facts.blobs.check(project, ref)
+            collected.blob(purpose, project, ref, read=True)
+        collected.collect(reader, tx, purpose)
     owners = {project, *(row["owner_project_id"] for row in collected.rows.values())}
-    versions = batch.versions if batch else {}
+    versions = batch.versions
     missing = owners - versions.keys()
     if missing:
         for row in query(
