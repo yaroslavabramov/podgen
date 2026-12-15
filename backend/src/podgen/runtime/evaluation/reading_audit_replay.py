@@ -4,6 +4,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import one
+from podgen.persistence.read_authorization import read_connection
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 from podgen.writing.revision import verification
 
@@ -11,20 +12,46 @@ from .episode_editorial_policy import may_rewrite, repair_round
 from .reading_workflow import VERSION, combine, outcome_ref, round_stage
 
 
+def _load_round(journal, run_id, index, round_ref, previous):
+    """Read the expected script and both commissions from the same attempt lineage."""
+    roles = {"reader": round_stage("reader-review", index), "fact": round_stage("fact-review", index)}
+    with journal.read_operation():
+        attempts = journal.attempts_many(run_id, roles.values())
+        refs = {"round": RuntimeRef.model_validate(round_ref), "script": RuntimeRef.model_validate(previous)}
+        for role, stage in roles.items():
+            if not attempts[stage] or attempts[stage][-1]["status"] != "completed":
+                raise Conflict("independent_round_reading_missing")
+            invocation = attempts[stage][-1]
+            for field in ("output", "request"):
+                refs[role, field] = RuntimeRef(
+                    record_kind="tool_execution", record_id=invocation[f"{field}_record_id"]
+                )
+        payloads = dict(zip(refs, journal.read_many(refs.values()), strict=True))
+    record, script = payloads["round"], payloads["script"]
+    commissions = []
+    for role, stage in roles.items():
+        if record["reading_refs"][role] != refs[role, "output"].model_dump(mode="json"):
+            raise Conflict("independent_round_reading_mismatch")
+        commissions.append(
+            (role, stage, attempts[stage][-1], payloads[role, "output"], payloads[role, "request"])
+        )
+    return record, script["output"], commissions
+
+
 def audit_outcome(journal, run_id, read_parent):
     ref = outcome_ref(run_id)
-    with journal.repo.database.read_transaction() as tx:
-        journal.authorize(tx)
-        exists = one(
-            tx,
-            "SELECT record_id FROM runtime_records WHERE project_id=:p AND record_id=:r",
-            p=journal.project,
-            r=ref.record_id,
-        )
-    if not exists:
-        return None
-    outcome = journal.read(ref)
-    manifest = journal.manifest(run_id)
+    with journal.read_operation():
+        with read_connection(journal.repo) as tx:
+            journal.authorize(tx)
+            if not one(
+                tx,
+                "SELECT record_id FROM runtime_records WHERE project_id=:p AND record_id=:r",
+                p=journal.project,
+                r=ref.record_id,
+            ):
+                return None
+        outcome = journal.read(ref)
+        manifest = journal.manifest(run_id)
     if (
         outcome.get("contract") != "independent-reading-outcome/1"
         or outcome.get("review_workflow") != VERSION
@@ -52,36 +79,24 @@ def audit_outcome(journal, run_id, read_parent):
         original, previous, readings, refs = load_seed(journal, manifest, read_parent)
         previous = verify_rewrite(journal, run_id, 1, previous, original, readings, refs, manifest)
     for index, round_ref in enumerate(outcome["rounds"], start=start):
-        record = journal.read(RuntimeRef.model_validate(round_ref))
-        script = journal.read(RuntimeRef.model_validate(record["script_ref"]))["output"]
+        record, script, commissions = _load_round(journal, run_id, index, round_ref, previous)
+        script_hash = digest(script)
         if (
             record["run_id"] != str(run_id)
             or record["index"] != index
             or record["script_ref"] != previous
-            or record["script_hash"] != digest(script)
+            or record["script_hash"] != script_hash
             or start
             and record.get("global_revision_index") != offset(manifest) + index
         ):
             raise Conflict("independent_round_script_mismatch")
         readings = {}
-        for origin, base in (("reader", "reader-review"), ("fact", "fact-review")):
-            stage = round_stage(base, index)
-            invocation = journal.invocation(run_id, stage)
-            if not invocation or invocation["status"] != "completed":
-                raise Conflict("independent_round_reading_missing")
-            expected = RuntimeRef(
-                record_kind="tool_execution", record_id=invocation["output_record_id"]
-            ).model_dump(mode="json")
-            output = journal.output(invocation)
-            request = journal.read(
-                RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
-            )
+        for origin, stage, invocation, output, request in commissions:
             if (
-                record["reading_refs"][origin] != expected
-                or output["script_ref"] != previous
-                or output["script_hash"] != digest(script)
+                output["script_ref"] != previous
+                or output["script_hash"] != script_hash
                 or request["context"]["script_ref"] != previous
-                or request["context"]["script_hash"] != digest(script)
+                or request["context"]["script_hash"] != script_hash
             ):
                 raise Conflict("independent_round_reading_mismatch")
             if manifest.get("reading_audit_contract") is not None:
@@ -131,7 +146,7 @@ def audit_outcome(journal, run_id, read_parent):
     if (
         outcome["status"] != expected_status
         or outcome["script_ref"] != previous
-        or outcome["script_hash"] != digest(script)
+        or outcome["script_hash"] != script_hash
         or outcome["output"] != script
         or outcome["reading_refs"] != record["reading_refs"]
     ):

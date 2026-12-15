@@ -168,3 +168,25 @@ def test_competing_conflicting_proof_is_rejected_without_overwriting_it(repo, sc
         read_outcome(journal, run_id)
     with pytest.raises(Conflict, match="binding_mismatch"):
         read_outcome(journal, run_id)
+
+
+def test_audit_batches_the_two_readings_and_rejects_a_crossed_binding(repo, scope, producer, monkeypatch):
+    journal, run_id = native(repo, scope, producer, monkeypatch)
+    outcome = read_outcome(journal, run_id)
+    original = journal.read_many
+    batches = []
+
+    def swap_readings(references):
+        payloads = original(references)
+        for payload in payloads:
+            if "reading_refs" in payload and "decision" in payload and "index" in payload:
+                batches.append(payloads)
+                refs = payload["reading_refs"]
+                refs["reader"], refs["fact"] = refs["fact"], refs["reader"]
+        return payloads
+
+    monkeypatch.setattr(journal, "read_many", swap_readings)
+    with pytest.raises(Conflict, match="independent_round_reading_mismatch"):
+        audit_outcome(journal, run_id)
+    assert len(batches) == 1 and len(batches[0]) == 6
+    assert read_outcome(journal, run_id) == outcome
