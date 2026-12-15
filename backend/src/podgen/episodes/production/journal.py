@@ -18,10 +18,11 @@ class ProductionJournal:
     def __init__(self, repo, project, run_id):
         self.repo, self.project, self.run_id = repo, project, run_id
 
-    def _row(self, tx, *, lock=False):
+    def _row(self, tx, *, lock=False, control_only=False):
+        fields = "r.epoch,r.desired_state" if control_only else "r.*"
         row = one(
             tx,
-            """SELECT r.* FROM episode_production_runs r
+            f"""SELECT {fields} FROM episode_production_runs r
             JOIN project_members m ON m.project_id=r.project_id AND m.actor_id=:actor
             WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor
               AND m.role = ANY(:roles)"""
@@ -127,7 +128,8 @@ class ProductionJournal:
             )
 
     def check_dispatch(self, epoch):
-        row = self.read()  # Exactly one bounded read; polling never appends records.
+        with self.repo.database.read_transaction() as tx:
+            row = self._row(tx, control_only=True)
         if row["epoch"] != epoch:
             raise ProductionSuperseded()
         if row["desired_state"] == "paused":
@@ -159,7 +161,7 @@ class ProductionJournal:
     @contextmanager
     def lock(self):
         with self.repo.database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as tx:
-            self._row(tx)
+            self._row(tx, control_only=True)
             key = f"episode-production:{self.project}:{self.run_id}"
             if not one(tx, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) held", key=key)["held"]:
                 raise Conflict("episode_production_busy")
