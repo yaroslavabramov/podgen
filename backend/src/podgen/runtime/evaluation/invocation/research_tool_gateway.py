@@ -123,8 +123,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         fact_navigation=navigation_enabled(contract, root["stage"]),
     )
     if corpus.material_resolver is not None:
-        proxy.restore(corpus.material_resolver.restore(run_id=root["run_id"], guard=guard))
-        corpus.refresh()
+        proxy.refresh()
     from podgen.writing.prompts.research_runtime import from_manifest as runtime_texts
 
     context = ResearchContext(

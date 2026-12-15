@@ -29,6 +29,10 @@ class MaterialResolution:
 class MaterialResolver(Protocol):
     def restore(self, *, run_id: UUID, guard: Callable[[], None]) -> tuple[SourceAdmission, ...]: ...
 
+    def additions(
+        self, *, run_id: UUID, previous: list[RuntimeRef], guard: Callable[[], None]
+    ) -> tuple[SourceAdmission, ...]: ...
+
     def resolve(
         self,
         name: str,

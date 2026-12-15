@@ -10,6 +10,18 @@ from podgen.writing.materials import load_author_materials, load_own_plan_materi
 from .journal import EvaluationJournal
 
 
+def _parents(command):
+    return tuple(
+        parent
+        for parent in (
+            command.planning_parent_run_id,
+            command.editorial_parent_run_id,
+            command.material_parent_run_id,
+        )
+        if parent is not None
+    )
+
+
 @dataclass(frozen=True)
 class RunMaterials:
     repo: Repository
@@ -24,15 +36,6 @@ class RunMaterials:
     def resolver(self, command, materials, *, manifest=None):
         from podgen.research.materials.resolver import ResearchMaterialResolver
 
-        parents = tuple(
-            parent
-            for parent in (
-                command.planning_parent_run_id,
-                command.editorial_parent_run_id,
-                command.material_parent_run_id,
-            )
-            if parent is not None
-        )
         options = dict(acquire=self.material_acquirer) if self.material_acquirer is not None else {}
         journal = EvaluationJournal(self.repo, command.project_id)
         if manifest is not None:
@@ -45,7 +48,7 @@ class RunMaterials:
             from podgen.research.line.pinning import from_manifest as research_backend
 
             options["research_backend"] = research_backend(manifest)
-        return ResearchMaterialResolver(journal, materials, parent_run_ids=parents, **options)
+        return ResearchMaterialResolver(journal, materials, parent_run_ids=_parents(command), **options)
 
     def load(self, command):
         if command.input_contract == "editorial-role-packets/1":
@@ -66,8 +69,11 @@ class RunMaterials:
                 fixed_ref=command.fixed_plan_input_ref,
             )
             if getattr(materials.packet, "contract", None) == "research-editorial-input/1":
-                materials.runtime_admissions[:] = self.resolver(command, materials).restore(
-                    run_id=command.run_id, guard=lambda: None
+                from podgen.research.materials.inheritance import restore
+
+                journal = EvaluationJournal(self.repo, command.project_id)
+                materials.runtime_admissions[:] = restore(
+                    journal, command.run_id, materials, parent_run_ids=_parents(command)
                 )
             return materials
         loader = load_own_plan_materials if command.plan_mode == "own-plan" else self.materials_loader

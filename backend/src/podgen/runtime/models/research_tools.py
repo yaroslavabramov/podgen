@@ -82,8 +82,7 @@ class ResearchTools:
                 run_id=self.root["run_id"],
                 guard=self.guard,
             )
-            self.restore(resolver.restore(run_id=self.root["run_id"], guard=self.guard))
-            self.corpus.refresh()
+            self.refresh(resolution.admissions if name == "request_research" else ())
             return resolution.result
         if name == "select_research_result":
             if self.root["stage"] not in REPORT_SELECTION_STAGES:
@@ -188,6 +187,22 @@ class ResearchTools:
                 raise
             self.guard()
             return search_argument_errors.result(args)
+
+    def refresh(self, research_catalog=()):
+        """A completed research resolution already restored and checked its full catalog."""
+        resolver = self.corpus.material_resolver
+        run_id = self.root["run_id"]
+        if research_catalog:
+            self.restore(research_catalog)
+            self.guard()
+        elif getattr(self.guard, "supports_publication_snapshot", False):
+            added = resolver.additions(run_id=run_id, previous=self.guard.admission_refs(), guard=self.guard)
+            if not added:
+                return
+            self.restore((*self.corpus._materials.runtime_admissions, *added))
+        else:
+            self.restore(resolver.restore(run_id=run_id, guard=self.guard))
+        self.corpus.refresh()
 
     def restore(self, admissions):
         self.corpus._materials.runtime_admissions[:] = admissions

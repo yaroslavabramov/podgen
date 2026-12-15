@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
+from itertools import batched
 from typing import Callable
 
 from podgen.domain.canonical import digest
@@ -118,14 +119,21 @@ def _load_materials(repo, project, ref, *, case_id, fixed_ref=None):
         raise ContractError("research_material_document_bindings_mismatch")
     lazy = payload.get("preparation", {}).get("contract") == "research-material-preparation/2"
     documents = []
+    origins = {
+        spec.key: SOURCE_REF.validate_python(payload["bindings"][spec.key]["ref"])
+        for spec in packet.documents
+    }
     representations = {}
+    refs = dict.fromkeys(origin for origin in origins.values() if isinstance(origin, ArtifactRef))
+    for batch in batched(refs, 64):
+        rows = repo.get_many(project, batch)
+        representations.update((origin, row.payload) for origin, row in zip(batch, rows, strict=True))
     for spec in packet.documents:
         row = payload["bindings"][spec.key]
-        origin = SOURCE_REF.validate_python(row["ref"])
+        origin = origins[spec.key]
         blob = BlobRef.model_validate(row["blob"])
         if isinstance(origin, ArtifactRef):
-            value = repo.get(project, origin).payload
-            representations[origin] = value
+            value = representations[origin]
             if origin.kind != "SourceRepresentation" or blob.model_dump(mode="json") != (
                 value.get("canonical_text_blob") or value["content_blob"]
             ):

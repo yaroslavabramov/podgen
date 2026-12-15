@@ -18,15 +18,18 @@ class RunSourceReader:
     def admissions(self):
         return self.resolver.restore(run_id=self.store.run_id, guard=self.guard)
 
-    def text(self, source_id):
+    def _source(self, source_id):
+        """Keep authorized text handles. A resumed quote opens only its own document."""
         if source_id not in self.cache:
             if any(s.source_id == source_id for s in self.resolver.materials.packet.sources):
-                self.cache[source_id] = str(self._packet_text(source_id))
+                self.cache[source_id] = self._packet_text(source_id)
             else:
-                # A resumed line reads saved tool results; its pages are this run's admissions.
                 for admission in self.admissions():
-                    self.cache.setdefault(admission.source_id, str(admission.text))
+                    self.cache.setdefault(admission.source_id, admission.text)
         return self.cache[source_id]
+
+    def text(self, source_id):
+        return str(self._source(source_id))
 
     def source_for(self, url, saved):
         """This run's name for a page a journaled read named.
@@ -50,7 +53,7 @@ class RunSourceReader:
                 if s.document
             }
             for admission in self.admissions():
-                self.cache.setdefault(admission.source_id, str(admission.text))
+                self.cache.setdefault(admission.source_id, admission.text)
                 catalog = admission.catalog
                 self.documents[admission.source_id] = (
                     catalog.get("reported_url"),
@@ -89,14 +92,13 @@ class RunSourceReader:
         source_id = result["source_id"]
         for admission in resolution.admissions:
             if admission.source_id == source_id:
-                if source_id not in self.cache:
-                    self.cache[source_id] = str(admission.text)
+                self.cache.setdefault(source_id, admission.text)
                 if self.documents is not None:
                     catalog = admission.catalog
                     self.documents[source_id] = (catalog.get("reported_url"), catalog.get("resolved_url"))
                 if self.admitted is not None:
                     self.admitted(admission)
-        text = self.text(source_id)
+        text = self._source(source_id)
         start = max(0, min(int(start), len(text)))
         end = min(len(text), start + window)
         return dict(

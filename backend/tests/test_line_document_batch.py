@@ -55,6 +55,28 @@ def test_completion_order_does_not_change_source_ids_or_offsets(reader, monkeypa
     assert calls == URLS
 
 
+def test_resumed_source_mapping_does_not_materialize_all_old_bodies(reader, monkeypatch):
+    from podgen.persistence.text_source import VerifiedText
+
+    async def fetch(self, url, profile, **kwargs):
+        return document(ARTICLE, url=url)
+
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+    reader.read_many([(url, 0) for url in URLS], 10)
+    resumed = RunSourceReader(reader.resolver, reader.store)
+    opened, ensure = [], VerifiedText._ensure
+
+    def count(text):
+        opened.append(text.reference)
+        ensure(text)
+
+    monkeypatch.setattr(VerifiedText, "_ensure", count)
+    assert resumed.source_for(URLS[0], "S12") == "S12"
+    assert not opened
+    assert resumed.text("S12") == ARTICLE
+    assert len(opened) == 1
+
+
 def test_failed_batch_reuses_paid_answer_and_completed_downloads(reader, repo, scope, monkeypatch):
     line = make_line(repo, scope)
     calls = []

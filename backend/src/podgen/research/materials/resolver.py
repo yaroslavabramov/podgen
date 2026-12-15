@@ -1,12 +1,11 @@
 """Durable, run-scoped document acquisition inside an unfinished editorial check."""
 
-from podgen.domain.errors import ContractError
 from podgen.research.hosted.corpus_acquisition import CorpusAcquisition
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.sources.acquisition.service import acquire_source
 from podgen.sources.material_requests import MaterialResolution
 
-from .admissions import entries, load_admission
+from .admission_reads import entries
 
 
 class ResearchMaterialResolver:
@@ -36,29 +35,19 @@ class ResearchMaterialResolver:
         return ResearchJournal(self.journal.repo, self.journal.project, run_id)
 
     def restore(self, *, run_id, guard):
-        store = self.store(run_id)
-        from .inheritance import freeze, retold
+        return self.additions(run_id=run_id, previous=(), guard=guard)
 
-        # Freeze may publish inheritance. Finish it before the read-only batch.
+    def additions(self, *, run_id, previous, guard):
+        """Read only records after an authorized, gapless prefix of admission references."""
+        from .inheritance import restore
+
         guard()
-        freeze(self.journal, store, self.materials, lambda: None, self.parent_run_ids)
-        from podgen.persistence.read_authorization import read_operation
-
-        with read_operation(self.journal.repo):
-            admissions, references = [], [self.materials.shared_ref]
-            for row in entries(store):
-                if row["shared_input_ref"] != self.materials.shared_ref.model_dump(
-                    mode="json"
-                ) and not retold(store, row["shared_input_ref"], self.materials):
-                    raise ContractError("research_added_source_input_mismatch")
-                admissions.append(load_admission(store, row))
-                from podgen.domain.contracts.common import RuntimeRef
-
-                references.append(RuntimeRef.model_validate(row["_admission_ref"]))
-            self.journal.repo.authorize_runtime_many(self.journal.project, references)
-            return tuple(admissions)
+        return restore(
+            self.journal, run_id, self.materials, parent_run_ids=self.parent_run_ids, previous=previous
+        )
 
     def resolve(self, name, arguments, *, operation_id, run_id, guard):
+        """Completed research returns the whole catalog. A source request can return one page."""
         guard()
         if self.config is None:
             return MaterialResolution(dict(error="source_acquisition_not_configured"))
@@ -76,46 +65,39 @@ class ResearchMaterialResolver:
                     shared_input_ref=self.materials.shared_ref.model_dump(mode="json"),
                 ),
             )
-            from .orders import KEY
-            from .targeted_reparse import cached_result, save_result
-
-            if name == "request_research" and KEY in arguments:
+            if name == "request_research":
                 from .order_resolution import resolve
 
-                return resolve(self, store, key, arguments, guard)
-            result_key, saved = cached_result(store, key, name, arguments, delivery=self.report_delivery)
+                return resolve(self, store, key, arguments, operation_id, guard)
+            if name != "request_source":
+                return MaterialResolution(dict(error="unknown_material_request"))
+            saved = store.get(key + ":result")
             if saved:
                 return MaterialResolution(saved, self.restore(run_id=run_id, guard=guard))
-            if result_key != key + ":result":
-                from .targeted_reparse import resolve_saved
-
-                resolution = resolve_saved(self, store, key, arguments, guard)
-            elif name == "request_research":
-                from .research_requests import resolve_research
-
-                resolution = resolve_research(self, store, key, arguments, operation_id, guard)
-            elif name == "request_source":
-                source_id, url = arguments.get("source_id"), arguments.get("url")
-                if bool(source_id) == bool(url):
-                    return MaterialResolution(dict(error="provide_exactly_one_source_id_or_url"))
-                if source_id:
-                    known = next((s for s in self.materials.packet.sources if s.source_id == source_id), None)
-                    added = next(
-                        (row for row in entries(store) if row["source"]["source_id"] == source_id), None
-                    )
-                    url = known.reported_url if known else added["url"] if added else None
-                    if url is None:
-                        return MaterialResolution(dict(error="unknown_source_id"))
-                resolution = self.document(store, url, guard)
-                if source_id:
-                    resolution = MaterialResolution(
-                        dict(resolution.result, requested_source_id=source_id), resolution.admissions
-                    )
-            else:
-                return MaterialResolution(dict(error="unknown_material_request"))
+            source_id, url = arguments.get("source_id"), arguments.get("url")
+            if bool(source_id) == bool(url):
+                return MaterialResolution(dict(error="provide_exactly_one_source_id_or_url"))
+            if source_id:
+                url = self._url(store, source_id)
+                if url is None:
+                    return MaterialResolution(dict(error="unknown_source_id"))
+            resolution = self.document(store, url, guard)
+            if source_id:
+                resolution = MaterialResolution(
+                    dict(resolution.result, requested_source_id=source_id), resolution.admissions
+                )
             if resolution.result.get("status") != "pending":
-                save_result(store, key, result_key, resolution.result)
+                store.put(key + ":result", resolution.result)
             return resolution
+
+    def _url(self, store, source_id):
+        for source in self.materials.packet.sources:
+            if source.source_id == source_id:
+                return source.reported_url
+        with store.read_operation():
+            return next(
+                (row["url"] for row in entries(store) if row["source"]["source_id"] == source_id), None
+            )
 
     def document(self, store, url, guard):
         return self.documents(store, [url], guard)[0]

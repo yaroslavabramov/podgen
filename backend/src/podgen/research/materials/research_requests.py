@@ -14,9 +14,14 @@ from .admissions import DocumentAdmissions, admit_report
 from .sections import source_mapping
 
 
-def resolve_research(resolver, store, key, arguments, operation_id, guard):
-    original = ResearchJournal(store.repo, store.project, UUID(resolver.preparation["research_run_id"]))
-    parent = original.get("manifest")["config"]
+def original_run(resolver, store):
+    return ResearchJournal(store.repo, store.project, UUID(resolver.preparation["research_run_id"]))
+
+
+def resolve_research(resolver, store, key, arguments, operation_id, guard, *, parent=None):
+    original = original_run(resolver, store)
+    if parent is None:
+        parent = original.get("manifest")["config"]
     child = ResearchJournal(store.repo, store.project, uuid5(operation_id, "targeted-research"))
     episode_assignment = resolver.materials.packet.assignment.model_dump(mode="json")
     episode_assignment.pop("duration_estimate", None)
@@ -61,7 +66,8 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
         request_ref=child.ref("manifest").model_dump(mode="json"),
     )
     store.put(key + ":handoff", handoff)
-    if not child.get("result"):
+    result = child.get("result")
+    if not result:
         return MaterialResolution(
             dict(
                 status="pending",
@@ -78,14 +84,14 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
 
         return resolve(resolver, store, key, child, arguments, guard)
     if line:
-        return admit_line_result(resolver, store, child, arguments, guard)
+        return admit_line_result(resolver, store, child, result, arguments, guard)
     acquisition = resolver.config.model_copy(update={"reuse_selection_ids": []})
     acquired = asyncio.run(
         acquire_corpus(
             child, uuid5(operation_id, "targeted-research-sources"), acquisition, acquire=resolver.acquire
         )
     )
-    report = child.bytes("result", child.get("result")["report_text_blob"]).decode("utf-8")
+    report = child.bytes("result", result["report_text_blob"]).decode("utf-8")
     numbered = source_mapping(report)
     source_map = []
     admissions = DocumentAdmissions(store, resolver.materials)
@@ -115,10 +121,8 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
     return _deliver(resolver, store, child, arguments, guard, source_map)
 
 
-def admit_line_result(resolver, store, child, arguments, guard):
+def admit_line_result(resolver, store, child, result, arguments, guard):
     """Only deliver an X identifier when there is material for the planner to open."""
-    guard()
-    result = child.get("result")
     line = result["line_research"]
     reason = None
     if line["version"] == LINE_SYNTHESIS and not line["findings"]:

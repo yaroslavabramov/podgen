@@ -1,5 +1,6 @@
 """Any report format is context; only retained originals can supply E evidence."""
 
+from contextlib import nullcontext
 from copy import deepcopy
 from hashlib import sha256
 from types import SimpleNamespace as NS
@@ -24,6 +25,9 @@ class Store:
     def __init__(self):
         self.run_id = uuid4()
         self.records = {}
+
+    def read_operation(self):
+        return nullcontext()
 
     def ref(self, key):
         return RuntimeRef(record_kind="tool_execution", record_id=uuid5(self.run_id, key))
