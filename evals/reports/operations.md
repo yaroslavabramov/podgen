@@ -31,3 +31,43 @@ The project access and episode checkpoint changes kept all four counters above u
 The [journal lookup test](../../backend/tests/test_execution_control_growth.py) read two parent records with two SQL statements at 0, 128 and 4,096 unrelated events. The query plan visited two rows at the largest size. The [event reader test](../../backend/tests/test_model_turn_batch_reads.py) checks the actual groups of identifiers sent to PostgreSQL and the full ordered contents of 129 events.
 
 An older staging format still checks access to the entire input set. Revoking the unused fixed plan can therefore block an own-plan run even though the selector omitted the text. The [access regression tests](../../backend/tests/test_own_plan.py) distinguish selection from authorization.
+
+## Episode SQL baseline
+
+At `79800c63` the [60-minute target fixture](../../backend/tests/web/test_hour_recording.py)
+ran on isolated PostgreSQL with simulated providers. The local control substituted
+`Studio` for `Recording`, omitted the four research handoffs and the result selection,
+and still required assembly and a completed resume. Both counts start at the test
+body, after shared fixtures. They include 82 statements to create test profiles
+and inputs. The test calls the coordinator directly after HTTP preparation.
+
+| Operation | No follow-ups | Four follow-ups |
+| --- | ---: | ---: |
+| Test setup and HTTP preparation | 145 | 145 |
+| Initial research and materials | 332 | 332 |
+| Research handoffs | 0 | 2,081 |
+| Planning, writing, dialogue and reviews | 4,029 | 7,504 |
+| Audio | 277 | 277 |
+| Coordination including completed resume | 21 | 77 |
+| **Client SQL statements** | **4,804** | **10,416** |
+| Transactions | 838 | 1,822 |
+| Model submissions / count calls | 20 / 20 | 25 / 25 |
+
+In the four-follow-up run, 468 reads repeated the same SQL and parameters in
+the same transaction. Of 1,373 standalone membership reads, 350 acquired a share
+lock. These counts overlap other categories. Matching SQL alone does not prove
+that two permission decisions are interchangeable.
+
+After successive handoffs, [resume](../../backend/src/podgen/runtime/evaluation/technical_recovery.py)
+refreshed 2, 4, 6 and 8 existing input sets. Refresh alone took 44, 88, 134 and
+180 statements. All 46 resource insertion batches during refresh matched earlier
+SQL and parameters. The [freshness check](../../backend/src/podgen/persistence/execution/live_query.py)
+compares every owner’s project version, which also advances on unrelated artifact
+inserts. Investigate this first. Even eliminating all 446 refresh statements
+would leave most of the total.
+
+This comparison also changes model turns and resumes. The difference cannot be
+attributed solely to research. Both runs used one synthetic audio response.
+Neither measured a real hour of audio, worker contention or total server work.
+See the [backend work order](../../docs/podcast-production/07-implementation-plan.md#backend-release-work-order)
+for the controlled comparisons required before drawing capacity conclusions.

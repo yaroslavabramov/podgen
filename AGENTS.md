@@ -3,8 +3,9 @@
 Be concise and direct. Write review findings as plain text, not inline comments.
 
 Build a complete, reliable product. Do not use an MVP mindset or leave a workaround
-where the task requires a proper solution. Follow the architecture and work order
-in `docs/podcast-production/`.
+where the task requires a proper solution. Follow the [architecture](docs/podcast-production/README.md).
+For storage, SQL, authorization and platform work, resume from the
+[backend release checklist](docs/podcast-production/07-implementation-plan.md#backend-release-work-order).
 
 ## Engineering decisions and review
 
