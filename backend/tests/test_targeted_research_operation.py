@@ -13,7 +13,7 @@ from podgen.research.materials.resolver import ResearchMaterialResolver
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.source_acquisition_support import document
-from tests.test_research_material_resolver import fixture
+from tests.support.research_material_resolver import fixture
 
 
 @pytest.mark.parametrize("count", [1, 6, 40])

@@ -10,11 +10,11 @@ import pytest
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.models.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.sources.material_requests import MaterialResolution
-from tests.test_research_runtime import answer, invoke, research_setup
-from tests.test_source_tool_runtime import call, final
+from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_runtime import call, final
 
 
 def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
@@ -153,7 +153,7 @@ def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structur
 @pytest.mark.parametrize("credit", [False, True])
 def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeypatch, credit):
     from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-    from podgen.runtime.models.research_context import ResearchContext
+    from podgen.runtime.evaluation.invocation.research_context import ResearchContext
 
     class LocalCrash(BaseException):
         pass

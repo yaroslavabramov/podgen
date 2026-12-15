@@ -8,7 +8,7 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.evaluation.role_request import compile_role_request
 from podgen.runtime.evaluation.role_schema import response_schema
@@ -19,8 +19,8 @@ from podgen.writing.planning_duration import KEY, VERSION, from_manifest
 from podgen.writing.projection_versions import V8, V9
 from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
-from tests.test_editorial_independence import payload
-from tests.test_v5_role_wire import fixture
+from tests.support.editorial_independence import payload
+from tests.support.v5_role_wire import fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 STAGES = ("plan", "plan-review", "plan-revise", "plan-review-revised")

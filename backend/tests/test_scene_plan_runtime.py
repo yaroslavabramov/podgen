@@ -9,10 +9,10 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.planning_choice import KEY, SCENE_VERSION
-from tests.test_editorial_independence import invoke, payload, prepare
-from tests.test_independent_readings import ReadingProvider
-from tests.test_own_plan import own_dataset as own_dataset
-from tests.test_scene_plan import scene_proposal
+from tests.support.editorial_independence import invoke, payload, prepare
+from tests.support.independent_readings import ReadingProvider
+from tests.support.own_plan import own_dataset as own_dataset
+from tests.support.scene_plan import scene_proposal
 
 
 class SceneProvider(ReadingProvider):

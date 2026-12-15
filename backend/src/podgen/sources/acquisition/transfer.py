@@ -8,16 +8,13 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 
-from podgen.runtime.dispatch import before_external
+from podgen.domain.dispatch import before_external
+from podgen.sources.body import ByteLimitExceeded as ByteLimitExceeded
 
 # Bound slow trickles even when individual reads keep making progress.
 MAX_TRANSFER_SECONDS = 300
 MAX_IDLE_SECONDS = 15
 MAX_HEADER_SECONDS = 12
-
-
-class ByteLimitExceeded(ValueError):
-    pass
 
 
 class IncompleteTransfer(ValueError):

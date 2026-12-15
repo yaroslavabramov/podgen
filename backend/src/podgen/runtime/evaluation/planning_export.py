@@ -220,7 +220,7 @@ def export_planning(journal, run_id, *, language):
 
         manifest = journal.manifest(run_id)
         edited = manifest["command"].get(plan_editing.KEY)
-        from .plan_editing.records import decision_ref, latest_candidate
+        from podgen.runtime.evaluation.plan_decisions import decision_ref, latest_candidate
 
         selected, candidate = latest_candidate(journal, run_id, manifest["stages"])
         if selected is None:

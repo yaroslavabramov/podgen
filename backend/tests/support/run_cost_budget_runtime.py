@@ -1,0 +1,17 @@
+"""Shared run cost budget runtime test inputs and helpers."""
+
+from podgen.domain import cost_budget
+
+
+def expected_cost(provider):
+    # The local double reports 100 uncached input and 100 output tokens per response.
+    rates = cost_budget.RATES
+    return sum(
+        int(100 * float(rates[body["model"]]["input"]) + 100 * float(rates[body["model"]]["output"]))
+        for body in provider.requests
+    )
+
+
+def spent(journal, run_id):
+    journal.execution.invalidate()
+    return journal.execution.current_head(run_id)["accounting"].get(cost_budget.FIELD, 0)

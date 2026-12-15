@@ -2,12 +2,11 @@
 
 import hashlib
 import json
-from pathlib import Path
 from uuid import uuid4
 
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.evaluation.profiles import create_profile, load_profile
 from podgen.runtime.evaluation.wire_budget import check_visible
 from podgen.writing.behavior import resolve_behavior
@@ -16,17 +15,11 @@ from podgen.writing.model_references import ModelReferences
 from podgen.writing.projections import CONTRACT
 from tests.historical_preview import replay_preview as preview_request
 from tests.independent_planner_provider import IndependentPlannerProvider
-from tests.test_editorial_independence import invoke, payload
+from tests.support.current_snow_input import ROOT, source_file
+from tests.support.editorial_independence import invoke, payload
 
-ROOT = Path(__file__).resolve().parents[2]
 CURRENT = ROOT / "evals/editorial-inputs/current/snow-pump"
-CORPUS = ROOT / "evals/cases/development/wp02-batch-01"
 USER_REQUEST = "Хочу подкаст про Джона Сноу и холеру в Лондоне. Расскажи эту историю как детектив."
-
-
-def source_file(document):
-    base = ROOT / "evals" if document["source_path"].startswith("editorial-inputs/") else CORPUS
-    return base / document["source_path"]
 
 
 def test_current_snow_keeps_topic_request_without_an_injected_question():

@@ -14,7 +14,7 @@ from podgen.writing.planning_duration import VERSION as DURATION_VERSION
 from podgen.writing.projection_versions import V9
 from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
-from tests.test_v5_role_wire import fixture
+from tests.support.v5_role_wire import fixture
 
 
 @pytest.mark.parametrize("stage", ["plan", "plan-revise", "plan-review", "plan-review-revised"])
@@ -60,7 +60,7 @@ def test_archived_snow_plan_review_replays_including_its_former_solo_writer_inst
     from uuid import UUID
 
     from podgen.domain.contracts.common import RuntimeRef
-    from podgen.persistence.editorial_inputs import EditorialMaterials
+    from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
     from podgen.writing.editorial_contract import EditorialInput
 
     evals = Path(__file__).resolve().parents[2] / "evals"

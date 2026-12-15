@@ -13,7 +13,7 @@ def protect_private_owned(tx, project, entry_id, fresh_hashes):
     as witness. Neither borrowed input bytes nor unrelated history are visited.
     An empty first-ownership set performs no query or traversal.
     """
-    from podgen.persistence.publication_scope import AccessChange, notify
+    from podgen.persistence.read_authorization import AccessChange, notify
 
     for hashes in hash_batches(fresh_hashes):
         aliases = set(

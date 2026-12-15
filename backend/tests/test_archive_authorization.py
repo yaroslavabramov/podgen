@@ -10,7 +10,7 @@ from sqlalchemy import event
 from podgen.domain.errors import AccessDenied
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.authorization_helpers import withdraw_blob
-from tests.test_read_authorization import diamond
+from tests.support.read_authorization import diamond
 
 
 def test_journal_record_checks_diamond_once_in_its_publication_transaction(repo, scope):

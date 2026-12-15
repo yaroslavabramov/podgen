@@ -5,13 +5,13 @@ from copy import deepcopy
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
 from podgen.writing import prompt_cache
+from podgen.writing.reading_audit.scopes import select_mode
 from podgen.writing.revision import terminal_cut
 from podgen.writing.revision.apply import materialize
 from podgen.writing.revision.assignment import required_readings
 from podgen.writing.revision.context import DIALOGUE_VERSION, required_assignment
 from podgen.writing.revision.contracts import VERSION, SequenceRevision, StructuralRevision, TargetedRevision
 from podgen.writing.revision.replies import offer_replies
-from podgen.writing.revision.scopes import select_mode
 from podgen.writing.revision.sequences import sequence_catalog
 from podgen.writing.revision.targets import model_targets, target_catalog
 

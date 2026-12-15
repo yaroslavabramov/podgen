@@ -13,8 +13,8 @@ from podgen.writing.behavior import resolve_behavior
 from podgen.writing.prompts import composition, load_role, markdown
 from podgen.writing.research_materials.fact_source_instructions import adapt as archived_sources
 from tests.source_excerpt_cases import data_and_profile, release
-from tests.test_planning_v9 import selected
-from tests.test_prompt_resources import installed_package as installed_package
+from tests.support.planning_v9 import selected
+from tests.support.prompt_resources import installed_package as installed_package
 
 
 @pytest.mark.parametrize("format", ["solo", "dialogue"])

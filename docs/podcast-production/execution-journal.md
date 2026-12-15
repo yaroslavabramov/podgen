@@ -96,12 +96,10 @@ Object I/O still ends remote metadata snapshots and requires fresh checks.
 Prepared SourceCorpus operations use that same run input scope before and after
 execution; unbound/legacy corpus reads retain their original authorization.
 
-ExecutionStore owns a 512-entry / 2 MiB serialized-metadata cache of narrow immutable control
-metadata. Run/set ownership, parent headers, physical turn identity and exact
-call/blob bindings are descriptors, never permission grants. Transaction-local
-bounded overlays merge only after commit; rollback does not publish new entries. Eviction causes exact indexed reads, not weaker checks.
-ACL, live input conditions, parent withdrawals and SHA flags remain uncached
-between snapshots. Full native payloads are never stored in this descriptor cache.
+Legacy control lookups use a bounded descriptor cache (512 entries, 2 MiB).
+A descriptor identifies a record, turn or blob. It cannot grant access.
+The current [execution session](../../backend/src/podgen/runtime/evaluation/execution_session.py)
+uses the private journal. It checks live permissions when resolving private entries.
 
 The shared blob publisher batches current role, SHA flags and existing identity
 checks in one SQL view before upload and one after upload. Registration remains

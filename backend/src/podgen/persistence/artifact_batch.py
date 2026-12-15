@@ -10,13 +10,13 @@ from podgen.domain.contracts.common import ArtifactRef, ProducerRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
 
+from .artifact_policy import HIDDEN_KINDS
 from .batch_insert import insert_rows
 from .database import bounded_rows, json_text, query
 from .publication_identity import resolve
 from .publication_inputs import BatchInputs
 from .publication_rows import TABLES, compile_node, encoded
 from .read_authorization import authorized_read, invalidate_publication_facts
-from .repository import HIDDEN_KINDS
 
 
 def publish(repo, tx, project, batch, *, identities=None):

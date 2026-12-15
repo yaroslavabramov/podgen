@@ -10,14 +10,14 @@ Podgen turns a topic into a researched, scripted and narrated podcast. The episo
 | HTTP routing, worker availability and command admission | [Web](../../backend/src/podgen/web). Episode commands check access and revision in the enqueue transaction. |
 | Episode progress, child identity and restart | [Episode coordinator](../../backend/src/podgen/episodes/production). The CLI and HTTP worker use the same stages. |
 | Acquiring evidence and resolving follow-ups | [Sources](../../backend/src/podgen/sources), [research](../../backend/src/podgen/research) and [retrieval](../../backend/src/podgen/retrieval). Index reuse does not grant document access. |
-| Prompt composition and model requests | [Writing](../../backend/src/podgen/writing) defines role inputs. [Model execution](../../backend/src/podgen/runtime/models) handles provider calls and tools. |
+| Prompt composition and model requests | [Writing](../../backend/src/podgen/writing) defines role inputs. [Provider adapters](../../backend/src/podgen/runtime/models) translate requests. [Invocation](../../backend/src/podgen/runtime/evaluation/invocation) manages calls, recovery and tool turns. |
 | Run admission, stage order, retries and delivery | [Production runtime](../../backend/src/podgen/runtime/evaluation). The separate [evaluation materials](../../evals/README.md) are offline inputs and comparisons. |
 | Contracts, authorization and durable records | [Domain](../../backend/src/podgen/domain) defines types and invariants. [Persistence](../../backend/src/podgen/persistence) owns the database, blobs and access checks. |
 | Speech, rendering and review | [Audio](../../backend/src/podgen/audio) owns signal and speech transformations. [Audio execution](../../backend/src/podgen/runtime/evaluation/audio) tracks submissions, results and repairs. |
 
 The [writing service](../../backend/src/podgen/runtime/evaluation/service.py) holds the run lock. Admission resolves the saved command and returns completed work before enabling any outbound action. Material loading is shared only during this synchronous check. Replays can read inputs and verify plan acceptance without instantiating a provider. The operation guard checks access again at execution boundaries. An uncertain submission retains its receipt and cannot silently become a new paid attempt.
 
-[Dependency checks](../../backend/tests/test_architecture.py) cover direct module import cycles, inward dependencies of the domain and audio packages, and separation from HTTP and offline experiments. Deferred dependencies remain, particularly between persistence and execution, and among retry handlers. These checks cannot detect dynamic imports.
+[Dependency checks](../../backend/tests/test_architecture.py) reject cycles between modules and between sibling packages at every depth. They include imports inside functions, conditions and type checks. Domain code has no internal dependencies outside its package. Storage and audio depend only on the domain. The runtime assembles the inputs and passes them to the writing and research code. Tests share helpers without importing collected test modules. The checks inspect Python import statements and cannot resolve names constructed at runtime.
 
 ## Read the implementation
 

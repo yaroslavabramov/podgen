@@ -6,8 +6,8 @@ import pytest
 
 from podgen.writing import prompts
 from podgen.writing.prompts import composition
-from tests.test_prompt_resources import deployed_python
-from tests.test_prompt_resources import installed_package as installed_package
+from tests.support.prompt_resources import deployed_python
+from tests.support.prompt_resources import installed_package as installed_package
 
 SNAPSHOT = """
 import json

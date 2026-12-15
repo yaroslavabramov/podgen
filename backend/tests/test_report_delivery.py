@@ -13,11 +13,11 @@ from podgen.research.materials import targeted_resolution
 from podgen.research.materials.admissions import admit_report
 from podgen.research.materials.report_navigation import KEY, VERSION, reported_links, source_links
 from podgen.research.materials.targeted_reparse import cached_result, save_result
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.models.research_catalog import citation_page
-from podgen.runtime.models.research_history import ResearchHistory
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.sources.material_requests import SourceAdmission
-from tests.test_research_runtime import research_setup
+from tests.support.research_runtime import research_setup
 
 
 class Store:
@@ -339,7 +339,7 @@ def test_concurrent_local_recovery_interprets_saved_child_once(monkeypatch):
     from contextlib import contextmanager
     from threading import Lock
 
-    from podgen.research.materials.report_delivery import recover_saved
+    from podgen.research.materials.targeted_reparse import recover_saved
     from podgen.sources.material_requests import MaterialResolution
 
     store = Store()

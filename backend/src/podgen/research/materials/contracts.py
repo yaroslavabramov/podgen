@@ -6,7 +6,8 @@ from uuid import UUID
 from pydantic import Field
 
 from podgen.domain.contracts.common import ArtifactRef, Contract, RuntimeRef, Text
-from podgen.writing.editorial_contract import Assignment, SourceDocument
+
+from .assignment import Assignment, SourceDocument
 
 PACKET = "research-editorial-input/1"
 PERSISTED = "persisted-research-editorial-input/1"
@@ -80,3 +81,29 @@ class PrepareResearchMaterials(Contract):
 
 def is_research(packet):
     return getattr(packet, "contract", None) == PACKET
+
+
+RETELLING_FIELDS = {"key", "format", "speakers", "duration_estimate"}
+
+
+def same_story_input(repo, project, planned_ref, packet):
+    """The planned materials and these share the research and differ at most in who tells it and how."""
+
+    planned = ResearchPacket.model_validate(repo.get_runtime(project, planned_ref)["content"])
+    research = (
+        "research_assignment",
+        "documents",
+        "sections",
+        "sources",
+        "report_result_ref",
+        "source_result_refs",
+    )
+    if any(getattr(planned, field) != getattr(packet, field) for field in research):
+        return False
+    exclude = dict(mode="json", exclude=RETELLING_FIELDS)
+    return planned.assignment.model_dump(**exclude) == packet.assignment.model_dump(**exclude)
+
+
+def texts(materials):
+    loaded = {doc.path: doc.text for doc in materials.documents}
+    return {spec.key: loaded[spec.source_path] for spec in materials.packet.documents}

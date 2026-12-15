@@ -6,7 +6,7 @@ from copy import deepcopy
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.models.contracts import WireReply
 from tests.reading_audit_cases import report
-from tests.test_independent_readings import ReadingProvider
+from tests.support.independent_readings import ReadingProvider
 
 
 class AuditProvider:

@@ -149,8 +149,9 @@ class BehaviorProfile:
     def validate_model(self, stage, profile):
         if self.name == "existing/1":
             return
-        from podgen.runtime.evaluation.reading_workflow import base_stage
         from podgen.writing import plan_editing
+
+        from ..model_policy import base_stage
 
         kind = plan_editing.role(base_stage(stage))
         model = {
@@ -160,7 +161,7 @@ class BehaviorProfile:
             "plan-revise": "gpt-6.1-sol",
         }.get(kind, "gpt-6.1-terra")
         if self.name == PRODUCTION:
-            from podgen.runtime.evaluation.compiler import validate_profile
+            from ..model_policy import validate_profile
 
             provider = "anthropic" if model == "claude-opus-5-5" else "openai"
             if profile.provider != provider:

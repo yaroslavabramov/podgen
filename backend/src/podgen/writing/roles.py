@@ -8,27 +8,16 @@ These models do not grant factual, editorial or audio acceptance.
 
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import Field
+
+from podgen.domain.role_output import FullText as FullText
+from podgen.domain.role_output import RoleOutput as RoleOutput
 
 from .prompts import role_instructions as role_instructions
 from .prompts import role_instructions_for_version as role_instructions_for_version
 
 WritingStage = Literal["draft", "review", "revise"]
 WritingFormat = Literal["solo", "dialogue"]
-
-
-def _nonblank(value: str) -> str:
-    if not value.strip():
-        raise ValueError("text_must_not_be_blank")
-    return value
-
-
-# Validate presence without trimming or imposing semantic size limits.
-FullText = Annotated[str, StringConstraints(min_length=1), AfterValidator(_nonblank)]
-
-
-class RoleOutput(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, frozen=True, allow_inf_nan=False)
 
 
 class WriteUtterance(RoleOutput):

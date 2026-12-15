@@ -2,7 +2,7 @@
 
 import json
 
-from podgen.sources.acquisition.http import decoded_body
+from podgen.sources.body import decoded_body
 
 from .contracts import ExtractedDocument
 from .html import _strip_html, _title_from_pdf_url

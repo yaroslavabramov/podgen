@@ -49,7 +49,7 @@ class RunMaterials:
 
     def load(self, command):
         if command.input_contract == "editorial-role-packets/1":
-            from podgen.persistence.editorial_inputs import load_editorial_materials
+            from podgen.runtime.evaluation.editorial_inputs import load_editorial_materials
 
             if (
                 command.plan_mode == "fixed-plan"

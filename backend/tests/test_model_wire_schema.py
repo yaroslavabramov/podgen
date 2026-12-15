@@ -4,19 +4,9 @@ from copy import deepcopy
 from uuid import uuid4
 
 from tests.historical_preview import replay_preview as preview_request
-from tests.test_craft_reference import reference_resource
-from tests.test_v5_role_wire import fixture
-
-
-def assert_reference_nodes(schema):
-    if isinstance(schema, dict):
-        if "$ref" in schema:
-            assert set(schema) == {"$ref"}, schema
-        for value in schema.values():
-            assert_reference_nodes(value)
-    elif isinstance(schema, list):
-        for value in schema:
-            assert_reference_nodes(value)
+from tests.support.craft_reference import reference_resource
+from tests.support.model_wire_schema import assert_reference_nodes
+from tests.support.v5_role_wire import fixture
 
 
 def test_every_actual_role_request_has_only_supported_reference_nodes(tmp_path, monkeypatch):

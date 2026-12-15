@@ -3,6 +3,7 @@ name = "podgen"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "jsonschema>=4.23,<5",
     "pydantic>=2.10,<3",
     "sqlalchemy>=2.0,<3",
     "alembic>=1.14,<2",
@@ -34,7 +35,6 @@ browser = [
 ]
 [dependency-groups]
 dev = [
-    "jsonschema>=4.23,<5",
     "pytest>=8,<9",
     "pytest-asyncio>=0.24,<2",
     "ruff>=0.9,<1",

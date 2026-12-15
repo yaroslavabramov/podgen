@@ -8,9 +8,9 @@ from podgen.audio.synthesis.contracts import SynthesisInput
 from podgen.audio.synthesis.registry import adapter
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.dispatch import bind
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import json_text, query
-from podgen.runtime.dispatch import bind
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.voice_samples import TEXT, VoiceSampleConfig, run
 

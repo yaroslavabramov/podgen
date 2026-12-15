@@ -20,7 +20,7 @@ def last_pair(journal, run_id):
     """Find the latest completed candidate and a completed review of that exact version."""
     manifest = journal.manifest(run_id)
     stages = manifest["stages"]
-    from ..plan_editing.records import latest_candidate
+    from podgen.runtime.evaluation.plan_decisions import latest_candidate
 
     selected, candidate = latest_candidate(journal, run_id, stages)
     if selected is None:
@@ -41,7 +41,7 @@ def last_pair(journal, run_id):
                     raise ContractError("planning_continuation_review_binding_mismatch")
                 ref = RuntimeRef(record_kind="tool_execution", record_id=row["output_record_id"])
                 if manifest["command"].get(plan_editing.KEY):
-                    from ..plan_editing.records import effective
+                    from podgen.runtime.evaluation.plan_decisions import effective
 
                     ref, review = effective(journal, review, ref)
                 return candidate_ref, candidate, ref, review

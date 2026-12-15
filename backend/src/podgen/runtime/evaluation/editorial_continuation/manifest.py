@@ -1,15 +1,42 @@
 """Pin inherited resources and explicit added allowances without upgrading the source run."""
 
 from copy import deepcopy
+from uuid import UUID
 
+from podgen.domain import cost_budget
+from podgen.domain.canonical import digest
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import timestamp
 from podgen.writing.revision import terminal_cut
 
-from .. import cost_budget
 from ..contracts import WritingRunCommand, command_payload
 from . import STAGES
-from .source import KEY, source_binding
+
+KEY = "editorial_continuation"
+
+
+VERSION = "editorial-continuation/1"
+
+
+def offset(manifest):
+    binding = manifest.get(KEY)
+    if binding is None:
+        return 0
+    if binding.get("contract") not in (VERSION, terminal_cut.VERSION):
+        raise ContractError("unknown_editorial_continuation_contract")
+    return binding["revisions_completed_before"]
+
+
+def previous_reader_source(journal, run_id):
+    """Explicit parent lookup for the first local reread; no implicit cross-run journal fallback."""
+    manifest = journal.manifest(run_id)
+    binding = manifest.get(KEY)
+    if binding is None:
+        return None
+    parent = UUID(binding["parent_run_id"])
+    source_command = WritingRunCommand.model_validate(journal.manifest(parent)["command"])
+    return parent, f"reader-review-{source_command.max_script_revisions}", binding["reading_refs"]["reader"]
 
 
 def assemble(command, parent, binding):
@@ -41,14 +68,33 @@ def assemble(command, parent, binding):
     return manifest
 
 
-def create(command, journal, materials):
-    binding, parent, _ = source_binding(journal, command, materials)
-    return journal.create_run(command, assemble(command, parent, binding))
-
-
 def verify_assembly(command, parent, binding, actual):
     expected = assemble(command, parent, binding)
     if {k: v for k, v in actual.items() if k != "created_at"} != {
         k: v for k, v in expected.items() if k != "created_at"
     }:
         raise ContractError("editorial_continuation_resources_changed")
+
+
+def load_seed(journal, manifest, read_outcome):
+    binding = manifest[KEY]
+    parent = UUID(binding["parent_run_id"])
+    parent_manifest = journal.manifest(parent)
+    outcome = read_outcome(journal, parent)
+    if (
+        digest(parent_manifest) != binding["parent_manifest_hash"]
+        or outcome is None
+        or digest(outcome) != binding["outcome_hash"]
+        or outcome["script_ref"] != binding["script_ref"]
+        or outcome["script_hash"] != binding["script_hash"]
+        or outcome["reading_refs"] != binding["reading_refs"]
+    ):
+        raise ContractError("editorial_continuation_seed_changed")
+
+    verify_assembly(WritingRunCommand.model_validate(manifest["command"]), parent_manifest, binding, manifest)
+    script = journal.read(RuntimeRef.model_validate(binding["script_ref"]))["output"]
+    readings = {
+        kind: journal.read(RuntimeRef.model_validate(ref))["output"]
+        for kind, ref in binding["reading_refs"].items()
+    }
+    return script, binding["script_ref"], readings, binding["reading_refs"]

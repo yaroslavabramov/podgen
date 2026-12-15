@@ -1,6 +1,6 @@
 """Direct current descriptors, with fresh access to every contributing fact."""
 
-from uuid import uuid5
+from uuid import UUID, uuid5
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
@@ -8,7 +8,25 @@ from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import _read_connection
 
 from . import access
-from .state import identity_row
+
+UUID_FIELDS = frozenset(
+    {
+        "project_id",
+        "run_id",
+        "invocation_id",
+        "root_invocation_id",
+        "request_record_id",
+        "parent_invocation_id",
+        "output_record_id",
+    }
+)
+
+
+def identity_row(value):
+    return {
+        key: UUID(child) if key in UUID_FIELDS and isinstance(child, str) else child
+        for key, child in value.items()
+    }
 
 
 def authorize_history(repo, tx, project, run_id, attempts, *, step_id=None):

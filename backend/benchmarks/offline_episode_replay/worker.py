@@ -13,6 +13,7 @@ import httpx2
 from probe import Probe
 
 from podgen.audio.synthesis.contracts import HttpReceipt
+from podgen.domain.acquisition import FetchedDocument
 from podgen.domain.canonical import digest
 from podgen.episodes.production import audio
 from podgen.episodes.production.contracts import ProductionConfig
@@ -27,7 +28,6 @@ from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.count_receipts import native_count
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.models.responses_wire import responses_request
-from podgen.sources.acquisition.contracts import FetchedDocument
 from podgen.sources.acquisition.service import acquire_source
 from podgen.sources.extraction.contracts import ExtractedDocument
 

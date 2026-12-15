@@ -4,8 +4,9 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
-from ..revision.scopes import ReaderAssessmentV4, SourcedFactAssessment
-from ..revision.verification import AssignmentResult
+from podgen.writing.reading_audit.reading_models import AssignmentResult
+from podgen.writing.reading_audit.scopes import ReaderAssessmentV4, SourcedFactAssessment
+
 from ..roles import FullText, RoleOutput, UtteranceAnchor
 
 CompactText = Annotated[FullText, StringConstraints(max_length=1600)]
@@ -127,7 +128,7 @@ class AuditRelations(RoleOutput):
         return self
 
     def verify_assignments(self, context):
-        from ..revision.verification import RevisionReading
+        from podgen.writing.reading_audit.reading_models import RevisionReading
 
         RevisionReading.verify_assignments(self, context)
 

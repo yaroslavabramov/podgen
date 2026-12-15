@@ -2,10 +2,10 @@
 
 import json
 
+from podgen.domain.canonical import load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.compiler import count_request
-from podgen.runtime.evaluation.validation import load_unique_json
+from podgen.runtime.models.count_request import count_request
 
 from .count_receipts import (
     CONTRACT,

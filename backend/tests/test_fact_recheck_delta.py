@@ -187,7 +187,7 @@ def test_native_finalization_resolves_exact_retained_evidence_and_rejects_unknow
 ):
     from podgen.runtime.evaluation.reading_audit import lifecycle
     from podgen.runtime.evaluation.reading_audit.source import AuditContext
-    from tests.test_reading_audit_evidence import catalog
+    from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
     values = lifecycle.current_catalog(journal, root, materials, index, corpus)
@@ -245,7 +245,7 @@ def test_exact_delete_and_replace_windows_do_not_require_reconstructing_old_text
 
 def test_new_schema_supports_provider_nodes_and_assignment_enum():
     from podgen.writing.revision.verification import bind_assignments
-    from tests.test_model_wire_schema import assert_reference_nodes
+    from tests.support.model_wire_schema import assert_reference_nodes
 
     current = bind_assignments(
         schema("fact-review-2", consistency_contract=DELTA_VERSION), dict(assignments=[dict(id="F1")])

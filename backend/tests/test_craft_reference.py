@@ -9,26 +9,12 @@ import pytest
 
 from podgen.domain.errors import ContractError
 from podgen.writing import craft_reference
-from podgen.writing.behavior import BehaviorProfile
 from tests.historical_preview import replay_preview as preview_request
-from tests.test_editorial_independence import payload
-from tests.test_prompt_resources import deployed_python
-from tests.test_prompt_resources import installed_package as installed_package
-from tests.test_v5_role_wire import fixture
-
-
-def reference_resource(tmp_path, monkeypatch):
-    directory = tmp_path / "current"
-    directory.mkdir()
-    resource = directory / "style-reference-ru.md"
-    raw = "Source material\r\nДословный русский образец.\r\n".encode()
-    resource.write_bytes(raw)
-    monkeypatch.setattr(craft_reference, "files", lambda _: tmp_path)
-    # Give this release a temporary reference to exercise missing, changed and archived bytes.
-    monkeypatch.setattr(
-        BehaviorProfile, "craft", lambda _, language: craft_reference.load_reference(language)
-    )
-    return resource, raw
+from tests.support.craft_reference import reference_resource
+from tests.support.editorial_independence import payload
+from tests.support.prompt_resources import deployed_python
+from tests.support.prompt_resources import installed_package as installed_package
+from tests.support.v5_role_wire import fixture
 
 
 def test_reference_retains_bytes_and_hash_with_language_scoping(tmp_path, monkeypatch):

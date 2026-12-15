@@ -6,10 +6,10 @@ import os
 from collections import defaultdict
 from decimal import Decimal
 
+from podgen.domain.dispatch import before_external
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import now
 from podgen.research.hosted.receipt import capture, read_body
-from podgen.runtime.dispatch import before_external
 from podgen.sources.acquisition.batch import run_batch
 from podgen.sources.acquisition.service import acquire_source
 

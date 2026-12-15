@@ -9,13 +9,13 @@ import pytest
 from podgen.domain.contracts.common import BlobRef
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.evaluation.source_tool_contract import bind
 from podgen.runtime.models import research_window
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
-from podgen.runtime.models.research_history import ResearchHistory
-from tests.test_research_runtime import answer, invoke, research_setup
-from tests.test_source_tool_runtime import call, final
+from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_runtime import call, final
 
 
 def test_work_and_checkpoint_reservations_use_their_respective_windows():

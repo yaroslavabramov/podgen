@@ -7,8 +7,8 @@ from podgen.audio.synthesis.speech import spoken_text
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 
-from ..reading_cycle import outcome_ref
 from ..reading_validation import read_descriptor
+from ..reading_workflow import outcome_ref
 
 
 def import_fragment(journal, fragment, cache):

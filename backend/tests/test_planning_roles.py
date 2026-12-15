@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from podgen.writing.planning_roles import PlanningOutput, PlanReviewOutput
+from tests.support.planning_roles import review_payload as review_payload
 
 
 @pytest.fixture
@@ -63,20 +64,6 @@ def proposal_payload():
         },
         "limitations": ["The historical motive is outside the supported answer."],
         "research_requests": [],
-    }
-
-
-@pytest.fixture
-def review_payload():
-    return {
-        "decision": "accept",
-        "decision_reason": "The supported answer matches the promise.",
-        "listener_answer": "The procedure is explained without inventing a motive.",
-        "important_limits": ["The motive is unknown."],
-        "strengths": [{"targets": ["/plan/route_summary"], "reason": "A connected explanatory route."}],
-        "findings": [],
-        "research_requests": [],
-        "duration_note": "The range is an estimate, not measured audio.",
     }
 
 

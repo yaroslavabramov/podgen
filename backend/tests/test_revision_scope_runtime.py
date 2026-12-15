@@ -10,10 +10,10 @@ from podgen.runtime.models.contracts import WireReply
 from podgen.writing.reader_schema import VERSION
 from tests.author_responses import author_response, read_work
 from tests.stage_pause import pause_before_count
-from tests.test_craft_reference import reference_resource
-from tests.test_editorial_independence import invoke, payload, prepare
-from tests.test_own_plan import own_dataset as own_dataset
-from tests.test_script_handoff_runtime import EditingProvider
+from tests.support.craft_reference import reference_resource
+from tests.support.editorial_independence import invoke, payload, prepare
+from tests.support.own_plan import own_dataset as own_dataset
+from tests.support.script_handoff_runtime import EditingProvider
 
 
 class WholeEpisodeProvider(EditingProvider):

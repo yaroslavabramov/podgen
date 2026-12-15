@@ -9,9 +9,9 @@ from podgen.domain.contracts.common import Contract
 from podgen.research.hosted.corpus_acquisition import CorpusAcquisition, acquire_corpus
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.sources.acquisition.service import acquire_source
-from podgen.writing.editorial_contract import Assignment
 
 from .admission import prepare_materials
+from .assignment import Assignment
 from .contracts import SourceAssessment
 
 

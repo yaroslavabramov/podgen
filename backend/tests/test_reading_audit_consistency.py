@@ -126,7 +126,7 @@ def test_memory_binding_only_changes_for_explicit_new_pin():
 def test_only_new_pin_exposes_bidirectional_rule_to_the_model(stage):
     from podgen.runtime.evaluation.role_schema import response_schema
     from tests.schema_cases import without_descriptions
-    from tests.test_model_wire_schema import assert_reference_nodes
+    from tests.support.model_wire_schema import assert_reference_nodes
 
     options = dict(
         reader_schema_version=READER_SCHEMA,

@@ -14,10 +14,10 @@ from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.reader_schema import feedback_model
 from podgen.writing.roles import WriteOutput
-from tests.reading_audit_cases import report
+from tests.reading_audit_cases import factual, report
 from tests.revision_cases import composition, scope
-from tests.test_editorial_independence import payload
-from tests.test_v5_role_wire import fixture
+from tests.support.editorial_independence import payload
+from tests.support.v5_role_wire import fixture
 
 
 @pytest.mark.parametrize("format", ["solo", "dialogue"])
@@ -71,8 +71,7 @@ def test_complete_scene_can_be_cut_reordered_and_replayed_through_the_author_wir
     )
     reader_schema = reader_request["text"]["format"]["schema"]
     assert "audit" in reader_schema["properties"]
-    for assessment, factual in ((reader, False), (fact, True)):
-        audited = report(script, fact=factual, required=bool(assessment["findings"]))
+    for assessment, audited in ((reader, report(script, required=True)), (fact, factual(script))):
         for field in (
             "audit",
             "finding_links",

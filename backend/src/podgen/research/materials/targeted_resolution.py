@@ -4,7 +4,8 @@ from podgen.domain.errors import ContractError
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import admit_report
-from .targeted_reparse import VERSION
+
+VERSION = "targeted-research-validation/2"
 
 
 def resolve(resolver, store, key, child, arguments, guard):

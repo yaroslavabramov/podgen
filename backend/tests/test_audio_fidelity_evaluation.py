@@ -4,68 +4,14 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.audio.fidelity.tokens import tokens
 from podgen.audio.http import HttpReceipt, RawAudioTransport
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.audio.attempts import execute
-from podgen.runtime.evaluation.audio.attempts import prefix as sample_prefix
-from podgen.runtime.evaluation.audio.fidelity.contracts import FidelityConfig, prefix
+from podgen.runtime.evaluation.audio.fidelity.contracts import prefix
 from podgen.runtime.evaluation.audio.fidelity.export import export
 from podgen.runtime.evaluation.audio.fidelity.prepare import prepare
 from podgen.runtime.evaluation.audio.fidelity.processing import revisions
 from podgen.runtime.evaluation.audio.fidelity.service import reprocess, run
-from tests.test_audio_evaluation import Transport as SpeechTransport
-from tests.test_audio_evaluation import fixture
-
-
-def setup(monkeypatch):
-    journal, comparison, manifest, cell = fixture(monkeypatch)
-    execute(journal, manifest, cell, comparison, SpeechTransport())
-    source = journal.records[str(cell["source_ref"]["record_id"])]
-    source["source_script_ref"] = journal.ref("script").model_dump(mode="json")
-    key = sample_prefix(cell["cell_id"], 1)
-    config = FidelityConfig(
-        audit_id=uuid4(),
-        comparison_run_id=journal.run_id,
-        result_ref=journal.ref(key + ":result"),
-        reservation_usd="0.02",
-        price=dict(
-            usd_per_audio_minute="0.01",
-            source_url="https://example.org/fixture-price",
-            checked_at="2026-11-12",
-        ),
-    )
-    monkeypatch.setenv("FISH_API_KEY", "fixture-secret")
-    return journal, config
-
-
-class ASR:
-    def __init__(self, response=None, lost=False):
-        self.calls, self.response, self.lost = [], response, lost
-
-    def submit(self, request, body, credential):
-        self.calls.append((request, body))
-        if self.lost:
-            raise RuntimeError("unknown delivery")
-        if self.response:
-            return self.response
-        text = "Точное русское произношение. Лишние слова."
-        return HttpReceipt(
-            200,
-            {"content-type": "application/json"},
-            json.dumps(
-                dict(
-                    text=text,
-                    duration=5,
-                    segments=[
-                        dict(text=t["text"], start=i * 0.5, end=i * 0.5 + 0.4)
-                        for i, t in enumerate(tokens(text))
-                    ],
-                    request_id="fixture-request",
-                )
-            ).encode(),
-            20,
-        )
+from tests.support.audio_fidelity_evaluation import ASR, setup
 
 
 def test_success_resume_and_reprocess_archive_exact_bytes_without_second_payment(monkeypatch, tmp_path):

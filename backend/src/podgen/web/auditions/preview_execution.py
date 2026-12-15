@@ -10,15 +10,15 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.episodes.production.contracts import ProductionConfig
-from podgen.persistence.editorial_inputs import load_editorial_materials
 from podgen.persistence.repository import Repository
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.voice_samples import VoiceSampleConfig, run
 from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
+from podgen.runtime.evaluation.editorial_inputs import load_editorial_materials
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.recording_stage import execute_recording
 from podgen.runtime.evaluation.stage import execute_stage
-from podgen.runtime.models.gateway import ModelGateway
 
 from .preview_preparation import VERSION
 

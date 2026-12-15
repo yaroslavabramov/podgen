@@ -10,13 +10,13 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import query
 from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.technical_recovery import authorize_technical_recovery, validate_retry
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.messages_tool_policy import KEY, VERSION
 from podgen.runtime.models.messages_wire import messages_request
-from tests.test_messages_grammar_recovery import GRAMMAR_ERROR, request
+from tests.support.messages_grammar_recovery import GRAMMAR_ERROR, request
 
 
 def archive(repo, project):

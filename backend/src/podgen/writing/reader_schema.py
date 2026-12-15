@@ -2,127 +2,20 @@
 
 from podgen.domain.errors import ContractError
 
-V1 = "listener-experience/1"
-V2 = "listener-experience/2"
-V3 = "listener-experience/3"
-V4 = "listener-experience/4"
-V5 = "listener-experience/5"
-VERSION = "listener-experience/6"
-PRODUCTION_VERSION = "listener-experience/7"
-COMMISSION_VERSION = "listener-experience/8"
-RECORDING_VERSION = "listener-experience/9"
-LISTENING_VERSION = "listener-experience/10"
-COMMENTARY_VERSION = "listener-experience/11"
-SCENE_COMPARISON_VERSION = "listener-experience/12"
-COMPACT_VERSION = "listener-experience/13"
-
-FIELDS = {
-    "listener_answer": (
-        "Reconstruct the listening experience from the spoken text: what the opening lets the listener "
-        "recognize or become interested in, how interest and understanding develop through the telling, "
-        "and what remains at the end. Follow this text's genre; a question-and-answer structure is not required."
-    ),
-    "important_limits": (
-        "Only limits in the supplied text that materially affect this listening experience. "
-        "May be empty; do not invent problems or require a list of caveats in the script."
-    ),
-    "strengths": (
-        "Anchored observations about what works for this listener in this genre. "
-        "A good passage or complete text may need no change."
-    ),
-    "findings": (
-        "Anchored issues affecting the listener's experience, including impression, selection of material, "
-        "spoken language, interest or understanding. May be empty; do not manufacture defects."
-    ),
-}
-
-FINDING_FIELDS = {
-    "observation": (
-        "Specific effect of these spoken words on the listener: impression, interest, clarity, "
-        "selection, pace or language, as relevant to this text's genre."
-    ),
-    "requested_change": (
-        "Actionable editorial change and its intended effect on this listening experience. "
-        "May concern selection, wording, impression or structure as well as understanding; "
-        "preserve what works and the text's genre."
-    ),
-}
-
-
-def describe_reader(schema, version):
-    if version == "listener-experience/14":
-        from .reading_audit.descriptions import describe_reader as describe_audit
-
-        describe_audit(schema)
-        return
-    if version is None:
-        return
-    if version not in (
-        V1,
-        V2,
-        V3,
-        V4,
-        V5,
-        VERSION,
-        PRODUCTION_VERSION,
-        COMMISSION_VERSION,
-        RECORDING_VERSION,
-        LISTENING_VERSION,
-        COMMENTARY_VERSION,
-        SCENE_COMPARISON_VERSION,
-        COMPACT_VERSION,
-    ):
-        raise ContractError("unknown_reader_review_schema_version")
-    for field, description in FIELDS.items():
-        schema["properties"][field]["description"] = description
-    for field, description in FINDING_FIELDS.items():
-        schema["$defs"]["EditorialFinding"]["properties"][field]["description"] = description
-
-    if version in (
-        V5,
-        PRODUCTION_VERSION,
-        COMMISSION_VERSION,
-        RECORDING_VERSION,
-        LISTENING_VERSION,
-        COMMENTARY_VERSION,
-        SCENE_COMPARISON_VERSION,
-        COMPACT_VERSION,
-    ):
-        from .reader_wording import describe_wording_first
-
-        describe_wording_first(schema)
-        if version in (PRODUCTION_VERSION, COMMISSION_VERSION):
-            from .reader_episode import describe_episode_edit
-
-            describe_episode_edit(schema)
-        if version == COMMISSION_VERSION:
-            from .reader_commission import describe_commission
-
-            describe_commission(schema)
-        if version in (RECORDING_VERSION, LISTENING_VERSION, COMMENTARY_VERSION, SCENE_COMPARISON_VERSION):
-            from .reader_recording import describe_recording
-
-            describe_recording(schema)
-        if version in (LISTENING_VERSION, COMMENTARY_VERSION, SCENE_COMPARISON_VERSION):
-            from .reader_listening import describe_listening
-
-            describe_listening(schema)
-        if version in (COMMENTARY_VERSION, SCENE_COMPARISON_VERSION):
-            from .reader_commentary import describe_commentary
-
-            describe_commentary(schema)
-        if version == SCENE_COMPARISON_VERSION:
-            from .reader_commentary import describe_scene_comparison
-
-            describe_scene_comparison(schema)
-        if version == COMPACT_VERSION:
-            from .compact_editorial_descriptions import describe_reader as describe_compact_reader
-
-            describe_compact_reader(schema)
-    elif version == VERSION:
-        from .reader_story import describe_story_edit
-
-        describe_story_edit(schema)
+from .reader_descriptions import COMMENTARY_VERSION as COMMENTARY_VERSION
+from .reader_descriptions import COMMISSION_VERSION as COMMISSION_VERSION
+from .reader_descriptions import COMPACT_VERSION as COMPACT_VERSION
+from .reader_descriptions import LISTENING_VERSION as LISTENING_VERSION
+from .reader_descriptions import PRODUCTION_VERSION as PRODUCTION_VERSION
+from .reader_descriptions import RECORDING_VERSION as RECORDING_VERSION
+from .reader_descriptions import SCENE_COMPARISON_VERSION as SCENE_COMPARISON_VERSION
+from .reader_descriptions import V1 as V1
+from .reader_descriptions import V2 as V2
+from .reader_descriptions import V3 as V3
+from .reader_descriptions import V4 as V4
+from .reader_descriptions import V5 as V5
+from .reader_descriptions import VERSION as VERSION
+from .reader_descriptions import describe_reader as describe_reader
 
 
 def feedback_model(version):
@@ -139,7 +32,7 @@ def feedback_model(version):
 
         return ReaderFeedback
     if version == V3:
-        from .revision.scopes import ReaderAssessment
+        from podgen.writing.reading_audit.scopes import ReaderAssessment
 
         return ReaderAssessment
     if version in (
@@ -154,7 +47,7 @@ def feedback_model(version):
         SCENE_COMPARISON_VERSION,
         COMPACT_VERSION,
     ):
-        from .revision.scopes import ReaderAssessmentV4
+        from podgen.writing.reading_audit.scopes import ReaderAssessmentV4
 
         return ReaderAssessmentV4
     raise ContractError("unknown_reader_review_schema_version")

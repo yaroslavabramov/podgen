@@ -7,7 +7,7 @@ from uuid import UUID
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import Conflict
-from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
 
 from ..contracts import command_payload
 from ..export import export_run

@@ -1184,6 +1184,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "httpx2" },
+    { name = "jsonschema" },
     { name = "kaldialign" },
     { name = "langdetect" },
     { name = "num2words" },
@@ -1211,7 +1212,6 @@ browser = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "jsonschema" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "ruff" },
@@ -1224,6 +1224,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "httpx2", specifier = ">=2.16,<3" },
+    { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "kaldialign", specifier = "==0.12.0" },
     { name = "langdetect", specifier = ">=1.0.9,<2" },
     { name = "num2words", specifier = "==0.5.14" },
@@ -1248,7 +1249,6 @@ provides-extras = ["browser"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "pytest", specifier = ">=8,<9" },
     { name = "pytest-asyncio", specifier = ">=0.24,<2" },
     { name = "ruff", specifier = ">=0.9,<1" },

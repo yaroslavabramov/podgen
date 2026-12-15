@@ -51,7 +51,8 @@ def retold(store, shared_input_ref, materials):
     """Sources admitted for the same research remain valid when only who tells the story changed."""
     from podgen.domain.contracts.common import RuntimeRef
     from podgen.domain.errors import AccessDenied
-    from podgen.runtime.evaluation.reusable_plan import same_story_input
+
+    from .contracts import same_story_input
 
     try:
         from .contracts import ResearchPacket

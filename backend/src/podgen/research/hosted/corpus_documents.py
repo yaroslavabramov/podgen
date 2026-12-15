@@ -2,10 +2,10 @@
 
 from uuid import uuid5
 
+from podgen.domain.acquisition import AcquisitionRequest, AcquisitionResult
 from podgen.domain.canonical import digest
 from podgen.sources.acquisition.batch import DOCUMENT_WORKERS as DOCUMENT_WORKERS
 from podgen.sources.acquisition.batch import run_batch
-from podgen.sources.acquisition.contracts import AcquisitionRequest, AcquisitionResult
 from podgen.sources.acquisition.service import acquire_source
 
 

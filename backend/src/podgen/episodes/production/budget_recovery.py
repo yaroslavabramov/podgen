@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import cost_budget
 from podgen.runtime.evaluation.contracts import WritingRunCommand
 from podgen.runtime.evaluation.episode_editorial_policy import KEY as EPISODE_POLICY
 from podgen.runtime.evaluation.journal import EvaluationJournal

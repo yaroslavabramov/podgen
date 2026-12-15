@@ -1,31 +1,14 @@
 """Closed acquisition journal v2 references; JSON cannot choose permission flags."""
 
-from dataclasses import dataclass
-from uuid import UUID, uuid5
-
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.domain.references import walk_values
 
+from .acquisition_contracts import JournalBinding as JournalBinding
+
 VERSION = "acquisition-journal/2"
 SOURCE = "source-document/2"
-
-
-@dataclass(frozen=True)
-class JournalBinding:
-    operation_id: UUID
-    stage: str
-    role: str = ""
-
-    def key(self):
-        return self.stage if not self.role else self.role + ":" + self.stage
-
-    def reference(self):
-        return RuntimeRef(record_kind="acquisition_record", record_id=uuid5(self.operation_id, self.key()))
-
-    def wire(self):
-        return dict(operation_id=str(self.operation_id), stage=self.stage, role=self.role)
 
 
 def projection(binding, ref, payload):

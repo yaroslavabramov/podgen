@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.persistence.editorial_inputs import (
+from podgen.runtime.evaluation.editorial_inputs import (
     generation_repo,
     import_fixed,
     import_shared,
@@ -183,7 +183,7 @@ def execute(args, repo, wire_ref):
         from podgen.runtime.evaluation.journal import EvaluationJournal
         from podgen.runtime.evaluation.preview import preview_request
         from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
-        from podgen.runtime.evaluation.reader_transport import pin as reader_transport_pin
+        from podgen.runtime.models.reader_transport import pin as reader_transport_pin
 
         role_stage = {"anchor-repair": "review", "plan-target-repair": "plan-review"}.get(
             args.stage, args.stage

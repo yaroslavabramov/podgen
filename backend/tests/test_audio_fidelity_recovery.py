@@ -9,8 +9,8 @@ from podgen.runtime.evaluation.audio.fidelity import processing
 from podgen.runtime.evaluation.audio.fidelity.deliveries import deliveries
 from podgen.runtime.evaluation.audio.fidelity.export import export
 from podgen.runtime.evaluation.audio.fidelity.service import reprocess, run
-from tests.test_audio_fidelity_candidates import recognition, report
-from tests.test_audio_fidelity_evaluation import ASR, setup
+from tests.support.audio_fidelity_candidates import recognition, report
+from tests.support.audio_fidelity_evaluation import ASR, setup
 
 
 def test_explicit_retry_recovers_old_one_request_manifest_and_preserves_wire(monkeypatch):

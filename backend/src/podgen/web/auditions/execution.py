@@ -15,7 +15,7 @@ from podgen.runtime.evaluation.service import WritingEvaluation
 
 
 def execute(store, job, *, paid, model_provider=None, audio_transport=None):
-    from podgen.runtime.dispatch import bind
+    from podgen.domain.dispatch import bind
 
     with bind(lambda *_: store.get(job["audition_id"])):
         return _execute(store, job, paid=paid, model_provider=model_provider, audio_transport=audio_transport)

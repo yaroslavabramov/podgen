@@ -4,11 +4,11 @@ from decimal import Decimal
 from uuid import uuid5
 
 from podgen.audio.synthesis import speech
+from podgen.domain import cost_budget
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import CodeProducer
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation import cost_budget
 from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
 from podgen.runtime.evaluation.profiles import load_profile
 from podgen.runtime.evaluation.recording_stage import WIRE, prompt_roles

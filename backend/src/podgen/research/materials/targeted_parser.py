@@ -3,8 +3,8 @@
 import json
 import re
 
+from podgen.domain.canonical import load_unique_json
 from podgen.research.hosted.material import http_url
-from podgen.runtime.evaluation.validation import load_unique_json
 
 
 def answer_object(text):

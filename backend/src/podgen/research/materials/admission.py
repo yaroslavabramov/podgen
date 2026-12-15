@@ -7,10 +7,10 @@ from uuid import uuid5
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.persistence.editorial_inputs import publish
+from podgen.persistence.editorial_packets import publish
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.writing.editorial_contract import SourceDocument
 
+from .assignment import SourceDocument
 from .contracts import PERSISTED, VERSION, PrepareResearchMaterials, ResearchPacket
 from .sections import SECTIONING, partition, source_mapping
 from .sources import freeze_sources

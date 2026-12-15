@@ -6,18 +6,11 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
 from podgen.runtime.evaluation.reading_audit.memory import fingerprint, project
 from podgen.writing.reading_audit import VERSION as AUDIT_VERSION
 from podgen.writing.reading_audit.memory_projection import KEY, STABLE_REFERENCES, VERSION, from_manifest
 from podgen.writing.reading_audit.registry import from_manifest as audit_from_manifest
-from tests.test_reading_audit_evidence import catalog
-
-
-def setup(monkeypatch):
-    m, corpus, root, _, _, journal, index = catalog(monkeypatch)
-    values = current_catalog(journal, root, m, index, corpus)
-    return m, values, index
+from tests.support.reading_audit_memory import setup
 
 
 def test_packet_content_is_shared_but_full_read_and_original_persisted_proofs_remain(monkeypatch):

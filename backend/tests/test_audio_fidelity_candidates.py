@@ -6,35 +6,11 @@ import pytest
 from pydantic import ValidationError
 
 from podgen.audio.fidelity.candidates import generate
-from podgen.audio.fidelity.tokens import tokens
 from podgen.audio.media.recognition import clip, lossless_flac
-from podgen.audio.recognition.contracts import Recognition, RecognitionProfile
+from podgen.audio.recognition.contracts import RecognitionProfile
 from podgen.audio.recognition.fish import parse, prepare
 from tests.audio_cases import signal
-
-
-def recognition(text, segments=None, duration=5):
-    return Recognition.model_validate(
-        dict(
-            text=text,
-            duration=duration,
-            segments=segments
-            if segments is not None
-            else [dict(text=t["text"], start=i * 0.4, end=i * 0.4 + 0.3) for i, t in enumerate(tokens(text))],
-            request_id="test-asr",
-        )
-    )
-
-
-def report(expected, recognized, **kwargs):
-    return generate(
-        uuid4(),
-        [dict(utterance_id=str(uuid4()), speaker="HOST", text=expected)],
-        recognized,
-        24000,
-        120000,
-        **kwargs,
-    )
+from tests.support.audio_fidelity_candidates import recognition, report
 
 
 def test_punctuation_case_and_yo_are_equivalent_but_numbers_negation_and_forms_survive():

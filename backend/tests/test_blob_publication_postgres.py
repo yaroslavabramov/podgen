@@ -11,15 +11,7 @@ import pytest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
-from podgen.persistence.objects import S3ObjectStore
-from podgen.persistence.repository import Repository
-from tests.blob_store_fakes import DiskS3
-
-
-def stored_repo(repo, tmp_path):
-    s3 = DiskS3(tmp_path / "s3")
-    actual = Repository(repo.database, S3ObjectStore(s3, "bucket"), repo.actor_id, purpose=repo.purpose)
-    return actual, s3
+from tests.support.blob_publication_postgres import stored_repo
 
 
 def test_concurrent_save_blob_publishes_one_postgres_row_and_s3_object(repo, scope, tmp_path):

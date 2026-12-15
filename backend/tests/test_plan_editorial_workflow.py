@@ -19,8 +19,8 @@ from podgen.runtime.models.contracts import WireReply
 from podgen.writing import plan_editing as policy
 from tests.planning_continuation_cases import ContinuationProvider
 from tests.stage_pause import pause_before_count
-from tests.test_editorial_independence import payload, prepare
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import payload, prepare
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 class Editor(ContinuationProvider):

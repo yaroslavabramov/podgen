@@ -5,14 +5,14 @@ from copy import deepcopy
 
 import httpx
 
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.evaluation.source_tool_contract import from_manifest
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.writing.source_tools import definitions
 from tests.source_excerpt_cases import data_and_profile, release
-from tests.test_source_tool_runtime import final, setup
+from tests.support.source_tool_runtime import final, setup
 
 
 def test_current_preview_and_legacy_replay_differ_only_in_pinned_tool_declarations(monkeypatch):

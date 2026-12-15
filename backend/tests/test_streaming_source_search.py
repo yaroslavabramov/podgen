@@ -1,7 +1,6 @@
 """Cross old corpus ceilings with bounded batches; qualify the real durable SQL adapter."""
 
 from collections import Counter
-from contextlib import contextmanager
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -13,25 +12,8 @@ from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from tests.source_search_support import TinyModels
-from tests.test_source_search_index import admitted
-
-
-class CharacterModels(TinyModels):
-    largest_window = 0
-    largest_batch = 0
-    fail_at = None
-    batches = 0
-
-    def offsets(self, text):
-        self.largest_window = max(self.largest_window, len(text))
-        return [(i, i + 1) for i in range(len(text))]
-
-    def embed(self, texts):
-        self.batches += 1
-        if self.batches == self.fail_at:
-            raise RuntimeError("interrupted inference")
-        self.largest_batch = max(self.largest_batch, len(texts))
-        return super().embed(texts)
+from tests.support.source_search_index import admitted
+from tests.support.streaming_source_search import CharacterModels, CountingIndex
 
 
 class VirtualText:
@@ -45,33 +27,6 @@ class VirtualText:
         start, stop, step = key.indices(self.length)
         assert stop - start <= 16384  # no full-source tokenization/read
         return "a" * (stop - start)
-
-
-class CountingIndex:
-    def __init__(self):
-        self.states, self.count = {}, 0
-
-    def check_access(self):
-        pass
-
-    def refresh_dependencies(self):
-        self.check_access()
-
-    @contextmanager
-    def document(self, source, doc, code):
-        yield self.begin_document(source, doc, code)
-
-    def begin_document(self, source, doc, code):
-        return self.states.setdefault(source, dict(completed=False, cursor_position=0))
-
-    def append_batch(self, source, doc, ranges, code, vectors, *, previous, cursor, texts=None):
-        state = self.states[source]
-        assert state["cursor_position"] == previous
-        self.count += len(ranges)
-        state.update(cursor_position=cursor, completed=cursor == len(doc.text))
-
-    def finish_empty(self, source):
-        self.states[source]["completed"] = True
 
 
 def test_corpus_above_all_three_old_limits_never_materializes_global_chunks_or_vectors():

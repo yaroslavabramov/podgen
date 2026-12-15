@@ -2,10 +2,9 @@
 
 from dataclasses import asdict, dataclass
 
+from podgen.domain.acquisition import FetchedDocument
 from podgen.domain.contracts.common import BlobRef
 from podgen.persistence.artifact_preparation import VerifiedBlob, verified_bytes
-
-from .contracts import FetchedDocument
 
 
 @dataclass(frozen=True)

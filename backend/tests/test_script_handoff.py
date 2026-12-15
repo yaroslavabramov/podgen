@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.duration_views import duration_context
 from podgen.writing.editorial_contract import EditorialInput
@@ -19,9 +19,9 @@ from podgen.writing.reading_views import reading_payload
 from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
 from tests.schema_cases import wire_hash
-from tests.test_editorial_independence import payload
-from tests.test_role_semantics import GPS_CASE, archived_materials
-from tests.test_v5_role_wire import fixture
+from tests.support.editorial_independence import payload
+from tests.support.role_semantics import GPS_CASE, archived_materials
+from tests.support.v5_role_wire import fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 

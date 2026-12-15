@@ -18,7 +18,7 @@ from podgen.writing.reader_story import ORDER as STORY_ORDER
 from podgen.writing.reader_wording import ORDER
 from tests import FIXTURES
 from tests.schema_cases import wire_hash
-from tests.test_model_wire_schema import assert_reference_nodes
+from tests.support.model_wire_schema import assert_reference_nodes
 
 ROOT = Path(__file__).resolve().parents[2]
 

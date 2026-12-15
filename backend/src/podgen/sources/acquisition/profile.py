@@ -1,6 +1,5 @@
+from podgen.domain.acquisition import VERSION, AcquisitionProfile
 from podgen.domain.errors import ContractError
-
-from .contracts import VERSION, AcquisitionProfile
 
 
 def load_profile(repo, project_id, profile_ref):

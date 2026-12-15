@@ -8,12 +8,12 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import one, query
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.tool_execution import execute_tool
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.model_turns import EventHistory
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.gateway import ModelGateway
-from podgen.runtime.models.tool_gateway import _execute
-from tests.test_model_step_publication import run, setup
+from tests.support.model_step_publication import run, setup
 
 
 @pytest.mark.parametrize("structured", [False, True])
@@ -26,7 +26,7 @@ def test_full_private_count_submit_tool_cold_resume_and_semantic_completion(repo
 
     output = [call]
     if structured:
-        from podgen.runtime.models.research_continuation import structured_call
+        from podgen.runtime.evaluation.invocation.research_continuation import structured_call
 
         request = dict(question="SYNTHETIC exact source question", why_needed="Verify the original account")
         call = structured_call(request, 0, 0)
@@ -84,10 +84,10 @@ def test_full_private_count_submit_tool_cold_resume_and_semantic_completion(repo
 
     corpus = Corpus()
     contract = dict(definitions=[dict(name=call["name"], parameters=dict(type="object"))])
-    result = _execute(journal, root, corpus, contract, call, 0, 0, lambda: None, history)
+    result = execute_tool(journal, root, corpus, contract, call, 0, 0, lambda: None, history)
     fresh = EvaluationJournal(repo, scope[0])
     restored = fresh.invocation(root["run_id"], "draft")
-    replayed = _execute(
+    replayed = execute_tool(
         fresh, restored, corpus, contract, call, 0, 0, lambda: None, EventHistory(fresh, restored)
     )
     assert replayed == result and calls == dict(count=1, submit=1, tool=1)
@@ -146,9 +146,9 @@ def test_legacy_literal_execution_locator_is_never_decoded(repo, scope):
 @pytest.mark.parametrize("turn_index", [0, 3])
 def test_research_count_reuses_exact_native_receipt_and_cold_blob_binding(repo, scope, turn_index):
     from podgen.domain.contracts.common import BlobRef
+    from podgen.runtime.evaluation.invocation.research_context import ResearchContext
+    from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
     from podgen.runtime.evaluation.model_turns import TurnJournal
-    from podgen.runtime.models.research_context import ResearchContext
-    from podgen.runtime.models.research_history import ResearchHistory
 
     journal, root, _, _, _, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     profile.provider = "openai"

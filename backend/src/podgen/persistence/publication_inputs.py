@@ -16,13 +16,8 @@ class BatchInputs:
     def __init__(self, repo, tx, project, local_artifacts, local_runtimes, groups):
         self.repo, self.tx, self.project = repo, tx, project
         self.locals, self.runtime_rows, self.groups = local_artifacts, local_runtimes, groups
-        from .repository import Repository
 
-        public = (
-            repo
-            if repo.purpose == "generation"
-            else Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
-        )
+        public = repo if repo.purpose == "generation" else repo.for_purpose("generation")
         self.external = {
             "project": ArtifactInputs(repo, tx, project, {}, (), {"kind": "code"}, public),
             "evaluator": ArtifactInputs(repo, tx, project, {}, (), {"kind": "code"}, None),

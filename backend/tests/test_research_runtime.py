@@ -10,48 +10,12 @@ import pytest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-from podgen.runtime.evaluation.source_tool_contract import create
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.source_tool_trace import successful_read_passages
 from podgen.runtime.evaluation.usage import attempt_usage
-from podgen.runtime.evaluation.wire_budget import MODEL_WINDOW_BUDGET
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
-from tests.test_source_tool_runtime import call, final, setup
-
-
-def research_setup(monkeypatch):
-    journal, profile, limits, corpus = setup(monkeypatch)
-    contract = create(
-        SimpleNamespace(name="production/1"),
-        SimpleNamespace(packet=SimpleNamespace(contract="research-editorial-input/1")),
-    )
-    body = journal.request(journal.root)
-    body["tools"] = contract["definitions"]
-    body["metadata"]["podgen_prompt_cache_layout"] = "research-role-prefix/2"
-    journal.root["request_record_id"] = journal.store_request(body)
-    journal.snapshot.update(source_tool_contract=contract, role_input_budget=MODEL_WINDOW_BUDGET)
-    corpus.material_resolver = None
-    return journal, profile, limits, corpus
-
-
-def invoke(gateway, root, profile, limits, *, guard=lambda: None, totals=None):
-    return gateway.invoke(
-        root.copy(), profile, limits=limits, totals=totals or dict(input=0, output=0), guard=guard
-    )
-
-
-def answer(body, turn, output):
-    return httpx2.Response(
-        200,
-        json=dict(
-            id=f"resp_{turn}",
-            model=body["model"],
-            metadata=body["metadata"],
-            status="completed",
-            output=output,
-            usage=dict(input_tokens=100, output_tokens=10),
-        ),
-    )
+from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_runtime import call, final
 
 
 def test_reading_exceeds_old_turn_and_call_limits_and_recovers_final_publication(monkeypatch):
@@ -416,7 +380,7 @@ def test_real_database_operational_retry_keeps_parent_receipts_and_exact_request
 
 
 def test_optional_planning_questions_are_retained_without_creating_a_mandatory_handoff():
-    from podgen.runtime.models.research_continuation import structured_requests
+    from podgen.runtime.evaluation.invocation.research_continuation import structured_requests
 
     request = dict(
         question="Optional wider context", why_needed="Interesting but not necessary", blocking=False

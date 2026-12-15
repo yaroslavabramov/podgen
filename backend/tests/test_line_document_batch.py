@@ -8,13 +8,13 @@ import pytest
 from podgen.domain.errors import Conflict
 from podgen.research.line import pinning
 from podgen.research.line.engine import advance
-from podgen.research.line.reader import RunSourceReader
+from podgen.research.materials.line_reader import RunSourceReader
 from podgen.research.materials.resolver import ResearchMaterialResolver
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.sources.acquisition import service
 from tests.source_acquisition_support import ARTICLE, document
-from tests.test_line_research import THIRD, Client, make_line, message, reading
-from tests.test_research_material_resolver import fixture
+from tests.support.line_research import THIRD, Client, make_line, message, reading
+from tests.support.research_material_resolver import fixture
 
 URLS = [f"https://example.com/page-{i}" for i in range(5)]
 

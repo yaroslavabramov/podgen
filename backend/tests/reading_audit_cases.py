@@ -168,3 +168,11 @@ def recheck_context(*, fact=False):
         previous_recommendation="revise",
     )
     return value
+
+
+def factual(script=SCRIPT, *, context=None, required=False):
+    value = report(script, fact=True, context=context, required=required)
+    for area in value["audit"]["areas"]:
+        if area["status"] == "unchecked":
+            area.update(status="not_applicable", explanation="No assertion of this kind in this fixture.")
+    return value

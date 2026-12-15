@@ -6,9 +6,9 @@ from uuid import UUID
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.persistence.access_facts import access_facts
+from podgen.persistence.artifact_policy import HIDDEN_KINDS
 from podgen.persistence.database import query
 from podgen.persistence.read_authorization import authorization_state, authorized_read
-from podgen.persistence.repository import HIDDEN_KINDS, Repository
 from podgen.persistence.scope import ScopeAccess
 
 
@@ -136,7 +136,7 @@ def compile_resources(repo, tx, project, roots):
         # An evaluator must be able to refresh a retained result even when a
         # source subsequently became evaluator-only. Generation admission checks
         # the emitted generation constraints separately, in the same transaction.
-        reader = Repository(repo.database, repo.objects, repo.actor_id, purpose="evaluation")
+        reader = repo.for_purpose("evaluation")
         with authorized_read(reader, tx):
             facts = access_facts(reader, tx)
             artifacts, runtimes, blobs = [], [], []

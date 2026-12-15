@@ -4,11 +4,11 @@ from typing import Literal
 
 from pydantic import Field
 
+from podgen.audio.duration_reference import VoiceDurationEstimate
 from podgen.audio.synthesis.contracts import SparseDirection, SynthesisProfile
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import Contract, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.writing.duration_reference import VoiceDurationEstimate
 from podgen.writing.roles import WriteOutput
 
 

@@ -6,66 +6,19 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import reader_transport, recheck_source
+from podgen.runtime.evaluation import recheck_source
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.reading_outcome import read_outcome
-from podgen.runtime.models.contracts import WireReply
+from podgen.runtime.models import reader_transport
 from podgen.writing.revision import verification
 from tests.source_excerpt_cases import pin_before_reading_audit
 from tests.stage_pause import pause_before_count
-from tests.test_editorial_independence import invoke, payload
-from tests.test_independent_readings import ReadingProvider, setup_review
-from tests.test_own_plan import own_dataset as own_dataset
-from tests.test_revision_verification import reconstruct
-
-
-class CheckingProvider(ReadingProvider):
-    def submit(self, body, *, client_request_id):
-        reply = super().submit(body, client_request_id=client_request_id)
-        stage = body["metadata"]["podgen_stage"]
-        if not stage.startswith(("reader-review", "fact-review")):
-            return reply
-        current = payload(body)
-        envelope = json.loads(reply.body)
-        content = envelope["output"][0]["content"][0]
-        review = json.loads(content["text"])
-        if stage.startswith("fact-review"):
-            if "SourcedFactFinding" in body["text"]["format"]["schema"].get("$defs", {}):
-                for finding in review["findings"]:
-                    finding["source_read_ids"] = []
-            content["text"] = json.dumps(review, ensure_ascii=False)
-            return WireReply(json.dumps(envelope, ensure_ascii=False).encode())
-        if "revision_check" in current:
-            review.update(
-                reading_mode="informed",
-                effect_on_episode="Проверенное завершение изменило ход рассказа.",
-                assignment_results=[
-                    dict(
-                        assignment_id=assignment["id"],
-                        outcome="solved_differently",
-                        judgment="Перепись дала слушателю переход в текущем тексте.",
-                        followup_finding=None,
-                    )
-                    for assignment in current["revision_check"]["assignments"]
-                ],
-            )
-        if stage == "reader-review":
-            scope = review["revision_scope"]
-            old = current["script"]["utterances"]
-            scope.update(
-                scale="sequence",
-                sequence_ranges=[
-                    dict(
-                        reason="Перестроить начало.",
-                        anchors=[dict(utterance_index=i, quote=old[i]["text"]) for i in (0, 1)],
-                    )
-                ],
-            )
-        elif stage == "reader-review-1":
-            review["revision_scope"]["scale"] = "whole_episode"
-        content["text"] = json.dumps(review, ensure_ascii=False)
-        return WireReply(json.dumps(envelope, ensure_ascii=False).encode())
+from tests.support.editorial_independence import invoke, payload
+from tests.support.independent_readings import setup_review
+from tests.support.own_plan import own_dataset as own_dataset
+from tests.support.revision_verification import reconstruct
+from tests.support.revision_verification_runtime import CheckingProvider
 
 
 @pytest.mark.parametrize("profile_name", ["editorial-candidate/1", "narrative-rebuild/1", "production/1"])

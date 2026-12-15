@@ -5,102 +5,21 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.persistence.repository import Repository
-from podgen.research.hosted.contracts import Approval, LineResearchProfile, ResearchConfig
+from podgen.research.hosted.contracts import Approval
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.research.hosted.service import approve, prepare
+from podgen.research.hosted.service import approve
 from podgen.research.line.engine import advance
 from podgen.research.line.instructions import INSTRUCTIONS
-
-PAGES = {
-    "https://example.org/a": ("S7", "The poet wrote: Pedicabo ego vos et irrumabo, to answer his critics."),
-    "https://example.org/b": ("S8", "Seneca tells that Hostius Quadra used magnifying mirrors."),
-}
-
-
-class Reader:
-    def read_many(self, requests, window):
-        return [self.read(url, start, window) for url, start in requests]
-
-    def __init__(self):
-        self.calls = []
-
-    def read(self, url, start, window):
-        self.calls.append(url)
-        source_id, text = PAGES[url]
-        return dict(status="resolved", source_id=source_id, start=0, end=len(text), text=text)
-
-    def text(self, source_id):
-        return next(text for sid, text in PAGES.values() if sid == source_id)
-
-    def source_for(self, url, saved):
-        return saved
-
-
-def message(text, n):
-    return dict(
-        id=f"resp_{n}",
-        status="completed",
-        output=[dict(type="message", content=[dict(type="output_text", text=text)])],
-        usage=dict(input_tokens=1000, output_tokens=100, input_tokens_details=dict(cached_tokens=0)),
-    )
-
-
-def reading(urls, n):
-    calls = [
-        dict(
-            type="function_call",
-            call_id=f"c{n}{i}",
-            name="read_url",
-            arguments=json.dumps(dict(url=u, start=0)),
-        )
-        for i, u in enumerate(urls)
-    ]
-    return dict(
-        id=f"resp_{n}",
-        status="completed",
-        output=[dict(type="web_search_call", status="completed"), *calls],
-        usage=dict(input_tokens=1000, output_tokens=50, input_tokens_details=dict(cached_tokens=0)),
-    )
+from tests.support.line_research import PAGES, THIRD, Client, Reader, make_line, message, reading
 
 
 def finding(title, url, quote):
     return dict(title=title, what="What happened.", significance="Why it matters.", url=url, quote=quote)
 
 
-class Client:
-    def __init__(self, replies, fail_at=None):
-        self.replies, self.bodies, self.fail_at = list(replies), [], fail_at
-
-    def create(self, body):
-        self.bodies.append(body)
-        if self.fail_at is not None and len(self.bodies) == self.fail_at:
-            raise RuntimeError("connection lost after submission")
-        return self.replies.pop(0)
-
-
 @pytest.fixture
 def line(repo, scope):
     return make_line(repo, scope)
-
-
-def make_line(repo, scope):
-    project, _ = scope
-    journal = ResearchJournal(Repository(repo.database, repo.objects, repo.actor_id), project, uuid4())
-    config = ResearchConfig(
-        run_id=journal.run_id,
-        assignment=dict(user_request="Roman line", output_language="en", scope=dict(source_mode="open_web")),
-        instructions=INSTRUCTIONS,
-        profile=LineResearchProfile(max_passes=3, min_new_findings=1),
-    )
-    manifest = prepare(journal, config)
-    approve(
-        journal,
-        Approval(
-            request_hash=manifest["request_hash"], reason="fixture", accepts_variable_provider_cost=True
-        ),
-    )
-    return journal
 
 
 FIRST = json.dumps(
@@ -116,7 +35,6 @@ FIRST = json.dumps(
 SECOND = json.dumps(
     dict(findings=[finding("Quadra", "https://example.org/b", "magnifying mirrors")], leads=[])
 )
-THIRD = json.dumps(dict(findings=[], leads=[dict(description="Lex Scantinia", why_unconfirmed="no page")]))
 
 
 def test_passes_bind_quotes_to_read_text_and_replay_without_new_calls(line):
@@ -166,7 +84,7 @@ def test_an_interrupted_turn_is_charged_at_its_largest_price_and_replaced(line):
 
 
 def charge(response):
-    from podgen.runtime.evaluation import cost_budget
+    from podgen.domain import cost_budget
 
     return cost_budget.charge(dict(rates=cost_budget.RATES), "gpt-6.1-terra", response)
 
@@ -261,10 +179,10 @@ def test_budget_forces_a_final_answer_without_tools(line, monkeypatch):
 def test_untargeted_request_research_is_answered_by_the_line_researcher(repo, scope, producer, monkeypatch):
     from uuid import UUID
 
-    from podgen.research.line.reader import RunSourceReader
+    from podgen.research.materials.line_reader import RunSourceReader
     from podgen.research.materials.resolver import ResearchMaterialResolver
     from podgen.runtime.evaluation.journal import EvaluationJournal
-    from tests.test_research_material_resolver import fixture
+    from tests.support.research_material_resolver import fixture
 
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
     resolver = ResearchMaterialResolver(
@@ -408,15 +326,15 @@ def test_pages_are_indexed_while_the_next_turn_waits_and_drained_before_the_resu
 def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, producer, monkeypatch, backend):
     from uuid import UUID
 
-    from podgen.research.line.indexing import RunIndexer
-    from podgen.research.line.reader import RunSourceReader
+    from podgen.research.materials.line_reader import RunSourceReader
     from podgen.research.materials.resolver import ResearchMaterialResolver
     from podgen.retrieval.config import streaming_profile
     from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.evaluation.research_indexing import RunIndexer
     from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
     from podgen.writing.source_tools import SourceCorpus
     from tests.source_search_support import TinyModels
-    from tests.test_research_material_resolver import fixture
+    from tests.support.research_material_resolver import fixture
 
     materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
     journal, profile, run_id = EvaluationJournal(repo, scope[0]), streaming_profile(), uuid4()
@@ -468,7 +386,7 @@ def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, pro
 
 
 def test_the_archive_holds_every_attempt_and_the_priced_status(line, tmp_path):
-    from podgen.research.hosted.export import export
+    from podgen.research.export import export
     from podgen.research.line.errors import Unknown
 
     client = Flaky([reading(["https://example.org/a"], 1), message(THIRD, 2)], [Unknown("ConnectError")])
@@ -492,8 +410,8 @@ def bound_question(repo, scope, producer, monkeypatch):
     from podgen.research.materials.report_navigation import VERSION as DELIVERY
     from podgen.research.materials.resolver import ResearchMaterialResolver
     from podgen.runtime.evaluation.journal import EvaluationJournal
-    from tests.test_bound_research_orders import request
-    from tests.test_research_material_resolver import fixture
+    from tests.support.bound_research_orders import request
+    from tests.support.research_material_resolver import fixture
 
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
 
@@ -544,7 +462,7 @@ def test_a_question_bound_to_the_script_is_one_shared_order_the_researcher_execu
 
     from podgen.research.line import pinning
     from podgen.research.line.instructions import BOUND_INSTRUCTIONS
-    from podgen.research.line.reader import RunSourceReader
+    from podgen.research.materials.line_reader import RunSourceReader
 
     resolver, ask, fetcher = bound_question(repo, scope, producer, monkeypatch)
     # Without the researcher, and with one pinned for open questions only, the order is the hosted one.
@@ -595,7 +513,7 @@ def test_a_shared_order_resumed_by_another_run_binds_its_reads_to_that_runs_sour
     repo, scope, producer, monkeypatch
 ):
     from podgen.research.line import pinning
-    from podgen.research.line.reader import RunSourceReader
+    from podgen.research.materials.line_reader import RunSourceReader
     from tests.source_acquisition_support import document
 
     resolver, ask, fetcher = bound_question(repo, scope, producer, monkeypatch)

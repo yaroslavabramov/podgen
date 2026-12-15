@@ -27,7 +27,7 @@ from tests.source_excerpt_cases import (
 from tests.source_excerpt_cases import (
     release_before_reading_audit as release,
 )
-from tests.test_editorial_independence import payload
+from tests.support.editorial_independence import payload
 
 
 def test_complete_saved_excerpts_preserve_duplicates_positions_and_cross_card_coordinates():

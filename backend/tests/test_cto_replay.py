@@ -7,7 +7,7 @@ from podgen.episodes.branches import EditorialBranches
 from podgen.persistence.database import one, query
 from podgen.persistence.dependencies import DependencyLedger
 from tests.factories import Factory
-from tests.test_dependencies import accepted, event_for, report
+from tests.support.dependencies import accepted, event_for, report
 
 
 def test_integrate_lost_ack_replays_once_but_not_different_payload_or_epoch(repo, scope, producer):

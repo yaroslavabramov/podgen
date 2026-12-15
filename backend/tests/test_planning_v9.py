@@ -24,19 +24,9 @@ from podgen.writing.reading_views import reading_payload
 from podgen.writing.story_views import editorial_frame, narrative_decisions
 from tests.revision_cases import composition
 from tests.schema_cases import wire_hash
-from tests.test_model_wire_schema import assert_reference_nodes
-from tests.test_v5_role_wire import fixture
-
-
-def selected(source=None):
-    plan = deepcopy(source if source is not None else fixture()[2])
-    plan["plan"]["working_answer"] = "MEANING_ACROSS_THE_EPISODE"
-    plan["plan"]["ending"] = dict(
-        last_moment="INITIAL_LAST_MOMENT",
-        why_end_here="A particular stopping point, without another recap.",
-        promises_to_close=[],
-    )
-    return plan
+from tests.support.model_wire_schema import assert_reference_nodes
+from tests.support.planning_v9 import selected
+from tests.support.v5_role_wire import fixture
 
 
 def test_current_planner_wire_has_a_distinct_last_moment_and_the_old_wire_is_frozen():

@@ -8,9 +8,9 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.writing.editorial_contract import EditorialInput
-from tests.test_editorial_independence import invoke
+from tests.support.editorial_independence import invoke
 
 ROOT = Path(__file__).resolve().parents[2]
 INPUT = ROOT / "evals/editorial-inputs/experiments/wright-first-flight/input"

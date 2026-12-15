@@ -1,5 +1,4 @@
 import copy
-from uuid import uuid4
 
 import pytest
 
@@ -7,37 +6,7 @@ from podgen.domain.errors import ContractError
 from podgen.domain.packages import ArtifactPackage, validate_package
 from podgen.persistence.database import one
 from podgen.persistence.packages import PackageImporter
-
-
-def package():
-    return dict(
-        format="podgen-fixture-v1",
-        package_id=str(uuid4()),
-        test_data=True,
-        description="ТЕСТОВЫЙ engineering package, не экспертный материал",
-        artifacts=[
-            dict(
-                key="first",
-                kind="ResearchNote",
-                payload=dict(
-                    question_refs=[],
-                    title="ТЕСТОВЫЙ полный ответ",
-                    answer_markdown={"$text": "note.txt"},
-                    citations=[],
-                    interpretations=[],
-                    limitations=["SYNTHETIC TEST"],
-                    uncertainty_refs=[],
-                    supersedes_note_refs=[],
-                ),
-                input_keys=[],
-                audience="project",
-                identity_of=None,
-            )
-        ],
-        runtime_records=[],
-        blobs=[],
-        external_refs={},
-    )
+from tests.support.packages import package
 
 
 def test_typed_package_preserves_full_text_and_import_retry(repo, scope, producer, tmp_path):

@@ -9,7 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.contracts.configuration import ModelProfile
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.wire_budget import check_visible
 from podgen.writing.editorial_contract import EditorialInput

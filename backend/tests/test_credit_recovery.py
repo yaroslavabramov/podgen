@@ -7,8 +7,8 @@ from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.service import WritingEvaluation
 from tests.credit_provider import CreditProvider
-from tests.test_writing_evaluation import FakeProvider
-from tests.test_writing_evaluation import setup_writer as setup_writer
+from tests.support.writing_evaluation import FakeProvider
+from tests.support.writing_evaluation import setup_writer as setup_writer
 
 
 def app(repo, loader, provider):

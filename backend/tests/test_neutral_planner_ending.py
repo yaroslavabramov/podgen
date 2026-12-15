@@ -6,24 +6,14 @@ import pytest
 
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing import ending_guidance
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.model_references import bind_schema, run_references
 from podgen.writing.planner_ending_descriptions import FIELDS, PLAN_FIELDS
 from tests.source_excerpt_cases import data_and_profile, release
-from tests.test_planning_v9 import selected
+from tests.support.neutral_planner_ending import schema
+from tests.support.planning_v9 import selected
 from tests.writing_instruction_history import historical_instructions
-
-
-def schema(stage, version):
-    return response_schema(
-        stage,
-        "editorial-role-packets/1",
-        planning_ending_guidance=version,
-        planning_output_contract="planning-story-choice/1",
-        plan_review_schema_version="plan-review-preserve/1",
-    )
 
 
 def test_only_five_planner_descriptions_change_and_every_other_role_stays_exact():

@@ -24,7 +24,7 @@ from podgen.writing.plan_review_descriptions import (
     schema_version_from_manifest,
 )
 from podgen.writing.projection_versions import V8, V9
-from tests.test_v5_role_wire import fixture
+from tests.support.v5_role_wire import fixture
 
 
 def test_narrative_rebuild_2_changes_only_the_plan_editor_and_preserves_frozen_request_validation(

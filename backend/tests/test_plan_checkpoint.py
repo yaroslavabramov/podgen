@@ -13,9 +13,9 @@ from podgen.runtime.evaluation import service
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.planning_continuation_cases import failed_source
-from tests.test_editorial_independence import prepare
-from tests.test_independent_readings import ReadingProvider
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import prepare
+from tests.support.independent_readings import ReadingProvider
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 def test_cli_plan_boundary_and_late_resume_share_the_clearance_and_never_repeat_a_call(

@@ -18,9 +18,9 @@ from podgen.writing.projection_versions import V8, V9
 from podgen.writing.roles import WriteOutput
 from tests.revision_providers import reply
 from tests.stage_pause import pause_before_count
-from tests.test_editorial_independence import invoke, prepare
-from tests.test_independent_readings import ReadingProvider, setup_review
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import invoke, prepare
+from tests.support.independent_readings import ReadingProvider, setup_review
+from tests.support.own_plan import own_dataset as own_dataset
 
 ROOT = Path(__file__).resolve().parents[2]
 QUESTION = {

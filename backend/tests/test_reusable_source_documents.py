@@ -1,7 +1,6 @@
 """Real SQL cache reuse and run-local authorization; inference is an explicitly counted double."""
 
 from copy import deepcopy
-from hashlib import sha256
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -15,27 +14,9 @@ from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from tests.source_search_support import TinyModels
-from tests.test_source_search_index import admitted
-from tests.test_streaming_source_search import CharacterModels
-
-
-def document(text):
-    return SimpleNamespace(title="Retained original", text=text, digest=sha256(text.encode()).hexdigest())
-
-
-def build(journal, ref, documents, network, *, run_id=None, profile=None):
-    profile = profile or streaming_profile()
-    index = StreamingSearchIndex(journal, ref, profile, run_id=run_id or uuid4())
-    return StreamingSearch(documents, {}, profile, index=index, network=network)
-
-
-def search_args(query="bacteria", **changes):
-    return SimpleNamespace(query=query, within=None, offset=0, result_version=None, **changes)
-
-
-def table_count(repo, project, table):
-    with repo.database.transaction() as tx:
-        return one(tx, f"SELECT count(*) AS n FROM {table} WHERE project_id=:p", p=project)["n"]
+from tests.support.reusable_source_documents import build, document, search_args, table_count
+from tests.support.source_search_index import admitted
+from tests.support.streaming_source_search import CharacterModels
 
 
 def test_document_batch_is_one_insert_and_failed_batch_does_not_advance_cursor(repo, scope):

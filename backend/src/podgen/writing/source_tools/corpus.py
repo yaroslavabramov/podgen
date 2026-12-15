@@ -4,8 +4,8 @@ from hashlib import sha256
 from pydantic import ValidationError
 
 from podgen.domain.errors import ContractError
+from podgen.writing.source_arguments import METHODS, Read
 
-from .contracts import METHODS, Read
 from .search import search
 
 PAGE_CHARS = 2400
@@ -209,7 +209,7 @@ class SourceCorpus:
         try:
             model = METHODS[name][0]
             if name == "search_sources" and self.retrieval is not None:
-                from .retrieval_policy import search_model
+                from podgen.writing.retrieval_policy import search_model
 
                 profile = self.retrieval.profile
                 model = search_model(

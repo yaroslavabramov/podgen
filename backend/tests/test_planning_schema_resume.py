@@ -14,10 +14,10 @@ from podgen.writing.model_references import ModelReferences, bind_schema
 from podgen.writing.projection_versions import CURRENT, V5, V6, V7
 from tests.historical_revisions import historical_revision_manifest
 from tests.stage_pause import pause_before_count
-from tests.test_card_ids import admitted, legacy
-from tests.test_editorial_independence import invoke
-from tests.test_own_plan import own_dataset as own_dataset
-from tests.test_v5_recovery import RecoveryProvider
+from tests.support.card_ids import admitted, legacy
+from tests.support.editorial_independence import invoke
+from tests.support.own_plan import own_dataset as own_dataset
+from tests.support.v5_recovery import RecoveryProvider
 
 
 @pytest.mark.parametrize("version", [V5, V6, V7])

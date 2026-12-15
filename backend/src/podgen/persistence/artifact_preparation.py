@@ -75,7 +75,7 @@ def prepare_blobs(repo, project, references, *, public_only, verified=(), text_r
 
 
 def prepare(repo, project, kind, payload, *, audience="project", verified=()):
-    from .repository import HIDDEN_KINDS
+    from .artifact_policy import HIDDEN_KINDS
 
     validate_payload(kind, payload)
     if audience not in ("project", "evaluator"):

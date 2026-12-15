@@ -3,10 +3,9 @@
 from pydantic import TypeAdapter
 
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
-from podgen.domain.editorial_staging import StagedEditorialFile
+from podgen.domain.editorial_staging import AuthorDocument, StagedEditorialFile
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
-from podgen.writing.materials import AuthorDocument
 
 from .editorial_provenance import excluded_checksums, representation_scopes, staged_scope
 

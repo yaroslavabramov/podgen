@@ -9,7 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.role_request import compile_reading_request, compile_role_request
 from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.editorial_contract import EditorialInput
@@ -17,8 +17,9 @@ from podgen.writing.model_references import ModelReferences
 from podgen.writing.planning_descriptions import STORY_DESCRIPTIONS
 from podgen.writing.projection_versions import V5, V6
 from tests import FIXTURES
-from tests.test_editorial_independence import payload
-from tests.test_v5_role_wire import fixture
+from tests.schema_cases import without_descriptions
+from tests.support.editorial_independence import payload
+from tests.support.v5_role_wire import fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -30,14 +31,6 @@ def test_every_v1_to_v5_schema_retains_its_pre_change_hash():
             schema = response_schema(stage, "editorial-role-packets/1", projection_version=version)
             wire = json.dumps(schema, ensure_ascii=False, separators=(",", ":")).encode()
             assert hashlib.sha256(wire).hexdigest() == expected, (version, stage)
-
-
-def without_descriptions(value):
-    if isinstance(value, dict):
-        return {key: without_descriptions(child) for key, child in value.items() if key != "description"}
-    if isinstance(value, list):
-        return [without_descriptions(child) for child in value]
-    return value
 
 
 @pytest.mark.parametrize("case", ["gps-clock", "snow-pump"])

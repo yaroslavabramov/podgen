@@ -10,6 +10,7 @@ import argparse
 import base64
 import inspect
 import json
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +42,9 @@ def build(args):
 
     from alembic.config import Config
     from alembic.script import ScriptDirectory
+    from podgen.runtime.models.gateway import ModelGateway
+    from podgen.runtime.models.research_context import ResearchContext
+    from podgen.runtime.models.research_history import ResearchHistory
 
     from podgen.domain.contracts.common import BlobRef
     from podgen.persistence.database import Database, query
@@ -48,10 +52,11 @@ def build(args):
     from podgen.persistence.repository import Repository
     from podgen.runtime.models.contracts import WireReply
     from podgen.runtime.models.count_receipts import native_count
-    from podgen.runtime.models.gateway import ModelGateway
-    from podgen.runtime.models.research_context import ResearchContext
-    from podgen.runtime.models.research_history import ResearchHistory
-    from tests.test_model_step_publication import run, setup
+
+    # Load the pinned writer's setup directly. The current test tree may
+    # already be on sys.path and uses a different journal format.
+    helpers = runpy.run_path(str(checkout / "backend/tests/test_model_step_publication.py"))
+    run, setup = helpers["run"], helpers["setup"]
 
     if (
         Path(inspect.getsourcefile(setup)).resolve()

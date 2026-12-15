@@ -14,9 +14,9 @@ from podgen.writing.model_references import ModelReferences
 from tests.revision_cases import actual_case
 from tests.revision_providers import Actual83Provider, ContinuingProvider
 from tests.stage_pause import pause_before_count
-from tests.test_current_snow_input import source_file
-from tests.test_editorial_independence import invoke, payload, prepare
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.current_snow_input import source_file
+from tests.support.editorial_independence import invoke, payload, prepare
+from tests.support.own_plan import own_dataset as own_dataset
 
 ROOT = Path(__file__).resolve().parents[2]
 

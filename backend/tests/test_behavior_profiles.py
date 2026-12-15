@@ -10,8 +10,8 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_documents import import_document
-from podgen.persistence.editorial_inputs import import_shared, load_editorial_materials
 from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
+from podgen.runtime.evaluation.editorial_inputs import import_shared, load_editorial_materials
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.reading_outcome import read_outcome

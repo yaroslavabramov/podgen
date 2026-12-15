@@ -7,13 +7,14 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import service as service_module
+from podgen.runtime.evaluation import role_schema
 from podgen.runtime.evaluation.contracts import WritingRunCommand
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.writing.behavior import BehaviorProfile
 from podgen.writing.prompts import RoleInstructions
-from podgen.writing.reader_schema import FIELDS, VERSION
+from podgen.writing.reader_descriptions import FIELDS, VERSION
 from podgen.writing.reader_schema import V1 as READER_V1
 from podgen.writing.reader_schema import V4 as READER_V4
 from podgen.writing.reader_schema import V5 as READER_V5
@@ -22,9 +23,9 @@ from podgen.writing.reader_wording import FIELDS as WORDING_FIELDS
 from tests import FIXTURES
 from tests.historical_revisions import historical_revision_manifest
 from tests.stage_pause import pause_before_count
-from tests.test_editorial_independence import invoke, payload, prepare
-from tests.test_independent_readings import ReadingProvider, setup_review
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import invoke, payload, prepare
+from tests.support.independent_readings import ReadingProvider, setup_review
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 @pytest.mark.parametrize("source", ["native", "imported"])
@@ -133,13 +134,13 @@ def test_cli_reader_schema_preview_and_resume_keep_their_pinned_semantics(
                 schema["properties"]["listener_answer"]["description"] += " Incompatible change."
             return schema
 
-        monkeypatch.setattr(service_module, "response_schema", drift)
+        monkeypatch.setattr(role_schema, "response_schema", drift)
         with pytest.raises(Conflict, match="role_output_contract_changed"):
-            service_module.WritingEvaluation(own_dataset[0], lambda _: provider).run(
+            WritingEvaluation(own_dataset[0], lambda _: provider).run(
                 WritingRunCommand.model_validate(manifest["command"])
             )
         assert len(provider.requests) == count
-        monkeypatch.setattr(service_module, "response_schema", response_schema)
+        monkeypatch.setattr(role_schema, "response_schema", response_schema)
     monkeypatch.setattr(
         BehaviorProfile,
         "instructions",

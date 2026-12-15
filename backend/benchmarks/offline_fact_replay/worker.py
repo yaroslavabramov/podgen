@@ -15,7 +15,7 @@ from podgen.domain.canonical import digest
 from podgen.persistence import classification, privacy_graph, runtime_publication
 from podgen.persistence.database import Database, query
 from podgen.persistence.execution import inputs as execution_inputs
-from podgen.persistence.execution import session as execution_session
+from podgen.persistence.execution import store as execution_store
 from podgen.persistence.private_journal import transaction_scope
 from podgen.persistence.private_journal import writer as private_writer
 from podgen.persistence.repository import Repository
@@ -23,11 +23,11 @@ from podgen.persistence.text_source import VerifiedText
 from podgen.retrieval.onnx_models import Models
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects
 from podgen.runtime.evaluation.fact_source_experiment.service import run
+from podgen.runtime.evaluation.invocation.research_context import ResearchContext
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.model_turns import TurnJournal
 from podgen.runtime.evaluation.operation_guard import OperationGuard
 from podgen.runtime.evaluation.publication import Publication
-from podgen.runtime.models.research_context import ResearchContext
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.source_tools import SourceCorpus
 
@@ -124,7 +124,7 @@ def instrument_function(module, name, tag):
 instrument_function(runtime_publication, "_validate_inputs", "legacy_input_union")
 instrument_function(execution_inputs, "replace_expansion", "prepare_input_expansion")
 instrument_function(execution_inputs, "compile_resources", "compile_input_resources")
-instrument_function(execution_session, "append", "legacy_execution_append")
+instrument_function(execution_store, "append", "legacy_execution_append")
 instrument_function(private_writer, "preflight", "private_upload_preflight")
 instrument_function(private_writer, "authorize_command", "private_checkpoint_authorization")
 instrument_function(private_writer, "register", "private_object_registration")

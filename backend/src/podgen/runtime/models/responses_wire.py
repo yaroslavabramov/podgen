@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.research_cache_layout import BREAKPOINT, VERSION, validate_boundaries
+from podgen.runtime.models.research_cache_layout import BREAKPOINT, VERSION, validate_boundaries
 
 
 def responses_request(body):

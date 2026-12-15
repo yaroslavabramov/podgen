@@ -13,8 +13,8 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.review_repair import legacy_repair_instructions, prepare_anchor_repair
 from podgen.writing import prompts
 from podgen.writing.prompts import composition
-from tests.test_writing_evaluation import FakeProvider, run
-from tests.test_writing_evaluation import setup_writer as setup_writer
+from tests.support.writing_evaluation import FakeProvider, run
+from tests.support.writing_evaluation import setup_writer as setup_writer
 
 
 def test_legacy_repair_suffix_is_byte_identical():

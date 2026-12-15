@@ -6,8 +6,8 @@ from podgen.runtime.models.contracts import WireReply
 from podgen.web.config import LongEpisodeLimits, Preset
 from podgen.writing.hosts import ShowHosts
 from tests.episode_production_support import setup_episode
-from tests.test_dialogue_recording import HOSTS, Studio
-from tests.test_exa_production import Exa, reply
+from tests.support.dialogue_recording import HOSTS, Studio
+from tests.support.exa_production import Exa, reply
 
 
 class Followups(Exa):

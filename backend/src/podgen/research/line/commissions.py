@@ -20,7 +20,7 @@ def commission(backend, *, bound):
     if bound:
         return Commission(BOUND_INSTRUCTIONS, LineResearchProfile(max_passes=1, max_usd=0.75))
     if backend == pinning.EXA:
-        from podgen.research.exa.agent import INSTRUCTIONS as EXA_INSTRUCTIONS
+        from podgen.research.hosted.exa_request import INSTRUCTIONS as EXA_INSTRUCTIONS
 
         return Commission(EXA_INSTRUCTIONS, ExaProfile())
     if backend == pinning.SYNTHESIS:

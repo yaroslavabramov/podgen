@@ -12,15 +12,15 @@ from podgen.runtime.models.contracts import WireReply
 from podgen.web.auditions.execution import execute
 from podgen.web.auditions.preparation import prepare
 from podgen.web.casting.compilation import default_cast
-from podgen.web.casting.routes import AuditionInput
 from podgen.web.casting.samples import specification
+from podgen.web.casting_routes import AuditionInput
 from podgen.web.config import Preset
 from podgen.web.languages import localize, variants
 from podgen.writing.hosts import ShowHosts
 from podgen.writing.recording import TELLER
 from tests.episode_production_support import Speech, setup_episode
-from tests.test_dialogue_recording import HOSTS
-from tests.web.test_casting import ConversationProvider, Voices
+from tests.support.casting import ConversationProvider, Voices
+from tests.support.dialogue_recording import HOSTS
 
 
 def test_language_variants_preserve_existing_pins_and_recognition_settings(web):
@@ -190,7 +190,7 @@ def test_english_verification_persists_validated_report_and_reuses_receipt(monke
     from podgen.audio.http import HttpReceipt
     from podgen.runtime.evaluation.audio.fidelity.contracts import prefix
     from podgen.runtime.evaluation.audio.fidelity.service import reprocess, run
-    from tests.test_audio_fidelity_evaluation import ASR, setup
+    from tests.support.audio_fidelity_evaluation import ASR, setup
 
     journal, original = setup(monkeypatch)
     config = original.model_copy(update=dict(recognition=RecognitionProfile(language="en")))

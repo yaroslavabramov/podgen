@@ -8,11 +8,11 @@ from podgen import writing_cli
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.writing.behavior import BehaviorProfile
 from tests.stage_pause import pause_before_count
-from tests.test_craft_reference import reference_resource
-from tests.test_editorial_independence import invoke, payload, prepare
-from tests.test_independent_readings import ReadingProvider, setup_review
-from tests.test_own_plan import own_dataset as own_dataset
-from tests.test_script_handoff_runtime import EditingProvider
+from tests.support.craft_reference import reference_resource
+from tests.support.editorial_independence import invoke, payload, prepare
+from tests.support.independent_readings import ReadingProvider, setup_review
+from tests.support.own_plan import own_dataset as own_dataset
+from tests.support.script_handoff_runtime import EditingProvider
 
 
 @pytest.mark.parametrize("mode", ["current", "shared_reference", "before_reference"])

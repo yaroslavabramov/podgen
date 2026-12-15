@@ -68,7 +68,7 @@ class ExactCount:
     input_tokens: int
 
     def validate(self, journal, body, profile):
-        from podgen.runtime.evaluation.validation import load_unique_json
+        from podgen.domain.canonical import load_unique_json
 
         if self.identity != identity(body, profile):
             raise Conflict("count_receipt_request_changed")
@@ -131,7 +131,7 @@ class PendingExactCount(ExactCount):
     reply: object
 
     def validate(self, journal, body, profile):
-        from podgen.runtime.evaluation.validation import load_unique_json
+        from podgen.domain.canonical import load_unique_json
 
         if self.identity != identity(body, profile) or not 0 <= self.input_tokens <= 2**63 - 1:
             raise Conflict("count_receipt_request_changed")

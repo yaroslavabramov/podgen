@@ -9,7 +9,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.repository import Repository
 from tests.authorization_helpers import withdraw_blob
-from tests.test_read_authorization import diamond
+from tests.support.read_authorization import diamond
 
 
 def test_batch_reads_requested_bodies_in_order_without_caching_payloads(repo, scope):

@@ -3,10 +3,10 @@
 from uuid import uuid5
 
 from podgen.domain.errors import Conflict
+from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, STATES
 from podgen.writing.plan_editing import ORDINARY as PLAN_READINGS
 
 from .reading_workflow import is_reading
-from .technical_recovery_policy import MAX_STAGE_REPLACEMENTS, STATES
 
 
 def validate_lineage(rows, stage):

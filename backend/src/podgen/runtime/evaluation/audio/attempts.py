@@ -9,7 +9,9 @@ from podgen.audio.synthesis.transport import encode_request
 
 from .accounting import OperationLedger
 from .accounting import ledger as ledger
-from .history_snapshot import load
+from .history_snapshot import baseline as baseline
+from .history_snapshot import history as history
+from .history_snapshot import usable as usable
 
 
 def stamp():
@@ -18,10 +20,6 @@ def stamp():
 
 def prefix(cell_id, take):
     return f"sample:{cell_id}:take:{take}"
-
-
-def history(journal, cell):
-    return load(journal, [cell])[cell["cell_id"]]
 
 
 def execute(journal, manifest, cell, config, transport, **options):
@@ -161,7 +159,7 @@ def _execute(journal, manifest, cell, config, transport, operation, retake_reaso
                 journal.put(key + ":budget", budget)
                 row["budget"] = budget
             return "budget_exhausted"
-        from podgen.runtime.dispatch import before_external
+        from podgen.domain.dispatch import before_external
 
         before_external("audio_submit", f"{journal.run_id}:{cell['cell_id']}:{row['take']}")
         intent = dict(
@@ -231,17 +229,3 @@ def _execute(journal, manifest, cell, config, transport, operation, retake_reaso
             processing=row["processing"][-1]["prepared"],
         ),
     )
-
-
-def usable(row):
-    """This take with its latest successful processing, or None."""
-    successful = [revision for revision in row["processing"] if revision["result"]]
-    if successful:
-        selected = successful[-1]
-        return dict(row, result=selected["result"], processing_key=selected["key"])
-    return None
-
-
-def baseline(rows):
-    """Earliest usable take; explicit artistic retakes never replace this baseline."""
-    return next((selected for selected in map(usable, rows) if selected), None)

@@ -6,70 +6,12 @@ from uuid import UUID
 from podgen.episodes.production import dossier
 from podgen.episodes.production.prepare import prepare
 from podgen.research.exa.contents import VERSION, costs
-from podgen.research.hosted.export import export
+from podgen.research.export import export
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.research.hosted.transport import Response
 from tests.episode_production_support import setup_episode
 from tests.source_acquisition_support import ARTICLE
-from tests.test_episode_material_continuation import LineModel, ToolHandoffProvider
-
-MAIN = "https://example.com/article"
-EXTRA = "https://example.org/clock"
-
-
-def reply(**value):
-    return Response(200, {}, json.dumps(value).encode())
-
-
-class Exa:
-    def __init__(self):
-        self.calls = []
-
-    def contents(self, body):
-        self.calls.append(("contents", body["urls"]))
-        return reply(
-            results=[dict(url=url, title="Article", text=ARTICLE) for url in body["urls"]],
-            costDollars=dict(total=0.001 * len(body["urls"])),
-        )
-
-    def submit(self, request, credential):
-        assert credential == "fixture"
-        body = request["body"]
-        self.calls.append(("submit", body["effort"]))
-        assert "Question for plan?" in body["query"] and "source_mode" not in body["query"]
-        assert "quote" not in json.dumps(body["outputSchema"])
-        return reply(id="agent_run_1", object="agent_run", status="queued")
-
-    def get(self, request, job_id, credential):
-        assert credential == "fixture" and job_id == "agent_run_1"
-        self.calls.append(("get", job_id))
-        return reply(
-            id=job_id,
-            object="agent_run",
-            status="completed",
-            request=request["body"],
-            output=dict(
-                structured=dict(
-                    findings=[
-                        dict(
-                            title="A new case",
-                            what="A dated record.",
-                            significance="Explains the mechanism.",
-                            url=EXTRA,
-                        ),
-                        dict(
-                            title="Comparison",
-                            what="The earlier date.",
-                            significance="Compares two dates.",
-                            url=MAIN,
-                        ),
-                    ],
-                    leads=[],
-                )
-            ),
-            costDollars=dict(total=0.025),
-            usage={"searches": 2},
-        )
+from tests.support.episode_material_continuation import LineModel, ToolHandoffProvider
+from tests.support.exa_production import EXTRA, MAIN, Exa
 
 
 def test_episode_gemini_and_exa_share_contents_and_script_checks_still_use_terra(

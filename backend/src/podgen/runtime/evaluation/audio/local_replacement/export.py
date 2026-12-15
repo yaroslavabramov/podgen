@@ -6,13 +6,13 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.evaluation.audio.export_directory import bind_directory, write_json
 from podgen.runtime.evaluation.audio.immutable_export import write_bytes
 from podgen.runtime.evaluation.audio.immutable_export import write_json as immutable_json
+from podgen.runtime.evaluation.audio.replacement_subject import resolve
 
 from ..exchange_history import attempts
 from .approval import verify_proposal
 from .attempts import ledger, state
 from .contracts import contextual, prefix
 from .localization_export import export as export_localization
-from .subject import resolve
 
 
 def export_proposal(journal, proposal_id, folder):

@@ -35,7 +35,6 @@ def resolve(journal, ref):
         raise ContractError("fidelity_assembly_source_mismatch")
     if not source["source"].get("speaker_voices"):
         # Assemblies prepared before the full source carried voices take them from their parts.
-        from .source import merged_voices
 
         parts = [
             journal.base.read(RuntimeRef.model_validate(part["source_ref"]))["source"]
@@ -57,3 +56,13 @@ def resolve(journal, ref):
         profile=manifest["profile"],
         result=result,
     )
+
+
+def merged_voices(sources):
+    """The one voice of each dialogue speaker across the parts; a solo episode has none."""
+    voices = {}
+    for source in sources:
+        for speaker, voice in source.get("speaker_voices", {}).items():
+            if voices.setdefault(speaker, voice) != voice:
+                raise ContractError("assembly_speaker_voice_conflict")
+    return voices

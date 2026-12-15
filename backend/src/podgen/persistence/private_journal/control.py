@@ -168,7 +168,7 @@ def recovery(repo, tx, project, command, previous, rows):
             raise ContractError("private_nested_begin_return_point_missing")
     if command.kind != "authorized_replacement":
         return
-    from podgen.runtime.evaluation.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, VERSION
+    from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, VERSION
 
     authorization = command.data.get("authorization")
     if not isinstance(authorization, dict) or (

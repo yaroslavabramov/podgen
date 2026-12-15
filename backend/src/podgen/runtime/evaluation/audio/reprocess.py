@@ -3,7 +3,7 @@
 from podgen.audio.synthesis.contracts import HttpReceipt, PreparedRequest
 from podgen.domain.errors import ContractError
 
-from .attempts import history
+from .history_snapshot import history
 from .prepare import prepare
 from .results import process_result
 

@@ -10,7 +10,7 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.editorial_staging import STAGING_IMPORTER_VERSION
 from podgen.persistence.repository import Repository
 from podgen.persistence.writing_sources import own_plan_sources
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 def test_fixed_plan_byte_alias_under_new_package_allowed_path_is_rejected_without_body_read(

@@ -12,3 +12,9 @@ class AccessDenied(ContractError):
 
 class Conflict(ContractError):
     pass
+
+
+class RunFailure(Exception):
+    def __init__(self, code, *, run_id=None, invocation_id=None):
+        self.code, self.run_id, self.invocation_id = code, run_id, invocation_id
+        super().__init__(code)

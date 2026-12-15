@@ -13,7 +13,7 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.models.contracts import WireReply
 from tests.authorization_helpers import withdraw_blob
-from tests.test_runtime_operation_boundaries import RemoteStore
+from tests.support.runtime_operation_boundaries import RemoteStore
 
 
 def test_remote_A_revoke_B_without_B_blob_field_discards_event_export(repo, scope, tmp_path, monkeypatch):

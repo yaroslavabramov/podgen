@@ -2,8 +2,8 @@
 
 from copy import deepcopy
 
-from podgen.runtime.models.research_history import ResearchHistory
-from tests.test_research_runtime import research_setup
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
+from tests.support.research_runtime import research_setup
 
 
 def test_appended_metadata_indexes_are_constant_cost_and_never_cache_full_working_bodies(monkeypatch):

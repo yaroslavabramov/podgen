@@ -166,7 +166,7 @@ def charged_rows(journal, root, *, history=None, all_rows=None):
         if row["status"] == "failed" and row["provider_response_id"] is None:
             from .contracts import RunFailure
             from .credit_recovery import refusal_evidence
-            from .source_tool_recovery import TurnEvidence
+            from .turn_evidence import TurnEvidence
 
             view = TurnEvidence(journal, root, row)
             try:

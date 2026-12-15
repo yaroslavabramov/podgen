@@ -10,30 +10,20 @@ import pytest
 
 from podgen.runtime.evaluation.compiler import count_request, response_request
 from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand, command_payload
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.schema_refusal import MESSAGES, evidence
+from podgen.runtime.evaluation.schema_refusal import evidence
 from podgen.runtime.evaluation.technical_recovery import authorize_technical_recovery, validate_retry
 from podgen.runtime.evaluation.usage import attempt_usage
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.contracts import ProviderFault, WireReply
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.messages_tool_policy import KEY, NAVIGATION, VERSION
 from podgen.runtime.models.messages_wire import messages_request
 from tests.source_tool_runtime_support import MemoryJournal
-from tests.test_research_navigation_contract import _profile
-from tests.test_research_runtime import invoke, research_setup
-
-GRAMMAR_ERROR = {"type": "error", "error": {"type": "invalid_request_error", "message": sorted(MESSAGES)[1]}}
-
-
-def request(monkeypatch):
-    journal, profile, limits, corpus = research_setup(monkeypatch)
-    body = journal.request(journal.root)
-    body["model"] = "claude-opus-5-5"
-    body.pop("include", None)
-    profile.provider = "anthropic"
-    return journal, profile, limits, corpus, body
+from tests.support.messages_grammar_recovery import GRAMMAR_ERROR, request
+from tests.support.research_navigation_contract import _profile
+from tests.support.research_runtime import invoke
 
 
 def test_new_anthropic_requests_pin_policy_and_preserve_it_for_count():
@@ -225,7 +215,7 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
         with pytest.raises(RunFailure, match="provider_http_400"):
             invoke(gateway, root, profile, limits)
         parent = journal.invocation(command.run_id, "draft")
-        from podgen.runtime.evaluation.source_tool_recovery import retry_request
+        from podgen.runtime.evaluation.turn_evidence import retry_request
 
         old_body = journal.request(parent)
         failed_body = retry_request(journal, parent)
@@ -271,7 +261,7 @@ def test_old_manifest_snapshot_keeps_legacy_policy_and_new_preview_uses_current(
     from podgen.writing.projection_versions import V9
     from podgen.writing.research_materials.pinning import pin
     from podgen.writing.roles import WriteOutput
-    from tests.test_research_navigation_contract import _plan, research_materials
+    from tests.support.research_navigation_contract import _plan, research_materials
 
     materials = research_materials.__wrapped__()
     profile = _profile("draft")

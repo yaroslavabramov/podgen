@@ -7,6 +7,8 @@ from pydantic import ValidationError
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
+from podgen.runtime.evaluation import author_material, local_readmission, source_tool_contract
+from podgen.runtime.models import reader_transport
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.writing import author_plan, fact_context, prompt_cache, source_passages
 from podgen.writing.craft_reference import pinned_reference
@@ -14,14 +16,13 @@ from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.plan_selection import from_manifest as selection_from_manifest
 from podgen.writing.projection_versions import script_handoff
 from podgen.writing.reading_views import reading_audience
-from podgen.writing.research_materials.source_instruction_variant import (
+from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
 )
 from podgen.writing.revision import verification
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.roles import WriteOutput
 
-from . import author_material, local_readmission, reader_transport, source_tool_contract
 from .contracts import RunFailure
 from .profiles import load_profile
 from .reading_workflow import VERSION, base_stage

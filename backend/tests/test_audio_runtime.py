@@ -13,9 +13,9 @@ from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.prepare import prepare
 from podgen.runtime.evaluation.reading_cycle import outcome_ref
 from tests.audio_cases import config, profile, response, signal
-from tests.test_editorial_independence import invoke
-from tests.test_independent_readings import ReadingProvider, setup_review
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import invoke
+from tests.support.independent_readings import ReadingProvider, setup_review
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 class FakeAudioTransport:

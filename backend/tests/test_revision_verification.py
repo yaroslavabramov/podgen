@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.canonical import digest
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.role_request import compile_reading_request
 from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.runtime.evaluation.wire_budget import check_visible, visible_sizes
@@ -19,22 +19,12 @@ from podgen.writing.reader_schema import VERSION as READER_VERSION
 from podgen.writing.reader_schema import snapshot_model
 from podgen.writing.revision import verification as checks
 from tests import FIXTURES
-from tests.test_editorial_independence import payload
-from tests.test_v5_role_wire import fixture
+from tests.support.editorial_independence import payload
+from tests.support.revision_verification import reconstruct
+from tests.support.v5_role_wire import fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 REVISION_CASES = FIXTURES / "revision-verification"
-
-
-def reconstruct(comparison, current):
-    result = []
-    for block in comparison["previous_script_in_order"]:
-        if "copy_current" in block:
-            span = block["copy_current"]
-            result.extend(current["utterances"][span["first"] : span["last"] + 1])
-        else:
-            result.extend(block["previous_turns"])
-    return dict(utterances=result)
 
 
 @pytest.mark.parametrize(

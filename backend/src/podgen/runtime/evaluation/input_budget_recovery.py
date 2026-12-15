@@ -3,12 +3,13 @@
 from copy import deepcopy
 from uuid import uuid5
 
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.writing.projections import SINGLE_INPUT_TOKEN_LIMIT, VISIBLE_BYTES_LIMIT
 
 from .contracts import RunFailure
 from .input_budget_evidence import request_record, unsent_evidence
-from .source_tool_recovery import evidence_target, resume_authorization, retry_request, turn_input_limits
+from .turn_evidence import evidence_target, lineage, resume_authorization, retry_request
 from .workflow import stages_for
 
 KIND = "input_budget_retry"
@@ -126,3 +127,24 @@ def effective_limits(journal, row, *, manifest=None):
         row = parent
         body, context = journal.request(row), request_record(journal, row)["context"]
     return base.copy()
+
+
+def turn_input_policy(journal, root, *, manifest=None):
+    """A local allowance covers one exact turn, including credit retries of that same request."""
+
+    manifest = manifest if manifest is not None else journal.manifest(root["run_id"])
+    limits = effective_limits(journal, root, manifest=manifest)
+    policy = {None: manifest.get("role_input_budget", DEFAULTS).copy()}
+    for ancestor in reversed(lineage(journal, root)):
+        if ancestor["attempt_kind"] == "input_budget_retry":
+            record = journal.read(
+                RuntimeRef(record_kind="tool_execution", record_id=ancestor["request_record_id"])
+            )
+            policy[record["authorization"]["source_tool_resume"]["turn_index"]] = limits
+            break
+    return policy
+
+
+def turn_input_limits(journal, root, turn_index):
+    policy = turn_input_policy(journal, root)
+    return policy.get(turn_index, policy[None])

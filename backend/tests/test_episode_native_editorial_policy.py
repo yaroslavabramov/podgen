@@ -5,11 +5,12 @@ from uuid import UUID
 
 import pytest
 
+from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production import budget_recovery
 from podgen.episodes.production.editorial_recovery import authorize
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.evaluation import cost_budget, episode_editorial_policy
+from podgen.runtime.evaluation import episode_editorial_policy
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.reading_outcome import audit_outcome
@@ -20,10 +21,10 @@ from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider
 from tests.reading_audit_cases import report
 from tests.source_acquisition_support import ARTICLE, document
-from tests.test_episode_editorial_recovery import UnresolvedProvider
-from tests.test_episode_material_continuation import QUESTION, MaterialProvider, completed
-from tests.test_episode_terminal_cut import rewrite_reply
-from tests.test_run_cost_budget_runtime import expected_cost, spent
+from tests.support.episode_editorial_recovery import UnresolvedProvider
+from tests.support.episode_material_continuation import QUESTION, MaterialProvider, completed
+from tests.support.episode_terminal_cut import rewrite_reply
+from tests.support.run_cost_budget_runtime import expected_cost, spent
 
 EARLIER = "The same effect had been observed in an earlier trial."
 ADDED = "Они впервые увидели эффект."

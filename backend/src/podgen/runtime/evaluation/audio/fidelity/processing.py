@@ -9,10 +9,10 @@ from podgen.audio.media.recognition import clip
 from podgen.audio.recognition.contracts import VERSION, Recognition
 from podgen.audio.recognition.fish import parse
 from podgen.domain.errors import ContractError
+from podgen.runtime.evaluation.audio.snapshots import schema_blob
 
 from .contracts import prefix
 from .deliveries import latest
-from .snapshots import schema_blob
 
 DERIVED = "audio-fidelity-derived-processing/1"
 

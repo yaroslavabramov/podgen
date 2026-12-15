@@ -3,7 +3,7 @@
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
 from podgen.retrieval import RetrievalUnavailable
-from podgen.runtime.models.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 
 from .contracts import RunFailure
 from .source_tool_contract import from_manifest as source_contract

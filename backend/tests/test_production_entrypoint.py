@@ -10,6 +10,7 @@ import pytest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.runtime.evaluation.contracts import RunFailure, RunLimits, WritingRunCommand, command_payload
 from podgen.runtime.evaluation.input_budget_recovery import effective_limits
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.wire_budget import (
     PRODUCTION_INPUT_BUDGET,
     PRODUCTION_RUN_LIMITS,
@@ -17,7 +18,6 @@ from podgen.runtime.evaluation.wire_budget import (
     validate_manifest_budget,
 )
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.writing.behavior import DEFAULT, PRODUCTION, resolve_behavior
 from podgen.writing_cli import parser
 from tests import FIXTURES
@@ -354,7 +354,7 @@ def test_production_reader_adds_audit_and_preserves_the_verified_archive_format(
     from podgen.runtime.evaluation.preview import preview_request
     from podgen.runtime.evaluation.role_schema import response_schema
     from tests.schema_cases import wire_hash, without_descriptions
-    from tests.test_v5_role_wire import fixture
+    from tests.support.v5_role_wire import fixture
 
     expected = (FIXTURES / "reader-v5-schema.sha256").read_text().strip()
     materials, _, _, template, script, *_ = fixture()

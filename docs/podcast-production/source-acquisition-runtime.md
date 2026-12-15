@@ -10,7 +10,7 @@ Use a production repository for the project and existing `Policy` references for
 from uuid import uuid4
 from podgen.domain.contracts.common import CodeProducer
 from podgen.domain.contracts.evidence import SourceRights
-from podgen.sources.acquisition.contracts import (
+from podgen.domain.acquisition import (
     VERSION, AcquisitionProfile, AcquisitionRequest,
 )
 from podgen.sources.acquisition.service import acquire_source
@@ -72,7 +72,7 @@ MediaWiki responses, Jina responses, discovered PDFs and browser captures each h
 ## Re-extracting a saved revision
 
 ```python
-from podgen.sources.acquisition.contracts import ReExtractionRequest
+from podgen.domain.acquisition import ReExtractionRequest
 from podgen.sources.acquisition.reprocess import reprocess_source
 
 result = await reprocess_source(
@@ -91,6 +91,6 @@ result = await reprocess_source(
 ## Dependencies and fallback paths
 
 - The core environment includes Trafilatura, pypdfium2 and PyPDF2. In `marker_with_text_fallback` mode a time-limited Marker worker runs before text-layer fallback. `text_layer_only` skips OCR. A missing worker, timeout or empty extraction is visible in diagnostics.
-- The OCR worker has a separate environment and lockfile. Install it with `uv sync --project backend/ocr --python 3.13`, provision the model weights and set `marker_python_executable` to the absolute path of that environment's Python. The worker project pins Marker 1.5.5, Surya 0.12.1 and transformers 4.57.6 on Python 3.12–3.13. [OCR worker](../../backend/ocr/pyproject.toml)
+- The server launches the packaged OCR script in isolated mode. The worker environment installs only OCR dependencies because Surya and the server require different major versions of pypdfium2. Install it with `uv sync --project backend/ocr --python 3.13`, provision the model weights and set `marker_python_executable` to the absolute path of that environment's Python. The worker project pins Marker 1.5.5, Surya 0.12.1 and transformers 4.57.6 on Python 3.12–3.13. Run the [worker compatibility tests](../../backend/ocr/tests/test_marker_compat.py) with `uv run --project backend/ocr pytest backend/ocr/tests`.
 - New acquisition profiles enable the Chromium fallback. Install the backend's `browser` extra and Chromium (`uv run --project backend --extra browser playwright install chromium`) to make the worker available. The browser guard checks navigation and subrequests, blocks cross-origin assets and service workers and limits the stored result. A rendered capture is a separately identified representation of the page.
 - Jina is opt-in via `enable_jina` and reads its key from `jina_credential_env` (default `JINA_API_KEY`). When it points to a PDF, Podgen records that subsequent fetch as a separate original. The acquisition profile pinned in a historical run determines which routes were available there.

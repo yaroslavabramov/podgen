@@ -8,7 +8,7 @@ from podgen.web.casting.compilation import default_cast
 from podgen.web.config import Preset
 from podgen.writing.hosts import ShowHosts
 from tests.episode_production_support import setup_episode
-from tests.test_dialogue_recording import HOSTS
+from tests.support.dialogue_recording import HOSTS
 
 
 def test_start_pins_selected_storyteller_and_replays_after_progress(

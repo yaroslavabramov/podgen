@@ -14,7 +14,7 @@ from podgen.writing.projections import CONTRACT, indexed_draft
 from podgen.writing.reader_schema import COMPACT_VERSION
 from podgen.writing.revision import verification
 from tests.source_tool_runtime_support import MemoryJournal
-from tests.test_required_recheck_result import review
+from tests.support.required_recheck_result import review
 
 
 def ref(identity):

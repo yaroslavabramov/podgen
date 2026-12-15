@@ -12,7 +12,7 @@ from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.repository import Repository
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from tests.test_private_journal_core import private as private
+from tests.support.private_journal_core import private as private
 
 
 def test_foreign_evaluator_archive_access_is_fresh_and_does_not_grant_run_ownership(private):

@@ -53,7 +53,8 @@ def split_usage(manifest, total):
 
 def terminal_cost_policy(journal, parent, manifest):
     """Keep the tightest existing USD ceiling after charging every subsequent ancestor."""
-    from .. import cost_budget
+    from podgen.domain import cost_budget
+
     from ..total_input_recovery import effective_cost_limit
 
     policy = cost_budget.active(manifest)

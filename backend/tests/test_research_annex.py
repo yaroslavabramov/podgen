@@ -13,8 +13,8 @@ from podgen.runtime.evaluation.research_annex import attach, restore
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.sources.material_requests import SourceAdmission
 from podgen.writing.source_tools import SourceCorpus
-from tests.test_research_navigation_contract import _plan, _profile
-from tests.test_research_navigation_contract import research_materials as research_materials
+from tests.support.research_navigation_contract import _plan, _profile
+from tests.support.research_navigation_contract import research_materials as research_materials
 
 
 @pytest.mark.parametrize("selector_stage", ["plan", "plan-review", None])

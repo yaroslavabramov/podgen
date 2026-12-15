@@ -22,8 +22,8 @@ from podgen.persistence.read_authorization import authorized_read
 from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_publication import append_evaluation_batch
 from podgen.persistence.runtime_records import append_runtime
-from tests.test_execution_parent_privacy import exchange as exchange
-from tests.test_private_journal_privacy import private_scope as private_scope
+from tests.support.execution_parent_privacy import exchange as exchange
+from tests.support.private_journal_privacy import private_scope as private_scope
 
 
 def reference():

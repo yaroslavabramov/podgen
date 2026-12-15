@@ -7,15 +7,15 @@ import pytest
 
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.source_tool_contract import bind
 from podgen.runtime.evaluation.source_tool_trace import successful_read_passages
 from podgen.runtime.models import web_search
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
-from tests.test_export_source_turn_usage import export_saved
-from tests.test_fact_quick_search import search
-from tests.test_research_runtime import answer, invoke, research_setup
-from tests.test_source_tool_runtime import call, final
+from tests.support.export_source_turn_usage import export_saved
+from tests.support.fact_quick_search import search
+from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_runtime import call, final
 
 
 def setup_role(monkeypatch, *, legacy=False):

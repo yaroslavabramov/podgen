@@ -1,11 +1,6 @@
 from uuid import uuid4
 
-from podgen.sources.acquisition.contracts import (
-    VERSION,
-    AcquisitionProfile,
-    AcquisitionRequest,
-    FetchedDocument,
-)
+from podgen.domain.acquisition import VERSION, AcquisitionProfile, AcquisitionRequest, FetchedDocument
 from tests.factories import Factory
 
 ARTICLE = (

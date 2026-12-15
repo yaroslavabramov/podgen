@@ -2,10 +2,10 @@ import json
 
 import pytest
 
+from podgen.domain.acquisition import AcquisitionResult
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict
 from podgen.sources.acquisition import service
-from podgen.sources.acquisition.contracts import AcquisitionResult
 from podgen.sources.acquisition.store import AcquisitionStore
 from tests.source_acquisition_support import ARTICLE, Fetcher, document, setup, simple_pdf
 
@@ -263,7 +263,7 @@ async def test_explicit_local_reprocess_after_extraction_failure_never_refetches
 ):
     from uuid import uuid4
 
-    from podgen.sources.acquisition.contracts import ReExtractionRequest
+    from podgen.domain.acquisition import ReExtractionRequest
     from podgen.sources.acquisition.reprocess import reprocess_source
 
     request, _ = setup(repo, scope, producer)

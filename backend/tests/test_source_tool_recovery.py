@@ -9,12 +9,11 @@ import pytest
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
 from podgen.runtime.evaluation.input_budget_recovery import authorize_input_retry
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.source_tool_trace import successful_read_passages
 from podgen.runtime.evaluation.usage import attempt_usage
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
-from podgen.writing.projections import CONTRACT
-from tests.test_source_tool_runtime import call, final, setup
+from tests.support.source_tool_recovery import invoke, prepare
 
 
 def fixed_plan_command(run_id):
@@ -25,63 +24,6 @@ def fixed_plan_command(run_id):
         plan_mode="fixed-plan",
         plan_editorial_policy=None,
         review_mode=None,
-    )
-
-
-class Server:
-    def __init__(self, mode):
-        self.mode, self.sent = mode, []
-        self.failed = False
-
-    def __call__(self, request):
-        body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(
-                200, json={"input_tokens": 350 if body["metadata"]["podgen_source_turn"] == "1" else 100}
-            )
-        self.sent.append(body)
-        turn = int(body["metadata"]["podgen_source_turn"])
-        if turn == 1 and not self.failed and self.mode != "budget":
-            self.failed = True
-            if self.mode == "unknown":
-                raise httpx2.ReadTimeout("lost acknowledgement", request=request)
-            return httpx2.Response(429, json={"error": {"code": "credit_balance_exhausted"}})
-        return httpx2.Response(
-            200,
-            json=dict(
-                id=f"resp_{len(self.sent)}",
-                model=body["model"],
-                metadata=body["metadata"],
-                status="completed",
-                output=[call(turn + 1)] if turn < 2 else [final()],
-                usage=dict(input_tokens=350 if turn == 1 else 100, output_tokens=10),
-            ),
-        )
-
-
-def prepare(monkeypatch, mode):
-    journal, profile, limits, corpus = setup(monkeypatch)
-    if mode == "budget":
-        journal.snapshot.update(
-            input_contract=CONTRACT, role_input_budget=dict(visible_bytes=1000000, input_tokens=200)
-        )
-        journal.records[journal.root["request_record_id"]]["context"] = {"role_input_contract": CONTRACT}
-    server = Server(mode)
-
-    # count requests intentionally have no metadata, so infer their turn from preserved input.
-    def handler(request):
-        if request.url.path.endswith("/input_tokens"):
-            body = json.loads(request.content)
-            count = 350 if len(body["input"]) == 3 else 100
-            return httpx2.Response(200, json={"input_tokens": count})
-        return server(request)
-
-    return journal, profile, limits, corpus, server, handler
-
-
-def invoke(gateway, row, profile, limits, totals=None):
-    return gateway.invoke(
-        row.copy(), profile, limits=limits, totals=totals or dict(input=0, output=0), guard=lambda: None
     )
 
 

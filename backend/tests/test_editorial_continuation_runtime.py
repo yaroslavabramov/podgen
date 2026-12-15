@@ -18,9 +18,9 @@ from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.evaluation.service import WritingEvaluation
 from tests.editorial_continuation_cases import EditorialProvider
 from tests.source_excerpt_cases import pin_before_reading_audit
-from tests.test_editorial_independence import invoke
-from tests.test_independent_readings import setup_review
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import invoke
+from tests.support.independent_readings import setup_review
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 def exhausted(own_dataset, tmp_path, monkeypatch, revisions=2):

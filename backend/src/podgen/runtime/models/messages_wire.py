@@ -132,7 +132,7 @@ def messages_request(body, *, counting=False):
     if not counting:
         result.update(max_tokens=body["max_output_tokens"], stream=False)
     if body.get("metadata", {}).get("podgen_prompt_cache_layout") == "research-role-prefix/2":
-        from podgen.runtime.evaluation.research_cache_layout import validate_boundaries
+        from podgen.runtime.models.research_cache_layout import validate_boundaries
 
         validate_boundaries(result)
     return result

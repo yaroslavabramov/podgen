@@ -104,7 +104,7 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
         if not credential:
             return {**status(journal, projection=saved), "operation_error": "credential_missing"}
         action = "cancel" if operation == "cancel" else "get" if current else "submit"
-        from podgen.runtime.dispatch import before_external
+        from podgen.domain.dispatch import before_external
 
         before_external("hosted_research_" + action, str(journal.run_id))
         key = f"exchange:{saved['exchanges'] + 1}"

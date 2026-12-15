@@ -10,16 +10,16 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation import source_tool_contract as contract
+from podgen.runtime.evaluation.invocation.research_turn_request import normal_request
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.models.messages_wire import messages_request
-from podgen.runtime.models.research_turn_request import normal_request
 from podgen.runtime.models.research_window import checkpoint_request
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projections import role_payload
 from podgen.writing.research_materials import fact_source_mode
-from tests.test_research_navigation_contract import BASELINE, _plan, _profile
-from tests.test_research_navigation_contract import research_materials as materials_fixture
+from tests.support.research_navigation_contract import BASELINE, _plan, _profile
+from tests.support.research_navigation_contract import research_materials as materials_fixture
 
 
 @pytest.fixture
@@ -197,7 +197,7 @@ def test_pre_revision_tools_remain_exact_on_resume():
 
 @pytest.mark.parametrize("field", ["offset", "nonexistent"])
 def test_field_guidance_has_exactly_one_owner(field):
-    from podgen.writing.source_tools.contracts import Search, function
+    from podgen.writing.source_arguments import Search, function
 
     with pytest.raises(ContractError, match="invalid_tool_field_description"):
         function("search_sources", Search, "Find passages.", **{field: "Replacement"})

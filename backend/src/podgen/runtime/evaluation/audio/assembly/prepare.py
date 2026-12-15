@@ -1,8 +1,8 @@
 from podgen.audio.media.processing import tools
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
+from podgen.runtime.evaluation.audio.snapshots import schema_blob
 
-from ..fidelity.snapshots import schema_blob
 from .contracts import prefix
 from .source import prepare_sources
 

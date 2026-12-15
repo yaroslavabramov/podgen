@@ -1,7 +1,12 @@
 import { afterEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+
+// Allow asynchronous renders on a busy runner without adding a fixed sleep.
+configure({ asyncUtilTimeout: 3000 });
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   localStorage.clear();
   window.location.hash = '';
 });

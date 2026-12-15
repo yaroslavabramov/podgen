@@ -21,26 +21,8 @@ from podgen.writing.revision import task_verification, verification
 from tests.assignment_cases import case
 from tests.source_excerpt_cases import Captured, CaptureGateway
 from tests.source_excerpt_cases import release_before_reading_audit as release
-from tests.test_revision_verification import reconstruct
-
-
-def complete(journal, row, value):
-    ref = journal.save(
-        dict(value, request_ref=dict(record_kind="tool_execution", record_id=str(row["request_record_id"])))
-    )
-    row.update(status="completed", output_record_id=RuntimeRef.model_validate(ref).record_id)
-    return ref
-
-
-def previous_review(journal, run_id, stage, script, script_ref, review):
-    row = journal.prepare(run_id, stage, {}, dict(script_ref=script_ref, script_hash=digest(script)))
-    return complete(
-        journal,
-        row,
-        dict(
-            output=review, stage=stage, run_id=str(run_id), script_ref=script_ref, script_hash=digest(script)
-        ),
-    )
+from tests.support.production_recheck import complete, previous_review
+from tests.support.revision_verification import reconstruct
 
 
 @pytest.mark.parametrize(
@@ -255,7 +237,7 @@ def test_recheck_contract_isolated_sources_and_independent_copies():
 
 
 def test_v1_schema_frozen_while_v2_uses_pinned_production_descriptions(monkeypatch):
-    from podgen.writing import compact_editorial_descriptions, reader_schema
+    from podgen.writing import compact_editorial_descriptions, reader_descriptions
 
     legacy_hash = "780ca0614d53f4df896dca830c1ae3f866261889e7abe962615048e2b0678983"
     assert digest(verification.schema()) == legacy_hash
@@ -271,7 +253,7 @@ def test_v1_schema_frozen_while_v2_uses_pinned_production_descriptions(monkeypat
         new["properties"]["findings"]["description"]
         == compact_editorial_descriptions.READER_FIELDS["findings"]
     )
-    monkeypatch.setitem(reader_schema.FIELDS, "listener_answer", "Future wording.")
+    monkeypatch.setitem(reader_descriptions.FIELDS, "listener_answer", "Future wording.")
     assert digest(verification.schema(reader_schema_version=COMPACT_VERSION)) == legacy_hash
     for stage in ("reader-review", "fact-review", "fact-review-1", "fact-review-2"):
         assert response_schema(stage, CONTRACT, reader_schema_version=COMPACT_VERSION) == response_schema(

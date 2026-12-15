@@ -14,7 +14,7 @@ from podgen.writing.reader_feedback import ReaderFeedback
 from podgen.writing.reader_schema import V1, VERSION
 from podgen.writing.roles import WriteOutput
 from tests.schema_cases import wire_hash
-from tests.test_v5_role_wire import fixture
+from tests.support.v5_role_wire import fixture
 
 
 def feedback(scale="whole_episode"):

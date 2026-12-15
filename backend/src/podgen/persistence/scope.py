@@ -3,8 +3,8 @@
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 
+from .artifact_policy import CONFIG_KINDS, HIDDEN_KINDS
 from .database import one
-from .repository import CONFIG_KINDS, HIDDEN_KINDS
 
 
 class ScopeAccess:

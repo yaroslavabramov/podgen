@@ -46,34 +46,3 @@ def resolve(journal, ref):
         repair_depth=result["repair_depth"],
         origin_part_ref=manifest["origin_part_ref"],
     )
-
-
-def validate_replacements(journal, config):
-    from ..subject_contracts import SynthesisPart
-    from ..subjects import audio_subject
-
-    parent = audio_subject(journal, config.parent_subject)
-    if config.parent_subject.kind == "comparison_result":
-        old = [SynthesisPart(kind="comparison_result", ref=config.parent_subject.ref)]
-    elif config.parent_subject.kind == "assembly":
-        old = [
-            SynthesisPart(
-                kind=p.get("source_kind", "comparison_result"),
-                ref=RuntimeRef.model_validate(p["source_result_ref"]),
-            )
-            for p in parent["result"]["frame_map"]
-        ]
-    else:
-        raise ContractError("legacy_assembly_requires_legacy_parent")
-    if len(old) != len(config.bindings):
-        raise ContractError("replacement_must_preserve_original_fragment_boundaries")
-    for before, after in zip(old, config.bindings, strict=True):
-        if before == after:
-            continue
-        if after.kind != "repair_part":
-            raise ContractError("replacement_requires_historical_repair_part")
-        part = resolve(journal, after.ref)
-        if part["result"]["parent_subject"] != config.parent_subject.model_dump(mode="json") or part[
-            "result"
-        ]["parent_part"] != before.model_dump(mode="json"):
-            raise ContractError("replacement_repair_is_for_different_parent_or_fragment")

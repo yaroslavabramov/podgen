@@ -37,7 +37,9 @@ def test_marker_worker_hard_timeout(monkeypatch):
 
 def test_marker_worker_uses_configured_python_and_saved_file(monkeypatch):
     def run(cmd, **kwargs):
-        assert cmd[0] == "qualified-python" and cmd[cmd.index("--input") + 1] == "saved.pdf"
+        assert cmd[:2] == ["qualified-python", "-I"]
+        assert Path(cmd[2]).samefile(Path(pdf.__file__).with_name("marker_worker.py"))
+        assert cmd[cmd.index("--input") + 1] == "saved.pdf"
         Path(cmd[cmd.index("--output") + 1]).write_text("Marker markdown", encoding="utf-8")
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
@@ -81,7 +83,7 @@ async def test_explicit_text_layer_only_never_starts_marker(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_document_extractor_honors_text_layer_only_profile(monkeypatch):
-    from podgen.sources.acquisition.contracts import AcquisitionProfile, FetchedDocument
+    from podgen.domain.acquisition import AcquisitionProfile, FetchedDocument
     from podgen.sources.extraction.extract import DocumentExtractors
 
     def forbidden(*args):

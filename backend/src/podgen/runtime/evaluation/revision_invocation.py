@@ -99,7 +99,7 @@ def prepare(journal, stage, manifest, *, script, script_ref, readings, reading_r
             or record["script_hash"] != digest(script)
         ):
             raise Conflict("revision_readings_binding_mismatch")
-    from .editorial_continuation.source import offset
+    from .editorial_continuation.manifest import offset
 
     selection = script_revision.operation(
         script,

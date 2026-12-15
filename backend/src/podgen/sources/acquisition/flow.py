@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from .contracts import LEGACY_REQUEST
+from podgen.domain.acquisition import LEGACY_REQUEST
+
 from .fallbacks import jina_request, mediawiki_url, promoted_pdf
 
 

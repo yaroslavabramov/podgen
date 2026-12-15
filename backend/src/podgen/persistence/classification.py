@@ -2,7 +2,7 @@
 
 from .database import query
 from .privacy_graph import hash_batches, protected_alias_origins, protected_hash_origins, protected_hashes
-from .publication_scope import access_mutation
+from .read_authorization import access_mutation
 
 
 def _mark(tx, project, origins, *, artifact=False, execution=False):
@@ -29,7 +29,7 @@ def _mark(tx, project, origins, *, artifact=False, execution=False):
 def _classify(tx, project, *, artifact_id=None, runtime_ids=()):
     """Legacy/import publication preserves historical forward-reference closure.
 
-    ExecutionStore exclusively uses protect_owned; ordinary receipts never enter
+    The execution record writer uses protect_owned; ordinary receipts never enter
     this semantic writer, including its support for late imported aliases.
     """
     origins = (
@@ -60,7 +60,7 @@ def protect_owned(tx, project, owned, *, artifact=False):
     fresh = {sha: owner for sha, owner in owned.items() if sha not in known}
     if not fresh:
         return
-    from .publication_scope import AccessChange, notify
+    from .read_authorization import AccessChange, notify
 
     try:
         _mark(tx, project, fresh, artifact=artifact)

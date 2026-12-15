@@ -3,15 +3,16 @@
 import json
 from uuid import uuid4
 
+from podgen.domain import cost_budget
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation import cost_budget
 from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.runtime.evaluation.total_input_recovery import effective_cost_limit
 from tests.research_material_provider import ResearchProvider
-from tests.test_research_material_resolver import fixture
+from tests.support.research_material_resolver import fixture
+from tests.support.run_cost_budget_runtime import expected_cost, spent
 
 
 def start(repo, scope, producer, monkeypatch):
@@ -51,20 +52,6 @@ def start(repo, scope, producer, monkeypatch):
     )
     provider = ResearchProvider()
     return command, provider, WritingEvaluation(repo, lambda profile: provider, material_acquirer=acquire)
-
-
-def expected_cost(provider):
-    # The local double reports 100 uncached input and 100 output tokens per response.
-    rates = cost_budget.RATES
-    return sum(
-        int(100 * float(rates[body["model"]]["input"]) + 100 * float(rates[body["model"]]["output"]))
-        for body in provider.requests
-    )
-
-
-def spent(journal, run_id):
-    journal.execution.invalidate()
-    return journal.execution.current_head(run_id)["accounting"].get(cost_budget.FIELD, 0)
 
 
 def test_receipts_charge_the_pinned_usd_budget_instead_of_tokens(repo, scope, producer, monkeypatch):

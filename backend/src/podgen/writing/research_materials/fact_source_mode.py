@@ -81,3 +81,11 @@ def initialize(corpus, materials, source_type):
             corpus.documents[source.source_id] = source_type(
                 source.title, loaded[spec.source_path].text, spec.sha256
             )
+
+
+def for_request(manifest, stage):
+    from .source_instruction_variant import from_manifest
+
+    if not (manifest.get("source_tool_contract") or {}).get(KEY):
+        return None
+    return from_manifest(manifest, stage)

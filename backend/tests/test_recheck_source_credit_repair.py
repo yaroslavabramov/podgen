@@ -11,15 +11,15 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.recheck_request import semantic_request
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.evaluation.review_repair import apply_anchor_repair, prepare_anchor_repair
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.writing.fact_review import FactFeedback
 from podgen.writing.projections import CONTRACT, indexed_draft
 from tests.recheck_repair_cases import RepairJournal, ref
-from tests.test_source_tool_runtime import call, setup
+from tests.support.source_tool_runtime import call, setup
 
 
 class RecoveryRepairJournal(RepairJournal):

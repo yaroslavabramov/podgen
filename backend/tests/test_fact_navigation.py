@@ -8,11 +8,11 @@ from uuid import uuid4
 
 import pytest
 
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.models.fact_navigation import entry_catalog
-from podgen.runtime.models.research_history import ResearchHistory
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.research_materials.fact_navigation import KEY, VERSION, enabled
-from tests.test_research_runtime import research_setup
+from tests.support.research_runtime import research_setup
 
 
 def setup(monkeypatch, *, enabled=True):
@@ -181,9 +181,9 @@ def test_unavailable_model_view_and_history_keep_technical_receipt_separate(monk
 def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
     import httpx2
 
-    from podgen.runtime.models.gateway import ModelGateway
+    from podgen.runtime.evaluation.invocation.gateway import ModelGateway
     from podgen.runtime.models.openai_provider import OpenAIProvider
-    from tests.test_research_runtime import answer, final, invoke
+    from tests.support.research_runtime import answer, final, invoke
 
     journal, profile, limits, corpus = research_setup(monkeypatch)
     journal.root["stage"] = "fact-review"

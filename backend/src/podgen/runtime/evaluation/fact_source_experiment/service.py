@@ -6,7 +6,7 @@ from pathlib import Path
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.research.materials.resolver import ResearchMaterialResolver
-from podgen.runtime.models.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.writing.research_materials.fact_source_mode import VERSION
 from podgen.writing.source_tools import SourceCorpus
 

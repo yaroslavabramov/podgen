@@ -155,7 +155,7 @@ def test_audit_anchors_participate_in_validation_and_address_only_repair(fact):
 def test_all_audit_schemas_have_provider_supported_reference_nodes(stage):
     from podgen.runtime.evaluation.role_schema import response_schema
     from podgen.writing.revision.verification import bind_assignments
-    from tests.test_model_wire_schema import assert_reference_nodes
+    from tests.support.model_wire_schema import assert_reference_nodes
 
     native = response_schema(
         stage,
@@ -173,7 +173,7 @@ def test_actual_first_audit_requests_have_provider_supported_reference_nodes(sta
 
     from podgen.runtime.evaluation.preview import preview_request
     from tests.source_excerpt_cases import data_and_profile
-    from tests.test_model_wire_schema import assert_reference_nodes
+    from tests.support.model_wire_schema import assert_reference_nodes
 
     materials, _, _, _, script, _, _, _, profile = data_and_profile()
     body = preview_request(uuid4(), stage, profile(stage), materials, draft=script)

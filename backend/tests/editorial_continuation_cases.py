@@ -5,9 +5,9 @@ from copy import deepcopy
 
 from podgen.runtime.models.contracts import WireReply
 from tests.revision_cases import scope
-from tests.test_editorial_independence import payload
-from tests.test_independent_readings import ReadingProvider
-from tests.test_revision_verification_runtime import CheckingProvider
+from tests.support.editorial_independence import payload
+from tests.support.independent_readings import ReadingProvider
+from tests.support.revision_verification_runtime import CheckingProvider
 
 
 class EditorialProvider(CheckingProvider):

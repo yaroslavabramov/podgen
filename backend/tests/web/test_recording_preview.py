@@ -8,13 +8,13 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.web.auditions.execution import execute
 from podgen.web.auditions.preview_preparation import prepare
 from podgen.web.casting.compilation import default_cast
-from podgen.web.casting.routes import AuditionInput
+from podgen.web.casting_routes import AuditionInput
 from podgen.web.config import Preset
 from podgen.writing.hosts import ShowHosts
 from tests.episode_production_support import Speech, setup_episode
-from tests.test_dialogue_recording import HOSTS
-from tests.test_independent_readings import ReadingProvider
-from tests.web.test_casting import ConversationProvider, Voices
+from tests.support.casting import ConversationProvider, Voices
+from tests.support.dialogue_recording import HOSTS
+from tests.support.independent_readings import ReadingProvider
 
 
 @pytest.mark.parametrize("language", ["ru", "en"])

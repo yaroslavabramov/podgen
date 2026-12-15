@@ -24,10 +24,10 @@ from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
 from podgen.runtime.evaluation import model_turns
 from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.research_context import ResearchContext
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.models.gateway import ModelGateway
-from podgen.runtime.models.research_context import ResearchContext
-from podgen.runtime.models.research_history import ResearchHistory
 from tests.private_journal_legacy_fixture import HISTORY_TABLES, WRITERS
 
 UNKNOWN = "submission_acknowledgement_unknown|invocation_requires_new_attempt_or_reconciliation"
@@ -238,9 +238,12 @@ def test_unknown_legacy_submit_stays_uncertain_without_external_calls_or_old_wri
 
 @pytest.mark.parametrize("state", ["captured_tool", "captured_structured"])
 def test_captured_legacy_response_continues_tools_without_provider_or_old_writes(archive, state):
+    from podgen.runtime.evaluation.invocation.research_continuation import (
+        structured_call,
+        structured_requests,
+    )
+    from podgen.runtime.evaluation.invocation.tool_execution import execute_tool, parse_tool_calls
     from podgen.runtime.evaluation.provider_evidence import register_structured
-    from podgen.runtime.models.research_continuation import structured_call, structured_requests
-    from podgen.runtime.models.tool_gateway import _calls, _execute
 
     case = _case(archive, state)
     response = _resume(case, SimpleNamespace(count=_forbidden, submit=_forbidden, retrieve=_forbidden))
@@ -254,7 +257,7 @@ def test_captured_legacy_response_continues_tools_without_provider_or_old_writes
         )
         calls = [dict(call, decision_entry_id=str(decision)) for call in calls]
     else:
-        calls = _calls(response)
+        calls = parse_tool_calls(response)
     assert len(calls) == 1
     used = []
 
@@ -264,14 +267,14 @@ def test_captured_legacy_response_continues_tools_without_provider_or_old_writes
 
     corpus = SimpleNamespace(execute=execute)
     contract = dict(definitions=[dict(name=calls[0]["name"], parameters=dict(type="object"))])
-    result = _execute(journal, root, corpus, contract, calls[0], 0, 0, lambda: None, history)
+    result = execute_tool(journal, root, corpus, contract, calls[0], 0, 0, lambda: None, history)
     assert result == dict(synthetic="complete saved tool result")
     assert len(used) == 1
     # A new owner must replay the captured tool result without executing it again.
     fresh = EvaluationJournal(case.repo, case.project)
     current = fresh.invocation(case.run_id, "draft")
     assert (
-        _execute(
+        execute_tool(
             fresh,
             current,
             SimpleNamespace(execute=_forbidden),

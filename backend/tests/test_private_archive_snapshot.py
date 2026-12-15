@@ -9,11 +9,11 @@ from sqlalchemy import event
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.model_turns import TurnJournal
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.gateway import ModelGateway
-from tests.test_model_step_publication import run, setup
-from tests.test_runtime_operation_boundaries import RemoteStore
+from tests.support.model_step_publication import run, setup
+from tests.support.runtime_operation_boundaries import RemoteStore
 
 
 def _revoke(repo, project):

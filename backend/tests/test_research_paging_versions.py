@@ -7,7 +7,7 @@ import pytest
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.source_tool_contract import create, from_manifest
 from podgen.writing.source_tools import SourceCorpus
-from tests.test_frozen_source_tools import materials as source_materials
+from tests.support.frozen_source_tools import materials as source_materials
 
 
 def test_read_source_default_is_explicitly_pinned_not_inferred_from_maximum():

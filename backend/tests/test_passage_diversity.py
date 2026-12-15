@@ -20,10 +20,10 @@ from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from podgen.writing.research_materials.tool_catalog import search as search_declaration
-from podgen.writing.source_tools.contracts import definitions
+from podgen.writing.source_arguments import definitions
 from podgen.writing.source_tools.corpus import Source
 from tests.source_search_support import TinyModels
-from tests.test_source_search_index import admitted
+from tests.support.source_search_index import admitted
 
 
 def document(text):

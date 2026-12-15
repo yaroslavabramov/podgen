@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, Field, StringConstraints, field_validator, model_validator
 
 from podgen.domain.contracts.common import UUID, ArtifactRef, Contract, PositiveInt, RuntimeRef
+from podgen.domain.errors import RunFailure as RunFailure
 from podgen.writing.behavior import CANDIDATES, NARRATIVES, PRODUCTION, ProfileName
 from podgen.writing.recording import RecordingSpec
 
@@ -217,12 +218,6 @@ class WritingRunCommand(Contract):
         ):
             raise ValueError("editorial_behavior_requires_independent_readings")
         return self
-
-
-class RunFailure(Exception):
-    def __init__(self, code, *, run_id=None, invocation_id=None):
-        self.code, self.run_id, self.invocation_id = code, run_id, invocation_id
-        super().__init__(code)
 
 
 def command_payload(command):

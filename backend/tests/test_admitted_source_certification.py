@@ -10,7 +10,7 @@ from podgen.runtime.evaluation.reading_outcome import read_outcome
 from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.runtime.models.contracts import WireReply
 from tests.research_material_provider import ResearchProvider
-from tests.test_research_material_resolver import fixture
+from tests.support.research_material_resolver import fixture
 
 
 class AdmittingProvider(ResearchProvider):

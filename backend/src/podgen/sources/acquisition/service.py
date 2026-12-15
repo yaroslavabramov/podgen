@@ -1,9 +1,9 @@
 """Acquire saved versions of research URLs without rerunning successful fetches."""
 
+from podgen.domain.acquisition import LEGACY_REQUEST, AcquisitionRequest, AcquisitionResult
 from podgen.sources.extraction.extract import DocumentExtractors
 
 from .browser import BrowserSourceFetcher
-from .contracts import LEGACY_REQUEST, AcquisitionRequest, AcquisitionResult
 from .flow import AcquisitionFlow, FetchStep
 from .http import HttpSourceFetcher
 from .network import _check_ssrf

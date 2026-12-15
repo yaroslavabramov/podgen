@@ -11,12 +11,12 @@ from podgen.domain.errors import Conflict
 from podgen.runtime.evaluation.contracts import RunFailure, RunLimits
 from podgen.runtime.evaluation.input_budget_evidence import unsent_evidence
 from podgen.runtime.evaluation.input_budget_recovery import effective_limits
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.recovery import authorize_recovery
 from podgen.runtime.evaluation.usage import prior_attempt_usage
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.gateway import ModelGateway
-from tests.test_writing_evaluation import setup_writer as setup_writer
+from tests.support.writing_evaluation import setup_writer as setup_writer
 
 
 class CountedProvider:

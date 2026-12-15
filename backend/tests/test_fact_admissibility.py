@@ -17,17 +17,9 @@ from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.reading_audit.registry import model, schema
 from podgen.writing.reading_audit.validation import validate
 from tests import FIXTURES
-from tests.reading_audit_cases import SCRIPT, recheck_context, report
+from tests.reading_audit_cases import SCRIPT, factual, recheck_context, report
 from tests.revision_cases import scope
 from tests.schema_cases import without_descriptions
-
-
-def factual(*, context=None, required=False):
-    value = report(fact=True, context=context, required=required)
-    for area in value["audit"]["areas"]:
-        if area["status"] == "unchecked":
-            area.update(status="not_applicable", explanation="No assertion of this kind in this fixture.")
-    return value
 
 
 def check(value, context=None, *, version=ADMISSIBILITY_VERSION, script=SCRIPT):

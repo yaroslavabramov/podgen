@@ -4,12 +4,11 @@ import io
 from contextlib import contextmanager
 from uuid import uuid5
 
+from podgen.domain.acquisition import VERSION, AcquisitionRequest
 from podgen.domain.contracts.common import CodeProducer, RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one, query
-
-from .contracts import VERSION, AcquisitionRequest
 
 
 class AcquisitionStore:

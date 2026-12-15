@@ -10,7 +10,7 @@ import pytest
 )
 def test_retained_h_compaction_has_exact_optional_read_and_preserves_backend(monkeypatch, mode):
     from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
-    from tests.test_reading_audit_evidence import catalog
+    from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
     from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
@@ -65,7 +65,7 @@ def test_retained_h_compaction_has_exact_optional_read_and_preserves_backend(mon
 def test_absent_read_source_keeps_full_evidence_even_when_selector_is_unique(monkeypatch):
     from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
     from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
-    from tests.test_reading_audit_evidence import catalog
+    from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
     value = current_catalog(journal, root, materials, index, corpus)["E1"]
@@ -87,7 +87,7 @@ def test_long_optional_read_uses_normal_pagination_to_the_original_range_end():
     from podgen.runtime.evaluation.reading_audit.evidence import snapshots
     from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
     from podgen.writing.source_tools import SourceCorpus
-    from tests.test_frozen_source_tools import materials
+    from tests.support.frozen_source_tools import materials
 
     raw = "αβγδε " * 5000
     source = materials(raw)
@@ -118,7 +118,7 @@ def test_unavailable_source_in_current_tool_scope_stays_inline(monkeypatch):
 
     from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
     from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
-    from tests.test_reading_audit_evidence import catalog
+    from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
     value = current_catalog(journal, root, materials, index, corpus)["E1"]
@@ -144,7 +144,7 @@ def test_new_contract_does_not_turn_ambiguous_packet_h_into_a_source_read(monkey
     from podgen.domain.errors import ContractError
     from podgen.runtime.evaluation.reading_audit import evidence
     from podgen.runtime.evaluation.reading_audit.lifecycle import _locator
-    from tests.test_reading_audit_evidence import catalog
+    from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
     value = deepcopy(evidence.current_catalog(journal, root, materials, index, corpus)["B1"])
@@ -159,7 +159,7 @@ def test_bounded_recheck_keeps_contested_text_within_budget_and_sends_each_passa
 
     from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
     from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
-    from tests.test_reading_audit_evidence import catalog
+    from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
     value = deepcopy(current_catalog(journal, root, materials, index, corpus)["E1"])

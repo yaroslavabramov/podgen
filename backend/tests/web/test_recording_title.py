@@ -7,7 +7,7 @@ from podgen.web.config import Preset
 from podgen.writing.hosts import ShowHosts
 from podgen.writing.recording import RecordingSpec, data
 from tests.episode_production_support import setup_episode
-from tests.test_dialogue_recording import HOSTS
+from tests.support.dialogue_recording import HOSTS
 
 
 def test_web_dialogue_titles_are_pinned_and_old_preparations_replay(

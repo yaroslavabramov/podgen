@@ -4,13 +4,12 @@ import re
 from bisect import bisect_right
 from uuid import uuid5
 
+from podgen.domain.acquisition import AcquiredSource
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.persistence.artifact_preparation import prepare
 from podgen.sources.extraction.quality import assess_web_fetch_health
 from podgen.sources.extraction.quality.patterns import _HTTP_ERROR_MAX_CHARS
-
-from .contracts import AcquiredSource
 
 
 def availability(document, extracted, profile):

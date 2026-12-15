@@ -12,7 +12,7 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.operation_guard import OperationGuard
 from podgen.runtime.evaluation.profiles import create_profile
 from tests.authorization_helpers import withdraw_blob
-from tests.test_research_material_resolver import fixture
+from tests.support.research_material_resolver import fixture
 
 
 @pytest.mark.parametrize("withdraw", ["source", "fixed"])

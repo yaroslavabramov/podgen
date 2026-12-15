@@ -11,8 +11,8 @@ from podgen.persistence.database import query
 from podgen.runtime.evaluation.contracts import RunFailure, RunLimits
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from tests.test_writing_evaluation import FakeProvider, run
-from tests.test_writing_evaluation import setup_writer as setup_writer
+from tests.support.writing_evaluation import FakeProvider, run
+from tests.support.writing_evaluation import setup_writer as setup_writer
 
 
 @pytest.mark.parametrize("automatic", [False, True])
@@ -133,7 +133,7 @@ def test_repair_parent_must_be_original_review_in_same_run(repo, setup_writer):
             )
 
 
-@pytest.mark.parametrize("fault", ["invalid-json", "incomplete", "timeout", "refusal"])
+@pytest.mark.parametrize("fault", ["invalid-json", "incomplete", "refusal"])
 def test_anchor_recovery_rejects_other_review_failures(repo, setup_writer, fault):
     command, loader, _ = setup_writer
     provider = FakeProvider()
@@ -149,6 +149,33 @@ def test_anchor_recovery_rejects_other_review_failures(repo, setup_writer, fault
         run(repo, command, loader, provider, repair=True)
     assert len(provider.requests) == 2
     assert len(EvaluationJournal(repo, command.project_id).attempts(command.run_id, "review")) == 1
+
+
+def test_ambiguous_review_allows_only_a_budget_checked_technical_retry(repo, setup_writer):
+    command, loader, _ = setup_writer
+    provider = FakeProvider()
+
+    def lose_review():
+        if len(provider.requests) == 2:
+            provider.fault = "timeout"
+
+    provider.on_submit = lose_review
+    with pytest.raises(RunFailure, match="provider_transport_outcome_unknown"):
+        run(repo, command, loader, provider)
+    journal = EvaluationJournal(repo, command.project_id)
+    (original,) = journal.attempts(command.run_id, "review")
+    assert original["status"] == "outcome_unknown"
+
+    # The unknown response reserves the remaining budget. Authorizing a
+    # technical replacement must not submit it or create a selector repair.
+    with pytest.raises(RunFailure, match="run_token_budget_exceeded"):
+        run(repo, command, loader, provider, repair=True)
+    first, retry = journal.attempts(command.run_id, "review")
+    assert first == original
+    assert retry["attempt_kind"] == "technical_retry"
+    assert retry["operation_kind"] == "role"
+    assert retry["parent_invocation_id"] == original["invocation_id"]
+    assert len(provider.requests) == 2
 
 
 def test_repair_checks_source_access_after_token_count(repo, scope, producer, setup_writer):

@@ -5,9 +5,9 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from podgen.domain import cost_budget
 from podgen.episodes.production import budget_recovery, providers
 from podgen.episodes.production.journal import ProductionJournal
-from podgen.runtime.evaluation import cost_budget
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.total_input_recovery import COST_FAILURE, effective_cost_limit
@@ -15,7 +15,7 @@ from podgen.web.commands import execute
 from podgen.web.config import Preset
 from podgen.web.worker import Worker
 from tests.episode_production_support import setup_episode
-from tests.test_run_cost_budget_runtime import expected_cost
+from tests.support.run_cost_budget_runtime import expected_cost
 
 
 def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer, monkeypatch, show_body):

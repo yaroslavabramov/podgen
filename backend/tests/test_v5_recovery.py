@@ -1,65 +1,21 @@
 """Offline ordinary CLI recovery keeps the frozen V5 catalogue and original replies."""
 
-import json
 from copy import deepcopy
 
 import pytest
 
 from podgen import writing_cli
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.models.contracts import WireReply
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences
 from podgen.writing.projection_versions import V5
 from tests.credit_provider import CreditProvider
 from tests.historical_revisions import historical_revision_manifest
-from tests.own_plan_provider import proposal
 from tests.stage_pause import pause_before_count
-from tests.test_card_ids import admitted, legacy
-from tests.test_editorial_independence import invoke, payload
-from tests.test_listener_question_flow import QuestionFlowProvider
-from tests.test_own_plan import own_dataset as own_dataset
-from tests.test_plan_author_contract import CurrentPlanProvider
-
-
-class RecoveryProvider(CurrentPlanProvider):
-    def __init__(self, references, packet, mode):
-        super().__init__(
-            ("revise", "keep"),
-            invalid="fact-review" if mode == "anchor" else None,
-        )
-        initial = proposal(
-            dict(
-                material_catalog=references.aliases,
-                speaker_labels=[s.label for s in packet.assignment.speakers],
-            ),
-            "wire",
-        )
-        initial["plan"]["acts"][0]["prerequisite_concepts"] = ["A prerequisite remains complete."]
-        script = dict(
-            utterances=[
-                dict(speaker=s.label, text=f"Exact words {index}.")
-                for index, s in enumerate(packet.assignment.speakers)
-            ]
-        )
-        self.upstream = QuestionFlowProvider(initial, script, "The accepted question remains whole?")
-        self.break_target = mode == "target"
-        self.responses = {}
-
-    def submit(self, body, *, client_request_id):
-        reply = super().submit(body, client_request_id=client_request_id)
-        stage = body["metadata"]["podgen_stage"]
-        # Include actual short material refs in the review and its repaired version.
-        if stage.startswith("plan-review") and body["text"]["format"]["name"] != "plan_target_choices":
-            response = json.loads(reply.body)
-            content = response["output"][0]["content"][0]
-            review = json.loads(content["text"])
-            for finding in review["findings"]:
-                finding["material_refs"] = ["M1"]
-            content["text"] = json.dumps(review, ensure_ascii=False)
-            reply = WireReply(json.dumps(response, ensure_ascii=False).encode())
-        self.responses[stage] = reply.body
-        return reply
+from tests.support.card_ids import admitted, legacy
+from tests.support.editorial_independence import invoke, payload
+from tests.support.own_plan import own_dataset as own_dataset
+from tests.support.v5_recovery import RecoveryProvider
 
 
 @pytest.mark.parametrize("mode", ["pending", "target", "anchor", "credit"])
@@ -147,7 +103,7 @@ def test_exact_v5_wire_survives_every_recovery_boundary(own_dataset, tmp_path, m
 def test_v4_pending_run_keeps_native_ids_and_exact_saved_request(own_dataset, tmp_path, monkeypatch):
     from podgen.runtime.evaluation.role_schema import response_schema
     from podgen.writing.projection_versions import V4
-    from tests.test_card_ids import CardProvider
+    from tests.support.card_ids import CardProvider
 
     prefix, _, options, _, _, _, chosen, correction, _, _ = admitted(
         legacy(), own_dataset, tmp_path, monkeypatch

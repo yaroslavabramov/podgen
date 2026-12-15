@@ -3,9 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from podgen.domain.acquisition import AcquisitionProfile
 from podgen.sources.acquisition import browser
-from podgen.sources.acquisition.contracts import AcquisitionProfile
-from podgen.sources.acquisition.http import ByteLimitExceeded
+from podgen.sources.body import ByteLimitExceeded
 
 
 @pytest.mark.parametrize("limit", [5, 1000])

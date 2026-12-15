@@ -7,7 +7,7 @@ from uuid import UUID
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import Conflict
-from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
 
 from ..contracts import command_payload
 from ..export import export_run
@@ -16,8 +16,7 @@ from ..preview import preview_request
 from ..preview_snapshot import load_preview_snapshot
 from ..profiles import load_profile
 from ..wire_budget import check_visible, visible_sizes
-from .manifest import create
-from .source import build_command, verify
+from .source import build_command, create, verify
 
 
 def add_command(sub):

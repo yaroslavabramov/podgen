@@ -8,8 +8,8 @@ from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.lexical import language
 from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
 from tests.source_search_support import TinyModels
-from tests.test_reusable_source_documents import build, document, table_count
-from tests.test_source_search_index import admitted
+from tests.support.reusable_source_documents import build, document, table_count
+from tests.support.source_search_index import admitted
 
 
 def legacy(repo, project, *, completed=True, corrupt=None):

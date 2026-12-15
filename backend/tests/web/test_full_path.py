@@ -15,7 +15,7 @@ from podgen.web.app import create_app
 from podgen.web.commands import execute
 from podgen.web.config import WebConfig
 from tests.episode_production_support import ScriptRecognizer, setup_episode
-from tests.test_episode_audio import LongScriptProvider, Recognizer
+from tests.support.episode_audio import LongScriptProvider, Recognizer
 
 
 @pytest.mark.parametrize("repair", [False, True])

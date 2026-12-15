@@ -108,9 +108,9 @@ def source_loader(parent, version, research_id, client, guard, fallback):
 
 def _sources(child, writing_runner, progress, guard, *, contents_client=None):
     """Only open the writing corpus when an agent has pages to admit or reads them directly."""
-    from podgen.research.line.indexing import RunIndexer
-    from podgen.research.line.reader import RunSourceReader
+    from podgen.research.materials.line_reader import RunSourceReader
     from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.evaluation.research_indexing import RunIndexer
 
     from .writing import saved_command
 

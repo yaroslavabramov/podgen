@@ -1,9 +1,8 @@
 """Pure role-output validation; no inference, persistence or semantic approval."""
 
-import json
-
 from pydantic import ValidationError
 
+from podgen.domain.canonical import load_unique_json as load_unique_json
 from podgen.writing.roles import EditorialFeedback, WriteOutput
 
 
@@ -11,20 +10,6 @@ class RoleOutputError(ValueError):
     def __init__(self, details):
         self.details = details
         super().__init__("role_output_validation_failed")
-
-
-def load_unique_json(raw):
-    """Reject duplicate keys before schema validation can silently replace meaning."""
-
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError("duplicate_output_json_key")
-            result[key] = value
-        return result
-
-    return json.loads(raw, object_pairs_hook=unique)
 
 
 def validate_output(stage, raw, *, speaker_labels, draft=None):

@@ -10,7 +10,7 @@ from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
 from podgen.persistence.execution import control_bundle
 from podgen.persistence.execution.inputs import bind
-from tests.test_model_step_publication import setup
+from tests.support.model_step_publication import create_run
 
 
 def nodes(plan):
@@ -23,18 +23,39 @@ def nodes(plan):
 def test_parent_bundle_uses_bounded_queries_and_indexes_for_large_history(
     repo, scope, monkeypatch, history_size
 ):
-    journal, root, *_ = setup(repo, scope)
-    root_ref = RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
+    # This lookup reads the runtime-record journal. Current prepare() creates
+    # a private entry, which cannot be a parent of a runtime record.
+    journal, command, _ = create_run(repo, scope)
+    invocation = uuid4()
+    root_ref = journal.record(
+        dict(
+            contract="model-request-v1",
+            invocation_id=str(invocation),
+            run_id=str(command.run_id),
+            stage="draft",
+            context={},
+        )
+    )
     intent = journal.record(
         dict(
             contract="model-invocation-event-v1",
-            invocation_id=str(root["invocation_id"]),
+            invocation_id=str(invocation),
             event_kind="source_context_count_intent",
             request_ref=root_ref.model_dump(mode="json"),
             data={},
         )
     )
     with repo.database.transaction() as tx:
+        query(
+            tx,
+            """INSERT INTO evaluation_model_invocations
+            (project_id,run_id,invocation_id,stage,status,request_record_id)
+            VALUES(:p,:r,:i,'draft','prepared',:request)""",
+            p=scope[0],
+            r=command.run_id,
+            i=invocation,
+            request=root_ref.record_id,
+        )
         identities = [intent.record_id] + [uuid4() for _ in range(history_size)]
         for offset in range(1, len(identities), 128):
             insert_rows(
@@ -61,7 +82,7 @@ def test_parent_bundle_uses_bounded_queries_and_indexes_for_large_history(
                 [
                     dict(
                         project_id=scope[0],
-                        invocation_id=root["invocation_id"],
+                        invocation_id=invocation,
                         event_id=uuid4(),
                         record_id=identity,
                         event_kind="source_context_count_intent"
@@ -75,12 +96,12 @@ def test_parent_bundle_uses_bounded_queries_and_indexes_for_large_history(
         query(tx, "ANALYZE runtime_records")
         query(tx, "ANALYZE evaluation_invocation_events")
     bound = bind(
-        repo, scope[0], root["run_id"], [dict(purpose="evaluation", ref=intent.model_dump(mode="json"))]
+        repo, scope[0], command.run_id, [dict(purpose="evaluation", ref=intent.model_dump(mode="json"))]
     )
     consumer = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
     payload = dict(
         contract="model-invocation-event-v1",
-        invocation_id=str(root["invocation_id"]),
+        invocation_id=str(invocation),
         event_kind="source_context_count",
         request_ref=root_ref.model_dump(mode="json"),
         data=dict(count_intent_ref=intent.model_dump(mode="json")),
@@ -96,7 +117,7 @@ def test_parent_bundle_uses_bounded_queries_and_indexes_for_large_history(
         parents, invocations, turns, calls = control_bundle.load(
             tx,
             scope[0],
-            root["run_id"],
+            command.run_id,
             bound["set_id"],
             bound["generation"],
             [(consumer, payload, False)],

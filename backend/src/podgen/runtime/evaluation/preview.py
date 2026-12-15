@@ -26,11 +26,11 @@ from podgen.writing.prompts.snapshot import instruction_snapshot
 from podgen.writing.reading_audit.consistency import CURRENT as CONSISTENCY_VERSION
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 from podgen.writing.reading_views import reading_audience
-from podgen.writing.research_materials.pinning import role_instructions
-from podgen.writing.research_materials.schemas import adapt as research_schema
-from podgen.writing.research_materials.source_instruction_variant import (
+from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
 )
+from podgen.writing.research_materials.pinning import role_instructions
+from podgen.writing.research_materials.schemas import adapt as research_schema
 from podgen.writing.revision import verification
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
@@ -92,8 +92,7 @@ def preview_request(
     projection = manifest_version(snapshot.manifest) if snapshot else behavior.projection
     if snapshot:
         from podgen.runtime.models.provider_contracts import validate as validate_provider_contract
-
-        from .reader_transport import for_stage
+        from podgen.runtime.models.reader_transport import for_stage
 
         validate_provider_contract(snapshot.manifest, stage, profile)
         reader_response_transport = for_stage(snapshot.manifest, stage)
@@ -194,7 +193,7 @@ def preview_request(
     from .reading_workflow import ALL_READING_STAGES, base_stage
 
     if stage in ALL_READING_STAGES:
-        from .reading_cycle import combine
+        from .reading_workflow import combine
         from .role_request import compile_reading_request
 
         base = base_stage(stage)

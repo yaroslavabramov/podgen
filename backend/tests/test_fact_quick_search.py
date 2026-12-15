@@ -12,28 +12,16 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.research.materials.targeted import compact, parse
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.research_continuation import structured_call
+from podgen.runtime.evaluation.invocation.tool_execution import parse_tool_calls
 from podgen.runtime.evaluation.source_tool_contract import bind, from_manifest, role_definitions
 from podgen.runtime.evaluation.source_tool_trace import successful_read_passages
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_binding import bind as bind_research
-from podgen.runtime.models.research_continuation import structured_call
-from podgen.runtime.models.tool_gateway import _calls
-from tests.test_research_runtime import answer, invoke, research_setup
-from tests.test_source_tool_runtime import call, final
-
-
-def search():
-    return dict(
-        type="web_search_call",
-        id="ws_1",
-        status="completed",
-        action=dict(
-            type="search",
-            queries=["original dated record"],
-            sources=[dict(type="url", url="https://example.org/original")],
-        ),
-    )
+from tests.support.fact_quick_search import search
+from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_runtime import call, final
 
 
 def test_only_fact_openai_gets_native_search_and_count_includes_it(monkeypatch):
@@ -106,7 +94,7 @@ def test_only_fact_openai_gets_native_search_and_count_includes_it(monkeypatch):
 
 def test_undeclared_native_search_is_rejected():
     with pytest.raises(ContractError, match="unexpected_provider_tool_or_output"):
-        _calls(dict(output=[search()]))
+        parse_tool_calls(dict(output=[search()]))
 
 
 def test_both_research_paths_keep_exact_words_and_original_neighbors():
@@ -218,7 +206,7 @@ def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
 def test_search_accounting_and_recovery_preserve_paid_search(monkeypatch, tmp_path, mode):
     from podgen.runtime.evaluation.contracts import RunFailure
     from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-    from tests.test_export_source_turn_usage import export_saved
+    from tests.support.export_source_turn_usage import export_saved
 
     journal, profile, limits, corpus = research_setup(monkeypatch)
     journal.root["stage"] = "fact-review"
@@ -275,7 +263,7 @@ def test_search_accounting_and_recovery_preserve_paid_search(monkeypatch, tmp_pa
 
 def test_completed_search_is_accounted_even_when_other_output_is_invalid(monkeypatch, tmp_path):
     from podgen.runtime.evaluation.contracts import RunFailure
-    from tests.test_export_source_turn_usage import export_saved
+    from tests.support.export_source_turn_usage import export_saved
 
     journal, profile, limits, corpus = research_setup(monkeypatch)
     journal.root["stage"] = "fact-review"

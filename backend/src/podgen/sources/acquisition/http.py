@@ -1,39 +1,20 @@
 """Streaming bounded HTTP acquisition; extraction never performs another fetch."""
 
 import asyncio
-import zlib
 from urllib.parse import urljoin, urlparse
 
 import httpx
 
+from podgen.domain.acquisition import FetchedDocument
 from podgen.persistence.repository import timestamp
 
-from .contracts import FetchedDocument
 from .network import GuardedTransport, _check_ssrf
-from .transfer import MAX_HEADER_SECONDS, MAX_TRANSFER_SECONDS, ByteLimitExceeded, receive
+from .transfer import MAX_HEADER_SECONDS, MAX_TRANSFER_SECONDS, receive
 
 
 def origin(url):
     p = urlparse(url)
     return p.scheme.lower(), p.hostname, p.port or (443 if p.scheme == "https" else 80)
-
-
-def decoded_body(document, maximum):
-    encoding = document.headers.get("content-encoding", "identity").lower()
-    raw = document.body
-    if encoding in ("identity", ""):
-        if len(raw) > maximum:
-            raise ByteLimitExceeded("source_decoded_byte_limit")
-        return raw
-    if encoding not in ("gzip", "deflate"):
-        raise ValueError("source_unsupported_content_encoding:" + encoding)
-    decoder = zlib.decompressobj(16 + zlib.MAX_WBITS if encoding == "gzip" else zlib.MAX_WBITS)
-    result = decoder.decompress(raw, maximum + 1)
-    if len(result) > maximum or decoder.unconsumed_tail:
-        raise ByteLimitExceeded("source_decoded_byte_limit")
-    if not decoder.eof or decoder.unused_data:
-        raise ValueError("source_invalid_or_multiple_compressed_streams")
-    return result
 
 
 class HttpSourceFetcher:

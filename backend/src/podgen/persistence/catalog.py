@@ -4,8 +4,9 @@ from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.contracts.runtime import CatalogPublication
 from podgen.domain.errors import AccessDenied, ContractError
 
+from .artifact_policy import CONFIG_KINDS
 from .database import json_text, one, query
-from .repository import CONFIG_KINDS, timestamp
+from .publication_rows import timestamp
 
 
 class ConfigRefResolver:

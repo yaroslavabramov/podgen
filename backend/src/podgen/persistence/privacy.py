@@ -2,7 +2,7 @@
 
 from .database import query
 from .privacy_graph import hash_batches, privacy_closure
-from .publication_scope import access_mutation
+from .read_authorization import access_mutation
 
 
 @access_mutation

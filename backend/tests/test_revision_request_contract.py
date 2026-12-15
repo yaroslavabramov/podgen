@@ -5,8 +5,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation import script_revision
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.reader_schema import V2
@@ -15,9 +15,9 @@ from podgen.writing.revision.contracts import FACT_VERSION
 from tests.historical_preview import replay_preview as preview_request
 from tests.revision_cases import actual_case
 from tests.schema_cases import wire_hash
-from tests.test_editorial_independence import payload
-from tests.test_model_wire_schema import assert_reference_nodes
-from tests.test_v5_role_wire import fixture
+from tests.support.editorial_independence import payload
+from tests.support.model_wire_schema import assert_reference_nodes
+from tests.support.v5_role_wire import fixture
 
 
 def test_pre_addressed_review_schemas_stay_byte_identical():
@@ -122,7 +122,7 @@ def test_compact_rewrite_wire_changes_only_the_tutorial_and_listener_recap():
     from podgen.writing.plan_selection import VERSION as SCENE_LINKS
     from podgen.writing.revision.context import KEY, VERSION
     from tests.revision_cases import scope
-    from tests.test_plan_selection import snapshot
+    from tests.support.plan_selection import snapshot
 
     materials, _, plan, profile, script, reader, fact, _ = fixture()
     for review in (reader, fact):

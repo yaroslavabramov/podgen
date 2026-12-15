@@ -16,9 +16,9 @@ from podgen.writing.reading_audit.uncited import defer_uncited, require_reassess
 from podgen.writing.reading_audit.validation import validate
 from tests.reading_audit_cases import SCRIPT, report
 from tests.reading_audit_provider import AuditProvider
-from tests.test_editorial_independence import invoke
-from tests.test_local_readmission import resume, stages, start
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import invoke
+from tests.support.local_readmission import resume, stages, start
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 def append_check(output, anchor):

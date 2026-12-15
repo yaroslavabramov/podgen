@@ -5,13 +5,12 @@ from uuid import UUID, uuid5
 
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.contracts import LINE_SYNTHESIS, ResearchConfig
-from podgen.research.hosted.corpus_acquisition import acquire_corpus, document_url
+from podgen.research.hosted.corpus_acquisition import acquire_corpus, document_url, same_document
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import prepare
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import DocumentAdmissions, admit_report
-from .resolver import same_document
 from .sections import source_mapping
 
 

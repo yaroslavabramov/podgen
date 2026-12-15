@@ -16,7 +16,7 @@ from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
-from podgen.writing.source_tools.contracts import Search
+from podgen.writing.source_arguments import Search
 from podgen.writing.source_tools.corpus import PAGE_CHARS, Source
 
 HERE = Path(__file__).resolve().parent

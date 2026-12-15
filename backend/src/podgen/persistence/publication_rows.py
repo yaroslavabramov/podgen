@@ -1,5 +1,6 @@
 """Compile validated artifact nodes into canonical rows and relationship batches."""
 
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from podgen.domain.canonical import content_hash, digest, sorted_refs
@@ -7,8 +8,13 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import LINEAGE_FIELDS, check_subtype
 
+from .artifact_policy import CONFIG_KINDS
 from .database import json_text
-from .repository import CONFIG_KINDS, timestamp
+
+
+def timestamp():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
 
 TABLES = (
     "artifacts",

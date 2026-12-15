@@ -14,13 +14,13 @@ from podgen.persistence.repository import timestamp
 from podgen.runtime.evaluation import source_tool_contract
 from podgen.runtime.evaluation.compiler import response_request
 from podgen.runtime.evaluation.contracts import command_payload
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal_completion import complete
 from podgen.runtime.evaluation.operation_guard import OperationGuard
 from podgen.runtime.evaluation.reading_audit.lifecycle import finalize
 from podgen.runtime.evaluation.reading_audit.source import AuditContext
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from podgen.runtime.evaluation.validation import load_unique_json
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projections import indexed_draft
 from podgen.writing.reading_audit import consistency, registry

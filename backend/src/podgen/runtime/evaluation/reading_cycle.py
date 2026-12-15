@@ -3,35 +3,16 @@
 from uuid import uuid5
 
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 
 from .contracts import RunFailure
 from .episode_editorial_policy import may_rewrite, repair_round
 from .reading_stage import execute_reading_stage
 from .reading_workflow import VERSION, round_stage
+from .reading_workflow import combine as combine
+from .reading_workflow import outcome_ref as outcome_ref
 from .script_import import load_script
 from .stage import execute_stage
-
-
-def outcome_ref(run_id):
-    return RuntimeRef(record_kind="tool_execution", record_id=uuid5(run_id, "independent-reading-outcome"))
-
-
-def combine(readings, *, consistency_contract=None):
-    from podgen.writing.reading_audit.consistency import validate
-
-    for review in readings.values():
-        validate(review, consistency_contract)
-    if any(r["research_requests"] or r["recommendation"] == "needs_material" for r in readings.values()):
-        return dict(recommendation="needs_material", reason="necessary_material_requested")
-    if any(
-        r["recommendation"] == "revise"
-        or any(f["priority"] in ("blocking", "important") for f in r["findings"])
-        for r in readings.values()
-    ):
-        return dict(recommendation="revise", reason="required_changes_from_independent_readings")
-    return dict(recommendation="keep", reason="both_independent_readings_keep")
 
 
 def execute_reading_cycle(

@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.editorial_contract import EditorialInput
@@ -20,9 +20,9 @@ from podgen.writing.reading_views import reading_payload
 from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
 from tests.own_plan_provider import proposal
-from tests.test_card_ids import legacy
-from tests.test_planning_schema_versions import without_descriptions
-from tests.test_v5_role_wire import fixture
+from tests.schema_cases import without_descriptions
+from tests.support.card_ids import legacy
+from tests.support.v5_role_wire import fixture
 
 
 @pytest.mark.parametrize("stage", ["plan-review", "plan-review-revised"])
@@ -81,7 +81,7 @@ def test_v8_matches_the_experiment_exactly_and_keeps_all_evidence_and_aliases(st
         instructions="Pinned V8 review instructions.",
     )
     request = preview_request(uuid4(), stage, fixture()[3], materials, candidate=plan, snapshot=pinned)
-    from tests.test_editorial_independence import payload
+    from tests.support.editorial_independence import payload
 
     assert payload(request) == refs.translate(new)
     script = dict(utterances=[dict(speaker=packet.assignment.speakers[0].label, text="Проверяемый текст.")])

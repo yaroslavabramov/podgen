@@ -23,8 +23,8 @@ from podgen.sources.acquisition import service
 from podgen.sources.acquisition.store import AcquisitionStore
 from podgen.sources.extraction.contracts import ExtractedDocument
 from tests.source_acquisition_support import ARTICLE, Fetcher, setup
-from tests.test_artifact_publication import transaction_guard
-from tests.test_packages import package
+from tests.support.artifact_publication import transaction_guard
+from tests.support.packages import package
 
 
 class Interrupted(BaseException):
@@ -379,7 +379,7 @@ async def test_package_text_evidence_can_use_external_representation_without_pac
 @pytest.mark.asyncio
 @pytest.mark.parametrize("changed", [False, True])
 async def test_reprocess_preserves_source_identity_unless_metadata_changes(repo, scope, producer, changed):
-    from podgen.sources.acquisition.contracts import ReExtractionRequest
+    from podgen.domain.acquisition import ReExtractionRequest
     from podgen.sources.acquisition.reprocess import reprocess_source
 
     request, _ = setup(repo, scope, producer)

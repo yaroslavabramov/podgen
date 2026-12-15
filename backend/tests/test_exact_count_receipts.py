@@ -10,13 +10,13 @@ import pytest
 
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.research_context import ResearchContext
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
-from podgen.runtime.models.research_context import ResearchContext
-from podgen.runtime.models.research_history import ResearchHistory
-from tests.test_research_runtime import answer, call, final, invoke, research_setup
+from tests.support.research_runtime import answer, call, final, invoke, research_setup
 
 
 @pytest.mark.parametrize("provider", ["openai", "anthropic"])

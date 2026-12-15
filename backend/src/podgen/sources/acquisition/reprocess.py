@@ -1,11 +1,16 @@
 """Explicit local re-extraction of a saved version, with no network dependency."""
 
+from podgen.domain.acquisition import (
+    AcquisitionRequest,
+    AcquisitionResult,
+    FetchedDocument,
+    ReExtractionRequest,
+)
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.artifact_preparation import verified_bytes
 from podgen.sources.extraction.extract import DocumentExtractors
 
-from .contracts import AcquisitionRequest, AcquisitionResult, FetchedDocument, ReExtractionRequest
 from .stages import extract_document
 from .store import AcquisitionStore
 

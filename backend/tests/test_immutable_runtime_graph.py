@@ -16,7 +16,7 @@ from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_graph import RuntimeGraph, runtime_graph
 from podgen.persistence.runtime_records import append_runtime
 from tests.authorization_helpers import withdraw_blob
-from tests.test_read_authorization import diamond
+from tests.support.read_authorization import diamond
 
 
 def test_graph_has_hard_node_edge_bounds_and_exception_cleanup():

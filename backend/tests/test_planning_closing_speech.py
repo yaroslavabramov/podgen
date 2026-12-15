@@ -6,7 +6,7 @@ from copy import deepcopy
 
 import pytest
 
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.evaluation.role_schema import response_schema
@@ -18,7 +18,7 @@ from podgen.writing.projections import role_payload
 from podgen.writing.reading_views import reading_payload
 from tests.schema_cases import without_descriptions
 from tests.source_excerpt_cases import data_and_profile, release
-from tests.test_planning_v9 import selected
+from tests.support.planning_v9 import selected
 from tests.writing_instruction_history import historical_instructions
 
 STAGES = ("plan", "plan-revise", "plan-review", "plan-review-revised")

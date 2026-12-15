@@ -6,8 +6,8 @@ import pytest
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
-from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.research.materials.sections import partition, source_mapping
+from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.evaluation.source_tool_contract import applies, create, from_manifest
 from podgen.writing.research_materials.pinning import KEY, pin, validate
 from podgen.writing.research_materials.views import planning_view, selected_sections
@@ -129,7 +129,7 @@ def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer
 
     from podgen.domain.errors import Conflict
     from podgen.runtime.evaluation import model_turns
-    from podgen.runtime.models.tool_gateway import _execute
+    from podgen.runtime.evaluation.invocation.tool_execution import execute_tool
     from tests.source_tool_runtime_support import MemoryJournal
 
     ref, *_ = saved(repo, scope, producer, monkeypatch)
@@ -153,12 +153,12 @@ def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer
         history=history,
     )
     phase.commit()
-    result = _execute(journal, journal.root, corpus, contract, call, 0, 0, lambda: None, history)
+    result = execute_tool(journal, journal.root, corpus, contract, call, 0, 0, lambda: None, history)
     assert result["material_passage"]["read_id"] == "R1"
     monkeypatch.setattr(corpus, "execute", lambda *a, **k: pytest.fail("A frozen read was executed twice"))
-    assert _execute(journal, journal.root, corpus, contract, call, 0, 0, lambda: None, history) == result
+    assert execute_tool(journal, journal.root, corpus, contract, call, 0, 0, lambda: None, history) == result
     with pytest.raises(Conflict):
-        _execute(
+        execute_tool(
             journal, journal.root, corpus, contract, dict(call, arguments="{}"), 0, 0, lambda: None, history
         )
 
@@ -172,7 +172,7 @@ def test_freezing_source_reads_each_local_dependency_once_and_rechecks_remote_by
     from podgen.persistence import artifact_frontier
     from podgen.research.materials.sources import freeze_sources
     from tests.authorization_helpers import withdraw_blob
-    from tests.test_runtime_operation_boundaries import RemoteStore
+    from tests.support.runtime_operation_boundaries import RemoteStore
 
     _, _, acquired, _ = saved(repo, scope, producer, monkeypatch)
     project = scope[0]

@@ -11,10 +11,10 @@ from podgen.persistence.database import Database
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
 from podgen.persistence.source_reading import read_sources
-from podgen.research.materials.loading import load_materials
 from podgen.retrieval.config import PASSAGE_POLICY
 from podgen.retrieval.diversity import group, selector
 from podgen.retrieval.preview import page
+from podgen.runtime.evaluation.research_inputs import load_materials
 from podgen.writing.source_tools import SourceCorpus
 
 

@@ -18,12 +18,12 @@ from podgen.persistence.database import Database, query
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
 from podgen.persistence.source_reading import read_sources
-from podgen.research.materials.loading import load_materials
 from podgen.retrieval.assets import cache_root
 from podgen.retrieval.config import PASSAGE_POLICY
 from podgen.retrieval.onnx_models import models
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.evaluation.research_inputs import load_materials
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_tools import SourceCorpus
 

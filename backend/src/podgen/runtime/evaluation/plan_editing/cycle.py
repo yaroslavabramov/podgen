@@ -3,11 +3,10 @@
 from dataclasses import dataclass
 
 from podgen.domain.canonical import digest
+from podgen.runtime.evaluation.plan_decisions import decision_ref
 from podgen.writing.plan_editing import BLIND, DIRECT, JUDGMENT, ORDINARY, VERSION
 from podgen.writing.plan_editing.readings import combine, direct, observations
 from podgen.writing.plan_editing.recheck import comparison
-
-from .records import decision_ref
 
 
 @dataclass(frozen=True)

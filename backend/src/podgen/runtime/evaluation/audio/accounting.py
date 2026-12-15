@@ -79,7 +79,7 @@ class OperationLedger:
 
     def result(self, cell, status, *, take=None):
         """The baseline take, or the named take (a repair retake chosen for a new assembly)."""
-        from .attempts import baseline, usable
+        from .history_snapshot import baseline, usable
 
         self.totals(self.journal, self.manifest)
         rows = self.rows[cell["cell_id"]]

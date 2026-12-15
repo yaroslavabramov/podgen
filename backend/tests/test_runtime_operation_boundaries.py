@@ -13,30 +13,10 @@ from podgen.runtime.evaluation.contracts import WritingRunCommand, command_paylo
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.model_turns import TurnJournal
 from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.source_tool_recovery import TurnEvidence
+from podgen.runtime.evaluation.turn_evidence import TurnEvidence
 from tests.authorization_helpers import withdraw_blob
-from tests.test_read_authorization import diamond
-
-
-class RemoteStore:
-    def __init__(self, repo, on_read=lambda: None):
-        self.repo, self.store, self.on_read = repo, repo.objects, on_read
-
-    def __getattr__(self, name):
-        return getattr(self.store, name)
-
-    def read(self, project, blob):
-        assert self.repo._read_authorization.get().transaction is None
-        data = self.store.read(project, blob)
-        callback, self.on_read = self.on_read, lambda: None
-        callback()
-        return data
-
-    def iter_read(self, project, blob):
-        assert self.repo._read_authorization.get().transaction is None
-        yield from self.store.iter_read(project, blob)
-        callback, self.on_read = self.on_read, lambda: None
-        callback()
+from tests.support.read_authorization import diamond
+from tests.support.runtime_operation_boundaries import RemoteStore
 
 
 def test_remote_read_has_no_sql_lease_and_reauthorizes_before_returning_bytes(repo, scope):

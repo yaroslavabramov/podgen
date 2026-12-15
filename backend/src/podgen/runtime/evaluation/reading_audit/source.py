@@ -30,6 +30,8 @@ from .evidence import snapshots
 from .memory import current_packet, fingerprint, project
 from .reference_text import alias_number, fields, text_aliases
 
+RECHECK_RETRY = "recheck_evidence_retry"
+
 
 def bounded_recheck(journal, run_id, stage, manifest):
     """Pinned by the run, or authorized for this stage's current attempt after it did not fit."""
@@ -37,10 +39,9 @@ def bounded_recheck(journal, run_id, stage, manifest):
         return False  # only a factual recheck receives previous evidence
     if evidence_from_manifest(manifest) == EVIDENCE_VERSION:
         return True
-    from ..recheck_evidence_recovery import KIND
 
     current = journal.invocation(run_id, stage)
-    return current is not None and current["attempt_kind"] == KIND
+    return current is not None and current["attempt_kind"] == RECHECK_RETRY
 
 
 @dataclass(frozen=True)

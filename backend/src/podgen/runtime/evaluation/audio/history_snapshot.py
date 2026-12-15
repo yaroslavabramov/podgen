@@ -63,3 +63,21 @@ def _load(journal, cells):
             )
         result[cell_id] = rows
     return result
+
+
+def history(journal, cell):
+    return load(journal, [cell])[cell["cell_id"]]
+
+
+def usable(row):
+    """This take with its latest successful processing, or None."""
+    successful = [revision for revision in row["processing"] if revision["result"]]
+    if successful:
+        selected = successful[-1]
+        return dict(row, result=selected["result"], processing_key=selected["key"])
+    return None
+
+
+def baseline(rows):
+    """Earliest usable take; explicit artistic retakes never replace this baseline."""
+    return next((selected for selected in map(usable, rows) if selected), None)

@@ -106,7 +106,7 @@ def turn_request(run_id, profile, instructions, messages, metadata, *, response_
 
 
 def execute_recording(*, journal, gateway, generation, command, manifest, materials, totals, guard, own_plan):
-    from podgen.runtime.models.tool_gateway import _account
+    from podgen.runtime.evaluation.invocation.tool_execution import account_usage
 
     pinned = manifest[KEY]
     spec = RecordingSpec.model_validate(pinned["spec"])
@@ -207,7 +207,16 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             )
         available_totals = {key: value + prior.get(key, 0) for key, value in totals.items()}
         output = _record(
-            journal, gateway, command, profile, conversation, root, request, available_totals, guard, _account
+            journal,
+            gateway,
+            command,
+            profile,
+            conversation,
+            root,
+            request,
+            available_totals,
+            guard,
+            account_usage,
         )
         record = dict(
             contract="writing-evaluation-output-v1",

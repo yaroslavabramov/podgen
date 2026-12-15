@@ -16,7 +16,7 @@ from podgen.persistence.private_journal.contracts import HeadChange, SemanticRes
 from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.runtime_graph import runtime_graph
-from tests.test_private_journal_core import private as _private_fixture
+from tests.support.private_journal_core import private as _private_fixture
 
 private = _private_fixture
 

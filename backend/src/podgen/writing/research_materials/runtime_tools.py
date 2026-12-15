@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from podgen.writing.source_tools.contracts import Arguments
+from podgen.writing.source_arguments import Arguments
 
 REPORT_SELECTION_STAGES = frozenset(
     {"plan", "plan-revise", "plan-review", "plan-review-revised", "plan-review-polished"}

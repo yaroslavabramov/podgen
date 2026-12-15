@@ -6,7 +6,7 @@ import pytest
 
 from podgen.domain.errors import ContractError
 from podgen.writing.behavior import resolve_behavior
-from tests.test_v5_role_wire import fixture
+from tests.support.v5_role_wire import fixture
 
 
 def test_production_model_registration_requires_its_provider_and_the_canonical_endpoint_adapter():

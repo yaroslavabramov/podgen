@@ -2,11 +2,11 @@
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.domain.technical_recovery_policy import VERSION
 from podgen.runtime.models import web_search
 from podgen.runtime.models.response_content import output_text
 
 from . import model_turns
-from .technical_recovery_policy import VERSION
 from .validation import load_unique_json
 
 

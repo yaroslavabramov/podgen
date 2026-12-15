@@ -13,30 +13,12 @@ from podgen.domain.errors import AccessDenied
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.materials import targeted
 from podgen.research.materials.admissions import admit_report
-from podgen.research.materials.orders import KEY, VERSION
 from podgen.research.materials.resolver import ResearchMaterialResolver
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.source_acquisition_support import ARTICLE
-from tests.test_research_material_resolver import fixture, save_report
-
-
-def request():
-    anchors = [dict(utterance_index=1, quote="one and the same"), dict(utterance_index=0, quote="Before.")]
-    script = dict(utterances=[dict(speaker="A", text=t) for t in ["Before.", "one and the same", "After."]])
-    args = dict(
-        question="Verify the comparison.",
-        reason="Check the actual statement.",
-        anchors=anchors,
-        research_contract="targeted-script-context/1",
-        **{KEY: VERSION},
-        script_context=dict(
-            script_hash=digest(script),
-            anchors=anchors,
-            utterances=[dict(utterance_index=i, **row) for i, row in enumerate(script["utterances"])],
-        ),
-    )
-    return args
+from tests.support.bound_research_orders import request
+from tests.support.research_material_resolver import fixture, save_report
 
 
 @pytest.mark.parametrize("resolved", [False, True])

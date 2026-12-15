@@ -3,9 +3,9 @@ from uuid import uuid4
 
 import pytest
 
+from podgen.domain.acquisition import AcquisitionResult
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.corpus_acquisition import CorpusAcquisition, acquire_corpus, document_url
-from podgen.sources.acquisition.contracts import AcquisitionResult
 from tests.hosted_research_support import MemoryJournal
 
 
@@ -206,8 +206,8 @@ def test_real_corpus_overlaps_fetches_and_serializes_extraction(repo, scope, pro
 
 
 def test_pause_during_overlapping_fetches_resumes_from_received_documents(repo, scope, producer, monkeypatch):
+    from podgen.domain.dispatch import DispatchStopped, bind
     from podgen.research.hosted.journal import ResearchJournal
-    from podgen.runtime.dispatch import DispatchStopped, bind
     from podgen.sources.acquisition import service
     from tests.source_acquisition_support import document, setup
 

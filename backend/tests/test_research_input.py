@@ -8,13 +8,13 @@ from pydantic import ValidationError
 from podgen.domain.canonical import canonical_bytes, digest
 from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.topic import initial_research
+from podgen.research.export import export
 from podgen.research.hosted.contracts import Approval, LineResearchProfile, ResearchConfig
-from podgen.research.hosted.export import export
 from podgen.research.hosted.service import advance, prepare
 from podgen.research.line import engine
 from tests.hosted_research_support import MemoryJournal, Provider, response
-from tests.test_line_research import Client, Reader, message
-from tests.test_show_hosts import hosts, settings
+from tests.support.line_research import Client, Reader, message
+from tests.support.show_hosts import hosts, settings
 
 
 def commission():

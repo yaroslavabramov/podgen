@@ -6,19 +6,19 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from podgen.research.export import export
 from podgen.research.hosted.contracts import LINE_QUOTATIONS, LINE_SYNTHESIS, Approval
-from podgen.research.hosted.export import export
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.line import pinning
 from podgen.research.line.commissions import commission
 from podgen.research.line.engine import advance
-from podgen.research.line.reader import RunSourceReader
+from podgen.research.materials.line_reader import RunSourceReader
 from podgen.research.materials.resolver import ResearchMaterialResolver
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.source_acquisition_support import document
-from tests.test_line_research import Client, message, reading
-from tests.test_research_material_resolver import fixture
-from tests.test_research_navigation_contract import _tools
+from tests.support.line_research import Client, message, reading
+from tests.support.research_material_resolver import fixture
+from tests.support.research_navigation_contract import _tools
 
 URL = "https://example.com/new"
 

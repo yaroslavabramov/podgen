@@ -9,7 +9,7 @@ from .usage import attempt_usage
 
 def completed_result(generation, journal, command, manifest):
     if command.input_contract == "editorial-role-packets/1":
-        from podgen.persistence.editorial_inputs import load_editorial_materials
+        from podgen.runtime.evaluation.editorial_inputs import load_editorial_materials
 
         load_editorial_materials(
             generation,

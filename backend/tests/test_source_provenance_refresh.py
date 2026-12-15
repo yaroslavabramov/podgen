@@ -14,9 +14,9 @@ from podgen.sources.material_requests import SourceAdmission
 from podgen.writing.source_tools import SourceCorpus
 from tests.authorization_helpers import withdraw_blob
 from tests.source_search_support import TinyModels
-from tests.test_frozen_source_tools import materials
-from tests.test_reusable_source_documents import search_args, table_count
-from tests.test_source_search_index import admitted
+from tests.support.frozen_source_tools import materials
+from tests.support.reusable_source_documents import search_args, table_count
+from tests.support.source_search_index import admitted
 
 
 def test_same_source_new_admission_binds_dependencies_without_reindexing(repo, scope, monkeypatch):

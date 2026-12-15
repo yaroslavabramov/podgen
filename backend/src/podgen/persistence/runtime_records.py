@@ -60,11 +60,10 @@ def _validate_inputs(repo, tx, project, payload, audience):
 
     from .access_facts import access_facts
     from .read_authorization import authorized_read
-    from .repository import Repository
 
     readers = [repo]
     if audience == "project" and repo.purpose != "generation":
-        readers.append(Repository(repo.database, repo.objects, repo.actor_id, purpose="generation"))
+        readers.append(repo.for_purpose("generation"))
     references = tuple(dict.fromkeys(ref for _, _, ref in walk_values(payload)))
     with ExitStack() as stack:
         for reader in readers:

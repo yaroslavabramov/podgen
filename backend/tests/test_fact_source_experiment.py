@@ -8,14 +8,15 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.persistence.editorial_inputs import generation_repo
 from podgen.runtime.evaluation.contracts import WritingRunCommand
+from podgen.runtime.evaluation.editorial_inputs import generation_repo
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
 from podgen.runtime.evaluation.fact_source_experiment.preparation import admit, prepare
 from podgen.runtime.evaluation.fact_source_experiment.service import run
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.request_payload import request_payload
+from podgen.runtime.evaluation.run_materials import RunMaterials
 from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.runtime.models.contracts import WireReply
 from tests.reading_audit_cases import report
@@ -166,7 +167,7 @@ def test_fact_only_runner_pins_once_reads_sources_and_never_repeats_completed_wo
         source.source_id for source in prepared.materials.packet.sources
     }
     with monkeypatch.context() as patch:
-        patch.setattr(WritingEvaluation, "_materials", lambda *a: pytest.fail("admission reloaded corpus"))
+        patch.setattr(RunMaterials, "load", lambda *a: pytest.fail("admission reloaded corpus"))
         admit(repo, journal, prepared)
         admit(repo, journal, prepared)
     assert digest(prepared.body) == initial_hash

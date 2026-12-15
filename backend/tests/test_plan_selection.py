@@ -9,18 +9,15 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.role_schema import response_schema
-from podgen.writing.author_reply import contract_pin
-from podgen.writing.model_references import CATALOG_KEY, bind_schema, preview_references
-from podgen.writing.plan_selection import KEY, OPTIONS_VERSION, VERSION, from_manifest
+from podgen.writing.plan_selection import OPTIONS_VERSION, VERSION, from_manifest
 from podgen.writing.projection_versions import V8, V9
 from podgen.writing.reading_views import reading_payload
 from podgen.writing.story_views import narrative_decisions
 from tests.historical_preview import replay_preview as preview_request
 from tests.revision_cases import composition, scope
-from tests.test_editorial_independence import payload
-from tests.test_v5_role_wire import fixture
+from tests.support.editorial_independence import payload
+from tests.support.plan_selection import snapshot
+from tests.support.v5_role_wire import fixture
 
 OPTIONS_GUIDANCE = (
     "Conditional extensions or cuts from the plan. Use them when adjusting the "
@@ -28,25 +25,6 @@ OPTIONS_GUIDANCE = (
 )
 
 FIXTURES = Path(__file__).parent / "fixtures/plan-selection"
-
-
-def snapshot(materials, profile, stage, contract, *, projection_version=V9):
-    refs = preview_references(materials, projection_version)
-    manifest = dict(
-        role_projection_version=projection_version,
-        response_schemas={
-            stage: bind_schema(
-                response_schema(stage, "editorial-role-packets/1", projection_version=projection_version),
-                refs,
-            )
-        },
-        **{CATALOG_KEY: refs.as_payload()},
-    )
-    if projection_version == V9:
-        manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
-    if contract is not None:
-        manifest[KEY] = contract
-    return PreviewSnapshot(manifest=manifest, instructions="Exact pinned author instructions.")
 
 
 def test_saved_snow_plan_is_unchanged_and_only_its_editorial_options_are_added():

@@ -7,26 +7,17 @@ from uuid import uuid4
 import pytest
 
 from podgen import writing_cli
-from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.role_schema import response_schema
-from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.projection_versions import CURRENT, V1, V2, V3, V8, V9
 from podgen.writing.projections import role_payload
 from tests import FIXTURES
 from tests.historical_revisions import historical_revision_manifest
 from tests.independent_planner_provider import IndependentPlannerProvider
 from tests.stage_pause import pause_before_count
-from tests.test_editorial_independence import invoke, payload
-from tests.test_editorial_inputs import editorial as editorial
-
-GPS_CASE = FIXTURES / "role-projection/gps"
-
-
-def archived_materials():
-    packet = EditorialInput.model_validate_json((GPS_CASE / "research-input.json").read_bytes())
-    return EditorialMaterials(packet, RuntimeRef(record_kind="user_input", record_id=uuid4()), ())
+from tests.support.editorial_independence import invoke, payload
+from tests.support.editorial_inputs import editorial as editorial
+from tests.support.role_semantics import GPS_CASE, archived_materials
 
 
 def test_v1_projection_and_schemas_reproduce_real_legacy_wire():

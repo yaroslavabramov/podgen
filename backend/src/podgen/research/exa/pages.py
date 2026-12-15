@@ -5,9 +5,9 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from podgen.domain.acquisition import FetchedDocument
+from podgen.domain.dispatch import before_external
 from podgen.research.hosted.corpus_acquisition import canonical_url
-from podgen.runtime.dispatch import before_external
-from podgen.sources.acquisition.contracts import FetchedDocument
 from podgen.sources.acquisition.http import HttpSourceFetcher
 from podgen.sources.acquisition.network import GuardedTransport, _check_ssrf
 from podgen.sources.extraction.contracts import ExtractedDocument

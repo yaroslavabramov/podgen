@@ -8,7 +8,7 @@ from podgen.writing.projection_versions import V8, V9
 from podgen.writing.projections import role_payload
 from podgen.writing.reading_views import reading_payload
 from tests.revision_cases import composition
-from tests.test_v5_role_wire import fixture
+from tests.support.v5_role_wire import fixture
 
 
 def test_approved_editorial_decisions_reach_both_authors_with_resolvable_sources():

@@ -3,10 +3,10 @@
 import asyncio
 from uuid import uuid5
 
+from podgen.domain.acquisition import AcquisitionRequest
 from podgen.domain.canonical import digest
 from podgen.research.hosted.corpus_acquisition import canonical_url
 from podgen.sources.acquisition.batch import run_batch
-from podgen.sources.acquisition.contracts import AcquisitionRequest
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import DocumentAdmissions

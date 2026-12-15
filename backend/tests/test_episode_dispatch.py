@@ -6,15 +6,15 @@ from types import SimpleNamespace
 
 import pytest
 
+from podgen.domain.dispatch import before_external, bind
 from podgen.episodes.production.control import ProductionPaused
-from podgen.runtime.dispatch import before_external, bind
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.research_context import ResearchContext
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.model_turns import TurnJournal
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.gateway import ModelGateway
-from podgen.runtime.models.research_context import ResearchContext
-from podgen.runtime.models.research_history import ResearchHistory
-from tests.test_model_step_publication import run, setup
+from tests.support.model_step_publication import run, setup
 
 
 @pytest.mark.parametrize("stop_at", ["model_count", "model_submit", "after_submit"])

@@ -8,11 +8,10 @@ from podgen.writing.reading_audit.consistency import from_manifest as consistenc
 from podgen.writing.revision import verification
 
 from .episode_editorial_policy import may_rewrite, repair_round
-from .reading_cycle import combine, outcome_ref
-from .reading_workflow import VERSION, round_stage
+from .reading_workflow import VERSION, combine, outcome_ref, round_stage
 
 
-def audit_outcome(journal, run_id):
+def audit_outcome(journal, run_id, read_parent):
     ref = outcome_ref(run_id)
     with journal.repo.database.read_transaction() as tx:
         journal.authorize(tx)
@@ -33,7 +32,7 @@ def audit_outcome(journal, run_id):
         or outcome.get("run_id") != str(run_id)
     ):
         raise Conflict("invalid_independent_outcome")
-    from .editorial_continuation.source import KEY, offset, seed
+    from .editorial_continuation.manifest import KEY, load_seed, offset
     from .reading_rewrite_verification import verify_rewrite
 
     audit_materials = None
@@ -50,7 +49,7 @@ def audit_outcome(journal, run_id):
         raise Conflict("independent_round_limit_mismatch")
     previous = manifest["command"].get("initial_script_ref") or outcome["output_refs"]["draft"]
     if start:
-        original, previous, readings, refs = seed(journal, manifest)
+        original, previous, readings, refs = load_seed(journal, manifest, read_parent)
         previous = verify_rewrite(journal, run_id, 1, previous, original, readings, refs, manifest)
     for index, round_ref in enumerate(outcome["rounds"], start=start):
         record = journal.read(RuntimeRef.model_validate(round_ref))

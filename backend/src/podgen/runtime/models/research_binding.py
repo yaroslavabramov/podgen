@@ -67,3 +67,43 @@ def bind(journal, root, arguments, *, request_policy=None):
             utterances=[dict(utterance_index=i, **deepcopy(rows[i])) for i in sorted(selected)],
         ),
     )
+
+
+def structured_requests(response, turn, history):
+    messages = [
+        part["text"]
+        for item in response["output"]
+        if item.get("type") == "message"
+        for part in item.get("content", [])
+        if part.get("type") == "output_text"
+    ]
+    try:
+        value = json.loads("".join(messages))
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(value, dict):
+        return []
+    handled = {
+        row["data"]["request_hash"]
+        for row in history.of_kind("source_structured_material_request")
+        if row["data"]["turn_index"] != turn
+    }
+    return [
+        request
+        for request in value.get("research_requests", [])
+        if isinstance(request, dict)
+        and request.get("blocking", True) is not False
+        and isinstance(request.get("question"), str)
+        and digest(request) not in handled
+    ]
+
+
+def structured_call(request, turn, position, *, anchored=False):
+
+    arguments = request_arguments(request, anchored=anchored)
+    return dict(
+        type="function_call",
+        call_id=f"structured_research_{turn}_{position}",
+        name="request_research",
+        arguments=json.dumps(arguments, ensure_ascii=False, separators=(",", ":")),
+    )

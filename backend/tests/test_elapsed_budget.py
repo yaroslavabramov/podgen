@@ -13,8 +13,8 @@ from podgen.runtime.evaluation.elapsed_budget import ElapsedBudget
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.writing_cli import parser
-from tests.test_writing_evaluation import FakeProvider
-from tests.test_writing_evaluation import setup_writer as setup_writer
+from tests.support.writing_evaluation import FakeProvider
+from tests.support.writing_evaluation import setup_writer as setup_writer
 
 
 @pytest.fixture

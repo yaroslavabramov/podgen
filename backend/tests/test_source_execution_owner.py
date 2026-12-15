@@ -11,9 +11,9 @@ from podgen.retrieval.config import streaming_profile
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_tools import SourceCorpus
 from tests.source_search_support import TinyModels
-from tests.test_frozen_source_tools import materials
-from tests.test_research_navigation_contract import research_materials as research_materials
-from tests.test_source_search_index import admitted
+from tests.support.frozen_source_tools import materials
+from tests.support.research_navigation_contract import research_materials as research_materials
+from tests.support.source_search_index import admitted
 
 
 def test_execution_source_views_keep_identity_and_fresh_authorization(research_materials):

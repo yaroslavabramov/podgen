@@ -8,7 +8,7 @@ from podgen.domain.errors import Conflict
 from .contracts import RunFailure
 from .input_budget_evidence import request_record, unsent_evidence
 from .source_tool_contract import applies, from_manifest
-from .source_tool_recovery import evidence_target, resume_authorization, retry_request
+from .turn_evidence import evidence_target, resume_authorization, retry_request
 
 KIND = "total_input_retry"
 AUTHORIZATION = "total-input-budget-retry/1"
@@ -115,7 +115,7 @@ def _same_request(journal, row, parent):
 
 def effective_cost_limit(journal, run_id, *, manifest=None, attempts=None):
     """The pinned USD limit raised only by validated grants, in run order; None without a budget."""
-    from . import cost_budget
+    from podgen.domain import cost_budget
 
     manifest = manifest if manifest is not None else journal.manifest(run_id)
     budget = cost_budget.active(manifest)
@@ -229,7 +229,7 @@ def _retry_attempt(journal, command, target, authorization):
 
 
 def _authorize_cost(journal, command, rows, target, receipt, count, max_total_usd, guard, allow_create):
-    from . import cost_budget
+    from podgen.domain import cost_budget
 
     target_id = target["invocation_id"]
     if _failure_code(journal, receipt) != COST_FAILURE or max_total_usd is None:
@@ -269,4 +269,36 @@ def _authorize_cost(journal, command, rows, target, receipt, count, max_total_us
             maximum_new_attempts=1,
             **resume_authorization(journal, target),
         ),
+    )
+
+
+def material_continuation(journal, command):
+    """Carry the active parent's exact remaining authorization and cumulative receipts."""
+    from podgen.domain.cost_budget import FIELD, active
+    from podgen.domain.errors import ContractError
+
+    from .episode_editorial_policy import KEY
+
+    parent = command.material_parent_run_id
+    with journal.read_operation():
+        manifest = journal.manifest(parent)
+        budget = active(manifest)
+        if (
+            manifest["command"].get(KEY) != command.episode_editorial_policy
+            or manifest["command"]["case_id"] != command.case_id
+        ):
+            raise ContractError("episode_writing_budget_parent_mismatch")
+        if budget is None:
+            raise ContractError("episode_writing_budget_missing")
+        head = journal.execution.current_head(parent)
+        spent = (head or {}).get("accounting", {}).get(FIELD)
+        if type(spent) is not int or spent < 0:
+            raise ContractError("episode_writing_cost_accounting_missing")
+        limit = effective_cost_limit(journal, parent, manifest=manifest)
+    # Keep a zero/exhausted balance so the ordinary exact-count refusal can be
+    # authorized via the same USD recovery action as any other writing stage.
+    return dict(
+        budget,
+        limit_microusd=limit - spent,
+        spent_before_microusd=budget["spent_before_microusd"] + spent,
     )

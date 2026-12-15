@@ -7,6 +7,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import Contract, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import Repository
+from podgen.research.materials.contracts import same_story_input as same_story_input
 from podgen.writing import story_planning
 from podgen.writing.editorial_contract import EditorialPlan
 from podgen.writing.planning_versions import planning_snapshot
@@ -78,23 +79,3 @@ def load_approved_plan(repo, project, shared_ref, packet, clearance):
 
 
 # Who tells the story is not part of it: a plan accepted on the same research may be retold in another format.
-RETELLING_FIELDS = {"key", "format", "speakers", "duration_estimate"}
-
-
-def same_story_input(repo, project, planned_ref, packet):
-    """The planned materials and these share the research and differ at most in who tells it and how."""
-    from podgen.research.materials.contracts import ResearchPacket
-
-    planned = ResearchPacket.model_validate(repo.get_runtime(project, planned_ref)["content"])
-    research = (
-        "research_assignment",
-        "documents",
-        "sections",
-        "sources",
-        "report_result_ref",
-        "source_result_refs",
-    )
-    if any(getattr(planned, field) != getattr(packet, field) for field in research):
-        return False
-    exclude = dict(mode="json", exclude=RETELLING_FIELDS)
-    return planned.assignment.model_dump(**exclude) == packet.assignment.model_dump(**exclude)

@@ -1,7 +1,7 @@
 """The previous linear metadata lookups, for exact-wire and SQL cost comparisons."""
 
 from podgen.runtime.evaluation.history_metadata import from_record
-from podgen.runtime.models.research_history import ResearchHistory
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 
 
 class LinearMetadataHistory(ResearchHistory):

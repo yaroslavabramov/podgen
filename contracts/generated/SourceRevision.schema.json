@@ -393,6 +393,7 @@
       "enum": [
         "http",
         "browser_snapshot",
+        "browser_download",
         "upload",
         "connector"
       ],

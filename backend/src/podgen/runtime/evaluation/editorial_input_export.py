@@ -13,7 +13,7 @@ def export_inputs(repo, project, manifest, *, write_json, write_bytes):
     shared_ref = RuntimeRef.model_validate(command["author_ref"])
     shared = repo.get_runtime(project, shared_ref)
     if shared.get("contract") == "persisted-research-editorial-input/1":
-        from podgen.research.materials.export import export_materials
+        from podgen.runtime.evaluation.research_export import export_materials
 
         packet = export_materials(
             repo, project, manifest, shared_ref, shared, write_json=write_json, write_bytes=write_bytes

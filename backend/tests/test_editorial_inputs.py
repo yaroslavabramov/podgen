@@ -12,14 +12,14 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.editorial_documents import import_document
-from podgen.persistence.editorial_inputs import (
+from podgen.research_writing_cli import main as research_main
+from podgen.runtime.evaluation.contracts import WritingRunCommand
+from podgen.runtime.evaluation.editorial_inputs import (
     generation_repo,
     import_fixed,
     import_shared,
     load_editorial_materials,
 )
-from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation.contracts import WritingRunCommand
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.service import WritingEvaluation
@@ -28,54 +28,9 @@ from podgen.writing.projection_versions import V6
 from podgen.writing.projections import role_payload
 from tests.author_responses import author_response, read_work
 from tests.planning_choice_cases import answer_requested_selection
-from tests.test_writing_evaluation import setup_writer as setup_writer
-
-ROOT = Path(__file__).resolve().parents[2]
-
-
-@pytest.fixture
-def editorial(repo, scope):
-    project, _ = scope
-    data = json.loads((ROOT / "backend/schemas/editorial-input.v1.example.json").read_text())
-    raw = "Точная цитата.".encode()
-    ref = import_document(
-        repo,
-        project,
-        raw,
-        source_path="sources/example/source.txt",
-        purpose="primary",
-        scope_key="new-independent-assignment",
-    )
-    data["documents"][0]["sha256"] = hashlib.sha256(raw).hexdigest()
-    data["dossier"]["knowledge_cards"][0]["excerpts"][0]["end"] = len(raw.decode())
-    mapping = {data["documents"][0]["source_path"]: ref.model_dump(mode="json")}
-    shared = import_shared(
-        repo, project, data, mapping, original_bytes=json.dumps(data, ensure_ascii=False, indent=3).encode()
-    )
-    fixed = json.loads((ROOT / "evals/editorial-inputs/v1/gps-clock/fixed-plan.json").read_text())
-    fixed["assignment_key"] = data["assignment"]["key"]
-    fixed["shared_input_digest"] = digest(data)
-    fixed["document"] = {
-        "source_path": "editorial/editor-plan.txt",
-        "sha256": hashlib.sha256(b"Exact fixed source").hexdigest(),
-    }
-    plan = fixed["plan"]
-    plan["plan"]["host_functions"] = plan["plan"]["host_functions"][:1]
-    plan["plan"]["host_functions"][0]["speaker_id"] = "ВЕДУЩИЙ"
-    plan["plan"]["opening"]["material_refs"] = ["K1"]
-    for act in plan["plan"]["acts"]:
-        act["material_refs"] = ["K1"]
-    planref = import_document(
-        repo,
-        project,
-        b"Exact fixed source",
-        source_path=fixed["document"]["source_path"],
-        purpose="fixed_plan",
-        scope_key="new-independent-assignment",
-    )
-    mapping[fixed["document"]["source_path"]] = planref.model_dump(mode="json")
-    fixed_ref = import_fixed(repo, project, fixed, mapping, shared)
-    return project, data, mapping, shared, fixed_ref, plan
+from tests.support.editorial_inputs import ROOT
+from tests.support.editorial_inputs import editorial as editorial
+from tests.support.writing_evaluation import setup_writer as setup_writer
 
 
 def test_role_views_preserve_meaning_and_keep_backend_private(repo, editorial):
@@ -591,7 +546,7 @@ def test_forged_shared_envelope_cannot_open_fixed_source(repo, editorial, monkey
 
 def test_pending_raw_resume_is_disabled_but_archive_preserved(repo, setup_writer):
     from podgen.runtime.evaluation.contracts import RunFailure
-    from tests.test_writing_evaluation import FakeProvider
+    from tests.support.writing_evaluation import FakeProvider
 
     command, loader, _ = setup_writer
     provider = FakeProvider(fault="429")
@@ -614,7 +569,7 @@ def test_real_editorial_packets_bind_every_exact_source_and_fit(repo, scope, cas
     from podgen.runtime.evaluation.profiles import load_profile
     from podgen.runtime.evaluation.wire_budget import check_visible, visible_sizes
     from tests.historical_preview import replay_preview as preview_request
-    from tests.test_writing_cli import ROOT as CORPUS
+    from tests.support.writing_cli import ROOT as CORPUS
 
     project, _ = scope
     report = EditorialStaging(repo).import_directory(project, CORPUS)

@@ -6,9 +6,8 @@ from podgen.domain.contracts.common import CodeProducer
 from podgen.domain.contracts.configuration import ModelProfile
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.compiler import COMPILER_VERSION, validate_profile
+from podgen.runtime.models import reader_transport
 from podgen.runtime.models.messages_versions import CURRENT_ADAPTER
-
-from . import reader_transport
 
 
 def create_profile(

@@ -50,11 +50,3 @@ def from_manifest(manifest, stage="fact-review"):
     if not isinstance(variants, dict) or stage not in variants:
         raise ContractError("fact_source_instruction_variant_missing")
     return variants[stage]
-
-
-def for_request(manifest, stage):
-    from .fact_source_mode import KEY as MODE_KEY
-
-    if not (manifest.get("source_tool_contract") or {}).get(MODE_KEY):
-        return None
-    return from_manifest(manifest, stage)

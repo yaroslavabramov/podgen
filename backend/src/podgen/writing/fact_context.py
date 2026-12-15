@@ -71,7 +71,7 @@ def evidence_for_materials(materials, contract):
     if materials.packet.contract == "research-editorial-input/1":
         return [], []
     if contract is None:
-        from .projections import evidence_view
+        from .packet_views import evidence_view
 
         return evidence_view(materials.packet), []
     primary, context = evidence_views(materials.packet)

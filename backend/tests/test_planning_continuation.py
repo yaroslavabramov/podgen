@@ -19,8 +19,8 @@ from podgen.runtime.evaluation.planning_continuation.source import build_command
 from podgen.runtime.evaluation.service import WritingEvaluation
 from tests.planning_continuation_cases import ContinuationProvider, failed_source
 from tests.stage_pause import pause_before_count
-from tests.test_editorial_independence import payload
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import payload
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 def test_native_continuation_preview_accept_writing_export_and_resume(own_dataset, tmp_path, monkeypatch):

@@ -6,10 +6,10 @@ import gzip
 import httpx
 import pytest
 
+from podgen.domain.acquisition import CURRENT_REQUEST, LEGACY_REQUEST, AcquisitionProfile
+from podgen.domain.dispatch import DispatchStopped, bind
 from podgen.domain.errors import Conflict
-from podgen.runtime.dispatch import DispatchStopped, bind
 from podgen.sources.acquisition import network, service
-from podgen.sources.acquisition.contracts import CURRENT_REQUEST, LEGACY_REQUEST, AcquisitionProfile
 from podgen.sources.acquisition.http import HttpSourceFetcher
 from podgen.sources.acquisition.store import AcquisitionStore
 from podgen.sources.acquisition.transfer import ByteLimitExceeded, IncompleteTransfer

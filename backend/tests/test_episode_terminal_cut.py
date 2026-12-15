@@ -5,18 +5,16 @@ from copy import deepcopy
 from uuid import UUID
 
 import pytest
-from jsonschema import Draft202012Validator
 
 from podgen import episode_cli
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.reading_outcome import read_outcome
 from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.models.contracts import WireReply
-from tests.author_responses import author_response
 from tests.episode_production_support import prepare_archived_episode, setup_episode
 from tests.reading_audit_cases import report
-from tests.test_episode_editorial_recovery import UnresolvedProvider
+from tests.support.episode_editorial_recovery import UnresolvedProvider
+from tests.support.episode_terminal_cut import rewrite_reply
 
 REPETITION = "This last sentence repeats the same point."
 
@@ -74,13 +72,6 @@ class TerminalCutProvider(UnresolvedProvider):
             response["revision_scope"]["anchors"] = anchors
             return rewrite_reply(body, envelope, response)
         return reply
-
-
-def rewrite_reply(body, envelope, value):
-    serialized = author_response(body, value)
-    Draft202012Validator(body["text"]["format"]["schema"]).validate(json.loads(serialized))
-    envelope["output"][0]["content"][0]["text"] = serialized
-    return WireReply(json.dumps(envelope).encode())
 
 
 def admit(repo, project, runner, stopped, *options):

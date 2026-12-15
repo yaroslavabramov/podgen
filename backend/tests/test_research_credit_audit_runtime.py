@@ -10,7 +10,9 @@ import httpx2
 import pytest
 
 from podgen.domain.errors import ContractError
+from podgen.research.hosted.contracts import EXA_AGENT, LINE_SYNTHESIS
 from podgen.research.hosted.journal import ResearchJournal
+from podgen.research.line import pinning
 from podgen.runtime.evaluation import model_turns
 from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
@@ -22,7 +24,7 @@ from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.research_material_provider import ResearchProvider
 from tests.source_acquisition_support import ARTICLE
-from tests.test_research_material_resolver import fixture, save_report
+from tests.support.research_material_resolver import fixture, save_report
 
 
 @pytest.mark.parametrize("target_stage", ["fact-review", "revise-1"])
@@ -182,14 +184,19 @@ def test_research_credit_resume_persists_full_audit_and_replays_without_provider
         assert pending["status"] == "pending"
         child = ResearchJournal(repo, scope[0], UUID(pending["child_run_id"]))
         if target_stage == "revise-1":
-            # A writer's open question now requests line research. Its sources are already admitted.
-            assert child.get("manifest")["config"]["profile"]["provider"] == "line-research"
+            # The writer's open question uses the provider pinned by the source run.
+            assert journal.manifest(command.run_id)[pinning.KEY] == pinning.EXA
+            profile = child.get("manifest")["config"]["profile"]
+            assert (profile["provider"], profile["version"]) == ("exa", EXA_AGENT)
             child.put(
                 "result",
                 dict(
                     status="completed",
                     report_text_blob=child.blob(ARTICLE.encode(), "text/markdown"),
-                    line_research=dict(findings=[dict(source_id="S11", url="https://example.com/article")]),
+                    line_research=dict(
+                        version=LINE_SYNTHESIS,
+                        findings=[dict(source_id="S11", url="https://example.com/article")],
+                    ),
                 ),
             )
         else:

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4, uuid5
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.persistence.private_journal import state
 from podgen.runtime.evaluation import model_turns
 from podgen.runtime.evaluation.publication import Publication
 
@@ -286,8 +287,8 @@ def install_memory_turns(monkeypatch):
 
     monkeypatch.setattr(model_turns, "TurnJournal", MemoryTurnJournal)
     monkeypatch.setattr(
-        model_turns,
-        "rows",
+        state,
+        "turns",
         lambda journal, root: deepcopy(
             [row for row in journal.turns if row["root_invocation_id"] == root["invocation_id"]]
         ),

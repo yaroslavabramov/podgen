@@ -27,7 +27,7 @@ def register_structured(journal, root, event, requests, calls, turn, history):
     """Bind explicit structured research decisions to their saved response bytes."""
     from podgen.persistence.execution.provider_calls import project_call_rows
     from podgen.runtime.evaluation.validation import load_unique_json
-    from podgen.runtime.models.research_continuation import structured_call, structured_requests
+    from podgen.runtime.models.research_binding import structured_call, structured_requests
 
     from .source_tool_contract import anchored_research, from_manifest
 

@@ -7,7 +7,7 @@ from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import bind, refresh
 from podgen.persistence.execution.live import authorize
 from podgen.persistence.read_authorization import authorized_read
-from tests.test_execution_input_sets import inputs, publish
+from tests.support.execution_input_sets import inputs, publish
 
 
 def test_evaluator_refresh_preserves_generation_denial(repo, scope):

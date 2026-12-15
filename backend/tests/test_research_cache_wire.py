@@ -8,14 +8,14 @@ import httpx2
 import pytest
 
 from podgen.domain.errors import ContractError
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.research_cache_layout import VERSION, content, mark_turn, validate_boundaries
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.messages_versions import CURRENT_API, LEGACY_API, api_version
 from podgen.runtime.models.openai_provider import OpenAIProvider
+from podgen.runtime.models.research_cache_layout import VERSION, content, mark_turn, validate_boundaries
 from podgen.runtime.models.responses_wire import responses_request
-from tests.test_source_tool_runtime import call, final, setup
+from tests.support.source_tool_runtime import call, final, setup
 
 
 def markers(value):

@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 
+from podgen.domain.acquisition import ReExtractionRequest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.acquisition_policy import SOURCE, JournalBinding
@@ -17,7 +18,6 @@ from podgen.persistence.artifact_preparation import prepare
 from podgen.persistence.database import query
 from podgen.persistence.publication_plan import ArtifactNode, PublicationBatch, RuntimeNode
 from podgen.persistence.repository import Repository
-from podgen.sources.acquisition.contracts import ReExtractionRequest
 from podgen.sources.acquisition.source_payload import received
 from podgen.sources.acquisition.store import AcquisitionStore
 from tests.source_acquisition_support import document, setup

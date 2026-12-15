@@ -9,65 +9,16 @@ from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
-from podgen.persistence.editorial_staging import EditorialStaging
-from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
 from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation.contracts import RunFailure, RunLimits, WritingRunCommand
+from podgen.runtime.evaluation.contracts import RunFailure, RunLimits
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.writing.materials import load_own_plan_materials
 from tests.own_plan_provider import OwnPlanProvider
 from tests.stage_pause import pause_before_count
-from tests.test_writing_cli import ROOT
-
-
-@pytest.fixture(scope="module")
-def own_dataset(database, tmp_path_factory):
-    repo = Repository(
-        database, FileObjectStore(tmp_path_factory.mktemp("own-plan-blobs")), uuid4(), purpose="evaluation"
-    )
-    project = uuid4()
-    with database.transaction() as tx:
-        query(tx, "INSERT INTO projects VALUES(:p,'tenant')", p=project)
-        query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=repo.actor_id)
-    return _dataset(repo, project)
-
-
-def _dataset(repo, project):
-    report = EditorialStaging(repo).import_directory(project, ROOT)
-    writer = create_profile(
-        repo, project, model="synthetic-pinned-snapshot", context_limit=1050000, output_limit=32768
-    )
-    planner = create_profile(
-        repo,
-        project,
-        model="synthetic-pinned-snapshot",
-        context_limit=1050000,
-        output_limit=32768,
-        roles=["planner", "plan_reviewer"],
-    )
-    return repo, project, report, writer.ref, planner.ref
-
-
-def command_for(data, case="gps-clock", **changes):
-    repo, project, report, writer, planner = data
-    changes.setdefault("behavior_profile", "existing/1")
-    return WritingRunCommand(
-        input_contract="legacy-author-materials/1",
-        run_id=uuid4(),
-        project_id=project,
-        actor_id=repo.actor_id,
-        case_id=case,
-        author_ref=RuntimeRef.model_validate(report["author_inputs"][case]),
-        writer_profile_ref=writer,
-        reviewer_profile_ref=writer,
-        planner_profile_ref=planner,
-        plan_reviewer_profile_ref=planner,
-        plan_mode="own-plan",
-        **changes,
-    )
+from tests.support.own_plan import _dataset, command_for
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 def execute(data, command, provider):

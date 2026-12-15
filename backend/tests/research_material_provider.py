@@ -8,7 +8,7 @@ from podgen.runtime.models.contracts import WireReply
 from tests.author_responses import author_response
 from tests.own_plan_provider import proposal
 from tests.reading_audit_cases import report
-from tests.test_independent_readings import ReadingProvider
+from tests.support.independent_readings import ReadingProvider
 
 
 class ResearchProvider:

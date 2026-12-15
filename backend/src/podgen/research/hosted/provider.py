@@ -22,7 +22,7 @@ class HostedResearchProvider(Protocol):
 def prepare(config):
     payload = model_payload(config.assignment)
     if config.profile.provider == "exa":
-        from podgen.research.exa.agent import request
+        from podgen.research.hosted.exa_request import request
 
         return request(config, payload)
     if config.profile.provider == "line-research":

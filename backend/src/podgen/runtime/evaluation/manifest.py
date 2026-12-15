@@ -9,6 +9,8 @@ from uuid import uuid5
 from podgen.domain.contracts.common import CodeProducer
 from podgen.persistence.repository import timestamp
 from podgen.research.materials.contracts import is_research
+from podgen.runtime.evaluation import source_tool_contract
+from podgen.runtime.models import reader_transport
 from podgen.writing import (
     author_plan,
     ending_guidance,
@@ -36,7 +38,6 @@ from podgen.writing.research_materials.source_instruction_variant import KEY as 
 from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
 
-from . import reader_transport, source_tool_contract
 from .compiler import COMPILER_VERSION, materials_hash
 from .contracts import command_payload
 from .profiles import load_profile
@@ -51,7 +52,7 @@ from .workflow import profile_for, prompt_stage, stages_for
 @instruction_snapshot()
 def create_manifest(repo, generation, command, journal, materials):
     if command.editorial_parent_run_id is not None:
-        from .editorial_continuation.manifest import create
+        from .editorial_continuation.source import create
 
         return create(command, journal, materials)
     if command.planning_parent_run_id is not None:
@@ -294,7 +295,7 @@ def create_manifest(repo, generation, command, journal, materials):
             manifest[MEMORY_KEY] = MEMORY_VERSION
             manifest[EVIDENCE_KEY] = EVIDENCE_VERSION
     if editorial and behavior.name == "production/1":
-        from . import cost_budget
+        from podgen.domain import cost_budget
 
         manifest[cost_budget.KEY] = run_cost_policy(generation, journal, command)
         manifest["limitations"][1] = (
@@ -336,13 +337,14 @@ def create_manifest(repo, generation, command, journal, materials):
 
 def run_cost_policy(generation, journal, command):
     """Pin rates for every configured role model; material continuations share the parent's budget."""
+    from podgen.domain import cost_budget
     from podgen.domain.contracts.common import ArtifactRef
     from podgen.domain.contracts.configuration import ModelProfile
 
-    from . import cost_budget
-
     if command.episode_editorial_policy is not None and command.material_parent_run_id is not None:
-        return cost_budget.material_continuation(journal, command)
+        from .total_input_recovery import material_continuation
+
+        return material_continuation(journal, command)
     refs = [
         command.writer_profile_ref,
         command.reviewer_profile_ref,

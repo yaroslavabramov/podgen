@@ -1,17 +1,36 @@
 """Complete acquisition receipt payload contracts, separate from reference policy."""
 
+from dataclasses import dataclass
 from typing import Literal
+from uuid import UUID, uuid5
 
 from pydantic import Field, JsonValue, ValidationError, model_validator
 
-from podgen.domain.contracts.common import BlobRef, Contract, RuntimeRef, Text
-from podgen.domain.errors import ContractError
-from podgen.sources.acquisition.contracts import (
+from podgen.domain.acquisition import (
     AcquiredSource,
     AcquisitionRequest,
     AcquisitionResult,
     ReExtractionRequest,
 )
+from podgen.domain.contracts.common import BlobRef, Contract, RuntimeRef, Text
+from podgen.domain.errors import ContractError
+
+
+@dataclass(frozen=True)
+class JournalBinding:
+    operation_id: UUID
+    stage: str
+    role: str = ""
+
+    def key(self):
+        return self.stage if not self.role else self.role + ":" + self.stage
+
+    def reference(self):
+        return RuntimeRef(record_kind="acquisition_record", record_id=uuid5(self.operation_id, self.key()))
+
+    def wire(self):
+        return dict(operation_id=str(self.operation_id), stage=self.stage, role=self.role)
+
 
 ROLES = ("original", "mediawiki", "jina", "promoted_pdf", "browser")
 
@@ -96,8 +115,6 @@ def extraction_receipt(repo, tx, project, row, original_ref, original):
     """Adopt a legacy receipt without rewriting its missing v2 control fields."""
     if row.get("reference_policy", "legacy/1") == "legacy/1":
         from uuid import UUID
-
-        from .acquisition_policy import JournalBinding
 
         request = original.request_ref
         # Historical stage IDs are bound to the original's operation, not to a

@@ -45,7 +45,7 @@ def previous_reader_decision(journal, run_id, revision_stage, revision, before):
     stage = "reader-review" if number == 0 else f"reader-review-{number}"
     source_run, seed_ref = run_id, None
     if number == 0:
-        from .editorial_continuation.source import previous_reader_source
+        from .editorial_continuation.manifest import previous_reader_source
 
         inherited = previous_reader_source(journal, run_id)
         if inherited is not None:

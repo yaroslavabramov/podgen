@@ -8,18 +8,18 @@ from uuid import uuid5
 import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, VERSION
 from podgen.persistence.database import query
 from podgen.persistence.private_journal.accounting import effective
 from podgen.persistence.private_journal.contracts import operation_id
 from podgen.persistence.private_journal.state import head
 from podgen.runtime.evaluation import model_turns
 from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.technical_recovery import evidence, validate_retry
-from podgen.runtime.evaluation.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, VERSION
 from podgen.runtime.models.contracts import ProviderFault, WireReply
-from podgen.runtime.models.gateway import ModelGateway
-from tests.test_model_step_publication import run, setup
+from tests.support.model_step_publication import run, setup
 
 
 def _reply(body, input_tokens=100, output_tokens=10):

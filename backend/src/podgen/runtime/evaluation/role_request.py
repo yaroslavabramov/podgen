@@ -169,9 +169,8 @@ def compile_reading_request(
         stable_support_ids=stable_support_ids,
         messages_tool_policy=messages_tool_policy,
     )
+    from podgen.runtime.models.reader_transport import compile_body
     from podgen.writing.research_materials.fact_source_mode import KEY, request
-
-    from .reader_transport import compile_body
 
     return request(
         bind(

@@ -4,11 +4,7 @@ from enum import Enum, auto
 from urllib.parse import urlsplit
 
 from podgen.domain.errors import ContractError
-
-
-def texts(materials):
-    loaded = {doc.path: doc.text for doc in materials.documents}
-    return {spec.key: loaded[spec.source_path] for spec in materials.packet.documents}
+from podgen.research.materials.contracts import texts as texts
 
 
 def contents(packet):
@@ -72,7 +68,7 @@ class CatalogView(Enum):
 
 
 def planning_view(materials, *, navigation=None):
-    from podgen.writing.projections import assignment_view, validate_model_content
+    from podgen.writing.packet_views import assignment_view, validate_model_content
 
     view = dict(research_contents=contents(materials.packet))
     if navigation is None:

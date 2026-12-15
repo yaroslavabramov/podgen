@@ -10,7 +10,7 @@ from podgen.persistence.database import json_text, one, query
 from podgen.persistence.execution.inputs import _publish
 from podgen.persistence.read_authorization import _read_connection
 
-from .reading_cycle import outcome_ref
+from .reading_workflow import outcome_ref
 
 VERSION = "validated-reading-outcome/1"
 
@@ -113,7 +113,7 @@ def certify(journal, run_id):
                 if binding != saved:
                     raise Conflict("validated_reading_outcome_binding_mismatch")
                 return outcome
-        outcome = audit_outcome(journal, run_id)
+        outcome = audit_outcome(journal, run_id, read_validated)
         if outcome is None:
             return None
         with journal.read_operation():

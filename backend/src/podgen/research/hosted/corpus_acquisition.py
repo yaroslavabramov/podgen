@@ -123,3 +123,10 @@ async def acquire_corpus(journal, operation_id, config, *, acquire=acquire_sourc
         )
         journal.put(root + ":result", result)
         return result
+
+
+def same_document(reported_url, canonical):
+    try:
+        return document_url(reported_url) == canonical
+    except (ValueError, ContractError):
+        return False

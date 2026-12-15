@@ -10,11 +10,10 @@ import pytest
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.contracts.writing import ActPlan, Ending
-from podgen.persistence.editorial_inputs import EditorialMaterials, generation_repo
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials, generation_repo
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import load_profile
 from podgen.runtime.evaluation.role_schema import response_schema
-from podgen.runtime.models.contracts import WireReply
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput, FixedEditorialInput
 from podgen.writing.plan_views import candidate_view
@@ -26,11 +25,12 @@ from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
 from tests.historical_revisions import historical_revision_manifest
 from tests.stage_pause import pause_before_count
-from tests.test_editorial_independence import invoke, payload, prepare
-from tests.test_independent_readings import ReadingProvider, setup_review
-from tests.test_listener_question_flow import QuestionFlowProvider, current_planner_reply
-from tests.test_own_plan import own_dataset as own_dataset
-from tests.test_planning_roles import review_payload as review_payload
+from tests.support.editorial_independence import invoke, payload, prepare
+from tests.support.independent_readings import ReadingProvider, setup_review
+from tests.support.listener_question_flow import QuestionFlowProvider, current_planner_reply
+from tests.support.own_plan import own_dataset as own_dataset
+from tests.support.plan_author_contract import CurrentPlanProvider
+from tests.support.planning_roles import review_payload as review_payload
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -182,50 +182,6 @@ def test_actual_six_act_snow_author_and_dual_revision_wires_keep_support_not_rec
     assert revised["revision_guidance"][1]["findings"][0] == fact["findings"][0]
     assert revised["repair_evidence"] and revised["support"]
     assert plan == original and reader["important_limits"] == common["important_limits"]
-
-
-class CurrentPlanProvider(ReadingProvider):
-    break_target = False
-
-    def submit(self, body, *, client_request_id):
-        if body["text"]["format"]["name"] == "plan_target_choices":
-            self.requests.append(deepcopy(body))
-            data = payload(body)
-            assert not any("limitations_to_voice" in pointer for pointer in data["allowed_review_targets"])
-            result = dict(
-                choices=[
-                    dict(target_id=row["target_id"], selected_path="/plan/main_question")
-                    for row in data["invalid_targets"]
-                ]
-            )
-            return WireReply(
-                json.dumps(
-                    dict(
-                        id="resp_target_repair",
-                        status="completed",
-                        model=body["model"],
-                        metadata=body["metadata"],
-                        output=[
-                            dict(
-                                type="message",
-                                role="assistant",
-                                content=[dict(type="output_text", text=json.dumps(result))],
-                            )
-                        ],
-                        usage=dict(input_tokens=100, output_tokens=100),
-                    )
-                ).encode()
-            )
-        reply = super().submit(body, client_request_id=client_request_id)
-        if body["metadata"]["podgen_stage"].startswith("plan-review"):
-            response = json.loads(reply.body)
-            content = response["output"][0]["content"][0]
-            review = json.loads(content["text"])
-            if self.break_target and body["metadata"]["podgen_stage"] == "plan-review":
-                review["findings"][0]["targets"] = ["/missing/field"]
-            content["text"] = json.dumps(review, ensure_ascii=False)
-            return WireReply(json.dumps(response, ensure_ascii=False).encode())
-        return reply
 
 
 @pytest.mark.parametrize("repair_target", [False, True])

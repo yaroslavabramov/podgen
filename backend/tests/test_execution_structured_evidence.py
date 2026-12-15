@@ -9,12 +9,12 @@ import pytest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.research_continuation import structured_call, structured_requests
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.evaluation.provider_evidence import register_structured
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.gateway import ModelGateway
-from podgen.runtime.models.research_continuation import structured_call, structured_requests
-from podgen.runtime.models.research_history import ResearchHistory
-from tests.test_model_step_publication import run, setup
+from tests.support.model_step_publication import run, setup
 
 
 def test_structured_decision_proof_is_derived_from_full_saved_response(repo, scope):

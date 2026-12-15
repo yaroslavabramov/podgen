@@ -171,8 +171,8 @@ def test_real_source_with_catalog_configuration_keeps_blob_owners_and_local_purg
     from podgen.writing.source_tools import SourceCorpus
     from tests.factories import Factory
     from tests.source_search_support import TinyModels
-    from tests.test_frozen_source_tools import materials
-    from tests.test_reusable_source_documents import search_args, table_count
+    from tests.support.frozen_source_tools import materials
+    from tests.support.reusable_source_documents import search_args, table_count
 
     project, episode = scope
     catalog = uuid4()

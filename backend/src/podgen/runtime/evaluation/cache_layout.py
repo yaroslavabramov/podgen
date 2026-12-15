@@ -45,7 +45,7 @@ def role(stage):
 def content(payload, stage, *, version, stable_support_ids=None):
     validate(version)
     if version == RESEARCH_VERSION:
-        from .research_cache_layout import content as research_content
+        from podgen.runtime.models.research_cache_layout import content as research_content
 
         return research_content(payload, stage, stable_support_ids=stable_support_ids)
     remaining = dict(payload)

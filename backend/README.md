@@ -52,8 +52,10 @@ export PODGEN_TEST_DATABASE_URL="$PODGEN_DATABASE_URL"
 export PODGEN_TEST_S3_ENDPOINT='http://127.0.0.1:59091'
 export PODGEN_TEST_MIGRATIONS=1
 uv run --directory backend pytest -q
-uv run --directory backend ruff check src tests migrations
+uv run --directory backend ruff check src tests benchmarks migrations ocr/tests
 ```
+
+The [OCR worker](ocr/pyproject.toml) runs in its own Python environment. Run its compatibility tests with `uv run --project backend/ocr --python 3.13 pytest backend/ocr/tests`. The [legacy journal tests](tests/test_private_journal_legacy.py) need separate databases prepared with the matching historical writers.
 
 ## Interfaces
 

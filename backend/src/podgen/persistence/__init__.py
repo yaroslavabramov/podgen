@@ -1,1 +1,1 @@
-"""Infrastructure adapters implementing the domain ports."""
+"""Durable records, object storage and access control."""

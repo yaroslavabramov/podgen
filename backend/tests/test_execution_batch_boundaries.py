@@ -14,9 +14,9 @@ from podgen.persistence.execution.descriptors import DescriptorCache
 from podgen.persistence.execution.text import authorize_text
 from podgen.persistence.source_reading import read_sources
 from podgen.persistence.text_source import verified_text
-from podgen.runtime.models.gateway import ModelGateway
-from tests.test_execution_parent_privacy import exchange as exchange
-from tests.test_model_step_publication import run, setup
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from tests.support.execution_parent_privacy import exchange as exchange
+from tests.support.model_step_publication import run, setup
 
 
 def test_descriptor_cache_is_bounded_and_does_not_publish_rolled_back_overlay():
@@ -189,7 +189,7 @@ def test_bound_corpus_uses_prepared_action_scope_and_denies_source_withdrawal(
     repo, scope, producer, monkeypatch
 ):
     from podgen.domain.contracts.common import BlobRef
-    from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
+    from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
     from podgen.writing.source_tools import SourceCorpus
     from tests.authorization_helpers import withdraw_blob
     from tests.research_material_cases import saved

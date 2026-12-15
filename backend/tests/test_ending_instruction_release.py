@@ -6,14 +6,14 @@ from copy import deepcopy
 import pytest
 
 from podgen.domain.contracts.common import ArtifactRef
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput
 from tests.revision_cases import composition, scope
-from tests.source_excerpt_cases import data_and_profile, release
-from tests.test_planning_v9 import selected
+from tests.source_excerpt_cases import data_and_profile, pin_ending_release, release
+from tests.support.planning_v9 import selected
 from tests.writing_instruction_history import historical_instructions
 
 PREVIOUS = {
@@ -48,6 +48,7 @@ def compiled_requests(monkeypatch, format):
     anchor = dict(utterance_index=0, quote="First observation.")
     for reading in (reader, fact):
         reading["revision_scope"] = scope("local", anchors=[anchor])
+    behavior = pin_ending_release(monkeypatch)
     store, _, command, manifest = release(monkeypatch, materials, profile)
     cases = {
         "plan": {},
@@ -80,7 +81,7 @@ def compiled_requests(monkeypatch, format):
         pinned = store.get(
             command.project_id, ArtifactRef.model_validate(manifest["prompt_refs"][name])
         ).payload["template"]
-        assert pinned == resolve_behavior().instructions(role, format).body
+        assert pinned == behavior.instructions(role, format).body
         requests = []
         for instructions in (previous, pinned):
             snapshot = PreviewSnapshot(manifest, instructions)

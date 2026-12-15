@@ -10,7 +10,7 @@ from .validation import load_unique_json
 
 
 def refusal_evidence(journal, invocation):
-    from .source_tool_recovery import evidence_target
+    from .turn_evidence import evidence_target
 
     target = evidence_target(journal, invocation)
     if target is not None:
@@ -112,7 +112,7 @@ def authorize_credit_retry(journal, run_id, target_id, *, guard, allow_create=Tr
     if not allow_create or rows[-1]["invocation_id"] != target_id:
         raise RunFailure("credit_refusal_retry_not_current", run_id=run_id, invocation_id=target_id)
     guard()
-    from .source_tool_recovery import resume_authorization, retry_request
+    from .turn_evidence import resume_authorization, retry_request
 
     body = deepcopy(retry_request(journal, target))
     new_id = uuid5(target_id, "credit-refusal-retry:1")

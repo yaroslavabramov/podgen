@@ -7,11 +7,11 @@ from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.repository import Repository
 from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.factories import Factory
-from tests.test_model_step_publication import run, setup
+from tests.support.model_step_publication import run, setup
 
 
 @pytest.mark.parametrize("http_status", [None, 503], ids=["no-response", "empty-response"])

@@ -55,7 +55,7 @@ def prepare(
                 **{prompt_cache.KEY: prompt_cache_layout},
             )
     context = revision_context_from_manifest(manifest) if snapshot else revision_context_contract
-    from .editorial_continuation.source import offset
+    from .editorial_continuation.manifest import offset
 
     selection = script_revision.operation(
         script,

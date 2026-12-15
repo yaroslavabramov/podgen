@@ -2,11 +2,11 @@
 
 import asyncio
 
+from podgen.domain.acquisition import FetchedDocument
 from podgen.persistence.repository import timestamp
+from podgen.sources.body import ByteLimitExceeded
 
 from .browser_guard import guarded_page_goto, public_browser_launch_args
-from .contracts import FetchedDocument
-from .http import ByteLimitExceeded
 
 
 class BrowserSourceFetcher:

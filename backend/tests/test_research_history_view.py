@@ -9,15 +9,15 @@ import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.evaluation.legacy_source_tools import declarations
 from podgen.runtime.evaluation.source_tool_contract import from_manifest
 from podgen.runtime.models import research_history_view as view
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
-from podgen.runtime.models.research_history import ResearchHistory
 from podgen.runtime.models.research_tools import ResearchTools
-from tests.test_research_runtime import answer, invoke, research_setup
-from tests.test_source_tool_runtime import call, final
+from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_runtime import call, final
 
 
 def test_count_failure_selection_uses_compact_metadata_without_reading_old_errors(monkeypatch):

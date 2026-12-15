@@ -1,6 +1,6 @@
 """Read a structurally validated immutable outcome with fresh authorization."""
 
-from .reading_cycle import outcome_ref
+from .reading_workflow import outcome_ref
 
 
 def read_outcome(journal, run_id):
@@ -13,7 +13,7 @@ def audit_outcome(journal, run_id):
     """Explicit full replay, independent of a previously persisted validation."""
     from .reading_audit_replay import audit_outcome as replay
 
-    return replay(journal, run_id)
+    return replay(journal, run_id, read_outcome)
 
 
 def outcome_result(outcome, command):

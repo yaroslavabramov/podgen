@@ -1,10 +1,9 @@
 """Authenticate historical context counts using their original wire and pinned profile."""
 
-from podgen.domain.canonical import digest
+from podgen.domain.canonical import digest, load_unique_json
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.contracts.configuration import ModelProfile
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.validation import load_unique_json
 
 from .count_receipts import ExactCount, identity, native_count, provider_configuration
 

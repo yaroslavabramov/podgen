@@ -1,18 +1,16 @@
 """Bounded semantic rounds; retries remain physical attempts within one versioned reading."""
 
+from uuid import uuid5
+
+from podgen.domain.contracts.common import RuntimeRef
+from podgen.writing.model_policy import BASES as BASES
+from podgen.writing.model_policy import base_stage as base_stage
+
 VERSION = "independent-readings/1"
-BASES = ("reader-review", "fact-review")
 
 
 def round_stage(base, index):
     return base if index == 0 else f"{base}-{index}"
-
-
-def base_stage(stage):
-    for base in (*BASES, "revise"):
-        if stage == base or stage in (base + "-1", base + "-2", base + "-3"):
-            return base
-    return stage
 
 
 def reading_stages(max_revisions):
@@ -34,3 +32,23 @@ def independent(command):
 
 def is_reading(stage):
     return stage == "review" or base_stage(stage) in BASES
+
+
+def outcome_ref(run_id):
+    return RuntimeRef(record_kind="tool_execution", record_id=uuid5(run_id, "independent-reading-outcome"))
+
+
+def combine(readings, *, consistency_contract=None):
+    from podgen.writing.reading_audit.consistency import validate
+
+    for review in readings.values():
+        validate(review, consistency_contract)
+    if any(r["research_requests"] or r["recommendation"] == "needs_material" for r in readings.values()):
+        return dict(recommendation="needs_material", reason="necessary_material_requested")
+    if any(
+        r["recommendation"] == "revise"
+        or any(f["priority"] in ("blocking", "important") for f in r["findings"])
+        for r in readings.values()
+    ):
+        return dict(recommendation="revise", reason="required_changes_from_independent_readings")
+    return dict(recommendation="keep", reason="both_independent_readings_keep")

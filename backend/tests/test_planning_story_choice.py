@@ -21,9 +21,9 @@ from podgen.writing.planning_versions import planning_model, planning_snapshot
 from podgen.writing.projection_versions import V8, V9
 from tests.historical_preview import replay_preview as preview_request
 from tests.planning_choice_cases import selection
-from tests.test_editorial_independence import payload
-from tests.test_planning_v9 import selected
-from tests.test_v5_role_wire import fixture
+from tests.support.editorial_independence import payload
+from tests.support.planning_v9 import selected
+from tests.support.v5_role_wire import fixture
 
 
 def chosen(source=None):

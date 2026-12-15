@@ -7,7 +7,7 @@ from podgen.episodes.production.audio import FullRenderConfig
 from podgen.runtime.evaluation.audio.attempts import execute, history, ledger, prefix
 from podgen.runtime.evaluation.audio.results import ASSEMBLY_INPUT
 from tests.audio_cases import response, signal
-from tests.test_audio_evaluation import fixture
+from tests.support.audio_evaluation import fixture
 
 
 def test_assembly_input_reprocesses_saved_high_crest_pcm_and_preserves_failed_revision(monkeypatch):

@@ -9,14 +9,14 @@ import pytest
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.recovery import authorize_recovery
 from podgen.runtime.evaluation.source_tool_trace import successful_read_passages
 from podgen.runtime.evaluation.total_input_recovery import authorize_total_input_retry, effective_ceiling
 from podgen.runtime.evaluation.usage import attempt_usage
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.writing_cli import parser
-from tests.test_source_tool_recovery import invoke, prepare
+from tests.support.source_tool_recovery import invoke, prepare
 
 
 def case(monkeypatch):

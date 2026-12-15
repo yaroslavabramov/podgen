@@ -11,10 +11,10 @@ the line resumable. The pinned commission determines how the report is assembled
 import json
 import time
 
+from podgen.domain import cost_budget
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import authorized, now
 from podgen.research.hosted.contracts import ResearchConfig
-from podgen.runtime.evaluation import cost_budget
 
 from .errors import Rejected, Unknown
 from .findings import Findings

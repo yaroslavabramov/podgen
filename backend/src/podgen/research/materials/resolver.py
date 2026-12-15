@@ -1,19 +1,12 @@
 """Durable, run-scoped document acquisition inside an unfinished editorial check."""
 
 from podgen.domain.errors import ContractError
-from podgen.research.hosted.corpus_acquisition import CorpusAcquisition, document_url
+from podgen.research.hosted.corpus_acquisition import CorpusAcquisition
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.sources.acquisition.service import acquire_source
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import entries, load_admission
-
-
-def same_document(reported_url, canonical):
-    try:
-        return document_url(reported_url) == canonical
-    except (ValueError, ContractError):
-        return False
 
 
 class ResearchMaterialResolver:

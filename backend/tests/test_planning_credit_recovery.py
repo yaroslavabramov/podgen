@@ -11,8 +11,8 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.service import WritingEvaluation
 from tests.credit_provider import CreditProvider
 from tests.own_plan_provider import OwnPlanProvider
-from tests.test_own_plan import command_for
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.own_plan import command_for
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 @pytest.mark.parametrize("stage", ["plan-review", "plan-review-revised"])

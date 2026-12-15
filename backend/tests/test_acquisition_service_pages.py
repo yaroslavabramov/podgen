@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from podgen.sources.acquisition.contracts import AcquisitionProfile
+from podgen.domain.acquisition import AcquisitionProfile
 from podgen.sources.acquisition.representation import availability
 from podgen.sources.extraction.quality.health import assess_web_fetch_health
 

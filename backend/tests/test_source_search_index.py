@@ -15,14 +15,8 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
 from podgen.writing.source_tools import SourceCorpus
 from tests.source_search_support import TinyModels
-from tests.test_frozen_source_tools import materials, search
-
-
-def admitted(repo, project):
-    journal = EvaluationJournal(repo, project)
-    # Test fixture stands in for an admitted immutable input; the production FK/ACL checks are real.
-    ref = journal.record(dict(contract="retrieval-test-input/1"))
-    return journal, ref
+from tests.support.frozen_source_tools import materials, search
+from tests.support.source_search_index import admitted
 
 
 def test_nonempty_cards_real_backend_rebuild_scope_and_no_cross_project_reuse(repo, scope, monkeypatch):

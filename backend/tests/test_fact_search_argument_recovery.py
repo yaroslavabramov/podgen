@@ -10,18 +10,18 @@ import pytest
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import streaming_profile
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.source_tool_contract import bind, from_manifest
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.runtime.models.search_argument_errors import KEY, VERSION
 from podgen.writing.source_tools import SourceCorpus
 from tests.source_search_support import TinyModels
-from tests.test_research_material_resolver import fixture
-from tests.test_research_runtime import answer, invoke, research_setup
-from tests.test_source_tool_runtime import final
+from tests.support.research_material_resolver import fixture
+from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_runtime import final
 
 
 def test_foreign_version_returns_tool_error_and_model_corrects_next_call(repo, scope, producer, monkeypatch):

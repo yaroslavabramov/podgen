@@ -8,24 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .marker_compat import _apply_surya_transformers_compat
-
 logger = logging.getLogger(__name__)
-
-
-def _marker_sync(pdf_path: str) -> str:
-    """Synchronous marker-pdf conversion."""
-    if package_version("marker-pdf") != "1.5.5":
-        raise RuntimeError("qualified_marker_1_5_5_unavailable_in_worker")
-    _apply_surya_transformers_compat()
-    from marker.converters.pdf import PdfConverter
-    from marker.models import create_model_dict
-
-    models = create_model_dict()
-    converter = PdfConverter(artifact_dict=models)
-    result = converter(pdf_path)
-    # marker-pdf returns a ConverterResult; the markdown is in .markdown
-    return result.markdown
 
 
 def _run_marker_with_hard_timeout(pdf_path: str, timeout_seconds: int, python_executable=None) -> str:
@@ -34,8 +17,8 @@ def _run_marker_with_hard_timeout(pdf_path: str, timeout_seconds: int, python_ex
         output_path = os.path.join(tmp_dir, "marker_output.md")
         cmd = [
             python_executable or sys.executable,
-            "-m",
-            "podgen.sources.extraction.marker_worker",
+            "-I",
+            str(Path(__file__).resolve().with_name("marker_worker.py")),
             "--input",
             pdf_path,
             "--output",

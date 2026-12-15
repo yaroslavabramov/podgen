@@ -15,7 +15,7 @@ from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.provider import prepare as request
 from tests import FIXTURES
 from tests.episode_production_support import setup_episode
-from tests.test_show_hosts import hosts, settings
+from tests.support.show_hosts import hosts, settings
 
 ORIGINAL = (FIXTURES / "episode-research-v1.md").read_text()
 

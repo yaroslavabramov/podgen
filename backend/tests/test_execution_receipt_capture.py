@@ -7,9 +7,9 @@ import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.database import query
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.gateway import ModelGateway
-from tests.test_model_step_publication import run, setup
+from tests.support.model_step_publication import run, setup
 
 
 @pytest.mark.parametrize(
@@ -70,8 +70,8 @@ def test_full_raw_response_survives_unsupported_call_projection(repo, scope, mal
 @pytest.mark.parametrize("malformed", ["duplicate_response", "invalid_wire", "duplicate_wire", "wrong_wire"])
 def test_pending_count_strict_validation_keeps_raw_receipt_and_failure(repo, scope, malformed):
     from podgen.domain.errors import Conflict
-    from podgen.runtime.models.research_context import ResearchContext
-    from podgen.runtime.models.research_history import ResearchHistory
+    from podgen.runtime.evaluation.invocation.research_context import ResearchContext
+    from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     profile.provider = "openai"
@@ -118,8 +118,8 @@ def test_pending_count_strict_validation_keeps_raw_receipt_and_failure(repo, sco
 
 
 def test_pending_count_bytes_release_only_after_successful_absorbed_commit(repo, scope):
-    from podgen.runtime.models.research_context import ResearchContext
-    from podgen.runtime.models.research_history import ResearchHistory
+    from podgen.runtime.evaluation.invocation.research_context import ResearchContext
+    from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 
     journal, root, tj, _, _, snapshot, _, profile, _, _ = setup(repo, scope)
     profile.provider = "openai"

@@ -11,7 +11,7 @@ from podgen.episodes.production.prepare import prepare
 from podgen.web.content import master
 from podgen.writing.hosts import ShowHosts
 from tests.episode_production_support import setup_episode
-from tests.test_dialogue_recording import HOSTS, Studio
+from tests.support.dialogue_recording import HOSTS, Studio
 
 
 def test_speech_offsets_use_spoken_words_and_legacy_fragments_remain_exact():

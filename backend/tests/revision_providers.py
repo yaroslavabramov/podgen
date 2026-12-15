@@ -6,8 +6,8 @@ from copy import deepcopy
 from podgen.runtime.models.contracts import WireReply
 from tests.author_responses import author_response
 from tests.revision_cases import actual_case, composition, corrections_83, scope
-from tests.test_editorial_independence import payload
-from tests.test_independent_readings import ReadingProvider
+from tests.support.editorial_independence import payload
+from tests.support.independent_readings import ReadingProvider
 
 
 def reply(body, output):

@@ -4,7 +4,7 @@ from pathlib import Path
 from uuid import UUID
 
 from podgen.domain.errors import ContractError
-from podgen.research.hosted.export import export as export_research
+from podgen.research.export import export as export_research
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.runtime.evaluation.audio.assembly.export import export as export_assembly
 from podgen.runtime.evaluation.audio.export_directory import bind_directory, write_json

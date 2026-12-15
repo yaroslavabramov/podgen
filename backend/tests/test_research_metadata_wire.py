@@ -8,22 +8,24 @@ import pytest
 
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.usage import attempt_usage
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.research_history_support import LinearMetadataHistory
-from tests.test_research_runtime import answer, call, final, invoke, research_setup
+from tests.support.research_runtime import answer, call, final, invoke, research_setup
 
 
 @pytest.mark.parametrize("scenario", ["ordinary", "checkpoint", "credit", "pending", "paused"])
 def test_indexed_and_linear_runtime_send_exactly_the_same_native_bytes(monkeypatch, scenario):
-    from podgen.runtime.models.research_history import ResearchHistory
+    from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
     from podgen.sources.material_requests import MaterialResolution
 
     original, profile, limits, original_corpus = research_setup(monkeypatch)
     results = []
     for history_type in (LinearMetadataHistory, ResearchHistory):
-        monkeypatch.setattr("podgen.runtime.models.research_tool_gateway.ResearchHistory", history_type)
+        monkeypatch.setattr(
+            "podgen.runtime.evaluation.invocation.research_tool_gateway.ResearchHistory", history_type
+        )
         journal, corpus = deepcopy(original), deepcopy(original_corpus)
         corpus._materials = type("Materials", (), {"runtime_admissions": []})()
         corpus.refresh = lambda: None

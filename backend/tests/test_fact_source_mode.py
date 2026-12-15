@@ -23,8 +23,8 @@ from podgen.runtime.evaluation.source_tool_contract import (
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.research_materials import fact_source_mode as mode
 from podgen.writing.source_tools import SourceCorpus
-from tests.test_research_navigation_contract import SOURCE_TEXT, _profile
-from tests.test_research_navigation_contract import research_materials as materials_fixture
+from tests.support.research_navigation_contract import SOURCE_TEXT, _profile
+from tests.support.research_navigation_contract import research_materials as materials_fixture
 
 
 @pytest.fixture
@@ -171,7 +171,7 @@ def test_object_measurements_count_staging_publication_and_reads_once(tmp_path):
 @pytest.mark.parametrize("query", ["", "original"])
 def test_streaming_report_scope_is_rejected_before_search(research_materials, query, monkeypatch):
     from tests.source_search_support import TinyModels
-    from tests.test_streaming_source_search import CountingIndex
+    from tests.support.streaming_source_search import CountingIndex
 
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: TinyModels())
     index = CountingIndex()

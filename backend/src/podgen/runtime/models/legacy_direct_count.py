@@ -2,12 +2,11 @@
 
 from dataclasses import dataclass
 
-from podgen.domain.canonical import digest
+from podgen.domain.canonical import digest, load_unique_json
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.contracts.configuration import ModelProfile
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.compiler import count_request
-from podgen.runtime.evaluation.validation import load_unique_json
+from podgen.runtime.models.count_request import count_request
 
 from .count_receipts import identity, native_count, provider_configuration
 from .legacy_count_receipts import LegacyExactCount

@@ -2,33 +2,21 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import timezone
 from uuid import UUID
 
 from podgen.domain.canonical import content_hash
 from podgen.domain.contracts import ArtifactRef, ArtifactRevision
 from podgen.domain.errors import AccessDenied, ContractError
 
+from .artifact_policy import CONFIG_KINDS as CONFIG_KINDS
+from .artifact_policy import HIDDEN_KINDS as HIDDEN_KINDS
 from .database import Database, one, query
 from .execution.reads import current_inputs
+from .publication_rows import timestamp as timestamp
 from .read_authorization import _read_connection, authorization_state, authorized_read, checked_node
 
-CONFIG_KINDS = {
-    "PolicyBundle",
-    "Policy",
-    "PromptDefinition",
-    "ToolsetDefinition",
-    "ModelProfile",
-    "ProcessingProfile",
-    "VoiceProfile",
-    "PronunciationLexicon",
-}
-HIDDEN_KINDS = {"EvaluationCase", "EvaluationAnnotation", "EvaluationResult", "HumanAssessment"}
 WRITE_ROLES = {"owner", "editor", "evaluator", "operator"}
-
-
-def timestamp():
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 class Repository:
@@ -50,6 +38,10 @@ class Repository:
         self._read_authorization = ContextVar("podgen_read_authorization", default=None)
         self._runtime_graph = ContextVar("podgen_runtime_graph", default=None)
         self._read_path = ContextVar("podgen_read_path", default=frozenset())
+
+    def for_purpose(self, purpose):
+        """Create an independent access context for this actor on the same stores."""
+        return Repository(self.database, self.objects, self.actor_id, purpose=purpose)
 
     @contextmanager
     def _reading(self, kind, identity):

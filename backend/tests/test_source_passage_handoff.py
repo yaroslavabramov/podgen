@@ -5,7 +5,6 @@ import json
 from copy import deepcopy
 from hashlib import sha256
 from html.parser import HTMLParser
-from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -13,7 +12,7 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import EditorialMaterials, generation_repo, load_editorial_materials
+from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.evaluation.wire_budget import check_visible
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.projection_versions import V5, V6, V7, V8, V9
@@ -21,13 +20,11 @@ from podgen.writing.projections import CONTRACT, creative_knowledge_view, role_p
 from podgen.writing.reading_views import reading_payload
 from podgen.writing.source_passages import card_source_passages
 from tests.historical_preview import replay_preview as preview_request
-from tests.own_plan_provider import proposal
-from tests.test_current_snow_input import source_file
-from tests.test_editorial_independence import payload
-from tests.test_v5_role_wire import fixture
+from tests.support.current_snow_input import source_file
+from tests.support.editorial_independence import payload
+from tests.support.source_passage_handoff import CASE, ROOT, current_materials, selected_plan
+from tests.support.v5_role_wire import fixture
 
-ROOT = Path(__file__).resolve().parents[2]
-CASE = ROOT / "evals/editorial-inputs/current/snow-pump"
 RESTORED = CASE / "history/before-percolation-2026-11-08.json"
 YORK_CONCLUSION = (
     "no doubt remains upon my\nmind that constant percolation, and for a con-\n"
@@ -38,27 +35,6 @@ BOOK = ROOT / "evals/cases/development/wp02-batch-01/sources/snow/snow-1855"
 
 def read(path):
     return json.loads(path.read_text())
-
-
-def current_materials():
-    packet = EditorialInput.model_validate_json((CASE / "shared.json").read_bytes())
-    return EditorialMaterials(packet, RuntimeRef(record_kind="user_input", record_id=uuid4()), ())
-
-
-def selected_plan(materials):
-    plan = proposal(
-        dict(material_catalog=materials.material_catalog, speaker_labels=materials.speaker_labels), "offline"
-    )
-    selected = [
-        card.card_id
-        for card in materials.packet.dossier.knowledge_cards
-        if card.label in ("Осмотр воды", "Доставка воды", "Осмотр Йорка")
-    ]
-    plan["plan"]["opening"]["material_refs"] = selected[:1]
-    for act in plan["plan"]["acts"]:
-        act["material_refs"] = selected
-    plan["research_requests"] = []
-    return plan, set(selected)
 
 
 class OriginalText(HTMLParser):

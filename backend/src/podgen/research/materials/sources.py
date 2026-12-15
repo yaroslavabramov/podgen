@@ -8,8 +8,8 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.read_authorization import read_operation
-from podgen.writing.editorial_contract import SourceDocument
 
+from .assignment import SourceDocument
 from .contracts import ResearchSource
 
 

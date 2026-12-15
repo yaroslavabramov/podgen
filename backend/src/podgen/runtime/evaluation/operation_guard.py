@@ -3,7 +3,7 @@
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.research.materials.loading import ResearchMaterials
+from podgen.runtime.evaluation.research_inputs import ResearchMaterials
 
 
 class OperationGuard:

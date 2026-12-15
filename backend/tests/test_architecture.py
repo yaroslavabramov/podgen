@@ -23,28 +23,51 @@ def imports(path, module, modules):
             continue
         for target in targets:
             if target != module:
-                yield target, node in tree.body
+                yield target
 
 
 def package_name(module):
     return module.partition(".")[2].partition(".")[0]
 
 
-def test_production_dependency_boundaries():
-    root = Path(podgen.__file__).parent
-    modules = {
+def add_package_edge(graph, modules, source, target):
+    """Compare siblings at their first divergence, e.g. runtime.models and runtime.evaluation."""
+
+    def package(module):
+        if modules[module].stem != "__init__":
+            module = module.rpartition(".")[0]
+        return module.split(".")
+
+    left, right = package(source), package(target)
+    for depth, (a, b) in enumerate(zip(left, right, strict=False), 1):
+        if a != b:
+            graph.add(".".join(left[:depth]), ".".join(right[:depth]))
+            break
+
+
+def module_paths(root):
+    return {
         ".".join(path.relative_to(root.parent).with_suffix("").parts).removesuffix(".__init__"): path
         for path in root.rglob("*.py")
     }
+
+
+def test_production_dependency_boundaries():
+    """Deferred, conditional and type-only imports count as dependencies too."""
+    modules = module_paths(Path(podgen.__file__).parent)
     graph = TopologicalSorter()
+    packages = TopologicalSorter()
     for module, path in modules.items():
         owner = package_name(module)
-        for target, direct in imports(path, module, modules):
+        for target in imports(path, module, modules):
             edge = f"{module} imports {target}"
             assert target.split(".")[0] not in {"evals", "benchmarks", "tests"}, edge
             if target not in modules:
                 continue
             dependency = package_name(target)
+            add_package_edge(packages, modules, module, target)
+            if owner == "persistence":
+                assert dependency in (owner, "domain"), edge
             if owner == "domain":
                 assert dependency == owner, edge
             if owner == "audio":
@@ -53,6 +76,17 @@ def test_production_dependency_boundaries():
                 assert owner == dependency or module.endswith("_cli"), edge
             if module.startswith("podgen.runtime.evaluation."):
                 assert target != "podgen.runtime.evaluation.service", edge
-            if direct:
+            graph.add(module, target)
+    graph.prepare()
+    packages.prepare()
+
+
+def test_support_does_not_depend_on_collected_tests():
+    modules = module_paths(Path(__file__).parent)
+    graph = TopologicalSorter()
+    for module, path in modules.items():
+        for target in imports(path, module, modules):
+            if target in modules:
+                assert not modules[target].name.startswith("test_"), f"{module} imports {target}"
                 graph.add(module, target)
     graph.prepare()

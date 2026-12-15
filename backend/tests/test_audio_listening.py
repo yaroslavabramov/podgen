@@ -13,7 +13,7 @@ from podgen.runtime.evaluation.audio.attempts import execute, prefix
 from podgen.runtime.evaluation.audio.listening.batch import ListeningConfig, batch_key, build
 from podgen.runtime.evaluation.audio.listening.export import export_batch
 from tests.audio_cases import profile, response, signal, source
-from tests.test_audio_evaluation import fixture
+from tests.support.audio_evaluation import fixture
 
 
 def placeholder():

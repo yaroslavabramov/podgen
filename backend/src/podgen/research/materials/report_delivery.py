@@ -8,7 +8,6 @@ from .report_navigation import (
     KEY,
     LEGACY,
     VERSION,
-    VERSIONS,
     excerpt_range,
     passage_sources,
     reading_links,
@@ -88,33 +87,3 @@ def terminal_result(delivery):
     if delivery.get(KEY) == LEGACY and "limitations" in delivery and not delivery.get("excerpts"):
         return dict(delivery, status="unresolved")
     return delivery
-
-
-def recover_saved(resolver, run_id, key, guard):
-    """Explicit local upgrade, without invoking commission(), prepare() or hosted research.
-
-    The caller opts in on a copy or current material scope. Historical requests,
-    reviews and the original result remain unchanged; only an admission and its
-    derived delivery receipt are appended.
-    """
-    from .targeted_reparse import cached_result, resolve_saved, save_result
-
-    if resolver.report_delivery not in VERSIONS:
-        raise ContractError("research_report_delivery_opt_in_required")
-    guard()
-    store = resolver.store(run_id)
-    with store.lock():
-        handoff = store.get(key + ":handoff")
-        if not handoff or store.get(key + ":result") is None:
-            raise ContractError("research_report_delivery_saved_result_missing")
-        arguments = dict(research_contract="targeted-script-context/1", question=handoff["question"])
-        result_key, saved = cached_result(
-            store, key, "request_research", arguments, delivery=resolver.report_delivery
-        )
-        if saved is not None:
-            guard()
-            return MaterialResolution(saved, resolver.restore(run_id=run_id, guard=guard))
-        resolution = resolve_saved(resolver, store, key, arguments, guard)
-        guard()
-        save_result(store, key, result_key, resolution.result)
-        return resolution

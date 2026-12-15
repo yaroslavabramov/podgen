@@ -8,9 +8,9 @@ from podgen.domain.canonical import digest
 from podgen.writing.behavior import resolve_behavior
 from tests.revision_cases import composition, scope
 from tests.revision_providers import reply
-from tests.test_editorial_independence import invoke, payload, prepare
-from tests.test_independent_readings import ReadingProvider
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import invoke, payload, prepare
+from tests.support.independent_readings import ReadingProvider
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 def spoken(text):

@@ -20,6 +20,12 @@ def access_facts(repo, tx):
 
 
 class AccessFacts:
+    def with_roles(self, roles):
+        """Carry only locked role facts across writes in this transaction."""
+        current = AccessFacts(self.repo, self.tx)
+        current.roles.update(roles)
+        return current
+
     def __init__(self, repo, tx):
         from .publication_scope import owner_for
 

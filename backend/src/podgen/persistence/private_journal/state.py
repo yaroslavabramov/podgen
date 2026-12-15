@@ -7,25 +7,7 @@ from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import _read_connection
 
 from . import access
-
-UUID_FIELDS = frozenset(
-    {
-        "project_id",
-        "run_id",
-        "invocation_id",
-        "root_invocation_id",
-        "request_record_id",
-        "parent_invocation_id",
-        "output_record_id",
-    }
-)
-
-
-def identity_row(value):
-    return {
-        key: UUID(child) if key in UUID_FIELDS and isinstance(child, str) else child
-        for key, child in value.items()
-    }
+from .current_state import identity_row as identity_row
 
 
 @current_inputs

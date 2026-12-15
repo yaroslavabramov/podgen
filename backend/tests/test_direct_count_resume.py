@@ -8,12 +8,12 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.model_turns import TurnJournal
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.count_receipts import native_count
-from podgen.runtime.models.gateway import ModelGateway
-from tests.test_model_step_publication import run, setup
+from tests.support.model_step_publication import run, setup
 
 
 def test_crash_during_count_blocks_ordinary_replay_before_another_provider_call(repo, scope):

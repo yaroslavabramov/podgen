@@ -4,7 +4,7 @@ import json
 
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from tests.planning_choice_cases import answer_requested_selection
-from tests.test_writing_evaluation import FakeProvider
+from tests.support.writing_evaluation import FakeProvider
 
 
 def proposal(materials, stage):

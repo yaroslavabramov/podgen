@@ -4,8 +4,8 @@ import json
 from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.evaluation.contracts import WritingRunCommand
+from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot

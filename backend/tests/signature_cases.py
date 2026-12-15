@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.materials import AuthorDocument
 from tests.source_excerpt_cases import data_and_profile

@@ -9,9 +9,9 @@ from podgen.audio.recognition.fish import prepare as prepare_request
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
+from podgen.runtime.evaluation.audio.snapshots import schema_blob
 
 from .contracts import FidelityConfigV3, prefix
-from .snapshots import schema_blob
 from .subject import resolve
 
 

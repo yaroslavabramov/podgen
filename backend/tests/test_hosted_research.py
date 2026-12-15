@@ -4,8 +4,8 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import Conflict, ContractError
+from podgen.research.export import export
 from podgen.research.hosted.contracts import Approval
-from podgen.research.hosted.export import export
 from podgen.research.hosted.material import report
 from podgen.research.hosted.service import advance, approve, prepare
 from podgen.research.hosted.state import status
@@ -168,7 +168,7 @@ def test_url_annotations_preserve_native_offsets_without_inferred_units():
 def test_interrupted_export_binding_can_be_retried(monkeypatch, tmp_path):
     import importlib
 
-    module = importlib.import_module("podgen.research.hosted.export")
+    module = importlib.import_module("podgen.research.export")
     journal, _ = ready(monkeypatch)
     original = module.os.link
 
@@ -187,8 +187,8 @@ def test_interrupted_export_binding_can_be_retried(monkeypatch, tmp_path):
 def test_report_source_acquisition_is_resumable_and_not_evidence(monkeypatch):
     import asyncio
 
+    from podgen.domain.acquisition import AcquisitionResult
     from podgen.research.hosted.sources import SourceSelection, acquire_report_sources
-    from podgen.sources.acquisition.contracts import AcquisitionResult
 
     journal, _ = ready(monkeypatch)
     provider = Provider(

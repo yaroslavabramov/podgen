@@ -2,9 +2,9 @@
 
 import json
 
-from podgen.runtime.dispatch import before_external
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.reader_transport import temporary_background
+from podgen.domain.dispatch import before_external
+from podgen.domain.errors import RunFailure
+from podgen.runtime.models.reader_transport import temporary_background
 
 from .contracts import ProviderFault, WireReply
 from .response_content import binding_error

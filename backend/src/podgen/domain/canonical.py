@@ -1,6 +1,7 @@
 """artifact-jcs-v1. No Unicode normalization; unordered envelope inputs only are sorted."""
 
 import hashlib
+import json
 
 import rfc8785
 
@@ -34,3 +35,17 @@ def content_hash(
         ),
     )
     return "sha256:artifact-jcs-v1:" + digest(document)
+
+
+def load_unique_json(raw):
+    """Reject duplicate keys before schema validation can silently replace meaning."""
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate_output_json_key")
+            result[key] = value
+        return result
+
+    return json.loads(raw, object_pairs_hook=unique)

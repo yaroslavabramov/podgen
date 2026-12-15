@@ -17,7 +17,7 @@ from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider, response
 from tests.research_material_provider import ResearchProvider
 from tests.revision_providers import reply
-from tests.test_episode_material_continuation import completed
+from tests.support.episode_material_continuation import completed
 
 
 @pytest.fixture(autouse=True)
@@ -131,7 +131,9 @@ def test_episode_shares_bound_orders_preserves_remaining_question_and_recovers(
     hosted = Provider(completed(), completed(targeted=True), unresolved())
     runner.research_provider = hosted
     if mode == "terminal":
-        monkeypatch.setattr("podgen.runtime.models.research_tool_gateway.structured_requests", lambda *a: [])
+        monkeypatch.setattr(
+            "podgen.runtime.evaluation.invocation.research_tool_gateway.structured_requests", lambda *a: []
+        )
     prepare(repo, scope[0], config)
     if mode == "terminal":
 
@@ -220,7 +222,9 @@ def test_complete_terminal_materials_resume_the_same_script_before_author_revisi
     )
     hosted = Provider(completed(), completed(targeted=True), plain_response)
     runner.research_provider = hosted
-    monkeypatch.setattr("podgen.runtime.models.research_tool_gateway.structured_requests", lambda *a: [])
+    monkeypatch.setattr(
+        "podgen.runtime.evaluation.invocation.research_tool_gateway.structured_requests", lambda *a: []
+    )
     prepare(repo, scope[0], config)
     result = runner.run()
     assert result["status"] == "assembled" and speech.calls

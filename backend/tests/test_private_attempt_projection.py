@@ -13,7 +13,7 @@ from podgen.persistence.execution.inputs import bind
 from podgen.persistence.private_journal import current_state as attempt_projection
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.usage import attempt_usage
-from tests.test_private_journal_privacy import private_scope as private_scope
+from tests.support.private_journal_privacy import private_scope as private_scope
 
 
 def _header(case, stage, index=0, parent=None):

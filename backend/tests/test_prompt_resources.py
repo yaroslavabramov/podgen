@@ -5,9 +5,7 @@ import inspect
 import json
 import shutil
 import subprocess
-import sys
 import textwrap
-from pathlib import Path
 
 import pytest
 
@@ -15,41 +13,10 @@ from podgen.domain.contracts.common import ArtifactRef
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.writing import prompts
 from podgen.writing.prompts import composition
-from tests.test_writing_evaluation import FakeProvider, run
-from tests.test_writing_evaluation import setup_writer as setup_writer
-
-
-@pytest.fixture(scope="module")
-def installed_package(tmp_path_factory):
-    directory = tmp_path_factory.mktemp("installed-podgen")
-    root = Path(__file__).resolve().parents[1]
-    subprocess.run(
-        ["uv", "build", "--wheel", "--offline", "--out-dir", str(directory / "dist"), str(root)],
-        check=True,
-        capture_output=True,
-    )
-    wheel = next((directory / "dist").glob("*.whl"))
-    target = directory / "site-packages"
-    subprocess.run(
-        ["uv", "pip", "install", "--offline", "--no-deps", "--target", str(target), str(wheel)],
-        check=True,
-        capture_output=True,
-    )
-    return target
-
-
-def deployed_python(target, script, *args):
-    # Isolated import path, outside the checkout; a missing wheel resource cannot fall back to source.
-    prefix = "import sys; from pathlib import Path; sys.path.insert(0, sys.argv.pop(1)); "
-    prefix += "import podgen; assert Path(podgen.__file__).is_relative_to(sys.path[0]);\n"
-    completed = subprocess.run(
-        [sys.executable, "-I", "-c", prefix + script, str(target), *map(str, args)],
-        cwd=target.parent,
-        check=True,
-        text=True,
-        capture_output=True,
-    )
-    return json.loads(completed.stdout)
+from tests.support.prompt_resources import deployed_python
+from tests.support.prompt_resources import installed_package as installed_package
+from tests.support.writing_evaluation import FakeProvider, run
+from tests.support.writing_evaluation import setup_writer as setup_writer
 
 
 def test_installed_research_brief_and_revision_schema_match_source(installed_package):
@@ -170,7 +137,7 @@ def test_installed_resume_and_replay_use_archived_bodies_without_prompt_files(
         monkeypatch.setattr(EvaluationJournal, "create_run", legacy_manifest)
     provider = FakeProvider()
 
-    from podgen.runtime.models.gateway import ModelGateway
+    from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 
     invoke = ModelGateway.invoke
 

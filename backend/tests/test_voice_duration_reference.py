@@ -7,20 +7,20 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from podgen.audio.duration_reference import VoiceDurationEstimate
 from podgen.audio.synthesis.contracts import SparseDirection, SynthesisProfile
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.duration_reference import resolve, validate
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.evaluation.role_request import compile_reading_request, compile_role_request
 from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.behavior import resolve_behavior
-from podgen.writing.duration_reference import VoiceDurationEstimate
 from podgen.writing.editorial_contract import Assignment
 from podgen.writing.projection_versions import V9
-from tests.test_v5_role_wire import fixture
+from tests.support.v5_role_wire import fixture
 
 
 def synthesis():
@@ -200,7 +200,12 @@ def test_old_assignment_shape_and_language_scope():
 
 
 def test_actual_targeted_research_request_omits_internal_estimate(monkeypatch):
+    import json
+
+    from podgen.research.hosted import provider
+    from podgen.research.line import pinning
     from podgen.research.materials import research_requests as module
+    from podgen.research.materials.resolver import ResearchMaterialResolver
 
     materials, *_ = materials_with_estimate()
     captured = []
@@ -215,26 +220,28 @@ def test_actual_targeted_research_request_omits_internal_estimate(monkeypatch):
         def ref(self, key):
             return RuntimeRef(record_kind="tool_execution", record_id=self.run_id)
 
-    class Config:
-        def __init__(self, **kwargs):
-            captured.append(kwargs)
+    def capture(child, config):
+        captured.append(config)
+        return dict(request_hash="hash")
 
     monkeypatch.setattr(module, "ResearchJournal", Journal)
-    monkeypatch.setattr(module, "ResearchConfig", Config)
-    monkeypatch.setattr(module, "prepare", lambda *args: dict(request_hash="hash"))
+    monkeypatch.setattr(module, "prepare", capture)
+    preparation = dict(research_run_id=str(uuid4()))
     store = SimpleNamespace(
-        repo=None,
+        repo=SimpleNamespace(get_runtime=lambda project, ref: dict(preparation=preparation)),
         project=uuid4(),
         put=lambda *args: None,
         ref=lambda *args: RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
     )
-    resolver = SimpleNamespace(preparation=dict(research_run_id=str(uuid4())), materials=materials)
+    resolver = ResearchMaterialResolver(store, materials, research_backend=pinning.VERSION)
     module.resolve_research(
         resolver, store, "key", dict(question="Question", reason="Reason"), uuid4(), lambda: None
     )
     expected = materials.packet.assignment.model_dump(mode="json")
     expected.pop("duration_estimate")
-    assert captured[0]["assignment"]["episode_assignment"] == expected
+    (config,) = captured
+    assert config.assignment["episode_assignment"] == expected
+    assert "duration_estimate" not in json.dumps(provider.prepare(config))
 
 
 @pytest.mark.parametrize("stage", ["plan", "plan-review", "plan-revise"])

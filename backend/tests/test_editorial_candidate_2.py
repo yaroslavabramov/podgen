@@ -2,19 +2,20 @@
 
 from copy import copy
 from dataclasses import fields
-from pathlib import Path
+from hashlib import sha256
 from uuid import uuid4
 
 from podgen.runtime.evaluation.preview import preview_request
-from podgen.writing import prompts
 from podgen.writing.behavior import DEFAULT, NAMES, BehaviorProfile, resolve_behavior
-from tests.test_v5_role_wire import fixture
+from tests.support.v5_role_wire import fixture
 
 
 def test_candidate_2_is_only_three_owned_instruction_changes_with_exact_format_and_revision_assembly():
-    root = Path(prompts.__file__).parent / "candidate"
-    components = {
-        name: (root / name).read_bytes().decode() for name in ("plan.md", "plan-review.md", "plan-revise.md")
+    # Digests of the original components before the release was packaged.
+    expected = {
+        "plan": "39642a762a8dae5b701408e093580618369ee0537b2f80b6bc942920c7abfeb5",
+        "plan-review": "b09a30834ec34b21958e3cc7c0df2283497bdc024b4ed525df8bbc9930212291",
+        "plan-revise": "7ea2845c7e34ffe36dae5746a67cdabd60f85823eea5d961e91b844694f49221",
     }
     assert "editorial-candidate/2" in NAMES
     assert resolve_behavior().name == DEFAULT == "production/1"
@@ -41,17 +42,17 @@ def test_candidate_2_is_only_three_owned_instruction_changes_with_exact_format_a
                 .body.partition(marker)
             )
             assert boundary and prefix
-            own = dict(components)
-            own["plan-review.md"] = prefix + components["plan-review.md"]
-            for role in changed:
-                assert after.instructions(role, fmt) == prompts._assemble(role, fmt, own)
+            plan = after.instructions("plan", fmt).body
             reviewer = after.instructions("plan-review", fmt).body
+            rewrite = after.instructions("plan-revise", fmt).body
             assert reviewer.startswith(prefix) and reviewer.count(prefix) == 1
-            assert reviewer == prefix + components["plan-review.md"]
-            assert (
-                after.instructions("plan-revise", fmt).body
-                == components["plan.md"] + "\n\n" + components["plan-revise.md"]
-            )
+            assert rewrite.startswith(plan + "\n\n")
+            components = {
+                "plan": plan,
+                "plan-review": reviewer.removeprefix(prefix),
+                "plan-revise": rewrite.removeprefix(plan + "\n\n"),
+            }
+            assert {key: sha256(text.encode()).hexdigest() for key, text in components.items()} == expected
 
     materials, _, candidate, profile, script, reader, fact, review = fixture()
     run_id = uuid4()

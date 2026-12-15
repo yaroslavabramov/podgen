@@ -14,7 +14,7 @@ from podgen.writing import ending_guidance
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.model_references import bind_schema, run_references
 from podgen.writing.projection_versions import V8, V9
-from podgen.writing.revision.scopes import FactAssessmentV2
+from podgen.writing.reading_audit.scopes import FactAssessmentV2
 from tests.revision_cases import scope
 from tests.source_excerpt_cases import Captured, CaptureGateway, data_and_profile, release
 

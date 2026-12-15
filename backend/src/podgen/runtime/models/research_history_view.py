@@ -2,8 +2,8 @@
 
 import json
 
+from podgen.domain.canonical import load_unique_json
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.validation import load_unique_json
 
 VERSION = "research-work-history/1"
 

@@ -11,40 +11,8 @@ from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import bind, normalize
 from podgen.persistence.execution.live import authorize
 from podgen.persistence.execution.objects import OwnedBlob
-from podgen.persistence.execution.store import append
 from podgen.persistence.read_authorization import authorized_read
-from tests.test_model_step_publication import setup
-
-
-def source(repo, project, value=b"SYNTHETIC full source"):
-    blob = repo.save_blob(project, io.BytesIO(value), "text/plain")
-    ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
-    repo.append_runtime(project, ref, dict(blob=blob.model_dump(mode="json")))
-    return ref, blob
-
-
-def inputs(repo, scope, *, generation=False):
-    journal, root, *_ = setup(repo, scope)
-    ref, blob = source(repo, scope[0])
-    bound = bind(
-        repo,
-        scope[0],
-        root["run_id"],
-        [dict(purpose="generation" if generation else "evaluation", ref=ref.model_dump(mode="json"))],
-    )
-    return journal, root, bound, ref, blob
-
-
-def publish(repo, project, root, bound, payload, blobs=()):
-    ref = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    from podgen.persistence.execution.inputs import _publish
-
-    _publish(
-        repo,
-        project,
-        lambda tx: append(repo, tx, project, root["run_id"], bound["set_id"], [(ref, payload, False)], blobs),
-    )
-    return ref
+from tests.support.execution_input_sets import inputs, publish, source
 
 
 @pytest.mark.parametrize(

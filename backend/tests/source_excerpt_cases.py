@@ -6,16 +6,16 @@ from uuid import uuid4
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation import manifest as manifests
 from podgen.runtime.evaluation import reading_stage, stage
 from podgen.runtime.evaluation.contracts import WritingRunCommand
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import preview_references
 from podgen.writing.projection_versions import V9
-from tests.test_editorial_independence import payload
-from tests.test_source_passage_handoff import current_materials, selected_plan
-from tests.test_v5_role_wire import fixture
+from tests.support.editorial_independence import payload
+from tests.support.source_passage_handoff import current_materials, selected_plan
+from tests.support.v5_role_wire import fixture
 
 
 class Captured(Exception):
@@ -137,7 +137,7 @@ def data_and_profile():
 
 def release(monkeypatch, materials, profile):
     store, journal = ReleaseStore(), Journal()
-    from podgen.runtime.evaluation import cost_budget
+    from podgen.domain import cost_budget
 
     monkeypatch.setattr(
         manifests,
@@ -204,6 +204,15 @@ def pin_before_reading_audit(monkeypatch):
         ),
     )
     monkeypatch.setattr(manifests, "resolve_behavior", lambda *args, **kwargs: behavior)
+    return behavior
+
+
+def pin_ending_release(monkeypatch):
+    """Historical two-host planning and the original reader and fact-check forms."""
+    from podgen.writing.behavior import BehaviorProfile
+
+    monkeypatch.setattr(BehaviorProfile, "story_planning", property(lambda self: None))
+    return pin_before_reading_audit(monkeypatch)
 
 
 def release_before_reading_audit(monkeypatch, materials, profile):

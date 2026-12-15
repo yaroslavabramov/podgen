@@ -1,8 +1,6 @@
 """Role-specific semantic views. No raw-corpus fallback, truncation, or prose cleanup."""
 
-import re
 from copy import deepcopy
-from pathlib import PurePosixPath
 
 from podgen.domain.errors import ContractError
 
@@ -12,6 +10,9 @@ from .card_catalog import card_id
 from .craft_reference import attach_reference
 from .creative_material import creative_card_view, creative_dossier_view
 from .duration_views import duration_context
+from .packet_views import assignment_view as assignment_view
+from .packet_views import evidence_view as evidence_view
+from .packet_views import validate_model_content as validate_model_content
 from .plan_selection import VERSION as SCENE_SELECTION_VERSION
 from .plan_views import candidate_view
 from .planning_duration import validate as validate_planning_duration
@@ -39,33 +40,6 @@ from .story_views import (
 CONTRACT = "editorial-role-packets/1"
 VISIBLE_BYTES_LIMIT = 128 * 1024
 SINGLE_INPUT_TOKEN_LIMIT = 32768
-UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
-
-
-def validate_model_content(value, documents=(), path=""):
-    forbidden = set()
-    for doc in documents:
-        forbidden.update(
-            (doc.path, doc.sha256, str(getattr(doc.ref, "record_id", getattr(doc.ref, "revision_id", ""))))
-        )
-        forbidden.add(PurePosixPath(doc.path).name)
-
-    def walk(item, at):
-        if isinstance(item, dict):
-            for key, child in item.items():
-                walk(child, at + "/" + key)
-        elif isinstance(item, list):
-            for index, child in enumerate(item):
-                walk(child, at + "/" + str(index))
-        elif isinstance(item, str):
-            if (
-                UUID.search(item)
-                or re.search(r"\b[0-9a-fA-F]{64}\b", item)
-                or any(token and token in item for token in forbidden)
-            ):
-                raise ContractError("technical_identity_in_role_input", at)
-
-    walk(value, path)
 
 
 def validate_editorial_content(packet, documents):
@@ -75,16 +49,6 @@ def validate_editorial_content(packet, documents):
         [card.story_facts for card in packet.dossier.knowledge_cards if card.story_facts is not None],
         documents,
     )
-
-
-def assignment_view(packet):
-    assignment = packet.assignment.model_dump(mode="json")
-    assignment.pop("key")
-    assignment.pop("duration_estimate", None)
-    for field in ("excluded_topics", "style_guidance"):
-        if not assignment[field]:
-            assignment.pop(field)
-    return assignment
 
 
 def knowledge_view(packet, *, labels, selected=None):
@@ -347,19 +311,3 @@ def role_payload(
     if packet.contract != "research-editorial-input/1":
         validate_model_content(payload, materials.documents)
     return payload
-
-
-def evidence_view(packet):
-    if packet.contract == "research-editorial-input/1":
-        return []
-    documents = {d.key: d for d in packet.documents}
-    passages = {}
-    for card in packet.dossier.knowledge_cards:
-        for excerpt in card.excerpts:
-            key = (excerpt.document, excerpt.start, excerpt.end)
-            if key not in passages:
-                passages[key] = dict(source=documents[excerpt.document].title, text=excerpt.text, supports=[])
-            key_id = card_id(packet, card)
-            if key_id not in passages[key]["supports"]:
-                passages[key]["supports"].append(key_id)
-    return list(passages.values())

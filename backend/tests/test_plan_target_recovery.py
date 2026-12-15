@@ -14,8 +14,8 @@ from podgen.writing.planning_roles import PlanReviewOutput
 from tests.credit_provider import CreditProvider
 from tests.plan_target_provider import PlanTargetProvider
 from tests.stage_pause import pause_before_attempt_count
-from tests.test_own_plan import command_for
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.own_plan import command_for
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 def execute(data, command, provider, **flags):

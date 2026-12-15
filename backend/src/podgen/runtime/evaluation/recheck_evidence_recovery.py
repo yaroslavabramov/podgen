@@ -15,9 +15,9 @@ from podgen.writing.reading_audit.recheck_evidence_budget import from_manifest a
 
 from . import model_turns
 from .contracts import RunFailure
+from .reading_audit.source import RECHECK_RETRY as KIND
 from .reading_workflow import base_stage
 
-KIND = "recheck_evidence_retry"
 AUTHORIZATION = "recheck-evidence-retry/1"
 UNFIT = "checkpoint_does_not_fit_model_window"
 

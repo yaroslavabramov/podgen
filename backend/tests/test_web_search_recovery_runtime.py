@@ -8,13 +8,13 @@ import pytest
 from podgen.domain.errors import Conflict
 from podgen.runtime.evaluation import model_turns
 from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.search_receipt_recovery import reconcile
 from podgen.runtime.models import web_search
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.gateway import ModelGateway
-from tests.test_model_step_publication import run, setup
-from tests.test_source_tool_runtime import final
+from tests.support.model_step_publication import run, setup
+from tests.support.source_tool_runtime import final
 
 
 def test_reconciliation_restores_completed_turn_and_authorizes_final_response(repo, scope):

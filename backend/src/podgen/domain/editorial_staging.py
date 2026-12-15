@@ -1,6 +1,7 @@
 """Unaccepted original editorial material; deliberately not a DossierSnapshot/StoryPlan/ScriptRevision."""
 
 import re
+from dataclasses import dataclass
 from typing import Literal
 
 from .contracts.common import BlobRef, Contract, NonNegativeInt, RuntimeRef, Text
@@ -53,3 +54,11 @@ def staged_spoken_view(text):
             )
         )
     return result
+
+
+@dataclass(frozen=True)
+class AuthorDocument:
+    path: str
+    text: str
+    sha256: str
+    ref: RuntimeRef

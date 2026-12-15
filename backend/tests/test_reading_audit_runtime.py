@@ -6,8 +6,8 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.evaluation.contracts import WritingRunCommand
+from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
@@ -16,9 +16,9 @@ from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.evaluation.workflow import profile_for
 from tests.reading_audit_provider import AuditProvider
 from tests.source_search_support import TinyModels
-from tests.test_editorial_independence import invoke
-from tests.test_independent_readings import setup_review
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.editorial_independence import invoke
+from tests.support.independent_readings import setup_review
+from tests.support.own_plan import own_dataset as own_dataset
 
 
 def dialogue_review(dataset, directory, monkeypatch):

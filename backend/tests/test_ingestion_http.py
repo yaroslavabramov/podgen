@@ -4,9 +4,10 @@ import socket
 import httpx
 import pytest
 
+from podgen.domain.acquisition import AcquisitionProfile, FetchedDocument
 from podgen.sources.acquisition import network
-from podgen.sources.acquisition.contracts import AcquisitionProfile, FetchedDocument
-from podgen.sources.acquisition.http import ByteLimitExceeded, HttpSourceFetcher, decoded_body
+from podgen.sources.acquisition.http import HttpSourceFetcher
+from podgen.sources.body import ByteLimitExceeded, decoded_body
 
 
 class Stream(httpx.AsyncByteStream):

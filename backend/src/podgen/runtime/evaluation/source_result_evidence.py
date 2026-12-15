@@ -9,7 +9,7 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.private_journal.state import facts, turn
 from podgen.research.hosted.corpus_acquisition import document_url
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.runtime.models.tool_gateway import _calls
+from podgen.runtime.evaluation.invocation.tool_execution import parse_tool_calls
 
 from .source_tool_contract import DURABLE_VERSIONS, from_manifest
 from .validation import load_unique_json
@@ -100,7 +100,7 @@ def load(journal, run_id, stage, invocation_id, call_id):
     )
     require(response["status"] == "completed" and response["id"] == physical["provider_response_id"])
     original = journal.request(root)
-    native_calls = _calls(
+    native_calls = parse_tool_calls(
         response,
         web_search=any(t.get("type") == "web_search" for t in original.get("tools", [])),
     )

@@ -9,7 +9,7 @@ from podgen.writing.hosts import ShowHosts
 from podgen.writing.prompts.composition import research
 from podgen.writing.recording import TELLER
 from tests.episode_production_support import setup_episode
-from tests.test_dialogue_recording import HOSTS, Studio
+from tests.support.dialogue_recording import HOSTS, Studio
 
 
 def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, producer, monkeypatch):

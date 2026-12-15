@@ -6,23 +6,22 @@ from copy import deepcopy
 
 import pytest
 
-from podgen.persistence.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation import script_revision
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing import ending_guidance
-from podgen.writing.behavior import resolve_behavior
 from podgen.writing.compact_editorial_descriptions import READER_FIELDS, READER_FINDING_FIELDS
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import bind_schema, run_references
 from podgen.writing.reader_schema import COMPACT_VERSION, SCENE_COMPARISON_VERSION, feedback_model
 from tests.revision_cases import scope
 from tests.schema_cases import without_descriptions
-from tests.source_excerpt_cases import data_and_profile, release
-from tests.test_cache_revision_schema import manifest as revision_manifest
-from tests.test_cache_revision_schema import selections
-from tests.test_planning_v9 import selected
+from tests.source_excerpt_cases import data_and_profile, pin_ending_release, release
+from tests.support.cache_revision_schema import manifest as revision_manifest
+from tests.support.cache_revision_schema import selections
+from tests.support.planning_v9 import selected
 from tests.writing_instruction_history import historical_instructions
 
 OLD = dict(
@@ -114,6 +113,7 @@ def test_actual_five_role_previews_and_frozen_replay_for_both_formats(monkeypatc
         host["speaker_id"] = "СОБЕСЕДНИК"
         candidate["plan"]["host_functions"].append(host)
         script["utterances"][-1]["speaker"] = "СОБЕСЕДНИК"
+    behavior = pin_ending_release(monkeypatch)
     _, _, command, current = release(monkeypatch, materials, profile)
     current.update(
         script_revision_contract=script_revision.VERSION,
@@ -140,7 +140,7 @@ def test_actual_five_role_previews_and_frozen_replay_for_both_formats(monkeypatc
     }
     for stage, kwargs in inputs.items():
         role = "dual-revise" if stage == "revise-1" else stage
-        instructions = resolve_behavior().instructions(role, format).body
+        instructions = behavior.instructions(role, format).body
         identity = OLD[role]
         if format == "dialogue":
             identity = {

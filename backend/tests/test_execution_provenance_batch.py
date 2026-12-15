@@ -12,8 +12,8 @@ from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import bind
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.read_authorization import read_operation
-from tests.test_catalog import catalog as catalog_fixture
-from tests.test_private_journal_core import private as private_fixture
+from tests.support.catalog import catalog as catalog_fixture
+from tests.support.private_journal_core import private as private_fixture
 
 private = private_fixture
 catalog = catalog_fixture

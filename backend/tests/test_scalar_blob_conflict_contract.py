@@ -11,8 +11,8 @@ import pytest
 from podgen.domain.contracts.common import BlobRef
 from podgen.persistence import blob_publication
 from podgen.persistence.database import query
-from tests.test_artifact_publication import transaction_guard
-from tests.test_blob_publication_postgres import stored_repo
+from tests.support.artifact_publication import transaction_guard
+from tests.support.blob_publication_postgres import stored_repo
 
 
 @pytest.mark.parametrize("legacy_winner", [False, True])

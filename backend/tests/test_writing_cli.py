@@ -1,8 +1,6 @@
 """The ordinary CLI entry reads real frozen author inputs, never staging evaluator files."""
 
 import json
-import os
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -12,14 +10,8 @@ from podgen.persistence.editorial_staging import EditorialStaging
 from podgen.research_writing_cli import main as research_main
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
-from tests.test_writing_evaluation import FakeProvider
-
-ROOT = Path(
-    os.environ.get(
-        "PODGEN_TEST_EDITORIAL_ROOT",
-        Path(__file__).resolve().parents[2] / "evals/cases/development/wp02-batch-01",
-    )
-)
+from tests.support.writing_cli import ROOT
+from tests.support.writing_evaluation import FakeProvider
 
 
 @pytest.mark.parametrize("anchor_policy", ["strict", "bounded-selection-v1"])

@@ -28,10 +28,11 @@ def create_app(config, *, repository=None, start_worker=True, voice_library=None
     csrf = secrets.token_urlsafe(32)
     from functools import partial
 
+    from podgen.web.casting_routes import routes as casting_routes
+    from podgen.web.casting_routes import validate_show
+
     from .auditions.execution import execute as audition_execute
     from .auditions.store import Auditions
-    from .casting.routes import routes as casting_routes
-    from .casting.routes import validate_show
     from .casting.voices import VoiceLibrary
 
     def authorize_voices():

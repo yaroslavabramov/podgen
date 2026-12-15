@@ -13,10 +13,10 @@ from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.plan_selection import KEY as PLAN_SELECTION_KEY
 from podgen.writing.plan_selection import VERSION as PLAN_SELECTION_VERSION
 from podgen.writing.projections import evidence_view, knowledge_view
-from tests.test_current_snow_input import source_file
-from tests.test_editorial_independence import expected_current_story, invoke, payload, prepare
-from tests.test_independent_readings import ReadingProvider
-from tests.test_own_plan import own_dataset as own_dataset
+from tests.support.current_snow_input import source_file
+from tests.support.editorial_independence import expected_current_story, invoke, payload, prepare
+from tests.support.independent_readings import ReadingProvider
+from tests.support.own_plan import own_dataset as own_dataset
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -76,7 +76,7 @@ def test_ordinary_cli_compiles_creative_and_checker_inputs_from_current_packets(
     repo, scope, case, tmp_path, monkeypatch, capsys
 ):
     from podgen.domain.contracts.common import RuntimeRef
-    from podgen.persistence.editorial_inputs import generation_repo, load_editorial_materials
+    from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
     from podgen.runtime.evaluation.profiles import create_profile
     from tests.own_plan_provider import proposal
 

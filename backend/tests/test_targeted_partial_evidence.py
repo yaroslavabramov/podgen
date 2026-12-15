@@ -12,7 +12,7 @@ from podgen.research.materials.resolver import ResearchMaterialResolver
 from podgen.research.materials.targeted_reparse import VERSION, cached_result
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.source_acquisition_support import ARTICLE, document
-from tests.test_research_material_resolver import fixture, save_report
+from tests.support.research_material_resolver import fixture, save_report
 
 
 def test_completed_legacy_result_remains_exact():

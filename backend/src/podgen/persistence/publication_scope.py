@@ -3,7 +3,6 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from functools import wraps
 
 
 @dataclass(frozen=True)
@@ -30,24 +29,6 @@ def changed(tx, effect=None):
         return False
     owner.change(effect)
     return True
-
-
-def notify(tx, effect):
-    if not changed(tx, effect):
-        from .read_authorization import invalidate_transaction
-
-        invalidate_transaction(tx)
-
-
-def access_mutation(method):
-    @wraps(method)
-    def mutate(tx, *args, **kwargs):
-        try:
-            return method(tx, *args, **kwargs)
-        finally:
-            notify(tx, AccessChange())
-
-    return mutate
 
 
 @contextmanager

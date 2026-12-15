@@ -2,8 +2,8 @@
 
 from contextlib import contextmanager
 
-from podgen.runtime.dispatch import DispatchStopped
-from podgen.runtime.dispatch import bind as bind_dispatch
+from podgen.domain.dispatch import DispatchStopped
+from podgen.domain.dispatch import bind as bind_dispatch
 
 
 class ProductionPaused(DispatchStopped):

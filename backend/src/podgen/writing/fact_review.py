@@ -1,26 +1,10 @@
 """Fact findings cite the compact support needed by a subsequent writer."""
 
-from pydantic import Field
-
 from podgen.domain.errors import ContractError
 
-from .roles import EditorialFeedback, EditorialFinding, FullText
-
-
-class FactFinding(EditorialFinding):
-    support_labels: list[FullText] = Field(
-        description="Exact supplied support labels needed for this finding and repair; empty if unsupported."
-    )
-
-
-class SourcedFactFinding(FactFinding):
-    source_read_ids: list[FullText] = Field(
-        description="Exact E identifiers returned by read_source in this review that support this specific finding. Empty when existing evidence suffices."
-    )
-
-
-class FactFeedback(EditorialFeedback):
-    findings: list[FactFinding]
+from .fact_feedback import FactFeedback as FactFeedback
+from .fact_feedback import FactFinding as FactFinding
+from .fact_feedback import SourcedFactFinding as SourcedFactFinding
 
 
 def feedback_model(version=None):
@@ -34,12 +18,12 @@ def feedback_model(version=None):
     from .revision.contracts import FACT_V1, FACT_VERSION
 
     if version == READ_SCHEMA_VERSION:
-        from .revision.scopes import SourcedFactAssessment
+        from podgen.writing.reading_audit.scopes import SourcedFactAssessment
 
         return SourcedFactAssessment
     if version not in (FACT_V1, FACT_VERSION, SCHEMA_VERSION):
         raise ContractError("unknown_fact_review_schema_version")
-    from .revision.scopes import FactAssessment, FactAssessmentV2
+    from podgen.writing.reading_audit.scopes import FactAssessment, FactAssessmentV2
 
     return FactAssessment if version == FACT_V1 else FactAssessmentV2
 

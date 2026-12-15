@@ -5,12 +5,12 @@ from uuid import uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
+from podgen.domain.technical_recovery_policy import KIND, MAX_STAGE_REPLACEMENTS, STATES, VERSION
+from podgen.runtime.models.reader_transport import temporary_background
 
 from .contracts import RunFailure
 from .count_failure_evidence import count_failure_evidence
-from .reader_transport import temporary_background
-from .source_tool_recovery import evidence_target, resume_authorization, retry_request
-from .technical_recovery_policy import KIND, MAX_STAGE_REPLACEMENTS, STATES, VERSION
+from .turn_evidence import evidence_target, resume_authorization, retry_request
 
 
 def _record(journal, row):

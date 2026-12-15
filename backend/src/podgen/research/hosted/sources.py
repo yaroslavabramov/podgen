@@ -2,11 +2,11 @@
 
 from uuid import UUID, uuid5
 
+from podgen.domain.acquisition import AcquisitionRequest
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, Contract, Text
 from podgen.domain.contracts.evidence import SourceRights
 from podgen.domain.errors import ContractError
-from podgen.sources.acquisition.contracts import AcquisitionRequest
 from podgen.sources.acquisition.service import acquire_source
 
 

@@ -7,6 +7,7 @@ from typing import Literal
 from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.editorial_staging import AuthorDocument as AuthorDocument
 from podgen.domain.editorial_staging import StagedEditorialFile
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.domain.frozen_evidence import verify_excerpts
@@ -28,14 +29,6 @@ ASSIGNMENTS = {
     "gps-clock": CaseAssignment("dialogue", ("НИНА", "ИЛЬЯ"), "ru"),
     "snow-pump": CaseAssignment("solo", ("РАССКАЗЧИК",), "ru"),
 }
-
-
-@dataclass(frozen=True)
-class AuthorDocument:
-    path: str
-    text: str
-    sha256: str
-    ref: RuntimeRef
 
 
 @dataclass(frozen=True)

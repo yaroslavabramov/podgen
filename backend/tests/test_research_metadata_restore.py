@@ -10,15 +10,15 @@ from sqlalchemy import event
 
 from podgen.domain.errors import AccessDenied
 from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
+from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.models.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
-from podgen.runtime.models.research_history import ResearchHistory
 from tests.authorization_helpers import withdraw_blob
-from tests.test_read_authorization import diamond
-from tests.test_research_runtime import answer, invoke, research_setup
-from tests.test_source_tool_runtime import call, final
+from tests.support.read_authorization import diamond
+from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_runtime import call, final
 
 
 def test_cold_restore_reuses_provenance_discards_bodies_and_rechecks_withdrawal(repo, scope):

@@ -8,8 +8,8 @@ from .reading_workflow import round_stage
 
 
 def verify_rewrite(journal, run_id, index, previous, script, readings, reading_refs, manifest):
-    from .editorial_continuation.source import offset
-    from .reading_cycle import combine
+    from .editorial_continuation.manifest import offset
+    from .reading_workflow import combine
     from .script_revision import enabled, verify_record
 
     rewrite = journal.invocation(run_id, round_stage("revise", index))

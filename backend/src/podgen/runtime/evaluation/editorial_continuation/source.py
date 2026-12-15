@@ -12,24 +12,18 @@ from ..compiler import materials_hash
 from ..contracts import WritingRunCommand, command_payload
 from ..reading_outcome import read_outcome
 from ..total_input_recovery import effective_ceiling
+from .manifest import KEY as KEY
+from .manifest import VERSION as VERSION
+from .manifest import assemble
+from .manifest import offset as offset
+from .manifest import previous_reader_source as previous_reader_source
 
-KEY = "editorial_continuation"
-VERSION = "editorial-continuation/1"
 MAX_REVISIONS = 3
 MAX_WITH_TERMINAL_CUT = MAX_REVISIONS + 1
 
 
 def continuation_id(parent, *, final_cut=False):
     return uuid5(parent, terminal_cut.VERSION if final_cut else VERSION)
-
-
-def offset(manifest):
-    binding = manifest.get(KEY)
-    if binding is None:
-        return 0
-    if binding.get("contract") not in (VERSION, terminal_cut.VERSION):
-        raise ContractError("unknown_editorial_continuation_contract")
-    return binding["revisions_completed_before"]
 
 
 def _source(journal, parent, *, final_cut=False):
@@ -162,7 +156,7 @@ def source_binding(journal, command, materials):
             plan["review_ref"],
         ):
             raise ContractError("editorial_continuation_plan_changed")
-    from ..reading_cycle import outcome_ref
+    from ..reading_workflow import outcome_ref
     from .budget import inherited_usage
 
     usage, planning_usage = inherited_usage(journal, manifest, outcome)
@@ -209,31 +203,6 @@ def verify(journal, command, manifest, materials):
     return outcome
 
 
-def seed(journal, manifest):
-    binding = manifest[KEY]
-    parent = UUID(binding["parent_run_id"])
-    parent_manifest = journal.manifest(parent)
-    outcome = read_outcome(journal, parent)
-    if (
-        digest(parent_manifest) != binding["parent_manifest_hash"]
-        or outcome is None
-        or digest(outcome) != binding["outcome_hash"]
-        or outcome["script_ref"] != binding["script_ref"]
-        or outcome["script_hash"] != binding["script_hash"]
-        or outcome["reading_refs"] != binding["reading_refs"]
-    ):
-        raise ContractError("editorial_continuation_seed_changed")
-    from .manifest import verify_assembly
-
-    verify_assembly(WritingRunCommand.model_validate(manifest["command"]), parent_manifest, binding, manifest)
-    script = journal.read(RuntimeRef.model_validate(binding["script_ref"]))["output"]
-    readings = {
-        kind: journal.read(RuntimeRef.model_validate(ref))["output"]
-        for kind, ref in binding["reading_refs"].items()
-    }
-    return script, binding["script_ref"], readings, binding["reading_refs"]
-
-
 def own_plan(journal, manifest):
     plan = manifest[KEY]["accepted_plan"]
     if plan is None:
@@ -247,12 +216,12 @@ def own_plan(journal, manifest):
     )
 
 
-def previous_reader_source(journal, run_id):
-    """Explicit parent lookup for the first local reread; no implicit cross-run journal fallback."""
-    manifest = journal.manifest(run_id)
-    binding = manifest.get(KEY)
-    if binding is None:
-        return None
-    parent = UUID(binding["parent_run_id"])
-    source_command = WritingRunCommand.model_validate(journal.manifest(parent)["command"])
-    return parent, f"reader-review-{source_command.max_script_revisions}", binding["reading_refs"]["reader"]
+def create(command, journal, materials):
+    binding, parent, _ = source_binding(journal, command, materials)
+    return journal.create_run(command, assemble(command, parent, binding))
+
+
+def seed(journal, manifest):
+    from .manifest import load_seed
+
+    return load_seed(journal, manifest, read_outcome)

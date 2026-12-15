@@ -6,7 +6,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.runtime.evaluation.audio.export import export
 from podgen.runtime.evaluation.audio.export_directory import bind_directory
-from tests.test_audio_evaluation import fixture
+from tests.support.audio_evaluation import fixture
 
 
 def snapshot(folder):
@@ -156,7 +156,7 @@ def test_legacy_service_namespace_must_match_manifest(monkeypatch, tmp_path, kin
 
 def test_clean_legacy_audio_bytes_are_verified_against_saved_take(monkeypatch, tmp_path):
     from podgen.runtime.evaluation.audio.attempts import execute
-    from tests.test_audio_evaluation import Transport
+    from tests.support.audio_evaluation import Transport
 
     journal, config, manifest, cell = fixture(monkeypatch)
     execute(journal, manifest, cell, config, Transport())

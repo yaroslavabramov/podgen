@@ -9,11 +9,12 @@ import pytest
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation import planning_stage, script_revision
 from podgen.runtime.evaluation.cache_layout import BREAKPOINT
-from podgen.runtime.evaluation.compiler import COUNT_FIELDS, response_request
+from podgen.runtime.evaluation.compiler import response_request
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.evaluation.wire_budget import check_visible, visible_sizes
+from podgen.runtime.models.count_request import COUNT_FIELDS
 from podgen.writing import prompt_cache
 from podgen.writing.author_plan import VERSION as PLAN_HANDOFF
 from podgen.writing.author_reply import contract_pin, verify_pin

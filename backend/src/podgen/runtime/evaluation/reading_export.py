@@ -75,7 +75,7 @@ def export_readings(journal, run_id, manifest, write_json, write_text):
         )
         if "assignment_results" in review and "audit" not in review:
             title = "Редакторская перечитка" if ru else "Review of the revision"
-        from .editorial_continuation.source import offset
+        from .editorial_continuation.manifest import offset
 
         title += (" · версия " if ru else " · version ") + str(offset(manifest) + index + 1)
         lines.extend(["## " + title, "", review["recommendation"], "", review["listener_answer"], ""])

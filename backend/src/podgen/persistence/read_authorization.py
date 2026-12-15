@@ -3,6 +3,9 @@
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import wraps
+
+from .publication_scope import AccessChange, changed
 
 
 @dataclass
@@ -62,9 +65,24 @@ def authorization_state(repo, transaction=None):
     return state
 
 
+def notify(tx, effect):
+    if not changed(tx, effect):
+        invalidate_transaction(tx)
+
+
+def access_mutation(method):
+    @wraps(method)
+    def mutate(tx, *args, **kwargs):
+        try:
+            return method(tx, *args, **kwargs)
+        finally:
+            notify(tx, AccessChange())
+
+    return mutate
+
+
 def invalidate_publication_facts(repo, transaction, *, effect=None):
     """Publication changes refs/privacy, never roles in this same locked snapshot."""
-    from .publication_scope import changed
 
     if changed(transaction, effect):
         return
@@ -87,11 +105,7 @@ def _invalidate_state(state):
     roles = dict(previous.roles) if previous is not None else {}
     state.completed.clear()
     if roles:
-        from .access_facts import AccessFacts
-
-        facts = AccessFacts(previous.repo, state.transaction)
-        facts.roles.update(roles)
-        state.completed[("access_facts",)] = facts
+        state.completed[("access_facts",)] = previous.with_roles(roles)
 
 
 def checked_node(repo, transaction, key, load):

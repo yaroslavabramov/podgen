@@ -12,7 +12,7 @@ from podgen.runtime.evaluation.audio.assembly.contracts import AssemblyConfig
 from podgen.runtime.evaluation.audio.assembly.source import prepare_sources
 from podgen.runtime.evaluation.audio.fidelity.contracts import load_fidelity_config
 from tests.audio_cases import MemoryJournal, signal
-from tests.test_audio_fidelity_evaluation import setup
+from tests.support.audio_fidelity_evaluation import setup
 
 
 def test_concatenation_is_bit_exact_with_ordered_complete_frame_map():

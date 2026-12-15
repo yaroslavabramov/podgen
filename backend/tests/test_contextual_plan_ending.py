@@ -4,7 +4,7 @@ from copy import deepcopy
 
 from podgen.writing import ending_guidance
 from podgen.writing.ending_context_descriptions import REQUESTED_CHANGE, REVIEW_FIELDS, WHY
-from tests.test_neutral_planner_ending import schema
+from tests.support.neutral_planner_ending import schema
 
 
 def test_exact_contextual_delta_keeps_all_other_schema_content_and_roles():

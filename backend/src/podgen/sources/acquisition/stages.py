@@ -4,12 +4,12 @@ from contextlib import nullcontext
 
 import httpx
 
+from podgen.domain.acquisition import AcquiredSource
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.artifact_preparation import verified_bytes
 from podgen.sources.extraction.contracts import ExtractedDocument
 
-from .contracts import AcquiredSource
 from .persistence import load_original, save_original
 from .receipt_publication import RestrictedSourceBytes
 from .representation import save_representation
@@ -27,7 +27,7 @@ async def acquire_document(
         return AcquiredSource.model_validate(saved["source"]) if saved["source"] else None
     original = load_original(store, role, records[role + ":original"])
     if original is None:
-        from podgen.runtime.dispatch import before_external
+        from podgen.domain.dispatch import before_external
 
         async with local_slot if local_slot is not None and role == "browser" else nullcontext():
             before_external("source_fetch", f"{request.operation_id}:{role}")
@@ -87,7 +87,7 @@ async def extract_document(
         return AcquiredSource.model_validate(saved["source"])
     extracted_record = records[role + ":extracted"]
     if extracted_record is None:
-        from podgen.runtime.dispatch import before_external
+        from podgen.domain.dispatch import before_external
 
         async with local_slot if local_slot is not None else nullcontext():
             before_external("source_extract", f"{request.operation_id}:{role}")

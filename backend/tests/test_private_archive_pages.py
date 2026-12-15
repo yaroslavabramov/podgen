@@ -10,7 +10,7 @@ from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
 from podgen.persistence.private_journal import archive_pages, state
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from tests.test_private_journal_privacy import private_scope as private_scope
+from tests.support.private_journal_privacy import private_scope as private_scope
 
 
 def _fact(case, index, revision, *, physical=False, event_views=()):

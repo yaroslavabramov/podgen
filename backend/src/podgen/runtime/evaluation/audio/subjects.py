@@ -110,7 +110,7 @@ def synthesis_part(journal, binding):
 
 def audio_subject(journal, binding):
     if binding.kind == "local_master":
-        from .local_replacement.subject import resolve
+        from podgen.runtime.evaluation.audio.replacement_subject import resolve
 
         return resolve(journal, binding.ref)
     if binding.kind == "assembly":

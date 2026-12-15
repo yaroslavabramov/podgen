@@ -2,8 +2,8 @@
 
 import pytest
 
+from podgen.domain import cost_budget
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import cost_budget
 
 MODELS = ("claude-opus-5-5", "gpt-6.1-sol", "gpt-6.1-terra")
 

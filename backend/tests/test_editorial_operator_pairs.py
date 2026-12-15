@@ -9,7 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.editorial_inputs import EditorialMaterials
+from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.writing.duration_views import duration_context
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences
@@ -19,8 +19,8 @@ from podgen.writing.projection_versions import CURRENT
 from podgen.writing.projections import actionable_feedback
 from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
-from tests.test_editorial_independence import payload
-from tests.test_v5_role_wire import fixture
+from tests.support.editorial_independence import payload
+from tests.support.v5_role_wire import fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 SUITE = json.loads((ROOT / "evals/operator/editorial-judgment/pairs.json").read_text())

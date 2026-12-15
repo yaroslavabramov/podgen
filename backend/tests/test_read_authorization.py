@@ -1,6 +1,5 @@
 """Memoize only a complete authorization in one read snapshot, never across public calls."""
 
-import io
 from uuid import uuid4
 
 import pytest
@@ -12,33 +11,7 @@ from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, query
 from podgen.persistence.read_authorization import read_operation
 from podgen.persistence.repository import Repository
-
-
-def diamond(repo, project, depth=6):
-    blob = repo.save_blob(project, io.BytesIO(b"SYNTHETIC private authorization graph"), "text/plain")
-    leaf = RuntimeRef(record_kind="user_input", record_id=uuid4())
-    repo.append_runtime(project, leaf, dict(blob=blob.model_dump(mode="json")))
-    previous = [leaf, leaf]
-    nodes = [leaf]
-    for _ in range(depth):
-        current = []
-        for _ in range(2):
-            ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
-            repo.append_runtime(
-                project,
-                ref,
-                dict(left=previous[0].model_dump(mode="json"), right=previous[1].model_dump(mode="json")),
-            )
-            current.append(ref)
-            nodes.append(ref)
-        previous = current
-    root = RuntimeRef(record_kind="user_input", record_id=uuid4())
-    repo.append_runtime(
-        project,
-        root,
-        dict(left=previous[0].model_dump(mode="json"), right=previous[1].model_dump(mode="json")),
-    )
-    return root, leaf, blob, nodes + [root]
+from tests.support.read_authorization import diamond
 
 
 def test_diamond_visits_each_runtime_once_per_public_read(repo, scope):

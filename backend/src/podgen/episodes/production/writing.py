@@ -21,7 +21,7 @@ def command(config, journal, progress):
             if field in used:
                 used[field] += value
     original = config.settings.writing_limits
-    from podgen.runtime.evaluation import cost_budget
+    from podgen.domain import cost_budget
 
     # Under run-cost-budget/1 the USD limit is shared through the material chain at manifest
     # creation; token ceilings are not enforced and are passed unchanged.

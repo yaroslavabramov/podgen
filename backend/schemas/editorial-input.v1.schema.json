@@ -106,6 +106,17 @@
           ],
           "default": null,
           "title": "Genre"
+        },
+        "duration_estimate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VoiceDurationEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -302,6 +313,7 @@
       "title": "ExactExcerpt",
       "type": "object"
     },
+    "JsonValue": {},
     "KnowledgeCard": {
       "additionalProperties": false,
       "properties": {
@@ -395,14 +407,133 @@
       ],
       "title": "SourceDocument",
       "type": "object"
+    },
+    "SparseDirection": {
+      "additionalProperties": false,
+      "description": "No local instruction means inherit the voice's natural delivery; legacy Direction is unchanged.",
+      "properties": {
+        "style": {
+          "default": "",
+          "title": "Style",
+          "type": "string"
+        }
+      },
+      "title": "SparseDirection",
+      "type": "object"
+    },
+    "SynthesisProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "elevenlabs",
+            "gemini",
+            "inworld",
+            "fish",
+            "minimax"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "model_id": {
+          "minLength": 1,
+          "title": "Model Id",
+          "type": "string"
+        },
+        "voice_id": {
+          "minLength": 1,
+          "title": "Voice Id",
+          "type": "string"
+        },
+        "output_language": {
+          "default": "ru",
+          "enum": [
+            "ru",
+            "en"
+          ],
+          "title": "Output Language",
+          "type": "string"
+        },
+        "sample_rate_hz": {
+          "default": 24000,
+          "exclusiveMinimum": 0,
+          "title": "Sample Rate Hz",
+          "type": "integer"
+        },
+        "output_format": {
+          "default": "wav",
+          "enum": [
+            "wav",
+            "pcm_s16le",
+            "flac"
+          ],
+          "title": "Output Format",
+          "type": "string"
+        },
+        "options": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Options",
+          "type": "object"
+        }
+      },
+      "required": [
+        "provider",
+        "model_id",
+        "voice_id"
+      ],
+      "title": "SynthesisProfile",
+      "type": "object"
+    },
+    "VoiceDurationEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "contract": {
+          "const": "selected-voice-duration/1",
+          "default": "selected-voice-duration/1",
+          "title": "Contract",
+          "type": "string"
+        },
+        "synthesis": {
+          "$ref": "#/$defs/SynthesisProfile"
+        },
+        "direction": {
+          "$ref": "#/$defs/SparseDirection"
+        },
+        "script_word_count": {
+          "exclusiveMinimum": 0,
+          "title": "Script Word Count",
+          "type": "integer"
+        },
+        "sample_frames": {
+          "exclusiveMinimum": 0,
+          "title": "Sample Frames",
+          "type": "integer"
+        },
+        "sample_rate_hz": {
+          "exclusiveMinimum": 0,
+          "title": "Sample Rate Hz",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "synthesis",
+        "direction",
+        "script_word_count",
+        "sample_frames",
+        "sample_rate_hz"
+      ],
+      "title": "VoiceDurationEstimate",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
     "contract": {
-      "const": "editorial-input/1",
       "title": "Contract",
-      "type": "string"
+      "type": "string",
+      "const": "editorial-input/1"
     },
     "assignment": {
       "$ref": "#/$defs/Assignment"

@@ -3,7 +3,7 @@
 from pydantic import Field, ValidationError
 
 from podgen.domain.errors import ContractError
-from podgen.writing.source_tools.contracts import Arguments
+from podgen.writing.source_arguments import Arguments
 
 from .views import texts
 
