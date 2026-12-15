@@ -60,7 +60,7 @@ def test_document_batch_is_one_insert_and_failed_batch_does_not_advance_cursor(r
     inserts = []
 
     def observe(connection, cursor, statement, params, context, many):
-        if statement.startswith("INSERT INTO source_search_document_chunks"):
+        if "source_search_document_chunks" in statement or "source_search_documents" in statement:
             inserts.append(statement)
 
     event.listen(repo.database.engine, "before_cursor_execute", observe)
@@ -78,6 +78,10 @@ def test_document_batch_is_one_insert_and_failed_batch_does_not_advance_cursor(r
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", observe)
     assert len(inserts) == 1
+    assert "INSERT INTO source_search_document_chunks" in inserts[0]
+    assert "UPDATE source_search_documents" in inserts[0]
+    with pytest.raises(RetrievalUnavailable, match="source_search_build_cursor_changed"):
+        index.append_batch("S1", doc, [], "en", [], previous=0, cursor=80, texts=[])
     assert table_count(repo, scope[0], "source_search_document_chunks") == 8
     with repo.database.transaction() as tx:
         row = one(
@@ -87,6 +91,34 @@ def test_document_batch_is_one_insert_and_failed_batch_does_not_advance_cursor(r
             k=key,
         )
         assert dict(row) == dict(cursor_position=80, chunk_count=8, completed=True)
+
+
+def test_two_batches_at_same_cursor_cannot_both_publish_distinct_ranges(repo, scope):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    journal, ref = admitted(repo, scope[0])
+    doc = document("Bacteria. " * 8)
+    index = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    index.begin_document("S1", doc, "en")
+    ready = Barrier(2, timeout=10)
+
+    def append(offset):
+        ready.wait()
+        try:
+            index.append_batch(
+                "S1", doc, [(offset, offset + 10)], "en", np.eye(1, 384), previous=0, cursor=20
+            )
+        except RetrievalUnavailable as error:
+            assert "source_search_build_cursor_changed" in str(error)
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(append, (0, 10))) == [False, True]
+    row = index.begin_document("S1", doc, "en")
+    assert (row["cursor_position"], row["chunk_count"], row["completed"]) == (20, 1, False)
+    assert table_count(repo, scope[0], "source_search_document_chunks") == 1
 
 
 def test_second_run_reuses_document_vectors_but_not_local_source_labels(repo, scope):

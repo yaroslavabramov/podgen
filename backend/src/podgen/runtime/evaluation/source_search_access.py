@@ -4,7 +4,7 @@ from contextlib import contextmanager
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 from podgen.persistence.read_authorization import authorized_read
 from podgen.persistence.source_access import authorized_source_hashes
 
@@ -38,10 +38,11 @@ class IndexAccess:
         journal = self.journal
         with journal.repo.database.transaction() as tx:
             # Same ordering as immutable archive publication and supported content withdrawal.
-            query(tx, "SELECT project_id FROM projects WHERE project_id=:p FOR SHARE", p=journal.project)
             member = one(
                 tx,
-                "SELECT role FROM project_members WHERE project_id=:p AND actor_id=:a FOR SHARE",
+                """SELECT role FROM project_members
+                WHERE project_id=(SELECT project_id FROM projects WHERE project_id=:p FOR SHARE)
+                  AND actor_id=:a FOR SHARE""",
                 p=journal.project,
                 a=journal.repo.actor_id,
             )
@@ -55,19 +56,13 @@ class IndexAccess:
                     bound = journal.execution.sets[self.run_id]
                     authorize(journal.repo, tx, journal.project, bound["set_id"], action=True)
                     hashes = set(self.source_hashes)
-                    if hashes and one(
-                        tx,
-                        "SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=ANY(:hashes)",
-                        p=journal.project,
-                        hashes=sorted(hashes),
-                    ):
-                        raise AccessDenied()
-                    yield tx, hashes
-                    return
-                roots = [self.reference, *self.admission_references]
-                hashes = self.source_hashes | authorized_source_hashes(
-                    journal.repo, tx, journal.project, roots
-                )
+                else:
+                    roots = [self.reference, *self.admission_references]
+                    hashes = self.source_hashes | authorized_source_hashes(
+                        journal.repo, tx, journal.project, roots
+                    )
+                # Read live denials after acquiring both locks. READ COMMITTED
+                # then includes a withdrawal that previously held the project.
                 if hashes and one(
                     tx,
                     "SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=ANY(:hashes)",

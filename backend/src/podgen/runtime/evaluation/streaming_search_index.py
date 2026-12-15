@@ -9,7 +9,7 @@ from podgen.domain.errors import Conflict
 from podgen.persistence.database import one, query
 from podgen.retrieval import RetrievalUnavailable
 
-from .document_projection import DocumentProjection, identity
+from .document_projection import DocumentProjection, encode_chunks, identity
 from .legacy_source_index import adopt as adopt_legacy
 from .source_search_index import WHERE, PostgresSearchIndex
 from .source_search_membership import bind, register_dependencies
@@ -130,15 +130,16 @@ class StreamingSearchIndex(PostgresSearchIndex):
         key = identity(doc, self.profile, language)
         if self.document_keys.get(source_id) != key:
             raise Conflict("source_search_document_binding_changed")
+        if not previous < cursor <= len(doc.text):
+            raise Conflict("source_search_build_cursor_invalid")
         if texts is None:
             from podgen.persistence.source_reading import read_sources
 
             with read_sources([doc]):
                 texts = [doc.text[start:end] for start, end in ranges]
+        chunks = encode_chunks(ranges, vectors, texts, cursor)
         with self.transaction() as (tx, _):
-            self.projections.append(
-                tx, key, doc, ranges, language, vectors, previous=previous, cursor=cursor, texts=texts
-            )
+            self.projections.append(tx, key, language, chunks, previous=previous, cursor=cursor)
 
     def finish_empty(self, source_id):
         with self.transaction() as (tx, _):

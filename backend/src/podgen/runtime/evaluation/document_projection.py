@@ -33,6 +33,29 @@ def _key(sha, length, profile, language):
     )
 
 
+def encode_chunks(ranges, vectors, texts, cursor):
+    """Prepare a bounded projection batch outside its publication locks."""
+    chunks = []
+    for (start, end), vector, text in zip(ranges, vectors, texts, strict=True):
+        if not 0 <= start < end <= cursor:
+            raise Conflict("source_search_chunk_range_invalid")
+        if len(text) != end - start:
+            raise Conflict("source_search_chunk_text_length_mismatch")
+        tokens = words(text)
+        chunks.append(
+            dict(
+                start=start,
+                stop=end,
+                text=text.casefold(),
+                terms=sorted(set(tokens)),
+                phrase=" ".join(tokens),
+                vector=json.dumps(vector.tolist()),
+                passage=sha256(text.encode()).hexdigest(),
+            )
+        )
+    return json.dumps(chunks)
+
+
 class DocumentProjection:
     def __init__(self, index):
         self.index = index
@@ -138,56 +161,38 @@ class DocumentProjection:
         )
         return dict(cursor_position=0, completed=False, chunk_count=0)
 
-    def append(self, tx, key, doc, ranges, language, vectors, *, previous, cursor, texts):
-        params = dict(p=self.index.journal.project, document=key)
-        row = one(tx, "SELECT * FROM source_search_documents WHERE " + DOCUMENT + " FOR UPDATE", **params)
-        if row is None or row["completed"] or row["cursor_position"] != previous:
-            raise RetrievalUnavailable("source_search_build_cursor_changed")
-        if not previous < cursor <= row["source_length"]:
-            raise Conflict("source_search_build_cursor_invalid")
-        config = {"en": "english", "ru": "russian"}.get(language, "simple")
-        chunks = []
-        for (start, end), vector, text in zip(ranges, vectors, texts, strict=True):
-            if not 0 <= start < end <= cursor:
-                raise Conflict("source_search_chunk_range_invalid")
-            if len(text) != end - start:
-                raise Conflict("source_search_chunk_text_length_mismatch")
-            tokens = words(text)
-            chunks.append(
-                dict(
-                    start=start,
-                    stop=end,
-                    text=text.casefold(),
-                    terms=sorted(set(tokens)),
-                    phrase=" ".join(tokens),
-                    vector=json.dumps(vector.tolist()),
-                    passage=sha256(text.encode()).hexdigest(),
-                )
-            )
-        if chunks:
-            query(
-                tx,
-                """INSERT INTO source_search_document_chunks
-                   SELECT :p,:document,c.start,c.stop,:language,
-                          to_tsvector(CAST(:config AS regconfig),c.text),
-                          c.terms,c.phrase,CAST(c.vector AS vector),c.passage
-                   FROM jsonb_to_recordset(CAST(:chunks AS jsonb)) AS c(
-                       start integer,stop integer,text text,terms text[],
-                       phrase text,vector text,passage text)""",
-                **params,
-                language=language,
-                config=config,
-                chunks=json.dumps(chunks),
-            )
-        query(
+    def append(self, tx, key, language, chunks, *, previous, cursor):
+        # PostgreSQL rechecks the cursor predicate after a concurrent update.
+        # No winner means no INSERT. A failed chunk rolls back the cursor too.
+        result = one(
             tx,
-            "UPDATE source_search_documents SET chunk_count=chunk_count+:count,cursor_position=:cursor,completed=:done WHERE "
-            + DOCUMENT,
-            **params,
-            count=len(ranges),
+            """WITH advanced AS (
+                 UPDATE source_search_documents SET cursor_position=:cursor,
+                   chunk_count=chunk_count+jsonb_array_length(CAST(:chunks AS jsonb)),
+                   completed=source_length=:cursor
+                 WHERE project_id=:p AND document_key=:document AND language=:language
+                   AND NOT completed AND cursor_position=:previous AND source_length>=:cursor
+                 RETURNING project_id,document_key,language
+               ), published AS (
+                 INSERT INTO source_search_document_chunks
+                 SELECT d.project_id,d.document_key,c.start,c.stop,d.language,
+                        to_tsvector(CAST(:config AS regconfig),c.text),
+                        c.terms,c.phrase,CAST(c.vector AS vector),c.passage
+                 FROM advanced d CROSS JOIN jsonb_to_recordset(CAST(:chunks AS jsonb)) AS c(
+                      start integer,stop integer,text text,terms text[],
+                      phrase text,vector text,passage text)
+               )
+               SELECT 1 FROM advanced""",
+            p=self.index.journal.project,
+            document=key,
+            previous=previous,
             cursor=cursor,
-            done=cursor == row["source_length"],
+            language=language,
+            config={"en": "english", "ru": "russian"}.get(language, "simple"),
+            chunks=chunks,
         )
+        if result is None:
+            raise RetrievalUnavailable("source_search_build_cursor_changed")
 
     def finish_empty(self, tx, key):
         query(
