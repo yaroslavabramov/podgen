@@ -251,8 +251,17 @@ def test_a_confirmed_finding_is_repaired_and_the_listened_master_accepted(
     assert row["progress"]["audio_master"]["kind"] == "local_master" and len(speech.calls) == synthesized + 1
     repaired = row["progress"]["audio_repairs"]["proposals"][0]
     assert "chronology" in repaired["text"] and repaired["target_check"]["heard_as_written"]
-    with pytest.raises(ContractError, match="episode_repair_requires_findings_of_the_current_master"):
-        review.repair(repo, scope[0], journal, [candidate], speech, recognizer, "Again.")
+    # Only a replacement on the currently heard master can be retaken. Reject stale targets
+    # before spending, then exercise an explicit request for another take of this same line.
+    with pytest.raises(ContractError, match="episode_repair_requires_current_replacement"):
+        review.repair(repo, scope[0], journal, [uuid4()], speech, recognizer, "Stale target.")
+    assert len(speech.calls) == synthesized + 1
+    master = row["progress"]["audio_master"]
+    retry_id = uuid5(config.run_id, f"episode-repair-retry/1:{master['ref']['record_id']}:{candidate}")
+    recognizer.spliced = lambda: audio.get(proposal_prefix(retry_id) + ":proposal")["payload"]
+    row = review.repair(repo, scope[0], journal, [candidate], speech, recognizer, "Another take.")
+    assert row["progress"]["audio_master"] != master and len(speech.calls) == synthesized + 2
+    assert row["progress"]["audio_repairs"]["proposals"][0]["proposal_id"] == str(retry_id)
     accepted = review.accept(repo, scope[0], journal, "Listened to the whole master.")
     assert accepted["status"] == "accepted"
     assert accepted["progress"]["audio_acceptance"]["master"] == row["progress"]["audio_master"]
