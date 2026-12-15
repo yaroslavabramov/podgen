@@ -62,7 +62,6 @@ def routes(store, config, *, available):
 
     @router.get("/api/episodes/{identity}/history")
     def history(identity: UUID, before: int = 9223372036854775807):
-        journal(identity).read()
         return store.history(identity, before)
 
     @router.get("/api/episodes/{identity}/editorial")

@@ -123,7 +123,12 @@ class WebStore:
             self.authorize(tx)
             rows = query(
                 tx,
-                """SELECT r.run_id,r.revision,r.status,r.phase,r.desired_state,
+                """WITH locked AS MATERIALIZED (
+                SELECT DISTINCT (classid::bigint << 32) | objid::bigint AS key FROM pg_locks
+                WHERE locktype='advisory' AND granted AND objsubid=1
+                  AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
+              )
+              SELECT r.run_id,r.revision,r.status,r.phase,r.desired_state,
                 r.configuration->>'topic' topic,r.configuration->>'output_language' language,
                 r.configuration->>'format' format,r.configuration->>'target_seconds' target_seconds,
                 r.created_at,r.updated_at,r.progress->>'error_code' error_code,
@@ -131,17 +136,13 @@ class WebStore:
                 coalesce(r.progress->'audio_verification'->>'contract'='episode-audio-verification/3',false) verified_audio,
                 w.show_id,w.show_revision,coalesce(w.archived,false) archived,
                 j.command_id,j.operation,j.status command_status,j.error_code command_error,
-                (coalesce(j.status IN ('queued','running'),false) OR runner.held) active
+                (coalesce(j.status IN ('queued','running'),false) OR runner.key IS NOT NULL) active
               FROM episode_production_runs r LEFT JOIN web_episodes w USING(project_id,run_id)
               LEFT JOIN LATERAL (SELECT command_id,operation,status,error_code FROM web_commands c
                 WHERE c.project_id=r.project_id AND c.run_id=r.run_id AND c.actor_id=:a
                 ORDER BY c.created_at DESC,c.command_id DESC LIMIT 1) j ON true
-              CROSS JOIN LATERAL (SELECT EXISTS (
-                SELECT 1 FROM pg_locks l WHERE l.locktype='advisory' AND l.granted
-                AND l.database=(SELECT oid FROM pg_database WHERE datname=current_database())
-                AND l.classid::bigint=((hashtextextended('episode-production:' || r.project_id::text || ':' || r.run_id::text,0) >> 32) & 4294967295)
-                AND l.objid::bigint=(hashtextextended('episode-production:' || r.project_id::text || ':' || r.run_id::text,0) & 4294967295)
-                AND l.objsubid=1) held) runner
+              LEFT JOIN locked runner ON runner.key=hashtextextended(
+                'episode-production:' || r.project_id::text || ':' || r.run_id::text,0)
               WHERE r.project_id=:p AND r.actor_id=:a
                 AND (CAST(:identity AS uuid) IS NULL OR r.run_id=CAST(:identity AS uuid))
                 AND (CAST(:before AS uuid) IS NULL OR (r.created_at,r.run_id)<
@@ -153,10 +154,10 @@ class WebStore:
                   WHEN 'archived' THEN coalesce(w.archived,false)
                   WHEN 'needs' THEN NOT coalesce(w.archived,false) AND r.status<>'accepted' AND
                     ((r.status='assembled' AND r.progress->'audio_verification'->>'contract'='episode-audio-verification/3') OR j.status IN ('failed','interrupted'))
-                  WHEN 'live' THEN NOT coalesce(w.archived,false) AND (coalesce(j.status IN ('queued','running'),false) OR runner.held) AND r.status NOT IN ('accepted','assembled')
+                  WHEN 'live' THEN NOT coalesce(w.archived,false) AND (coalesce(j.status IN ('queued','running'),false) OR runner.key IS NOT NULL) AND r.status NOT IN ('accepted','assembled')
                   WHEN 'accepted' THEN NOT coalesce(w.archived,false) AND r.status='accepted'
                   WHEN 'stopped' THEN NOT coalesce(w.archived,false) AND
-                    r.status NOT IN ('accepted','assembled','prepared') AND NOT (coalesce(j.status IN ('queued','running'),false) OR runner.held)
+                    r.status NOT IN ('accepted','assembled','prepared') AND NOT (coalesce(j.status IN ('queued','running'),false) OR runner.key IS NOT NULL)
                   ELSE NOT coalesce(w.archived,false) END)
               ORDER BY r.created_at DESC,r.run_id DESC LIMIT :lim""",
                 p=self.project,
@@ -234,31 +235,26 @@ class WebStore:
     def history(self, identity, before=9223372036854775807):
         with self.repo.database.read_transaction() as tx:
             self.authorize(tx)
-            return [
-                dict(row)
-                for row in query(
+            # Preserve the distinction between an empty page and an inaccessible run.
+            rows = (
+                query(
                     tx,
-                    """WITH events AS (
-                      SELECT revision,payload,created_at,
-                        lag(payload->>'desired_state') OVER (ORDER BY revision) previous_desired
-                      FROM episode_production_events WHERE project_id=:p AND run_id=:r
-                    ), named AS (
-                      SELECT *, CASE
-                        WHEN payload->>'status'='accepted' THEN 'accepted'
-                        WHEN payload->>'status'='assembled' THEN 'recorded'
-                        WHEN payload->>'desired_state'='paused' AND previous_desired IS DISTINCT FROM 'paused' THEN 'paused'
-                        WHEN payload->>'desired_state'='running' AND previous_desired='paused' THEN 'resumed'
-                        WHEN payload->>'phase' IN ('research','materials','writing','audio')
-                          AND payload->>'status' IN ('running','waiting') THEN payload->>'phase'
-                      END milestone FROM events
-                    ), milestones AS (
-                      SELECT *, row_number() OVER (PARTITION BY milestone ORDER BY revision) ordinal
-                      FROM named WHERE milestone IS NOT NULL
-                    ) SELECT revision,created_at,CASE WHEN milestone='recorded' AND ordinal>1 THEN 'updated' ELSE milestone END milestone FROM milestones
-                      WHERE (ordinal=1 OR milestone IN ('paused','resumed','recorded')) AND revision<:before
-                      ORDER BY revision DESC LIMIT 100""",
+                    """SELECT page.* FROM episode_production_runs r
+                LEFT JOIN LATERAL (
+                    SELECT revision,created_at,milestone FROM episode_milestones
+                    WHERE project_id=r.project_id AND run_id=r.run_id AND revision<:before
+                    ORDER BY revision DESC LIMIT 100
+                ) page ON true
+                WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor
+                ORDER BY page.revision DESC""",
                     p=self.project,
                     r=identity,
+                    actor=self.repo.actor_id,
                     before=before,
-                ).mappings()
-            ]
+                )
+                .mappings()
+                .all()
+            )
+            if not rows:
+                raise AccessDenied()
+            return [dict(row) for row in rows if row["revision"] is not None]

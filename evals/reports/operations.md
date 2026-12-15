@@ -140,3 +140,20 @@ remain live decisions. A populated downgrade from 0045 through 0044 to 0043 and
 upgrade to 0045 preserved row counts and checksums of the six source/expansion
 tables (35 projects, 221 sets, 219 expansions, 4,157 resources, 8 revalidations,
 6 revocations). The change index is reconstructed on upgrade.
+
+### History and list reads
+
+The [timeline test](../../backend/tests/web/test_episode_history.py) exercises a
+populated migration, live appends and keyset pagination. The timeline is derived
+from immutable coordinator events. Every append checks the preceding desired
+state through the run/revision index. Only externally visible transitions need
+an additional row. Dropping and rebuilding the projection reproduces the labels.
+
+With 0, 128 and 4,096 repeated writing events between research and audio, the
+old HTTP history route read 2, 130 and 4,098 events. The new route reads 2, 3
+and 3 milestones. It uses two client statements including project authorization,
+down from three. At 4,096 repeats the median of five local requests changed
+from 21.74 to 2.11 ms. EXPLAIN ANALYZE showed 82 vs 6 shared buffer hits for
+the page query. The 50-item list plus lookahead now reads PostgreSQL's advisory
+lock view once instead of 51 times (257 vs 157 buffer hits, two client statements
+in both cases). These timings exclude network latency.
