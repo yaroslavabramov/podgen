@@ -7,7 +7,7 @@ from uuid import uuid4
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.runtime.evaluation import manifest as manifests
-from podgen.runtime.evaluation import reading_stage, stage
+from podgen.runtime.evaluation import manifest_prompts, reading_stage, stage
 from podgen.runtime.evaluation.contracts import WritingRunCommand
 from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.writing.editorial_contract import EditorialInput
@@ -153,19 +153,31 @@ def release(monkeypatch, materials, profile):
         value.data_retention_policy_ref = policy.ref
         return value
 
-    for owner in (manifests, stage, reading_stage):
+    def load_profiles(generation, project, roles):
+        return {ref: load_profile(generation, project, ref, role) for role, ref in roles.items()}
+
+    def publish(repo, tx, project, batch):
+        return {item.key: repo.create(project, item.kind, item.payload) for item in batch.artifacts}
+
+    monkeypatch.setattr(manifest_prompts, "archive_write", lambda repo, project, write: write(None))
+    monkeypatch.setattr(manifest_prompts, "publish", publish)
+    monkeypatch.setattr(manifests, "load_profiles", load_profiles)
+    for owner in (stage, reading_stage):
         monkeypatch.setattr(owner, "load_profile", load_profile)
-    ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
+
+    def profile_ref():
+        return ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
+
     command = WritingRunCommand(
         run_id=uuid4(),
         project_id=uuid4(),
         actor_id=uuid4(),
         case_id=materials.packet.assignment.key,
         author_ref=materials.shared_ref,
-        writer_profile_ref=ref,
-        reviewer_profile_ref=ref,
-        planner_profile_ref=ref,
-        plan_reviewer_profile_ref=ref,
+        writer_profile_ref=profile_ref(),
+        reviewer_profile_ref=profile_ref(),
+        planner_profile_ref=profile_ref(),
+        plan_reviewer_profile_ref=profile_ref(),
         behavior_profile="production/1",
     )
     manifest = manifests.create_manifest(store, store, command, journal, materials)
