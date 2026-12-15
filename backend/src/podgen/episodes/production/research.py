@@ -11,13 +11,22 @@ from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import advance
 
 
-def advance_job(parent, config, progress, run_id, provider, *, line=None, exa_factory=None):
+def reserve_job(config, progress, run_id):
+    """One slot per distinct hosted job, including the initial report. Polling reuses its slot."""
     identity = str(run_id)
     jobs = progress.setdefault("research_jobs", [])
-    if identity not in jobs:
-        if len(jobs) >= config.settings.max_research_jobs:
-            raise ContractError("episode_research_job_allowance_exhausted")
-        jobs.append(identity)
+    if identity in jobs:
+        return False
+    if len(jobs) >= config.settings.max_research_jobs:
+        raise ContractError("episode_research_job_allowance_exhausted")
+    jobs.append(identity)
+    return True
+
+
+def advance_job(parent, config, progress, run_id, provider, *, line=None, exa_factory=None, on_reserve=None):
+    if reserve_job(config, progress, run_id) and on_reserve is not None:
+        on_reserve()
+    identity = str(run_id)
     child = ResearchJournal(parent.repo, parent.project, UUID(identity))
 
     def episode_approval(request_hash):

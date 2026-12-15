@@ -44,6 +44,26 @@ explicit start/resume; pause; archive/restore; actual production status/history;
 accepted script; audio recognition findings; contextual repair of confirmed
 findings; final acceptance; WAV, script and acceptance downloads.
 
+An installation can offer higher limits for long episodes. Set the optional
+`long_episode_limits` alongside `id`, `name` and `configuration` in the preset.
+The local installation uses the following values.
+
+```json
+{"min_minutes":60,"max_research_jobs":5,"writing_max_cost_usd":"10.00"}
+```
+
+The composer displays the offer before generation and submits both limits
+explicitly. A manually entered writing budget takes precedence. The dollar
+ceiling covers planning, writing and their reviews together. Research and audio
+are separate. One initial report and up to four follow-ups share the five jobs
+across the entire episode, including fact checking. Polling a job consumes no
+additional slot. The server enforces the research maximum for that duration.
+
+Clients omitting these fields use the original preset values. The offer does
+not change show revision identity. Each prepared episode pins the actual
+limits in its configuration. Retrying its exact request reuses those limits even
+after an offer changes. An altered configuration requires a new episode ID.
+
 A writing budget stop shows the exact stage, the writing run’s recorded cost,
 the stage ceiling and the current writing ceiling. From Progress, **Raise budget
 and continue** accepts a larger absolute USD ceiling. The worker authorizes one

@@ -49,4 +49,5 @@ def localize(preset, language):
         preset.id + "~" + language + "-v1",
         preset.name + " (" + language + ")",
         type(preset.config).model_validate(raw),
+        preset.long_episode_limits,
     )

@@ -11,6 +11,7 @@ const profile = {
   hash: 'a'.repeat(64),
   language: 'ru',
   format: 'solo' as const,
+  long_episode_limits: { min_minutes: 60, max_research_jobs: 5, writing_max_cost_usd: '10.00' },
   hosts: [{ name: 'Pavel', character: 'Warm and precise', role: 'teller' }],
 };
 const session: Session = {
@@ -188,7 +189,24 @@ describe('Product flows', () => {
       await screen.findByRole('heading', { name: 'Why does GPS need relativity?' }),
     ).toBeTruthy();
     expect(commands).toHaveLength(1);
+    expect(commands[0]).not.toHaveProperty('max_research_jobs');
+    expect(commands[0]).not.toHaveProperty('writing_max_cost_usd');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it.each(['10.00', '8'])('offers installed long episode limits and sends $%s', async (amount) => {
+    const user = userEvent.setup();
+    boot('/new?show=show&minutes=60');
+    const budget = await screen.findByPlaceholderText('10.00');
+    expect(screen.getByText(/5 jobs maximum/)).toBeTruthy();
+    if (amount !== '10.00') await user.type(budget, amount);
+    await user.type(screen.getByRole('textbox', { name: 'Episode question' }), 'Long story?');
+    await user.click(screen.getByRole('button', { name: 'Generate episode' }));
+    await waitFor(() => expect(commands).toHaveLength(1));
+    expect(commands[0]).toMatchObject({
+      minutes: 60,
+      writing_max_cost_usd: amount,
+      max_research_jobs: 5,
+    });
   });
   it('continues stopped writing only after the user authorizes a higher total', async () => {
     episodes = [

@@ -54,18 +54,13 @@ class EpisodeProduction:
         return self.journal.transition(self.epoch, self.progress, phase, status)
 
     def _research(self, run_id, phase):
-        jobs = self.progress.setdefault("research_jobs", [])
-        if str(run_id) not in jobs:
-            if len(jobs) >= self.config.settings.max_research_jobs:
-                raise ContractError("episode_research_job_allowance_exhausted")
-            jobs.append(str(run_id))
-            self._save(phase)
         state = research.advance_job(
             self.journal,
             self.config,
             self.progress,
             run_id,
             self.research_provider,
+            on_reserve=lambda: self._save(phase),
             exa_factory=lambda child, profile: research.exa_agent(
                 child,
                 profile,

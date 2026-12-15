@@ -31,6 +31,7 @@ class ShowUpdate(ShowInput):
 
 
 class EpisodeInput(Input):
+    max_research_jobs: int | None = Field(default=None, ge=1, le=20, strict=True)
     writing_max_cost_usd: str | None = Field(default=None, pattern=r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,6})?$")
     storyteller_id: Literal["host-1", "host-2"] | None = None
     run_id: UUID

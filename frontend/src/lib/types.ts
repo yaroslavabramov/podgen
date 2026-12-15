@@ -1,4 +1,9 @@
 export interface Preset {
+  long_episode_limits?: {
+    min_minutes: number;
+    max_research_jobs: number;
+    writing_max_cost_usd: string;
+  } | null;
   voice_provider?: string;
   default_cast?: ShowCast;
   id: string;
@@ -69,6 +74,7 @@ export interface EpisodePage {
   next_cursor: string | null;
 }
 export interface EpisodeInput {
+  max_research_jobs?: number;
   writing_max_cost_usd?: string;
   storyteller_id?: string;
   run_id: string;

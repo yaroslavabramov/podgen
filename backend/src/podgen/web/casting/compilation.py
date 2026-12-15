@@ -79,8 +79,12 @@ def semantics(cast):
     )
 
 
-def compile_production(preset, show, *, run_id, topic, minutes, cutoff, writing_max_cost_usd=None):
+def compile_production(
+    preset, show, *, run_id, topic, minutes, cutoff, writing_max_cost_usd=None, max_research_jobs=None
+):
     raw = preset.config.model_dump(mode="json")
+    if max_research_jobs is not None:
+        raw["settings"]["max_research_jobs"] = max_research_jobs
     if writing_max_cost_usd is not None:
         raw["settings"]["writing_max_cost_usd"] = writing_max_cost_usd
     seconds = minutes * 60

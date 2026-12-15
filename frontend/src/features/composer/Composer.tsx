@@ -92,6 +92,9 @@ export function Composer() {
       ? cast.hosts.find((h) => h.id === draft?.storyteller)?.id ||
         cast.hosts.find((h) => h.role === 'teller')?.id
       : undefined;
+  const offer = preset?.long_episode_limits;
+  const limits = offer && draft && draft.minutes >= offer.min_minutes ? offer : undefined;
+  const writingBudget = draft?.writingBudget || limits?.writing_max_cost_usd;
   const mutation = useMutation({
     mutationFn: () =>
       api.startEpisode({
@@ -102,7 +105,8 @@ export function Composer() {
         minutes: draft!.minutes,
         knowledge_cutoff: draft!.cutoff,
         storyteller_id: storyteller,
-        ...(draft!.writingBudget ? { writing_max_cost_usd: draft!.writingBudget } : {}),
+        ...(writingBudget ? { writing_max_cost_usd: writingBudget } : {}),
+        ...(limits ? { max_research_jobs: limits.max_research_jobs } : {}),
       }),
     onSuccess: async (e) => {
       try {
@@ -255,7 +259,7 @@ export function Composer() {
               type="text"
               aria-label="Writing budget (USD)"
               inputMode="decimal"
-              placeholder="Use show default"
+              placeholder={limits?.writing_max_cost_usd || 'Use show default'}
               pattern="(0|[1-9][0-9]{0,8})([.][0-9]{1,6})?"
               value={draft.writingBudget || ''}
               onChange={(e) => {
@@ -266,6 +270,12 @@ export function Composer() {
               }}
             />
           </Field>
+          {limits && (
+            <div className="small muted">
+              Up to ${writingBudget} for planning and writing. Research is billed separately (
+              {limits.max_research_jobs} jobs maximum, including the initial report).
+            </div>
+          )}
           {!preset && <Unavailable>Update the show settings to continue.</Unavailable>}
           {!session.data?.paid_actions && <Unavailable>Generation is disabled.</Unavailable>}
           <ErrorNotice error={mutation.error} />

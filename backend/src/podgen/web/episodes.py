@@ -45,6 +45,11 @@ def _prepare(store, config, body, *, ensure_research=True):
             host["role"] = "teller" if host["id"] == body.storyteller_id else "listener"
         show = dict(show, cast=value)
 
+    # Replayed starts must match the stored configuration even if the operator changed the offer.
+    if not previous and body.max_research_jobs is not None:
+        if body.max_research_jobs > preset.research_limit(body.minutes):
+            raise ContractError("episode_research_limit_unavailable")
+
     production = compile_production(
         preset,
         show,
@@ -53,6 +58,7 @@ def _prepare(store, config, body, *, ensure_research=True):
         minutes=body.minutes,
         cutoff=body.knowledge_cutoff.isoformat(),
         writing_max_cost_usd=body.writing_max_cost_usd,
+        max_research_jobs=body.max_research_jobs,
     )
     raw = production.model_dump(mode="json")
     if previous and previous["configuration_hash"] != digest(raw):
