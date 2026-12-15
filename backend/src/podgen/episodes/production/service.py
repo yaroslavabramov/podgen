@@ -2,13 +2,12 @@
 
 import asyncio
 import time
-from copy import deepcopy
 from uuid import UUID, uuid5
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research.materials.preparation import CompleteResearchPreparation, prepare_complete_materials
 from podgen.runtime.evaluation import episode_editorial_policy
-from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand, command_payload
+from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.service import WritingEvaluation
 
@@ -16,6 +15,7 @@ from . import audio, budget_recovery, material_requests, research, writing
 from .contracts import ProductionConfig
 from .control import ProductionPaused, ProductionSuperseded, bind
 from .journal import ProductionJournal
+from .progress import Checkpoint, EpisodeProgress
 from .topic import assignment, initial_research_id
 
 # One local rewrite with both rechecks used about 170k input and 19k output tokens on a 30-minute episode.
@@ -48,6 +48,10 @@ class EpisodeProduction:
         self.line_client = line_client
         self.exa_client = exa_client
         self.repo, self.project = repo, project
+
+    @property
+    def progress(self) -> Checkpoint:
+        return self.state.data
 
     def _save(self, phase, status="running"):
         self.phase = phase
@@ -111,18 +115,15 @@ class EpisodeProduction:
 
     def _writing(self):
         journal = EvaluationJournal(self.repo, self.project)
-        run_id = self.progress.get("writing_run_id")
+        run_id = self.state.current
         if run_id is None:
             command = writing.command(self.config, journal, self.progress)
-            run_id = str(command.run_id)
-            self.progress.setdefault("writing_runs", []).append(run_id)
-            self.progress.setdefault("writing_commands", {})[run_id] = command_payload(command)
-            self.progress["writing_run_id"] = run_id
+            self.state.register(command)
             self._save("writing")  # The child identity is durable before its first paid action.
         elif journal.run(UUID(run_id)):
             command = writing.saved_command(self.repo, self.project, UUID(run_id))
         else:
-            command = WritingRunCommand.model_validate(self.progress["writing_commands"][run_id])
+            command = self.state.pending_command()
         try:
             result = self.writer.run(command)
         except RunFailure as error:
@@ -140,18 +141,16 @@ class EpisodeProduction:
             self.progress["pending_research_run_id"] = handoff["child_run_id"]
             self._save("research_handoff")
             return
-        self.progress.setdefault("writing_results", {})[run_id] = result
-        self.progress.setdefault("revisions_by_run", {})[run_id] = writing.completed_revisions(
-            journal, command.run_id, result
+        used = self.state.complete(
+            command.run_id, result, writing.completed_revisions(journal, command.run_id, result)
         )
-        self.progress["revisions_used"] = sum(self.progress["revisions_by_run"].values())
         from .editorial_recovery import revision_allowance
 
         fresh = command.episode_editorial_policy is not None
         allowance = (
             episode_editorial_policy.ORDINARY_PASSES + 1 if fresh else revision_allowance(self.progress)
         )
-        if self.progress["revisions_used"] > allowance:
+        if used > allowance:
             raise ContractError("episode_revision_allowance_exhausted")
         if result.get("review_status") == "keep":
             from podgen.runtime.evaluation.reading_outcome import read_outcome
@@ -177,9 +176,7 @@ class EpisodeProduction:
         questions, script = material_requests.material_questions(journal, result)
         if not questions:
             raise ContractError(result.get("failure_code") or "episode_writing_not_kept")
-        self.progress["material_questions"] = questions
-        self.progress["material_question_index"] = 0
-        self.progress["continuation_script_ref"] = script
+        self.state.request_materials(questions, script)
         self._save("terminal_materials")
 
     @staticmethod
@@ -205,11 +202,7 @@ class EpisodeProduction:
             additional_input=FINAL_REPAIR_INPUT_TOKENS,
             additional_output=FINAL_REPAIR_OUTPUT_TOKENS,
         )
-        run_id = str(repair.run_id)
-        self.progress["writing_runs"].append(run_id)
-        self.progress["writing_commands"][run_id] = command_payload(repair)
-        self.progress["writing_run_id"] = run_id
-        self.progress["final_local_repair_run_id"] = run_id
+        self.progress["final_local_repair_run_id"] = self.state.register(repair)
         self._save("writing")  # The repair identity is durable before its first paid action.
         return True
 
@@ -217,7 +210,7 @@ class EpisodeProduction:
         index = self.progress["material_question_index"]
         questions = self.progress["material_questions"]
         if index == len(questions):
-            self.progress.pop("writing_run_id")
+            self.state.finish_materials()
             self._save("writing")
             return True
 
@@ -240,15 +233,11 @@ class EpisodeProduction:
                 question,
                 guard=lambda: self.journal.check_dispatch(self.epoch),
             )
-        if bound:
-            self.progress.setdefault("material_question_results", {}).setdefault(
-                self.progress["writing_run_id"], {}
-            )[str(index)] = result
+        self.state.record_answer(result, bound=bound)
         if result.get("status") != "resolved":
             if bound:
                 self._save("terminal_materials")
             raise ContractError("episode_terminal_research_unresolved")
-        self.progress["material_question_index"] = index + 1 if bound else len(questions)
         self._save("terminal_materials")
         return True
 
@@ -267,7 +256,8 @@ class EpisodeProduction:
                 return self.journal.transition(row["epoch"], row["progress"], row["phase"], "paused")
             row = self.journal.claim(resume_revision=resume_revision)
             self.config = ProductionConfig.model_validate(row["configuration"])
-            self.epoch, self.progress, self.phase = row["epoch"], deepcopy(row["progress"]), row["phase"]
+            self.epoch, self.phase = row["epoch"], row["phase"]
+            self.state = EpisodeProgress(row["progress"])
             self.progress.pop("error_code", None)
             self.progress.pop(budget_recovery.SUMMARY, None)
             with bind(self.journal, self.epoch):

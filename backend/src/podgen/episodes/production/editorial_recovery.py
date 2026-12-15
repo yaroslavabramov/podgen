@@ -5,14 +5,12 @@ new current writing command commit together; no model/provider is called here.
 The native continuation still validates its source, costs and three-pass limit.
 """
 
-from copy import deepcopy
 from uuid import UUID, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.runtime_records import append_runtime
-from podgen.runtime.evaluation.contracts import command_payload
 from podgen.runtime.evaluation.editorial_continuation.source import (
     MAX_REVISIONS,
     MAX_WITH_TERMINAL_CUT,
@@ -21,6 +19,8 @@ from podgen.runtime.evaluation.editorial_continuation.source import (
 from podgen.runtime.evaluation.episode_editorial_policy import KEY as EPISODE_POLICY
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.reading_outcome import outcome_ref
+
+from .progress import EpisodeProgress
 
 KEY = "editorial_continuation_run_id"
 AUTHORIZATION = "episode-editorial-continuation/1"
@@ -105,11 +105,9 @@ def authorize(
             additional_output=additional_output,
             max_total_revisions=MAX_WITH_TERMINAL_CUT if terminal_cut else MAX_REVISIONS,
         )
-        progress = deepcopy(current_progress)
-        identity = str(repair.run_id)
-        progress["writing_runs"].append(identity)
-        progress["writing_commands"][identity] = command_payload(repair)
-        progress.update(writing_run_id=identity, **{key: identity})
+        state = EpisodeProgress(current_progress)
+        progress = state.data
+        progress[key] = state.register(repair)
         progress[reference_key] = ref.model_dump(mode="json")
         progress.pop("error_code", None)
 

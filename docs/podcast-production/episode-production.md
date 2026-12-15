@@ -62,6 +62,8 @@ and rechecks, and fact and plan reviewers keep their existing request settings.
 
 The parent saves the configuration, phase and deterministic child identities before dispatch. Each child owns its request, response, charges and recovery history. A project-scoped lock and conditional state transitions prevent two executors from adopting conflicting work. Access is checked at external actions and public reads.
 
+The [episode checkpoint](../../backend/src/podgen/episodes/production/progress.py) records the writing run ID, command and ordered history together. Initial writing, automatic repair and operator-authorized continuation use the same registration operation. A restart before child admission uses the saved command. Once the child has a journal, its manifest owns the request. An identical reservation can be replayed without adding a second run. A conflicting command cannot reuse the identity.
+
 Supplemental research continues the same accepted plan. The ordinary process permits two completed script rewrites in total across material continuations. The settings pin the research-job allowance and the audio budget. A stop exposes the failed stage and reason. Replaying an uncertain paid operation as a new submission can bill it twice.
 
 The synthesizer covers every utterance in order. Oversize utterances are split on sentence boundaries, then words. The assembler checks full character coverage against the exact source script. Under `ffmpeg-assembly-input/1`, local preprocessing retains the decoded PCM and applies loudness adjustment to the assembled master. A new processing revision may reuse a verified provider response without another TTS call.

@@ -2,18 +2,13 @@
 
 from contextlib import contextmanager
 
-from podgen.audio.synthesis import speech
-from podgen.domain import cost_budget
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.project_access import EVALUATION_ROLES, require_evaluation
-from podgen.research.exa.contents import VERSION as CONTENTS
-from podgen.runtime.evaluation import episode_editorial_policy
-from podgen.writing import plan_editing
 
-from . import dossier
 from .control import ProductionPaused, ProductionSuperseded
+from .progress import initial_checkpoint
 
 # Automated work is over; only review steps may change an assembled or accepted run.
 FINISHED = ("assembled", "accepted")
@@ -61,18 +56,7 @@ class ProductionJournal:
                 actor=self.repo.actor_id,
                 config=json_text(raw),
                 hash=digest(raw),
-                progress=json_text(
-                    {
-                        dossier.KEY: dossier.select(config.settings.research_instructions),
-                        "source_loader": CONTENTS,
-                        **speech.pin(config.hosts),
-                        plan_editing.KEY: plan_editing.DIRECT,
-                        episode_editorial_policy.KEY: episode_editorial_policy.VERSION,
-                        episode_editorial_policy.INITIAL_COST_KEY: (
-                            config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
-                        ),
-                    }
-                ),
+                progress=json_text(initial_checkpoint(config)),
             )
             row = self._row(tx)
             if row["configuration_hash"] != digest(raw):
