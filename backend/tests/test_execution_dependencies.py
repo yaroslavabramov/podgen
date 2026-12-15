@@ -1,5 +1,7 @@
 """A retained execution has the same access conditions as a freshly bound graph."""
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from uuid import uuid4
 
 import pytest
@@ -11,13 +13,14 @@ from podgen.persistence.catalog import ConfigRefResolver
 from podgen.persistence.database import query
 from podgen.persistence.decisions import AcceptanceLedger
 from podgen.persistence.dependencies import DependencyLedger
-from podgen.persistence.execution.inputs import bind, publish_with_refresh
-from podgen.persistence.execution.live import authorize
+from podgen.persistence.execution.inputs import bind, publish_with_refresh, refresh, refresh_stale
+from podgen.persistence.execution.live import StaleInputs, authorize, authorize_many
 from podgen.persistence.repository import timestamp
 from tests.factories import Factory
 from tests.support.catalog import catalog as catalog
 from tests.support.dependencies import accepted, event_for, report
 from tests.support.execution_input_sets import inputs, publish
+from tests.support.migrations import migration_database as migration_database
 
 
 def extend(repo, project, root, ref, purpose="generation"):
@@ -28,6 +31,26 @@ def check_action(repo, project, bound):
     return publish_with_refresh(
         repo, project, lambda tx: authorize(repo, tx, project, bound["set_id"], action=True)
     )
+
+
+def conditions(repo, project, bound):
+    with repo.database.read_transaction() as tx:
+        rows = query(
+            tx,
+            """SELECT r.*,x.resource_hash FROM execution_input_resources r
+               JOIN execution_input_expansions x USING(project_id,run_id,set_id)
+               WHERE project_id=:p AND set_id=:s
+               ORDER BY purpose,resource_kind,owner_project_id,identity""",
+            p=project,
+            s=bound["set_id"],
+        )
+        return rows.mappings().all()
+
+
+def compare_rebuild(repo, project, bound):
+    before = conditions(repo, project, bound)
+    refresh(repo, project, bound["set_id"])
+    assert conditions(repo, project, bound) == before
 
 
 def replace_source(f, script, original, replacement):
@@ -62,7 +85,9 @@ def revoke(f, record):
     )
 
 
-def test_replacement_is_readable_only_under_active_authority_but_always_private(repo, scope, producer):
+def test_replacement_is_readable_only_under_active_authority_but_always_private(
+    repo, scope, producer, monkeypatch
+):
     f = Factory(repo, *scope, producer).setup()
     source, _ = f.source("original")
     replacement, _ = f.source("replacement")
@@ -80,7 +105,21 @@ def test_replacement_is_readable_only_under_active_authority_but_always_private(
     published = publish(repo, f.project, root, bound, payload)
     assert journal.read(published) == payload
 
-    revoke(f, record)
+    def interrupt(*args):
+        raise RuntimeError("rollback after authority insert")
+
+    with monkeypatch.context() as rollback:
+        rollback.setattr(repo, "_bump", interrupt)
+        with pytest.raises(RuntimeError, match="rollback after authority insert"):
+            revoke(f, record)
+    # An aborted authority change must leave no watermark. A concurrent commit
+    # changes the next operation while preserving an open local snapshot.
+    with repo.database.read_transaction() as tx:
+        assert authorize(repo, tx, f.project, bound["set_id"], action=True)
+        revoke(f, record)
+        assert authorize(repo, tx, f.project, bound["set_id"], action=True)
+    with repo.database.read_transaction() as tx, pytest.raises(StaleInputs):
+        authorize(repo, tx, f.project, bound["set_id"], action=True)
     with pytest.raises(ContractError, match="execution_dependency_not_bound"):
         publish(repo, f.project, root, bound, payload)
     assert journal.read(saved) == dict(result="retained")
@@ -106,11 +145,24 @@ def test_catalog_grant_is_checked_across_projects_at_every_boundary(repo, scope,
     saved = publish(repo, tenant, root, bound, dict(result="catalog"))
     with repo.database.transaction() as tx:
         query(tx, "DELETE FROM project_members WHERE project_id=:p", p=f.project)
+        query(
+            tx,
+            """UPDATE execution_input_expansions SET owner_versions=owner_versions - CAST(:owner AS text)
+               WHERE project_id=:p AND set_id=:s""",
+            p=tenant,
+            s=bound["set_id"],
+            owner=str(f.project),
+        )
+    with repo.database.read_transaction() as tx, pytest.raises(StaleInputs):
+        authorize(repo, tx, tenant, bound["set_id"])
     # Published configuration is public to the tenant without catalog membership.
     assert journal.read(saved) == dict(result="catalog")
     assert check_action(repo, tenant, bound)
     with repo.database.transaction() as tx:
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'operator')", p=f.project, a=repo.actor_id)
+    f.note()
+    with repo.database.read_transaction() as tx:
+        assert authorize(repo, tx, tenant, bound["set_id"], action=True)
     resolver.revoke(f.project, publication.publication_id, "retired")
     with pytest.raises(AccessDenied):
         journal.read(saved)
@@ -119,3 +171,126 @@ def test_catalog_grant_is_checked_across_projects_at_every_boundary(repo, scope,
     with pytest.raises(AccessDenied):
         publish(repo, tenant, root, bound, dict(result="denied"))
     assert check_action(repo, tenant, prior)
+
+
+def test_revalidation_reaches_inherited_inputs_and_preserves_privacy_after_revocation(repo, scope, producer):
+    f = Factory(repo, *scope, producer).setup()
+    original, _ = f.source("original")
+    script = f.script(input_refs=[original.ref])
+    replacement, _ = f.source("replacement")
+    _, first_run, *_ = inputs(repo, scope)
+    first = extend(repo, f.project, first_run, script.ref)
+    result = publish(repo, f.project, first_run, first, dict(result="first"))
+    journal, second_run, *_ = inputs(repo, scope)
+    child = extend(repo, f.project, second_run, result, "evaluation")
+    saved = publish(repo, f.project, second_run, child, dict(result="child"))
+
+    record = replace_source(f, script, original, replacement)
+    for active in (True, False):
+        if not active:
+            revoke(f, record)
+        assert journal.read(saved) == dict(result="child")
+        for bound in (first, child):
+            edges = [
+                row
+                for row in conditions(repo, f.project, bound)
+                if row["identity"] == str(replacement.ref.revision_id)
+            ]
+            assert edges and all(row["read_required"] is active and row["privacy_required"] for row in edges)
+            compare_rebuild(repo, f.project, bound)
+
+    DependencyLedger(repo).invalidate(f.project, replacement.ref, category="access", reason="withdrawn")
+    with pytest.raises(AccessDenied):
+        journal.read(saved)
+
+
+def test_racing_repairs_touch_only_the_stale_generations_once(repo, scope, producer, monkeypatch):
+    from podgen.persistence.execution import inputs as binder
+
+    f = Factory(repo, *scope, producer).setup()
+    original, _ = f.source("original")
+    script = f.script(input_refs=[original.ref])
+    replacement, _ = f.source("replacement")
+    _, root, unrelated, *_ = inputs(repo, scope)
+    first = extend(repo, f.project, root, script.ref)
+    second = extend(repo, f.project, root, f.note().ref, "evaluation")
+    replace_source(f, script, original, replacement)
+    requests = [(row["set_id"], True) for row in (unrelated, second, first)]
+    repairs, barrier = [], Barrier(2)
+    replace = binder.replace_expansion
+
+    def track(repo, tx, row, **kwargs):
+        repairs.append(row["set_id"])
+        return replace(repo, tx, row, **kwargs)
+
+    def compete():
+        with repo.database.read_transaction() as tx, pytest.raises(StaleInputs) as stale:
+            authorize_many(repo, tx, f.project, requests)
+        assert set(stale.value.set_ids) == {first["set_id"], second["set_id"]}
+        barrier.wait(10)
+        refresh_stale(repo, f.project, stale.value.set_ids)
+        with repo.database.read_transaction() as tx:
+            assert authorize_many(repo, tx, f.project, requests)
+
+    monkeypatch.setattr(binder, "replace_expansion", track)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(compete) for _ in range(2)]
+        for job in jobs:
+            job.result(timeout=20)
+    assert repairs == [first["set_id"], second["set_id"]]
+    for bound in first, second:
+        compare_rebuild(repo, f.project, bound)
+
+
+def test_upgrade_rechecks_a_revoked_legacy_replacement(migration_database, tmp_path, producer):
+    from podgen.domain.canonical import digest
+    from podgen.persistence.database import json_text
+    from podgen.persistence.execution.inputs import normalize
+    from podgen.persistence.objects import FileObjectStore
+    from podgen.persistence.repository import Repository
+    from tests.support.model_step_publication import create_run
+
+    db, migrate = migration_database
+    migrate("0043_audition_contexts")
+    project, episode, actor = uuid4(), uuid4(), uuid4()
+    with db.transaction() as tx:
+        query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
+        query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=actor)
+        query(tx, "INSERT INTO episodes VALUES(:p,:e)", p=project, e=episode)
+    repo = Repository(db, FileObjectStore(tmp_path / "objects"), actor, purpose="evaluation")
+    f = Factory(repo, project, episode, producer).setup()
+    original, _ = f.source("original")
+    script = f.script(input_refs=[original.ref])
+    replacement, _ = f.source("replacement")
+    record = replace_source(f, script, original, replacement)
+    _, run, _ = create_run(repo, (project, episode))
+    roots = normalize([dict(purpose="generation", ref=script.ref.model_dump(mode="json"))])
+    bound = dict(set_id=uuid4())
+    with db.transaction() as tx:
+        query(
+            tx,
+            """INSERT INTO execution_input_sets VALUES(:p,:r,:s,0,:identity,CAST(:roots AS json))""",
+            p=project,
+            r=run.run_id,
+            s=bound["set_id"],
+            identity=digest(roots),
+            roots=json_text(roots),
+        )
+    refresh(repo, project, bound["set_id"])
+    assert any(
+        row["read_required"] and row["identity"] == str(replacement.ref.revision_id)
+        for row in conditions(repo, project, bound)
+    )
+    revoke(f, record)
+    version = DependencyLedger(repo).validity_version(project)
+
+    migrate("0044_execution_dependencies")
+    assert DependencyLedger(repo).validity_version(project) == version
+    with db.read_transaction() as tx, pytest.raises(StaleInputs):
+        authorize(repo, tx, project, bound["set_id"], action=True)
+    assert check_action(repo, project, bound)
+    edges = [
+        row for row in conditions(repo, project, bound) if row["identity"] == str(replacement.ref.revision_id)
+    ]
+    assert edges and all(not row["read_required"] and row["privacy_required"] for row in edges)
+    compare_rebuild(repo, project, bound)

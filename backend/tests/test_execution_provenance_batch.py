@@ -165,3 +165,42 @@ def test_unverified_binding_can_resolve_when_immutable_target_arrives(private):
             **scope,
         )
         assert query(tx, pending, **scope).scalar_one() == 0
+
+
+def test_private_entry_denial_closes_legacy_artifact_links_like_a_full_graph_read(private, producer):
+    repo, project, command = private
+    commit(repo, project, command)
+    artifact = repo.create(
+        project,
+        "Policy",
+        dict(policy_kind="data", rules={"synthetic": True}),
+        producer=producer,
+        operation_id=uuid4(),
+    )
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            """INSERT INTO semantic_execution_links(project_id,artifact_revision_id,entry_id)
+               VALUES(:p,:a,:e)""",
+            p=project,
+            a=artifact.ref.revision_id,
+            e=command.entry_id,
+        )
+    bound = bind(
+        repo, project, command.run_id, [dict(purpose="generation", ref=artifact.ref.model_dump(mode="json"))]
+    )
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            "INSERT INTO execution_entry_denials VALUES(:p,:e,:event,'withdrawn')",
+            p=project,
+            e=command.entry_id,
+            event=uuid4(),
+        )
+    with pytest.raises(AccessDenied):
+        repo.get(project, artifact.ref)
+    from podgen.persistence.execution.live import authorize
+
+    for action in (False, True):
+        with repo.database.read_transaction() as tx, pytest.raises(AccessDenied):
+            authorize(repo, tx, project, bound["set_id"], action=action)

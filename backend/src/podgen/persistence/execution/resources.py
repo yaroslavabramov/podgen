@@ -1,10 +1,11 @@
 """Derive flat conditions from a complete successful authorization, never permissions."""
 
 from collections import defaultdict
-from uuid import UUID
+from contextlib import ExitStack
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
+from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.artifact_policy import HIDDEN_KINDS
 from podgen.persistence.database import query
@@ -126,7 +127,29 @@ class Resources:
                 )
 
 
-def compile_resources(repo, tx, project, roots):
+class GenerationBatch(ExitStack):
+    """Reuse facts only within one run's cumulative generations in a single snapshot."""
+
+    def __init__(self, repo, tx):
+        super().__init__()
+        self.repo, self.tx = repo, tx
+        self.readers, self.previous, self.versions = {}, {}, {}
+
+    def reader(self, purpose, selected):
+        # Collect walks every completed node. A narrower selection must never
+        # inherit those nodes, even if a legacy manifest was malformed.
+        current = {digest(value) for value in selected}
+        if not self.previous.get(purpose, set()).issubset(current):
+            raise AccessDenied()
+        self.previous[purpose] = current
+        if purpose not in self.readers:
+            reader = self.repo.for_purpose("evaluation")
+            self.enter_context(authorized_read(reader, self.tx))
+            self.readers[purpose] = reader
+        return self.readers[purpose]
+
+
+def compile_resources(repo, tx, project, roots, *, batch=None):
     collected = Resources(project)
     for purpose in ("evaluation", "generation"):
         selected = [root["ref"] for root in roots if purpose == "evaluation" or root["purpose"] == purpose]
@@ -136,7 +159,7 @@ def compile_resources(repo, tx, project, roots):
         # An evaluator must be able to refresh a retained result even when a
         # source subsequently became evaluator-only. Generation admission checks
         # the emitted generation constraints separately, in the same transaction.
-        reader = repo.for_purpose("evaluation")
+        reader = batch.reader(purpose, selected) if batch else repo.for_purpose("evaluation")
         with authorized_read(reader, tx):
             facts = access_facts(reader, tx)
             artifacts, runtimes, blobs = [], [], []
@@ -159,13 +182,17 @@ def compile_resources(repo, tx, project, roots):
                 collected.blob(purpose, project, ref, read=True)
             collected.collect(reader, tx, purpose)
     owners = {project, *(row["owner_project_id"] for row in collected.rows.values())}
-    versions = {
-        str(row["project_id"]): row["validity_version"]
+    versions = batch.versions if batch else {}
+    missing = owners - versions.keys()
+    if missing:
         for row in query(
             tx,
             "SELECT project_id,validity_version FROM projects WHERE project_id=ANY(CAST(:ids AS uuid[]))",
-            ids=list(owners),
-        ).mappings()
-    }
-    assert set(map(UUID, versions)) == owners
-    return list(collected.rows.values()), versions
+            ids=list(missing),
+        ).mappings():
+            versions[row["project_id"]] = row["validity_version"]
+    if not owners.issubset(versions):
+        raise AccessDenied()
+    # The digest must be independent of which generation first reached a node.
+    rows = [collected.rows[key] for key in sorted(collected.rows)]
+    return rows, {str(owner): versions[owner] for owner in owners}

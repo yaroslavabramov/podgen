@@ -1,4 +1,6 @@
-"""Snapshot-local authorization of prepared inputs; no permission survives I/O."""
+"""Snapshot-local authorization of prepared inputs. No permission survives I/O."""
+
+from itertools import batched
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
@@ -7,11 +9,20 @@ from podgen.persistence.read_authorization import authorization_state, checked_n
 
 from .live_query import authorization_sql
 
+INPUT_BATCH = 64
+
 
 class StaleInputs(RuntimeError):
-    def __init__(self, project, set_id):
-        self.project, self.set_id = project, set_id
+    def __init__(self, project, set_ids):
+        self.project, self.set_ids = project, tuple(set_ids)
         super().__init__("execution_input_expansion_stale")
+
+    def check_retries(self, attempts, limit):
+        for set_id in self.set_ids:
+            key = self.project, set_id
+            attempts[key] = attempts.get(key, 0) + 1
+            if attempts[key] > limit:
+                raise self
 
 
 def authorize(repo, tx, project, set_id, *, action=False):
@@ -38,9 +49,8 @@ def authorize_many(repo, tx, project, requests):
         key = ("execution_inputs", project, set_id, None if action else repo.purpose)
         if not active or key not in state.completed:
             pending[set_id] = pending.get(set_id, False) or action
-    values = list(pending.items())
-    for offset in range(0, len(values), 64):
-        batch = values[offset : offset + 64]
+    stale = []
+    for batch in batched(pending.items(), INPUT_BATCH):
         row = one(
             tx,
             authorization_sql(len(batch)),
@@ -53,17 +63,16 @@ def authorize_many(repo, tx, project, requests):
             reader=repo.purpose,
             evaluation_roles=list(EVALUATION_ROLES),
         )
-        if row["stale_set"] is not None:
-            raise StaleInputs(project, row["stale_set"])
-        if not row["allowed"]:
+        if row["stale_sets"]:
+            stale.extend(row["stale_sets"])
+        elif not row["allowed"]:
             raise AccessDenied()
-        for set_id, action in batch:
-            checked_node(
-                repo,
-                tx,
-                ("execution_inputs", project, set_id, None if action else repo.purpose),
-                lambda: True,
-            )
-            if action:
-                checked_node(repo, tx, ("execution_inputs", project, set_id, repo.purpose), lambda: True)
+    if stale:
+        raise StaleInputs(project, stale)
+    for set_id, action in pending.items():
+        checked_node(
+            repo, tx, ("execution_inputs", project, set_id, None if action else repo.purpose), lambda: True
+        )
+        if action:
+            checked_node(repo, tx, ("execution_inputs", project, set_id, repo.purpose), lambda: True)
     return True

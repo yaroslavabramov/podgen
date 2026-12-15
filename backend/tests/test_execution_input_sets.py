@@ -54,8 +54,6 @@ def test_receipt_append_and_read_never_authorize_semantic_graph(repo, scope, mon
 def test_writer_rejects_unbound_source_and_forged_owned_blob(repo, scope):
     _, root, bound, _, _ = inputs(repo, scope)
     other, blob = source(repo, scope[0], b"SYNTHETIC unrelated input")
-    # An unrelated artifact creation would require a refresh; a new immutable
-    # runtime does not change the prepared roots or project topology version.
     for value in (other, blob):
         with pytest.raises(ContractError, match="execution_dependency_not_bound"):
             publish(repo, scope[0], root, bound, dict(forged=value.model_dump(mode="json")))
@@ -284,5 +282,5 @@ def test_authorization_union_rejects_a_missing_expansion_before_granting(repo, s
         with pytest.raises(StaleInputs) as error:
             authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], False)])
         assert error.value.project == scope[0]
-        assert error.value.set_id == second["set_id"]
+        assert error.value.set_ids == (second["set_id"],)
         assert not any(key[0] == "execution_inputs" for key in authorization_state(repo, tx).completed)

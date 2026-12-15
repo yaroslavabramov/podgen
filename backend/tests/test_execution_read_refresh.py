@@ -10,13 +10,14 @@ from podgen.persistence.execution.reads import current_inputs
 def test_read_refreshes_each_distinct_stale_dependency(monkeypatch):
     pending = {1, 2, 3, 4}
     monkeypatch.setattr(
-        "podgen.persistence.execution.inputs.refresh", lambda repo, project, key: pending.remove(key)
+        "podgen.persistence.execution.inputs.refresh_stale",
+        lambda repo, project, keys: pending.difference_update(keys),
     )
 
     @current_inputs
     def read(repo):
         if pending:
-            raise StaleInputs("project", min(pending))
+            raise StaleInputs("project", sorted(pending)[:2])
         return "authorized"
 
     assert read(SimpleNamespace(_read_authorization=ContextVar("read_test", default=None))) == "authorized"
@@ -25,12 +26,13 @@ def test_read_refreshes_each_distinct_stale_dependency(monkeypatch):
 def test_persistently_stale_input_is_bounded(monkeypatch):
     attempted = []
     monkeypatch.setattr(
-        "podgen.persistence.execution.inputs.refresh", lambda repo, project, key: attempted.append(key)
+        "podgen.persistence.execution.inputs.refresh_stale",
+        lambda repo, project, keys: attempted.extend(keys),
     )
 
     @current_inputs
     def read(repo):
-        raise StaleInputs("project", 1)
+        raise StaleInputs("project", [1])
 
     with pytest.raises(StaleInputs):
         read(SimpleNamespace(_read_authorization=ContextVar("read_test", default=None)))

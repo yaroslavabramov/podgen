@@ -53,6 +53,22 @@ but denial follows the live resource identity. Membership, protected hashes,
 runtime withdrawals and private entry denials can change without a version bump.
 Every fresh read, action and publication must apply the relevant live conditions.
 
+Migration 0044 indexes the latest dependency change per owning project and
+subject revision. The two ledgers insert under the project fence and then advance
+the version once. The projection records that next version in the same transaction.
+A missing bump leaves a future marker and blocks use. Older revocations have no
+version of their own, so migration marks previously revalidated subjects at
+their current owner version. Downgrade discards the projection and preserves
+the original expansion versions for the conservative reader.
+
+Compare each expansion with newer changes to its own artifact identities,
+including foreign, inherited and privacy-only rows. A missing or invalid owner
+map requires reconstruction. Collect stale identities before granting any page,
+leave the failed snapshot and recheck them under the project fence in batches
+of 64. Within one batch, successive generations of one run may share a graph
+only for the same purpose and after verifying that every prior root is still
+present. Refresh ancestors before dependants, then retry the original operation.
+
 A stage owns its already admitted immutable manifest and passes it through the
 model/tool execution pipeline explicitly. A manifest value is not an authorization
 grant. Public journal reads retain their own fresh checks; dispatch and publication

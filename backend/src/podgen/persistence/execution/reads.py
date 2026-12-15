@@ -18,13 +18,10 @@ def current_inputs(method):
                     if state.owner is None or state.owner.borrowers:
                         raise
                     state.owner.release()
-                key = (stale.project, stale.set_id)
-                refreshed[key] = refreshed.get(key, 0) + 1
-                if refreshed[key] > 2:
-                    raise
-                from .inputs import refresh
+                stale.check_retries(refreshed, limit=2)
+                from .inputs import refresh_stale
 
-                refresh(repo, stale.project, stale.set_id)
+                refresh_stale(repo, stale.project, stale.set_ids)
 
     return read
 

@@ -1,5 +1,8 @@
-"""Trusted input binder. Roots are immutable; their flat expansion is replaceable metadata."""
+"""Trusted input binder. Flat metadata can be rebuilt from immutable roots."""
 
+from functools import partial
+from itertools import batched, groupby
+from operator import itemgetter
 from typing import Literal
 from uuid import uuid4
 
@@ -12,8 +15,9 @@ from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, one, query
 
-from .live import StaleInputs, authorize
-from .resources import compile_resources
+from .live import INPUT_BATCH, StaleInputs, authorize
+from .live_query import STALE_ROOTS_SQL
+from .resources import GenerationBatch, compile_resources
 
 
 class InputRoot(Contract):
@@ -39,8 +43,8 @@ def get(tx, project, set_id):
     return dict(row)
 
 
-def replace_expansion(repo, tx, row):
-    resources, versions = compile_resources(repo, tx, row["project_id"], normalize(row["roots"]))
+def replace_expansion(repo, tx, row, *, batch=None):
+    resources, versions = compile_resources(repo, tx, row["project_id"], normalize(row["roots"]), batch=batch)
     query(
         tx,
         "DELETE FROM execution_input_resources WHERE project_id=:p AND set_id=:s",
@@ -127,20 +131,47 @@ def bind(repo, project, run_id, roots):
 
 
 def publish_with_refresh(repo, project, write):
-    """Retry the archive transaction only after refreshing stale input expansions."""
+    """Rebuild stale ancestors before retrying the rolled-back metadata transaction."""
     retries = {}
-    while True:
+    pending = [(project, write)]
+    while pending:
+        owner, operation = pending[-1]
         try:
-            return archive_write(repo, project, write)
+            result = archive_write(repo, owner, operation)
         except StaleInputs as stale:
-            key = (stale.project, stale.set_id)
-            retries[key] = retries.get(key, 0) + 1
-            if retries[key] > 3:
-                raise
-            refresh(repo, stale.project, stale.set_id)
+            stale.check_retries(retries, limit=3)
+            pending.extend(_refresh_jobs(repo, stale.project, stale.set_ids))
+        else:
+            pending.pop()
+            if not pending:
+                return result
+
+
+def _refresh_page(repo, project, set_ids, tx):
+    repo.authorize_project(tx, project)
+    # Another writer may have repaired the list before we acquired the fence.
+    rows = query(tx, STALE_ROOTS_SQL, p=project, sets=list(set_ids))
+    for run_id, generations in groupby(rows.mappings(), key=itemgetter("run_id")):
+        if run_id is None:
+            raise AccessDenied()
+        with GenerationBatch(repo, tx) as batch:
+            for row in generations:
+                replace_expansion(repo, tx, row, batch=batch)
+
+
+def _refresh_jobs(repo, project, set_ids):
+    for page in batched(set_ids, INPUT_BATCH):
+        yield project, partial(_refresh_page, repo, project, page)
+
+
+def refresh_stale(repo, project, set_ids):
+    for owner, write in _refresh_jobs(repo, project, set_ids):
+        publish_with_refresh(repo, owner, write)
 
 
 def refresh(repo, project, set_id):
+    """Force a complete rebuild from the immutable manifest."""
+
     def write(tx):
         repo.authorize_project(tx, project)
         row = get(tx, project, set_id)

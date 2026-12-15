@@ -1,20 +1,8 @@
 """Intersect prepared requirements with live denials in the current transaction."""
 
-_REQUESTS = """
+_TOPOLOGY = """
 WITH requested AS NOT MATERIALIZED (
  {requested}
-), expansions AS MATERIALIZED (
- SELECT q.set_id,x.owner_versions FROM requested q LEFT JOIN execution_input_expansions x
- ON x.project_id=:p AND x.set_id=q.set_id
-), stale AS (
- SELECT e.set_id FROM expansions e WHERE e.owner_versions IS NULL OR e.owner_versions='{{}}'::jsonb
- OR EXISTS (SELECT 1 FROM jsonb_each_text(e.owner_versions) v
-            LEFT JOIN projects p ON p.project_id=v.key::uuid
-            WHERE p.validity_version IS DISTINCT FROM v.value::bigint)
- ORDER BY e.set_id LIMIT 1
-), requirements AS NOT MATERIALIZED (
- SELECT r.* FROM requested q JOIN execution_input_resources r ON r.set_id=q.set_id
- WHERE r.project_id=:p AND (q.action OR r.purpose=:reader)
 ), owners AS MATERIALIZED (
  -- Seek the next distinct owner in the resource index. Reading every resource
  -- here would make an evaluator's role check proportional to document count.
@@ -30,6 +18,38 @@ WITH requested AS NOT MATERIALIZED (
    ) o
  )
  SELECT set_id,owner_id FROM next_owner
+), tracked AS MATERIALIZED (
+ -- A malformed or incomplete legacy map is never evidence of freshness.
+ SELECT q.set_id,o.owner_id,x.owner_versions,
+   CASE WHEN jsonb_typeof(x.owner_versions -> o.owner_id::text)='number'
+     AND (x.owner_versions ->> o.owner_id::text) ~ '^[0-9]+$'
+     AND (x.owner_versions -> o.owner_id::text) <= to_jsonb(p.validity_version)
+   THEN (x.owner_versions ->> o.owner_id::text)::bigint END AS version
+ FROM requested q LEFT JOIN owners o USING(set_id)
+ LEFT JOIN execution_input_expansions x ON x.project_id=:p AND x.set_id=q.set_id
+ LEFT JOIN projects p ON p.project_id=o.owner_id
+), stale AS (
+ SELECT set_id FROM tracked GROUP BY set_id,owner_versions
+ HAVING count(version)<>count(*) OR NOT bool_or(owner_id=:p)
+   OR owner_versions IS DISTINCT FROM
+      jsonb_object_agg(owner_id,version) FILTER (WHERE owner_id IS NOT NULL)
+ UNION
+ -- Probe the reverse index only for changed subjects. A plain join can scan
+ -- all of a set's artifacts even when its owner has no changes.
+ SELECT t.set_id FROM tracked t JOIN execution_dependency_changes c
+   ON c.project_id=t.owner_id AND c.changed_at>t.version
+ CROSS JOIN LATERAL (
+   SELECT 1 FROM execution_input_resources r WHERE r.project_id=:p AND r.set_id=t.set_id
+     AND r.owner_project_id=c.project_id AND r.resource_kind='artifact' AND r.identity=c.subject_id::text
+   LIMIT 1
+ ) affected
+)
+"""
+
+_DECISION = """
+, requirements AS NOT MATERIALIZED (
+ SELECT r.* FROM requested q JOIN execution_input_resources r ON r.set_id=q.set_id
+ WHERE r.project_id=:p AND (q.action OR r.purpose=:reader)
 ), roles AS MATERIALIZED (
  SELECT o.owner_id,m.role FROM (SELECT DISTINCT owner_id FROM owners) o LEFT JOIN project_members m
  ON m.project_id=o.owner_id AND m.actor_id=:actor
@@ -47,13 +67,14 @@ WITH requested AS NOT MATERIALIZED (
  SELECT w.project_id,'runtime',w.record_id::text
  FROM execution_record_withdrawals w JOIN roles ON roles.owner_id=w.project_id
  UNION ALL
- SELECT l.project_id,'runtime',l.runtime_record_id::text FROM denied_entries d
- JOIN semantic_execution_links l USING(project_id,entry_id) WHERE l.runtime_record_id IS NOT NULL
+ SELECT l.project_id,CASE WHEN l.runtime_record_id IS NULL THEN 'artifact' ELSE 'runtime' END,
+        COALESCE(l.runtime_record_id,l.artifact_revision_id)::text
+ FROM denied_entries d JOIN semantic_execution_links l USING(project_id,entry_id)
  UNION ALL
  SELECT c.project_id,'catalog',c.publication_id::text FROM catalog_revocations v
  JOIN catalog_publications c USING(publication_id) JOIN roles ON roles.owner_id=c.project_id
 )
-SELECT (SELECT set_id FROM stale) AS stale_set, NOT (
+SELECT ARRAY(SELECT set_id FROM stale ORDER BY set_id) AS stale_sets, NOT (
  EXISTS(SELECT 1 FROM execution_binding_exceptions e
     JOIN execution_unmatched_bindings b USING(project_id,run_id,set_id,purpose,resource_kind,owner_project_id,identity)
     JOIN requested q ON e.set_id=q.set_id
@@ -89,4 +110,14 @@ def authorization_sql(count):
         if count == 1
         else "SELECT * FROM unnest(CAST(:sets AS uuid[]),CAST(:actions AS boolean[])) AS q(set_id,action)"
     )
-    return _REQUESTS.format(requested=requested)
+    return _TOPOLOGY.format(requested=requested) + _DECISION
+
+
+STALE_ROOTS_SQL = (
+    _TOPOLOGY.format(requested="SELECT unnest(CAST(:sets AS uuid[])) AS set_id")
+    + """
+SELECT s.set_id,i.project_id,i.run_id,i.roots FROM stale s
+LEFT JOIN execution_input_sets i ON i.project_id=:p AND i.set_id=s.set_id
+ORDER BY i.run_id,i.generation
+"""
+)

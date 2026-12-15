@@ -18,7 +18,7 @@ class IndexAccess:
 
     @contextmanager
     def transaction(self):
-        from podgen.persistence.execution.inputs import refresh
+        from podgen.persistence.execution.inputs import refresh_stale
         from podgen.persistence.execution.live import StaleInputs
 
         for attempt in range(3):
@@ -31,7 +31,7 @@ class IndexAccess:
             except StaleInputs as stale:
                 if yielded or attempt == 2:
                     raise
-                refresh(self.journal.repo, stale.project, stale.set_id)
+                refresh_stale(self.journal.repo, stale.project, stale.set_ids)
 
     @contextmanager
     def _transaction(self):
