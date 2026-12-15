@@ -35,8 +35,11 @@ def test_complete_episode_document_growth(repo, scope, producer, monkeypatch, tm
     assert result["phase"] == result["status"] == "assembled"
     assert len(fetcher.calls) == documents
     assert len(hosted.calls) == len(speech.calls) == 1
-    assert len(models.requests) == 15
+    # The two qualification readings each add one request to the 15-turn fixture.
+    stages = [r["metadata"]["podgen_stage"] for r in models.requests]
+    assert len(stages) == 17
+    assert stages.count("plan-qualifications") == stages.count("plan-qualifications-revised") == 1
     assert runner.run() == result
     export(runner.journal, tmp_path / "episode")
     assert runner.run() == result
-    assert len(fetcher.calls) == documents and len(models.requests) == 15
+    assert len(fetcher.calls) == documents and len(models.requests) == len(stages)

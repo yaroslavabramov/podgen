@@ -71,3 +71,50 @@ attributed solely to research. Both runs used one synthetic audio response.
 Neither measured a real hour of audio, worker contention or total server work.
 See the [backend work order](../../docs/podcast-production/07-implementation-plan.md#backend-release-work-order)
 for the controlled comparisons required before drawing capacity conclusions.
+
+### Release comparison contract
+
+The [handoff probe](../../backend/benchmarks/test_episode_handoffs.py) uses the
+same HTTP and coordinator fixture as the hour-target regression. Each sample
+starts a fresh process with a clone of the same migrated PostgreSQL template.
+The test starts after shared fixtures and ends after completed resume. It
+includes test setup, HTTP, every coordinator invocation and final assembly.
+Export and the append control have separate counters. Server and object totals
+for the full process include both. Do not sum inclusive phase totals.
+
+Frozen source at `e1072b61`, PostgreSQL 17.11, simulated responses, one audio
+submission. Each generation also has one count request. Tool calls count
+individual requested actions, including multiple actions in one response.
+
+| Follow-ups | SQL by coordinator invocation | SQL through resume | Transactions | Generations / tools | Export SQL | Read before / after append |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 4,655 | 4,804 | 838 | 20 / 10 | 944 | 4 / 31 |
+| 1 | 1,260 + 4,728 | 6,137 | 1,083 | 22 / 12 | 1,051 | 4 / 85 |
+| 2 | 1,260 + 1,208 + 4,865 | 7,482 | 1,326 | 23 / 14 | 1,158 | 4 / 140 |
+| 4 | 1,260 + 1,208 + 1,308 + 1,405 + 5,086 | 10,416 | 1,822 | 25 / 16 | 1,372 | 4 / 252 |
+
+Each row adds 82 setup, 63 HTTP and 4 completed-resume statements to its
+coordinator total. Assembly accounts for 277 in the last invocation. With
+four handoffs there were 131 checkpoint inserts. The unrelated policy append
+caused nine replacements, 252 statements and 19 transactions on the next
+cold plan-history read. The [document probe](../../backend/benchmarks/test_episode_operation_scaling.py)
+includes export and two completed resumes. At 1, 8 and 32 documents it took
+5,541, 6,273 and 8,949 statements with 17 submissions, including both plan
+qualification readings.
+
+Release budgets for this fixture are at most 4,000 / 8,000 statements and
+750 / 1,500 transactions for zero / four returns, no additional read work
+after the unrelated append and no new provider calls on completed resume.
+The same work on a populated clone must meet the same bounds. An optimization
+also needs unchanged decisions, content and accounting, and an explanation
+of any increase in server work, object traffic or memory. Use structural
+checks for growth and repeated work in the regular suite. Exact timings and
+these fixture-specific budgets belong to the opt-in probes.
+
+The populated template contains a completed episode and the journal growth
+fixtures (4,288 runtime records, 4,227 invocation events). The initial no-return
+sample again took 4,804 statements and 838 transactions. The
+[ownership matrix](../../docs/podcast-production/current-execution-state.md#execution-input-ownership)
+and [access cases](../../backend/tests/test_execution_dependencies.py) cover
+replacement, revocation, visibility through older ancestors and external
+catalog owners. Their decisions are independent of the expansion algorithm.

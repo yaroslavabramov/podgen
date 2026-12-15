@@ -1,98 +1,99 @@
-"""Opt-in pytest probe for the complete current episode fixture.
+"""Offline pytest probe. Select one case and a new output directory per invocation.
 
-Run test_episode_production.py::test_real_topic_to_native_reviews_audio_assembly_and_idempotent_export
-with -p episode_operation_probe --episode-probe-output=/absolute/path, putting this
-directory on PYTHONPATH. Use isolated migrated databases and sequential runs.
-The normal product executes; provider responses and inference use the existing
-explicit test doubles. These timings do not measure real model inference.
+From backend/, with PODGEN_TEST_DATABASE_URL pointing at an isolated migrated database:
+PYTHONPATH=benchmarks:. python -m pytest 'benchmarks/test_episode_handoffs.py::test_handoffs[4]' \
+  -p episode_operation_probe --episode-probe-output=../tmp/four
+Add --episode-server-sql when pg_stat_statements.track=all. The whole measurement
+includes export and the append control when present. For the original episode
+boundary sum test_setup, http_prepare, run_* and completed_resume only.
 """
 
 import hashlib
 import json
-import sys
 from collections import Counter
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
+from episode_sql import EpisodeSQL
 
 
 def pytest_addoption(parser):
     parser.addoption("--episode-probe-output")
+    parser.addoption("--episode-server-sql", action="store_true")
+
+
+def _capture(monkeypatch, model):
+    counts = Counter()
+    original_count, original_submit = model.count, model.submit
+
+    def count(body):
+        counts["counting"] += 1
+        return original_count(body)
+
+    def submit(*args, **kwargs):
+        reply = original_submit(*args, **kwargs)
+        for item in json.loads(reply.body).get("output", []):
+            if item.get("type") == "function_call":
+                counts["tools"] += 1
+        return reply
+
+    monkeypatch.setattr(model, "count", count)
+    monkeypatch.setattr(model, "submit", submit)
+    return counts
 
 
 @pytest.fixture(autouse=True)
 def episode_probe(request, monkeypatch):
     destination = request.config.getoption("--episode-probe-output")
     if not destination:
-        yield
+        yield nullcontext
         return
     from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
 
+    output = Path(destination)
+    output.mkdir(parents=True, exist_ok=False)
     repo = request.getfixturevalue("repo")
     repo.objects = MeasuredObjects(repo.objects.root)
+    # Exclude shared fixtures and web installation from the per-episode comparison.
+    for name in ("scope", "web"):
+        if name in request.fixturenames:
+            request.getfixturevalue(name)
     measurement = Measurements(repo.database, repo.objects)
     captured = []
-    counted = []
     original = request.module.setup_episode
 
     def setup(*args, **kwargs):
         result = original(*args, **kwargs)
-        captured.append(result)
-        calls = []
-        counted.append(calls)
-        model = result[3]
-        original_count = model.count
-
-        def count(body):
-            calls.append(body)
-            return original_count(body)
-
-        monkeypatch.setattr(model, "count", count)
+        captured.append((result, _capture(monkeypatch, result[3])))
         return result
 
     monkeypatch.setattr(request.module, "setup_episode", setup)
-    from sqlalchemy import event
-
-    sites = Counter()
-
-    def observe(connection, cursor, statement, parameters, context, many):
-        frames = []
-        frame = sys._getframe(1)
-        while frame is not None:
-            filename = frame.f_code.co_filename
-            if "/src/podgen/" in filename:
-                frames.append(filename.split("/src/podgen/", 1)[1] + ":" + frame.f_code.co_name)
-            frame = frame.f_back
-        sites[(tuple(reversed(frames)), " ".join(statement.split()))] += 1
-
-    event.listen(repo.database.engine, "before_cursor_execute", observe)
-    try:
+    trace = EpisodeSQL(measurement, server=request.config.getoption("--episode-server-sql"))
+    with trace.collect():
         with measurement.phase("complete_episode_with_export_and_resume"):
-            yield
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", observe)
-    output = Path(destination)
-    output.mkdir(parents=True, exist_ok=False)
-    summary = measurement.snapshot()
-    summary["sql_sites"] = [
-        dict(stack=list(stack), sql=sql, calls=n) for (stack, sql), n in sites.most_common()
-    ]
-    summary["provider_calls"] = [
-        dict(
-            research=len(hosted.calls),
-            generation=len(models.requests),
-            counting=len(counted[index]),
-            audio=len(speech.calls),
-            fetch=len(fetcher.calls),
+            yield trace.phase
+        summary = trace.report()
+    summary["provider_calls"] = []
+    for index, (episode, counts) in enumerate(captured):
+        _, runner, hosted, models, speech, fetcher = episode
+        exa = getattr(runner.exa_client, "calls", ())
+        summary["provider_calls"].append(
+            dict(
+                research=len(hosted.calls),
+                generation=len(models.requests),
+                counting=counts["counting"],
+                tool_calls=counts["tools"],
+                audio=len(speech.calls),
+                fetch=len(fetcher.calls),
+                exa=dict(Counter(action for action, _ in exa)),
+            )
         )
-        for index, (_, _, hosted, models, speech, fetcher) in enumerate(captured)
-    ]
+        (output / f"requests-{index}.json").write_text(
+            json.dumps(models.requests, ensure_ascii=False, indent=2)
+        )
     summary["masters"] = [
         dict(sha256=hashlib.sha256(path.read_bytes()).hexdigest(), bytes=path.stat().st_size)
         for path in request.getfixturevalue("tmp_path").rglob("master.wav")
     ]
     (output / "metrics.json").write_text(json.dumps(summary, indent=2))
-    for index, (_, _, _, models, _, _) in enumerate(captured):
-        (output / f"requests-{index}.json").write_text(
-            json.dumps(models.requests, ensure_ascii=False, indent=2)
-        )

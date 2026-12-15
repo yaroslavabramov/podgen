@@ -16,7 +16,7 @@ Keep raw traces and private replays out of Git.
 
 ### A. Storage, authorization and SQL
 
-- [ ] **A1. Reproduce and attribute the whole operation.** Extend the existing
+- [x] **A1. Reproduce and attribute the whole operation.** Extend the existing
   [probe](../../backend/benchmarks/episode_operation_probe.py) with repeatable
   zero, one, two and four follow-up cases using shared fixtures. Separate test
   setup, real HTTP preparation, each return to writing, assembly, completed
@@ -24,7 +24,7 @@ Keep raw traces and private replays out of Git.
   appends an unrelated revision between identical reads without another model
   turn. Compare a fresh database with a populated one. Freeze the measurement
   boundaries and query budgets before changing code.
-- [ ] **A2. Define what can change.** Trace admission, research, retrieval,
+- [x] **A2. Define what can change.** Trace admission, research, retrieval,
   writing, recording, playback and recovery through [persistence](full-operation-persistence.md).
   For each stored fact identify its writer, readers, lifetime, transaction,
   lock and recovery source. Separate immutable bytes and references, rebuildable
