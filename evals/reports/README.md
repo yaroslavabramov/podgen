@@ -2,6 +2,8 @@
 
 ## Comparing plans for dialogue episodes
 
+[Dialogue on the 15 December plan](2026-12-15-early-dialogue.md). Both readings cleared the second revision. The 7,775 words project to 51:50 at the estimated host rate. Includes act budgets, the remaining repetitions in Rome and the shortened ending.
+
 [Duration check on the second reading, 15 December](2026-12-15-review-density.md). The same revised plan passed with zero findings when the first reading’s scene and timing instructions were included. The editor addressed the longer opening acts together.
 
 [Hour with early Exa requests, 15 December](2026-12-15-early-hour.md). The editor cleared 56:45. Ibadan brought back participants’ motives, China dropped out, and eight chapters remained. The saved-dossier run used four Exa jobs. Local app presets allow only one after Gemini, so the second request would stop a full episode.
