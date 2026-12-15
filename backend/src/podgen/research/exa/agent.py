@@ -20,9 +20,12 @@ class Agent:
 
     def finish(self, journal, current, *, projection):
         key, value = current
-        if value["status"] != "completed" or journal.get("result"):
+        if value["status"] != "completed":
             return status(journal, projection=projection)
-        manifest = journal.get("manifest")
+        records = journal.get_many(("result", "manifest"))
+        if "result" in records:
+            return status(journal, projection=projection)
+        manifest = records["manifest"]
         config = ResearchConfig.model_validate(manifest["config"])
         expected = manifest["request"]["body"]
         echoed = value.get("request")
@@ -44,8 +47,9 @@ class Agent:
                 indexer.add(admission)
             indexer.drain()
         text = render(config, report.items, report.leads)
-        receipt = journal.get(key + ":receipt")
-        pages = costs(journal)
+        with journal.read_operation():
+            receipt = journal.get(key + ":receipt")
+            pages = costs(journal)
         fee = charge(value)
         total = (
             None

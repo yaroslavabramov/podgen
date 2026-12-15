@@ -6,7 +6,7 @@ from copy import deepcopy
 from uuid import uuid5
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.domain.errors import Conflict
+from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.runtime_records import append_runtime
@@ -107,17 +107,37 @@ class ResearchJournal:
             self._insert_head(tx, value)
         return self.head()
 
-    def exchange(self, key, value, previous, updated):
-        """The immutable exchange and its bounded projection commit together."""
+    def exchange(self, key, value, previous=None, updated=None, body=None):
+        """Commit the envelope, bytes binding and any poll cursor as a single unit."""
+        from podgen.persistence.blob_publication import publish_staged
 
-        def write(tx):
-            ref = append_runtime(self.repo, tx, self.project, self.ref(key), value, replay=True)
-            if updated["job_recorded"] and not previous["job_recorded"]:
-                self._append_job(tx, updated)
-            self._update_head(tx, previous, updated)
+        from .receipt import BLOB_RECEIPT, EMPTY_RECEIPT
+
+        if value.get("contract") in (BLOB_RECEIPT, EMPTY_RECEIPT):
+            if (
+                bool(body) != (value["contract"] == BLOB_RECEIPT)
+                or value.get("raw_response_blob") is not None
+            ):
+                raise ContractError("hosted_research_invalid_receipt_body")
+        elif body is not None:
+            raise ContractError("hosted_research_unexpected_body")
+        if (previous is None) != (updated is None):
+            raise ValueError("Incomplete research head transition")
+
+        def write(tx, refs=()):
+            payload = dict(value, raw_response_blob=refs[0].model_dump(mode="json")) if refs else value
+            ref = append_runtime(self.repo, tx, self.project, self.ref(key), payload, replay=True)
+            if updated is not None:
+                if updated["job_recorded"] and not previous["job_recorded"]:
+                    self._append_job(tx, updated)
+                self._update_head(tx, previous, updated)
             return ref
 
-        return archive_write(self.repo, self.project, write)
+        if not body:
+            return archive_write(self.repo, self.project, write)
+        # The response has already arrived. Upload once outside the SQL retry loop.
+        with self.repo.objects.stage(self.project, io.BytesIO(body), "application/json") as staged:
+            return publish_staged(self.repo, self.project, [staged], publish=write)
 
     def _append_job(self, tx, value):
         append_runtime(

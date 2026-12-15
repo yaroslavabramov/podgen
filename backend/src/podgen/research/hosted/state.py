@@ -4,7 +4,7 @@ from contextlib import nullcontext
 
 from podgen.domain.errors import ContractError
 
-from .projection import empty, intent_head, receipt_head
+from .projection import apply_receipt, empty, intent_head
 from .provider import snapshot
 from .receipt import read_body
 
@@ -32,7 +32,7 @@ def head(journal, *, locked=False):
                     and 200 <= receipt["status_code"] < 300
                     else b""
                 )
-                value = receipt_head(value, key, receipt, raw)
+                value, _ = apply_receipt(value, key, receipt, raw)
         if not value["exchanges"] and journal.get("manifest") is None:
             return value  # Preserve status of an unprepared run without an orphan projection.
         # One legacy lookup, never a per-poll lookup. A receipt may have committed

@@ -10,9 +10,9 @@ from .commission import approve as approve
 from .commission import manifest as manifest
 from .contracts import EXA_AGENT, TERMINAL_STATUSES, ResearchConfig
 from .material import report
-from .projection import intent_head, receipt_head
+from .projection import apply_receipt, intent_head
 from .provider import prepare as prepare_request
-from .receipt import capture
+from .receipt import metadata
 from .state import head, latest, status
 
 
@@ -49,10 +49,13 @@ def prepare(journal, config):
 
 def process(journal, current, *, projection=None):
     key, value = current
-    if value["status"] != "completed" or journal.get("result"):
+    if value["status"] != "completed":
+        return status(journal, projection=projection)
+    records = journal.get_many(("result", key + ":receipt"))
+    if "result" in records:
         return status(journal, projection=projection)
     material = report(value)
-    receipt = journal.get(key + ":receipt")
+    receipt = records[key + ":receipt"]
     journal.put(
         "result",
         dict(
@@ -85,10 +88,11 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
                 raise ContractError("exa_agent_cancel_unsupported")
             agent = exa_factory(journal, ResearchConfig.model_validate(value["config"]).profile)
             provider, finish = agent.client, agent.finish
-        saved = journal.ensure_job(head(journal, locked=True))
-        if journal.get("result") and operation != "reprocess":
-            return status(journal, projection=saved)
-        current = latest(journal, projection=saved)
+        with journal.read_operation():
+            saved = journal.ensure_job(head(journal, locked=True))
+            if journal.get("result") and operation != "reprocess":
+                return status(journal, projection=saved)
+            current = latest(journal, projection=saved)
         if operation == "reprocess":
             if not current or current[1]["status"] != "completed":
                 raise ContractError("hosted_research_no_completed_receipt")
@@ -126,10 +130,10 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
             response = provider.submit(request, credential)
         else:
             response = getattr(provider, action)(request, current[1]["id"], credential)
-        receipt = capture(journal, key, response)
-        captured = receipt_head(submitting, key, receipt, response.body)
-        journal.exchange(key + ":receipt", receipt, submitting, captured)
-        updated = latest(journal, projection=captured)
+        receipt = metadata(journal, key, response)
+        captured, decoded = apply_receipt(submitting, key, receipt, response.body)
+        journal.exchange(key + ":receipt", receipt, submitting, captured, response.body)
+        updated = decoded or latest(journal, projection=captured)
         if updated:
             result = finish(journal, updated, projection=captured)
         else:

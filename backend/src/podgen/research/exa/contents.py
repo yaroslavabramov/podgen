@@ -9,7 +9,7 @@ from decimal import Decimal
 from podgen.domain.dispatch import before_external
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import now
-from podgen.research.hosted.receipt import capture, exchanges, read_body
+from podgen.research.hosted.receipt import exchanges, metadata, read_body
 from podgen.sources.acquisition.batch import run_batch
 from podgen.sources.acquisition.service import acquire_source
 
@@ -78,11 +78,11 @@ class Contents:
             before_external("exa_contents", str(journal.run_id))
             journal.put(intent, dict(body=body, created_at=now(), contract=VERSION))
             response = await asyncio.to_thread(self.client.contents, body)
-            record = capture(journal, key, response)
+            record = metadata(journal, key, response)
             data = _parse(response.body)
             amount = charge(data) if response.complete and not response.error else None
             record["cost_usd"] = float(amount) if amount is not None else None
-            journal.put(receipt, record)
+            journal.exchange(receipt, record, body=response.body)
         if not record["complete"] or record["error"] or record["status_code"] != 200:
             return {}, None
         return usable_pages(data, set(urls)), record["received_at"].replace("+00:00", "Z")

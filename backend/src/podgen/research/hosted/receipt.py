@@ -10,7 +10,8 @@ BLOB_RECEIPT = "hosted-research-http/1"
 EMPTY_RECEIPT = "hosted-research-http/2"
 
 
-def capture(journal, key, response):
+def metadata(journal, key, response):
+    """Immutable envelope. The journal binds the exact bytes in the receipt transaction."""
     # Zero bytes carry no content and need no shared storage identity.
     return dict(
         contract=BLOB_RECEIPT if response.body else EMPTY_RECEIPT,
@@ -18,7 +19,7 @@ def capture(journal, key, response):
         headers=response.headers,
         complete=response.complete,
         error=response.error,
-        raw_response_blob=journal.blob(response.body) if response.body else None,
+        raw_response_blob=None,
         received_at=now(),
         intent_ref=journal.ref(key + ":intent").model_dump(mode="json"),
     )

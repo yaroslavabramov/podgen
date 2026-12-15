@@ -4,6 +4,7 @@ import io
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from hashlib import sha256
 from threading import Event
 from uuid import uuid4
 
@@ -118,10 +119,21 @@ def test_failed_head_update_rolls_back_corresponding_record(research, monkeypatc
         return original(tx, statement, **params)
 
     monkeypatch.setattr(module, "one", fail)
-    provider = Provider(response(), response())
+    reply = response(marker=str(uuid4()))
+    provider = Provider(reply, response())
     with pytest.raises(RuntimeError):
         advance(journal, provider)
     monkeypatch.setattr(module, "one", original)
+    with journal.repo.database.read_transaction() as tx:
+        assert (
+            one(
+                tx,
+                "SELECT 1 FROM blobs WHERE project_id=:p AND sha256=:h",
+                p=journal.project,
+                h=sha256(reply.body).hexdigest(),
+            )
+            is None
+        )
     reopened = reopen(journal)
     assert reopened.get(f"exchange:1:{stage}") is None
     assert reopened.get("job") is None
@@ -316,3 +328,28 @@ def test_viewer_can_adopt_legacy_status_but_cannot_advance(research):
     with pytest.raises(AccessDenied):
         advance(reader, provider)
     assert not provider.calls
+
+
+def test_fresh_completion_uses_the_just_committed_body_once(research, monkeypatch):
+    journal = research
+    reads = []
+    load = journal.bytes
+
+    def track(key, ref):
+        reads.append(key)
+        return load(key, ref)
+
+    monkeypatch.setattr(journal, "bytes", track)
+    provider = Provider(
+        response(
+            "completed",
+            steps=[dict(type="model_output", content=[dict(type="text", text="Complete report")])],
+        )
+    )
+    assert advance(journal, provider)["state"] == "completed"
+    assert reads == ["manifest"]
+    assert (
+        journal.get("result")["raw_response_blob"] == journal.get("exchange:1:receipt")["raw_response_blob"]
+    )
+    assert advance(reopen(journal), provider)["state"] == "completed"
+    assert len(provider.calls) == 1

@@ -41,7 +41,9 @@ def intent_head(previous, operation):
     return value
 
 
-def receipt_head(previous, key, receipt, raw):
+def apply_receipt(previous, key, receipt, raw):
+    """Return the durable head and any fresh snapshot decoded from these bytes."""
+    accepted = None
     last = previous["last_exchange"]
     if not last or last["key"] != key or last["receipt"]:
         raise ContractError("hosted_research_receipt_without_pending_intent")
@@ -74,4 +76,5 @@ def receipt_head(previous, key, receipt, raw):
                     usage=parsed.get("usage"),
                 )
                 value["job_recorded"] = True
-    return value
+                accepted = key, parsed
+    return value, accepted

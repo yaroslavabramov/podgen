@@ -38,7 +38,11 @@ class MemoryJournal:
             self.projection = value
         return self.projection
 
-    def exchange(self, key, value, previous, updated):
+    def exchange(self, key, value, previous=None, updated=None, body=None):
+        if body:
+            value = dict(value, raw_response_blob=self.blob(body))
+        if updated is None:
+            return self.put(key, value)
         assert self.projection == previous
         records = {name: deepcopy(self.records.get(name)) for name in (key, "job")}
         try:
