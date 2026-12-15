@@ -51,9 +51,14 @@ def identity(preset, settings):
             ),
         ]
     )
+    from podgen.runtime.evaluation.recording_stage import WIRE, prompt_roles
     from podgen.writing.prompts.composition import read
 
-    release.update({role: digest(read(role + ".md")) for role in ("record-teller", "record-listener")})
+    roles = ("record-teller", "record-listener")
+    if preset.config.format == "dialogue":
+        roles = prompt_roles()
+        release["recording_wire"] = WIRE["version"]
+    release.update({role: digest(read(role + ".md")) for role in roles})
     return digest(
         dict(
             version=VERSION,

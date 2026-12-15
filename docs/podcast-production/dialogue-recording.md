@@ -36,11 +36,11 @@ The plan's fields about opened and addressed expectations (`promises_opened`, `p
 
 For a dialogue episode the writing run's `draft` stage is recorded instead of written (`WritingRunCommand.recording`, `conversation-recording/1`). Input: the accepted plan, the research materials, `ShowHosts` and the budget. Output: a `WriteOutput` of the hosts' utterances, the same contract the writer produces, so the reading cycle that follows is unchanged. The run pins the teller and listener instructions (`record-teller.md`, `record-listener.md`) and their response schemas in the manifest under `conversation_recording`.
 
-Each agent receives the conversation by roles, as it was verified in evaluation: one first message with the stable data (`situation`, `hosts`, and for the teller `story` and the research materials), then its own earlier words as its own turns and the other host's words, or a silence note, as incoming turns. A cache point follows the latest incoming turn; the teller's clock comes after it. Agents answer in plain speech without a response schema (`recorded-turns/1`): act labels such as `[A3]`, `[END]` and the listener's `[SILENT]` are the only markers.
+New manifests pin `recorded-turns/5`, the opening prompt and its speaker-bound response schema. The first request generates a short opening exchange from the language, show title when available, cast names and the subject assigned to the storyteller. The model chooses who speaks first, the number of turns and the words. The server validates all speaker IDs and both hosts’ participation before releasing any part. Each host hears the resulting exchange as conversation history. Recordings from v1–v4 replay with the request and turn behavior pinned for their version.
 
 A recording proceeds as follows:
 
-1. The teller receives the plan, the materials and the clock and speaks several paragraphs ahead. The program releases them one at a time.
+1. Record the opening in one request. Each line goes to its assigned voice and counts toward the first act. The storyteller receives the exchange and takes the next turn to introduce the episode. From here the teller receives the plan, research and clock, and the listener can speak or stay silent.
 2. After each paragraph the turn passes to the listening host. She sees the whole conversation and either speaks or stays silent (an explicit silence marker).
 3. If she stays silent, the next prepared paragraph plays without a new request. If she speaks, the rest of the preparation is discarded and the teller continues from her words.
 4. The teller marks the start of each act with a label such as `[A3]`. The label is not spoken; it drives the clock. The teller also marks the end of the episode.

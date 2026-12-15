@@ -272,7 +272,10 @@ def test_conversation_admission_native_recording_readings_audio_and_reuse(
     assert any(b["metadata"]["podgen_stage"] == "plan-qualifications" for b in models.requests)
     assert any(b["metadata"]["podgen_stage"].startswith("reader-review") for b in models.requests)
     assert any(b["metadata"]["podgen_stage"].startswith("fact-review") for b in models.requests)
-    assert done["result"]["utterances"][0]["speaker"] == c.hosts[0].name
+    assert [line["speaker"] for line in done["result"]["utterances"][:2]] == [
+        c.hosts[1].name,
+        c.hosts[0].name,
+    ]
     before = len(models.requests), len(speech.calls)
     execute(auditions, job, paid=True, model_provider=lambda _: models, audio_transport=speech)
     assert before == (len(models.requests), len(speech.calls))

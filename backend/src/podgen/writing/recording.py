@@ -16,6 +16,7 @@ from pydantic import Field
 from podgen.domain.contracts.common import Contract
 
 from .hosts import ShowHosts
+from .recording_opening import OPENING_ROLE
 
 VERSION = "conversation-recording/1"
 TELLER, LISTENER = "record-teller", "record-listener"
@@ -98,7 +99,10 @@ def parse_listener(text):
 class Conversation:
     """Turns rebuilt deterministically from saved outputs; queued paragraphs are not spoken."""
 
-    def __init__(self, spec, accepted_plan):
+    def __init__(self, spec, accepted_plan, *, single_opening_turn=False, shared_opening=False):
+        self.shared_opening = shared_opening
+        self.opening_rows = 0
+        self.single_opening_turn = single_opening_turn
         self.spec = spec
         self.teller = spec.hosts.host("teller")
         self.listener = spec.hosts.host("listener")
@@ -110,9 +114,22 @@ class Conversation:
         self.act = self.acts[0]
         self.listener_due = False
 
+    @property
+    def first_role(self):
+        return OPENING_ROLE if self.shared_opening else TELLER
+
+    def opening_output(self, utterances):
+        for row in utterances:
+            self.rows.append(dict(speaker=row["speaker"], text=row["text"], act=self.act, starts=None))
+        self.opening_rows = len(self.rows)
+
     def teller_output(self, output):
         self.queue = [dict(p) for p in output["paragraphs"]]
         self.complete_after_queue = output["episode_complete"]
+        if self.single_opening_turn and not self.rows and len(self.queue) > 1:
+            # Only the first turn is on air. Extra preparation stays in the archived response.
+            self.queue = self.queue[:1]
+            self.complete_after_queue = False
         self.release()
 
     def release(self):
@@ -172,7 +189,7 @@ class Conversation:
                 utterances.append(dict(speaker=row["speaker"], text=row["text"]))
         return dict(utterances=utterances)
 
-    def messages(self, role, data):
+    def messages(self, role, data, *, opening_direction=None, listener_opening=None):
         """The speaker's view: stable data, the conversation by roles, a cache point, then the clock."""
         own = self.teller.speaker_id if role == TELLER else self.listener.speaker_id
         items = [
@@ -180,7 +197,7 @@ class Conversation:
         ]
         if role == TELLER:
             items[0]["content"].append(_text(OPENING))
-        for row in self.rows:
+        for index, row in enumerate(self.rows, start=1):
             mine = row["speaker"] == own
             if row["text"] is None:
                 text = SILENT if mine else SILENCE_NOTE
@@ -192,9 +209,19 @@ class Conversation:
                 items[-1]["content"].append(piece)
             else:
                 items.append(dict(role=speaker, content=[piece]))
+            if role == TELLER and index == self.opening_rows:
+                if items[-1]["role"] != "user":
+                    items.append(dict(role="user", content=[]))
+                items[-1]["content"].append(
+                    _text("[Both hosts are on air. Bring the audience into today's subject.]")
+                )
         if items[-1]["role"] != "user":
             raise ValueError("recording_turn_without_incoming_speech")
         items[-1]["content"][-1]["prompt_cache_breakpoint"] = BREAKPOINT.copy()
+        if listener_opening and role == LISTENER and len(self.rows) == 1:
+            items[-1]["content"].append(_text(listener_opening))
+        if opening_direction and role == TELLER and not self.rows:
+            items[-1]["content"].append(_text(opening_direction))
         if role == TELLER:
             items[-1]["content"].append(
                 _text("[Studio clock] " + json.dumps(self.clock(), ensure_ascii=False))
@@ -212,4 +239,7 @@ def _said(text):
 
 def data(base, spec):
     hosts = [host.model_dump(mode="json", exclude={"voice_id"}) for host in spec.hosts.hosts]
-    return dict(base, situation=spec.hosts.situation, hosts=hosts)
+    view = dict(base, situation=spec.hosts.situation, hosts=hosts)
+    if spec.hosts.show_title is not None:
+        view["show_title"] = spec.hosts.show_title
+    return view

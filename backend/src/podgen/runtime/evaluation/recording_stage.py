@@ -28,6 +28,8 @@ from podgen.writing.recording import (
     parse_teller,
     teller_plan,
 )
+from podgen.writing.recording_opening import OPENING_ROLE, opening_format, opening_messages
+from podgen.writing.recording_views import role_views
 
 from . import model_turns
 from .compiler import COMPILER_VERSION, validate_profile
@@ -40,29 +42,51 @@ from .usage import attempt_usage, prior_attempt_usage
 from .validation import validate_output
 
 KEY = "conversation_recording"
-# Turns are plain speech by role; the markers are the only structure.
-WIRE = dict(version="recorded-turns/1", end=END, silent=SILENT)
+# Earlier recordings start directly with a storyteller turn.
+LEGACY_WIRE = dict(version="recorded-turns/1", end=END, silent=SILENT)
+PRIVATE_BRIEF_WIRE = dict(version="recorded-turns/2", end=END, silent=SILENT)
+TELLER_OPENING_WIRE = dict(version="recorded-turns/3", end=END, silent=SILENT)
+PER_ROLE_CUE_WIRE = dict(version="recorded-turns/4", end=END, silent=SILENT)
+WIRE = dict(version="recorded-turns/5", end=END, silent=SILENT)
 
 
 def prompt_roles():
     """Pin exactly the roles the active recording format can call."""
-    if WIRE["version"] == "recorded-turns/5":
-        from podgen.writing.recording_opening import OPENING_ROLE
-
-        return TELLER, LISTENER, OPENING_ROLE
-    return TELLER, LISTENER
+    return TELLER, LISTENER, OPENING_ROLE
 
 
 def pin(spec, prompt_refs):
-    return dict(spec=spec.model_dump(mode="json"), prompt_refs=prompt_refs, wire=dict(WIRE))
+    return dict(
+        spec=spec.model_dump(mode="json"),
+        prompt_refs=prompt_refs,
+        wire=dict(WIRE),
+        opening_format=opening_format(spec.hosts),
+    )
 
 
-def turn_request(run_id, profile, instructions, messages, metadata):
-    """A plain-speech turn: no response schema, no tools, the speaker's conversation by roles."""
+def recording_input(pinned, prompts, views, conversation, role):
+    if role == OPENING_ROLE:
+        return prompts[role], opening_messages(conversation.spec.hosts, views[TELLER])
+    wire = pinned["wire"]
+    messages = conversation.messages(
+        role,
+        views[role],
+        opening_direction=pinned["opening_direction"]
+        if wire in (TELLER_OPENING_WIRE, PER_ROLE_CUE_WIRE)
+        else None,
+        listener_opening=pinned["listener_opening"] if wire == PER_ROLE_CUE_WIRE else None,
+    )
+    return prompts[role], messages
+
+
+def turn_request(run_id, profile, instructions, messages, metadata, *, response_format=None):
+    """One provider request for the opening exchange or an individual microphone."""
     validate_profile(profile, "draft")
     parameters = deepcopy(profile.generation_parameters)
     text = parameters.pop("text", {})
     text.pop("format", None)
+    if response_format is not None:
+        text["format"] = response_format
     return dict(
         model=profile.model_revision_or_alias,
         instructions=instructions,
@@ -86,7 +110,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
 
     pinned = manifest[KEY]
     spec = RecordingSpec.model_validate(pinned["spec"])
-    if pinned["wire"] != WIRE:
+    if pinned["wire"] not in (LEGACY_WIRE, PRIVATE_BRIEF_WIRE, TELLER_OPENING_WIRE, PER_ROLE_CUE_WIRE, WIRE):
         raise ContractError("recording_wire_changed")
     profile = load_profile(generation, command.project_id, command.writer_profile_ref, "draft")
     prompts = {
@@ -120,10 +144,20 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     references = run_references(materials, manifest)
     if references is not None:  # model-facing labels replace technical identities, as for the writer
         teller_base = references.translate(teller_base)
-    views = {
-        TELLER: data(teller_base, spec),
-        LISTENER: data(dict(output_language=materials.output_language), spec),
-    }
+    conversation = Conversation(
+        spec,
+        plan,
+        single_opening_turn=pinned["wire"] not in (LEGACY_WIRE, WIRE),
+        shared_opening=pinned["wire"] == WIRE,
+    )
+    views = (
+        role_views(teller_base, spec)
+        if pinned["wire"] == PRIVATE_BRIEF_WIRE
+        else {
+            TELLER: data(teller_base, spec),
+            LISTENER: data(dict(output_language=materials.output_language), spec),
+        }
+    )
 
     def request(role, conversation, index, root_id):
         metadata = dict(
@@ -131,8 +165,15 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             podgen_source_turn=str(index),
             podgen_recording_role=role,
         )
-        messages = conversation.messages(role, views[role])
-        return turn_request(command.run_id, profile, prompts[role], messages, metadata)
+        instructions, messages = recording_input(pinned, prompts, views, conversation, role)
+        return turn_request(
+            command.run_id,
+            profile,
+            instructions,
+            messages,
+            metadata,
+            response_format=pinned["opening_format"] if role == OPENING_ROLE else None,
+        )
 
     root = journal.invocation(command.run_id, "draft")
     if root is None:
@@ -141,7 +182,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
                 record_kind="context_assembly", record_id=uuid5(command.run_id, "manifest")
             ).model_dump(mode="json"),
             profile_ref=command.writer_profile_ref.model_dump(mode="json"),
-            prompt_ref=pinned["prompt_refs"][TELLER],
+            prompt_ref=pinned["prompt_refs"][conversation.first_role],
             materials_hash=manifest["materials_hash"],
             compiler_version=COMPILER_VERSION,
             recording=KEY,
@@ -154,7 +195,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
                 accepted_plan_ref=own_plan["accepted_plan_ref"],
                 planning_clearance_ref=own_plan["planning_clearance_ref"],
             )
-        first = request(TELLER, Conversation(spec, plan), 0, uuid5(command.run_id, "invocation:draft"))
+        first = request(conversation.first_role, conversation, 0, uuid5(command.run_id, "invocation:draft"))
         root = journal.prepare(command.run_id, "draft", first, context)
     prior = prior_attempt_usage(journal, root, profile) if root["parent_invocation_id"] else {}
     if root["status"] != "completed":
@@ -166,7 +207,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             )
         available_totals = {key: value + prior.get(key, 0) for key, value in totals.items()}
         output = _record(
-            journal, gateway, command, profile, spec, plan, root, request, available_totals, guard, _account
+            journal, gateway, command, profile, conversation, root, request, available_totals, guard, _account
         )
         record = dict(
             contract="writing-evaluation-output-v1",
@@ -200,7 +241,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     )
 
 
-def _record(journal, gateway, command, profile, spec, plan, root, request, totals, guard, account):
+def _record(journal, gateway, command, profile, conversation, root, request, totals, guard, account):
     from podgen.runtime.models.contracts import WireReply
 
     from .source_tool_recovery import turn_input_policy
@@ -213,10 +254,9 @@ def _record(journal, gateway, command, profile, spec, plan, root, request, total
     input_policy = turn_input_policy(journal, root)
     history = model_turns.EventHistory(journal, root)
     ledger = TurnLedger(journal, root, profile.output_limit, history)
-    conversation = Conversation(spec, plan)
     recovery = RecordingRecovery(journal, root)
-    role = TELLER
-    for index in range(spec.max_turns):
+    role = conversation.first_role
+    for index in range(conversation.spec.max_turns):
         guard()
         body = recovery.request(index, request(role, conversation, index, recovery.owner(index)))
         response = recovery.response(index, body)
@@ -261,7 +301,7 @@ def _record(journal, gateway, command, profile, spec, plan, root, request, total
             script = validate_output(
                 "draft",
                 json.dumps(conversation.script(), ensure_ascii=False),
-                speaker_labels=[host.speaker_id for host in spec.hosts.hosts],
+                speaker_labels=[host.speaker_id for host in conversation.spec.hosts.hosts],
             )
             final = deepcopy(response)
             final["metadata"] = journal.request(root)["metadata"]
@@ -293,11 +333,19 @@ def _accept_turn(gateway, root, conversation, role, response):
         gateway._fail(root, "recording_turn_incomplete", status="validation_failed")
     try:
         text = gateway._output_text(root, response)
-        if role == TELLER:
-            conversation.teller_output(parse_teller(text, conversation.budgets))
-            needs_teller = False
-        else:
-            needs_teller = conversation.listener_output(parse_listener(text))
+        return accept_speech(conversation, role, text)
     except (ContractError, ValueError) as error:
         gateway._fail(root, getattr(error, "code", str(error)), status="validation_failed")
-    return TELLER if needs_teller or not conversation.listener_due else LISTENER
+
+
+def accept_speech(conversation, role, text):
+    if role == OPENING_ROLE:
+        opening = validate_output(
+            "draft", text, speaker_labels=[host.speaker_id for host in conversation.spec.hosts.hosts]
+        )
+        conversation.opening_output(opening["utterances"])
+    elif role == TELLER:
+        conversation.teller_output(parse_teller(text, conversation.budgets))
+    else:
+        conversation.listener_output(parse_listener(text))
+    return LISTENER if conversation.listener_due else TELLER
