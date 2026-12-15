@@ -48,17 +48,17 @@ class ResearchHistory:
         self.responses = {}
         self.web_search_turns = set()
         self.last_count_error = None
-        roots = lineage(journal, root)
+        self.ancestors = lineage(journal, root)
         loader = getattr(journal, "event_metadata", None)
         metadata = (
-            loader(roots)
+            loader(self.ancestors)
             if loader is not None
             else (
                 from_record(
                     RuntimeRef(record_kind="tool_execution", record_id=event["record_id"]),
                     journal.read(RuntimeRef(record_kind="tool_execution", record_id=event["record_id"])),
                 )
-                for ancestor in roots
+                for ancestor in self.ancestors
                 for event in journal.events(ancestor)
             )
         )

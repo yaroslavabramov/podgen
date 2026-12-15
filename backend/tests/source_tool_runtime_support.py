@@ -99,6 +99,11 @@ class MemoryJournal:
             )
         )
 
+    def request_snapshot(self, row):
+        return self.request(row), self.read(
+            RuntimeRef(record_kind="tool_execution", record_id=row["request_record_id"])
+        )
+
     def manifest(self, run_id):
         return self.snapshot
 

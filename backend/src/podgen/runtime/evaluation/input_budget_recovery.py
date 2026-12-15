@@ -129,14 +129,14 @@ def effective_limits(journal, row, *, manifest=None):
     return base.copy()
 
 
-def turn_input_policy(journal, root, *, manifest=None):
+def turn_input_policy(journal, root, *, manifest=None, ancestors=None):
     """A local allowance covers one exact turn, including credit retries of that same request."""
 
     manifest = manifest if manifest is not None else journal.manifest(root["run_id"])
-    limits = effective_limits(journal, root, manifest=manifest)
     policy = {None: manifest.get("role_input_budget", DEFAULTS).copy()}
-    for ancestor in reversed(lineage(journal, root)):
+    for ancestor in reversed(ancestors if ancestors is not None else lineage(journal, root)):
         if ancestor["attempt_kind"] == "input_budget_retry":
+            limits = effective_limits(journal, root, manifest=manifest)
             record = journal.read(
                 RuntimeRef(record_kind="tool_execution", record_id=ancestor["request_record_id"])
             )

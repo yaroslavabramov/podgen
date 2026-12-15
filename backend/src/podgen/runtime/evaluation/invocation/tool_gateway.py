@@ -4,7 +4,6 @@ import json
 from copy import deepcopy
 from uuid import uuid5
 
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError, RunFailure
 from podgen.runtime.evaluation import model_turns
 from podgen.runtime.evaluation.invocation.tool_execution import account_usage, execute_tool, parse_tool_calls
@@ -37,10 +36,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
     )
     input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot)
-    original = journal.request(root)
-    original_record = journal.read(
-        RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
-    )
+    original, original_record = journal.request_snapshot(root)
     allowed_choices = {"auto"}
     if (
         start_turn == contract["max_model_turns"] - 1

@@ -3,7 +3,7 @@
 import io
 import json
 from contextlib import contextmanager
-from uuid import uuid4, uuid5
+from uuid import UUID, uuid4, uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
@@ -65,6 +65,16 @@ class EvaluationJournal:
 
         return save_blobs(self.repo, self.project, values)
 
+    def complete(self, payload, *, reference=None):
+        """Return the descriptor committed atomically with this semantic output."""
+        from .journal_completion import complete
+
+        if reference is None:
+            reference = RuntimeRef(
+                record_kind="tool_execution", record_id=uuid5(UUID(payload["invocation_id"]), "output")
+            )
+        return complete(self, payload, reference)
+
     def record(self, payload, *, record_id=None, kind="tool_execution"):
         ref = RuntimeRef(record_kind=kind, record_id=record_id or uuid4())
 
@@ -73,9 +83,7 @@ class EvaluationJournal:
             "independent-reading-output/1",
             "writer-material-request/1",
         ):
-            from .journal_completion import complete
-
-            complete(self, payload, ref)
+            self.complete(payload, reference=ref)
         else:
 
             def write(tx):
@@ -193,12 +201,15 @@ class EvaluationJournal:
         return prepare(self, run_id, stage, body, context, **options)
 
     def request(self, invocation):
-        ref = RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
-        from podgen.persistence.read_authorization import read_operation
+        return self.request_snapshot(invocation)[0]
 
-        with read_operation(self.repo):
+    def request_snapshot(self, invocation):
+        """Read the exact request and its envelope together for one replay."""
+        ref = RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
+
+        with self.read_operation():
             record = self.read(ref)
-            return json.loads(self.read_blob(ref, BlobRef.model_validate(record["request_blob"])))
+            return json.loads(self.read_blob(ref, BlobRef.model_validate(record["request_blob"]))), record
 
     def publication(self, invocation):
         from .publication import Publication

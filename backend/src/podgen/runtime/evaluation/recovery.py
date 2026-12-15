@@ -122,11 +122,12 @@ def authorize_recovery(
         )
         raise RunFailure(code, run_id=command.run_id, invocation_id=row["invocation_id"])
     if row["status"] == "completed":
-        blocked = [journal.invocation(command.run_id, stage) for stage in stages_for(command)]
+        stages = stages_for(command)
+        attempts = journal.attempts_many(command.run_id, stages)
         blocked = [
-            item
-            for item in blocked
-            if item and item["status"] in ("failed", "validation_failed", "outcome_unknown")
+            rows[-1]
+            for rows in attempts.values()
+            if rows and rows[-1]["status"] in ("failed", "validation_failed", "outcome_unknown")
         ]
         if blocked:
             raise RunFailure(

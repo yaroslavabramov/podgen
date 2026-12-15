@@ -172,7 +172,7 @@ def execute_reading_stage(
         )
     replaying_completed = invocation["status"] == "completed"
     while True:
-        prior = prior_attempt_usage(journal, invocation, profile)
+        prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
         if invocation["status"] == "completed":
             break
         if invocation["attempt_kind"] == local_readmission.KIND:
@@ -310,10 +310,8 @@ def execute_reading_stage(
             record["reading_audit"] = audit_report
         if revision:
             record.update(revision=revised, composition=composition, wire_output=wire_output)
-        ref = journal.record(record, record_id=uuid5(invocation["invocation_id"], "output"))
-        journal.transition(invocation, "completed", output_ref=ref)
+        invocation = journal.complete(record)
         break
-    invocation = journal.invocation(command.run_id, stage)
     record = journal.output(invocation)
     if record["script_ref"] != script_ref or record["script_hash"] != digest(script):
         raise Conflict("independent_reading_binding_mismatch")
@@ -355,7 +353,7 @@ def execute_reading_stage(
         revision.verify(record)
     from .usage import attempt_usage
 
-    used = attempt_usage(journal, invocation, profile.output_limit)
+    used = attempt_usage(journal, invocation, profile.output_limit, manifest=manifest)
     return StageResult(
         record["output"],
         RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),

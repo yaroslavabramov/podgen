@@ -44,7 +44,7 @@ def unsent_without_generation(journal, row):
     return False
 
 
-def attempt_usage(journal, row, output_reservation):
+def attempt_usage(journal, row, output_reservation, *, manifest=None):
     from .local_readmission import KIND
     from .source_tool_contract import applies, from_manifest
 
@@ -52,7 +52,7 @@ def attempt_usage(journal, row, output_reservation):
         return dict(input=0, output=0)
 
     if row["operation_kind"] == "role" and applies(
-        row["stage"], from_manifest(journal.manifest(row["run_id"]))
+        row["stage"], from_manifest(manifest if manifest is not None else journal.manifest(row["run_id"]))
     ):
         from .model_turns import usage
 
@@ -70,9 +70,13 @@ def attempt_usage(journal, row, output_reservation):
     )
 
 
-def prior_attempt_usage(journal, invocation, profile):
+def prior_attempt_usage(journal, invocation, profile, *, manifest=None):
+    if invocation["attempt_index"] == 0:
+        return dict(input=0, output=0)
+    if manifest is None:
+        manifest = journal.manifest(invocation["run_id"])
     prior = [
-        attempt_usage(journal, row, profile.output_limit)
+        attempt_usage(journal, row, profile.output_limit, manifest=manifest)
         for row in journal.attempts(invocation["run_id"], invocation["stage"])
         if row["attempt_index"] < invocation["attempt_index"]
     ]

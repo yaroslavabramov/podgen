@@ -84,8 +84,7 @@ def pause(journal, command, invocation, query, *, script_ref, script, totals, pr
         "last_script_hash": digest(script) if script is not None else None,
         "token_usage_or_reservation": {k: totals[k] + prior[k] + usage[k] for k in usage},
     }
-    journal.record(record, record_id=ref.record_id)
-    journal.transition(current, "completed", output_ref=ref)
+    journal.complete(record, reference=ref)
     raise NeedsWritingMaterial(result(record))
 
 

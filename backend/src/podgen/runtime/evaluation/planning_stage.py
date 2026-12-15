@@ -168,7 +168,7 @@ def execute_planning_stage(
     )
     if saved_request["context"] != context:
         raise ContractError("planning_request_binding_mismatch")
-    prior = prior_attempt_usage(journal, invocation, profile)
+    prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
     charged = {key: totals[key] + prior[key] for key in ("input", "output")}
     if invocation["status"] != "completed":
         raw = gateway.invoke(
@@ -227,8 +227,7 @@ def execute_planning_stage(
             record["editorial_reply"] = reply
         if references is not None:
             record["wire_output"] = wire_output
-        output_ref = journal.record(record, record_id=uuid5(invocation["invocation_id"], "output"))
-        invocation = journal.transition(invocation, "completed", output_ref=output_ref)
+        invocation = journal.complete(record)
     else:
         record = journal.output(invocation)
         if (

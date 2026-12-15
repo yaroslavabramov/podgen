@@ -1,6 +1,5 @@
 """Target a proven unsent physical turn while retaining the paid conversation and read receipts."""
 
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 
 from . import model_turns
@@ -9,11 +8,16 @@ from .turn_evidence import lineage as lineage
 from .turn_evidence import resume_authorization, retry_request
 
 
-def continuation(journal, root, *, receipt_metadata=None):
+def continuation(journal, root):
+    return resume_lineage(journal, lineage(journal, root))
+
+
+def resume_lineage(journal, ancestors, *, receipt_metadata=None):
     """Validate the explicit authorization and exact failed-turn request before any network action."""
-    ancestors = lineage(journal, root)
+    if len(ancestors) == 1:
+        return 0, []
     for parent, child in zip(ancestors, ancestors[1:], strict=False):
-        record = journal.read(RuntimeRef(record_kind="tool_execution", record_id=child["request_record_id"]))
+        body, record = journal.request_snapshot(child)
         auth = record["authorization"]
         expected = resume_authorization(journal, parent)["source_tool_resume"]
         if (
@@ -43,16 +47,11 @@ def continuation(journal, root, *, receipt_metadata=None):
             from .input_budget_recovery import effective_limits
 
             effective_limits(journal, child)
-        body, original = journal.request(child), retry_request(journal, parent)
+        original = retry_request(journal, parent)
         if {k: v for k, v in body.items() if k != "metadata"} != {
             k: v for k, v in original.items() if k != "metadata"
         }:
             raise Conflict("source_tool_resume_request_changed")
-    if len(ancestors) == 1:
-        return 0, []
-    auth = journal.read(RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"]))[
-        "authorization"
-    ]
     if receipt_metadata is None:
         records = [
             record

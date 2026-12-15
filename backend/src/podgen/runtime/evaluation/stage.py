@@ -146,7 +146,7 @@ def execute_stage(
             journal, invocation, draft=outputs["draft"], draft_ref=records["draft"], guard=guard
         )
     while True:
-        prior = prior_attempt_usage(journal, invocation, profile)
+        prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
         charged = dict(input=totals["input"] + prior["input"], output=totals["output"] + prior["output"])
         if invocation["status"] == "completed":
             record = journal.output(invocation)
@@ -188,11 +188,11 @@ def execute_stage(
                 else [{"code": getattr(error, "code", "invalid_anchor_choices")}]
             )
             journal.event(invocation, "output_validation_error", data={"details": details})
-            journal.transition(invocation, "validation_failed")
+            invocation = journal.transition(invocation, "validation_failed")
             if stage == "review" and invocation["operation_kind"] == "role" and repair_review_anchors:
                 invocation = prepare_anchor_repair(
                     journal,
-                    journal.invocation(command.run_id, stage, invocation["attempt_index"]),
+                    invocation,
                     draft=outputs["draft"],
                     draft_ref=records["draft"],
                     guard=guard,
@@ -228,15 +228,13 @@ def execute_stage(
             semantic_acceptance=False,
             production_ready=False,
         )
-        output_ref = journal.record(record, record_id=uuid5(invocation["invocation_id"], "output"))
-        journal.transition(invocation, "completed", output_ref=output_ref)
-    saved = journal.invocation(command.run_id, stage)
+        invocation = journal.complete(record)
     from .usage import attempt_usage
 
-    used = attempt_usage(journal, saved, profile.output_limit)
+    used = attempt_usage(journal, invocation, profile.output_limit, manifest=manifest)
     return StageResult(
         output,
-        RuntimeRef(record_kind="tool_execution", record_id=saved["output_record_id"]),
+        RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),
         used["input"] + prior["input"],
         used["output"] + prior["output"],
     )

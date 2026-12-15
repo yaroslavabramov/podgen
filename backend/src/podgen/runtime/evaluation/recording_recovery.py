@@ -7,7 +7,7 @@ from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict
 
 from . import model_turns
-from .source_tool_recovery import continuation, lineage
+from .source_tool_recovery import lineage, resume_lineage
 from .validation import load_unique_json
 
 
@@ -25,10 +25,10 @@ class RecordingRecovery:
         if root["parent_invocation_id"] is None:
             return
 
-        start_turn, source_results = continuation(journal, root)
+        attempts = lineage(journal, root)
+        start_turn, source_results = resume_lineage(journal, attempts)
         if source_results:
             raise Conflict("recording_recovery_has_source_results")
-        attempts = lineage(journal, root)
         first = 0
         for parent, child in zip(attempts, attempts[1:], strict=False):
             replacement = journal.request(child)

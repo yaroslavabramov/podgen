@@ -350,3 +350,43 @@ def test_stage_batch_reads_one_descriptor_set_and_keeps_withdrawal_scope(attempt
     }
     with pytest.raises(AccessDenied):
         case.journal.attempts_many(case.run_id, ["draft", "review"])
+
+
+def test_writing_handoff_shares_one_current_read_with_budgets_and_skips_unrelated_history(attempts_case):
+    from types import SimpleNamespace
+
+    from sqlalchemy import event
+
+    from podgen.runtime.evaluation import run_gateway
+    from podgen.runtime.evaluation.recovery import RecoveryRequest
+    from podgen.runtime.evaluation.usage import prior_attempt_usage
+
+    case = attempts_case
+    DependencyLedger(case.repo).invalidate(
+        case.project, case.late_source.ref, reason="SYNTHETIC unrelated review", category="access"
+    )
+    run = SimpleNamespace(
+        command=SimpleNamespace(run_id=case.run_id),
+        manifest=dict(stages=["plan", "draft"], command=dict(limits=dict(max_total_input_tokens=1000))),
+        resumed=True,
+    )
+    calls = []
+
+    def capture(conn, cursor, sql, params, context, many):
+        calls.append(sql)
+
+    event.listen(case.repo.database.engine, "before_cursor_execute", capture)
+    try:
+        assert prior_attempt_usage(case.journal, case.old, SimpleNamespace(output_limit=1000)) == dict(
+            input=0, output=0
+        )
+        assert not calls
+        gateway = run_gateway.bind(case.journal, run, None, None, None, RecoveryRequest(), None, {})
+        assert gateway.total_input_ceiling == 1000
+        assert sum("execution_attempt_states" in sql for sql in calls) == 1
+        assert not any("archive_payloads" in sql for sql in calls)
+        run.manifest["stages"].append("review")
+        with pytest.raises(AccessDenied):
+            run_gateway.bind(case.journal, run, None, None, None, RecoveryRequest(), None, {})
+    finally:
+        event.remove(case.repo.database.engine, "before_cursor_execute", capture)

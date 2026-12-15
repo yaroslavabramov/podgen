@@ -56,14 +56,14 @@ def _terminal(journal, command, manifest, materials):
 
 
 def _completed(journal, command, existing):
-    saved = [journal.invocation(command.run_id, stage) for stage in STAGES]
+    saved = journal.attempts_many(command.run_id, STAGES)
     if command.input_contract == "editorial-role-packets/1":
         from .finalization import read_finalization
 
         if read_finalization(journal, command.run_id) is not None:
             return True
     return existing["status"] == "completed_unaccepted" or all(
-        item and item["status"] == "completed" for item in saved
+        rows and rows[-1]["status"] == "completed" for rows in saved.values()
     )
 
 

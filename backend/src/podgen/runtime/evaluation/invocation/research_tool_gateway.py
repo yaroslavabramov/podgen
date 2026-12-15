@@ -74,22 +74,16 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         raise ContractError("fact_review_corpus_mode_mismatch")
     if contract.get(KEY) is not None and root["stage"] != "fact-review":
         raise ContractError("fact_source_only_requires_initial_fact_review")
-    from podgen.runtime.evaluation.source_tool_recovery import continuation, lineage, turn_input_policy
+    from podgen.runtime.evaluation.source_tool_recovery import resume_lineage, turn_input_policy
 
     history = ResearchHistory(journal, root)
-    start_turn, prefix_receipts = continuation(journal, root, receipt_metadata=history.result_metadata)
+    start_turn, prefix_receipts = resume_lineage(
+        journal, history.ancestors, receipt_metadata=history.result_metadata
+    )
     manifest_snapshot = (
         manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
     )
-    input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot)
-    ancestors = lineage(journal, root)
-    original = journal.request(root)
-    original_record = journal.read(
-        RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
-    )
-    task = (
-        original if ancestors[0]["invocation_id"] == root["invocation_id"] else journal.request(ancestors[0])
-    )
+    input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot, ancestors=history.ancestors)
     from podgen.runtime.evaluation.turn_ledger import TurnLedger
 
     ledger = TurnLedger(journal, root, profile.output_limit, history)
@@ -110,6 +104,8 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             output_tokens=None if usage["unknown"] else usage["known_output"],
         )
         return gateway._output_text(root, response, web_search=search_enabled)
+    original, original_record = journal.request_snapshot(root)
+    task = original if len(history.ancestors) == 1 else journal.request(history.ancestors[0])
     execution_contract = dict(
         contract, definitions=role_definitions(contract, root["stage"], profile.provider)
     )

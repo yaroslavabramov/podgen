@@ -106,8 +106,6 @@ def turn_request(run_id, profile, instructions, messages, metadata, *, response_
 
 
 def execute_recording(*, journal, gateway, generation, command, manifest, materials, totals, guard, own_plan):
-    from podgen.runtime.evaluation.invocation.tool_execution import account_usage
-
     pinned = manifest[KEY]
     spec = RecordingSpec.model_validate(pinned["spec"])
     if pinned["wire"] not in (LEGACY_WIRE, PRIVATE_BRIEF_WIRE, TELLER_OPENING_WIRE, PER_ROLE_CUE_WIRE, WIRE):
@@ -197,7 +195,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             )
         first = request(conversation.first_role, conversation, 0, uuid5(command.run_id, "invocation:draft"))
         root = journal.prepare(command.run_id, "draft", first, context)
-    prior = prior_attempt_usage(journal, root, profile) if root["parent_invocation_id"] else {}
+    prior = prior_attempt_usage(journal, root, profile, manifest=manifest)
     if root["status"] != "completed":
         if root["status"] in ("failed", "validation_failed", "outcome_unknown"):
             raise RunFailure(
@@ -216,7 +214,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             request,
             available_totals,
             guard,
-            account_usage,
+            manifest,
         )
         record = dict(
             contract="writing-evaluation-output-v1",
@@ -237,20 +235,19 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             semantic_acceptance=False,
             production_ready=False,
         )
-        output_ref = journal.record(record, record_id=uuid5(root["invocation_id"], "output"))
-        journal.transition(journal.invocation(command.run_id, "draft"), "completed", output_ref=output_ref)
-    saved = journal.invocation(command.run_id, "draft")
-    output = journal.output(saved)["output"]
-    used = attempt_usage(journal, saved, profile.output_limit)
+        root = journal.complete(record)
+    output = journal.output(root)["output"]
+    used = attempt_usage(journal, root, profile.output_limit, manifest=manifest)
     return StageResult(
         output,
-        RuntimeRef(record_kind="tool_execution", record_id=saved["output_record_id"]),
-        used["input"] + prior.get("input", 0),
-        used["output"] + prior.get("output", 0),
+        RuntimeRef(record_kind="tool_execution", record_id=root["output_record_id"]),
+        used["input"] + prior["input"],
+        used["output"] + prior["output"],
     )
 
 
-def _record(journal, gateway, command, profile, conversation, root, request, totals, guard, account):
+def _record(journal, gateway, command, profile, conversation, root, request, totals, guard, manifest):
+    from podgen.runtime.evaluation.invocation.tool_execution import account_usage
     from podgen.runtime.models.contracts import WireReply
 
     from .source_tool_recovery import turn_input_policy
@@ -259,8 +256,7 @@ def _record(journal, gateway, command, profile, conversation, root, request, tot
     original_record = journal.read(
         RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
     )
-    manifest_snapshot = journal.manifest(root["run_id"])
-    input_policy = turn_input_policy(journal, root)
+    input_policy = turn_input_policy(journal, root, manifest=manifest)
     history = model_turns.EventHistory(journal, root)
     ledger = TurnLedger(journal, root, profile.output_limit, history)
     recovery = RecordingRecovery(journal, root)
@@ -297,14 +293,14 @@ def _record(journal, gateway, command, profile, conversation, root, request, tot
                 full_response=True,
                 prepared_phase=prepared_phase,
                 request_snapshot=snapshot,
-                manifest_snapshot=manifest_snapshot,
+                manifest_snapshot=manifest,
                 input_limits=input_policy.get(index, input_policy[None]),
             )
         except RunFailure as error:
-            account(journal, root, profile, history, ledger=ledger)
+            account_usage(journal, root, profile, history, ledger=ledger)
             journal.transition(root, model_turns.rows(journal, root)[-1]["status"])
             raise RunFailure(error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]) from None
-        usage = account(journal, root, profile, history, ledger=ledger)
+        usage = account_usage(journal, root, profile, history, ledger=ledger)
         role = _accept_turn(gateway, root, conversation, role, response)
         if conversation.finished:
             script = validate_output(

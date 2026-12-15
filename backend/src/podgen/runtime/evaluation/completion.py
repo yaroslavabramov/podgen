@@ -44,10 +44,11 @@ def completed_result(generation, journal, command, manifest):
     refs = {}
     totals = {"input": 0, "output": 0}
     stages = [*proof["executed_stages"], *STAGES] if proof else manifest.get("stages", STAGES)
+    if final is not None:
+        stages = [stage for stage in stages if stage != "revise"]
+    attempts = journal.attempts_many(command.run_id, stages)
     for stage in stages:
-        if stage == "revise" and final is not None:
-            continue
-        invocation = journal.invocation(command.run_id, stage)
+        invocation = attempts[stage][-1] if attempts[stage] else None
         if not invocation or invocation["status"] != "completed" or not invocation["output_record_id"]:
             raise Conflict("completed_run_missing_output")
         record = journal.output(invocation)
@@ -67,8 +68,8 @@ def completed_result(generation, journal, command, manifest):
 
         profile_ref = profile_for(command, stage).model_dump(mode="json")
         profile = generation.get(command.project_id, ArtifactRef.model_validate(profile_ref))
-        for attempt in journal.attempts(command.run_id, stage):
-            usage = attempt_usage(journal, attempt, profile.payload["output_limit"])
+        for attempt in attempts[stage]:
+            usage = attempt_usage(journal, attempt, profile.payload["output_limit"], manifest=manifest)
             for key in totals:
                 totals[key] += usage[key]
     if final is None and record.get("parent_script_ref") != refs["draft"]:

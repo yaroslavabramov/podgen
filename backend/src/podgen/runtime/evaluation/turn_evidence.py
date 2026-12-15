@@ -103,20 +103,12 @@ def resume_authorization(journal, root):
 def lineage(journal, root):
     """Operational parents supply receipts only; independent editorial repairs use their own origin."""
     result, seen = [root], {root["invocation_id"]}
-    while root["attempt_kind"] in (
-        "credit_retry",
-        "input_budget_retry",
-        "total_input_retry",
-        "technical_retry",
-    ):
-        root = next(
-            (
-                row
-                for row in journal.attempts(root["run_id"], root["stage"])
-                if row["invocation_id"] == root["parent_invocation_id"]
-            ),
-            None,
-        )
+    retries = {"credit_retry", "input_budget_retry", "total_input_retry", "technical_retry"}
+    if root["attempt_kind"] not in retries:
+        return result
+    rows = {row["invocation_id"]: row for row in journal.attempts(root["run_id"], root["stage"])}
+    while root["attempt_kind"] in retries:
+        root = rows.get(root["parent_invocation_id"])
         if root is None or root["invocation_id"] in seen:
             raise Conflict("source_tool_resume_origin_missing")
         seen.add(root["invocation_id"])

@@ -82,9 +82,11 @@ def evidence(journal, root):
     )
 
 
-def validate_retry(journal, child, parent):
-    auth = _record(journal, child).get("authorization") or {}
-    rows = journal.attempts(child["run_id"], child["stage"])
+def validate_retry(journal, child, parent, *, rows=None):
+    body, record = journal.request_snapshot(child)
+    auth = record.get("authorization") or {}
+    if rows is None:
+        rows = journal.attempts(child["run_id"], child["stage"])
     expected = dict(
         kind=VERSION,
         actor_id=str(journal.repo.actor_id),
@@ -94,7 +96,7 @@ def validate_retry(journal, child, parent):
         evidence=evidence(journal, parent),
         **resume_authorization(journal, parent),
     )
-    body, original = journal.request(child), retry_request(journal, parent)
+    original = retry_request(journal, parent)
     metadata = dict(
         original["metadata"],
         podgen_invocation_id=str(child["invocation_id"]),
@@ -108,7 +110,7 @@ def validate_retry(journal, child, parent):
         metadata[KEY] = TOOL_POLICY
     if (
         auth != expected
-        or _record(journal, child)["context"] != _record(journal, parent)["context"]
+        or record["context"] != _record(journal, parent)["context"]
         or sum(row["attempt_kind"] == KIND for row in rows if row["attempt_index"] <= child["attempt_index"])
         > MAX_STAGE_REPLACEMENTS
         or body != dict(original, metadata=metadata)
@@ -121,21 +123,20 @@ def validate_retry(journal, child, parent):
 def authorize_technical_recovery(
     journal, command, target_id, *, gateway, load_profile, guard, allow_create=True
 ):
-    found = [
-        (rows, row)
-        for stage in journal.manifest(command.run_id)["stages"]
-        if (rows := journal.attempts(command.run_id, stage))
-        for row in rows
-        if row["invocation_id"] == target_id
-    ]
-    if not found:
+    manifest = journal.manifest(command.run_id)
+    stages = journal.attempts_many(command.run_id, manifest["stages"])
+    found = next(
+        ((rows, row) for rows in stages.values() for row in rows if row["invocation_id"] == target_id),
+        None,
+    )
+    if found is None:
         raise RunFailure("technical_recovery_not_eligible", run_id=command.run_id)
-    rows, target = found[0]
+    rows, target = found
     child = next(
         (r for r in rows if r["attempt_kind"] == KIND and r["parent_invocation_id"] == target_id), None
     )
     if child:
-        validate_retry(journal, child, target)
+        validate_retry(journal, child, target, rows=rows)
         return child
     # A previously reconciled invocation may already have been validated or the run completed.
     if target["status"] in ("response_completed", "tool_running", "completed"):
@@ -151,7 +152,7 @@ def authorize_technical_recovery(
         and rows[-1]["invocation_id"] == target_id
         and target["status"] in ("submitting", "waiting", "outcome_unknown")
         and target["operation_kind"] == "role"
-        and applies(target["stage"], from_manifest(journal.manifest(command.run_id)))
+        and applies(target["stage"], from_manifest(manifest))
     ):
         turns = model_turns.rows(journal, target)
         if turns and all(turn["status"] == "response_completed" for turn in turns):
@@ -246,16 +247,24 @@ def validate_stage(journal, invocation):
     by_id = {row["invocation_id"]: row for row in rows}
     for row in rows:
         if row["attempt_kind"] == KIND:
-            validate_retry(journal, row, by_id[row["parent_invocation_id"]])
+            validate_retry(journal, row, by_id[row["parent_invocation_id"]], rows=rows)
 
 
-def resume_current(journal, command, *, gateway, load_profile, guard):
+def _current(journal, run_id, attempts):
+    if attempts is not None:
+        # attempt_snapshot is ordered by manifest stage and then attempt index.
+        yield from {row["stage"]: row for row in attempts}.values()
+        return
+    # A standalone recovery has no run-wide budget scan. Stop at the first
+    # unfinished stage without requesting access to unrelated later attempts.
+    for stage in journal.manifest(run_id)["stages"]:
+        if rows := journal.attempts(run_id, stage):
+            yield rows[-1]
+
+
+def resume_current(journal, command, *, gateway, load_profile, guard, attempts=None):
     """Ordinary resume recovers its first unfinished submitted stage, never another semantic pass."""
-    for stage in journal.manifest(command.run_id)["stages"]:
-        rows = journal.attempts(command.run_id, stage)
-        if not rows:
-            continue
-        current = rows[-1]
+    for current in _current(journal, command.run_id, attempts):
         if current["status"] == "completed":
             continue
         from .local_readmission import authorize as readmit
