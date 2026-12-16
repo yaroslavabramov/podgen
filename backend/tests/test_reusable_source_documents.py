@@ -17,7 +17,6 @@ from tests.source_search_support import TinyModels
 from tests.support.reusable_source_documents import (
     build,
     document,
-    retained_document,
     search_args,
     table_count,
 )
@@ -308,50 +307,6 @@ def test_reusable_document_data_is_never_shared_between_projects(repo, scope):
     other, other_ref = admitted(repo, project)
     build(other, other_ref, {"S1": doc}, network)
     assert network.embedded > before
-
-
-@pytest.mark.parametrize("completed", [True, False])
-def test_existing_v2_projection_is_adopted_with_exact_cursor_and_without_reembedding(
-    repo, scope, producer, completed
-):
-    from podgen.retrieval.lexical import language
-    from podgen.retrieval.streaming_chunks import batches
-    from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
-
-    journal, ref = admitted(repo, scope[0])
-    profile, network = streaming_profile(), CharacterModels()
-    doc = document("Legacy bacteria record. " * 1000)
-    run = uuid4()
-    index = StreamingSearchIndex(journal, ref, profile, run_id=run, reopen=True)
-    legacy = PostgresSearchIndex(journal, index.access.reference, profile)
-    prepared = list(batches(doc.text, network, profile))
-    old_batches = prepared if completed else prepared[:1]
-    ranges = [pair for selected, _ in old_batches for pair in selected]
-    vectors = network.embed([doc.text[a:b] for a, b in ranges])
-    legacy.add_document("S1", doc, ranges, language(doc.text[:16000]), vectors)
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            "INSERT INTO source_search_builds VALUES(:p,:r,:h,'S1',:cursor,:done)",
-            **legacy.params,
-            cursor=old_batches[-1][1],
-            done=completed,
-        )
-    old_count = len(ranges)
-    emitted = network.embedded
-    doc = retained_document(repo, scope[0], producer, doc.text)
-    reopened = StreamingSearch({"S1": doc}, {}, profile, index=index, network=network)
-    total = table_count(repo, scope[0], "source_search_document_chunks")
-    assert network.embedded == total
-    if completed:
-        assert network.embedded == emitted == total
-    else:
-        assert total > old_count
-    assert table_count(repo, scope[0], "source_search_chunks") == old_count
-    assert reopened.search(search_args())["hits"]
-    before = network.embedded
-    build(journal, ref, {"S4": doc}, network)
-    assert network.embedded == before
 
 
 def test_withdrawal_commits_during_inference_and_prevents_shared_chunk_publication(repo, scope, producer):

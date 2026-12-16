@@ -12,7 +12,7 @@ from podgen.persistence.repository import Repository
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import profile
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
+from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_tools import SourceCorpus
 from tests.source_search_support import TinyModels
 from tests.support.frozen_source_tools import materials, search
@@ -24,23 +24,28 @@ def test_nonempty_cards_real_backend_rebuild_scope_and_no_cross_project_reuse(re
     network = TinyModels()
     monkeypatch.setattr("podgen.retrieval.hybrid.models", lambda _: network)
     journal, ref = admitted(repo, project)
-    index = PostgresSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, profile())
     data = materials("Old card. Researchers observed bacteria after raindrop impact.\n" * 30)
     corpus = SourceCorpus(data, retrieval=profile(), index=index)
     assert corpus.cards and corpus.retrieval.index is index
     first = search(corpus, "bacteria", "M1")
     assert first["hits"] and all(row["source_id"] == "S1" for row in first["hits"])
     emitted = network.embedded
-    reopened = SourceCorpus(data, retrieval=profile(), index=PostgresSearchIndex(journal, ref, profile()))
+    reopened = SourceCorpus(data, retrieval=profile(), index=StreamingSearchIndex(journal, ref, profile()))
     assert network.embedded == emitted
     assert search(reopened, "bacteria", "S1") == first
     with repo.database.transaction() as tx:
         query(
             tx,
-            "DELETE FROM source_search_chunks WHERE project_id=:p AND start_offset=(SELECT min(start_offset) FROM source_search_chunks WHERE project_id=:p)",
+            "DELETE FROM source_search_document_chunks WHERE project_id=:p AND start_offset=(SELECT min(start_offset) FROM source_search_document_chunks WHERE project_id=:p)",
             p=project,
         )
-    SourceCorpus(data, retrieval=profile(), index=PostgresSearchIndex(journal, ref, profile()))
+    with pytest.raises(RetrievalUnavailable, match="index_binding_mismatch"):
+        search_index = StreamingSearchIndex(journal, ref, profile())
+        SourceCorpus(data, retrieval=profile(), index=search_index)
+    with repo.database.transaction() as tx:
+        query(tx, "DELETE FROM source_search_documents WHERE project_id=:p", p=project)
+    SourceCorpus(data, retrieval=profile(), index=StreamingSearchIndex(journal, ref, profile()))
     assert network.embedded > emitted
     other = uuid4()
     with repo.database.transaction() as tx:
@@ -48,10 +53,10 @@ def test_nonempty_cards_real_backend_rebuild_scope_and_no_cross_project_reuse(re
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=other, a=repo.actor_id)
     other_journal, other_ref = admitted(repo, other)
     before = network.embedded
-    SourceCorpus(data, retrieval=profile(), index=PostgresSearchIndex(other_journal, other_ref, profile()))
+    SourceCorpus(data, retrieval=profile(), index=StreamingSearchIndex(other_journal, other_ref, profile()))
     assert network.embedded > before
     stranger = Repository(repo.database, repo.objects, uuid4(), purpose="evaluation")
-    forbidden = PostgresSearchIndex(EvaluationJournal(stranger, project), ref, profile())
+    forbidden = StreamingSearchIndex(EvaluationJournal(stranger, project), ref, profile())
     with pytest.raises(AccessDenied):
         forbidden.candidates("bacteria", network.query("q"), {"S1"}, 6)
 
@@ -59,7 +64,7 @@ def test_nonempty_cards_real_backend_rebuild_scope_and_no_cross_project_reuse(re
 def test_scope_filters_all_branches_before_ranking_and_fts_handles_language(repo, scope):
     project, _ = scope
     journal, ref = admitted(repo, project)
-    index = PostgresSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, profile())
     vector = np.zeros((1, 384), dtype=np.float32)
     vector[0, 0] = 1
     for source_id, text, language in (
@@ -87,36 +92,39 @@ def test_scope_filters_all_branches_before_ranking_and_fts_handles_language(repo
 def test_failed_publication_is_atomic_and_project_delete_removes_projection(repo, scope, monkeypatch):
     project, _ = scope
     journal, ref = admitted(repo, project)
-    index = PostgresSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, profile())
     doc = SimpleNamespace(text="First passage. Second passage.", digest="a" * 64)
     vectors = np.zeros((2, 384), dtype=np.float32)
     vectors[:, 0] = 1
-    from podgen.runtime.evaluation import source_search_index as module
+    from sqlalchemy import event
+    from sqlalchemy.exc import OperationalError
 
-    original = module.query
-
-    def fail(tx, statement, **values):
-        if statement.startswith("INSERT INTO source_search_chunks") and values["start"] > 0:
-            from sqlalchemy.exc import OperationalError
-
+    def fail(connection, cursor, statement, values, context, many):
+        if "INSERT INTO source_search_document_chunks" in statement:
             raise OperationalError("injected", {}, Exception("interrupted write"))
-        return original(tx, statement, **values)
 
-    monkeypatch.setattr(module, "query", fail)
-    with pytest.raises(RetrievalUnavailable):
-        index.add_document("S1", doc, [(0, 14), (15, len(doc.text))], "en", vectors)
+    event.listen(repo.database.engine, "before_cursor_execute", fail)
+    try:
+        with pytest.raises(RetrievalUnavailable):
+            index.add_document("S1", doc, [(0, 14), (15, len(doc.text))], "en", vectors)
+    finally:
+        event.remove(repo.database.engine, "before_cursor_execute", fail)
     with repo.database.transaction() as tx:
-        assert (
-            one(tx, "SELECT count(*) AS n FROM source_search_indexes WHERE project_id=:p", p=project)["n"]
-            == 0
+        row = one(
+            tx,
+            "SELECT chunk_count,cursor_position,completed FROM source_search_documents WHERE project_id=:p",
+            p=project,
         )
-    monkeypatch.setattr(module, "query", original)
+        assert not row["completed"] and row["cursor_position"] == row["chunk_count"] == 0
     index.add_document("S1", doc, [(0, 14), (15, len(doc.text))], "en", vectors)
     # Deleting the rebuildable projection cascades its private FTS/vector rows.
     with repo.database.transaction() as tx:
-        query(tx, "DELETE FROM source_search_indexes WHERE project_id=:p", p=project)
+        query(tx, "DELETE FROM source_search_documents WHERE project_id=:p", p=project)
         assert (
-            one(tx, "SELECT count(*) AS n FROM source_search_chunks WHERE project_id=:p", p=project)["n"] == 0
+            one(tx, "SELECT count(*) AS n FROM source_search_document_chunks WHERE project_id=:p", p=project)[
+                "n"
+            ]
+            == 0
         )
 
 
@@ -134,14 +142,18 @@ def test_blob_withdrawal_deletes_vectors_and_blocks_cached_results_and_rebuild(
     network = TinyModels()
     monkeypatch.setattr("podgen.retrieval.hybrid.models", lambda _: network)
     corpus = SourceCorpus(
-        materials(raw), retrieval=profile(), index=PostgresSearchIndex(journal, ref, profile())
+        materials(raw), retrieval=profile(), index=StreamingSearchIndex(journal, ref, profile())
     )
     assert search(corpus, "bacteria")["hits"]
     DependencyLedger(repo).invalidate(
         factory.project, source.ref, reason="withdraw test source", category="access"
     )
     with repo.database.transaction() as tx:
-        for table in ("source_search_indexes", "source_search_chunks", "source_search_dependencies"):
+        for table in (
+            "source_search_documents",
+            "source_search_document_chunks",
+            "source_search_memberships",
+        ):
             assert (
                 one(tx, f"SELECT count(*) AS n FROM {table} WHERE project_id=:p", p=factory.project)["n"] == 0
             )
@@ -150,7 +162,7 @@ def test_blob_withdrawal_deletes_vectors_and_blocks_cached_results_and_rebuild(
     with pytest.raises(AccessDenied):
         corpus.execute("read_source", dict(source_id="S1", start=0, end=9), read_id="E1")
     with pytest.raises(AccessDenied):
-        SourceCorpus(materials(raw), retrieval=profile(), index=PostgresSearchIndex(journal, ref, profile()))
+        SourceCorpus(materials(raw), retrieval=profile(), index=StreamingSearchIndex(journal, ref, profile()))
 
 
 def test_withdrawal_wins_while_embedding_and_stale_builder_cannot_republish(
@@ -181,7 +193,7 @@ def test_withdrawal_wins_while_embedding_and_stale_builder_cannot_republish(
             SourceCorpus,
             materials(raw),
             retrieval=profile(),
-            index=PostgresSearchIndex(journal, ref, profile()),
+            index=StreamingSearchIndex(journal, ref, profile()),
         )
         assert entered.wait(5)
         try:
@@ -194,8 +206,10 @@ def test_withdrawal_wins_while_embedding_and_stale_builder_cannot_republish(
             future.result(timeout=5)
     with repo.database.transaction() as tx:
         assert (
-            one(tx, "SELECT count(*) AS n FROM source_search_chunks WHERE project_id=:p", p=factory.project)[
-                "n"
-            ]
+            one(
+                tx,
+                "SELECT count(*) AS n FROM source_search_document_chunks WHERE project_id=:p",
+                p=factory.project,
+            )["n"]
             == 0
         )

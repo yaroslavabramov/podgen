@@ -39,20 +39,19 @@ repo = Repository(database, objects, UUID(state["actor"]), purpose="evaluation")
 generation = Repository(database, objects, repo.actor_id, purpose="generation")
 journal = EvaluationJournal(repo, UUID(state["project"]))
 with database.read_transaction() as tx:
-    legacy = dict(
+    input_index = dict(
         query(
             tx,
             """SELECT count(*) AS documents,coalesce(sum(i.chunk_count),0) AS chunks
-        FROM source_search_indexes i JOIN source_search_builds b
-        USING(project_id,shared_input_record_id,profile_sha256,source_id)
-        WHERE i.project_id=:p AND i.shared_input_record_id=:r AND b.completed""",
+        FROM source_search_memberships m JOIN source_search_documents i
+        USING(project_id,document_key)
+        WHERE m.project_id=:p AND m.shared_input_record_id=:r AND i.completed""",
             p=journal.project,
             r=uuid5(UUID(state["run_id"]), "source-search-scope/1"),
         )
         .mappings()
         .one()
     )
-assert legacy == dict(documents=51, chunks=1227), legacy
 metrics = Metrics(database, objects)
 original_slice = VerifiedText.__getitem__
 original_write = VerifiedText._write_projection
@@ -200,7 +199,7 @@ try:
                     dict(
                         metrics.snapshot(),
                         rss_scope="cumulative process high-water, not an independent per-pass peak",
-                        input_legacy_corpus=legacy,
+                        input_index=input_index,
                         passage_embedding_calls=sum(
                             v.get("calls", 0)
                             for k, v in metrics.operations.items()

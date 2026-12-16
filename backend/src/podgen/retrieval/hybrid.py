@@ -43,8 +43,6 @@ class HybridSearch:
                 ):
                     raise RetrievalUnavailable("source_search_embedding_shape_mismatch")
                 index.add_document(source_id, doc, ranges, code, vectors)
-        if diverse(profile) and hasattr(index, "prepare_passages"):
-            index.prepare_passages(documents)
 
     def _scope(self, within):
         if within is None:

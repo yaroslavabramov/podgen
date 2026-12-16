@@ -10,7 +10,6 @@ from podgen.persistence.session_locks import session_locks
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import storage_profile
 
-from .legacy_source_index import CANDIDATE, adopt
 from .source_search_membership import register_dependencies, verify_bindings
 
 VERSION = "source-document-projection/1"
@@ -124,7 +123,7 @@ class DocumentProjection:
     def begin(self, documents, labels):
         # The session lock covers the re-read. A different run may have finished
         # since preparation. New rows are visible to this statement via RETURNING.
-        ctes = f"""labels AS MATERIALIZED (
+        ctes = """labels AS MATERIALIZED (
                  SELECT * FROM unnest(CAST(:sources AS text[]),CAST(:members AS text[]))
                    AS v(source_id,document_key)
                ), inserted AS (
@@ -143,8 +142,7 @@ class DocumentProjection:
                  SELECT :p,:r,:h,l.source_id,l.document_key FROM labels l JOIN documents USING(document_key)
                  ON CONFLICT DO NOTHING RETURNING source_id,document_key
                ), outcome AS (
-                 SELECT d.*,ARRAY(SELECT source_id FROM assigned a WHERE a.document_key=d.document_key) AS added,
-                        {CANDIDATE} AS legacy
+                 SELECT d.*,ARRAY(SELECT source_id FROM assigned a WHERE a.document_key=d.document_key) AS added
                  FROM documents d
                )"""
         params = dict(
@@ -167,12 +165,7 @@ class DocumentProjection:
             for row in rows:
                 key = row["document_key"]
                 self.validate(row, *documents[key])
-                state = row["legacy"] or row
-                if row["legacy"] is not None:
-                    adopt(self.index, tx, key, row["language"], state)
-                states[key] = {
-                    field: state[field] for field in ("cursor_position", "completed", "chunk_count")
-                }
+                states[key] = {field: row[field] for field in ("cursor_position", "completed", "chunk_count")}
         return states, hashes
 
     def finish_empty(self, key):

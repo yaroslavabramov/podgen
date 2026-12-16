@@ -11,15 +11,9 @@ from .total_input_recovery import attempt_snapshot, effective_ceiling, effective
 
 
 def _index(journal, run, shared_ref, retrieval):
-    if retrieval.get("version") == "hybrid-local/2":
-        from .streaming_search_index import StreamingSearchIndex
+    from .streaming_search_index import StreamingSearchIndex
 
-        return StreamingSearchIndex(
-            journal, shared_ref, retrieval, run_id=run.command.run_id, reopen=run.resumed
-        )
-    from .source_search_index import PostgresSearchIndex
-
-    return PostgresSearchIndex(journal, shared_ref, retrieval)
+    return StreamingSearchIndex(journal, shared_ref, retrieval, run_id=run.command.run_id, reopen=run.resumed)
 
 
 def _corpus(journal, run, materials, source, guard):

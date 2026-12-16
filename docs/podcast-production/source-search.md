@@ -22,7 +22,7 @@ The bundled PostgreSQL 17 service includes pgvector. An external database needs 
 
 An ordinary run with this contract checks project access and model installation, then prepares the index before submitting to the writing provider. Preview shows the tool declarations without downloading models or building the index. Resume reuses the original manifest and completed tool results. Missing dependencies or an incomplete index produce a technical error. After the cause is resolved, resume continues the unfinished operation.
 
-The projection key includes project, shared input record, profile SHA-256, source ID and source text digest. PostgreSQL holds FTS data, exact tokens, vectors, offsets and blob dependencies. Each source publishes atomically. Blob withdrawal cascades to index rows and blocks republication. The project lock serializes publication and reading against withdrawal. Model computation takes place outside that lock.
+All profiles use one project-scoped index keyed by source digest, length, language and storage profile. A separate membership maps the run's source labels to those documents. Readers see only complete documents. A failed build resumes from the last committed cursor. Blob withdrawal removes affected documents and results and blocks republication. Inference runs outside the withdrawal lock.
 
 ## Search contract
 
@@ -40,7 +40,7 @@ The original bounded profile admits at most 64 primary documents, two million so
 
 ## Duplicate passages and text variants
 
-`passage-diversity/1` groups exact windows by text digest before a branch applies its candidate limit. Every original `(source_id, start, end)` remains addressable. Nearby versions may form a navigation group after ranking. The policy requires at least 20 tokens and 65% shared seven-token sequences, with at least 85% token agreement for close variants. Only whitespace may differ for an expanded range to count as identical. Migration 0030 records window text digests and backfills them in bounded batches.
+`passage-diversity/1` groups exact windows by text digest before a branch applies its candidate limit. Every original `(source_id, start, end)` remains addressable. Nearby versions may form a navigation group after ranking. The policy requires at least 20 tokens and 65% shared seven-token sequences, with at least 85% token agreement for close variants. Only whitespace may differ for an expanded range to count as identical. Each window stores its digest at publication. Migration 0065 drops the obsolete index and discards incomplete projections with missing digests. The next search rebuilds them from source.
 
 `overlapping_text_variants` exposes both verbatim variants with source ID, range and surrounding context. An absent insertion has an empty range. Differences that cannot be shown within 1,024 bytes remain separate results. The tool displays two alias selectors up front. Follow `next_alias_page` with `aliases_of` to reach the rest. Each reading rechecks access. Multiple aliases for the same wording provide navigation across copies, without establishing independent corroboration.
 

@@ -38,8 +38,6 @@ class StreamingSearch(HybridSearch):
             self.index.refresh_dependencies()
             return
         refresh(self)
-        if diverse(self.profile) and hasattr(self.index, "prepare_passages"):
-            self.index.prepare_passages(self.documents)
         self.revision = revision
         self.results.clear()
 

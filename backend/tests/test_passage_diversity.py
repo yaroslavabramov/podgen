@@ -17,7 +17,6 @@ from podgen.retrieval.config import PASSAGE_POLICY, STREAMING_PROFILE, profile, 
 from podgen.retrieval.diversity import group
 from podgen.retrieval.preview import page
 from podgen.retrieval.streaming import StreamingSearch
-from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from podgen.writing.research_materials.tool_catalog import search as search_declaration
 from podgen.writing.source_arguments import definitions
@@ -233,7 +232,7 @@ def test_new_tool_schema_preserves_complete_existing_field_instructions(persiste
 
 def test_exact_sql_groups_before_every_candidate_cap_and_keeps_all_aliases(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    index = PostgresSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, profile())
     fragment = "needle precise original evidence. "
     raw = fragment * 100
     first = document(raw)
@@ -265,7 +264,7 @@ def test_exact_sql_groups_before_every_candidate_cap_and_keeps_all_aliases(repo,
 
 def test_aliases_use_all_allowed_copies_but_only_matches_break_score_ties(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    index = PostgresSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, profile())
     high, low = np.eye(2, 384, dtype=np.float32)
     # "the" is a stop word only in S1. Its copy belongs in the lexical
     # aliases, but S3 must tie-break against S2 without S1's lower ID.
@@ -356,44 +355,22 @@ def test_policy_switch_reuses_vectors_and_rejects_cross_policy_result_versions(r
     )
 
 
-def test_fingerprint_backfill_accepts_an_identical_concurrent_writer(repo, scope, monkeypatch):
-    from podgen.runtime.evaluation import passage_index
+def test_new_passages_always_have_original_content_fingerprints(repo, scope):
+    from sqlalchemy.exc import IntegrityError
 
     journal, ref = admitted(repo, scope[0])
-    index = PostgresSearchIndex(journal, ref, profile())
-    doc = document("Original needle evidence.")
-    vector = np.eye(1, 384, dtype=np.float32)
-    index.add_document("S1", doc, [(0, len(doc.text))], "en", vector)
-    with repo.database.transaction() as tx:
-        query(tx, "UPDATE source_search_chunks SET passage_sha256=NULL WHERE project_id=:p", p=scope[0])
-    original = passage_index.read_sources
-
-    @contextmanager
-    def concurrent(documents):
-        with original(documents):
-            yield
-        with repo.database.transaction() as tx:
-            query(
-                tx,
-                "UPDATE source_search_chunks SET passage_sha256=:hash WHERE project_id=:p",
-                hash=hashlib.sha256(doc.text.encode()).hexdigest(),
-                p=scope[0],
-            )
-
-    monkeypatch.setattr(passage_index, "read_sources", concurrent)
-    index.prepare_passages({"S1": doc})
-    assert index.candidates("needle", vector[0], {"S1"}, 2, group_exact=True)["dense"]
-
-
-def test_grouped_search_still_rejects_missing_fingerprints(repo, scope):
-    from podgen.retrieval import RetrievalUnavailable
-
-    journal, ref = admitted(repo, scope[0])
-    index = PostgresSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, profile())
     doc = document("needle precise original evidence")
     vector = np.eye(1, 384, dtype=np.float32)
     index.add_document("S1", doc, [(0, len(doc.text))], "en", vector)
     with repo.database.transaction() as tx:
-        query(tx, "UPDATE source_search_chunks SET passage_sha256=NULL WHERE project_id=:p", p=scope[0])
-    with pytest.raises(RetrievalUnavailable, match="source_search_passage_fingerprint_missing"):
-        index.candidates("needle", vector[0], {"S1"}, 3, group_exact=True)
+        assert (
+            query(
+                tx, "SELECT passage_sha256 FROM source_search_document_chunks WHERE project_id=:p", p=scope[0]
+            ).scalar_one()
+            == doc.digest
+        )
+    with pytest.raises(IntegrityError), repo.database.transaction() as tx:
+        query(
+            tx, "UPDATE source_search_document_chunks SET passage_sha256=NULL WHERE project_id=:p", p=scope[0]
+        )

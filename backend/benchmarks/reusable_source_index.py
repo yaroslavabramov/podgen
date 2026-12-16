@@ -1,4 +1,4 @@
-"""Measure two complete indexing/search operations before/after document reuse.
+"""Measure two complete indexing/search operations with cold and warm document projections.
 
 Requires an isolated, migrated PostgreSQL and the shared Podgen heavy-test slot.
 Default inference is a counted deterministic double; --real-models uses installed
@@ -9,11 +9,9 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import tempfile
 import time
 import tracemalloc
-import types
 from collections import Counter
 from hashlib import sha256
 from pathlib import Path
@@ -34,8 +32,6 @@ from podgen.retrieval.onnx_models import models
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
-
-BASELINE = "b3d49764a712555a7c41944fd52bb17b76e5007c"
 
 
 class CountedModels:
@@ -70,35 +66,19 @@ class CountedModels:
         return self.real.rerank(text, candidates) if self.real else [0.5] * len(candidates)
 
 
-def historical_class(repository, package, relative, name):
-    source = subprocess.run(
-        ["git", "show", f"{BASELINE}:{relative}"],
-        cwd=repository,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    module = types.ModuleType(package + "._reusable_index_baseline")
-    module.__package__ = package
-    exec(compile(source, f"{BASELINE}:{relative}", "exec"), module.__dict__)
-    return getattr(module, name)
-
-
 def storage(database, project):
-    result = {}
     with database.transaction() as tx:
-        for table in ("source_search_chunks", "source_search_document_chunks"):
-            result[table] = dict(
-                one(
-                    tx,
-                    f"SELECT count(*) AS rows,COALESCE(sum(pg_column_size(embedding)),0) AS vector_bytes FROM {table} WHERE project_id=:p",
-                    p=project,
-                )
+        return dict(
+            one(
+                tx,
+                """SELECT count(*) AS rows, COALESCE(sum(pg_column_size(embedding)),0) AS vector_bytes
+                              FROM source_search_document_chunks WHERE project_id=:p""",
+                p=project,
             )
-    return result
+        )
 
 
-def measure(database, journal, reference, documents, network, search_type, index_type):
+def measure(database, journal, reference, documents, network):
     counts = Counter()
 
     def statement(_conn, _cursor, sql, parameters, _context, _many):
@@ -117,8 +97,8 @@ def measure(database, journal, reference, documents, network, search_type, index
     tracemalloc.start()
     started = time.monotonic()
     try:
-        index = index_type(journal, reference, streaming_profile(), run_id=uuid4())
-        search = search_type(documents, {}, streaming_profile(), index=index, network=network)
+        index = StreamingSearchIndex(journal, reference, streaming_profile(), run_id=uuid4())
+        search = StreamingSearch(documents, {}, streaming_profile(), index=index, network=network)
         page = search.search(
             SimpleNamespace(query="bacteria source", within=None, offset=0, result_version=None)
         )
@@ -155,16 +135,6 @@ def main():
         parser.error("Supply an isolated migrated test database")
     if args.documents < 1 or args.characters < args.documents * 64:
         parser.error("Supply positive document count and at least 64 characters per document")
-    root = Path(__file__).resolve().parents[2]
-    old_index = historical_class(
-        root,
-        "podgen.runtime.evaluation",
-        "backend/src/podgen/runtime/evaluation/streaming_search_index.py",
-        "StreamingSearchIndex",
-    )
-    old_search = historical_class(
-        root, "podgen.retrieval", "backend/src/podgen/retrieval/streaming.py", "StreamingSearch"
-    )
     database = Database(args.database_url)
     project, actor = uuid4(), uuid4()
     network = CountedModels(args.real_models)
@@ -210,17 +180,10 @@ def main():
         try:
             journal = EvaluationJournal(repo, project)
             reference = journal.record(dict(contract="reusable-index-measurement/1"))
-            rows = {}
-            for label, search_type, index_type in (
-                ("before", old_search, old_index),
-                ("after", StreamingSearch, StreamingSearchIndex),
-            ):
-                for run in (1, 2):
-                    rows[f"{label}_run_{run}"] = measure(
-                        database, journal, reference, documents, network, search_type, index_type
-                    )
+            rows = {
+                label: measure(database, journal, reference, documents, network) for label in ("cold", "warm")
+            }
             report = dict(
-                baseline_commit=BASELINE,
                 documents=len(documents),
                 source_corpus="saved_full_documents" if args.saved_inputs else "synthetic",
                 characters=sum(len(d.text) for d in documents.values()),

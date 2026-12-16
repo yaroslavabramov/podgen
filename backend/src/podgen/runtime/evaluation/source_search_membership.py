@@ -3,7 +3,7 @@
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
 
-from .source_search_index import WHERE
+WHERE = "project_id=:p AND shared_input_record_id=:r AND profile_sha256=:h"
 
 
 def register_dependencies(index, tx, hashes):

@@ -5,35 +5,85 @@ from contextlib import contextmanager
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import one
 from podgen.retrieval import RetrievalUnavailable
+from podgen.retrieval.config import storage_profile
 
 from .document_projection import DocumentProjection, identity
-from .source_search_index import WHERE, PostgresSearchIndex
-from .source_search_membership import bind, register_dependencies
+from .source_search_access import IndexAccess
+from .source_search_membership import WHERE, bind, register_dependencies
 from .source_search_publication import append, publications
 
 
-class StreamingSearchIndex(PostgresSearchIndex):
-    passage_table = "source_search_document_chunks"
-
-    def __init__(self, journal, shared_input_ref, profile, *, run_id, reopen=False):
+class StreamingSearchIndex:
+    def __init__(self, journal, shared_input_ref, profile, *, run_id=None, reopen=False):
         from uuid import uuid5
 
-        scope = journal.record(
-            dict(
-                contract="run-source-search-scope/1",
-                run_id=str(run_id),
-                shared_input_ref=shared_input_ref.model_dump(mode="json"),
-            ),
-            record_id=uuid5(run_id, "source-search-scope/1"),
-        )
-        super().__init__(journal, scope, profile)
+        scope = shared_input_ref
+        if run_id is not None:
+            scope = journal.record(
+                dict(
+                    contract="run-source-search-scope/1",
+                    run_id=str(run_id),
+                    shared_input_ref=shared_input_ref.model_dump(mode="json"),
+                ),
+                record_id=uuid5(run_id, "source-search-scope/1"),
+            )
+        self.journal, self.profile = journal, profile
+        self.storage_profile = storage_profile(profile)
+        self.access = IndexAccess(journal, scope)
+        self.params = dict(p=journal.project, r=scope.record_id, h=digest(self.storage_profile))
         self.projections = DocumentProjection(self)
         self.registered_dependencies = set()
         self.document_keys = {}
         self.reopen = reopen
+
+    @contextmanager
+    def read_scope(self, texts):
+        try:
+            with self.access.read(texts):
+                yield
+        except SQLAlchemyError as error:
+            raise RetrievalUnavailable("source_search_index_unavailable") from error
+
+    def check_access(self):
+        try:
+            with self.access.transaction():
+                pass
+        except SQLAlchemyError as error:
+            raise RetrievalUnavailable("source_search_index_unavailable") from error
+
+    def has_document(self, source_id, doc, ranges, language):
+        """The whole-document tokenizer supplies its offsets before inference."""
+        if not self.prepare_documents([(source_id, doc, language)]):
+            return False
+        rows = self.access.select(
+            """SELECT start_offset,end_offset FROM source_search_document_chunks
+               WHERE project_id=:p AND document_key=:key ORDER BY start_offset""",
+            dict(p=self.journal.project, key=self.document_keys[source_id]),
+        )
+        if [(row["start_offset"], row["end_offset"]) for row in rows] != ranges:
+            raise RetrievalUnavailable("source_search_index_binding_mismatch")
+        return True
+
+    def add_document(self, source_id, doc, ranges, language, vectors):
+        """Publish whole-document offsets through the same bounded cursor as streaming builds."""
+        with self.document(source_id, doc, language) as state:
+            if state["completed"]:
+                return
+            if not doc.text:
+                self.finish_empty(source_id)
+                return
+            cursor = state["cursor_position"]
+            for offset in range(state["chunk_count"], max(len(ranges), 1), 32):
+                part = ranges[offset : offset + 32]
+                end = len(doc.text) if offset + 32 >= len(ranges) else part[-1][1]
+                self.append_batch(
+                    source_id, doc, part, language, vectors[offset : offset + 32], previous=cursor, cursor=end
+                )
+                cursor = end
 
     @contextmanager
     def transaction(self):
@@ -205,3 +255,8 @@ class StreamingSearchIndex(PostgresSearchIndex):
         ):
             raise Conflict("source_search_result_version_mismatch")
         return row["results"]
+
+    def candidates(self, text, vector, allowed, limit, *, group_exact=False):
+        from .source_search_candidates import candidates
+
+        return candidates(self, text, vector, allowed, limit, group_exact=group_exact)
