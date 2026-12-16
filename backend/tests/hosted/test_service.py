@@ -1,11 +1,13 @@
 import json
 import logging
+from contextlib import ExitStack
 from http.client import HTTPConnection
 
 import pytest
 from starlette.testclient import TestClient
 
 from podgen.domain.errors import ContractError
+from podgen.persistence.database import Database
 from podgen.web.funding import Funding
 from podgen.web.jobs import Queue
 from podgen.web.service import runtime, status
@@ -63,6 +65,37 @@ def test_worker_renewal_and_readiness_have_separate_states(database):
             assert probe.get("/readyz").status_code == 503
     finally:
         metrics.close()
+
+
+def test_worker_counts_failed_checkouts_even_when_probe_handles_timeout(database):
+    limited = Database.for_service(database.engine.url, "worker", connections=1)
+    worker = Worker(Queue(limited, None, funding=Funding(None)))
+    metrics = WorkerMetrics(worker)
+    checks = status.application(metrics, alive=lambda: True, ready=lambda: True)
+    try:
+        with TestClient(checks) as probe:
+            with limited.engine.connect():
+                assert probe.get("/readyz").status_code == 503
+                assert metrics.registry.get_sample_value("podgen_database_statements_total") == 0
+            assert probe.get("/readyz").status_code == 200
+            assert metrics.registry.get_sample_value("podgen_database_timeouts_total") == 1
+    finally:
+        metrics.close()
+        limited.engine.dispose()
+
+
+def test_api_pool_exhaustion_counts_once_across_checkout_and_http_handler(platform, issuer):
+    database = platform.state.database
+    with client(platform) as browser:
+        session = login(browser, issuer)
+        path = prefix(session) + "/session"
+        with ExitStack() as active:
+            for _ in range(database.connection_limit):
+                active.enter_context(database.engine.connect())
+            rejected = browser.get(path)
+            assert rejected.status_code == 503 and rejected.json()["code"] == "database_unavailable"
+        assert browser.get(path).status_code == 200
+        assert platform.state.metrics.registry.get_sample_value("podgen_database_timeouts_total") == 1
 
 
 def test_startup_and_service_logs_hide_provider_and_database_messages():

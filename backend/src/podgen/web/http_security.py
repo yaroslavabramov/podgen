@@ -93,8 +93,6 @@ def handlers(app):
     @app.exception_handler(OperationalError)
     @app.exception_handler(DatabaseTimeout)
     async def database_error(request, error):
-        if isinstance(error, DatabaseTimeout) and request.app.state.config.hosted:
-            request.app.state.metrics.pool_wait.inc()
         log.warning("database_unavailable")
         return failure("database_unavailable", 503)
 

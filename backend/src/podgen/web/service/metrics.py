@@ -32,6 +32,7 @@ class Metrics:
         self.pool_wait = Counter(
             "podgen_database_timeouts", "Database pool timeouts.", registry=self.registry
         )
+        database.observe_pool_timeouts(self.pool_wait.inc)
         event.listen(database.engine, "before_cursor_execute", self._count)
 
     def refresh(self):
@@ -44,6 +45,7 @@ class Metrics:
         return Gauge("podgen_" + name, description, labels, registry=self.registry)
 
     def close(self):
+        self.database.observe_pool_timeouts(None)
         event.remove(self.database.engine, "before_cursor_execute", self._count)
 
 

@@ -2,6 +2,22 @@ import json
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import TimeoutError as PoolTimeout
+from sqlalchemy.pool import QueuePool
+
+
+class _ServicePool(QueuePool):
+    """Observe only exhausted checkouts, including direct session leases."""
+
+    on_timeout = None
+
+    def connect(self):
+        try:
+            return super().connect()
+        except PoolTimeout:
+            if observer := self.on_timeout:
+                observer()
+            raise
 
 
 def json_text(value):
@@ -23,6 +39,7 @@ class Database:
         retained = min(connections, retained_connections)
         db = cls(
             url,
+            poolclass=_ServicePool,
             pool_size=retained,
             max_overflow=connections - retained,
             pool_timeout=2,
@@ -31,6 +48,10 @@ class Database:
         )
         db.connection_limit = connections
         return db
+
+    def observe_pool_timeouts(self, observer):
+        if isinstance(self.engine.pool, _ServicePool):
+            self.engine.pool.on_timeout = observer
 
     def read_transaction(self):
         return self.snapshot_transaction(read_only=True)
