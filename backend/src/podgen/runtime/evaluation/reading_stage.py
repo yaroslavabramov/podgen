@@ -5,7 +5,7 @@ from uuid import uuid5
 from pydantic import ValidationError
 
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.evaluation import author_material, local_readmission, source_tool_contract
 from podgen.runtime.models import reader_transport
@@ -24,7 +24,7 @@ from podgen.writing.revision.context import from_manifest as revision_context_fr
 from podgen.writing.roles import WriteOutput
 
 from .contracts import RunFailure
-from .profiles import load_profile
+from .profiles import load_assignment
 from .reading_workflow import VERSION, base_stage
 from .review_repair import apply_anchor_repair, prepare_anchor_repair
 from .revision_invocation import prepare as prepare_revision
@@ -93,7 +93,6 @@ def execute_reading_stage(
     if revision:
         model = revision.model
     profile_ref = profile_for(command, stage)
-    profile = load_profile(generation, command.project_id, profile_ref, stage)
     context = dict(
         review_workflow=VERSION,
         role_projection_version=manifest["role_projection_version"],
@@ -124,13 +123,18 @@ def execute_reading_stage(
     ):
         context["approved_plan_hash"] = digest(selected) if selected is not None else None
     invocation = journal.invocation(command.run_id, stage)
+    profile, prompts = load_assignment(
+        generation,
+        command.project_id,
+        profile_ref,
+        stage,
+        {stage: context["prompt_ref"]} if invocation is None else {},
+    )
     if invocation is None:
         contract = source_tool_contract.from_manifest(manifest)
         if base == "revise" and source_tool_contract.catalog_view(contract):
-            restore_annex(journal, command.run_id, materials)
-        instructions = generation.get(
-            command.project_id, ArtifactRef.model_validate(context["prompt_ref"])
-        ).payload["template"]
+            restore_annex(journal, command.run_id, materials, manifest)
+        instructions = prompts[stage]
         body = compile_reading_request(
             command.run_id,
             stage,
@@ -171,7 +175,7 @@ def execute_reading_stage(
         and repair_review_anchors
     ):
         invocation = prepare_anchor_repair(
-            journal, invocation, draft=script, draft_ref=script_ref, guard=guard
+            journal, invocation, draft=script, draft_ref=script_ref, guard=guard, manifest=manifest
         )
     replaying_completed = invocation["status"] == "completed"
     while True:
@@ -209,7 +213,9 @@ def execute_reading_stage(
             load_unique_json(raw)
             repair_choices = None
             if invocation["operation_kind"] == "anchor_repair":
-                repaired, repair_choices = apply_anchor_repair(journal, invocation, raw, draft=script)
+                repaired, repair_choices = apply_anchor_repair(
+                    journal, invocation, raw, draft=script, manifest=manifest
+                )
                 parsed = model.model_validate(repaired)
             else:
                 parsed = model.model_validate_json(raw)
@@ -277,7 +283,7 @@ def execute_reading_stage(
                 )
             ):
                 invocation = prepare_anchor_repair(
-                    journal, invocation, draft=script, draft_ref=script_ref, guard=guard
+                    journal, invocation, draft=script, draft_ref=script_ref, guard=guard, manifest=manifest
                 )
                 continue
             raise RunFailure(

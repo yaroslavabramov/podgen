@@ -5,7 +5,7 @@ from uuid import uuid5
 from pydantic import ValidationError
 
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.writing import prompt_cache, story_planning
@@ -19,7 +19,7 @@ from .contracts import RunFailure
 from .plan_editing import stage as editing
 from .plan_target_recovery import apply_plan_target_repair
 from .planning_response import interpret_response, validate_planning
-from .profiles import load_profile
+from .profiles import load_assignment
 from .stage import StageResult
 from .usage import prior_attempt_usage
 from .validation import load_unique_json
@@ -88,7 +88,6 @@ def execute_planning_stage(
         )
     candidate_hash = digest(candidate) if candidate is not None else None
     profile_ref = profile_for(command, stage)
-    profile = load_profile(generation, command.project_id, profile_ref, stage)
     context = dict(
         manifest_ref=RuntimeRef(
             record_kind="context_assembly", record_id=uuid5(command.run_id, "manifest")
@@ -109,10 +108,14 @@ def execute_planning_stage(
     if references is not None:
         context[CATALOG_KEY] = references.as_payload()
     invocation = journal.invocation(command.run_id, stage)
+    profile, prompts = load_assignment(
+        generation,
+        command.project_id,
+        profile_ref,
+        stage,
+        {stage: context["prompt_ref"]} if invocation is None else {},
+    )
     if invocation is None:
-        prompt = generation.get(
-            command.project_id, ArtifactRef.model_validate(manifest["prompt_refs"][stage])
-        )
         schema = manifest["response_schemas"][stage]
         if command.plan_editorial_policy:
             schema = contract.bind(stage, schema, editorial_inputs)
@@ -123,7 +126,7 @@ def execute_planning_stage(
                 profile,
                 manifest["output_language"],
                 candidate,
-                prompt.payload["template"],
+                prompts[stage],
                 schema,
                 editorial_inputs,
                 references,
@@ -137,7 +140,7 @@ def execute_planning_stage(
                 stage,
                 profile,
                 materials,
-                prompt.payload["template"],
+                prompts[stage],
                 schema,
                 projection_version=manifest_version(manifest),
                 reference_catalog=references,
@@ -158,7 +161,7 @@ def execute_planning_stage(
                 _legacy_payload(
                     stage, materials, manifest, candidate, candidate_ref, candidate_hash, review, review_ref
                 ),
-                prompt.payload["template"],
+                prompts[stage],
                 schema,
                 messages_tool_policy=tool_policy(manifest, stage),
             )

@@ -18,7 +18,7 @@ from podgen.writing.projection_versions import manifest_version, script_handoff
 from . import author_material, source_tool_contract
 from .compiler import COMPILER_VERSION, compile_request
 from .contracts import RunFailure
-from .profiles import load_profile
+from .profiles import load_assignment
 from .review_repair import apply_anchor_repair, prepare_anchor_repair
 from .scripts import script_view
 from .usage import prior_attempt_usage
@@ -54,16 +54,18 @@ def execute_stage(
         run_references(materials, manifest) if command.input_contract == "editorial-role-packets/1" else None
     )
     profile_ref = command.reviewer_profile_ref if stage == "review" else command.writer_profile_ref
-    profile = load_profile(generation, command.project_id, profile_ref, stage)
     prompt_ref = ArtifactRef.model_validate(manifest["prompt_refs"][stage])
-    instructions = generation.get(command.project_id, prompt_ref).payload["template"]
+    profile, prompts = load_assignment(
+        generation, command.project_id, profile_ref, stage, {stage: prompt_ref}
+    )
+    instructions = prompts[stage]
     if command.input_contract == "editorial-role-packets/1":
         from .research_annex import restore as restore_annex
         from .role_request import compile_role_request
 
         contract = source_tool_contract.from_manifest(manifest)
         if stage == "draft" and source_tool_contract.catalog_view(contract):
-            restore_annex(journal, command.run_id, materials)
+            restore_annex(journal, command.run_id, materials, manifest)
         body = compile_role_request(
             command.run_id,
             stage,
@@ -145,7 +147,12 @@ def execute_stage(
         and repair_review_anchors
     ):
         invocation = prepare_anchor_repair(
-            journal, invocation, draft=outputs["draft"], draft_ref=records["draft"], guard=guard
+            journal,
+            invocation,
+            draft=outputs["draft"],
+            draft_ref=records["draft"],
+            guard=guard,
+            manifest=manifest,
         )
     while True:
         prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
@@ -165,7 +172,9 @@ def execute_stage(
         repair_choices = None
         try:
             if invocation["operation_kind"] == "anchor_repair":
-                output, repair_choices = apply_anchor_repair(journal, invocation, raw, draft=outputs["draft"])
+                output, repair_choices = apply_anchor_repair(
+                    journal, invocation, raw, draft=outputs["draft"], manifest=manifest
+                )
             else:
                 raw = author_material.unwrap(raw, stage, manifest.get("role_projection_version"))
                 if isinstance(raw, author_material.MaterialRequest):
@@ -198,6 +207,7 @@ def execute_stage(
                     draft=outputs["draft"],
                     draft_ref=records["draft"],
                     guard=guard,
+                    manifest=manifest,
                 )
                 continue
             raise RunFailure(

@@ -39,7 +39,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
         materials.runtime_admissions[:] = restore(journal, run_id, materials)
         from .research_annex import restore as restore_annex
 
-        restore_annex(journal, run_id, materials)
+        restore_annex(journal, run_id, materials, manifest)
     if materials_hash(materials.as_payload()) != manifest["materials_hash"]:
         raise Conflict("preview_frozen_materials_mismatch")
     prompt = manifest["prompt_refs"].get(stage)

@@ -9,7 +9,7 @@ import json
 from copy import deepcopy
 from uuid import uuid5
 
-from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.writing import author_plan, source_passages, story_planning
 from podgen.writing.model_references import run_references
@@ -34,7 +34,7 @@ from podgen.writing.recording_views import role_views
 from . import model_turns
 from .compiler import COMPILER_VERSION, validate_profile
 from .contracts import RunFailure
-from .profiles import load_profile
+from .profiles import load_assignment
 from .recording_recovery import RecordingRecovery
 from .scripts import script_view
 from .stage import StageResult
@@ -110,11 +110,9 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     spec = RecordingSpec.model_validate(pinned["spec"])
     if pinned["wire"] not in (LEGACY_WIRE, PRIVATE_BRIEF_WIRE, TELLER_OPENING_WIRE, PER_ROLE_CUE_WIRE, WIRE):
         raise ContractError("recording_wire_changed")
-    profile = load_profile(generation, command.project_id, command.writer_profile_ref, "draft")
-    prompts = {
-        role: generation.get(command.project_id, ArtifactRef.model_validate(ref)).payload["template"]
-        for role, ref in pinned["prompt_refs"].items()
-    }
+    profile, prompts = load_assignment(
+        generation, command.project_id, command.writer_profile_ref, "draft", pinned["prompt_refs"]
+    )
     plan = own_plan["accepted_plan"] if own_plan else materials.fixed.plan.model_dump(mode="json")
     # The teller receives the writer's draft view of the research; it has no tools to page further.
     from . import source_tool_contract
@@ -123,7 +121,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
 
     tools = source_tool_contract.from_manifest(manifest)
     navigation = source_tool_contract.catalog_view(tools, recording=True)
-    restore_annex(journal, command.run_id, materials)
+    restore_annex(journal, command.run_id, materials, manifest)
     teller_base = role_payload(
         "draft",
         materials,

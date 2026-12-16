@@ -245,7 +245,6 @@ def test_actual_plan_review_stage_matches_preview_for_both_candidates(monkeypatc
     materials, plan, _, _, _, _, _, _, profile = data_and_profile()
     store, journal, command, saved = release(monkeypatch, materials, profile)
     assert saved[prompt_cache.KEY] == prompt_cache.VERSION
-    monkeypatch.setattr(planning_stage, "load_profile", lambda generation, project, ref, name: profile(name))
     for name in ("plan-review", "plan-review-revised"):
         with pytest.raises(Captured):
             planning_stage.execute_planning_stage(

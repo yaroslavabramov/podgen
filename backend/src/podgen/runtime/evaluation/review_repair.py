@@ -35,11 +35,10 @@ def legacy_repair_instructions():
     return text
 
 
-def _rejected_feedback(journal, original, request):
+def _rejected_feedback(journal, original, manifest):
     if not is_reading(original["stage"]):
         raise RunFailure("review_anchor_repair_not_eligible")
-    manifest = journal.manifest(original["run_id"])
-    feedback, _, _ = rejected_output(
+    feedback, request, _ = rejected_output(
         journal,
         original,
         output_model(
@@ -57,12 +56,11 @@ def _rejected_feedback(journal, original, request):
     )
     if feedback.reading_mode != expected_mode:
         raise RunFailure("review_anchor_repair_not_eligible")
-    return feedback
+    return feedback, request
 
 
-def _plan(journal, original, draft):
-    request = journal.request(original)
-    feedback = _rejected_feedback(journal, original, request)
+def _plan(journal, original, draft, manifest):
+    feedback, request = _rejected_feedback(journal, original, manifest)
     script = WriteOutput.model_validate(draft)
     plan = AnchorRepairPlan.build(script, feedback)
     if not plan.broken:
@@ -75,7 +73,7 @@ def _plan(journal, original, draft):
     return plan, request
 
 
-def prepare_anchor_repair(journal, original, *, draft, draft_ref, guard):
+def prepare_anchor_repair(journal, original, *, draft, draft_ref, guard, manifest=None):
     guard()
     attempts = journal.attempts(original["run_id"], original["stage"])
     current = next((row for row in attempts if row["invocation_id"] == original["invocation_id"]), None)
@@ -91,7 +89,9 @@ def prepare_anchor_repair(journal, original, *, draft, draft_ref, guard):
     repairs = [row for row in attempts if row["operation_kind"] == "anchor_repair"]
     if repairs:
         return repairs[-1]
-    plan, request = _plan(journal, original, draft)
+    if manifest is None:
+        manifest = journal.manifest(original["run_id"])
+    plan, request = _plan(journal, original, draft, manifest)
     body = deepcopy(request)
     invocation_id = uuid5(original["run_id"], "invocation:" + original["stage"] + ":anchor-repair:1")
     body["metadata"].update(
@@ -99,7 +99,6 @@ def prepare_anchor_repair(journal, original, *, draft, draft_ref, guard):
         podgen_attempt_index=str(original["attempt_index"] + 1),
         podgen_parent_invocation_id=str(original["invocation_id"]),
     )
-    manifest = journal.manifest(original["run_id"])
     pinned = manifest.get("anchor_repair_instructions")
     if "anchor_repair_instructions" not in manifest:
         pinned = dict(version="anchor-repair/1", body=legacy_repair_instructions())
@@ -179,7 +178,7 @@ def prepare_anchor_repair(journal, original, *, draft, draft_ref, guard):
     return invocation
 
 
-def apply_anchor_repair(journal, invocation, raw, *, draft):
+def apply_anchor_repair(journal, invocation, raw, *, draft, manifest=None):
     attempts = journal.attempts(invocation["run_id"], invocation["stage"])
     origin = next((row for row in attempts if row["attempt_kind"] == "anchor_repair"), None)
     original = next(
@@ -187,7 +186,9 @@ def apply_anchor_repair(journal, invocation, raw, *, draft):
     )
     if original is None or invocation["operation_kind"] != "anchor_repair":
         raise ContractError("review_repair_parent_mismatch")
-    plan, _ = _plan(journal, original, draft)
+    if manifest is None:
+        manifest = journal.manifest(original["run_id"])
+    plan, _ = _plan(journal, original, draft, manifest)
     request_record = journal.read(
         RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
     )

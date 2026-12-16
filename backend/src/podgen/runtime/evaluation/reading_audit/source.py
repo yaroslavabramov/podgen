@@ -113,7 +113,7 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
         ):
             raise Conflict("audit_revision_binding_mismatch")
         prior_run = UUID(prior["run_id"])
-        prior_manifest = journal.manifest(prior_run)
+        prior_manifest = manifest if prior_run == run_id else journal.manifest(prior_run)
         prior_invocation = journal.invocation(prior_run, prior["stage"])
         if (
             base_stage(prior["stage"]) != base_stage(stage)

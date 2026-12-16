@@ -6,14 +6,14 @@ from podgen.domain.errors import ContractError
 from .research_selection import load
 
 
-def restore(journal, run_id, materials):
+def restore(journal, run_id, materials, manifest=None):
     if not hasattr(materials, "runtime_annex"):
         return
     with journal.read_operation():
-        _restore(journal, run_id, materials)
+        _restore(journal, run_id, materials, manifest)
 
 
-def _restore(journal, run_id, materials):
+def _restore(journal, run_id, materials, current_manifest):
     materials.runtime_annex.clear()
     if journal.run(run_id) is None:
         return
@@ -24,7 +24,11 @@ def _restore(journal, run_id, materials):
         if current in seen:
             continue
         seen.add(current)
-        manifest = journal.manifest(current)
+        manifest = (
+            current_manifest
+            if current == run_id and current_manifest is not None
+            else journal.manifest(current)
+        )
         for key in ("planning_continuation", "editorial_continuation"):
             if manifest.get(key):
                 from uuid import UUID

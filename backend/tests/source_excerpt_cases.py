@@ -8,7 +8,7 @@ from uuid import uuid4
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.runtime.evaluation import manifest as manifests
-from podgen.runtime.evaluation import manifest_prompts, reading_stage, stage
+from podgen.runtime.evaluation import manifest_prompts, profiles
 from podgen.runtime.evaluation.contracts import WritingRunCommand
 from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
 from podgen.writing.editorial_contract import EditorialInput
@@ -32,6 +32,12 @@ class ReleaseStore:
         record = SimpleNamespace(ref=ref, payload=value)
         self.prompts[ref.revision_id] = record
         return record
+
+    def get_many(self, project, references):
+        return [
+            SimpleNamespace(ref=ref) if ref.kind == "ModelProfile" else self.get(project, ref)
+            for ref in references
+        ]
 
     def get(self, project, ref):
         return self.prompts[ref.revision_id]
@@ -155,22 +161,21 @@ def release(monkeypatch, materials, profile):
     )
     policy = store.create(None, "Policy", {"policy_kind": "data", "rules": {}})
 
-    def load_profile(generation, project, ref, name):
+    def load_profile(name):
         value = profile(name)
         value.data_retention_policy_ref = policy.ref
         return value
 
-    def load_profiles(generation, project, roles):
-        return {ref: load_profile(generation, project, ref, role) for role, ref in roles.items()}
+    def role_profiles(roles, revisions):
+        assert {row.ref for row in revisions} == set(roles.values())
+        return {ref: load_profile(role) for role, ref in roles.items()}
 
     def publish(repo, tx, project, batch):
         return {item.key: repo.create(project, item.kind, item.payload) for item in batch.artifacts}
 
     monkeypatch.setattr(manifest_prompts, "archive_write", lambda repo, project, write: write(None))
     monkeypatch.setattr(manifest_prompts, "publish", publish)
-    monkeypatch.setattr(manifests, "load_profiles", load_profiles)
-    for owner in (stage, reading_stage):
-        monkeypatch.setattr(owner, "load_profile", load_profile)
+    monkeypatch.setattr(profiles, "role_profiles", role_profiles)
 
     def profile_ref():
         return ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())

@@ -2,7 +2,7 @@
 
 from uuid import uuid4, uuid5
 
-from podgen.domain.contracts.common import CodeProducer
+from podgen.domain.contracts.common import ArtifactRef, CodeProducer
 from podgen.domain.contracts.configuration import ModelProfile
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.compiler import COMPILER_VERSION, validate_profile
@@ -105,6 +105,18 @@ def load_profile(generation, project, ref, stage):
     profile = ModelProfile.model_validate(generation.get(project, ref).payload)
     validate_profile(profile, stage)
     return profile
+
+
+def load_assignment(generation, project, profile_ref, stage, prompts):
+    """Read the model and exactly the prompts needed for this commission in one snapshot."""
+    if profile_ref.kind != "ModelProfile":
+        raise ContractError("expected_model_profile")
+    references = [ArtifactRef.model_validate(value) for value in prompts.values()]
+    if any(ref.kind != "PromptDefinition" for ref in references):
+        raise ContractError("expected_prompt_definition")
+    model, *templates = generation.get_many(project, [profile_ref, *references])
+    profile = role_profiles({stage: profile_ref}, [model])[profile_ref]
+    return profile, {role: row.payload["template"] for role, row in zip(prompts, templates, strict=True)}
 
 
 def load_profiles(generation, project, roles):
