@@ -6,9 +6,8 @@ from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.chunks import Chunk
 from podgen.retrieval.lexical import TOKEN, words
 
-CONFIG = "CASE language WHEN 'en' THEN 'english'::regconfig WHEN 'ru' THEN 'russian'::regconfig ELSE 'simple'::regconfig END"
-DISTANCE = "embedding <=> CAST(:vector AS vector)"
-LEXICAL_QUERY = f"websearch_to_tsquery({CONFIG},:lexical_query)"
+DISTANCE = "embedding <=> question.embedding_query"
+LEXICAL_QUERY = "CASE language WHEN 'en' THEN question.en WHEN 'ru' THEN question.ru ELSE question.other END"
 PHRASE_MATCH = "strpos(' '||phrase_text||' ',:phrase)>0"
 ENTITIES = "CAST(:entities AS text[])"
 
@@ -55,10 +54,18 @@ def _selection(name, group_exact):
 def _statement(index, group_exact):
     scores = ",".join(f"{expr} AS {name}_value" for name, expr in BRANCHES.items())
     branches = " UNION ALL ".join(_selection(name, group_exact) for name in BRANCHES)
+    # Parse once per supported configuration, even with a generic plan. Matching
+    # and ranking select the same tsquery for each passage's stored language.
     return (
         index.permitted()
-        + f""", scored AS MATERIALIZED (
-        SELECT source_id,start_offset,end_offset,passage_sha256,{scores} FROM permitted
+        + f""", question AS MATERIALIZED (
+        SELECT websearch_to_tsquery('english'::regconfig,:lexical_query) AS en,
+               websearch_to_tsquery('russian'::regconfig,:lexical_query) AS ru,
+               websearch_to_tsquery('simple'::regconfig,:lexical_query) AS other,
+               CAST(:vector AS vector) AS embedding_query
+    ), scored AS MATERIALIZED (
+        SELECT source_id,start_offset,end_offset,passage_sha256,{scores}
+        FROM question CROSS JOIN permitted
     ) SELECT * FROM ({branches}) ranked"""
     )
 

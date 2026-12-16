@@ -65,6 +65,7 @@ def test_scope_filters_all_branches_before_ranking_and_fts_handles_language(repo
     for source_id, text, language in (
         ("S1", "Bacteria survived on 25 November 1854. Henry Whitehead.", "en"),
         ("S2", "Бактерии остались живыми. Ноябрь 1854.", "ru"),
+        ("S3", "Bacteria survived. Бактерии.", "fr"),
     ):
         doc = SimpleNamespace(text=text, digest=source_id * 32)
         index.add_document(source_id, doc, [(0, len(text))], language, vector)
@@ -74,6 +75,13 @@ def test_scope_filters_all_branches_before_ranking_and_fts_handles_language(repo
     assert index.candidates("бактериями", vector[0], {"S2"}, 6)["lexical"]
     assert index.candidates("surviving", vector[0], {"S1"}, 6)["lexical"]
     assert index.candidates("Henry Whitehead", vector[0], {"S1"}, 6)["exact"]
+    # All three dictionaries in one scan. The fallback has no stemming.
+    for grouped in (False, True):
+        matches = index.candidates(
+            "surviving бактериями", vector[0], {"S1", "S2", "S3"}, 6, group_exact=grouped
+        )
+        assert [entry[0].source_id for entry in matches["lexical"]] == ["S1", "S2"]
+        assert matches["lexical"][0][1] == matches["lexical"][1][1]
 
 
 def test_failed_publication_is_atomic_and_project_delete_removes_projection(repo, scope, monkeypatch):
