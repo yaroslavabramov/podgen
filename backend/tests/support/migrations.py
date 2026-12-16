@@ -21,9 +21,9 @@ def migration_database(database):
     url = database.engine.url.set(database=name).render_as_string(hide_password=False)
     db = Database(url)
 
-    def migrate(revision):
+    def migrate(revision, *, downgrade=False):
         subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", revision],
+            [sys.executable, "-m", "alembic", "downgrade" if downgrade else "upgrade", revision],
             env=os.environ | {"PODGEN_DATABASE_URL": url},
             cwd=Path(__file__).resolve().parents[2],
             check=True,
