@@ -9,12 +9,12 @@ from botocore.stub import ANY, Stubber
 
 from podgen.domain.errors import ContractError
 from podgen.persistence.blob_staging import stage_blob
+from podgen.persistence.file_range import FileRange
 from podgen.persistence.objects import S3ObjectStore
 from podgen.persistence.s3_integrity import (
     MAX_OBJECT,
     MAX_PART,
     MAX_PARTS,
-    FileRange,
     checksums,
     encoded,
     full_checksum,

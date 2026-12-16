@@ -9,6 +9,7 @@ from uuid import UUID
 from podgen.domain.errors import ContractError
 
 from .blob_staging import BLOCK_SIZE, StagedObjectStore, stage_blob, verify
+from .file_range import FileRange
 
 
 class FileObjectStore(StagedObjectStore):
@@ -36,10 +37,9 @@ class FileObjectStore(StagedObjectStore):
         if not 0 <= start <= stop <= ref.byte_length:
             raise ContractError("invalid_media_range")
         try:
-            with self._path(project_id, ref.storage_key).open("rb") as source:
+            with FileRange(self._path(project_id, ref.storage_key), start, stop - start) as source:
                 if os.fstat(source.fileno()).st_size != ref.byte_length:
                     raise ContractError("blob_integrity_error")
-                source.seek(start)
                 yield source
         except OSError as error:
             raise ContractError("blob_integrity_error") from error

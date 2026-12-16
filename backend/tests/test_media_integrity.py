@@ -60,6 +60,8 @@ def test_mixed_publication_commits_audio_only_in_the_original_sql(repo, scope):
         assert "INSERT INTO blobs" in statements[-1] and "INSERT INTO media_block_hashes" in statements[-1]
         assert blob_publication.publish_staged(repo, p, batch) == [a, b, a, c]
     assert saved(repo, p) == {a.storage_key: hashes(raw), c.storage_key: b""}
+    with repo.objects.open_range(p, a, BLOCK_BYTES - 4, BLOCK_BYTES + 8) as span:
+        assert span.read() == b"x" * 4 + b"y" * 8 and not span.read(1)
     for start, stop in ((1, 3), (BLOCK_BYTES - 8, BLOCK_BYTES + 9), (0, len(raw))):
         data = b"".join(verified_range(repo.objects, p, a, hashes(raw), start, stop))
         assert data == raw[start:stop]

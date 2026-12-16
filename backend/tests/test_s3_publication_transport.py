@@ -12,8 +12,8 @@ from uuid import uuid4
 import boto3
 from botocore.config import Config
 
+from podgen.persistence.file_range import FileRange
 from podgen.persistence.objects import S3ObjectStore
-from podgen.persistence.s3_integrity import FileRange
 
 
 class GeneratedStream:

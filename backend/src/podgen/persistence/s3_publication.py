@@ -2,7 +2,8 @@
 
 from botocore.exceptions import ClientError
 
-from .s3_integrity import FileRange, check_receipt, checksums, encoded, full_checksum, part_size
+from .file_range import FileRange
+from .s3_integrity import check_receipt, checksums, encoded, full_checksum, part_size
 
 
 def error_code(error):

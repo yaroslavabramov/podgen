@@ -2,7 +2,6 @@
 
 import base64
 import hashlib
-import io
 
 from podgen.domain.errors import ContractError
 
@@ -56,39 +55,3 @@ def checksums(staged, size):
             raise ContractError("blob_integrity_error")
     composite = encoded(hashlib.sha256(b"".join(d for _, d in parts)).digest()) + f"-{len(parts)}"
     return parts, composite
-
-
-class FileRange(io.RawIOBase):
-    """A seekable upload body; SDK length/retry probes cannot cross a part boundary."""
-
-    def __init__(self, path, start, length):
-        self.source = path.open("rb")
-        self.start, self.length, self.position = start, length, 0
-        self.source.seek(start)
-
-    def readable(self):
-        return True
-
-    def seekable(self):
-        return True
-
-    def tell(self):
-        return self.position
-
-    def seek(self, offset, whence=0):
-        position = offset if whence == 0 else self.position + offset if whence == 1 else self.length + offset
-        if whence not in (0, 1, 2) or not 0 <= position <= self.length:
-            raise ValueError("invalid_part_seek")
-        self.source.seek(self.start + position)
-        self.position = position
-        return position
-
-    def read(self, size=-1):
-        remaining = self.length - self.position
-        data = self.source.read(remaining if size < 0 else min(size, remaining))
-        self.position += len(data)
-        return data
-
-    def close(self):
-        self.source.close()
-        super().close()
