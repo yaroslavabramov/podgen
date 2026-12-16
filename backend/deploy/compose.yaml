@@ -62,7 +62,7 @@ services:
   worker:
     <<: *live
     command: >-
-      python -m podgen.web_worker_cli --config /run/secrets/podgen.json
+      python -m podgen.web_worker_cli --config /run/secrets/worker.json
       --env-file /run/secrets/providers --status-host 0.0.0.0
       --command-slots 1 --preview-slots 1 ${PODGEN_PAID_FLAGS:-}
     environment:
@@ -71,7 +71,7 @@ services:
     secrets:
       - worker_db
       - providers
-      - podgen.json
+      - worker.json
       - source: worker_objects
         target: objects
     volumes:
@@ -113,6 +113,9 @@ networks:
 secrets:
   podgen.json:
     file: ${PODGEN_CONFIG_DIR:?Set the private configuration directory}/podgen.json
+  # Project only mode, objects and funding from podgen.json. Identity settings stay on the API.
+  worker.json:
+    file: ${PODGEN_CONFIG_DIR}/worker.json
   presets.json:
     file: ${PODGEN_CONFIG_DIR}/presets.json
   oidc:

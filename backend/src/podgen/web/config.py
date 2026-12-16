@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import ClassVar, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, TypeAdapter
 
 from podgen.domain.canonical import load_unique_json
 from podgen.domain.errors import ContractError
@@ -55,16 +55,23 @@ class WebConfig(PresetSelection):
         )
 
 
-class Installation(Input):
+class WorkerInstallation(Input):
     mode: Literal["hosted"]
     objects: dict
+    funding: FundingPolicy | None = None
+
+
+class Installation(WorkerInstallation):
     provider: Provider
     presets_file: str = Field(min_length=1)
     bundle_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     registration: Literal["closed", "open"] = "closed"
     traffic: TrafficLimits = Field(default_factory=TrafficLimits)
     approved_subjects: list[str] = Field(default_factory=list)
-    funding: FundingPolicy | None = None
+
+
+# Older CLI deployments pass the full installation to both processes.
+_WORKER_SETTINGS = TypeAdapter(WorkerInstallation | Installation)
 
 
 @dataclass(frozen=True)
@@ -83,10 +90,10 @@ class WorkspaceSettings(PresetSelection):
 class HostedConfig:
     database_url: str = field(repr=False)
     objects: S3Storage
-    provider: Provider
+    provider: Provider | None
     client_secret: str | None = field(repr=False)
     bundle: Bundle | None = field(repr=False)
-    bundle_hash: str
+    bundle_hash: str | None
     enable_paid_actions: bool = False
     enable_paid_previews: bool = False
     funding: FundingPolicy | None = None
@@ -97,29 +104,34 @@ class HostedConfig:
 
     @classmethod
     def load(cls, root, raw, paid, previews, *, worker):
-        settings = Installation.model_validate(raw)
-        bundle = None
-        if not worker:
+        if worker:
+            settings = _WORKER_SETTINGS.validate_python(raw)
+            browser = dict(provider=None, client_secret=None, bundle=None, bundle_hash=None)
+        else:
+            settings = Installation.model_validate(raw)
             bundle = Bundle.model_validate(
                 load_unique_json((root / settings.presets_file).read_bytes())
             ).check()
             if bundle.fingerprint != settings.bundle_hash:
                 raise ContractError("workspace_bundle_mismatch")
+            browser = dict(
+                provider=settings.provider,
+                client_secret=runtime_value("PODGEN_OIDC_CLIENT_SECRET"),
+                bundle=bundle,
+                bundle_hash=settings.bundle_hash,
+                registration=settings.registration,
+                traffic=settings.traffic,
+                approved_subjects=frozenset(settings.approved_subjects),
+            )
         if (paid or previews) and settings.funding is None:
             raise ContractError("funding_policy_required")
         return cls(
             database_url=runtime_value("PODGEN_DATABASE_URL"),
             objects=parse_storage(settings.objects, hosted=True),
-            provider=settings.provider,
-            client_secret=None if worker else runtime_value("PODGEN_OIDC_CLIENT_SECRET"),
-            bundle=bundle,
-            bundle_hash=settings.bundle_hash,
             enable_paid_actions=paid,
             enable_paid_previews=previews,
             funding=settings.funding,
-            registration=settings.registration,
-            traffic=settings.traffic,
-            approved_subjects=frozenset(settings.approved_subjects),
+            **browser,
         )
 
     def bind(self, body, *, presets):
