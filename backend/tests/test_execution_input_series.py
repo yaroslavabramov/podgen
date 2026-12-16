@@ -80,16 +80,26 @@ def test_repair_preserves_untouched_prefixes_and_releases_only_unused_rows(repo,
     execute = expansions.query
 
     def interrupt(tx, sql, **params):
-        if sql == expansions._PAGE:
-            raise RuntimeError("interrupted rebuild")
-        return execute(tx, sql, **params)
+        nonlocal pages
+        result = execute(tx, sql, **params)
+        if expansions._PAGE in sql:
+            pages += 1
+            if pages == stop_after:
+                raise RuntimeError("interrupted rebuild")
+        return result
 
-    with monkeypatch.context() as failure:
-        failure.setattr(expansions, "query", interrupt)
-        with pytest.raises(RuntimeError, match="interrupted rebuild"):
-            refresh(repo, project, sets[1])
-    assert _snapshot(db, project) == before
-    assert _points(db, project) == points
+    # The first page shares a statement with the projection. Exercise both
+    # rollback after that write and rollback after a subsequent page.
+    for stop_after in (1, 2):
+        pages = 0
+        with monkeypatch.context() as failure:
+            failure.setattr(expansions, "PAGE_SIZE", 1)
+            failure.setattr(expansions, "query", interrupt)
+            with pytest.raises(RuntimeError, match="interrupted rebuild"):
+                refresh(repo, project, sets[1])
+        assert pages == stop_after
+        assert _snapshot(db, project) == before
+        assert _points(db, project) == points
 
     refresh(repo, project, sets[1])
     assert _snapshot(db, project) == before
