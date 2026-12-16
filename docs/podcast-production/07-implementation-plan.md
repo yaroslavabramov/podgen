@@ -62,7 +62,7 @@ Keep raw traces and private replays out of Git.
   two writers, interrupt uploads and crash before and after each commit.
   Retry rolled-back database work only. Preserve uncertain submissions for
   reconciliation and never resubmit completed work.
-- [ ] **A7. Qualify the complete change.** Run the comparisons below against the
+- [x] **A7. Qualify the complete change.** Run the comparisons below against the
   original revision and the combined candidate. Exercise migrations on populated
   copies, rebuild derived data from retained facts and rehearse rollback with
   in-flight episodes. Retire superseded paths once compatibility is verified.

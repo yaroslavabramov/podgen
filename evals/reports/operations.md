@@ -260,3 +260,186 @@ reservation or failed before recording the response. The corrected path
 preserves uncertain exposure, accepts a later priced receipt and keeps
 its cost on a subsequent incomplete replay. Confirmed rejection releases
 the hold. These are provider cost facts in the execution journal.
+
+### Combined storage qualification
+
+The same coordinator fixtures ran on `e1072b61` and `1b047227`.
+The budgets above include HTTP preparation, each handoff, final
+assembly and the read-only resume. Export and the unrelated append test are
+counted separately here.
+
+| Follow-ups | New coordinator invocations | SQL before / after | Transactions before / after | New export | Read before / after append |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 0 | 3,344 | 4,804 / 3,462 | 838 / 693 | 860 | 4 / 4 |
+| 1 | 722 + 3,506 | 6,137 / 4,346 | 1,083 / 891 | 911 | 4 / 4 |
+| 2 | 722 + 797 + 3,548 | 7,482 / 5,185 | 1,326 / 1,082 | 962 | 4 / 4 |
+| 4 | 722 + 797 + 819 + 820 + 3,549 | 10,416 / 6,825 | 1,822 / 1,456 | 1,064 | 4 / 4 |
+
+Each row adds 68 setup, 46 HTTP and four completed-resume statements. At four
+returns, the average additional cost including the extra model turns fell from
+1,403 to 841 statements per return. The first return requires two more turns,
+each subsequent return one. No identical read repeated inside a transaction on
+the candidate through completed resume. An unrelated append changed no resource
+sets. The populated template reproduced both endpoint SQL and transaction
+counts. No paid service or live database was used.
+
+The captured provider requests matched after replacing the run and invocation
+IDs. At both endpoints there was one initial research request, one contents
+call plus one contents/submit/get sequence per return, a count for every model
+generation and a single speech request. No additional call occurred on resume.
+The WAV hashes matched. At 1 / 8 / 32 documents the complete scaling operation
+with 17 generations, the corresponding source fetches and two resumes took
+4,197 / 4,761 / 6,856 statements.
+
+#### Server and storage totals
+
+Medians of three interleaved pairs per endpoint include export and the
+append control. Database time counts the inclusive top-level statements.
+Neither fixture spilled to temporary files.
+
+| Complete operation | Zero before / after | Four before / after |
+| --- | ---: | ---: |
+| Client statements | 5,791 / 4,337 | 12,052 / 7,904 |
+| PostgreSQL top level | 8,101 / 6,291 | 16,457 / 11,407 |
+| Nested statements | 17,751 / 3,164 | 26,565 / 6,995 |
+| Top-level rows | 15,093 / 12,841 | 39,699 / 24,903 |
+| Shared buffer hits | 356,014 / 257,104 | 1,217,539 / 598,498 |
+| WAL bytes | 2,790,567 / 2,690,867 | 10,174,347 / 6,442,195 |
+| Object bytes read | 6,077,760 / 6,075,965 | 7,237,736 / 7,227,645 |
+| Object bytes published | 3,037,991 / 3,037,991 | 3,470,942 / 3,470,942 |
+| Server execution (ms) | 652 / 462 | 1,425 / 869 |
+| Wall time (s) | 9.10 / 8.73 | 15.56 / 12.00 |
+| Peak RSS (MB) | 1,020 / 1,290 | 1,088 / 1,301 |
+
+The pool also probes a reused connection before checkout. The driver sends
+an empty command, invisible to both statement counters. Through completed
+resume these round trips fell from 834 to 689 at zero returns and from
+1,818 to 1,452 at four. Median cumulative local probe times were 50 / 43
+and 101 / 78 ms. Database proximity matters for this workload.
+
+At 32 documents, shared buffer hits fell from 1,530,105 to 856,437
+and WAL bytes from 14,295,344 to 14,152,726. At eight documents WAL
+grew from 5,208,305 to 5,255,059 bytes (+0.90%). Inserting the same 48
+resource batches produced 48,586 extra bytes. The whole operation wrote
+19,337 / 19,332 WAL records and dirtied 597 / 613 shared blocks. There was
+no extra rebind or content upload. None of these probes produced a logged
+lock wait above one second.
+
+The synthetic runs show a higher median memory high-water mark. To isolate
+it, two additional pairs tracked peak RSS across model construction and
+inference. Immediately before local retrieval the process used 257 / 249 MB
+and 261 / 243 MB. Loading the two ONNX networks alone raised those peaks to
+928 / 1,056 MB and 926 / 925 MB. The final peaks were 1,102 / 1,121 MB
+and 1,105 / 1,104 MB. These pairs on `bd5e480c` reproduced the same SQL,
+provider requests and WAV. Considerable variation occurs within native model
+loading. There is no demonstrated reduction in memory use. Size workers
+against measured peaks under load, including retrieval.
+
+#### Retained episode
+
+The [offline replay](../../backend/benchmarks/offline_episode_replay/README.md)
+used the 14 November hieroglyphs episode. The original writer (`1bac25fc`)
+first committed the writing manifest using the retained research and fetch
+responses. Both revisions then migrated the same in-flight snapshot, before
+any model or speech submission. This preserves the original compiler settings.
+The prior 28 research exchanges and source acquisition were outside these
+timings. The coordinator fixtures above cover admission from scratch.
+
+With outbound IP traffic blocked at the OS level, each run recomputed local
+retrieval, checked all 84 native
+generation requests and all 84 native counts, and replayed two speech responses.
+The 53-document input, review evidence, individual counts and usage, total
+reservation, research costs, accepted script hash and WAV bytes matched.
+Each read 675,112,148 object bytes and published 379,061,814 bytes. A completed
+resume took four queries and made no external requests.
+
+| Retained operation | Before | After |
+| --- | ---: | ---: |
+| Client statements, including export | 13,949 | 10,223 |
+| Writing / audio / export | 11,942 / 431 / 1,523 | 8,701 / 401 / 1,084 |
+| Transactions | 2,556 | 2,346 |
+| Top-level / nested statements | 19,687 / 40,268 | 15,541 / 23,785 |
+| Rows | 90,027 | 76,105 |
+| Shared buffer hits / reads | 7,110,006 / 929 | 4,198,622 / 881 |
+| WAL bytes | 80,639,154 | 80,635,378 |
+| Server execution (ms) | 13,186 | 8,598 |
+| Wall time (s) | 398.33 | 301.93 |
+| Peak RSS (MB) | 1,403 | 1,334 |
+
+These are single-run measurements on an isolated local database. The
+independent cold read used 13 additional statements in each case. No
+temporary blocks were written. Most WAL came from the same 208 full-text
+indexing batches (about 56 MB). The largest savings came during writing,
+with little change in the work of the audio phase.
+
+#### Migration and HTTP
+
+A populated 0043 → 0046 → 0043 round trip preserved nine table checksums.
+Both application revisions read writing revision 6. The older application
+paused it at revision 7. The upgraded application observed the pause and
+recorded a resume at 8. Rebuilding 12 expansions reproduced all 13,826
+resource rows and bindings. Their order-dependent digest changed once when
+the new deterministic order took effect, then stayed identical on the second
+rebuild. Eight older private journal cases passed with both retained and
+publicly reachable historical producer revisions.
+
+On the same completed episode the [HTTP probe](../../backend/benchmarks/web_interface/README.md)
+used 2 statements for the episode list, 2 for shows, 3 for detail, 14 for
+script, 11 for plan and 9 for sources on both revisions. History changed
+from 3 to 2. The first waveform request read 105,367,680 PCM bytes (25 SQL),
+the next read none (24 SQL). A 65,536-byte audio range returned HTTP 206
+with 22 statements. This was the local adapter with the original media
+format. Hosted delivery requires its own object-store and access measurements.
+
+At 4,096 runs with one show and one command per episode, an additional
+prepared-query test exposed a library scan. With a generic plan, lookup by
+ID inspected all 4,096 rows and the first page touched 24,713 shared buffers.
+The [predicate change](../../backend/src/podgen/web/library.py) in `bd5e480c`
+selects one run for detail and 51 for a page with lookahead. Both prepared
+plan modes used the same indexes. Shared buffer hits for a generic first page
+fell to 311 and elapsed database time from 11.27 to 0.21 ms. The regression
+test checks row visits independently of timing and fixture-specific costs.
+
+#### Work hidden by a stable query count
+
+On one retained set with 1,126 requirements, adding 4,096 unrelated hash
+revocations increased a single live check from 0.45 to 218 ms. The old join
+rejected 1,466,368 pairs. Probing selected entries and their indexed hashes
+took 1.49 ms with the same withdrawals. A separate test with 21,710 private
+entries reached one hash only via a semantic link. At 4,096 and 65,536
+unrelated withdrawals that check took 0.62 and 0.70 ms. Revoking the selected
+hash closed access through the live, private, current and runtime readers.
+The [prepared-plan regression](../../backend/tests/test_live_authorization_plan.py)
+checks both generic and custom plans. A twelve-set read with 65,536 past
+dependency changes took 38.4 / 0.49 ms after switching to an indexed lookup
+of the latest change per owner before checking individual subjects.
+
+On 52 indexed documents (4,021 chunks) a generic query plan could repeat 52
+index reads for each of the 52 documents while recovering aliases. Now only
+the coordinates, hash and score are materialized within a search branch.
+Twenty retained searches over three branches returned identical scores and
+all 4,312 rows, including ordered aliases, in each of the three PostgreSQL
+planning modes. On a completed index the 60 statements used 1,118,060 /
+343,928 shared buffer hits with generic plans and 409,796 / 343,928 under
+automatic selection. Elapsed time was 1.94 / 1.16 s and 1.16 / 1.20 s
+respectively, with no temporary blocks. This is a separate query comparison,
+not an estimate of inference latency.
+
+At 520 documents with 40,210 chunks, one retained search returned all 288
+expected rows across three 96-result branches. The generic plan took 8.34 /
+1.36 s. Its buffer accesses fell from 4.48 million to 404 thousand. The custom
+plan took 1.05 s in both cases with 343,300 / 305,831 accesses. At 4 MiB of
+PostgreSQL work memory, temporary writes for the three statements rose from
+313 to 1,722 blocks on the generic plan and from 505 to 1,916 (15 MiB) on
+the custom plan. There was no spill on a single-document search in that same
+index. Allow for temporary storage when serving broad queries in parallel.
+
+An initial replay without planner statistics showed 9,297 unexpected calls
+to the JSON normalization function. On a completed copy, each explicit
+ANALYZE evaluated the partial index predicate on all 9,334 tool records.
+The new function is visible as SQL inside that operation. Three ANALYZE
+runs per implementation had median wall times of 412 ms before and 263 ms
+after. Allowing the expression to be inlined hid those calls but cost 311 ms.
+The release comparison runs ANALYZE and a checkpoint **before** starting
+the counters, exclusively on disposable PostgreSQL clusters. Production
+vacuuming and checkpoints remain enabled.
