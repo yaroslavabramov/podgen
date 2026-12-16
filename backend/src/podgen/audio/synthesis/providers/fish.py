@@ -1,9 +1,12 @@
 from podgen.domain.errors import ContractError
 
+from ..limits import UNRESTRICTED
 from .common import audio_result, options, prepared, voices
 
 
 class Fish:
+    limits = UNRESTRICTED
+
     def prepare(self, profile, source):
         cast = voices(profile, source)
         if profile.output_format not in ("wav", "pcm_s16le") or profile.sample_rate_hz not in (

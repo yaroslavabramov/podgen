@@ -9,6 +9,10 @@ from tests.research_material_provider import ResearchProvider
 
 
 class LongScriptProvider(ResearchProvider):
+    def __init__(self, *, observations=5):
+        super().__init__()
+        self.observations = observations
+
     def submit(self, body, *, client_request_id):
         raw = super().submit(body, client_request_id=client_request_id)
         if body["metadata"]["podgen_stage"] == "draft":
@@ -22,7 +26,7 @@ class LongScriptProvider(ResearchProvider):
                     text=f"Following observation {index}. "
                     + "The recorded chronology is examined in its stated context. " * 2,
                 )
-                for index in range(5)
+                for index in range(self.observations)
             )
             output["text"] = json.dumps(result)
             return WireReply(json.dumps(value).encode())

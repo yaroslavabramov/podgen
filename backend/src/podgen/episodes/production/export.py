@@ -11,7 +11,7 @@ from podgen.runtime.evaluation.audio.export_directory import bind_directory, wri
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.export import export_run
 
-from .audio import configuration
+from .audio import render_id
 from .contracts import ProductionConfig
 from .editorial_recovery import revision_allowance
 
@@ -39,7 +39,6 @@ def status(row):
 def export(journal, folder):
     from uuid import uuid5
 
-    from podgen.domain.contracts.common import RuntimeRef
     from podgen.runtime.evaluation.audio.assembly.contracts import AssemblyConfig
     from podgen.runtime.evaluation.journal import EvaluationJournal
     from podgen.runtime.evaluation.reading_outcome import read_outcome
@@ -72,8 +71,7 @@ def export(journal, folder):
         outcome = read_outcome(writing, UUID(progress["writing_run_id"]))
         if outcome is None or outcome["status"] != "keep":
             raise ContractError("episode_export_requires_native_keep_outcome")
-        render = configuration(config, RuntimeRef.model_validate(progress["outcome_ref"]), outcome["output"])
-        audio = AudioJournal(journal.repo, journal.project, render.run_id)
+        audio = AudioJournal(journal.repo, journal.project, render_id(config))
         from podgen.runtime.evaluation.audio.assembly.contracts import prefix
 
         rounds = (progress.get("audio_verification") or {}).get("repair_rounds", 0)

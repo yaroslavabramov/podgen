@@ -66,9 +66,23 @@ The [episode checkpoint](../../backend/src/podgen/episodes/production/progress.p
 
 Supplemental research continues the same accepted plan. The ordinary process permits two completed script rewrites in total across material continuations. The settings pin the research-job allowance and the audio budget. A stop exposes the failed stage and reason. Replaying an uncertain paid operation as a new submission can bill it twice.
 
-The synthesizer covers every utterance in order. Oversize utterances are split on sentence boundaries, then words. The assembler checks full character coverage against the exact source script. Under `ffmpeg-assembly-input/1`, local preprocessing retains the decoded PCM and applies loudness adjustment to the assembled master. A new processing revision may reuse a verified provider response without another TTS call.
+### Speech requests
 
-Audio covers every utterance in order. Ordinary utterances stay whole; overlong ones are split by sentence, then by word. Assembly checks exact character coverage against the script version and never adjusts tempo. Full-render parts are processed under `ffmpeg-assembly-input/1`: the decoded PCM is kept as received and loudness is changed once, after the master is assembled. A saved successful TTS response can be reprocessed by a new local revision without new synthesis; earlier errors and PCM stay in the archive.
+New episodes save `provider-speech-parts/1` in their initial checkpoint.
+The [partitioner](../../backend/src/podgen/episodes/production/speech_parts.py)
+applies the operator's `audio_max_part_characters` ceiling and the selected
+adapter's limits together. The ElevenLabs adapter accepts 2,000 characters.
+Inworld accepts 2,000 UTF-16 units and 100 utterances. MiniMax counts inserted
+newlines within its 9,999-character maximum. The Fish and Gemini adapters add
+no local text ceiling. Older checkpoints retain their original partition policy.
+
+Keep an utterance whole when it fits. Otherwise prefer sentence boundaries,
+then word boundaries, then a character boundary. Offsets address the spoken
+projection. Assembly checks the entire approved text in order and preserves
+tempo. Under `ffmpeg-assembly-input/1`, local preprocessing retains decoded PCM
+and loudness adjustment runs once on the assembled master. A local processing
+revision can reuse a saved successful synthesis response. Earlier errors and
+PCM remain in the archive.
 
 `assembled` means the master exists and acoustic review is pending. `production_ready` remains false until the product’s release requirements have been satisfied.
 

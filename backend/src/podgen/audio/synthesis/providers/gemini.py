@@ -1,9 +1,12 @@
 from podgen.domain.errors import ContractError
 
+from ..limits import UNRESTRICTED
 from .common import audio_result, b64, json_response, options, prepared, voices
 
 
 class Gemini:
+    limits = UNRESTRICTED
+
     def prepare(self, profile, source):
         cast = voices(profile, source)
         if len(cast) > 2 or profile.output_format != "wav" or profile.sample_rate_hz != 24000:

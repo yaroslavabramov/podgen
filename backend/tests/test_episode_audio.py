@@ -85,20 +85,20 @@ def test_full_native_render_has_more_than_two_parts_and_exact_assembly_coverage(
     repo, scope, producer, monkeypatch
 ):
     config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
-    config = config.model_copy(
-        update=dict(settings=config.settings.model_copy(update=dict(audio_max_part_characters=256)))
-    )
-    provider = LongScriptProvider()
+    # The operator permits 6,000 characters, but this adapter accepts at most 2,000.
+    provider = LongScriptProvider(observations=31)
     runner.writer.provider_factory = lambda _: provider
     prepare(repo, scope[0], config)
     result = runner.run()
     assert result["status"] == "assembled" and len(speech.calls) > 2
+    assert sum(call.text_characters for call in speech.calls) > 4_000
+    assert all(call.text_characters <= 2_000 for call in speech.calls)
     assembly_ref = RuntimeRef.model_validate(result["progress"]["assembly_ref"])
     assembled = repo.get_runtime(scope[0], assembly_ref)
     audio = AudioJournal(repo, scope[0], uuid5(config.run_id, "audio-render/1"))
     assert audio.get("manifest")["contract"] == "episode-audio-render-manifest/1"
     assert len(assembled["frame_map"]) == len(speech.calls)
-    assert assembled["coverage"]["full_script"] and assembled["coverage"]["utterances"] == 6
+    assert assembled["coverage"]["full_script"] and assembled["coverage"]["utterances"] == 32
     assert not assembled["production_ready"] and assembled["acoustic_verdict"] == "pending"
     assert assembled["pcm_assembly"]["tempo_changed"] is False
     assert runner.run() == result and len(speech.calls) == len(assembled["frame_map"])

@@ -1,6 +1,5 @@
 """Full ordered rendering using the existing synthesis, attempt and assembly owners."""
 
-import re
 from typing import Literal
 from uuid import uuid5
 
@@ -20,6 +19,8 @@ from podgen.runtime.evaluation.reading_validation import read_descriptor
 
 from .recognition import audit_config, verify
 from .recognition import retry_recognition as retry_recognition
+from .speech_parts import KEY as PARTITION_KEY
+from .speech_parts import limits_for, partition
 
 
 class FullRenderConfig(TargetedComparisonConfig):
@@ -35,54 +36,11 @@ class FullRenderConfig(TargetedComparisonConfig):
         return ASSEMBLY_INPUT
 
 
-def partition(script, outcome_ref, limit, speaker_voices=None, *, speech_projection=None):
-    fragments, selections, size = [], [], 0
-
-    def flush():
-        nonlocal selections, size
-        if selections:
-            fragments.append(
-                Fragment(
-                    fragment_id=f"part-{len(fragments) + 1:04d}",
-                    outcome_ref=outcome_ref,
-                    selections=selections,
-                    speech_projection=speech_projection,
-                    **(dict(speaker_voices=speaker_voices) if speaker_voices else {}),
-                )
-            )
-            selections, size = [], 0
-
-    for index, utterance in speech.spoken_rows(script, speech_projection):
-        text, start = utterance["text"], 0
-        if size + len(text) > limit:
-            flush()
-        if len(text) <= limit:
-            selections.append(dict(utterance_index=index, start_char=0, end_char=len(text)))
-            size += len(text)
-            continue
-        boundaries = [m.end() for m in re.finditer(r'[.!?…][»"\)\]]*\s+|\n+', text)]
-        while start < len(text):
-            if size == limit:
-                flush()
-            end = min(len(text), start + limit - size)
-            if end < len(text):
-                natural = [boundary for boundary in boundaries if start < boundary <= end]
-                if natural:
-                    end = natural[-1]
-                else:
-                    boundary = text.rfind(" ", start, end)
-                    if boundary > start:
-                        end = boundary + 1
-            selections.append(dict(utterance_index=index, start_char=start, end_char=end))
-            size += end - start
-            start = end
-            if start < len(text):
-                flush()
-    flush()
-    return fragments
+def render_id(config):
+    return uuid5(config.run_id, "audio-render/2" if config.settings.audio_verification else "audio-render/1")
 
 
-def configuration(config, outcome, script, *, speech_projection=None):
+def configuration(config, outcome, script, *, speech_projection=None, partition_version=None):
     profile = config.settings.audio_profile
     provider = profile.synthesis.provider
     voices = {host.speaker_id: host.voice_id for host in config.hosts.hosts} if config.hosts else None
@@ -92,11 +50,12 @@ def configuration(config, outcome, script, *, speech_projection=None):
         config.settings.audio_max_part_characters,
         voices,
         speech_projection=speech_projection,
+        limits=limits_for(provider, partition_version),
     )
     verification = config.settings.audio_verification
     # A verified render may retake every part once per repair round.
     return FullRenderConfig(
-        run_id=uuid5(config.run_id, "audio-render/2" if verification else "audio-render/1"),
+        run_id=render_id(config),
         providers=[provider],
         profiles=[profile],
         fragments=parts,
@@ -120,7 +79,11 @@ def render(parent, config, progress, transport, recognition_transport=None, *, r
         raise ContractError("episode_audio_requires_native_keep_outcome")
     outcome = RuntimeRef.model_validate(progress["outcome_ref"])
     render_config = configuration(
-        config, outcome, checked["output"], speech_projection=progress.get(speech.KEY)
+        config,
+        outcome,
+        checked["output"],
+        speech_projection=progress.get(speech.KEY),
+        partition_version=progress.get(PARTITION_KEY),
     )
     audio = AudioJournal(parent.repo, parent.project, render_config.run_id)
     with audio.lock():

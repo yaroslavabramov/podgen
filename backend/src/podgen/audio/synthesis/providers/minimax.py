@@ -1,16 +1,19 @@
 from podgen.domain.errors import ContractError
 
+from ..limits import ScriptLimits
 from .common import audio_result, json_response, options, prepared, voices
 
 
 class MiniMax:
+    limits = ScriptLimits(max_units=9_999, separator="\n")
+
     def prepare(self, profile, source):
         cast = voices(profile, source)
         if len(cast) != 1:
             raise ContractError("minimax_joint_dialogue_not_supported")
-        text = "\n".join(u.text for u in source.utterances)
-        if len(text) >= 10000:
+        if not self.limits.accepts(source.utterances):
             raise ContractError("minimax_text_limit")
+        text = self.limits.separator.join(u.text for u in source.utterances)
         if source.direction.style:
             raise ContractError("minimax_freeform_style_not_supported")
         if profile.sample_rate_hz not in (8000, 16000, 22050, 24000, 32000, 44100):

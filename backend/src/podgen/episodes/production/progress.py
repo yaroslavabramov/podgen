@@ -12,7 +12,7 @@ from podgen.runtime.evaluation import episode_editorial_policy
 from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
 from podgen.writing import plan_editing
 
-from . import dossier
+from . import dossier, speech_parts
 from .contracts import ProductionConfig
 
 
@@ -22,6 +22,7 @@ class Checkpoint(TypedDict, total=False):
     initial_research_brief: str
     source_loader: str
     speech_projection: str
+    audio_partition: str
     plan_editorial_policy: str
     episode_editorial_policy: str
     initial_writing_cost_usd: str
@@ -60,6 +61,7 @@ def initial_checkpoint(config: ProductionConfig) -> Checkpoint:
         dossier.KEY: dossier.select(config.settings.research_instructions),
         "source_loader": CONTENTS,
         **speech.pin(config.hosts),
+        speech_parts.KEY: speech_parts.VERSION,
         plan_editing.KEY: plan_editing.DIRECT,
         episode_editorial_policy.KEY: episode_editorial_policy.VERSION,
         episode_editorial_policy.INITIAL_COST_KEY: (

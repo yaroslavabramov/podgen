@@ -1,13 +1,15 @@
 from podgen.domain.errors import ContractError
 
+from ..limits import ScriptLimits
 from .common import audio_result, b64, json_response, options, prepared, voices
 
 
 class Inworld:
+    limits = ScriptLimits(max_units=2_000, max_utterances=100, utf16=True)
+
     def prepare(self, profile, source):
         cast = voices(profile, source)
-        text_units = sum(len(u.text.encode("utf-16-le")) // 2 for u in source.utterances)
-        if not 1 <= len(source.utterances) <= 100 or text_units > 2000:
+        if not self.limits.accepts(source.utterances):
             raise ContractError("inworld_script_utf16_limit")
         if source.direction.style:
             raise ContractError("inworld_direction_requires_explicit_inline_tag_plan")

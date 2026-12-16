@@ -7,6 +7,8 @@ from pydantic import Field, JsonValue, model_validator
 from podgen.audio.http import HttpReceipt as HttpReceipt
 from podgen.domain.contracts.common import Contract, Text
 
+from .limits import ScriptLimits
+
 Provider = Literal["elevenlabs", "gemini", "inworld", "fish", "minimax"]
 MODELS = dict(
     elevenlabs="eleven_v4",
@@ -80,5 +82,7 @@ class SynthesizedAudio:
 
 
 class SynthesisPort(Protocol):
+    limits: ScriptLimits
+
     def prepare(self, profile: SynthesisProfile, source: SynthesisInput) -> PreparedRequest: ...
     def decode(self, request: PreparedRequest, receipt: HttpReceipt) -> SynthesizedAudio: ...

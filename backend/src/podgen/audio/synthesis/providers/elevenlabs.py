@@ -1,9 +1,12 @@
 from podgen.domain.errors import ContractError
 
+from ..limits import ScriptLimits
 from .common import audio_result, b64, json_response, options, prepared, voices
 
 
 class ElevenLabs:
+    limits = ScriptLimits(max_units=2_000)
+
     def prepare(self, profile, source):
         cast = voices(profile, source)
         if profile.output_format not in ("wav", "pcm_s16le") or profile.sample_rate_hz not in (
@@ -15,7 +18,7 @@ class ElevenLabs:
             raise ContractError("unsupported_eleven_lossless_format")
         if source.direction.style:
             raise ContractError("eleven_direction_requires_explicit_inline_tag_plan")
-        if sum(len(u.text) for u in source.utterances) > 2000:
+        if not self.limits.accepts(source.utterances):
             raise ContractError("eleven_dialogue_reliable_text_limit")
         body = dict(
             inputs=[dict(text=u.text, voice_id=cast[u.speaker]) for u in source.utterances],
