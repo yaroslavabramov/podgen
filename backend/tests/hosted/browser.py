@@ -1,4 +1,4 @@
-"""Exercise the real browser session, same-origin and pricing contracts with a simulated issuer."""
+"""Exercise the real browser session and same-origin contracts with a simulated issuer."""
 
 from uuid import uuid4
 

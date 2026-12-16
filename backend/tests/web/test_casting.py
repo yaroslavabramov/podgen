@@ -117,7 +117,7 @@ def test_voice_sample_consent_concurrency_native_reuse_and_audio(web, monkeypatc
         prepare_voice(auditions, config, p.id, p.fingerprint, "fresh", Voices())["audition_id"]
         == row["audition_id"]
     )
-    with pytest.raises(Conflict, match="audition_quote_changed"):
+    with pytest.raises(Conflict, match="audition_confirmation_changed"):
         auditions.enqueue(row["audition_id"], "0" * 64, True, available=lambda tx: True)
     with pytest.raises(Conflict, match="paid_previews_disabled"):
         auditions.enqueue(
@@ -230,7 +230,7 @@ def test_voice_unknown_outcome_never_resubmits(web):
     first = run_preview(auditions, job, audio_transport=transport)
     assert first["status"] == "interrupted"
     assert claim_preview(auditions) is None
-    with pytest.raises(Conflict, match="audition_quote_changed"):
+    with pytest.raises(Conflict, match="audition_confirmation_changed"):
         auditions.enqueue(
             row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True
         )
@@ -330,7 +330,7 @@ def test_new_cast_defaults_are_independent_of_host_names_and_assigned_roles(
     assert {h.manner_preset for h in c.hosts} == {"thoughtful", "curious"}
 
 
-def test_concurrent_audition_preparation_has_one_exact_quote_and_manifest(web):
+def test_concurrent_audition_preparation_has_one_exact_confirmation_and_manifest(web):
     client, _, config, _ = web
     preset = config.presets["local"]
     body = AuditionInput(
