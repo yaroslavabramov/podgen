@@ -12,6 +12,42 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Atomic private checkpoints through migration 0066
+
+The [hosted editor order](../../backend/tests/hosted/test_order_lifecycle.py) ran on fresh PostgreSQL 17 databases with Procrastinate and local file storage. Both runs served 20 HTTP requests and delivered the same 432,102-byte WAV. Each submitted and polled research once, counted and submitted 17 model requests and ran synthesis and recognition once.
+
+| Measurement | 05591292 | 0066 |
+| --- | ---: | ---: |
+| Application SQL statements | 1,462 | 1,430 |
+| Transactions | 503 | 426 |
+| Object publications | 108 | 22 |
+| Object bytes published | 3,393,419 | 1,691,963 |
+| Object bytes read | 5,104,785 | 3,289,148 |
+| PostgreSQL top-level calls | 2,733 | 2,558 |
+| Nested calls | 2,002 | 1,995 |
+| WAL bytes from top-level statements | 1,470,946 | 2,198,669 |
+| Top-level execution time, ms | 287 | 769 |
+| Peak RSS, MiB | 1,151 | 993 |
+
+A checkpoint now commits private provider bytes, the event and the run revision together. Removing object uploads also removes the second authorization pass after upload. The manifest binds prompt and profile references once. The number of input generations fell from 12 to 9. All 93 checkpoints remain, including separate evidence for intent, count and provider response. Each checkpoint still loads its current state and appends its change in two statements.
+
+The database now holds 70 distinct private bodies totalling 1,701,136 bytes for this order. The object counts exclude database transfers. WAL grew and the client SQL reduction was small. These local runs under varying machine load establish no latency or throughput improvement.
+
+A repeat of 05591292 under the later machine load took 792 ms of top-level SQL time and wrote 1,495,946 WAL bytes. Both baseline runs used 1,462 statements and 503 transactions. Of the final 1,430 statements, 186 loaded and appended checkpoints, 96 loaded runtime dependencies, 52 loaded artifact dependencies and 58 rechecked live facts over previously loaded references. The two-store checkpoint protocol accounted for much of the file traffic and only a small fraction of SQL.
+
+The API can read a certified outcome but cannot write its proof or read raw provider bytes. Missing proof on an existing outcome blocks reads and resume. The explicit audit remains available. A file-backed migration test verified rollback on a missing source and recovery after restoring it. Local MinIO covered cleanup and restore inventory. Migration from a populated S3 bucket was not exercised.
+
+The [handoff benchmark](../../backend/benchmarks/test_episode_handoffs.py) includes assembly, export and completed resume. The comparison uses the previous recorded release cases. Provider calls, search counts and audio hashes matched. Completed resume remained at four statements. Export fetches small provider bodies by page. Ordinary API and catalog reads omit these bytes.
+
+| Follow-ups | SQL before → after | Export SQL before → after | Object bytes read / published after | Peak RSS after, MiB |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1,218 → 1,187 | 80 → 80 | 2,397,897 / 1,361,576 | 985 |
+| 1 | 1,695 → 1,667 | 93 → 93 | 2,420,487 / 1,367,205 | 959 |
+| 2 | 2,151 → 2,127 | 104 → 104 | 2,443,198 / 1,372,834 | 1,033 |
+| 4 | 3,053 → 3,037 | 126 → 126 | 2,488,378 / 1,384,092 | 995 |
+
+Before removing the legacy recertification path, two worker processes completed separate workspaces with 12.3 seconds of production overlap. Sampling every 100 ms observed at most 10 sessions including the API, 2 active queries and 0 sessions waiting on locks. This verifies parallel progress only. Large histories, sustained traffic, remote storage latency and production recovery time remain unmeasured.
+
 ## Reading dependencies and publishing checkpoints
 
 We ran the [hosted editor order](../../backend/tests/hosted/test_order_lifecycle.py) on both revisions in succession with PostgreSQL 17, Procrastinate and file storage. Both orders served 20 HTTP requests and delivered identical 432,102-byte WAV files. They read 5,104,785 bytes and published 3,393,419 bytes each. Provider activity matched across runs, including one research submission and poll, 17 counts, 17 model submissions, one synthesis and one recognition.
