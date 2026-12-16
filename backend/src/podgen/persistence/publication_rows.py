@@ -1,7 +1,10 @@
 """Compile validated artifact nodes into canonical rows and relationship batches."""
 
 from datetime import datetime, timezone
+from itertools import zip_longest
 from uuid import UUID, uuid4
+
+from sqlalchemy import column, literal, table, update
 
 from podgen.domain.canonical import content_hash, digest, sorted_refs
 from podgen.domain.contracts.common import ArtifactRef, BlobRef
@@ -9,6 +12,7 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import LINEAGE_FIELDS, check_subtype
 
 from .artifact_policy import CONFIG_KINDS
+from .batch_insert import insert_pages
 from .database import json_text
 
 
@@ -178,3 +182,28 @@ def encoded(table, rows):
         "outbox": ("payload",),
     }.get(table, ())
     return [dict(row, **{key: json_text(row[key]) for key in columns}) for row in rows], columns
+
+
+def _relation_pages(name, group):
+    rows, columns = encoded(name, group)
+    unique = {tuple(row.items()): row for row in rows}
+    # CTEs for different tables share column names. Give each scalar its own
+    # parameter so SQLAlchemy cannot bind e.g. two input_id columns together.
+    values = ({k: v if k in columns else literal(v) for k, v in row.items()} for row in unique.values())
+    yield from insert_pages(name, values, json_columns=columns)
+
+
+def publish_relations(tx, project, groups, count):
+    """All independent links and outbox rows reference already inserted parents."""
+    projects = table("projects", column("project_id"), column("validity_version"))
+    advance = (
+        update(projects)
+        .where(projects.c.project_id == project)
+        .values(validity_version=projects.c.validity_version + count)
+    )
+    pages = [_relation_pages(name, groups[name]) for name in TABLES[2:] if groups[name]]
+    for index, page in enumerate(zip_longest(*pages)):
+        statements = [statement for statement in page if statement is not None]
+        # Every new revision emits one outbox event. Advance once per batch.
+        main = advance if index == 0 else statements.pop()
+        tx.execute(main.add_cte(*(statement.cte() for statement in statements)))

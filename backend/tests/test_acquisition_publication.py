@@ -242,7 +242,8 @@ async def test_finished_document_transition_work(repo, scope, producer, monkeypa
         phases[phase[0]]["sql"] += 1
         for label, fragment in (
             ("revision_inserts", "INSERT INTO artifact_revisions"),
-            ("version_bumps", "validity_version=validity_version+"),
+            ("version_bumps", "UPDATE projects SET validity_version=(projects.validity_version +"),
+            ("journal_reads", "SELECT * FROM runtime_records WHERE project_id="),
             ("roles", "SELECT role FROM project_members"),
             ("artifact_frontiers", "AS access_graph"),
             ("artifact_bodies", "SELECT * FROM artifact_revisions"),
@@ -297,6 +298,8 @@ async def test_finished_document_transition_work(repo, scope, producer, monkeypa
     assert work["object_reads"] == 0 and work["object_streams"] == 2
     assert phases["final-document"]["revision_inserts"] == 1
     assert phases["final-document"]["version_bumps"] == 1
+    assert work["journal_reads"] == 3  # Original bytes, extracted text and final result.
+    assert phases["final-document"]["sql"] <= 10
     assert (
         work["artifact_bodies"] == work["dependency_body_batches"] + 2
     )  # Profile read and one batch identity lookup.

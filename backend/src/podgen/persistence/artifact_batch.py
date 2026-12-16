@@ -13,10 +13,10 @@ from podgen.persistence.project_access import allows_evaluation
 
 from .artifact_policy import HIDDEN_KINDS
 from .batch_insert import insert_rows
-from .database import bounded_rows, json_text, query
-from .publication_identity import resolve
+from .database import bounded_rows, json_text
+from .publication_identity import resolve, runtime_inputs
 from .publication_inputs import BatchInputs
-from .publication_rows import TABLES, compile_node, encoded
+from .publication_rows import TABLES, compile_node, encoded, publish_relations
 from .read_authorization import authorized_read, invalidate_publication_facts
 
 
@@ -34,7 +34,7 @@ def publish(repo, tx, project, batch, *, identities=None):
                 raise ContractError("invalid_audience")
             if node.audience == "evaluator" and (not allows_evaluation(repo.purpose, role)):
                 raise AccessDenied()
-        old, runtime_old, refs, runtimes = resolve(tx, project, batch, identities)
+        old, refs, runtimes = resolve(tx, project, batch)
         groups = {table: [] for table in TABLES}
         local = {}
         records = {}
@@ -64,6 +64,9 @@ def publish(repo, tx, project, batch, *, identities=None):
                 payload=body,
                 audience=node.audience,
             )
+        from . import acquisition_controls
+        from .acquisition_policy import VERSION, JournalBinding, fingerprint, projection, semantic_inputs
+
         for node in batch.runtimes:
             body = batch.body(node.payload, refs, runtimes)
             canonical_bytes(body)
@@ -75,19 +78,6 @@ def publish(repo, tx, project, batch, *, identities=None):
                 payload=body,
                 audience=node.audience,
             )
-            previous = runtime_old.get(node.ref.record_id)
-            if previous and (
-                not node.replay
-                or any(
-                    previous[key] != records[node.ref.record_id][key]
-                    for key in ("record_kind", "payload", "audience")
-                )
-            ):
-                raise Conflict("runtime_id_reused_with_different_input")
-        from .acquisition_controls import prepare as prepare_controls
-        from .acquisition_policy import VERSION, JournalBinding, fingerprint, projection, semantic_inputs
-
-        for node in batch.runtimes:
             if node.journal is not None:
                 if not isinstance(node.journal, JournalBinding) or node.audience != "project":
                     raise ContractError("acquisition_journal_binding_invalid")
@@ -98,13 +88,9 @@ def publish(repo, tx, project, batch, *, identities=None):
                     reference_manifest=projection(node.journal, node.ref, row["payload"]),
                     journal_fingerprint=fingerprint(node.journal, node.ref, row["payload"]),
                 )
-                previous = runtime_old.get(node.ref.record_id)
-                if previous is not None and any(
-                    previous.get(key) != row[key]
-                    for key in ("reference_policy", "journal_binding", "journal_fingerprint")
-                ):
-                    raise Conflict("runtime_id_reused_with_different_input")
-        journal_rows, controls, rights = prepare_controls(repo, tx, project, batch, bodies, records)
+        controls, roots = acquisition_controls.dependencies(batch, bodies)
+        runtime_old, journal_rows = runtime_inputs(tx, project, batch.runtimes, records, roots, identities)
+        rights = acquisition_controls.prepare(repo, tx, project, batch, bodies, journal_rows, controls)
         inputs = BatchInputs(repo, tx, project, local, records, groups)
         occurrences, node_inputs = [], {}
         for node in batch.artifacts:
@@ -199,16 +185,8 @@ def publish(repo, tx, project, batch, *, identities=None):
                     if ("reference_policy" in row) == policy
                 ]
                 insert_rows(tx, "runtime_records", runtime_group, json_columns=columns)
-            for table in TABLES[2:]:
-                rows, columns = encoded(table, groups[table])
-                insert_rows(tx, table, _unique(rows), json_columns=columns)
             if inserted:
-                query(
-                    tx,
-                    "UPDATE projects SET validity_version=validity_version+:n WHERE project_id=:p",
-                    p=project,
-                    n=len(inserted),
-                )
+                publish_relations(tx, project, groups, len(inserted))
             from .publication_scope import Append
 
             invalidate_publication_facts(
@@ -238,10 +216,6 @@ def publish(repo, tx, project, batch, *, identities=None):
                 | {node.key: node.ref for node in batch.runtimes},
                 {node.key: bodies[node.key] for node in batch.runtimes},
             )
-
-
-def _unique(rows):
-    return list({tuple(row.items()): row for row in rows}.values())
 
 
 def _acyclic(artifacts, runtimes, occurrences):

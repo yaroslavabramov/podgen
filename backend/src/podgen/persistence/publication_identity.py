@@ -8,7 +8,7 @@ from podgen.domain.errors import Conflict, ContractError
 from .database import bounded_rows
 
 
-def resolve(tx, project, batch, identities=None):
+def resolve(tx, project, batch):
     previous = (
         {
             row["operation_id"]: row
@@ -22,22 +22,6 @@ def resolve(tx, project, batch, identities=None):
         if batch.artifacts
         else {}
     )
-    if identities is not None:
-        runtime_rows = identities.require(tx, project, [node.ref.record_id for node in batch.runtimes])
-    else:
-        runtime_rows = (
-            {
-                row["record_id"]: row
-                for row in bounded_rows(
-                    tx,
-                    "SELECT * FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
-                    [node.ref.record_id for node in batch.runtimes],
-                    p=project,
-                )
-            }
-            if batch.runtimes
-            else {}
-        )
     artifacts = dict(batch.external_artifacts)
     runtimes = batch.external_runtimes | {node.key: node.ref for node in batch.runtimes}
     pending = list(batch.artifacts)
@@ -73,4 +57,31 @@ def resolve(tx, project, batch, identities=None):
                     kind=node.kind,
                 )
             pending.remove(node)
-    return previous, runtime_rows, artifacts, runtimes
+    return previous, artifacts, runtimes
+
+
+def runtime_inputs(tx, project, nodes, records, roots, identities):
+    """Load existing outputs and their journal parents in the same bounded read."""
+    prior = identities.require(tx, project, records) if identities is not None else {}
+    pending = roots - records.keys() if identities is not None else roots | records.keys()
+    found = {
+        row["record_id"]: row
+        for row in bounded_rows(
+            tx,
+            "SELECT * FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
+            pending,
+            p=project,
+        )
+    }
+    if identities is None:
+        prior = {key: row for key, row in found.items() if key in records}
+    for node in nodes:
+        key = node.ref.record_id
+        if key not in prior:
+            continue
+        fields = ("record_kind", "payload", "audience")
+        if node.journal is not None:
+            fields += ("reference_policy", "journal_binding", "journal_fingerprint")
+        if not node.replay or any(prior[key].get(field) != records[key][field] for field in fields):
+            raise Conflict("runtime_id_reused_with_different_input")
+    return prior, found | records

@@ -6,10 +6,10 @@ from podgen.domain.references import walk_values
 
 from .acquisition_contracts import OriginalReceipt, extraction_receipt
 from .acquisition_policy import SOURCE, JournalBinding
-from .database import bounded_rows, query
+from .database import bounded_rows
 
 
-def prepare(repo, tx, project, batch, bodies, records):
+def dependencies(batch, bodies):
     bindings = [node.journal for node in batch.runtimes if node.journal is not None]
     roots = {binding.reference().record_id for binding in bindings}
     roots.update(
@@ -34,20 +34,11 @@ def prepare(repo, tx, project, batch, bodies, records):
             for _, _, ref in walk_values(bodies[node.key]):
                 if isinstance(ref, RuntimeRef):
                     roots.add(ref.record_id)
-    rows = (
-        {
-            row["record_id"]: row
-            for row in query(
-                tx,
-                "SELECT * FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
-                p=project,
-                ids=list(roots - records.keys()),
-            ).mappings()
-        }
-        if roots - records.keys()
-        else {}
-    )
-    rows.update(records)
+    return controls, roots
+
+
+def prepare(repo, tx, project, batch, bodies, rows, controls):
+    bindings = [node.journal for node in batch.runtimes if node.journal is not None]
     parent_requests = set()
     for node in batch.artifacts:
         for ref in controls.get(node.key, ()):
@@ -188,4 +179,4 @@ def prepare(repo, tx, project, batch, bodies, records):
                 ):
                     raise ContractError("source_extraction_metadata_mismatch")
             required.append(extracted_receipt.text_blob)
-    return rows, controls, required
+    return required
