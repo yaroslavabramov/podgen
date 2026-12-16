@@ -4,6 +4,7 @@ import asyncio
 import ipaddress
 import socket
 import time
+from contextlib import contextmanager
 from urllib.parse import urlparse
 
 import httpcore
@@ -105,7 +106,57 @@ class _SSRFGuardedNetworkBackend(httpcore.AsyncNetworkBackend):
         await self._backend.sleep(seconds)
 
 
-class GuardedTransport(httpx.AsyncHTTPTransport):
+@contextmanager
+def _transport_errors():
+    try:
+        yield
+    except httpcore.TimeoutException as error:
+        raise httpx.TimeoutException(str(error)) from error
+    except (httpcore.NetworkError, httpcore.ProtocolError, httpcore.UnsupportedProtocol) as error:
+        raise httpx.TransportError(str(error)) from error
+
+
+class _Stream(httpx.AsyncByteStream):
+    def __init__(self, response):
+        self.response = response
+
+    async def __aiter__(self):
+        with _transport_errors():
+            async for chunk in self.response.aiter_stream():
+                yield chunk
+
+    async def aclose(self):
+        with _transport_errors():
+            await self.response.aclose()
+
+
+class GuardedTransport(httpx.AsyncBaseTransport):
+    """Keep the URL and TLS hostname intact. Only the dialler gets the validated IP."""
+
     def __init__(self):
-        super().__init__(trust_env=False, retries=0)
-        self._pool._network_backend = _SSRFGuardedNetworkBackend()
+        self.pool = httpcore.AsyncConnectionPool(network_backend=_SSRFGuardedNetworkBackend(), retries=0)
+
+    async def aclose(self):
+        await self.pool.aclose()
+
+    async def handle_async_request(self, request):
+        outgoing = httpcore.Request(
+            method=request.method,
+            url=httpcore.URL(
+                scheme=request.url.raw_scheme,
+                host=request.url.raw_host,
+                port=request.url.port,
+                target=request.url.raw_path,
+            ),
+            headers=request.headers.raw,
+            content=request.stream,
+            extensions=request.extensions,
+        )
+        with _transport_errors():
+            response = await self.pool.handle_async_request(outgoing)
+        return httpx.Response(
+            response.status,
+            headers=response.headers,
+            stream=_Stream(response),
+            extensions=response.extensions,
+        )

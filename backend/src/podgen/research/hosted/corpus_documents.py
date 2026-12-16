@@ -6,10 +6,10 @@ from podgen.domain.acquisition import AcquisitionRequest, AcquisitionResult
 from podgen.domain.canonical import digest
 from podgen.sources.acquisition.batch import DOCUMENT_WORKERS as DOCUMENT_WORKERS
 from podgen.sources.acquisition.batch import run_batch
-from podgen.sources.acquisition.service import acquire_source
+from podgen.sources.acquisition.service import StoredAcquisition
 
 
-async def _acquire_one(journal, operation_id, config, key, url, valid, reusable, acquire, native):
+async def _acquire_one(journal, operation_id, config, key, url, valid, reusable, acquire):
     outcome = reusable.get(url)
     if outcome is None:
         if valid:
@@ -21,7 +21,7 @@ async def _acquire_one(journal, operation_id, config, key, url, valid, reusable,
                 rights=config.rights,
             )
             result = await acquire(journal.repo, journal.project, request)
-            if native:
+            if isinstance(result, StoredAcquisition):
                 # acquire_source commits its own terminal receipt before returning.
                 # A retry enters that same operation and validates its request and result.
                 return result.model_dump(mode="json")
@@ -38,7 +38,6 @@ async def _acquire_one(journal, operation_id, config, key, url, valid, reusable,
 
 
 async def acquire_documents(journal, operation_id, config, root, documents, reusable, acquire):
-    native = acquire is acquire_source
     keys = {url: root + ":document:" + digest(url) for url in documents}
     # Historical runs and injected acquirers keep their corpus-level receipts.
     # The caller holds the corpus lock through admission and final publication.
@@ -47,7 +46,7 @@ async def acquire_documents(journal, operation_id, config, root, documents, reus
 
     async def process(url, acquire):
         outcomes[url] = await _acquire_one(
-            journal, operation_id, config, keys[url], url, documents[url], reusable, acquire, native
+            journal, operation_id, config, keys[url], url, documents[url], reusable, acquire
         )
 
     pending = []

@@ -8,7 +8,12 @@ from podgen.domain.acquisition import VERSION, AcquisitionRequest
 from podgen.domain.contracts.common import CodeProducer, RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.archive_authorization import archive_write
-from podgen.persistence.database import one, query
+from podgen.persistence.session_locks import session_locks
+
+
+class RestrictedSourceBytes(ValueError):
+    def __init__(self):
+        super().__init__("source_bytes_private")
 
 
 class AcquisitionStore:
@@ -135,18 +140,18 @@ class AcquisitionStore:
 
     def receipt(self, key, body, media_type, build):
         from podgen.persistence.blob_publication import publish_staged
-
-        with self.repo.database.transaction() as tx:
-            self.repo.authorize_project(tx, self.project, write=True)
+        from podgen.persistence.blob_registration import PrivateBlob
 
         def publish(tx, refs):
-            from .receipt_publication import require_public_bytes
-
-            require_public_bytes(self.repo, tx, self.project, refs[0])
             return self._put(tx, key, build(refs[0]))
 
+        # Staging is local. Registration checks both membership and public
+        # provenance before object I/O and again under the publication lock.
         with self.repo.objects.stage(self.project, io.BytesIO(body), media_type) as staged:
-            return publish_staged(self.repo, self.project, [staged], publish=publish)
+            try:
+                return publish_staged(self.repo, self.project, [staged], publish=publish, public_only=True)
+            except PrivateBlob as error:
+                raise RestrictedSourceBytes() from error
 
     def bytes(self, key, blob):
         return self.repo.read_runtime_blob(self.project, self.ref(key), blob)
@@ -161,17 +166,10 @@ class AcquisitionStore:
 
     @contextmanager
     def lock(self):
-        with self.repo.database.engine.connect().execution_options(
-            isolation_level="AUTOCOMMIT"
-        ) as connection:
-            self.repo.authorize_project(connection, self.project, write=True)
-            key = f"source-acquisition:{self.project}:{self.operation}"
-            held = one(connection, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) AS held", key=key)[
-                "held"
-            ]
-            if not held:
-                raise Conflict("source_acquisition_busy")
-            try:
-                yield
-            finally:
-                query(connection, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=key)
+        with session_locks(
+            self.repo.database,
+            [f"source-acquisition:{self.project}:{self.operation}"],
+            busy=Conflict("source_acquisition_busy"),
+            authorize=lambda tx: self.repo.authorize_project(tx, self.project, write=True),
+        ):
+            yield

@@ -50,8 +50,8 @@ def test_scalar_conflict_reads_only_the_missing_winner_and_verifies_outside_sql(
             returned.append(result)
         return result
 
-    def inspect_missing(repo, tx, project, staged):
-        value = inspect(repo, tx, project, staged)
+    def inspect_missing(repo, tx, project, staged, **options):
+        value = inspect(repo, tx, project, staged, **options)
         inspected.append(tuple((item.sha256, item.media_type) for item in staged))
         return value
 

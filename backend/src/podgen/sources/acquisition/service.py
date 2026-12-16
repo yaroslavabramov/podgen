@@ -12,6 +12,10 @@ from .stages import acquire_document, saved_extracted_text
 from .store import AcquisitionStore
 
 
+class StoredAcquisition(AcquisitionResult):
+    """The acquisition journal owns this terminal result, including on replay."""
+
+
 async def acquire_source(
     repo, project_id, request, *, fetcher=None, extractors=None, browser_fetcher=None, local_slot=None
 ):
@@ -20,7 +24,7 @@ async def acquire_source(
     with store.lock():
         profile, saved = store.start(request)
         if saved is not None:
-            return AcquisitionResult.model_validate(saved)
+            return StoredAcquisition.model_validate(saved)
         if store.initial["request"] is not None:
             request = AcquisitionRequest.model_validate(store.initial["request"])
         try:
@@ -31,7 +35,7 @@ async def acquire_source(
             else:
                 _check_ssrf(request.url)
         except ValueError as error:
-            result = AcquisitionResult(
+            result = StoredAcquisition(
                 acquisition_record_ref=store.ref("request"),
                 sources=[],
                 status="failed",
@@ -65,7 +69,7 @@ async def acquire_source(
             if step.role == "jina" and source and source.representation_refs and text is None:
                 text = saved_extracted_text(store, source)
             flow.accept(step.role, outcome, text)
-        result = AcquisitionResult.model_validate(flow.decide())
+        result = StoredAcquisition.model_validate(flow.decide(), from_attributes=True)
         if store.completed is None:
             store.put("result", result.model_dump(mode="json"))
         elif store.completed != result.model_dump(mode="json"):

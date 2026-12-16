@@ -1,6 +1,7 @@
 """One identity and access policy before storage and at the publication fence."""
 
 from podgen.domain.contracts.common import BlobRef
+from podgen.domain.errors import AccessDenied
 
 from .blob_access import validate_identity
 from .database import json_text, query
@@ -17,7 +18,11 @@ LEFT JOIN blobs b ON b.project_id=:p AND b.sha256=wanted.sha256 AND b.media_type
 """
 
 
-def _checked(repo, rows):
+class PrivateBlob(AccessDenied):
+    """An evaluator can read these bytes but may not expose them to the project."""
+
+
+def _checked(repo, rows, *, public_only):
     found = {}
     for row in rows:
         role = repo._require_role(row["role"], write=True)
@@ -27,6 +32,8 @@ def _checked(repo, rows):
             purpose=repo.purpose,
             role=role,
         )
+        if public_only and row["evaluator_only"]:
+            raise PrivateBlob()
         if row["storage_key"] is not None:
             found[row["sha256"], row["media_type"]] = BlobRef(
                 **{key: row[key] for key in ("storage_key", "sha256", "byte_length", "media_type")}
@@ -34,7 +41,7 @@ def _checked(repo, rows):
     return found
 
 
-def inspect_batch(repo, tx, project, staged):
+def inspect_batch(repo, tx, project, staged, *, public_only=False):
     identities = {(item.sha256, item.media_type) for item in staged}
     sql = _INSPECT.format(
         batch="(SELECT * FROM jsonb_to_recordset(CAST(:identities AS jsonb)) AS t(sha256 text,media_type text))",
@@ -47,10 +54,10 @@ def inspect_batch(repo, tx, project, staged):
         actor=repo.actor_id,
         identities=json_text([dict(sha256=sha, media_type=media) for sha, media in identities]),
     ).mappings()
-    return _checked(repo, rows)
+    return _checked(repo, rows, public_only=public_only)
 
 
-def acquire_bindings(repo, tx, project, published, staged):
+def acquire_bindings(repo, tx, project, published, staged, *, public_only=False):
     """Lock the member, inspect winners and register new bytes in one snapshot.
 
     The transaction rolls back on any failed identity check. A competing
@@ -83,4 +90,4 @@ def acquire_bindings(repo, tx, project, published, staged):
         .mappings()
         .all()
     )
-    return dict(role=rows[0]["role"]), _checked(repo, rows)
+    return dict(role=rows[0]["role"]), _checked(repo, rows, public_only=public_only)

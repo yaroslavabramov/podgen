@@ -8,10 +8,11 @@ from uuid import UUID, uuid4, uuid5
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
-from podgen.persistence.database import one, query
+from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.project_access import require_evaluation
 from podgen.persistence.runtime_records import append_runtime
+from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import text_projections
 
 from .attempts import validate_lineage
@@ -43,22 +44,17 @@ class EvaluationJournal:
 
     @contextmanager
     def lock(self, run_id):
-        with self.repo.database.engine.connect().execution_options(
-            isolation_level="AUTOCOMMIT"
-        ) as connection:
-            self.authorize(connection)
-            key = f"writing:{self.project}:{run_id}"
-            held = one(connection, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) AS held", key=key)[
-                "held"
-            ]
-            if not held:
-                raise Conflict("evaluation_run_busy")
+        with session_locks(
+            self.repo.database,
+            [f"writing:{self.project}:{run_id}"],
+            busy=Conflict("evaluation_run_busy"),
+            authorize=self.authorize,
+        ):
             try:
                 with text_projections():
                     yield
             finally:
                 self.execution.end_lease(run_id)
-                query(connection, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=key)
 
     def blob(self, data, media="application/json"):
         return self.repo.save_blob(self.project, io.BytesIO(data), media)

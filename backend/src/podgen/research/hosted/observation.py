@@ -6,12 +6,13 @@ from hashlib import sha256
 from io import BytesIO
 
 from podgen.domain.contracts.common import BlobRef
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
-from podgen.domain.references import walk_values
+from podgen.domain.errors import Conflict
 from podgen.persistence.archive_authorization import archive_write
-from podgen.persistence.database import json_text, one
-from podgen.persistence.project_access import LOCK_MEMBER, WRITE_ROLES
+from podgen.persistence.database import one
+from podgen.persistence.project_access import WRITE_ROLES
+from podgen.persistence.research_observations import append_observation
 from podgen.persistence.runtime_controls import CONTROL_SCOPE, controls
+from podgen.persistence.session_locks import release
 
 from .projection import CONTRACT
 
@@ -90,67 +91,27 @@ def reservation(journal, cursor, authorize):
             )
         finally:
             if held and not tx.invalidated:
-                try:
-                    with tx.begin():
-                        one(tx, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=journal.lock_key)
-                except BaseException:
-                    tx.invalidate()
-                    raise
+                with tx.begin():
+                    release(tx, [journal.lock_key])
 
 
 def _append(journal, tx, exchange, receipt, previous, updated, *, existing):
-    """Append both halves against the original cursor. Never overwrite a stale head."""
-    intent_id = journal.ref(exchange.key + ":intent").record_id
-    receipt_id = journal.ref(exchange.key + ":receipt").record_id
-    # SQL below validates a closed, typed set. HTTP headers can never smuggle
-    # new graph edges across that boundary.
-    permitted = {journal.ref(exchange.key + ":intent")}
-    if receipt["raw_response_blob"]:
-        permitted.add(BlobRef.model_validate(receipt["raw_response_blob"]))
-    if any(ref not in permitted for _, _, ref in walk_values(receipt)):
-        raise ContractError("hosted_research_invalid_receipt_body")
     roots = [journal.ref("manifest"), journal.ref("approval")]
     roots.extend(journal.ref(previous["current"]["key"] + suffix) for suffix in (":intent", ":receipt"))
-    gate = LOCK_MEMBER + "," if existing else ""
-    allowed = "AND EXISTS (SELECT FROM member WHERE role=ANY(:writers))" if existing else ""
-    row = one(
+    return append_observation(
+        journal.repo,
         tx,
-        f"""WITH {gate} {CONTROL_SCOPE}, moved AS (
-            UPDATE hosted_research_heads SET revision=:next,projection=CAST(:head AS jsonb)
-            WHERE project_id=:p AND run_id=:run AND revision=:previous
-              AND manifest_record_id=:manifest AND (SELECT allowed FROM complete) {allowed}
-            RETURNING project_id
-        ), added AS (
-            INSERT INTO runtime_records(project_id,record_id,record_kind,payload,audience)
-            SELECT project_id,record_id,'tool_execution',payload,'project'
-            FROM moved CROSS JOIN (VALUES
-                (CAST(:iid AS uuid),CAST(:intent AS json)),
-                (CAST(:rid AS uuid),CAST(:receipt AS json))) AS pair(record_id,payload)
-            RETURNING record_id
-        ) SELECT (SELECT allowed FROM complete) AS allowed,
-            {("(SELECT role FROM member)" if existing else "NULL")} AS role,
-            (SELECT count(*) FROM added) AS written""",
-        p=journal.project,
-        actor=journal.repo.actor_id,
-        writers=list(WRITE_ROLES),
-        run=journal.run_id,
-        manifest=roots[0].record_id,
-        controls=controls(roots),
-        previous=previous["revision"],
-        next=updated["revision"],
-        head=json_text(updated),
-        iid=intent_id,
-        rid=receipt_id,
-        intent=json_text(exchange.intent),
-        receipt=json_text(receipt),
+        journal.project,
+        journal.run_id,
+        roots=roots,
+        revision=previous["revision"],
+        updated=updated,
+        intent_ref=journal.ref(exchange.key + ":intent"),
+        receipt_ref=journal.ref(exchange.key + ":receipt"),
+        intent=exchange.intent,
+        receipt=receipt,
+        existing=existing,
     )
-    if existing:
-        journal.repo._require_role(row["role"], write=True)
-    if not row["allowed"]:
-        raise AccessDenied()
-    if row["written"] != 2:
-        raise Conflict("hosted_research_head_changed")
-    return dict(role=row["role"]), None
 
 
 def capture(journal, observation, exchange, receipt, updated, body, fee):

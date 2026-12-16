@@ -1,45 +1,33 @@
-"""One SQL statement for a bounded, internally described batch of rows."""
+"""Publish each bounded batch in a single PostgreSQL statement."""
 
-import re
+from itertools import batched
 
-from .database import query
+from sqlalchemy import JSON, Text, cast, column, literal, literal_column
+from sqlalchemy import table as sql_table
+from sqlalchemy.dialects.postgresql import insert
 
 
 def insert_rows(tx, table, rows, *, json_columns=(), on_conflict=False, returning=False):
     if not rows:
         return
-    if len(rows) > 64:
-        collected = []
-        for offset in range(0, len(rows), 64):
-            result = insert_rows(
-                tx,
-                table,
-                rows[offset : offset + 64],
-                json_columns=json_columns,
-                on_conflict=on_conflict,
-                returning=returning,
-            )
-            if returning:
-                collected.extend(result)
-        return collected if returning else None
-    columns = tuple(rows[0])
-    if not re.fullmatch(r"[a-z_][a-z_0-9]*", table) or any(
-        not re.fullmatch(r"[a-z_][a-z_0-9]*", column) for column in columns
-    ):
-        raise ValueError("invalid_internal_sql_identifier")
-    parameters, values = {}, []
-    for index, row in enumerate(rows):
-        if tuple(row) != columns:
-            raise ValueError("inconsistent_batch_columns")
-        fields = []
-        for column, value in row.items():
-            key = f"{column}_{index}"
-            parameters[key] = value
-            fields.append(f"CAST(:{key} AS json)" if column in json_columns else f":{key}")
-        values.append("(" + ",".join(fields) + ")")
-    suffix = " ON CONFLICT DO NOTHING" if on_conflict else ""
-    suffix += " RETURNING *" if returning else ""
-    result = query(
-        tx, f"INSERT INTO {table} ({','.join(columns)}) VALUES {','.join(values)}{suffix}", **parameters
-    )
-    return list(result.mappings()) if returning else None
+    names = rows[0].keys()
+    if any(row.keys() != names for row in rows):
+        raise ValueError("inconsistent_batch_columns")
+    target = sql_table(table, *(column(name) for name in names))
+    statement = insert(target)
+    if on_conflict:
+        statement = statement.on_conflict_do_nothing()
+    if returning:
+        statement = statement.returning(literal_column("*"))
+    collected = []
+    for batch in batched(rows, 64):
+        # These columns carry canonical JSON text. Binding them as Python
+        # JSON values would encode the same document twice.
+        if json_columns:
+            batch = [
+                {**row, **{key: cast(literal(row[key], Text), JSON) for key in json_columns}} for row in batch
+            ]
+        result = tx.execute(statement.values(list(batch)))
+        if returning:
+            collected.extend(result.mappings())
+    return collected if returning else None

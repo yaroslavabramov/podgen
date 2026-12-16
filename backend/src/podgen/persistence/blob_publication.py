@@ -46,7 +46,7 @@ def _register(tx, project, new, staged):
     return insert_rows(tx, "blobs", rows, on_conflict=True, returning=True)
 
 
-def publish_staged(repo, project, staged, *, publish=None):
+def publish_staged(repo, project, staged, *, publish=None, public_only=False):
     """One storage policy; optionally commit a receipt with its blob bindings.
 
     The callback is SQL-only. A legacy-key winner is verified outside the rolled
@@ -57,7 +57,7 @@ def publish_staged(repo, project, staged, *, publish=None):
     if not staged or len(staged) > 64:
         raise ContractError("invalid_blob_publication_size")
     with repo.database.transaction() as tx:
-        existing = _inspect_batch(repo, tx, project, staged)
+        existing = _inspect_batch(repo, tx, project, staged, public_only=public_only)
     published = {}
     with object_io(repo):
         for item in staged:
@@ -72,10 +72,10 @@ def publish_staged(repo, project, staged, *, publish=None):
                 published[key] = repo.objects.publish(project, item)
 
     def acquire(tx):
-        return acquire_bindings(repo, tx, project, published, staged)
+        return acquire_bindings(repo, tx, project, published, staged, public_only=public_only)
 
     def scalar(tx):
-        current = _inspect_batch(repo, tx, project, staged)
+        current = _inspect_batch(repo, tx, project, staged, public_only=public_only)
         new = {key: ref for key, ref in published.items() if key not in current}
         inserted = _register(tx, project, new, staged)
         winners = current | {
@@ -92,7 +92,7 @@ def publish_staged(repo, project, staged, *, publish=None):
             # READ COMMITTED scalar writers can lose INSERT to a row committed
             # after the first inspection. This fresh, race-only lookup checks the
             # winner and current flags; RR receipt writers retry 40001 instead.
-            winners.update(_inspect_batch(repo, tx, project, missing))
+            winners.update(_inspect_batch(repo, tx, project, missing, public_only=public_only))
         if any((item.sha256, item.media_type) not in winners for item in staged):
             raise ContractError("blob_publication_missing")
         changed = []

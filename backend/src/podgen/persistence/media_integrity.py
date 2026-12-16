@@ -10,6 +10,7 @@ from podgen.domain.errors import AccessDenied, ContractError
 from .blob_access import validate_binding
 from .database import one, query
 from .media_blocks import BLOCK_BYTES, DIGEST_BYTES, BlockDigests
+from .session_locks import session_locks
 
 # A cold derivation holds one autocommit session lock, just like the production
 # journal. Bound admissions before checking out connections so waiting consumers
@@ -21,17 +22,8 @@ _BUILDERS = BoundedSemaphore(CONCURRENT_MEDIA_DERIVATIONS)
 @contextmanager
 def media_derivation(repo, key):
     """Hold one per-object lock across a cold fetch, without holding a SQL snapshot."""
-    engine = repo.database.engine
-    with _BUILDERS, engine.connect().execution_options(isolation_level="AUTOCOMMIT") as lease:
-        try:
-            query(lease, "SELECT pg_advisory_lock(hashtextextended(:key,0))", key=key)
-            yield lease
-        finally:
-            try:
-                query(lease, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=key)
-            except BaseException:
-                lease.invalidate()
-                raise
+    with _BUILDERS, session_locks(repo.database, [key], busy=None) as lease:
+        yield lease
 
 
 MEDIA_BATCH = """

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import one, query
+from podgen.persistence.session_locks import session_locks
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import storage_profile
 
@@ -113,38 +114,12 @@ class DocumentProjection:
 
     @contextmanager
     def lock(self, keys):
-        # A single autocommit session holds the document locks across local inference.
-        # Only the short metadata transactions take project or membership locks.
-        repo = self.index.journal.repo
-        with repo.database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as tx:
-            try:
-                locks = query(
-                    tx,
-                    """SELECT k,pg_try_advisory_lock(hashtextextended(k,0)) AS held
-                       FROM unnest(CAST(:keys AS text[])) AS v(k)""",
-                    keys=[self.lock_key(key) for key in sorted(keys)],
-                ).mappings()
-                held = [row["k"] for row in locks if row["held"]]
-            except BaseException:
-                # A cancelled statement may have acquired an unknown prefix of session locks.
-                tx.invalidate()
-                raise
-            try:
-                if len(held) != len(keys):
-                    raise RetrievalUnavailable("source_search_document_build_busy")
-                yield
-            finally:
-                if held:
-                    try:
-                        query(
-                            tx,
-                            """SELECT pg_advisory_unlock(hashtextextended(k,0))
-                               FROM unnest(CAST(:keys AS text[])) AS v(k)""",
-                            keys=held,
-                        )
-                    except BaseException:
-                        tx.invalidate()
-                        raise
+        with session_locks(
+            self.index.journal.repo.database,
+            [self.lock_key(key) for key in sorted(keys)],
+            busy=RetrievalUnavailable("source_search_document_build_busy"),
+        ):
+            yield
 
     def begin(self, documents, labels):
         # The session lock covers the re-read. A different run may have finished

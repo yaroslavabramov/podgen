@@ -10,6 +10,7 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.runtime_records import append_runtime
+from podgen.persistence.session_locks import session_locks
 
 
 def record_id(run_id, key):
@@ -201,12 +202,10 @@ class ResearchJournal:
 
     @contextmanager
     def lock(self, *, write=True):
-        with self.repo.database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as tx:
-            self.repo.authorize_project(tx, self.project, write=write)
-            key = self.lock_key
-            if not one(tx, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) AS held", key=key)["held"]:
-                raise Conflict("hosted_research_run_busy")
-            try:
-                yield
-            finally:
-                query(tx, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=key)
+        with session_locks(
+            self.repo.database,
+            [self.lock_key],
+            busy=Conflict("hosted_research_run_busy"),
+            authorize=lambda tx: self.repo.authorize_project(tx, self.project, write=write),
+        ):
+            yield

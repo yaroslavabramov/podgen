@@ -14,8 +14,8 @@ from podgen.sources.extraction.contracts import ExtractedDocument
 
 from .network import _check_ssrf
 from .persistence import load_original, save_original
-from .receipt_publication import RestrictedSourceBytes
 from .representation import save_representation
+from .store import RestrictedSourceBytes
 from .transfer import ByteLimitExceeded, IncompleteTransfer
 
 

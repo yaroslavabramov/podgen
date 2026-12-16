@@ -7,6 +7,7 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.project_access import EVALUATION_ROLES, require_evaluation
+from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import text_projections
 
 from .control import ProductionPaused, ProductionSuperseded, verify
@@ -191,13 +192,11 @@ class ProductionJournal:
 
     @contextmanager
     def lock(self):
-        with self.repo.database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as tx:
-            self._row(tx, control_only=True)
-            key = f"episode-production:{self.project}:{self.run_id}"
-            if not one(tx, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) held", key=key)["held"]:
-                raise Conflict("episode_production_busy")
-            try:
-                with text_projections():
-                    yield
-            finally:
-                query(tx, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=key)
+        with session_locks(
+            self.repo.database,
+            [f"episode-production:{self.project}:{self.run_id}"],
+            busy=Conflict("episode_production_busy"),
+            authorize=lambda tx: self._row(tx, control_only=True),
+        ):
+            with text_projections():
+                yield
