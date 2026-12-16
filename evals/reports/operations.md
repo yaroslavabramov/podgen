@@ -7,6 +7,60 @@ the [episode list](hosted.md#account-and-library) used two. The
 research. See [hosted qualification](hosted.md) for the worker, provider limits,
 playback and recovery.
 
+## Reusing writing results and reading live access facts
+
+The [document](../../backend/benchmarks/test_episode_operation_scaling.py) and
+[follow-up](../../backend/benchmarks/test_episode_handoffs.py) cases cover a
+whole episode through export and completed resume. Separate PostgreSQL 17
+databases ran the same case sequence for `68bf9ce3` and `3f6328c3`. Counts
+include fixture setup, file storage and simulated providers. The access column
+counts client statements with `runtime_access.require` in the captured stack.
+It overlaps the total. See the [hosted order](hosted.md#editor-order-after-the-writing-and-storage-changes)
+for actual worker commands and HTTP boundaries.
+
+| Case | Client SQL before / after | Transactions before / after | Runtime access SQL before / after |
+| --- | ---: | ---: | ---: |
+| 1 document | 1,407 / 1,296 | 435 / 429 | 278 / 202 |
+| 8 documents | 1,722 / 1,604 | 512 / 506 | 313 / 230 |
+| 32 documents | 2,922 / 2,760 | 811 / 805 | 500 / 373 |
+| 0 follow-ups | 1,464 / 1,354 | 465 / 459 | 276 / 201 |
+| 1 follow-up | 2,040 / 1,889 | 624 / 618 | 417 / 303 |
+| 2 follow-ups | 2,574 / 2,385 | 777 / 771 | 561 / 411 |
+| 4 follow-ups | 3,632 / 3,367 | 1,075 / 1,069 | 849 / 627 |
+
+Keep the committed reading and rewrite pair for the next review and pass
+the validated outcome straight to recording. Reload it on restart. Preserve
+live membership and withdrawal checks at the next boundary. The cold graph
+query now includes storage and provenance facts. Only immutable topology
+crosses transactions. An additional research handoff still costs about 503
+statements including writing, down from 542. The number of transactions fell
+by only six per episode.
+
+All seven pairs matched on provider counts, bytes published and master digest.
+The captured model requests matched after normalizing UUIDs and 64-character
+hex digests. With 32 documents both runs used 17 counts, 17 model submissions,
+10 tool calls, 32 fetches and one synthesis. Reads fell from 5,729,176 to
+5,668,754 bytes. Writes stayed at 3,221,821. With four follow-ups, reads fell
+from 6,490,844 to 6,424,940 bytes. Writes stayed at 3,470,942. Each run used
+25 counts, 25 submissions, 16 tool calls and one synthesis.
+
+PostgreSQL top-level rows fell from 21,832 to 19,300 for 32 documents and
+from 13,246 to 11,423 for four follow-ups. On the latter case buffer hits rose
+from 230,420 to 254,131 and WAL from 2,226,053 to 2,355,750 bytes. Fewer client
+round trips do not imply uniformly lower server cost.
+
+Peak process RSS at 32 documents was 1,148 / 1,231 MiB. At four follow-ups it
+was 1,009 / 1,554 MiB. Fresh processes in baseline, candidate, candidate,
+baseline order reached 1,165, 1,470, 1,284 and 1,237 MiB. A further instrumented
+pair reached 1,188 / 1,234 MiB, including 1,188 / 1,051 MiB by the end of ONNX
+network construction. Every instrumented peak occurred during the initial run.
+No later handoff, resume or export raised it. The candidate tended to peak
+higher. The cause and the effect under concurrent load remain open. The
+single-pair wall times of 10.76 / 9.47 seconds at 32 documents and 10.24 /
+8.77 seconds at four follow-ups do not establish a speedup. Two follow-ups
+took 7.20 / 8.03 seconds. Real provider latency and large retained production
+episodes were outside this comparison.
+
 ## Execution after the architecture review
 
 The [document growth](../../backend/benchmarks/test_episode_operation_scaling.py)

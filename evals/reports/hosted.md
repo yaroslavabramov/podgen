@@ -12,6 +12,28 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Editor order after the writing and storage changes
+
+One [complete order](../../backend/tests/hosted/test_order_lifecycle.py) per
+version ran with real PostgreSQL 17, the file adapter and simulated providers.
+From login through accepted download, `68bf9ce3` and `3f6328c3` each served
+20 HTTP requests and executed four worker commands. Client SQL fell from
+1,719 to 1,604 statements and transactions from 541 to 535. The largest
+worker command accounted for 105 of the 115 saved statements. First playback
+used 13 statements instead of 14 and still used three transactions.
+
+The runs read 5,164,741 and 5,104,785 bytes and each published 3,393,419.
+The 432,102-byte downloads matched by SHA-256. Each run made one research
+submission and one poll, 17 counts, 17 model submissions, one synthesis
+and one recognition call. Peak RSS was 1,052 and 995 MiB. One short episode
+cannot establish latency, memory savings or capacity under concurrent load.
+
+The [versioned MinIO tests](../../backend/tests/test_object_cleanup.py)
+covered preview, registration in both catalogs, both orders of a publication
+race, an uncertain delete and reupload. The PostgreSQL role tests restricted
+retirement to the operator. Production retention, backup reconciliation and
+scheduler installation remain deployment responsibilities.
+
 ## Hosted execution after migration 0058
 
 Owners and editors can start work. [Membership changes](../../backend/tests/hosted/test_worker_grants.py)
