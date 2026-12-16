@@ -7,6 +7,7 @@ from contextlib import ExitStack
 
 from dotenv import load_dotenv
 
+from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
 from podgen.persistence.repository import Repository
 from podgen.sources.acquisition.batch import DOCUMENT_WORKERS
@@ -18,6 +19,18 @@ from podgen.web.service.metrics import WorkerMetrics
 from podgen.web.storage import open_store
 from podgen.web.store import WebStore
 from podgen.web.worker import Worker
+
+
+def prepare_search():
+    """Load both pinned networks once before advertising paid episode capacity."""
+    from podgen.retrieval import RetrievalUnavailable
+    from podgen.retrieval.assets import cache_root
+    from podgen.retrieval.onnx_models import models
+
+    try:
+        models(str(cache_root()))
+    except (RetrievalUnavailable, ImportError, OSError):
+        raise ContractError("hosted_search_models_unavailable") from None
 
 
 def worker_database(config, *, command_slots, preview_slots):
@@ -86,6 +99,8 @@ def run(args):
         )
         if config.hosted:
             runtime.validate_services(database, objects)
+            if config.enable_paid_actions and args.command_slots:
+                prepare_search()
             metrics = WorkerMetrics(worker)
             stack.callback(metrics.close)
             worker.observe = metrics.observe

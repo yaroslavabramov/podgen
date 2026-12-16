@@ -123,3 +123,12 @@ def test_hosted_tls_headers_only_from_explicit_proxies():
     for value in ("", "*", "0.0.0.0/0", "::/0", "invalid"):
         with pytest.raises(ContractError):
             runtime.trusted_proxy(value)
+
+
+def test_worker_declines_paid_capacity_without_search_assets(monkeypatch, tmp_path):
+    from podgen.web_worker_cli import prepare_search
+
+    monkeypatch.setenv("PODGEN_SEARCH_CACHE", str(tmp_path))
+    with pytest.raises(ContractError, match="hosted_search_models_unavailable"):
+        prepare_search()
+    assert not any(tmp_path.iterdir())
