@@ -2,6 +2,8 @@
 
 from uuid import UUID
 
+from podgen.domain.errors import AccessDenied
+
 from .blob_access import BLOB_COLUMNS
 from .database import query
 from .execution.entry_denials import ENTRY_DENIED, HAS_DENIALS, LINKED_ENTRY
@@ -26,10 +28,17 @@ WITH RECURSIVE runtime_reach(record_id) AS (
     SELECT unnest(CAST(:ids AS uuid[]))
     UNION
     SELECT edge.target_record_id
-    FROM runtime_runtime_refs edge JOIN runtime_reach parent ON edge.record_id=parent.record_id
-    JOIN runtime_records owner ON owner.project_id=edge.project_id AND owner.record_id=edge.record_id
-    WHERE edge.project_id=:p AND edge.read_required AND owner.execution_input_set_id IS NULL
-      AND NOT(edge.target_record_id=ANY(CAST(:known AS uuid[])))
+    FROM runtime_reach parent
+    -- Probe one parent at a time. After ANALYZE a flat join can scan all
+    -- project edges at every depth and recheck the owner for each child.
+    CROSS JOIN LATERAL (
+        SELECT a.target_record_id FROM runtime_runtime_refs a
+        WHERE a.project_id=:p AND a.record_id=parent.record_id AND a.read_required
+          AND NOT(a.target_record_id=ANY(CAST(:known AS uuid[])))
+          AND EXISTS (SELECT 1 FROM runtime_records owner WHERE owner.project_id=:p
+            AND owner.record_id=parent.record_id AND owner.execution_input_set_id IS NULL OFFSET 0)
+        OFFSET 0
+    ) edge
 )
 SELECT r.project_id,r.record_id,r.record_kind,r.audience,r.execution_run_id,r.execution_input_set_id,r.reference_policy,
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
@@ -62,8 +71,33 @@ WHERE NOT(n.record_id=ANY(CAST(:known AS uuid[])))
 """
 
 
-def load(tx, project, identities, known):
-    for row in query(tx, SQL, p=project, ids=list(identities), known=list(known)).mappings():
+def visible_rows(tx, project, reader, sql, **params):
+    """Load membership with the first live metadata, including an empty batch.
+
+    The lateral subquery is gated by the member row. A populated invocation
+    graph still needs this fresh check before loading mutable provenance.
+    """
+    if reader is not None and project in reader.roles and not reader.roles[project]:
+        raise AccessDenied()
+    if reader is None or project in reader.roles:
+        yield from query(tx, sql, p=project, **params).mappings()
+        return
+    statement = f"""
+        SELECT m.role AS reader_role, facts.*
+        FROM project_members m LEFT JOIN LATERAL (
+            SELECT true AS present, data.* FROM ({sql}) data
+            WHERE m.actor_id=:actor OFFSET 0
+        ) facts ON true WHERE m.project_id=:p AND m.actor_id=:actor"""
+    for row in query(tx, statement, p=project, actor=reader.repo.actor_id, **params).mappings():
+        reader.roles[project] = dict(role=row["reader_role"])
+        if row["present"]:
+            yield row
+    if project not in reader.roles:
+        raise AccessDenied()
+
+
+def load(tx, project, identities, known, *, reader=None):
+    for row in visible_rows(tx, project, reader, SQL, ids=list(identities), known=list(known)):
         for source in row["semantic_sources"]:
             for field in ("runtime_record_id", "input_set_id"):
                 source[field] = UUID(source[field])

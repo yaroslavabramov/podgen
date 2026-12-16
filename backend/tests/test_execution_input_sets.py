@@ -176,10 +176,10 @@ def test_control_edges_are_not_read_dependencies_cold_or_warm(repo, scope, produ
     original = runtime_frontier.load
     seen = []
 
-    def load(tx, project, identities, known):
+    def load(tx, project, identities, known, **options):
         assert request.record_id not in identities, "privacy-only parent loaded as semantic ancestry"
         seen.extend(identities)
-        return original(tx, project, identities, known)
+        return original(tx, project, identities, known, **options)
 
     monkeypatch.setattr(runtime_frontier, "load", load)
     with journal.runtime_graph():

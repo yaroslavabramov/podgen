@@ -11,8 +11,9 @@ from .read_authorization import read_connection
 
 def require_in_snapshot(repo, tx, project, references, *, existing_only=False):
     """One provenance and dependency policy for values, byte bindings and plain reads."""
-    facts = access_facts(repo, tx).runtimes
-    facts.require(repo, project, references, use_bindings=True)
+    reader = access_facts(repo, tx)
+    facts = reader.runtimes
+    facts.require(repo, project, references, use_bindings=True, reader=reader)
     if existing_only:
         # Absence comes from the metadata query. A present row with the wrong
         # kind or an inaccessible dependency must fail the entire read.
@@ -39,7 +40,6 @@ def authorize_many(repo, project, references):
     if not references:
         return
     with read_connection(repo) as tx:
-        repo.authorize_project(tx, project)
         require_in_snapshot(repo, tx, project, references)
 
 
@@ -50,7 +50,8 @@ def read_many(repo, project, references, *, existing_only=False):
     if not references and not existing_only:
         return {}
     with read_connection(repo) as tx:
-        repo.authorize_project(tx, project)
+        if not references:
+            repo.authorize_project(tx, project)
         selected = {}
         for offset in range(0, len(references), 64):
             batch = references[offset : offset + 64]

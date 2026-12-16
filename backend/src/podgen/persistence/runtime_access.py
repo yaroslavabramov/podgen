@@ -5,8 +5,7 @@ from itertools import batched, zip_longest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 
 from .blob_access import BLOB_FACTS
-from .database import query
-from .runtime_frontier import sources
+from .runtime_frontier import sources, visible_rows
 
 _SOURCES = sources("l.runtime_record_id=ANY(CAST(:records AS uuid[]))")
 
@@ -47,7 +46,7 @@ class RuntimeFacts:
     def prefetch(self, project, references, *, blob_keys=()):
         self._closure(project, [reference.record_id for reference in references], blob_keys=blob_keys)
 
-    def require(self, repo, project, references, *, blob_keys=(), use_bindings=False):
+    def require(self, repo, project, references, *, blob_keys=(), use_bindings=False, reader=None):
         from .private_journal.semantic_access import authorize_closure
 
         # Compilation must walk every edge so it can emit complete resources.
@@ -56,6 +55,7 @@ class RuntimeFacts:
             project,
             [reference.record_id for reference in references],
             blob_keys=blob_keys,
+            reader=reader,
             defer_artifacts=use_bindings and repo.purpose == "evaluation",
         )
         authorize_closure(repo, self, project, references, artifacts=deferred)
@@ -69,7 +69,7 @@ class RuntimeFacts:
         row = self.rows.get((project, reference.record_id))
         return row if row is not None and row["record_kind"] == reference.record_kind else None
 
-    def _closure(self, project, identities, *, blob_keys=(), defer_artifacts=False):
+    def _closure(self, project, identities, *, blob_keys=(), defer_artifacts=False, reader=None):
         from .runtime_frontier import load
 
         if self.publication is not None:
@@ -81,6 +81,8 @@ class RuntimeFacts:
             if (project, identity) not in self.rows and (project, identity) not in self.missing
         }
         if not pending:
+            if reader is not None:
+                reader.repo.authorize_project(self.tx, project)
             if blob_keys:
                 self.blobs.load(project, blob_keys)
             return
@@ -111,7 +113,7 @@ class RuntimeFacts:
             if graph is not None:
                 known.update(identity for owner, identity in graph.nodes if owner == project)
             found = set()
-            for row in load(self.tx, project, unknown, known):
+            for row in load(self.tx, project, unknown, known, reader=reader):
                 key = project, row["record_id"]
                 self._accept(row)
                 header, references = self.rows[key], self.references[key]
@@ -129,9 +131,13 @@ class RuntimeFacts:
             references = self.references[project, identity]
             artifacts.update(ref for ref in references if isinstance(ref, ArtifactRef))
             blob_keys.update(ref.storage_key for ref in references if isinstance(ref, BlobRef))
+        self._live_facts(project, cached, blob_keys, reader)
+        if reader is not None:
+            # A cached acquisition checkpoint can have no mutable runtime
+            # edges. Establish membership before reading even its artifacts.
+            reader.repo.authorize_project(self.tx, project)
         if not defer_artifacts:
             self.artifacts.expand(ref.revision_id for ref in artifacts)
-        self._live_facts(project, cached, blob_keys)
         return artifacts if defer_artifacts else None
 
     def _accept(self, row):
@@ -161,7 +167,7 @@ class RuntimeFacts:
         self.semantic_sources[key] = row["semantic_sources"]
         self.references[key] = refs
 
-    def _live_facts(self, project, loaded, blob_keys):
+    def _live_facts(self, project, loaded, blob_keys, reader):
         sources = []
         for identity in loaded:
             key = project, identity
@@ -170,16 +176,17 @@ class RuntimeFacts:
                 sources.append(identity)
         keys = self.blobs.pending(project, blob_keys)
         for records, blobs in zip_longest(batched(sources, 64), batched(keys, 64)):
-            if not records:
+            if not records and reader is None:
                 self.blobs.load(project, blobs)
                 continue
-            for row in query(
+            for row in visible_rows(
                 self.tx,
+                project,
+                reader,
                 _SOURCES_WITH_BLOBS if blobs else _SOURCES,
-                p=project,
-                records=list(records),
+                records=list(records or ()),
                 keys=list(blobs or ()),
-            ).mappings():
+            ):
                 if row["runtime_record_id"] is not None:
                     self.semantic_sources[project, row["runtime_record_id"]].append(
                         {field: row[field] for field in ("runtime_record_id", "input_set_id", "denied")}

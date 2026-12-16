@@ -76,9 +76,9 @@ def test_extension_walks_only_new_roots_and_rechecks_prior_generation_access(rep
     fresh, _ = input_source(repo, project, b"next input")
     loaded, load = [], runtime_frontier.load
 
-    def observe(tx, owner, identities, known):
+    def observe(tx, owner, identities, known, **options):
         loaded.extend(identities)
-        return load(tx, owner, identities, known)
+        return load(tx, owner, identities, known, **options)
 
     with monkeypatch.context() as patch:
         patch.setattr(runtime_frontier, "load", observe)

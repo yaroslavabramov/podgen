@@ -60,27 +60,58 @@ def test_batch_fails_atomically_and_rechecks_withdrawal_and_purpose(repo, scope)
         repo.get_runtime_many(project, [root, leaf])
 
 
-def test_outsider_cannot_trigger_dependency_reads_or_refresh(repo, scope):
+@pytest.mark.parametrize("warm", [False, True])
+def test_outsider_cannot_trigger_dependency_reads_or_refresh(repo, scope, warm):
+    from podgen.persistence.database import query
+    from podgen.persistence.runtime_graph import runtime_graph
+
     project = scope[0]
     root, *_ = diamond(repo, project, depth=2)
     outsider = Repository(repo.database, repo.objects, uuid4())
-    statements = []
+    plans = []
 
     def capture(conn, cursor, sql, parameters, context, many):
-        statements.append(sql)
+        if "runtime_records" in sql or "semantic_execution_links" in sql:
+            with cursor.connection.cursor() as probe:
+                probe.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + sql, parameters)
+                plans.append(probe.fetchone()[0][0]["Plan"])
 
-    event.listen(repo.database.engine, "before_cursor_execute", capture)
-    try:
-        for check in (
-            outsider.authorize_runtime_many,
-            outsider.get_runtime_many,
-            outsider.get_existing_runtimes,
-        ):
-            with pytest.raises(AccessDenied):
-                check(project, [root])
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", capture)
-    assert not any("runtime_records" in sql for sql in statements)
+    with runtime_graph(repo):
+        if warm:
+            repo.get_runtime(project, root)
+            with repo.database.transaction() as tx:
+                query(
+                    tx,
+                    "DELETE FROM project_members WHERE project_id=:p AND actor_id=:actor",
+                    p=project,
+                    actor=repo.actor_id,
+                )
+            outsider = repo
+        event.listen(repo.database.engine, "before_cursor_execute", capture)
+        try:
+            for check in (
+                outsider.authorize_runtime_many,
+                outsider.get_runtime_many,
+                outsider.get_existing_runtimes,
+            ):
+                with pytest.raises(AccessDenied):
+                    check(project, [root])
+        finally:
+            event.remove(repo.database.engine, "before_cursor_execute", capture)
+
+    def scans(node):
+        if "Relation Name" in node:
+            yield node
+        for child in node.get("Plans", []):
+            yield from scans(child)
+
+    # The combined SQL mentions dependencies, but PostgreSQL must not even
+    # enter their scans without a member.
+    with pytest.raises(AccessDenied):
+        outsider.get_existing_runtimes(project, [RuntimeRef(record_kind="tool_execution", record_id=uuid4())])
+    assert len(plans) == 3
+    for plan in plans:
+        assert {s["Relation Name"] for s in scans(plan) if s["Actual Loops"]} == {"project_members"}
 
 
 def test_optional_checkpoints_use_the_authorization_graph_for_presence(repo, scope):
