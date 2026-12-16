@@ -7,7 +7,7 @@ from uuid import UUID
 
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
-from podgen.web.config import runtime_value
+from podgen.runtime_config import runtime_value
 from podgen.web.funding import ledger, treasury
 
 

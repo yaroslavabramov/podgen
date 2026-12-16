@@ -9,8 +9,9 @@ from podgen.domain.canonical import load_unique_json
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database, query
 from podgen.persistence.repository import Repository
+from podgen.runtime_config import runtime_value
 from podgen.web.bundles import Bundle, Installer, export
-from podgen.web.config import WebConfig, runtime_value
+from podgen.web.config import WebConfig
 from podgen.web.funding import control
 from podgen.web.identity import memberships, sessions
 from podgen.web.storage import open_store

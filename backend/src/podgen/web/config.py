@@ -1,6 +1,5 @@
 """Installation and workspace settings. A hosted installation has no default acting account."""
 
-import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar, Literal
@@ -10,6 +9,7 @@ from pydantic import Field
 
 from podgen.domain.canonical import load_unique_json
 from podgen.domain.errors import ContractError
+from podgen.runtime_config import runtime_value
 
 from .bundles import Bundle
 from .funding import FundingPolicy
@@ -53,17 +53,6 @@ class WebConfig(PresetSelection):
             enable_paid_actions,
             enable_paid_previews,
         )
-
-
-def runtime_value(name):
-    path = os.environ.get(name + "_FILE")
-    direct = os.environ.get(name)
-    if path and direct:
-        raise ContractError("conflicting_runtime_secret", name)
-    secret = Path(path).read_text().rstrip("\r\n") if path else direct
-    if not secret:
-        raise ContractError("missing_runtime_secret", name)
-    return secret
 
 
 class Installation(Input):
