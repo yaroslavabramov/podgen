@@ -176,11 +176,7 @@ def episode_purchase(store, command_id, operation, payload, row, *, request_hash
 
 
 def preview_purchase(row, *, initiator_id, grant_revision, request_hash):
-    from ..auditions.preview_preparation import VERSION
-
     prepared = row["prepared"]
-    if prepared.get("version") != VERSION:
-        raise ContractError("unsupported_paid_preview")
     manifest = prepared["manifest_hash"]
     if digest({k: v for k, v in prepared.items() if k != "manifest_hash"}) != manifest:
         raise Conflict("audition_quote_changed")
