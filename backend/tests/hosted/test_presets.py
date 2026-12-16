@@ -1,0 +1,104 @@
+import json
+from uuid import uuid4
+
+import pytest
+
+from podgen.domain.errors import ContractError
+from podgen.domain.references import walk_values
+from podgen.episodes.production.prepare import validate_configuration
+from podgen.persistence.database import one
+from podgen.web.bundles import Bundle, Installer
+from podgen.web.config import WebConfig
+from podgen.web.identity.access import resolve
+from podgen.web.identity.sessions import fingerprint
+from podgen.web.profiles import parse_presets
+
+from .support import sign_in, workspace
+
+
+def test_signup_installs_only_approved_settings_bound_to_one_project(repo, scope, operator, bundle):
+    wire = bundle.model_dump_json()
+    assert str(scope[0]) not in wire
+    assert not list(walk_values(json.loads(wire)))
+    config = operator.config
+    assert config.topic not in wire and str(config.run_id) not in wire
+    approved = Bundle.model_validate_json(wire).check()
+    db = repo.database
+    install = Installer(db, repo.objects, approved, approved.fingerprint)
+    refs = []
+    for _ in range(2):
+        secret = sign_in(db, provision=install)
+        store = workspace(db, repo.objects, secret)
+        with db.transaction() as tx:
+            assert not install(tx, store.project, store.repo.actor_id)
+            _, presets = resolve(tx, fingerprint(secret), store.project, bundle_hash=approved.fingerprint)
+            assert one(
+                tx, "SELECT count(*) AS n FROM artifact_revisions WHERE project_id=:p", p=store.project
+            )["n"] == len(approved.profiles)
+            assert not one(tx, "SELECT 1 FROM runtime_records WHERE project_id=:p", p=store.project)
+        compiled = parse_presets(presets)["test"].config
+        validate_configuration(store.repo, store.project, compiled)
+        refs.append({r for _, _, r in walk_values(compiled.model_dump(mode="json"))})
+    assert refs[0] and refs[0].isdisjoint(refs[1])
+
+
+def test_operator_pack_rejects_raw_references(bundle, operator):
+    data = bundle.model_dump(mode="json")
+    data["presets"][0]["configuration"]["settings"]["writer_profile_ref"] = (
+        operator.config.settings.writer_profile_ref.model_dump(mode="json")
+    )
+    with pytest.raises(ContractError, match="raw_reference"):
+        Bundle.model_validate(data).check()
+
+
+def test_separate_hosted_runtime_settings(issuer, monkeypatch, tmp_path, bundle):
+    (tmp_path / "pack.json").write_text(bundle.model_dump_json())
+    path = tmp_path / "hosted.json"
+    raw = dict(
+        mode="hosted",
+        objects={"bucket": "podgen-test"},
+        provider=issuer.settings.model_dump(),
+        presets_file="pack.json",
+        bundle_hash=bundle.fingerprint,
+    )
+    path.write_text(json.dumps(raw))
+    for name in ("PODGEN_DATABASE_URL_FILE", "PODGEN_OIDC_CLIENT_SECRET_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PODGEN_DATABASE_URL", "postgresql+psycopg:///unused")
+    monkeypatch.setenv("PODGEN_OIDC_CLIENT_SECRET", "secret-" + str(uuid4()))
+    config = WebConfig.load(path)
+    assert config.hosted and config.bundle == bundle
+    assert not config.enable_paid_actions
+    assert config.client_secret not in repr(config)
+    with pytest.raises(ContractError, match="funding_policy_required"):
+        WebConfig.load(path, enable_paid_actions=True)
+    monkeypatch.delenv("PODGEN_OIDC_CLIENT_SECRET")
+    worker = WebConfig.load(path, worker=True)
+    assert worker.hosted and worker.client_secret is None and worker.bundle is None
+    path.write_text(json.dumps(dict(raw, bundle_hash="0" * 64)))
+    with pytest.raises(ContractError, match="workspace_bundle_mismatch"):
+        WebConfig.load(path)
+
+
+def test_operator_rollout_is_repeatable_and_preserves_existing_bindings(repo, bundle):
+    from podgen.platform_setup_cli import install
+
+    db = repo.database
+    first = Installer(db, repo.objects, bundle, bundle.fingerprint)
+    secret = sign_in(db, provision=first)
+    store = workspace(db, repo.objects, secret)
+    with db.read_transaction() as tx:
+        _, before = resolve(tx, fingerprint(secret), store.project, bundle_hash=first.fingerprint)
+    changed = bundle.model_copy(deep=True)
+    changed.presets[0].name = "Revised"
+    updated = Installer(db, repo.objects, changed, changed.fingerprint)
+    with db.transaction() as tx:
+        assert updated(tx, store.project, store.repo.actor_id)
+        assert not updated(tx, store.project, store.repo.actor_id)
+        _, after = resolve(tx, fingerprint(secret), store.project, bundle_hash=first.fingerprint)
+        _, revised = resolve(tx, fingerprint(secret), store.project, bundle_hash=updated.fingerprint)
+        assert before == after
+        assert revised[0]["name"] == "Revised"
+        assert before[0]["configuration"]["settings"] == revised[0]["configuration"]["settings"]
+    with pytest.raises(ContractError, match="workspace_bundle_mismatch"):
+        install(db, bundle, changed.fingerprint)

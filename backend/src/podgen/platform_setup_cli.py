@@ -1,0 +1,105 @@
+"""Prepare and install an approved preset pack or administer hosted account access."""
+
+import argparse
+import os
+from pathlib import Path
+from uuid import UUID
+
+from podgen.domain.canonical import load_unique_json
+from podgen.domain.errors import ContractError
+from podgen.persistence.database import Database, query
+from podgen.persistence.repository import Repository
+from podgen.web.bundles import Bundle, Installer, export
+from podgen.web.config import WebConfig, runtime_value
+from podgen.web.identity import memberships, sessions
+from podgen.web.storage import open_store
+
+
+def export_pack(args):
+    config = WebConfig.load(args.config)
+    if config.hosted:
+        raise ContractError("expected_operator_source_installation")
+    database = Database(config.database_url)
+    objects = open_store(config.objects)
+    try:
+        repo = Repository(database, objects, config.actor, purpose="generation")
+        bundle = export(
+            repo, config.project, config.presets, omit_duration_reference=args.omit_duration_reference
+        )
+        with os.fdopen(os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as output:
+            output.write(bundle.model_dump_json(indent=2))
+        print("Review the private preset pack before deployment. SHA-256:", bundle.fingerprint)
+    finally:
+        objects.close()
+        database.engine.dispose()
+
+
+def install(database, bundle, expected):
+    if bundle.fingerprint != expected:
+        raise ContractError("workspace_bundle_mismatch")
+    # Profile installation accepts no blob references and needs no storage credentials.
+    installer = Installer(database, None, bundle, expected)
+    cursor = None
+    installed = 0
+    while True:
+        with database.read_transaction() as tx:
+            batch = (
+                query(
+                    tx,
+                    """SELECT project_id,actor_id FROM web_workspaces"""
+                    + (" WHERE project_id>:cursor" if cursor else "")
+                    + " ORDER BY project_id LIMIT 100",
+                    cursor=cursor,
+                )
+                .mappings()
+                .all()
+            )
+        if not batch:
+            return installed
+        for row in batch:
+            with database.transaction() as tx:
+                installed += installer(tx, row["project_id"], row["actor_id"])
+        cursor = batch[-1]["project_id"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    build = sub.add_parser("export")
+    build.add_argument("--config", type=Path, required=True)
+    build.add_argument("--out", type=Path, required=True)
+    build.add_argument("--omit-duration-reference", action="store_true")
+    deploy = sub.add_parser("install")
+    deploy.add_argument("--pack", type=Path, required=True)
+    deploy.add_argument("--bundle-hash", required=True)
+    for name in ("suspend", "reinstate"):
+        command = sub.add_parser(name)
+        command.add_argument("account_id", type=UUID)
+        command.add_argument("--operator", required=True)
+        command.add_argument("--reason", required=True)
+    sub.add_parser("purge-expired")
+    args = parser.parse_args()
+    if args.action == "export":
+        return export_pack(args)
+    database = Database(runtime_value("PODGEN_DATABASE_URL"))
+    try:
+        if args.action == "install":
+            pack = Bundle.model_validate(load_unique_json(args.pack.read_bytes())).check()
+            print("Installed", install(database, pack, args.bundle_hash), "workspace packs")
+        elif args.action == "purge-expired":
+            print("Purged", sessions.purge_expired(database), "expired secrets")
+        else:
+            changed = memberships.suspend(
+                database,
+                args.account_id,
+                suspended=args.action == "suspend",
+                operator=args.operator,
+                reason=args.reason,
+            )
+            print("Account updated" if changed else "Account already in requested state")
+    finally:
+        database.engine.dispose()
+
+
+if __name__ == "__main__":
+    main()
