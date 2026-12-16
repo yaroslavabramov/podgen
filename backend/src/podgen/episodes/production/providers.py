@@ -62,6 +62,18 @@ def research_provider(profile):
     return GeminiResearchProvider(HttpTransport(profile.request_timeout_seconds))
 
 
+def research_observer(profile, request):
+    """Select the polling transport and fee reader for the saved request."""
+    from podgen.research.hosted.contracts import EXA_AGENT
+
+    if request.get("kind") == EXA_AGENT:
+        from podgen.research.exa.agent import Agent
+        from podgen.research.exa.client import Client
+
+        return Client(profile.request_timeout_seconds), Agent.bind_fee
+    return research_provider(profile), None
+
+
 def recognition_transport(settings):
     from podgen.audio.http import RawAudioTransport
 

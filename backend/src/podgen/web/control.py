@@ -1,9 +1,9 @@
-"""One installation gate. Replays, settlement and reading existing work never acquire it."""
+"""One installation gate. Replays and reading existing work never acquire it."""
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import one, query
 
-from ..identity.audit import check_operator, record_operator
+from .identity.audit import check_operator, record_operator
 
 
 def current(tx, *, lock=False):

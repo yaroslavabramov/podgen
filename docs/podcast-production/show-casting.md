@@ -26,7 +26,7 @@ recorded conversation and independent readings as episodes, then the existing
 synthesis/assembly owners. No research provider is used. Requests pin exact cast,
 story, model profiles, instructions and budgets before confirmation. Native journals own preparation locks as well as execution. Simultaneous
 preparation can return a temporary busy conflict; retrying returns the same pinned
-quote, without generation or another lock owner. Replaying a
+configuration without starting generation. Replaying a
 request reuses its native journals and paid receipts. Unknown outcomes never
 resubmit automatically. Interrupted jobs require explicit continuation. A failed
 reading or incomplete audio cannot become a completed audition. Saving a show
@@ -75,7 +75,7 @@ Its project must have no workspace and the configured actor must have the
 presets. Use a dedicated, trusted database login with the `podgen_catalog`
 group from the [service grants](../../backend/deploy/privileges.sql).
 The group can append native audio receipts. It has no authority over customer
-sessions, credits or job state. Grant the publisher temporary access to
+sessions or job state. Grant the publisher temporary access to
 the shared bucket and required speech credentials separately from either
 runtime process. The hosted API
 lists built-in Gemini voices and approved catalog entries without a provider key.
@@ -132,7 +132,7 @@ form starts a new draft, as before; abandoned audition receipts remain retained.
 
 `web_audition_contexts` owns durable actor/project-scoped membership, separate from
 content identity in `web_auditions`. Preparing an exact existing sample only attaches
-membership; it never changes its quote, instructions, native journal or paid work.
+membership. Instructions, native journals and prior provider work remain unchanged.
 Membership is idempotent under concurrent attachment. Its write rechecks access
 after preparation. History uses the context's ordered index and bounded audition
 lookups; public reads still authorize the project freshly. Failed attachment can be

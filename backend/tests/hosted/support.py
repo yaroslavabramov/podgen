@@ -10,10 +10,10 @@ def sign_in(database, *, subject=None, provision=None, previous=None):
     return sessions.sign_in(database, identity, provision or (lambda *_: None), previous=previous)
 
 
-def workspace(database, objects, secret, project=None, *, funding=None):
+def workspace(database, objects, secret, project=None):
     if not project:
         project = sessions.describe(database, secret)["workspaces"][0]["project_id"]
     with database.read_transaction() as tx:
         grant, _ = access.resolve(tx, sessions.fingerprint(secret), project)
     repo = Repository(database, objects, grant.actor_id, purpose="evaluation")
-    return WebStore(repo, project, grant=grant, funding=funding)
+    return WebStore(repo, project, grant=grant)

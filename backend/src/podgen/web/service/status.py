@@ -26,9 +26,30 @@ def responsive(app):
 
 
 def database_ready(database):
-    # A disabled gate is a healthy installation serving reads and completing receipts.
+    # Reject incompatible releases before accepting work. A paused provider is healthy.
     with database.read_transaction() as tx:
-        return one(tx, "SELECT revision FROM web_spend_control WHERE singleton") is not None
+        return (
+            one(
+                tx,
+                """
+            SELECT 1 FROM web_spend_control WHERE singleton
+            AND (SELECT array_agg(version_num::text) FROM alembic_version) = ARRAY['0058_generation']
+            AND has_table_privilege(to_regclass('execution_input_points'),'SELECT')
+            AND has_table_privilege(to_regclass('execution_series_resources'),'SELECT')
+            AND has_table_privilege(to_regclass('web_generation_requests'),'SELECT')
+            AND has_table_privilege(to_regclass('web_commands'),'UPDATE')
+            AND has_table_privilege(to_regclass('web_auditions'),'UPDATE')
+            AND CASE CAST(:service AS text)
+                WHEN 'worker' THEN has_table_privilege(to_regclass('web_generation_requests'),'INSERT')
+                WHEN 'api' THEN has_table_privilege(to_regclass('web_commands'),'INSERT')
+                  AND has_table_privilege(to_regclass('web_auditions'),'INSERT')
+                ELSE true
+            END
+        """,
+                service=database.service,
+            )
+            is not None
+        )
 
 
 def application(metrics, *, alive, ready):

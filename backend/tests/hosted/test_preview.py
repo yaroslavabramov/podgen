@@ -1,7 +1,6 @@
 """The hosted API stores orders. Only the confirmed worker runs native production."""
 
 from concurrent.futures import ThreadPoolExecutor
-from decimal import Decimal
 from types import SimpleNamespace
 from uuid import UUID, uuid4, uuid5
 
@@ -16,7 +15,6 @@ from podgen.runtime.evaluation.audio import results
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.web.auditions import story
 from podgen.web.config import Preset
-from podgen.web.funding import FundingDenied, treasury
 from podgen.web.jobs import AUDITIONS, Queue
 from podgen.web.worker import Worker
 from tests.episode_production_support import Speech
@@ -26,7 +24,6 @@ from tests.support.independent_readings import ReadingProvider
 from tests.support.web_worker import expire
 
 from .browser import client, login, prefix
-from .funding_support import credit
 from .queue_support import isolate_queue
 
 
@@ -42,12 +39,11 @@ def operator(operator, request):
 
 @pytest.fixture
 def preview(platform, issuer, database, repo, monkeypatch):
-    queue = Queue(database, repo.objects, funding=platform.state.funding, previews=True)
+    queue = Queue(database, repo.objects, limits=platform.state.config.limits, previews=True)
     with isolate_queue(database), client(platform) as browser:
         session = login(browser, issuer)
         root = prefix(session)
         project = UUID(session["workspaces"][0]["project_id"])
-        credit(database, project, 10)
         preset = browser.get(root + "/session").json()["presets"][0]
         body = dict(
             preset_id=preset["id"],
@@ -80,7 +76,7 @@ def native_rows(preview):
                 (SELECT count(*) FROM artifact_revisions WHERE project_id=:p) profiles,
                 (SELECT count(*) FROM runtime_records WHERE project_id=:p) records,
                 (SELECT count(*) FROM evaluation_writing_runs WHERE project_id=:p) writing,
-                (SELECT count(*) FROM web_provider_dispatches WHERE project_id=:p) dispatches""",
+                (SELECT count(*) FROM web_generation_requests WHERE project_id=:p) dispatches""",
             p=preview.project,
         )
 
@@ -88,15 +84,11 @@ def native_rows(preview):
 def start(preview, saved):
     url = preview.url + "/" + saved["id"]
     approval = dict(confirmation=saved["confirmation"])
-    quote = preview.browser.post(url + "/quote", json=approval)
-    assert quote.status_code == 200, quote.text
-    headers = {"X-Podgen-Quote": quote.json()["quote_hash"]}
-    assert quote.json()["total_credits"] == 3
-    confirmed = preview.browser.post(url + "/start", json=approval, headers=headers)
+    confirmed = preview.browser.post(url + "/start", json=approval)
     assert confirmed.status_code == 202, confirmed.text
     job = preview.queue.claim(AUDITIONS)
     assert str(job["audition_id"]) == saved["id"]
-    return job, url, dict(json=approval, headers=headers)
+    return job, url, dict(json=approval)
 
 
 @pytest.mark.parametrize("operator", ["solo", "dialogue"], indirect=True)
@@ -129,17 +121,16 @@ def test_hosted_preview_prepare_and_worker_replay(preview, monkeypatch):
     assert browser.get(url + "/audio").status_code == 200
     assert browser.post(url + "/start", **consent).json()["status"] == "completed"
     assert preview.queue.claim(AUDITIONS) is None
-    assert browser.get(preview.root + "/funding").json()["available_credits"] == 7
 
 
 @pytest.mark.parametrize(
     "audience", ["Listeners 00000000-0000-4000-8000-000000000000", "Readers of story.txt"]
 )
-def test_editorial_preflight_rejects_technical_identity_before_order(preview, audience):
+def test_preview_allows_literal_identifiers_in_the_audience(preview, audience):
     initial = native_rows(preview)
     result = preview.browser.post(preview.url + "/prepare", json=dict(preview.body, audience=audience))
-    assert result.status_code == 422, result.text
-    assert preview.browser.get(preview.url).json()["items"] == []
+    assert result.status_code == 200, result.text
+    assert result.json()["settings"]["audience"] == audience
     assert native_rows(preview) == initial
 
 
@@ -157,24 +148,18 @@ def test_drift_after_consent_cannot_write_or_charge(preview, monkeypatch, change
     assert failed["status"] == "failed" and failed["error_code"] == "audition_preview_inputs_changed"
     assert native_rows(preview) == initial
     assert not preview.models.requests and not preview.speech.calls
-    assert preview.browser.get(preview.root + "/funding").json()["available_credits"] == 10
     assert preview.browser.post(prepare, json=preview.body).json()["id"] != saved["id"]
 
 
-def test_preview_budget_refusal_releases_hold_without_episode_continuation(preview, monkeypatch):
+def test_preview_budget_refusal_stops_before_dispatch(preview, monkeypatch):
     monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.001")
     saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
     job, url, consent = start(preview, saved)
-    balance = preview.root + "/funding"
-    assert preview.browser.get(balance).json()["held_credits"] == 3
     failed = Worker(preview.queue).execute(job)
     assert failed["status"] == "failed" and failed["error_code"] == "run_cost_budget_exceeded"
     assert native_rows(preview)["dispatches"] == 0
     assert not preview.models.requests and not preview.speech.calls
     assert preview.browser.post(url + "/start", **consent).status_code == 409
-    wallet = preview.browser.get(balance).json()
-    assert wallet["available_credits"] == 10 and wallet["held_credits"] == 0
-    assert [row["kind"] for row in wallet["entries"]] == ["release", "hold", "credit"]
 
 
 def test_missing_synthesis_credentials_stop_preview_before_writing(preview, monkeypatch):
@@ -187,7 +172,6 @@ def test_missing_synthesis_credentials_stop_preview_before_writing(preview, monk
     assert not preview.models.requests and not preview.speech.calls
     assert native_rows(preview)["dispatches"] == 0
     assert stopped["status"] == "interrupted"
-    assert browser.get(preview.root + "/funding").json()["available_credits"] == 10
     current = browser.get(url).json()
     assert current["error_code"] == "provider_unavailable"
     resumed, _, _ = start(preview, current)
@@ -195,9 +179,7 @@ def test_missing_synthesis_credentials_stop_preview_before_writing(preview, monk
     assert len(preview.speech.calls) == 1
 
 
-def test_local_preview_processing_failure_retains_supplier_usage_and_releases_customer_credit(
-    preview, monkeypatch
-):
+def test_local_preview_processing_failure_does_not_repeat_synthesis(preview, monkeypatch):
     def fail_decode(audio):
         raise ContractError("local_media_failure")
 
@@ -206,31 +188,15 @@ def test_local_preview_processing_failure_retains_supplier_usage_and_releases_cu
     job, _, _ = start(preview, saved)
     failed = Worker(preview.queue).execute(job)
     assert failed["status"] == "failed" and failed["error_code"] == "audition_audio_processing_failed"
-    [request] = preview.speech.calls
-    rate = job["prepared"]["production"]["settings"]["audio_profile"]["rates"][0]
-    with preview.queue.database.transaction() as tx:
-        usage = treasury.usage(tx, preview.project, job["audition_id"], preview=True)
-        [speech] = [row for row in usage["dispatches"] if row["action"] == "audio_submit"]
-        assert speech["outcome"] == "estimated" and speech["evidence_id"]
-        assert speech["amount_usd"] == Decimal(rate["usd_per_million"]) * request.text_characters / 1000000
-        assert treasury.reconcile(tx, preview.project, job["admission_id"]) == dict(
-            state="released", unresolved_supplier_costs=False
-        )
     assert len(preview.speech.calls) == 1
-    assert preview.browser.get(preview.root + "/funding").json()["available_credits"] == 10
 
 
-def test_successful_http_without_valid_synthesis_output_keeps_the_reserve(preview, monkeypatch):
+def test_successful_http_without_valid_synthesis_output_fails(preview, monkeypatch):
     monkeypatch.setattr(preview.speech, "submit", lambda *_: HttpReceipt(200, {}, b"{}", 10))
     saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
     job, _, _ = start(preview, saved)
     failed = Worker(preview.queue).execute(job)
     assert failed["error_code"] == "audition_audio_response_invalid"
-    with preview.queue.database.transaction() as tx:
-        assert treasury.reconcile(tx, preview.project, job["admission_id"]) == dict(
-            state="held", unresolved_supplier_costs=True
-        )
-    assert preview.browser.get(preview.root + "/funding").json()["held_credits"] == 3
 
 
 @pytest.mark.parametrize("interruption", ["response_lost", "before_decode", "codec"])
@@ -254,47 +220,22 @@ def test_interrupted_preview_can_only_process_the_original_complete_receipt(
             stop.setattr(results, "adapter" if interruption == "before_decode" else "decode", interrupt)
         assert Worker(queue).execute(job)["status"] == "interrupted"
     current = browser.get(url).json()
-    balance = preview.root + "/funding"
-    assert browser.get(balance).json()["held_credits"] == 3
-    with queue.database.transaction() as tx:
-        usage = treasury.usage(tx, preview.project, job["audition_id"], preview=True)
-        [speech] = [r for r in usage["dispatches"] if r["action"] == "audio_submit"]
-        assert speech["outcome"] == ("estimated" if interruption == "codec" else "unknown")
-    if interruption == "response_lost":
-        blocked = browser.post(url + "/quote", json=dict(confirmation=current["confirmation"]))
-        assert blocked.status_code == 409 and blocked.json()["code"] == "preview_charge_unresolved"
-        assert len(preview.speech.calls) == 1
-        return
 
     requests = len(preview.models.requests)
     resumed, _, _ = start(preview, current)
     monkeypatch.delenv(job["prepared"]["production"]["settings"]["audio_profile"]["credential_env"])
-    for action in ("model_submit", "audio_submit"):
-        with (
-            queue.database.transaction() as tx,
-            pytest.raises(FundingDenied, match="unknown_external_action"),
-        ):
-            queue.funding.verify(tx, resumed, kind=action, identity=speech["physical_id"])
-    assert Worker(queue).execute(resumed)["status"] == "completed"
+    completed = Worker(queue).execute(resumed)
+    if interruption == "response_lost":
+        assert completed["status"] != "completed"
+    else:
+        assert completed["status"] == "completed"
     assert len(preview.models.requests) == requests and len(preview.speech.calls) == 1
-    wallet = browser.get(balance).json()
-    assert wallet["available_credits"] == 7 and wallet["held_credits"] == 0
-    with queue.database.transaction() as tx:
-        assert treasury.reconcile(tx, preview.project, resumed["admission_id"]) == dict(
-            state="captured", unresolved_supplier_costs=False
-        )
 
 
 def test_worker_rejects_mismatched_approval_and_altered_body(preview):
     saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
     job, _, _ = start(preview, saved)
     initial = native_rows(preview)
-    other = dict(job, prepared=dict(job["prepared"], manifest_hash="0" * 64))
-    with (
-        preview.queue.database.transaction() as tx,
-        pytest.raises(FundingDenied, match="audition_quote_changed"),
-    ):
-        preview.queue.funding.verify(tx, other)
     job["prepared"]["scene"]["plan"]["main_question"] = "Different question"
     failed = Worker(preview.queue).execute(job)
     assert failed["status"] == "failed" and failed["error_code"] == "audition_preview_inputs_changed"
@@ -324,7 +265,6 @@ def test_restart_after_render_reuses_manifest_and_paid_receipts(preview, monkeyp
     assert result["status"] == "completed", result["error_code"]
     assert native_rows(preview) == prior
     assert len(preview.models.requests) == requests and len(preview.speech.calls) == 1
-    assert browser.get(preview.root + "/funding").json()["available_credits"] == 7
 
 
 def test_concurrent_preparation_retains_each_context_on_one_order(preview):

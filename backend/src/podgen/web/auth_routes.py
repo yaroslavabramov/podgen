@@ -2,13 +2,12 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import RedirectResponse
 
-from . import views
+from . import control, views
 from .bundles import Installer
 from .context import LOGIN_COOKIE, SESSION_COOKIE, Scope, workspace_read
-from .funding import Balance, control
 from .identity import memberships, sessions
 from .identity.access import LoginRequired
 from .identity.memberships import Member, MemberChange
@@ -93,11 +92,10 @@ def workspaces():
             account_id=grant.account_id,
             project_id=grant.project_id,
             role=grant.role,
-            can_spend=grant.can_spend,
             revision=grant.revision,
-            paid_actions=ctx.config.enable_paid_actions and grant.can_spend and enabled,
-            paid_previews=ctx.config.enable_paid_previews and grant.can_spend and enabled and available,
-            presets=[preset.hosted(ctx.store.funding.policy) for preset in ctx.config.presets.values()],
+            paid_actions=ctx.config.enable_paid_actions and grant.can_edit and enabled,
+            paid_previews=ctx.config.enable_paid_previews and grant.can_edit and enabled and available,
+            presets=[preset.hosted(ctx.config.limits) for preset in ctx.config.presets.values()],
         )
 
     @router.get("/members", response_model=views.Members)
@@ -108,10 +106,5 @@ def workspaces():
     def change_member(ctx: Scope, account_id: UUID, body: MemberChange):
         """Use revision zero for a new member. A null role withdraws access."""
         return memberships.change(ctx.store, account_id, body)
-
-    @router.get("/funding", response_model=Balance)
-    def balance(request: Request, before: int | None = Query(default=None, ge=0, lt=2**63)):
-        with workspace_read(request, spend=True) as (ctx, tx):
-            return ctx.store.funding.balance(tx, ctx.store.project, before=before)
 
     return router

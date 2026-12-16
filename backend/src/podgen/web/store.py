@@ -12,28 +12,26 @@ from .identity import access, audit
 
 
 class WebStore:
-    def __init__(self, repo, project, *, grant=None, funding=None):
+    def __init__(self, repo, project, *, grant=None):
         if grant and (grant.project_id, grant.actor_id) != (project, repo.actor_id):
             raise AccessDenied()
         self.repo, self.project = repo, project
-        self.grant, self.funding = grant, funding
+        self.grant = grant
         self.hosted = grant is not None
         self.initiator_id = grant.account_id if grant else None
         self.grant_revision = grant.revision if grant else None
 
-    def authorize(self, tx, *, write=False, spend=False, manage=False, episode_id=None):
+    def authorize(self, tx, *, write=False, manage=False, episode_id=None):
         if self.repo.purpose != "evaluation":
             raise AccessDenied()
         if self.hosted:
-            row = access.authorize(
-                tx, self.grant, write=write, spend=spend, manage=manage, episode_id=episode_id
-            )
+            row = access.authorize(tx, self.grant, write=write, manage=manage, episode_id=episode_id)
         else:
             row = access.local_executor(
                 tx,
                 self.project,
                 self.repo.actor_id,
-                lock=(write or spend) and not read_only(tx),
+                lock=write and not read_only(tx),
                 episode_id=episode_id,
             )
             if manage or not row:
@@ -57,9 +55,9 @@ class WebStore:
             raise AccessDenied()
         self.check_access()
 
-    def check_access(self, *, write=False, spend=False):
+    def check_access(self, *, write=False):
         with self.repo.database.read_transaction() as tx:
-            self.authorize(tx, write=write, spend=spend)
+            self.authorize(tx, write=write)
 
     def show(self, identity, tx=None):
         if tx is None:

@@ -60,7 +60,7 @@ def execute(queue, job, command, audition):
     try:
         if job.get("poll"):
             result = poll(queue, job, repo)
-        if result is None:
+        else:
             result = _produce(queue, job, repo, preview, command, audition)
     except LeaseLost:
         return

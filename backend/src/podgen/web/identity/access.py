@@ -21,17 +21,18 @@ class Grant:
     actor_id: UUID
     account_id: UUID
     role: str
-    can_spend: bool
     revision: int
     token_hash: bytes = field(repr=False)
 
-    def require(self, *, write=False, spend=False, manage=False):
+    def require(self, *, write=False, manage=False):
         if manage and self.role != "owner":
             raise PermissionError
-        if (write or spend) and self.role not in ("owner", "editor"):
+        if write and not self.can_edit:
             raise PermissionError
-        if spend and not self.can_spend:
-            raise PermissionError
+
+    @property
+    def can_edit(self):
+        return self.role in ("owner", "editor")
 
 
 # Both the owner and the member must remain active. A customer membership
@@ -52,11 +53,11 @@ def list_workspaces(tx, token_hash):
     rows = (
         query(
             tx,
-            f"""SELECT s.account_id,g.project_id,g.role,g.can_spend,g.revision
+            f"""SELECT s.account_id,g.project_id,g.role,g.revision
         FROM web_sessions s
         JOIN web_accounts signed_in ON signed_in.account_id=s.account_id AND signed_in.suspended_at IS NULL
         LEFT JOIN LATERAL (
-            SELECT m.project_id,m.role,m.can_spend,m.revision {_MEMBERS}
+            SELECT m.project_id,m.role,m.revision {_MEMBERS}
             WHERE m.account_id=s.account_id AND {_CURRENT}
         ) g ON true
         WHERE {_SESSION} ORDER BY (g.role='owner') DESC,g.project_id""",
@@ -69,7 +70,7 @@ def list_workspaces(tx, token_hash):
     if not rows:
         raise LoginRequired()
     return rows[0]["account_id"], [
-        dict(project_id=r["project_id"], role=r["role"], can_spend=r["can_spend"], revision=r["revision"])
+        dict(project_id=r["project_id"], role=r["role"], revision=r["revision"])
         for r in rows
         if r["project_id"] is not None
     ]
@@ -87,7 +88,7 @@ def resolve(tx, token_hash, project_id, *, bundle_hash=None):
         tx,
         f"""SELECT s.account_id,g.* FROM web_sessions s
         LEFT JOIN LATERAL (
-            SELECT w.actor_id,m.role,m.can_spend,m.revision{selection}
+            SELECT w.actor_id,m.role,m.revision{selection}
             {_MEMBERS} {presets}
             WHERE {_CURRENT} AND m.account_id=s.account_id AND m.project_id=:project
         ) g ON true WHERE {_SESSION}""",
@@ -105,7 +106,6 @@ def resolve(tx, token_hash, project_id, *, bundle_hash=None):
         row["actor_id"],
         row["account_id"],
         row["role"],
-        row["can_spend"],
         row["revision"],
         token_hash,
     )
@@ -123,12 +123,12 @@ def _executor_fields(episode_id):
     return fields
 
 
-def authorize(tx, grant, *, write=False, spend=False, manage=False, episode_id=None):
+def authorize(tx, grant, *, write=False, manage=False, episode_id=None):
     """Recheck the bound session and grant. A newer grant requires a new request."""
-    locked = " FOR SHARE OF a,o,m,x,s" if (write or spend or manage) and not read_only(tx) else ""
+    locked = " FOR SHARE OF a,o,m,x,s" if (write or manage) and not read_only(tx) else ""
     row = one(
         tx,
-        f"""SELECT m.role,m.can_spend,{_executor_fields(episode_id)} {_MEMBERS}
+        f"""SELECT m.role,{_executor_fields(episode_id)} {_MEMBERS}
         JOIN web_sessions s ON s.account_id=m.account_id
         WHERE {_SESSION} AND {_CURRENT} AND m.project_id=:p AND m.account_id=:account
         AND m.revision=:revision AND w.actor_id=:actor{locked}""",
@@ -140,9 +140,9 @@ def authorize(tx, grant, *, write=False, spend=False, manage=False, episode_id=N
         actor=grant.actor_id,
         roles=list(EVALUATION_ROLES),
     )
-    if row is None or (row["role"], row["can_spend"]) != (grant.role, grant.can_spend):
+    if row is None or row["role"] != grant.role:
         raise AccessDenied()
-    grant.require(write=write, spend=spend, manage=manage)
+    grant.require(write=write, manage=manage)
     return row
 
 
@@ -179,9 +179,9 @@ def job_grant(project_id, actor_id, initiator_id, operation, *, grant_revision, 
         f"""SELECT x.role AS executor_role {_MEMBERS}
         WHERE {_CURRENT} AND m.project_id=:p AND w.actor_id=:actor
         AND m.account_id=:account AND m.revision=:grant_revision
-        AND m.role IN ('owner','editor') AND (m.can_spend OR :free)"""
+        AND m.role IN ('owner','editor')"""
         + (" FOR SHARE OF a,o,m,x" if lock else ""),
-        dict(params, account=initiator_id, grant_revision=grant_revision, free=operation == "accept"),
+        dict(params, account=initiator_id, grant_revision=grant_revision),
     )
 
 

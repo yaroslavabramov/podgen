@@ -7,7 +7,7 @@ from sqlalchemy.exc import OperationalError
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import one, query
-from podgen.web.funding import Funding, control
+from podgen.web import control
 
 
 def test_new_spending_is_fenced_and_reopening_is_revision_bound(database):
@@ -29,12 +29,9 @@ def test_new_spending_is_fenced_and_reopening_is_revision_bound(database):
         assert paused == dict(enabled=False, revision=rev + 1)
         assert change(False, rev) == paused
         assert control.current(tx) == paused
-        # No dependency on the contents of a price or an account when the gate is shut.
-        funding = Funding(None)
-        with pytest.raises(Conflict, match="new_spending_paused"):
-            funding.quote(tx, None)
-        with pytest.raises(Conflict, match="new_spending_paused"):
-            funding.reserve(tx, None, None)
+        for lock in (True, False):
+            with pytest.raises(Conflict, match="new_spending_paused"):
+                control.require_enabled(tx, lock=lock)
         with pytest.raises(Conflict, match="spending_control_changed"):
             change(True, rev)
         change(True, rev + 1)

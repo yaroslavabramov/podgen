@@ -12,9 +12,9 @@ from podgen.persistence.database import Database, one, query
 from podgen.persistence.repository import Repository
 from podgen.persistence.storage_inventory import verify_restore
 from podgen.runtime_config import runtime_value
+from podgen.web import control
 from podgen.web.bundles import Bundle, Installer, export
 from podgen.web.config import WebConfig
-from podgen.web.funding import control
 from podgen.web.identity import memberships, sessions
 from podgen.web.service import runtime
 from podgen.web.storage import open_store

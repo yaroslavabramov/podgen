@@ -59,7 +59,7 @@ def test_renewed_preview_requires_new_confirmation_and_rejects_old_owner(store):
     assert auditions.enqueue(identity, "m", False, available=lambda tx: False) == row
     cancelled = auditions.cancel(identity)
     assert cancelled == auditions.cancel(identity) and q.claim(AUDITIONS) is None
-    with pytest.raises(Conflict, match="quote_changed"):
+    with pytest.raises(Conflict, match="confirmation_changed"):
         auditions.enqueue(identity, "m", True, available=lambda tx: True)
     approval = confirmation(cancelled)
     auditions.enqueue(identity, approval, True, available=lambda tx: True)
@@ -70,7 +70,7 @@ def test_renewed_preview_requires_new_confirmation_and_rejects_old_owner(store):
     q.schedule({AUDITIONS})
     interrupted = auditions.get(identity)
     assert interrupted["status"] == "interrupted"
-    with pytest.raises(Conflict, match="quote_changed"):
+    with pytest.raises(Conflict, match="confirmation_changed"):
         auditions.enqueue(identity, approval, True, available=lambda tx: True)
     auditions.enqueue(identity, confirmation(interrupted), True, available=lambda tx: True)
     current = q.claim(AUDITIONS)

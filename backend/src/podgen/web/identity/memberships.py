@@ -3,7 +3,7 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field
 
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one, query
@@ -15,19 +15,11 @@ from .audit import check_operator, record, record_operator
 class MemberChange(Input):
     expected_revision: int = Field(ge=0, lt=2**63, strict=True)
     role: Literal["editor", "viewer"] | None
-    can_spend: bool = Field(default=False, strict=True)
-
-    @model_validator(mode="after")
-    def editor_spending(self):
-        if self.role != "editor" and self.can_spend:
-            raise ValueError("Only an editor can receive spending permission.")
-        return self
 
 
 class Member(Input):
     account_id: UUID
     role: Literal["owner", "editor", "viewer"] | None
-    can_spend: bool
     revision: int
 
 
@@ -35,7 +27,6 @@ def _member(row):
     return Member(
         account_id=row["account_id"],
         role=row["role"] if row["revoked_at"] is None else None,
-        can_spend=row["can_spend"] and row["revoked_at"] is None,
         revision=row["revision"],
     )
 
@@ -46,7 +37,7 @@ def members(store, *, after=None):
         rows = (
             query(
                 tx,
-                """SELECT account_id,role,can_spend,revision,revoked_at FROM web_memberships
+                """SELECT account_id,role,revision,revoked_at FROM web_memberships
             WHERE project_id=:p"""
                 + (" AND account_id>:cursor" if after else "")
                 + " ORDER BY account_id LIMIT 101",
@@ -73,7 +64,7 @@ def change(store, account_id, body):
             raise AccessDenied()
         row = one(
             tx,
-            """SELECT account_id,role,can_spend,revision,revoked_at FROM web_memberships
+            """SELECT account_id,role,revision,revoked_at FROM web_memberships
             WHERE project_id=:p AND account_id=:account FOR UPDATE""",
             p=store.project,
             account=account_id,
@@ -81,7 +72,7 @@ def change(store, account_id, body):
         current = _member(row) if row else None
         if (
             current
-            and (current.role, current.can_spend) == (body.role, body.can_spend)
+            and current.role == body.role
             and current.revision in (body.expected_revision, body.expected_revision + 1)
         ):
             return current
@@ -99,16 +90,15 @@ def change(store, account_id, body):
                 raise Conflict("account_workspace_limit")
         changed = one(
             tx,
-            """INSERT INTO web_memberships(project_id,account_id,role,can_spend)
-               VALUES (:p,:a,:role,:spend)
+            """INSERT INTO web_memberships(project_id,account_id,role)
+               VALUES (:p,:a,:role)
                ON CONFLICT (project_id,account_id) DO UPDATE
-               SET role=excluded.role,can_spend=excluded.can_spend,revision=web_memberships.revision+1,
+               SET role=excluded.role,revision=web_memberships.revision+1,
                    revoked_at=CASE WHEN :revoke THEN now() ELSE NULL END
-               RETURNING account_id,role,can_spend,revision,revoked_at""",
+               RETURNING account_id,role,revision,revoked_at""",
             p=store.project,
             a=account_id,
             role=body.role or current.role,
-            spend=body.can_spend,
             revoke=body.role is None,
         )
         record(
@@ -118,7 +108,6 @@ def change(store, account_id, body):
             account_id,
             revision=changed["revision"],
             role=body.role,
-            can_spend=body.can_spend,
         )
         return _member(changed)
 

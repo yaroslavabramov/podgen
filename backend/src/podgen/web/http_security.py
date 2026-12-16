@@ -154,8 +154,6 @@ class BrowserBoundary:
                 return failure("invalid_content_length", 400)
             if sizes and int(sizes[0]) > _MAX_BODY:
                 return failure("request_body_too_large", 413)
-            if len(headers.getlist("x-podgen-quote")) > 1:
-                return failure("ambiguous_quote", 400)
         return None
 
     async def __call__(self, scope, receive, send):

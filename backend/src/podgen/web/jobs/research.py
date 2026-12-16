@@ -14,7 +14,7 @@ from .transitions import JobStopped
 
 
 def _current(queue, tx, job, *, failing=False):
-    row = ownership.acquire(tx, job, funding=queue.funding, dispatch=True, production=failing, waiting=True)
+    row = ownership.acquire(tx, job, dispatch=True, production=failing, waiting=True)
     if (
         row["revision"] != job["resume_revision"]
         or row["status"] != "waiting"
@@ -26,7 +26,7 @@ def _current(queue, tx, job, *, failing=False):
 
 
 def poll(queue, job, repo):
-    """Resume production only once its input is available. Never reissue a failed GET."""
+    """Return a committed observation to the queue. This slot never enters production."""
     project, expected = job["project_id"], job["poll"]
     child = ResearchJournal(repo, project, UUID(expected["run_id"]))
     try:
@@ -34,17 +34,12 @@ def poll(queue, job, repo):
             child,
             expected["provider_job_id"],
             cursor=job["cursor"],
-            provider=providers.research_provider,
+            provider=providers.research_observer,
             authorize=lambda tx: _current(queue, tx, job),
         )
-        if result is None:
-            return None
-        state = research.checked_state(result)
-        if state["state"] == "in_progress":
+        if result is not None and research.checked_state(result)["state"] == "in_progress":
             return dict(status="waiting", revision=job["resume_revision"])
-        # A terminal receipt is already committed. The normal entry point
-        # processes that receipt even if this worker dies before it can resume.
-        return None
+        return dict(status="research_ready", revision=job["resume_revision"])
     except ProductionPaused:
         return dict(status="pause_requested")
     except ContractError as error:

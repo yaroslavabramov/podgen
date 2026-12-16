@@ -9,13 +9,12 @@ from podgen.episodes.production.prepare import prepare
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix as proposal_prefix
 from podgen.web import content
 from podgen.web.context import SESSION_COOKIE
-from podgen.web.funding import Funding
 from podgen.web.identity import sessions
 from tests.episode_production_support import setup_episode
 from tests.support.episode_audio import LongScriptProvider
 
 from .browser import client, login, prefix
-from .funding_support import policy, verified
+from .generation_support import policy, verified
 from .repair_support import TwoFindings
 from .support import workspace
 
@@ -32,18 +31,15 @@ def test_hosted_findings_schema_has_optional_input_and_required_output_revision(
 
 def test_repair_limit_accounts_for_both_provider_actions_and_combined_exposure(operator):
     config = operator.config
-    assert Funding(None).repair_limit(config) == 0
-    assert Funding(policy(max_repair_candidates=50, max_repair_usd="37.50")).repair_limit(config) == 50
-    assert Funding(policy(max_repair_usd="1.499999999")).repair_limit(config) == 1
-    assert Funding(policy(max_repair_usd="0.749999999")).repair_limit(config) == 0
+    assert policy(max_repair_candidates=50, max_repair_usd="37.50").repair_limit(config) == 50
+    assert policy(max_repair_usd="1.499999999").repair_limit(config) == 1
+    assert policy(max_repair_usd="0.749999999").repair_limit(config) == 0
     for action in ("audio_replacement", "audio_localization"):
         terms = policy()
-        terms.limits.max_dispatches[action] = 4
-        assert Funding(terms).repair_limit(config) == 4
-        terms.variable_costs[action] = "0.01"
-        assert Funding(terms).repair_limit(config) == 0
-        del terms.variable_costs[action]
-        assert Funding(terms).repair_limit(config) == 0
+        terms.max_dispatches[action] = 4
+        assert terms.repair_limit(config) == 4
+        del terms.max_dispatches[action]
+        assert terms.repair_limit(config) == 0
 
 
 def test_hosted_findings_bind_the_listening_revision(platform, issuer, database, producer, monkeypatch):
@@ -67,7 +63,7 @@ def test_hosted_findings_bind_the_listening_revision(platform, issuer, database,
         episode = f"{root}/episodes/{config.run_id}"
         path = episode + "/findings"
         revision = row["revision"]
-        platform.state.funding.policy.limits.max_repair_usd = "1.49"
+        platform.state.config.limits.max_repair_usd = "1.49"
         result = browser.get(path, params=dict(revision=revision))
         assert result.status_code == 200, result.text
         initial = result.json()
@@ -76,10 +72,9 @@ def test_hosted_findings_bind_the_listening_revision(platform, issuer, database,
         assert browser.get(path).json() == initial
         candidate, omitted = [c["id"] for c in initial["candidates"] if c["route"] == "user_confirmation"]
         command = dict(command_id=str(uuid4()), operation="repair", expected_revision=revision)
-        quote = episode + "/commands/quote"
-        assert browser.post(quote, json=dict(command, candidate_ids=[candidate])).status_code == 200
+        quote = episode + "/commands"
         rejected = browser.post(quote, json=dict(command, candidate_ids=[candidate, omitted]))
-        assert rejected.status_code == 422 and rejected.json()["code"] == "funding_limit_exceeded"
+        assert rejected.status_code == 422 and rejected.json()["code"] == "generation_limit_exceeded"
         _, audio, verification, _ = review.context(repo, project, row)
         proposal = uuid5(config.run_id, f"episode-repair:{verification['final_audit_id']}:{candidate}")
         recognizer.spliced = lambda: audio.get(proposal_prefix(proposal) + ":proposal")["payload"]
@@ -114,7 +109,6 @@ def test_hosted_findings_bind_the_listening_revision(platform, issuer, database,
         assert repaired["repairs"][0]["candidate_id"] == candidate
         assert "proposal_id" not in repaired["repairs"][0] and "repair_master_id" not in repaired
         retry = dict(command_id=str(uuid4()), operation="repair", expected_revision=current)
-        assert browser.post(quote, json=dict(retry, candidate_ids=[candidate])).status_code == 200
         rejected = browser.post(quote, json=dict(retry, candidate_ids=[omitted]))
         assert (
             rejected.status_code == 409

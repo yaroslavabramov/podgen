@@ -9,7 +9,7 @@ from sqlalchemy import event
 
 from podgen.persistence.database import one, query
 
-from ..jobs.scheduling import AUDITIONS, COMMANDS
+from ..jobs.scheduling import AUDITIONS, COMMANDS, CONTROL
 
 
 class Metrics:
@@ -81,9 +81,9 @@ def _pending(lane):
     return f"""SELECT '{lane.kind}' AS lane, COUNT(*) AS due,
         COALESCE(EXTRACT(EPOCH FROM now()-MIN(available_at)),0) AS age,
         (SELECT count(*) FROM {lane.table}
-          WHERE status='running' AND lease_until<=now() AND initiator_id IS NOT NULL) AS expired
+          WHERE status='running' AND lease_until<=now() AND initiator_id IS NOT NULL AND {lane.predicate}) AS expired
       FROM {lane.table}
-      WHERE status='queued' AND available_at<=now() AND initiator_id IS NOT NULL"""
+      WHERE status='queued' AND available_at<=now() AND initiator_id IS NOT NULL AND {lane.predicate}"""
 
 
 class WorkerMetrics(Metrics):
@@ -121,7 +121,6 @@ class WorkerMetrics(Metrics):
         self.expired = self.gauge("queue_expired", "Hosted jobs awaiting lease recovery.", ("lane",))
         self.age = self.gauge("queue_oldest_seconds", "Age of the oldest due job.", ("lane",))
         self.paused = self.gauge("spending_paused", "New hosted spending is paused.")
-        self.receipts = self.gauge("unsettled_dispatches", "Unsettled dispatches older than one hour.")
 
     def observe(self, job, result, elapsed):
         lane = job["kind"]
@@ -133,16 +132,11 @@ class WorkerMetrics(Metrics):
     def refresh(self):
         # The same fleet-wide values appear on all worker targets. Aggregate with max.
         with self.database.read_transaction() as tx:
-            for row in query(tx, _pending(COMMANDS) + " UNION ALL " + _pending(AUDITIONS)).mappings():
+            for row in query(
+                tx, " UNION ALL ".join(_pending(lane) for lane in (CONTROL, COMMANDS, AUDITIONS))
+            ).mappings():
                 self.pending.labels(row["lane"]).set(row["due"])
                 self.expired.labels(row["lane"]).set(row["expired"])
                 self.age.labels(row["lane"]).set(row["age"])
-            totals = one(
-                tx,
-                """SELECT NOT enabled AS paused,
-                (SELECT count(*) FROM web_provider_dispatches WHERE amount_usd IS NULL
-                 AND created_at < now() - interval '1 hour') AS unsettled
-                FROM web_spend_control WHERE singleton""",
-            )
-        self.paused.set(int(totals["paused"]))
-        self.receipts.set(totals["unsettled"])
+            gate = one(tx, "SELECT enabled FROM web_spend_control WHERE singleton")
+        self.paused.set(int(not gate["enabled"]))

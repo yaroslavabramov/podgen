@@ -30,8 +30,7 @@ GRANT SELECT ON
   execution_objects, execution_tool_results, execution_record_withdrawals, execution_entry_denials,
   execution_binding_exceptions, execution_unmatched_bindings, execution_dependency_changes,
   execution_state_inputs, web_workspaces, web_memberships, web_episodes, web_commands, web_auditions,
-  web_spend_control, web_credit_accounts, web_spend_admissions, web_credit_entries, web_purchases,
-  web_provider_dispatches
+  web_spend_control, web_generation_requests, alembic_version
   TO podgen_api, podgen_worker, podgen_operator;
 
 -- Provisioning and approved profile publication require the same immutable writer as generation.
@@ -50,17 +49,12 @@ GRANT SELECT (account_id,suspended_at) ON web_accounts TO podgen_worker;
 GRANT UPDATE (revision) ON web_memberships TO podgen_worker, podgen_operator;
 GRANT UPDATE (created_at) ON web_workspaces TO podgen_api, podgen_operator;
 
--- Admission, pause, lease settlement and corrections all preserve the immutable credit trail.
-GRANT INSERT ON web_credit_entries TO podgen_api, podgen_worker, podgen_operator;
-GRANT USAGE ON SEQUENCE web_credit_entries_sequence_seq TO podgen_api, podgen_worker, podgen_operator;
-GRANT UPDATE (balance,held) ON web_credit_accounts TO podgen_api, podgen_worker, podgen_operator;
-GRANT UPDATE (state) ON web_purchases TO podgen_api, podgen_worker, podgen_operator;
-GRANT UPDATE (amount_usd,reserved_usd,outcome,evidence_id) ON web_provider_dispatches
-  TO podgen_api, podgen_worker, podgen_operator;
+-- Both services can cancel or finish work. Only the worker can dispatch.
+GRANT INSERT ON web_generation_requests TO podgen_worker;
 GRANT UPDATE ON web_commands, web_auditions, episode_production_runs TO podgen_api, podgen_worker;
 GRANT INSERT ON episode_production_events, episode_milestones TO podgen_api, podgen_worker;
 
--- Browser sessions, show settings and the credit hold. The API cannot write provider replies.
+-- Browser sessions, show settings and command admission. The API cannot write provider replies.
 GRANT SELECT, INSERT ON web_accounts, web_login_attempts, web_sessions, web_shows,
   web_show_revisions, web_audition_contexts, web_audio_waveforms TO podgen_api;
 GRANT SELECT ON web_voice_catalog, web_voice_catalog_revocations, web_voice_samples TO podgen_api;
@@ -69,10 +63,8 @@ GRANT UPDATE (revoked_at) ON web_sessions TO podgen_api, podgen_operator;
 GRANT UPDATE ON web_shows, web_audition_contexts, web_memberships TO podgen_api;
 GRANT UPDATE (archived) ON web_episodes TO podgen_api;
 GRANT INSERT ON projects, project_members, web_memberships, web_workspaces, web_commands,
-  web_episodes, web_auditions, episode_production_runs, web_spend_admissions, web_purchases,
+  web_episodes, web_auditions, episode_production_runs,
   media_block_hashes TO podgen_api;
-GRANT UPDATE (admission_day,admissions) ON web_credit_accounts TO podgen_api;
-GRANT UPDATE (current_admission) ON web_purchases TO podgen_api;
 GRANT INSERT ON web_security_events TO podgen_api, podgen_operator;
 
 -- A reader can be first to encounter a stale dependency list after revalidation.
@@ -93,11 +85,10 @@ GRANT INSERT ON evaluator_blob_classifications, evaluator_protected_hashes,
   evaluation_invocation_events, execution_entries, execution_heads,
   execution_objects, execution_attempt_states, execution_step_states, execution_provider_calls,
   execution_input_sets, execution_state_inputs,
-  execution_tool_results, web_provider_dispatches TO podgen_worker;
+  execution_tool_results TO podgen_worker;
 GRANT USAGE ON SEQUENCE evaluation_invocation_events_sequence_seq TO podgen_worker;
 GRANT UPDATE ON hosted_research_heads, evaluation_writing_runs, execution_heads, execution_attempt_states,
   execution_step_states TO podgen_worker;
-GRANT UPDATE (dispatch_counts) ON web_purchases TO podgen_worker;
 GRANT SELECT, INSERT ON source_search_indexes, source_search_documents, source_search_dependencies,
   source_search_chunks, source_search_document_chunks, source_search_memberships, source_search_results,
   source_search_scope_dependencies, source_search_builds TO podgen_worker;
@@ -108,17 +99,13 @@ GRANT UPDATE (project_id) ON source_search_builds TO podgen_worker;
 GRANT UPDATE (project_id) ON source_search_memberships TO podgen_worker;
 GRANT DELETE ON source_search_indexes TO podgen_worker;
 
--- Separate operators own customer adjustments, account suspension and emergency spending control.
+-- Operators own account suspension and emergency provider controls.
 GRANT SELECT ON web_security_events, web_accounts, web_sessions, web_login_attempts TO podgen_operator;
 GRANT DELETE ON web_login_attempts, web_sessions TO podgen_operator;
--- Receipt reconciliation locks the original job before the credit account.
--- No grant on status, approval, lease, result or input fields.
-GRANT UPDATE (created_at) ON web_commands, web_auditions TO podgen_operator;
 -- Bounded purges use FOR UPDATE SKIP LOCKED. No session or login hash may be rewritten.
 GRANT UPDATE (expires_at) ON web_login_attempts TO podgen_operator;
 GRANT UPDATE (suspended_at) ON web_accounts TO podgen_operator;
 GRANT UPDATE (enabled,revision) ON web_spend_control TO podgen_operator;
-GRANT INSERT ON web_credit_accounts TO podgen_operator;
 GRANT SELECT, INSERT ON web_voice_catalog, web_voice_catalog_revocations TO podgen_operator;
 GRANT SELECT ON web_voice_samples TO podgen_operator;
 -- Optional offline sample preparation uses its own trusted credential. No browser,

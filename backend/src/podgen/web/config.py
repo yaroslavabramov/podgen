@@ -12,9 +12,9 @@ from podgen.domain.errors import ContractError
 from podgen.runtime_config import runtime_value
 
 from .bundles import Bundle
-from .funding import FundingPolicy
 from .identity.oidc import Provider
 from .input_types import Input
+from .limits import GenerationLimits
 from .profiles import LongEpisodeLimits as LongEpisodeLimits
 from .profiles import Preset, PresetSelection, parse_presets
 from .service.traffic import TrafficLimits
@@ -31,7 +31,7 @@ class WebConfig(PresetSelection):
     enable_paid_actions: bool = False
     enable_paid_previews: bool = False
     frontend: Path = field(default_factory=lambda: Path(__file__).resolve().parents[4] / "frontend/dist")
-    funding: FundingPolicy | None = None
+    limits: GenerationLimits | None = None
     hosted: ClassVar[bool] = False
 
     @classmethod
@@ -58,7 +58,7 @@ class WebConfig(PresetSelection):
 class WorkerInstallation(Input):
     mode: Literal["hosted"]
     objects: dict
-    funding: FundingPolicy | None = None
+    limits: GenerationLimits | None = None
 
 
 class Installation(WorkerInstallation):
@@ -79,6 +79,7 @@ class WorkspaceSettings(PresetSelection):
     presets: dict[str, Preset]
     enable_paid_actions: bool
     enable_paid_previews: bool
+    limits: GenerationLimits | None = None
 
     def preset(self, identity, fingerprint):
         if not self.presets:
@@ -96,7 +97,7 @@ class HostedConfig:
     bundle_hash: str | None
     enable_paid_actions: bool = False
     enable_paid_previews: bool = False
-    funding: FundingPolicy | None = None
+    limits: GenerationLimits | None = None
     registration: Literal["closed", "open"] = "closed"
     traffic: TrafficLimits = field(default_factory=TrafficLimits)
     approved_subjects: frozenset[str] = field(default_factory=frozenset, repr=False)
@@ -123,22 +124,23 @@ class HostedConfig:
                 traffic=settings.traffic,
                 approved_subjects=frozenset(settings.approved_subjects),
             )
-        if (paid or previews) and settings.funding is None:
-            raise ContractError("funding_policy_required")
+        if (paid or previews) and settings.limits is None:
+            raise ContractError("generation_limits_required")
         return cls(
             database_url=runtime_value("PODGEN_DATABASE_URL"),
             objects=parse_storage(settings.objects, hosted=True),
             enable_paid_actions=paid,
             enable_paid_previews=previews,
-            funding=settings.funding,
+            limits=settings.limits,
             **browser,
         )
 
     def bind(self, body, *, presets):
         # A rolling installation can temporarily have no current catalogue.
-        # Existing admissions and their receipts remain bound to their own terms.
+        # Already queued commands retain their saved configuration.
         return WorkspaceSettings(
             parse_presets(body) if presets and body is not None else {},
             self.enable_paid_actions,
             self.enable_paid_previews,
+            self.limits,
         )

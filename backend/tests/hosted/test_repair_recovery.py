@@ -11,9 +11,9 @@ from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
 from podgen.web.contracts import HostedCommandInput
 from tests.support.web_worker import saved
 
-from .funding_support import policy, submit
+from .generation_support import submit
 from .queue_support import isolate_queue
-from .repair_support import funded_repair as funded_repair
+from .repair_support import reviewed_episode as reviewed_episode
 
 
 def test_repair_retry_requires_explicit_consent_for_this_operation():
@@ -33,11 +33,11 @@ def test_repair_retry_requires_explicit_consent_for_this_operation():
 
 @pytest.mark.parametrize("stage", ["speech", "recognizer"])
 @pytest.mark.parametrize("result", ["retry", "unknown", "exhausted"])
-def test_repair_retry_only_reissues_a_known_refusal(database, funded_repair, monkeypatch, stage, result):
+def test_repair_retry_only_reissues_a_known_refusal(database, reviewed_episode, monkeypatch, stage, result):
     from podgen.web import episodes, library
     from podgen.web.jobs.notifications import episode_lanes
 
-    order = funded_repair
+    order = reviewed_episode
     store, queue, journal = order.store, order.queue, order.journal
     candidates = [order.candidate]
     before = (len(order.speech.calls), len(order.recognizer.calls))
@@ -93,11 +93,10 @@ def test_repair_retry_only_reissues_a_known_refusal(database, funded_repair, mon
                 with pytest.raises(Conflict, match="retry_required"):
                     reserve()
                 with monkeypatch.context() as limited:
-                    limited.setattr(store.funding, "policy", policy(max_repair_usd="0.75"))
-                    with pytest.raises(ContractError, match="funding_limit_exceeded"):
+                    limited.setattr(order.settings.limits, "max_repair_usd", "0.75")
+                    with pytest.raises(ContractError, match="generation_limit_exceeded"):
                         reserve(retry=True)
-                body, quote = reserve(retry=True)
-                assert quote["additional_hold_credits"] == 5
+                body = reserve(retry=True)
                 if result == "exhausted":
                     assert execute()["error_code"].endswith("provider_rejected")
                     with pytest.raises(Conflict, match="retry_exhausted"):
@@ -110,15 +109,10 @@ def test_repair_retry_only_reissues_a_known_refusal(database, funded_repair, mon
                 order.settings,
                 journal.run_id,
                 body,
-                quote_hash=quote["quote_hash"],
                 available=lambda *args, **kwargs: False,
             )
             assert replay["status"] == "succeeded"
         assert queue.claim() is None
-    with database.read_transaction() as tx:
-        wallet = store.funding.balance(tx, store.project)
-        assert wallet["held_credits"] == (5 if result == "unknown" else 0)
-        assert wallet["total_credits"] == (67 if result == "retry" else 72)
     extra = int(result != "unknown")
     assert len(order.speech.calls) - before[0] == (1 + extra if stage == "speech" else 1)
     assert len(order.recognizer.calls) - before[1] == (
@@ -127,9 +121,9 @@ def test_repair_retry_only_reissues_a_known_refusal(database, funded_repair, mon
 
 
 def test_started_batch_keeps_its_unsubmitted_finding_and_accepts_reversed_retry(
-    database, funded_repair, monkeypatch
+    database, reviewed_episode, monkeypatch
 ):
-    order = funded_repair
+    order = reviewed_episode
     queue = order.queue
     first, second = order.candidates
     initial = len(order.speech.calls)
@@ -166,20 +160,16 @@ def test_started_batch_keeps_its_unsubmitted_finding_and_accepts_reversed_retry(
             for candidate in reversed_order
         )
         order.recognizer.spliced = lambda: order.audio.get(prefix(next(proposals)) + ":proposal")["payload"]
-        _, quote = reserve(reversed_order, retry=True)
-        assert quote["total_credits"] == 10
+        reserve(reversed_order, retry=True)
         completed = order.worker.execute(queue.claim())
         assert completed["status"] == "succeeded", completed.get("error_code")
         assert len(order.speech.calls) == initial + 2
-    with database.read_transaction() as tx:
-        balance = order.store.funding.balance(tx, order.store.project)
-        assert balance["total_credits"] == 62 and not balance["held_credits"]
 
 
-def test_old_approval_cannot_authorize_a_retry_even_on_a_new_order(database, funded_repair, monkeypatch):
+def test_old_approval_cannot_authorize_a_retry_even_on_a_new_order(database, reviewed_episode, monkeypatch):
     from podgen.episodes.production import repair_delivery
 
-    order = funded_repair
+    order = reviewed_episode
 
     def reserve(retry=False):
         return submit(
@@ -223,9 +213,9 @@ def test_old_approval_cannot_authorize_a_retry_even_on_a_new_order(database, fun
 
 
 def test_missing_recognizer_blocks_new_repair_speech_until_credentials_return(
-    database, funded_repair, monkeypatch
+    database, reviewed_episode, monkeypatch
 ):
-    order = funded_repair
+    order = reviewed_episode
     queue = order.queue
     initial = len(order.speech.calls), len(order.recognizer.calls)
 
@@ -241,7 +231,5 @@ def test_missing_recognizer_blocks_new_repair_speech_until_credentials_return(
             stopped = deliver()
         assert (len(order.speech.calls), len(order.recognizer.calls)) == initial
         assert stopped["error_code"] == "episode_repair_asr_credential_missing"
-        with database.read_transaction() as tx:
-            assert order.store.funding.balance(tx, order.store.project)["available_credits"] == 72
         assert deliver()["status"] == "succeeded"
         assert (len(order.speech.calls), len(order.recognizer.calls)) == (initial[0] + 1, initial[1] + 1)

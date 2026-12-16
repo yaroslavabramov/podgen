@@ -6,7 +6,6 @@ from podgen.persistence.database import one
 from podgen.web.app import create_app
 
 from .browser import client, create_show, episode_body, login, prefix
-from .funding_support import credit
 
 
 def test_security_headers_session_origin_and_off_by_default_registration(platform, issuer):
@@ -66,57 +65,34 @@ def test_project_scope_works_with_shared_shows_and_direct_ids(platform, issuer):
         assert visitor.get(root + base).status_code == 200
         assert visitor.get(root + base + "/editorial").status_code == 404
         assert visitor.post(root + base + "/pause", json=dict(expected_command_id=None)).status_code == 403
-        assert visitor.get(root + "/funding").status_code == 403
         assert visitor.get(root + "/members").status_code == 403
+        assert visitor.post(root + "/episodes/start", json=episode_body(show)).status_code == 403
         assert owner.put(member, json=dict(role="editor", expected_revision=1)).status_code == 200
         assert visitor.put(root + base + "/archive", json={"archived": True}).status_code == 200
-        assert visitor.post(root + "/episodes/start/quote", json=episode_body(show)).status_code == 403
+        assert visitor.post(root + "/episodes/start", json=episode_body(show)).status_code == 202
         assert owner.put(member, json=dict(role=None, expected_revision=2)).status_code == 200
         assert visitor.get(root + base).status_code == 404
         assert visitor.get(root + "/shows").status_code == 404
         visitor.close()
 
 
-def test_last_credit_and_exact_http_replay(platform, issuer, database):
+def test_concurrent_start_replays_one_command(platform, issuer, database):
     with client(platform) as browser:
         session = login(browser, issuer)
         root = prefix(session)
         project = UUID(session["workspaces"][0]["project_id"])
-        show = create_show(browser, root)
-        credit(database, project, 30)
-        bodies = [episode_body(show), episode_body(show)]
+        body = episode_body(create_show(browser, root))
         url = root + "/episodes/start"
-        quotes = [browser.post(url + "/quote", json=body) for body in bodies]
-        assert [q.status_code for q in quotes] == [200, 200], [q.text for q in quotes]
-        assert browser.get(root + "/episodes").json()["items"] == []
-        assert browser.post(url, json=bodies[0]).status_code == 409
-
-        def start(index):
-            headers = {"X-Podgen-Quote": quotes[index].json()["quote_hash"]}
-            return browser.post(url, json=bodies[index], headers=headers)
-
         with ThreadPoolExecutor(2) as threads:
-            responses = list(threads.map(start, (0, 1)))
-        assert sorted(r.status_code for r in responses) == [202, 409], [r.text for r in responses]
-        index = next(i for i, r in enumerate(responses) if r.status_code == 202)
-        original = responses[index].json()
-        assert original["command_status"] == "queued"
-        balance = browser.get(root + "/funding").json()
-        assert balance["held_credits"] == 30 and balance["available_credits"] == 0
+            responses = list(threads.map(lambda _: browser.post(url, json=body), range(2)))
+        assert [r.status_code for r in responses] == [202, 202]
+        original = responses[0].json()
+        assert original == responses[1].json() and original["command_status"] == "queued"
         platform.state.available = lambda *a, **kw: False
-        assert start(index).json() == original
-        assert browser.get(root + "/funding").json() == balance
-        assert browser.post(url + "/quote", json=bodies[index]).json() == quotes[index].json()
-        assert (
-            browser.post(
-                url,
-                json=dict(bodies[index], minutes=20),
-                headers={"X-Podgen-Quote": quotes[index].json()["quote_hash"]},
-            ).status_code
-            == 409
-        )
+        assert browser.post(url, json=body).json() == original
+        assert browser.post(url, json=dict(body, minutes=20)).status_code == 409
         with database.read_transaction() as tx:
-            for table in ("web_commands", "web_episodes", "episode_production_runs", "web_spend_admissions"):
+            for table in ("web_commands", "web_episodes", "episode_production_runs"):
                 assert one(tx, f"SELECT count(*) n FROM {table} WHERE project_id=:p", p=project)["n"] == 1
         assert (
             browser.post(
@@ -125,20 +101,23 @@ def test_last_credit_and_exact_http_replay(platform, issuer, database):
             ).status_code
             == 200
         )
-        assert browser.get(root + "/funding").json()["held_credits"] == 0
-        assert start(index).json()["command_status"] == "cancelled"
+        assert browser.post(url, json=body).json()["command_status"] == "cancelled"
+
+
+def test_hosted_api_has_no_checkout_or_separate_spend_grant(platform):
+    schema = platform.openapi()
+    assert not any(p.endswith(("/funding", "/quote")) for p in schema["paths"])
+    assert "X-Podgen-Quote" not in str(schema) and "can_spend" not in str(schema)
 
 
 def test_no_start_or_resume_above_server_offer_or_without_worker(platform, issuer, database):
     with client(platform) as browser:
         session = login(browser, issuer)
         root = prefix(session)
-        project = UUID(session["workspaces"][0]["project_id"])
-        credit(database, project, 60)
         show = create_show(browser, root)
         body = episode_body(show)
         over = dict(body, writing_max_cost_usd="24.99")
-        for route in ("/episodes", "/episodes/start/quote"):
+        for route in ("/episodes", "/episodes/start"):
             error = browser.post(root + route, json=over)
             assert error.status_code == 422 and error.json()["code"] == "episode_budget_unavailable", (
                 error.text
@@ -148,19 +127,13 @@ def test_no_start_or_resume_above_server_offer_or_without_worker(platform, issue
         assert prepared.status_code == 201
         command = dict(command_id=str(uuid4()), operation="resume", expected_revision=0)
         url = root + "/episodes/" + body["run_id"] + "/commands"
-        quote = browser.post(url + "/quote", json=command)
-        assert quote.status_code == 200, quote.text
-        assert browser.post(url, json=command).status_code == 409
-        headers = {"X-Podgen-Quote": quote.json()["quote_hash"]}
         platform.state.available = lambda *a, **kw: False
-        failure = browser.post(url, json=command, headers=headers)
+        failure = browser.post(url, json=command)
         assert failure.status_code == 503 and "retry-after" in failure.headers
-        assert browser.get(root + "/funding").json()["held_credits"] == 0
         platform.state.available = lambda *a, **kw: True
-        result = browser.post(url, json=command, headers=headers)
+        result = browser.post(url, json=command)
         assert result.status_code == 202, result.text
-        assert browser.post(url, json=command, headers=headers).json() == result.json()
-        assert browser.get(root + "/funding").json()["held_credits"] == 30
+        assert browser.post(url, json=command).json() == result.json()
         assert (
             browser.post(
                 root + "/episodes/" + body["run_id"] + "/pause",
@@ -174,7 +147,6 @@ def test_approved_preview_scoped_consent_and_lost_reply(platform, issuer, databa
     with client(platform) as browser:
         session = login(browser, issuer)
         root = prefix(session)
-        credit(database, UUID(session["workspaces"][0]["project_id"]), 10)
         preset = browser.get(root + "/session").json()["presets"][0]
         body = dict(
             preset_id=preset["id"],
@@ -187,20 +159,13 @@ def test_approved_preview_scoped_consent_and_lost_reply(platform, issuer, databa
         assert not {"cost", "max_cost_usd", "prepared", "project_id", "actor_id"} & saved.json().keys()
         base = root + "/auditions/" + saved.json()["id"]
         consent = dict(confirmation=saved.json()["confirmation"])
-        quoted = browser.post(base + "/quote", json=consent)
-        assert quoted.status_code == 200, quoted.text
-        assert quoted.json()["total_credits"] == 3
-        headers = {"X-Podgen-Quote": quoted.json()["quote_hash"]}
-        assert browser.post(base + "/start", json=consent).status_code == 409
-        result = browser.post(base + "/start", json=consent, headers=headers)
+        result = browser.post(base + "/start", json=consent)
         assert result.status_code == 202, result.text
-        assert browser.post(base + "/start", json=consent, headers=headers).json() == result.json()
-        assert browser.get(root + "/funding").json()["held_credits"] == 3
+        assert browser.post(base + "/start", json=consent).json() == result.json()
         assert browser.get(base + "/audio").status_code == 409
         cancel = browser.post(base + "/cancel", json=consent)
         assert cancel.status_code == 200, cancel.text
-        assert browser.get(root + "/funding").json()["held_credits"] == 0
-        assert browser.post(base + "/start", json=consent, headers=headers).status_code == 409
+        assert browser.post(base + "/start", json=consent).status_code == 409
 
 
 def test_frontend_schema_describes_permissions_and_safe_public_data(platform, issuer):
@@ -225,8 +190,7 @@ def test_frontend_schema_describes_permissions_and_safe_public_data(platform, is
                 if path.startswith(root):
                     assert op["security"] == [{"Session": []}]
                     assert params["project_id"]["in"] == "path"
-                if path.endswith("/start"):
-                    assert params["X-Podgen-Quote"]["required"]
+                assert "X-Podgen-Quote" not in params
                 if path.endswith(("/audio", "/sample")):
                     assert {"Range", "If-Range"} <= params.keys()
                     responses = op["responses"]
@@ -252,11 +216,10 @@ def test_frontend_schema_describes_permissions_and_safe_public_data(platform, is
                 )
 
 
-def test_hosted_preparation_replay_and_quote_use_current_state(platform, issuer, database):
+def test_hosted_preparation_replay_and_start_use_current_state(platform, issuer, database):
     with client(platform) as browser:
         session = login(browser, issuer)
         root = prefix(session)
-        credit(database, UUID(session["workspaces"][0]["project_id"]), 100)
         body = episode_body(create_show(browser, root))
         create = root + "/episodes"
         original = browser.post(create, json=body)
@@ -265,8 +228,7 @@ def test_hosted_preparation_replay_and_quote_use_current_state(platform, issuer,
         assert browser.post(create, json=dict(body, minutes=30)).status_code == 409
         paused = browser.post(create + "/" + body["run_id"] + "/pause", json=dict(expected_command_id=None))
         assert paused.status_code == 200
-        assert browser.post(create + "/start/quote", json=body).status_code == 409
-        assert browser.get(root + "/funding").json()["held_credits"] == 0
+        assert browser.post(create + "/start", json=body).status_code == 409
 
 
 def test_hosted_streaming_request_size_and_failure_redaction(platform, issuer, monkeypatch, caplog):
@@ -289,7 +251,6 @@ def test_hosted_streaming_request_size_and_failure_redaction(platform, issuer, m
             ).status_code
             == 422
         )
-        assert browser.get(root + "/funding", params={"before": 2**63}).status_code == 422
         monkeypatch.setattr(library, "shows", failing_read)
         failure = browser.get(path)
         assert failure.status_code == 500 and failure.json() == {"code": "internal_error"}

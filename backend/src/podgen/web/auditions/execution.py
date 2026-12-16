@@ -26,7 +26,7 @@ def execute(store, job, *, paid, model_provider=None, audio_transport=None):
         from .preview_execution import execute as preview_execute
 
         return preview_execute(store, row, model_provider, audio_transport)
-    if row.get("admission_id"):
+    if row.get("initiator_id") is not None:
         raise ContractError("unsupported_paid_preview")
     if row["prepared"].get("kind") == "voice":
         from .voice import execute as execute_voice

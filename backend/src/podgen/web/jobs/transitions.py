@@ -1,4 +1,4 @@
-"""Queue transitions are conditional writes in the same transaction as settlement."""
+"""Queue transitions are conditional writes bound to the current claim."""
 
 from podgen.domain.dispatch import DispatchStopped
 from podgen.domain.errors import Conflict
@@ -54,7 +54,7 @@ def writable(lane, *, skip_locked=False):
 
 def renew(tx, job, ttl):
     lane = lane_for(job)
-    # A settling job can hold its row while reconciling receipts. Skip it
+    # Completion may already hold this row. Skip it
     # without blocking the other leases or reporting a still-live token lost.
     row = one(
         tx,
@@ -70,7 +70,7 @@ def renew(tx, job, ttl):
     return row["live"]
 
 
-def finish(tx, job, funding, status, code=None, result=None, *, expired=False):
+def finish(tx, job, status, code=None, result=None, *, expired=False):
     lane = lane_for(job)
     if status == "cancelled":
         predicate = f"j.project_id=:p AND j.actor_id=:a AND j.{lane.key}=:id AND j.status='queued'"
@@ -96,6 +96,4 @@ def finish(tx, job, funding, status, code=None, result=None, *, expired=False):
         if status == "cancelled":
             raise Conflict("job_not_queued")
         raise LeaseLost()
-    if funding is not None:
-        funding.close(tx, job, status, code, result)
     return dict(row)

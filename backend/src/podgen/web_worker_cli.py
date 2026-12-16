@@ -12,7 +12,6 @@ from podgen.persistence.database import Database
 from podgen.persistence.repository import Repository
 from podgen.sources.acquisition.batch import DOCUMENT_WORKERS
 from podgen.web.config import WebConfig
-from podgen.web.funding import Funding
 from podgen.web.jobs import Queue
 from podgen.web.service import runtime, status
 from podgen.web.service.metrics import WorkerMetrics
@@ -42,16 +41,16 @@ def worker_database(config, *, command_slots, preview_slots):
     command = 4 + DOCUMENT_WORKERS + 1
     # Preview writing and recording run serially, with one lock and one write.
     preview = 2 if config.enable_paid_previews else 0
+    # A single observation can own an advisory lock and commit its receipt.
+    control = 2 if command_slots else 0
     # Keep room for the scheduler and a probe. LISTEN owns a separate session.
-    limit = command_slots * command + preview_slots * preview + 2
+    limit = command_slots * command + preview_slots * preview + control + 2
     return Database.for_service(config.database_url, "worker", connections=limit)
 
 
 def build_worker(config, database, objects, *, command_slots, preview_slots):
-    local, funding = None, None
-    if config.hosted:
-        funding = Funding(config.funding)
-    else:
+    local = None
+    if not config.hosted:
         repo = Repository(database, objects, config.actor, purpose="evaluation")
         WebStore(repo, config.project).validate_installation()
         local = config.project, config.actor
@@ -59,7 +58,7 @@ def build_worker(config, database, objects, *, command_slots, preview_slots):
         database,
         objects,
         local=local,
-        funding=funding,
+        limits=config.limits,
         paid=config.enable_paid_actions,
         previews=config.enable_paid_previews,
     )

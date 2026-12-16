@@ -8,10 +8,9 @@ from time import monotonic
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import commands
 from .auditions import execution
 from .diagnostics import Diagnostic
-from .jobs import AUDITIONS, COMMANDS, runner
+from .jobs import AUDITIONS, COMMANDS, CONTROL, production, runner
 from .jobs.notifications import Listener
 from .jobs.notifications import available as available
 
@@ -25,7 +24,7 @@ class Worker:
         *,
         command_slots=1,
         preview_slots=1,
-        executor=commands.execute,
+        executor=production.execute,
         audition_executor=execution.execute,
         observe=None,
     ):
@@ -33,10 +32,16 @@ class Worker:
         self.observe = observe
         self.slots = {}
         if command_slots:
-            self.slots[COMMANDS] = command_slots
+            self.slots[CONTROL] = 1
+            if queue.paid:
+                self.slots[COMMANDS] = command_slots
         if queue.previews and preview_slots:
             self.slots[AUDITIONS] = preview_slots
-        if min(command_slots, preview_slots) < 0 or not 1 <= sum(self.slots.values()) <= 3:
+        if (
+            min(command_slots, preview_slots) < 0
+            or not self.slots
+            or command_slots + (preview_slots if queue.previews else 0) > 3
+        ):
             raise ValueError("worker_requires_one_to_three_active_slots")
         self.stopping, self.changed = Event(), Event()
         self.active = {}

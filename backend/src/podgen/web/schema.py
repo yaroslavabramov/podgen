@@ -40,10 +40,3 @@ def describe_browser(app, *, hosted):
                         "schema": {"type": "string", "format": "uri"},
                     }
                 )
-            for param in list(parameters):
-                if param["name"] == "X-Podgen-Quote":
-                    if not hosted:
-                        parameters.remove(param)
-                    elif path.endswith("/start"):
-                        param["required"] = True
-                        param["schema"] = {"type": "string", "pattern": "^[a-f0-9]{64}$"}

@@ -20,7 +20,6 @@ from tests.support.audio_fidelity_evaluation import ASR, setup
 from tests.support.web_worker import expire, saved
 
 from .browser import client, create_show, episode_body, login, prefix
-from .funding_support import credit
 from .queue_support import isolate_queue
 
 
@@ -56,12 +55,6 @@ class Recognition(ScriptRecognizer):
         return failure or super().submit(request, body, credential)
 
 
-def _quote(browser, url, body):
-    quoted = browser.post(url + "/quote", json=body)
-    assert quoted.status_code == 200, quoted.text
-    return dict(json=body, headers={"X-Podgen-Quote": quoted.json()["quote_hash"]})
-
-
 def _retry(revision):
     return dict(
         command_id=str(uuid4()),
@@ -77,29 +70,24 @@ def _terminal(browser, base, issue):
     assert detail["status"] == "needs_attention" and detail["error_code"] == issue
     for consent in (False, True):
         body = dict(_retry(detail["revision"]), retry_recognition=consent)
-        reply = browser.post(base + "/commands/quote", json=body)
+        reply = browser.post(base + "/commands", json=body)
         assert reply.status_code == 409 and reply.json()["code"] == "episode_recognition_retry_unavailable"
 
 
 def _consent(browser, url, revision):
     body = _retry(revision)
-    quote = url + "/quote"
-    plain = browser.post(quote, json=dict(body, retry_recognition=False))
+    plain = browser.post(url, json=dict(body, retry_recognition=False))
     assert plain.status_code == 409 and plain.json()["code"] == "episode_recognition_retry_required"
-    assert browser.post(quote, json=dict(body, operation="run")).status_code == 422
-    assert browser.post(quote, json={k: v for k, v in body.items() if k != "reason"}).status_code == 422
-    assert browser.post(quote, json=dict(body, reason="  ")).status_code == 422
-    assert browser.post(quote, json=dict(body, retry_recognition="true")).status_code == 422
-    assert browser.post(quote, json=dict(body, expected_revision=revision - 1)).status_code == 409
-    consent = _quote(browser, url, body)
-    assert browser.post(url, json=body).status_code == 409
-    assert browser.post(url, json=dict(body, reason="Changed"), headers=consent["headers"]).status_code == 409
+    assert browser.post(url, json=dict(body, operation="run")).status_code == 422
+    assert browser.post(url, json={k: v for k, v in body.items() if k != "reason"}).status_code == 422
+    assert browser.post(url, json=dict(body, reason="  ")).status_code == 422
+    assert browser.post(url, json=dict(body, retry_recognition="true")).status_code == 422
+    assert browser.post(url, json=dict(body, expected_revision=revision - 1)).status_code == 409
+    consent = dict(json=body)
     assert browser.post(url, **consent).status_code == 202
+    assert browser.post(url, json=dict(body, reason="Changed")).status_code == 409
     assert browser.post(url, **consent).json()["status"] == "queued"
-    assert (
-        browser.post(url, json=dict(body, retry_recognition=False), headers=consent["headers"]).status_code
-        == 409
-    )
+    assert browser.post(url, json=dict(body, retry_recognition=False)).status_code == 409
     return consent
 
 
@@ -116,7 +104,7 @@ def _recover_saved_response(monkeypatch, browser, base, queue, retry, worker, co
     assert saved(queue, retry)["status"] == "interrupted"
     assert browser.post(url, **consent).json()["status"] == "interrupted"
     body = dict(_retry(browser.get(base).json()["revision"]), reason="Recover after interruption.")
-    recovery = _quote(browser, url, body)
+    recovery = dict(json=body)
     assert browser.post(url, **recovery).status_code == 202
     completed = worker.execute(queue.claim())
     assert completed["status"] == "succeeded", completed["error_code"]
@@ -144,16 +132,15 @@ def test_hosted_recognition_retry(platform, issuer, database, repo, monkeypatch,
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: models)
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
-    queue = Queue(database, repo.objects, funding=platform.state.funding, paid=True)
-    queue.funding.policy.limits.max_dispatches["audio_recognition"] = 2
+    queue = Queue(database, repo.objects, limits=platform.state.config.limits, paid=True)
+    queue.limits.max_dispatches["audio_recognition"] = 2
     with isolate_queue(database), client(platform) as browser:
         session = login(browser, issuer)
         project = UUID(session["workspaces"][0]["project_id"])
         root = prefix(session)
-        credit(database, project, 30)
         order = episode_body(create_show(browser, root))
         start = root + "/episodes/start"
-        assert browser.post(start, **_quote(browser, start, order)).status_code == 202
+        assert browser.post(start, json=order).status_code == 202
         job = queue.claim()
         native = queue.repository(job)
         recognizer = Recognition(native, project, job["run_id"], failures=failures)
@@ -165,28 +152,22 @@ def test_hosted_recognition_retry(platform, issuer, database, repo, monkeypatch,
         url = base + "/commands"
         if failures[0] in (PARTIAL, TIMEOUT):
             _terminal(browser, base, "provider_outcome_unknown")
-            assert browser.get(root + "/funding").json()["held_credits"] == 30
             assert queue.claim() is None and len(recognizer.requests) == 1
             return
         detail = browser.get(base).json()
         assert detail["error_code"] == "episode_audio_verification_provider_rejected"
         with monkeypatch.context() as limited:
-            limited.setitem(queue.funding.policy.limits.max_dispatches, "audio_recognition", 1)
-            denied = browser.post(url + "/quote", json=_retry(detail["revision"]))
+            limited.setitem(queue.limits.max_dispatches, "audio_recognition", 1)
+            denied = browser.post(url, json=_retry(detail["revision"]))
             assert denied.status_code == 422 and denied.json()["code"] == "provider_allowance_exceeded"
-        assert browser.get(root + "/funding").json()["held_credits"] == 0
         prior = len(models.requests), len(speech.calls)
         consent = _consent(browser, url, detail["revision"])
         retry = queue.claim()
         if len(failures) == 2:
             assert worker.execute(retry)["status"] == "failed"
             _terminal(browser, base, "episode_audio_verification_retry_exhausted")
-            assert browser.get(root + "/funding").json()["available_credits"] == 30
         else:
             _recover_saved_response(monkeypatch, browser, base, queue, retry, worker, consent)
-            wallet = browser.get(root + "/funding").json()
-            assert wallet["available_credits"] == wallet["held_credits"] == 0
-            assert [entry["kind"] for entry in wallet["entries"]].count("capture") == 1
         assert queue.claim() is None and len(research.calls) == 1
         assert (len(models.requests), len(speech.calls)) == prior
         assert len(recognizer.requests) == 2 and recognizer.requests[0] == recognizer.requests[1]
@@ -198,7 +179,7 @@ def test_hosted_recognition_retry(platform, issuer, database, repo, monkeypatch,
             physical = (
                 query(
                     tx,
-                    """SELECT physical_id FROM web_provider_dispatches
+                    """SELECT physical_id FROM web_generation_requests
                    WHERE project_id=:p AND action='audio_recognition'""",
                     p=project,
                 )

@@ -16,7 +16,6 @@ from .profiles import LongEpisodeLimits
 class Workspace(BaseModel):
     project_id: UUID
     role: Literal["owner", "editor", "viewer"]
-    can_spend: bool
     revision: int
 
 

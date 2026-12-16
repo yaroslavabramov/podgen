@@ -121,8 +121,8 @@ def _personal_workspace(tx, account_id, provision):
             INSERT INTO web_workspaces(project_id,actor_id,owner_id)
             SELECT project_id,actor_id,:account FROM executor RETURNING project_id,owner_id
         )
-        INSERT INTO web_memberships(project_id,account_id,role,can_spend)
-        SELECT project_id,owner_id,'owner',true FROM workspace""",
+        INSERT INTO web_memberships(project_id,account_id,role)
+        SELECT project_id,owner_id,'owner' FROM workspace""",
         project=project,
         actor=actor,
         account=account_id,

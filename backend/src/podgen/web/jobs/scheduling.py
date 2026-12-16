@@ -29,6 +29,7 @@ class Lane:
     table: str
     key: str
     kind: str
+    predicate: str = "TRUE"
 
     def job(self, row):
         value = dict(row, kind=self.kind)
@@ -37,7 +38,9 @@ class Lane:
         return value
 
 
-COMMANDS = Lane("web_commands", "command_id", "command")
+_SHORT = "(operation='accept' OR (resume_revision IS NOT NULL AND NOT research_ready))"
+CONTROL = Lane("web_commands", "command_id", "control", _SHORT)
+COMMANDS = Lane("web_commands", "command_id", "command", "NOT " + _SHORT)
 AUDITIONS = Lane("web_auditions", "audition_id", "audition")
 
 
@@ -60,16 +63,15 @@ def _scope(local):
 
 
 def _pending(lane, scope, paid, *, hosted):
-    enabled = "q.operation='accept'" if lane == COMMANDS else "FALSE"
-    if paid:
+    if lane == CONTROL:
+        enabled = "TRUE" if paid else "q.operation='accept'"
+    elif not paid:
+        enabled = "FALSE"
+    elif hosted:
+        enabled = "EXISTS (SELECT FROM web_spend_control WHERE singleton AND enabled)"
+    else:
         enabled = "TRUE"
-        if hosted:
-            enabled = "EXISTS (SELECT FROM web_spend_control WHERE singleton AND enabled)"
-            if lane == COMMANDS:
-                # A read-only poll can still capture a receipt. Any subsequent
-                # spend must cross the independent, locked dispatch check.
-                enabled = f"(q.operation='accept' OR q.resume_revision IS NOT NULL OR {enabled})"
-    return f"""q.status='queued' AND {enabled} AND {scope}
+    return f"""q.status='queued' AND {lane.predicate} AND {enabled} AND {scope}
         AND NOT EXISTS (SELECT FROM {lane.table} a
             WHERE a.project_id=q.project_id AND a.status='running')"""
 
@@ -141,7 +143,7 @@ def wakeup(tx, local, capacity):
     """Distinguish runnable work, expired leases and the next future deadline.
 
     An expired job is a candidate for recovery now. It is never a timer.
-    A blocked settlement or a row locked by another worker must not keep
+    A row locked by another worker must not keep
     the entire scheduler awake. Notifications and the regular safety sweep
     cover locks released without a change of state.
     """
@@ -158,6 +160,8 @@ def wakeup(tx, local, capacity):
                          WHERE {pending} AND q.available_at>statement_timestamp()) AS future,
                         EXISTS({_due(lane, pending)}) AS due"""
             )
+        if lane == CONTROL:
+            continue  # One expiry index per table, shared with COMMANDS.
         # Both expiry lookups can use the ordered, partial lease index.
         running = f"FROM {lane.table} q WHERE q.status='running' AND {scope}"
         deadlines.append(

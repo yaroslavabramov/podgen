@@ -7,45 +7,18 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.episodes.production.prepare import validate_configuration
-from podgen.episodes.production.progress import initial_checkpoint
 from podgen.persistence.database import one
 
 from .casting.compilation import compile_production, normalize
 from .contracts import EpisodeInput
-from .funding import validate_offer
-from .profiles import Preset
+from .limits import validate_offer
 
 
 @dataclass(frozen=True)
 class Prepared:
     body: EpisodeInput
     request_hash: str
-    preset: Preset
     config: ProductionConfig
-
-    def preview(self, tx, store):
-        existing = one(
-            tx,
-            """SELECT * FROM episode_production_runs
-            WHERE project_id=:p AND run_id=:r FOR UPDATE""",
-            p=store.project,
-            r=self.body.run_id,
-        )
-        if existing:
-            if existing["actor_id"] != store.repo.actor_id or (
-                existing["configuration_hash"] != digest(self.config.model_dump(mode="json"))
-            ):
-                raise Conflict("episode_run_configuration_changed")
-            return existing
-        return dict(
-            run_id=self.body.run_id,
-            configuration=self.config.model_dump(mode="json"),
-            revision=0,
-            progress=initial_checkpoint(self.config),
-            status="prepared",
-            phase="research",
-            desired_state="running",
-        )
 
     def save(self, tx, store):
         row = ProductionJournal(store.repo, store.project, self.body.run_id).prepare(self.config, tx=tx)
@@ -89,14 +62,13 @@ def _with_storyteller(preset, show, identity):
     return dict(show, cast=value)
 
 
-def _limits(store, preset, body, state):
+def _limits(store, preset, body, state, policy):
     if store.hosted and state["configuration_hash"]:
         # Starting a prepared assignment preserves its settings, even if the
-        # duration offer changed between preparation and this quote.
+        # duration offer changed between preparation and execution.
         return state["writing_limit"], state["research_limit"]
     research = body.max_research_jobs
     writing = body.writing_max_cost_usd
-    policy = store.funding.policy if store.hosted else None
     limit = preset.research_limit(body.minutes, policy=policy)
     if not state["configuration_hash"] and research is not None and research > limit:
         raise ContractError("episode_research_limit_unavailable")
@@ -114,7 +86,7 @@ def prepare(store, config, body, *, start_id=None):
     """No SQL connection or authorization snapshot spans profile or object reads."""
     request_hash = digest(body.model_dump(mode="json"))
     with store.repo.database.read_transaction() as tx:
-        store.authorize(tx, write=True, spend=start_id is not None)
+        store.authorize(tx, write=True)
         state = one(
             tx,
             """SELECT v.payload,r.configuration_hash,r.actor_id,
@@ -142,7 +114,7 @@ def prepare(store, config, body, *, start_id=None):
         raise Conflict("episode_run_configuration_changed")
     if state["admitted"] or (store.hosted and not start_id and state["request_hash"]):
         # A hosted preparation is already complete. A start must still pass the
-        # admission replay check for its actor, grant, request and price.
+        # admission replay check for its actor, grant and request.
         return None
     previous = state["configuration_hash"]
     show = state["payload"]
@@ -152,7 +124,7 @@ def prepare(store, config, body, *, start_id=None):
         if state["title"] is None:
             show = {key: value for key, value in show.items() if key != "name"}
     preset = config.preset(show["preset_id"], show["preset_hash"])
-    writing, research = _limits(store, preset, body, state)
+    writing, research = _limits(store, preset, body, state, config.limits)
     production = compile_production(
         preset,
         _with_storyteller(preset, show, body.storyteller_id),
@@ -168,4 +140,4 @@ def prepare(store, config, body, *, start_id=None):
     if store.hosted and not previous:
         validate_offer(preset, production)
     validate_configuration(store.repo, store.project, production)
-    return Prepared(body, request_hash, preset, production)
+    return Prepared(body, request_hash, production)

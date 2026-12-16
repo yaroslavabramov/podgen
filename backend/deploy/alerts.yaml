@@ -47,12 +47,6 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "The {{ $labels.lane }} queue is delayed. Check spending state, leases and worker capacity."
-      - alert: PodgenUnsettledSpending
-        expr: max(podgen_unsettled_dispatches) > 0
-        for: 5m
-        labels: {severity: warning}
-        annotations:
-          summary: "Provider dispatches remain unsettled after an hour. Reconcile receipts before retrying."
       - alert: PodgenScratchLow
         expr: podgen_scratch_free_bytes < 67108864
         for: 1m

@@ -11,14 +11,13 @@ from podgen.episodes.production import budget_recovery
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.read_authorization import read_connection, read_operation
 
-from . import commands, content, editorial, episodes, library, media, playback
+from . import commands, content, editorial, episodes, library, limits, media, playback
 from . import episode_views as views
 from .context import Configured, Scope, workspace_read
 from .contracts import ArchiveInput, CommandInput, EpisodeInput, HostedCommandInput, HostedEpisodeInput
-from .funding import Quote, continuation
 from .input_types import Input
 from .jobs.notifications import episode_lanes
-from .route_types import QuoteHash, audio_response
+from .route_types import audio_response
 
 
 class PauseInput(Input):
@@ -68,8 +67,8 @@ def _detail(request, identity):
         with store.repo.database.read_transaction() as tx:
             store.authorize(tx)
             if stop is not None:
-                stop["can_continue"] = ctx.config.enable_paid_actions and continuation.available(
-                    tx, store, identity, stop
+                stop["can_continue"] = ctx.config.enable_paid_actions and limits.can_continue(
+                    tx, store.grant, ctx.config.limits, stop
                 )
     return dict(row, budget_stop=stop)
 
@@ -107,19 +106,9 @@ def routes(*, hosted):
     def create_episode(ctx: Configured, body: episode_input):
         return episodes.create(ctx.store, ctx.config, body)
 
-    if hosted:
-
-        @router.post("/start/quote", response_model=Quote)
-        def quote_start(ctx: Configured, body: HostedEpisodeInput):
-            return episodes.quote_start(ctx.store, ctx.config, body)
-
-        @router.post("/{identity}/commands/quote", response_model=Quote)
-        def quote_command(ctx: Configured, identity: UUID, body: HostedCommandInput):
-            return episodes.quote_command(ctx.store, ctx.config, identity, body)
-
     @router.post("/start", status_code=202, response_model=episode_model)
-    def start_episode(ctx: Configured, body: episode_input, quote_hash: QuoteHash = None):
-        return episodes.start(ctx.store, ctx.config, body, available=ctx.available, quote_hash=quote_hash)
+    def start_episode(ctx: Configured, body: episode_input):
+        return episodes.start(ctx.store, ctx.config, body, available=ctx.available)
 
     @router.get("/{identity}", response_model=views.Detail if hosted else views.LocalDetail)
     def episode(request: Request, identity: UUID):
@@ -166,7 +155,7 @@ def routes(*, hosted):
                 row = _content_head(store, identity)
                 if revision is not None and row["revision"] != revision:
                     raise Conflict("episode_master_changed_reload_before_playback")
-                result = content.findings(store.repo, store.project, row, funding=store.funding)
+                result = content.findings(store.repo, store.project, row, limits=ctx.config.limits)
             # A retry can reuse every candidate ID while replacing its audio and timing.
             with store.repo.database.read_transaction() as tx:
                 store.authorize_episode(tx, identity, row["revision"])
@@ -202,10 +191,8 @@ def routes(*, hosted):
         status_code=202,
         response_model=views.Command if hosted else views.LocalCommand,
     )
-    def command(ctx: Configured, identity: UUID, body: command_input, quote_hash: QuoteHash = None):
-        return episodes.submit_command(
-            ctx.store, ctx.config, identity, body, quote_hash=quote_hash, available=ctx.available
-        )
+    def command(ctx: Configured, identity: UUID, body: command_input):
+        return episodes.submit_command(ctx.store, ctx.config, identity, body, available=ctx.available)
 
     @router.get("/{identity}/audio", **audio_response())
     @router.head("/{identity}/audio", **audio_response(head=True))

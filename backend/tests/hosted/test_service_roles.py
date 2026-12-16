@@ -15,12 +15,12 @@ from podgen.persistence.database import one, query
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.repository import Repository
 from podgen.platform_setup_cli import install, isolate_restore, main
-from podgen.web import editorial
+from podgen.web import control, editorial
 from podgen.web.bundles import Installer
 from podgen.web.casting import catalog
 from podgen.web.casting.samples import VoiceSamples
-from podgen.web.funding import control
 from podgen.web.identity import access, memberships, sessions
+from podgen.web.service.status import database_ready
 from podgen.web.store import WebStore
 from podgen.web_voice_samples_cli import provision
 from tests.episode_production_support import Speech
@@ -36,6 +36,19 @@ def _denied(tx, statement):
     with pytest.raises(ProgrammingError) as error, tx.begin_nested():
         tx.exec_driver_sql(statement)
     assert error.value.orig.sqlstate == "42501"
+
+
+def test_readiness_requires_permissions_for_the_current_service(restricted_roles):
+    roles = restricted_roles
+    roles.worker.service = "worker"
+    roles.api.service = "api"
+    assert database_ready(roles.api) and database_ready(roles.worker)
+    with roles.worker.read_transaction() as tx:
+        name = tx.exec_driver_sql("SELECT current_user").scalar_one()
+    with roles.owner.transaction() as tx:
+        tx.exec_driver_sql(f"REVOKE INSERT ON web_generation_requests FROM {name}")
+    assert not database_ready(roles.worker)
+    assert database_ready(roles.api)
 
 
 def test_operator_cli_can_pin_the_closed_gate_before_enabling_workers(restricted_roles, monkeypatch, capsys):
@@ -66,12 +79,11 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
     secret = sign_in(roles.api, provision=Installer(roles.api, None, bundle, bundle.fingerprint))
     owner = workspace(roles.api, None, secret)
     with roles.api.transaction() as tx:
-        owner.authorize(tx, manage=True, spend=True)
+        owner.authorize(tx, manage=True)
         control.require_enabled(tx, lock=True)
         _denied(tx, "UPDATE web_accounts SET suspended_at=now()")
         _denied(tx, "UPDATE web_spend_control SET enabled=false")
-        _denied(tx, "DELETE FROM web_credit_entries")
-        _denied(tx, "INSERT INTO web_provider_dispatches DEFAULT VALUES")
+        _denied(tx, "INSERT INTO web_generation_requests DEFAULT VALUES")
 
     with roles.worker.transaction() as tx:
         access.authorize_job(
@@ -86,9 +98,9 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
         control.require_enabled(tx, lock=True)
         _denied(tx, "SELECT token_hash FROM web_sessions")
         _denied(tx, "SELECT subject FROM web_accounts")
-        _denied(tx, "UPDATE web_memberships SET can_spend=true")
+        _denied(tx, "UPDATE web_memberships SET role='editor'")
         _denied(tx, "UPDATE web_spend_control SET enabled=true")
-        _denied(tx, "DELETE FROM web_provider_dispatches")
+        _denied(tx, "DELETE FROM web_generation_requests")
 
     assert sessions.purge_expired(roles.operator) == 0
     assert install(roles.operator, bundle, bundle.fingerprint) == 0
@@ -101,7 +113,7 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
         _denied(tx, "INSERT INTO web_sessions DEFAULT VALUES")
         _denied(tx, "DELETE FROM web_security_events")
         for table in ("web_commands", "web_auditions"):
-            tx.exec_driver_sql(f"SELECT status FROM {table} FOR UPDATE")
+            _denied(tx, f"SELECT status FROM {table} FOR UPDATE")
             _denied(tx, f"UPDATE {table} SET status='queued'")
             _denied(tx, f"UPDATE {table} SET claim_token=NULL")
 
@@ -256,7 +268,6 @@ def test_catalog_can_prepare_release_and_withdraw_without_customer_credentials(
     with roles.catalog.transaction() as tx:
         _denied(tx, "SELECT subject FROM web_accounts")
         _denied(tx, "SELECT token_hash FROM web_sessions")
-        _denied(tx, "INSERT INTO web_credit_entries DEFAULT VALUES")
         _denied(tx, "UPDATE web_commands SET status='queued'")
     for db in (roles.worker, roles.api):
         with db.transaction() as tx:

@@ -15,8 +15,7 @@ from podgen.research.exa import pages
 from podgen.sources.acquisition import network, service
 from podgen.sources.acquisition.http import HttpSourceFetcher
 from podgen.sources.acquisition.profile import load_profile, parse_profile
-from podgen.web import commands
-from podgen.web.funding import Funding, purchases
+from podgen.web import commands, limits
 from podgen.web.identity import memberships
 from podgen.web.jobs import Queue
 from podgen.web.worker import Worker
@@ -24,7 +23,7 @@ from tests.episode_production_support import REPORT, setup_episode
 from tests.hosted_research_support import Provider, response
 from tests.support.web_worker import saved
 
-from .funding_support import credit, offer_for, policy, prepare_episode, purchase_for, submit, verified
+from .generation_support import offer_for, policy, prepare_episode, submit, verified
 from .queue_support import isolate_queue
 from .support import sign_in, workspace
 
@@ -45,16 +44,12 @@ def test_operator_export_disables_browser_only_on_the_hosted_copy(repo, scope, o
 
 @pytest.mark.asyncio
 async def test_old_browser_profile_cannot_be_sold_or_started(database, repo, producer, monkeypatch):
-    store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
+    store = workspace(database, repo.objects, sign_in(database))
     config, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch)
-    purchase = purchase_for(store, verified(config, monkeypatch).model_copy(update=dict(target_seconds=840)))
-    credit(database, store.project, 100)
-    with database.transaction() as tx:
-        with pytest.raises(ContractError, match="hosted_browser_acquisition_forbidden"):
-            store.funding.quote(tx, purchase)
-        with pytest.raises(ContractError, match="hosted_browser_acquisition_forbidden"):
-            store.funding.reserve(tx, purchase, "0" * 64)
-        assert store.funding.balance(tx, store.project)["held_credits"] == 0
+    config = verified(config, monkeypatch).model_copy(update=dict(target_seconds=840))
+    offers = prepare_episode(store, config)
+    with pytest.raises(ContractError, match="hosted_browser_acquisition_forbidden"):
+        submit(store, offers, ProductionJournal(store.repo, store.project, config.run_id), "run")
     request = AcquisitionRequest(
         operation_id=uuid4(),
         source_id=uuid4(),
@@ -87,8 +82,7 @@ def test_new_order_requires_all_delivery_credentials_before_initial_research(
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.delenv(missing)
-    credit(database, store.project, 100)
-    queue = Queue(database, repo.objects, funding=store.funding, paid=True)
+    queue = Queue(database, repo.objects, limits=policy(), paid=True)
     monkeypatch.setattr(providers, "research_provider", lambda _: pytest.fail("Research must not start"))
     with isolate_queue(database):
         submit(store, offers, journal, "run")
@@ -96,18 +90,16 @@ def test_new_order_requires_all_delivery_credentials_before_initial_research(
         Worker(queue).execute(job)
         assert saved(queue, job)["error_code"] == "episode_provider_credential_missing"
     with database.read_transaction() as tx:
-        assert store.funding.balance(tx, store.project)["available_credits"] == 100
-        assert not one(tx, "SELECT 1 FROM web_provider_dispatches WHERE project_id=:p", p=store.project)
+        assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=store.project)
 
 
 @pytest.mark.parametrize("operation", ["run", "resume"])
 def test_previously_queued_browser_profile_stops_before_spending(
     database, repo, producer, monkeypatch, operation
 ):
-    store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
+    store = workspace(database, repo.objects, sign_in(database))
     config, production, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch)
     config = verified(config, monkeypatch).model_copy(update=dict(target_seconds=840))
-    credit(database, store.project, 100)
     offers = prepare_episode(store, config)
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
@@ -115,24 +107,22 @@ def test_previously_queued_browser_profile_stops_before_spending(
     monkeypatch.setattr(providers, "research_provider", lambda _: pytest.fail("Research must not start"))
     if operation == "resume":
         commands.pause(store, config.run_id)
-    queue = Queue(database, repo.objects, funding=store.funding, paid=True)
+    queue = Queue(database, repo.objects, limits=policy(), paid=True)
     with isolate_queue(database):
         # Reproduce a sale made before hosted profiles excluded the browser.
         with monkeypatch.context() as previous:
-            previous.setattr(purchases, "parse_profile", lambda data, **_: parse_profile(data, hosted=False))
+            previous.setattr(limits, "parse_profile", lambda data, **_: parse_profile(data, hosted=False))
             submit(store, offers, production.journal, operation)
         job = queue.claim()
         Worker(queue).execute(job)
         after = saved(queue, job)
     assert after["status"] == "failed" and after["error_code"] == "hosted_browser_acquisition_forbidden"
     with database.read_transaction() as tx:
-        assert not one(tx, "SELECT 1 FROM web_provider_dispatches WHERE project_id=:p", p=store.project)
-        assert store.funding.balance(tx, store.project)["held_credits"] == 0
+        assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=store.project)
 
 
 def test_worker_revocation_blocks_redirect_before_dns(database, repo, producer, monkeypatch):
     store, config = offer_for(database, repo, producer, monkeypatch)
-    credit(database, store.project, 100)
     offers = prepare_episode(store, config)
     journal = ProductionJournal(store.repo, store.project, config.run_id)
     report = response(
@@ -161,7 +151,7 @@ def test_worker_revocation_blocks_redirect_before_dns(database, repo, producer, 
         "HttpSourceFetcher",
         lambda **kwargs: HttpSourceFetcher(transport=httpx.MockTransport(redirect), **kwargs),
     )
-    queue = Queue(database, repo.objects, funding=store.funding, paid=True)
+    queue = Queue(database, repo.objects, limits=policy(), paid=True)
     with isolate_queue(database):
         submit(store, offers, journal, "run")
         job = queue.claim()

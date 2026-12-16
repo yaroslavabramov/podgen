@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from podgen.domain.errors import Conflict, ContractError
+from podgen.domain.errors import ContractError
 
 from . import playback, views
 from .auditions.preview_preparation import prepare
@@ -14,9 +14,8 @@ from .casting.contracts import CastInput
 from .casting.presets import MANNERS, RELATIONSHIPS, VERSION
 from .casting.samples import VoiceSamples
 from .context import Configured, Scope
-from .funding import Quote
 from .input_types import Input, Nonempty
-from .route_types import QuoteHash, audio_response
+from .route_types import audio_response
 
 
 class AuditionInput(Input):
@@ -94,22 +93,13 @@ def routes(*, hosted):
     def status(ctx: Scope, identity: UUID):
         return public(ctx.auditions.get(identity))
 
-    if hosted:
-
-        @router.post("/auditions/{identity}/quote", response_model=Quote)
-        def quote(ctx: Configured, identity: UUID, body: Consent):
-            return ctx.auditions.quote(identity, body.confirmation)
-
     @router.post("/auditions/{identity}/start", status_code=202, response_model=preview)
-    def start(ctx: Configured, identity: UUID, body: Consent, quote_hash: QuoteHash = None):
-        if hosted and not quote_hash:
-            raise Conflict("quote_required")
+    def start(ctx: Configured, identity: UUID, body: Consent):
         return public(
             ctx.auditions.enqueue(
                 identity,
                 body.confirmation,
                 ctx.config.enable_paid_previews,
-                quote_hash=quote_hash,
                 available=lambda tx: ctx.available(ctx.store, preview=True, tx=tx),
             )
         )

@@ -31,6 +31,7 @@ class Database:
     def __init__(self, url: str, **engine_options):
         self.engine = create_engine(url, pool_pre_ping=True, **engine_options)
         self.connection_limit = None
+        self.service = None
 
     @classmethod
     def for_service(cls, url: str, service: str, *, connections: int, retained_connections: int = 5):
@@ -60,6 +61,7 @@ class Database:
             connect_args=dict(application_name="podgen-" + service, connect_timeout=5, options=options),
         )
         db.connection_limit = connections
+        db.service = service
         return db
 
     def observe_pool_timeouts(self, observer):

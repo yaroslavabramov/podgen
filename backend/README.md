@@ -63,7 +63,7 @@ The [OCR worker](ocr/pyproject.toml) runs in its own Python environment. Run its
 | --- | --- |
 | Use the local web interface | [Web setup and operation](../frontend/README.md) |
 | Integrate a hosted client and generate its schema | [Hosted browser API](../docs/podcast-production/hosted-api.md) |
-| Run the API, worker and operator tools | [Deployment](../docs/podcast-production/hosted-deployment.md) and [workspace funding](../docs/podcast-production/workspace-funding.md) |
+| Run the API, worker and operator tools | [Deployment](../docs/podcast-production/hosted-deployment.md) |
 | Inspect the initial research brief | [Research prompts](src/podgen/research/prompts/) and [episode version selection](src/podgen/episodes/production/dossier.py) |
 | Inspect recording, writing and review instructions | [Writing prompts](src/podgen/writing/prompts/README.md) |
 | Prepare or run one episode from a topic | [Episode production](../docs/podcast-production/episode-production.md) |

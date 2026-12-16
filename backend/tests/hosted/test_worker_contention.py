@@ -138,3 +138,52 @@ def test_row_locked_until_after_expiry_rejects_the_old_owner(store, operation):
             pending.result(2)
     unchanged = saved(q, job)
     assert unchanged["status"] == "running" and unchanged["result"] is None
+
+
+def test_acceptance_can_finish_during_another_workspaces_production(database, repo):
+    from podgen.persistence.database import query
+    from podgen.web.jobs import CONTROL, Queue
+
+    from .generation_support import policy
+    from .queue_support import isolate_queue
+    from .support import sign_in, workspace
+
+    def enqueue(tenant, operation):
+        with database.transaction() as tx:
+            query(
+                tx,
+                """INSERT INTO web_commands(project_id,command_id,actor_id,run_id,operation,
+                        payload,fingerprint,initiator_id,grant_revision)
+                VALUES (:p,:id,:actor,:run,:op,'{}','fixture',:owner,:revision)""",
+                p=tenant.project,
+                id=uuid4(),
+                actor=tenant.repo.actor_id,
+                run=uuid4(),
+                op=operation,
+                owner=tenant.initiator_id,
+                revision=tenant.grant_revision,
+            )
+
+    generating, accepted, release = Event(), Event(), Event()
+
+    def execute(repo, project, job, **kwargs):
+        if job["operation"] == "run":
+            generating.set()
+            assert release.wait(8)
+        return dict(status="accepted" if job["operation"] == "accept" else "assembled")
+
+    def observe(job, result, elapsed):
+        if job["operation"] == "accept" and job["kind"] == CONTROL.kind and result["status"] == "succeeded":
+            accepted.set()
+
+    queue = Queue(database, repo.objects, paid=True, limits=policy())
+    first, second = (workspace(database, repo.objects, sign_in(database)) for _ in range(2))
+    with isolate_queue(database), running(Worker(queue, executor=execute, observe=observe)) as worker:
+        try:
+            enqueue(first, "run")
+            assert generating.wait(3)
+            enqueue(second, "accept")
+            assert accepted.wait(3)
+            assert worker.occupied(COMMANDS) == 1
+        finally:
+            release.set()

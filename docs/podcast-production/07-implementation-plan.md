@@ -31,7 +31,7 @@ different operations, even when they wake the same worker.
   appends an unrelated revision between identical reads without another model
   turn. Compare a fresh database with a populated one. Freeze the measurement
   boundaries and query budgets before changing code. Include the API and worker
-  from sign-in to accepted download, with actual command claims and settlement.
+  from sign-in to accepted download, with actual command claims and completion.
 - [ ] **A2. Define what can change.** Trace admission, research, retrieval,
   writing, recording, playback and recovery through [persistence](full-operation-persistence.md).
   For each stored fact identify its writer, readers, lifetime, transaction,
@@ -115,7 +115,7 @@ account, storage, queue and spending checks work together.
   project access. Provision a personal project and eligible profiles once per
   account. Test concurrent sign-up, logout, suspension and session expiry.
 - [x] **B2. Enforce permissions end to end.** Map owner, editor and viewer actions
-  separately from spending, support and private archive access. Resolve the
+  with generation available to owners and editors. Keep private archives separate. Resolve the
   current creator-only filters on shows and episode runs explicitly. Preserve
   the initiating actor for audit. Test two users in one workspace and two
   unrelated workspaces, including direct IDs, history, samples, downloads,
@@ -135,11 +135,10 @@ account, storage, queue and spending checks work together.
   Recheck permission, pause state and budget before
   dispatch. Test worker death, duplicate delivery, graceful shutdown, queued
   cancellation and recovery without racing another active worker.
-- [x] **B5. Control spend.** Enforce server limits on research, writing,
-  synthesis, previews and repairs. Reserve credit atomically with admission.
-  Reconcile usage against provider receipts and keep uncertain amounts reserved.
-  Separate customer charges from provider costs. Test concurrent requests for
-  the last credit, retries, failed jobs, refunds and audited adjustments.
+- [ ] **B5. Bound provider work.** Preserve server limits, explicit retries
+  after confirmed refusals, unique physical request IDs and the global stop
+  switch. Test worker loss, repeated delivery and recovery from saved receipts.
+  Owners and editors can launch work. Viewers have read access.
 - [x] **B6. Rehearse release.** Set a tested concurrency limit from a mixed
   workload of long episodes, previews, status reads and playback. Record API
   latency percentiles, queue delay, throughput, database pool saturation, CPU,
@@ -155,15 +154,12 @@ account, storage, queue and spending checks work together.
   accounts. Configure the [deployment](hosted-deployment.md), network policy,
   secrets, alerts, [retention and backup recovery](blob-publication.md#retention-and-restore).
   Restore an isolated backup before allowing access.
-- [ ] Connect the hosted client and check login, workspace switching, quoting,
+- [ ] Connect the hosted client and check login, workspace switching, launch,
   progress, playback, repair, acceptance and logout through the public proxy.
-- [ ] Approve provider profiles, spending limits and pilot credit prices. Test
-  a funded order and its settlement with real providers under an approved cap.
+- [ ] Approve provider profiles and technical limits. Test
+  a complete episode with real providers under an approved cap.
   Repeat the mixed workload on deployment hardware. Open access gradually
   within measured capacity.
-- [ ] Choose commercial pricing and a payment provider before enabling
-  checkout. Implement and verify payment reconciliation, including duplicate
-  and out-of-order notifications, before taking payments.
 
 ## Milestones and work packages
 

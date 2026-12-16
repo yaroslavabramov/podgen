@@ -9,14 +9,13 @@ import pytest
 from podgen.episodes.production import providers, review
 from podgen.runtime.evaluation.audio.fidelity.processing import revisions
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
-from podgen.web.funding import Funding
 from podgen.web.jobs import Queue
 from podgen.web.worker import Worker
 from tests.episode_production_support import setup_episode
 from tests.support.episode_audio import LongScriptProvider, Recognizer
 from tests.support.web_worker import saved
 
-from .funding_support import credit, policy, prepare_episode, submit, verified
+from .generation_support import policy, prepare_episode, submit, verified
 from .queue_support import isolate_queue
 from .support import sign_in, workspace
 
@@ -32,10 +31,9 @@ class TwoFindings(Recognizer):
 
 
 @pytest.fixture
-def funded_repair(database, repo, producer, monkeypatch):
-    store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
+def reviewed_episode(database, repo, producer, monkeypatch):
+    store = workspace(database, repo.objects, sign_in(database))
     repo, project = store.repo, store.project
-    credit(database, project, 100)
     config, runner, hosted, _, speech, _ = setup_episode(
         repo, (project, None), producer, monkeypatch, enable_browser=False
     )
@@ -50,19 +48,16 @@ def funded_repair(database, repo, producer, monkeypatch):
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
     monkeypatch.setattr(providers, "recognition_transport", lambda _: recognizer)
     workspace_settings = prepare_episode(store, config)
-    queue = Queue(database, repo.objects, funding=store.funding, paid=True)
+    queue = Queue(database, repo.objects, limits=policy(), paid=True)
     worker = Worker(queue)
 
     with isolate_queue(database):
-        _, first = submit(store, workspace_settings, runner.journal, "run")
+        submit(store, workspace_settings, runner.journal, "run")
         initial = queue.claim()
         worker.execute(initial)
         assert saved(queue, initial)["status"] == "succeeded"
     row = runner.journal.read()
-    assert first["total_credits"] == 28
     assert row["status"] == "assembled" and len(hosted.calls) == 1
-    with database.read_transaction() as tx:
-        assert store.funding.balance(tx, project)["available_credits"] == 72
     _, audio, verification, _ = review.context(repo, project, row)
     audit = UUID(verification["final_audit_id"])
     report = revisions(audio, audit)[-1]["result"]["report"]

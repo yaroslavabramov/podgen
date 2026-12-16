@@ -13,6 +13,7 @@ from podgen.persistence.dependencies import DependencyLedger
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.transport import Response
 from podgen.web.commands import pause
+from podgen.web.jobs import COMMANDS, CONTROL
 from podgen.web.store import WebStore
 from podgen.web.worker import Worker
 from tests.hosted_research_support import Provider, response
@@ -37,7 +38,8 @@ class Waiting:
                 p=self.store.project,
                 id=self.job["command_id"],
             )
-        return queue.claim()
+        assert queue.claim(COMMANDS) is None
+        return queue.claim(CONTROL)
 
 
 @pytest.fixture
@@ -155,3 +157,22 @@ def test_revoked_receipt_after_claim_stops_the_timer_before_http(waiting, produc
     assert [kind for kind, _ in waiting.provider.calls] == ["submit"]
     assert saved(waiting.worker.queue, job)["error_code"] == "reference_unavailable"
     assert waiting.parent.read()["status"] == "needs_attention"
+
+
+def test_completed_observation_hands_original_command_back_to_production(waiting, monkeypatch):
+    queue = waiting.worker.queue
+    waiting.provider.responses = iter([response("completed", steps=[])])
+    current = waiting.claim()
+    with monkeypatch.context() as probe:
+        probe.setattr(providers, "credentials", lambda *args: pytest.fail("poll entered production"))
+        waiting.worker.execute(current)
+    row = saved(queue, current)
+    assert row["status"] == "queued" and row["research_ready"], row["error_code"]
+    assert waiting.child.get("exchange:2:receipt")
+    assert queue.claim(CONTROL) is None
+    new_worker = Worker(local_queue(waiting.store))
+    resumed = new_worker.queue.claim(COMMANDS)
+    assert resumed["command_id"] == current["command_id"] and "poll" not in resumed
+    assert resumed["resume_revision"] == current["resume_revision"]
+    assert resumed["claim_token"] != current["claim_token"]
+    assert [kind for kind, _ in waiting.provider.calls] == ["submit", "get"]

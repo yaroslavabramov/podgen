@@ -28,7 +28,7 @@ def master(repo, project, row):
     return audio, subject, resolved
 
 
-def findings(repo, project, row, *, funding=None):
+def findings(repo, project, row, *, limits=None):
     config, audio, verification, current = review.context(repo, project, row)
     audit = review.final_audit(audio, config, verification)
     from podgen.runtime.evaluation.audio.fidelity.contracts import prefix
@@ -58,7 +58,7 @@ def findings(repo, project, row, *, funding=None):
             if c["kind"] == "script_discrepancy"
         ],
         can_repair=row["status"] == "assembled" and current == verification["master"],
-        max_repair_candidates=funding.repair_limit(config) if funding is not None else None,
+        max_repair_candidates=limits.repair_limit(config) if limits is not None else None,
         matches_current_master=current == verification["master"],
         repair_master_id=current["ref"]["record_id"] if replacement else None,
         repair_master_sha256=replacement["master_pcm_blob"]["sha256"] if replacement else None,

@@ -9,7 +9,7 @@ const messages: Record<string, string> = {
   voice_library_not_supported_for_profile: 'Only the configured voices are available.',
   paid_previews_disabled: 'Previews are disabled.',
   audition_price_unavailable: 'Could not calculate the preview price.',
-  audition_quote_changed: 'Preview settings changed. Try again.',
+  audition_confirmation_changed: 'Preview settings changed. Try again.',
   audition_failed_requires_inspection: 'This preview needs recovery.',
   cast_does_not_match_show_format: 'The number of hosts must match the show format.',
   show_catalog_limit_reached: 'Show limit reached (200).',

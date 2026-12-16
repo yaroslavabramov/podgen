@@ -6,7 +6,7 @@ from podgen.domain.errors import Conflict, ContractError
 
 from . import observation
 from .commission import checked_request, verify
-from .contracts import EXA_AGENT, Approval, ResearchConfig, is_line_request
+from .contracts import Approval, ResearchConfig, is_line_request
 from .exchange import Exchange
 from .state import describe, head
 
@@ -58,15 +58,7 @@ def observe(journal, job_id, *, cursor, provider, authorize):
             return None
         profile, request = prepared
         exchange = Exchange.plan(journal, attempt.previous, "get")
-        price = None
-        if request.get("kind") == EXA_AGENT:
-            from podgen.research.exa.agent import Agent
-            from podgen.research.exa.client import Client
-
-            transport = Client(profile.request_timeout_seconds)
-            price = Agent.bind_fee
-        else:
-            transport = provider(profile)
+        transport, price = provider(profile, request)
         captured, _, error = exchange.execute(
             journal, transport, request, os.environ[profile.credential_env], price=price, observation=attempt
         )

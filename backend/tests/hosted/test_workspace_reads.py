@@ -8,14 +8,12 @@ from podgen.persistence.database import query
 from podgen.web.jobs.notifications import _key
 
 from .browser import client, create_show, episode_body, login, prefix
-from .funding_support import credit
 
 
 def test_workspace_reads_use_one_fresh_snapshot_even_with_a_worker(platform, issuer, database):
     with client(platform) as browser:
         session = login(browser, issuer)
         root = prefix(session)
-        credit(database, UUID(session["workspaces"][0]["project_id"]), 30)
         body = episode_body(create_show(browser, root))
         assert browser.post(root + "/episodes", json=body).status_code == 201
         episode = "/episodes/" + body["run_id"]
@@ -36,13 +34,13 @@ def test_workspace_reads_use_one_fresh_snapshot_even_with_a_worker(platform, iss
             event.listen(engine, "begin", begin)
             event.listen(engine, "before_cursor_execute", collect)
             try:
-                for path in ("/session", "/shows", "/episodes", episode, episode + "/history", "/funding"):
+                for path in ("/session", "/shows", "/episodes", episode, episode + "/history"):
                     reads.clear()
                     transactions.clear()
                     response = browser.get(root + path)
                     assert response.status_code == 200, path
                     assert len(transactions) == 1
-                    assert len(reads) <= (3 if path == "/funding" else 2)
+                    assert len(reads) <= 2
                     if path == episode:
                         assert response.json()["worker_available"]
                         assert sum(sql.count("pg_locks") for sql in reads) == 1

@@ -4,7 +4,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
 
-from ..funding import preview_purchase
+from .. import control, limits
 from ..identity import audit
 from ..jobs import AUDITIONS, transitions
 from .preview_native import SUPPORTED
@@ -139,75 +139,49 @@ class Auditions:
             raise AccessDenied()
         return dict(row)
 
-    def _replay(self, tx, row, approval, quote_hash=None):
-        """Exact retries keep the original price even if that offer has since retired."""
-        if approval != confirmation(row):
-            raise Conflict("audition_quote_changed")
-        if row["status"] in ("prepared", "interrupted", "cancelled"):
-            return None
-        if row["status"] not in ("completed", "queued", "running"):
-            raise Conflict("audition_failed_requires_inspection")
-        if not self.web.hosted:
-            return row
-        return self.web.funding.replay(
-            tx,
-            row,
-            initiator_id=self.web.initiator_id,
-            grant_revision=self.web.grant_revision,
-            request_hash=_request_hash(row, approval),
-            quote_hash=quote_hash,
-        )
-
-    def _purchase(self, row, approval):
-        if self.web.hosted:
-            if row["prepared"].get("version") not in SUPPORTED:
-                raise ContractError("unsupported_paid_preview")
-            if self.offers is None:
-                raise ContractError("workspace_presets_unavailable")
-            self.offers.preset(row["request"]["preset_id"], row["request"]["preset_hash"])
-            if not self.offers.enable_paid_previews:
-                raise Conflict("paid_previews_disabled")
-            return preview_purchase(
-                row,
-                initiator_id=self.web.initiator_id,
-                grant_revision=self.web.grant_revision,
-                request_hash=_request_hash(row, approval),
-            )
-
-    def quote(self, identity, confirmation):
-        if not self.web.hosted:
-            raise AccessDenied()
-        with self.repo.database.read_transaction() as tx:
-            self.web.authorize(tx, spend=True)
-            row = self._row(tx, identity, lock=False)
-            saved = self._replay(tx, row, confirmation)
-            if saved is not None:
-                return saved
-            return self.web.funding.quote(tx, self._purchase(row, confirmation))
-
-    def enqueue(self, identity, confirmation, paid, *, quote_hash=None, available):
+    def enqueue(self, identity, approval, paid, *, available):
         with self.repo.database.transaction() as tx:
-            self.web.authorize(tx, write=True, spend=True)
+            self.web.authorize(tx, write=True)
             row = self._row(tx, identity, lock=True)
-            if self._replay(tx, row, confirmation, quote_hash) is not None:
+            if approval != confirmation(row):
+                raise Conflict("audition_confirmation_changed")
+            if row["status"] in ("completed", "queued", "running"):
+                if self.web.hosted and (row["initiator_id"], row["grant_revision"]) != (
+                    self.web.initiator_id,
+                    self.web.grant_revision,
+                ):
+                    raise Conflict("audition_initiator_changed")
                 return row
+            if row["status"] not in ("prepared", "interrupted", "cancelled"):
+                raise Conflict("audition_failed_requires_inspection")
             if not paid:
                 raise Conflict("paid_previews_disabled")
-            purchase = self._purchase(row, confirmation)
+            if self.web.hosted:
+                prepared = row["prepared"]
+                if prepared.get("version") not in SUPPORTED:
+                    raise ContractError("unsupported_paid_preview")
+                if (
+                    digest({k: v for k, v in prepared.items() if k != "manifest_hash"})
+                    != prepared["manifest_hash"]
+                ):
+                    raise Conflict("audition_configuration_changed")
+                if not self.offers or not self.offers.enable_paid_previews:
+                    raise Conflict("paid_previews_disabled")
+                self.offers.preset(row["request"]["preset_id"], row["request"]["preset_hash"])
+                limits.check_preview(tx, self.project, self.offers.limits, row)
+                control.require_enabled(tx, lock=True)
             if not available(tx):
                 raise Conflict("worker_unavailable")
-            admission = self.web.funding.reserve(tx, purchase, quote_hash) if purchase else None
             queued = one(
                 tx,
                 """UPDATE web_auditions SET status='queued',error_code=NULL,result=NULL,
                     updated_at=now(),available_at=clock_timestamp(),initiator_id=:initiator,
-                    grant_revision=:revision,admission_id=:admission
+                    grant_revision=:revision
                     WHERE project_id=:p AND audition_id=:id RETURNING *""",
                 p=self.project,
                 id=identity,
                 initiator=self.web.initiator_id,
                 revision=self.web.grant_revision,
-                admission=admission,
             )
             audit.record(tx, self.web, "preview", identity)
             return dict(queued)
@@ -219,14 +193,10 @@ class Auditions:
             if row["status"] == "cancelled":
                 return row
             if self.web.hosted and confirmation(row) != expected_confirmation:
-                raise Conflict("audition_quote_changed")
-            cancelled = transitions.finish(tx, AUDITIONS.job(row), self.web.funding, "cancelled")
+                raise Conflict("audition_confirmation_changed")
+            cancelled = transitions.finish(tx, AUDITIONS.job(row), "cancelled")
             audit.record(tx, self.web, "cancel_preview", identity)
             return cancelled
-
-
-def _request_hash(row, approval):
-    return digest(dict(audition_id=str(row["audition_id"]), confirmation=approval))
 
 
 def confirmation(row):

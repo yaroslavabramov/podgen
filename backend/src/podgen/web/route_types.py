@@ -1,17 +1,6 @@
 """Transport contracts shared by preview and episode actions."""
 
-from typing import Annotated
-
-from fastapi import Header, Response
-
-QuoteHash = Annotated[
-    str | None,
-    Header(
-        alias="X-Podgen-Quote",
-        pattern="^[0-9a-f]{64}$",
-        description="Hosted paid actions require the hash from the matching quote.",
-    ),
-]
+from fastapi import Response
 
 _AUDIO_HEADERS = {
     "Accept-Ranges": {"schema": {"type": "string", "const": "bytes"}},

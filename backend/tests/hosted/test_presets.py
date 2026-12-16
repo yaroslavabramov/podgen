@@ -82,7 +82,7 @@ def test_separate_hosted_runtime_settings(issuer, monkeypatch, tmp_path, bundle)
     assert config.hosted and config.bundle == bundle
     assert not config.enable_paid_actions
     assert config.client_secret not in repr(config)
-    with pytest.raises(ContractError, match="funding_policy_required"):
+    with pytest.raises(ContractError, match="generation_limits_required"):
         WebConfig.load(path, enable_paid_actions=True)
     monkeypatch.delenv("PODGEN_OIDC_CLIENT_SECRET")
     worker = WebConfig.load(path, worker=True)

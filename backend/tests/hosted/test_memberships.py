@@ -89,10 +89,8 @@ def test_grants_cross_tenant_read_write_and_spending(repo):
     with pytest.raises(AccessDenied):
         guest.show(item["id"])
 
-    def grant(role, rev, spend=False):
-        return memberships.change(
-            owner, guest.initiator_id, MemberChange(role=role, expected_revision=rev, can_spend=spend)
-        )
+    def grant(role, rev):
+        return memberships.change(owner, guest.initiator_id, MemberChange(role=role, expected_revision=rev))
 
     assert grant("viewer", 0).revision == grant("viewer", 0).revision == 1
     viewer = workspace(db, repo.objects, key, owner.project)
@@ -113,23 +111,18 @@ def test_grants_cross_tenant_read_write_and_spending(repo):
     with pytest.raises(Conflict):
         editor.save_show({"name": "Personal"}, item["id"])
     job(editor, "accept")
-    for op in ("run", "resume", "repair", "preview", "continue_budget", "unknown"):
-        with pytest.raises(PermissionError):
-            job(editor, op)
+    for op in ("run", "resume", "repair", "preview", "continue_budget"):
+        job(editor, op)
+    with pytest.raises(PermissionError):
+        job(editor, "unknown")
     with pytest.raises(Conflict):
-        grant("editor", 1, True)
-    assert grant("editor", 2, True).revision == 3
-    payer = workspace(db, repo.objects, key, owner.project)
-    payer.check_access(write=True, spend=True)
-    job(payer)
-    assert grant(None, 3).revision == 4
+        grant("viewer", 1)
+    assert grant(None, 2).revision == 3
     with pytest.raises(AccessDenied):
-        payer.episode_rows()
+        editor.episode_rows()
+    assert grant("editor", 3).revision == 4
     with pytest.raises(PermissionError):
-        job(payer)
-    assert grant("editor", 4, True).revision == 5
-    with pytest.raises(PermissionError):
-        job(payer)
+        job(editor)
     current = workspace(db, repo.objects, key, owner.project)
     sessions.logout(db, key)
     with pytest.raises(AccessDenied):
@@ -139,7 +132,7 @@ def test_grants_cross_tenant_read_write_and_spending(repo):
         assert not one(tx, "SELECT 1 FROM project_members WHERE actor_id=:a", a=current.initiator_id)
         assert (
             one(tx, "SELECT count(*) n FROM web_security_events WHERE project_id=:p", p=owner.project)["n"]
-            == 5
+            == 4
         )
         assert (
             one(
@@ -159,7 +152,7 @@ def test_owner_suspension_expires_sessions_and_outstanding_delegations(repo):
     owner = workspace(db, repo.objects, primary)
     second = sign_in(db)
     account = sessions.describe(db, second)["account_id"]
-    memberships.change(owner, account, MemberChange(role="editor", can_spend=True, expected_revision=0))
+    memberships.change(owner, account, MemberChange(role="editor", expected_revision=0))
     payer = workspace(db, repo.objects, second, owner.project)
 
     def suspend(suspended):

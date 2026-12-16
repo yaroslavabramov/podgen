@@ -1,7 +1,7 @@
 # Web interface implementation
 
 This page describes the bundled local client and shared production workflow.
-For multi-user sessions, workspace URLs and quote confirmation see the
+For multi-user sessions, workspace URLs and command confirmation see the
 [hosted API](hosted-api.md) and [deployment guide](hosted-deployment.md).
 
 ## Scope and ownership
@@ -126,9 +126,12 @@ capability. Exact retries return the existing job even when workers are offline.
 `web_commands` and `web_auditions` retain the authoritative input, queue state
 and claim. Notifications wake consumers. Startup and reconnect always rescan
 durable rows. Consumers claim due jobs with `FOR UPDATE SKIP LOCKED`. A partial
-unique index limits each project to one running job per lane across workers.
-Each worker has separate episode and preview capacities with up to three active
-slots in total. Use more processes to serve additional workspaces.
+unique index limits each project to one running command and one preview across
+workers. Up to three generation slots are split between episodes and previews.
+Each worker serving episodes reserves one additional slot for acceptance and
+research observations. This slot can never run production. The database
+owns command identity, timing, fairness and the lease in the same row used
+for pause and recovery.
 
 The database clock controls a 120-second lease renewed every 40 seconds.
 The original token must still be live when updating progress, the production
@@ -141,13 +144,14 @@ preview. An uncertain provider charge may additionally require reconciliation.
 A pending research response returns the same command to the queue after a
 15-second delay. The next attempt checks the new episode revision, keeps the
 admitted payload and reopens the existing research job. No slot waits on the
-poll interval. Pause atomically cancels queued work or requests a stop at the
+poll interval. A terminal observation marks the original command ready in the
+same lease transition. Only a production slot can consume it. Pause atomically cancels queued work or requests a stop at the
 next dispatch boundary. A later pause also invalidates a claimed resume that
 has yet to enter the production coordinator.
 
 The worker checks its initiating grant on claim, before each provider action and
-at publication of mutable results. A durable dispatch intent and its credit
-reservation share a transaction. Provider I/O starts after commit. An arriving
+at publication of mutable results. A durable dispatch intent and its unique
+request identity share a transaction. Provider I/O starts after commit. An arriving
 receipt remains recordable even if the original lease or grant has ended.
 
 ## Verification
@@ -162,7 +166,9 @@ The web layer owns presentation, never canonical production state. `active` mean
 an actual queued/running web command or the coordinator's live advisory lease;
 a saved `running`/`needs_attention` head alone is not activity. Historical stopped
 attempts do not enter Needs You. Only verified recordings awaiting acceptance and
-failed explicit web commands do. No historical run is silently accepted, resumed,
+failed explicit web commands do. The API supplies `needs_attention` for both the
+list and its filters. A queued repair stays active until it settles. The browser
+polls the active feed and refreshes history when its membership changes. No historical run is silently accepted, resumed,
 merged with another run, or assigned to a fabricated show.
 
 History projects first production milestones, recording updates and explicit
@@ -200,8 +206,8 @@ preparation, exact show/episode binding and admission of one deterministic durab
 the production execution lock. Enqueueing rechecks write authorization after
 preparation. A network replay verifies the frozen configuration and reuses its
 original command; once a command exists it does not reopen a research child that
-may already be executing. New one-click launches commit the episode, command and any
-required credit hold together. An admission failure leaves no new runnable
+may already be executing. New one-click launches commit the episode and command
+together. An admission failure leaves no new runnable
 command. The worker prepares the deterministic research child on first use.
 Explicit local preparation still supports inspecting that child before launch.
 

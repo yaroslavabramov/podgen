@@ -130,8 +130,31 @@ to withdraw access. Keep provider endpoints and identity settings off workers.
 
 ```sh
 umask 077
-jq '{mode,objects,funding}' "$PODGEN_CONFIG_DIR/podgen.json" > "$PODGEN_CONFIG_DIR/worker.json"
+jq '{mode,objects,limits}' "$PODGEN_CONFIG_DIR/podgen.json" > "$PODGEN_CONFIG_DIR/worker.json"
 ```
+
+## Generation limits and upgrades
+
+Only the owner and editors can start provider work. Viewers cannot submit it.
+On both services, set the top-level field `limits` before enabling generation.
+The exact schema is [GenerationLimits](../../backend/src/podgen/web/limits.py).
+Set ceilings for duration, research jobs, writing, synthesis, verification,
+previews and repair batches. Dollar limits apply to provider operations.
+They are never presented as charges to a user. Missing actions in
+`max_dispatches` are disabled. Keep provider quotas enabled as an independent
+upper bound. Use the existing provider budgets when converting an installation.
+
+For the 0058 update stop the API and drain all workers before migrating.
+Back up the database and private objects. Replace the old configuration's
+`funding` object with its `limits` object, removing `max_commands_per_workspace_day`.
+Regenerate worker.json and reapply deploy/privileges.sql. Previously admitted
+jobs keep their initiator, grant revision and request identities. A populated
+credit history moves to the owner-only `podgen_legacy_billing` schema. Services
+have no access to it. A fresh installation has no billing tables. Recovery of
+the previous schema requires the backup and its matching application image.
+Update hosted clients at the same time. Send commands directly, including
+preview confirmation and expected revisions. Membership changes take only
+a role and the expected revision.
 
 ## Start with spending disabled
 
@@ -193,11 +216,8 @@ It deletes at most 1,000 expired records from each table per invocation.
 
 ## Pilot and operations
 
-- Apply an explicit [funding policy](workspace-funding.md) to both configurations.
-  Rebuild the worker projection. Give the pilot workspace credits through
-  `podgen_compose run --rm --no-deps operator python -m podgen.treasury_cli` with
-  the documented adjustment arguments. Default credit is zero. No commercial
-  tariff, checkout, automatic recharge or payment webhook ships with this setup.
+- Before enabling external generation, configure the same generation limits
+  on both services. Rebuild the worker configuration after changing limits.
 - To stop new spending across processes, get the current revision with
   `podgen_admin spending-status`. Use
   `podgen_admin pause-spending --expected-revision "$REV" --operator "$OPERATOR" --reason "$REASON"`.
@@ -211,17 +231,19 @@ It deletes at most 1,000 expired records from each table per invocation.
   first, then the API. Verify the loaded pack and limits before using
   `podgen_admin resume-spending --expected-revision "$REV" --operator "$OPERATOR" --reason "$REASON"`
   with the revision returned by the pause. Limit initial
-  enrollment to invited accounts and validate one authorized purchase through
-  settlement. Keep issuer quotas and provider spend caps in force.
-- Start with one episode and one preview slot, 12 requests and at most four
+  enrollment to invited accounts and validate one authorized recording through
+  acceptance. Keep issuer quotas and provider spend caps in force.
+- Start with one episode and one preview slot. A separate slot handles acceptance
+  and research polling. A completed poll returns its original command to the
+  production pool, including after a restart. Allow 12 requests and at most four
   simultaneous media responses per API process. Reserve 14 pooled connections
-  per default API and 12 per fully enabled worker plus a dedicated listener
+  per default API and 14 per fully enabled worker plus a dedicated listener
   per worker. Allow headroom for migrations, monitoring and overlapping replicas.
   The service connections require PostgreSQL startup options. They limit a
   lock wait to two seconds and individual statements to 20 seconds in the API
   and 90 seconds in the worker. Scheduling has shorter transaction-local limits.
-  If settlement times out, the worker frees its slot. After lease expiry the
-  recovery pass checks saved delivery and receipts before settling the hold.
+  Expired leases transition to interrupted. Resume only after inspecting
+  the provider receipts and the saved stage.
   Give additional replicas distinct private ports or use service networking.
   Drain by SIGTERM. Avoid killing live submissions. Recover expired attempts
   according to [worker lifecycle](web-interface.md#worker-lifecycle).
@@ -257,12 +279,12 @@ podgen_compose run --rm --no-deps worker python -m podgen.platform_setup_cli \
 
 An error blocks reopening. Reapply all access withdrawals and suspensions
 after the backup point. Verify an authorized stream and a denied read, then
-compare balances, holds, latest job revisions and supplier receipts against
+compare latest job revisions and supplier receipts against
 independent records through the outage. Never resubmit a request whose outcome
 is unknown. Restore reads first. Resume compatible workers after reconciliation.
 
 Roll back application code only to a digest proven compatible with the current
 schema, grants, preset pack and saved operations. Keep spending paused during
-the switch. Do not downgrade a populated ledger or let an older consumer claim
+the switch. Do not let an older consumer claim
 new commands. If no compatible image exists, keep the service closed and
 forward-fix the failing version.

@@ -7,15 +7,15 @@ boundaries to audit the [hosted journey](../../evals/reports/hosted.md#cost-of-o
 | Action | Authority and lifetime | Allowed work and failure boundary |
 | --- | --- | --- |
 | Sign in and browse | Current session and workspace grant per HTTP request | Read the requested page and active command. No workspace provisioning on a repeat read. |
-| Price, order, retry | Show revision, preset, actor, terms and request hash | A quote has no content or payment side effects. Admission binds the order, hold and queue atomically. A repeated request must not repeat admission. |
-| Take work | Database lease for one command or audition | Validate current membership, original consent and funding. No authorization survives an external wait. |
+| Order and retry | Show revision, preset, actor and request hash | Persist the checked command once. Owners and editors can generate. Viewers can read. |
+| Take work | Database lease for one command or audition | Validate current membership, original consent and operator limits. No authorization survives an external wait. |
 | Submit research | Immutable approved commission and one provider job | Preserve intent before sending. Recover a known job by ID. Never resubmit an unknown outcome. |
 | Observe research | Provider job, active lease and next wake time | One status GET. Preserve the response. While pending, release capacity with the same production revision. Advance once on completion. A failed reply must not replace the last valid job. |
 | Extend the evidence | Pending tool request, ordered admissions and child result | Process the new answer once, preserve its source bindings and continue the interrupted turn. Do not restart completed model work. |
 | Generate and review | Frozen run inputs, stage cursor and exact receipts | Check current rights before each action. Count a bound request once. Reuse the committed request and results in the active operation. Reopen archives on recovery. |
 | Render, verify, repair | Accepted script, utterance and master identities | Reuse completed parts and charge only new work. Capture partial responses. Publish no incomplete master. |
 | Accept and play | Current master, checksums and live resource dependencies | Acceptance must not re-render. Resolve the named revision, verify the requested blocks and reauthorize after I/O. No reconstruction of the editorial process. |
-| Interrupt and reconcile | Original lease token, grant revision and provider receipts | Record late receipts, refuse stale publication, keep uncertain charges reserved and recover explicit retries from the last committed boundary. |
+| Interrupt and reconcile | Original lease token, grant revision and provider receipts | Record late receipts, refuse stale publication, block uncertain requests and recover explicit retries from the last committed boundary. |
 
 The same controls apply to preview recording and publication. Separate fixture
 preparation, external calls, metadata, stored bytes and delivery in measurements.

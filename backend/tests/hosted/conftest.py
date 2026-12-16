@@ -4,7 +4,7 @@ from podgen.web.bundles import export
 from podgen.web.config import Preset
 from tests.episode_production_support import setup_episode
 
-from .funding_support import policy, verified
+from .generation_support import policy, verified
 from .oidc_support import Issuer
 
 
@@ -39,7 +39,7 @@ def platform(repo, bundle, issuer, monkeypatch):
         bundle_hash=bundle.fingerprint,
         enable_paid_actions=True,
         enable_paid_previews=True,
-        funding=policy(),
+        limits=policy(),
         registration="open",
     )
     monkeypatch.setattr(app, "open_store", lambda _: repo.objects)

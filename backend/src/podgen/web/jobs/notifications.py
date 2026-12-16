@@ -8,7 +8,7 @@ import psycopg
 from podgen.persistence.database import one
 
 from ..diagnostics import Diagnostic
-from .scheduling import AUDITIONS, COMMANDS
+from .scheduling import AUDITIONS, COMMANDS, CONTROL
 
 log = logging.getLogger(__name__)
 
@@ -56,10 +56,10 @@ class Listener(Thread):
         self.connected, self.ready = Event(), Event()
         self.engine = queue.database.engine
         self.keys = []
-        if COMMANDS in lanes:
+        if CONTROL in lanes:
             self.keys.append(_key(queue.local, "command"))
-            if queue.paid:
-                self.keys.append(_key(queue.local, "paid"))
+        if COMMANDS in lanes:
+            self.keys.append(_key(queue.local, "paid"))
         if AUDITIONS in lanes:
             self.keys.append(_key(queue.local, "preview"))
 

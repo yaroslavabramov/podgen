@@ -15,7 +15,6 @@ from .auditions.store import Auditions
 from .casting.voices import VoiceLibrary
 from .context import WebContext, workspace_path
 from .contracts import DEFERRED
-from .funding import Funding
 from .http_security import ERRORS, BrowserBoundary, handlers
 from .identity.oidc import AuthorizationCode
 from .jobs.notifications import available as worker_available
@@ -28,7 +27,7 @@ from .store import WebStore
 
 
 def _local(app, repo, config, voices, csrf):
-    store = WebStore(repo, config.project, funding=app.state.funding)
+    store = WebStore(repo, config.project)
     voices = voices or VoiceLibrary(authorize=store.check_access, store=store)
     auditions = Auditions(store)
     app.state.store, app.state.auditions = store, auditions
@@ -121,7 +120,6 @@ def create_app(config, *, repository=None, voice_library=None, available=None, i
 
     app = _application(hosted=config.hosted, lifespan=lifespan)
     app.state.database, app.state.objects, app.state.config = database, objects, config
-    app.state.funding = Funding(config.funding)
     app.state.available = available or worker_available
     if config.hosted:
         app.state.identity = AuthorizationCode(

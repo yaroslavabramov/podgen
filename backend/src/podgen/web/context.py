@@ -43,20 +43,18 @@ def _resolve(request, tx, *, presets):
     state.traffic.check_account(grant.account_id, request.method)
     settings = state.config.bind(body, presets=presets)
     repo = Repository(state.database, state.objects, grant.actor_id, purpose="evaluation")
-    store = WebStore(repo, grant.project_id, grant=grant, funding=state.funding)
+    store = WebStore(repo, grant.project_id, grant=grant)
     voices = VoiceLibrary(authorize=store.check_access, hosted=True, store=store)
     return WebContext(store, settings, voices, Auditions(store, offers=settings), state.available)
 
 
 @contextmanager
-def workspace_read(request: Request, *, presets=False, spend=False):
+def workspace_read(request: Request, *, presets=False):
     """Authorize and read from a single snapshot. Never carry it over external I/O."""
     with request.app.state.database.read_transaction() as tx:
         ctx = _resolve(request, tx, presets=presets)
-        if ctx.store.hosted:
-            ctx.store.grant.require(spend=spend)
-        else:
-            ctx.store.authorize(tx, spend=spend)
+        if not ctx.store.hosted:
+            ctx.store.authorize(tx)
         yield ctx, tx
 
 

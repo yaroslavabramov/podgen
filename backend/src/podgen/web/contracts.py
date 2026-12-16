@@ -85,7 +85,7 @@ class HostedCommandInput(CommandInput):
         description=(
             "Only for resume after episode_audio_verification_provider_rejected. "
             "Supply an explicit reason and set true to consent to one more paid recognition "
-            "of the saved audio. Quote and submit the same body at the current episode revision."
+            "of the saved audio. Submit the decision at the current episode revision."
         ),
     )
 
@@ -120,10 +120,6 @@ DEFERRED = [
     {
         "name": "Accounts, teams and notifications",
         "reason": "This installation uses a configured local operator.",
-    },
-    {
-        "name": "Billing and spending limits",
-        "reason": "No customer billing or cross-provider invoice aggregation.",
     },
     {"name": "Private links and publishing", "reason": "No public release or sharing service."},
     {

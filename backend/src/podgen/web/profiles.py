@@ -21,7 +21,7 @@ def require_acceptance_path(config):
     if config.settings.audio_verification is None:
         raise ContractError("hosted_audio_verification_required")
     # Compile a minimal request locally. This exercises the same format, cast
-    # and option checks as delivery before the customer funds any research.
+    # and option checks as delivery before the first research request.
     profile = config.settings.audio_profile.synthesis
     voices = {h.speaker_id: h.voice_id for h in config.hosts.hosts} if config.hosts else {}
     source = SynthesisInput(
@@ -59,14 +59,14 @@ class Preset:
         if policy:
             limit = min(
                 limit,
-                policy.limits.max_research_jobs,
-                policy.limits.max_dispatches.get("hosted_research_submit", 0),
+                policy.max_research_jobs,
+                policy.max_dispatches.get("hosted_research_submit", 0),
             )
         return limit
 
     def max_minutes(self, policy):
         verify = self.config.settings.audio_verification
-        maximum = policy.limits.max_minutes if policy else 120
+        maximum = policy.max_minutes if policy else 120
         if verify and (rate := Decimal(verify.price.usd_per_audio_minute)) > 0:
             maximum = min(maximum, int(Decimal(verify.max_cost_usd) / rate))
         return maximum

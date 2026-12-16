@@ -115,7 +115,7 @@ networks:
 secrets:
   podgen.json:
     file: ${PODGEN_CONFIG_DIR:?Set the private configuration directory}/podgen.json
-  # Project only mode, objects and funding from podgen.json. Identity settings stay on the API.
+  # Project only mode, objects and generation limits from podgen.json. Identity settings stay on the API.
   worker.json:
     file: ${PODGEN_CONFIG_DIR}/worker.json
   presets.json:
