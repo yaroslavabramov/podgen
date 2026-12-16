@@ -47,6 +47,7 @@ def test_slow_playback_leaves_capacity_for_interactive_requests(platform, issuer
             assert started.wait(5)
             retry = browser.get(path)
             assert retry.status_code == 503 and retry.headers.get("Retry-After")
+            assert browser.get(path.replace("/audio?", "/media?")).status_code == 503
             assert browser.get(root + "/session").status_code == 200
         finally:
             resume.set()

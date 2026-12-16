@@ -17,7 +17,7 @@ class Database:
     @classmethod
     def for_service(cls, url: str, service: str, *, connections: int):
         """Exhaustion must shed load instead of borrowing another process's connections."""
-        if service not in ("api", "worker") or not 1 <= connections <= 64:
+        if service not in ("api", "worker") or not 1 <= connections <= 128:
             raise ValueError("invalid_service_pool")
         return cls(
             url,

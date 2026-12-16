@@ -14,7 +14,8 @@ from .media_blocks import BLOCK_BYTES, DIGEST_BYTES, BlockDigests
 # A cold derivation holds one autocommit session lock, just like the production
 # journal. Bound admissions before checking out connections so waiting consumers
 # cannot exhaust the pool needed to recheck permissions.
-_BUILDERS = BoundedSemaphore(2)
+CONCURRENT_MEDIA_DERIVATIONS = 2
+_BUILDERS = BoundedSemaphore(CONCURRENT_MEDIA_DERIVATIONS)
 
 
 @contextmanager

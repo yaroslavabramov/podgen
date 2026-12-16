@@ -16,7 +16,7 @@ class RequestGate:
             return await self.app(scope, receive, send)
         started = monotonic()
         path = scope["path"].rstrip("/")
-        media = path.endswith(("/audio", "/sample")) or "/download/" in path
+        media = path.endswith(("/audio", "/sample", "/media")) or "/download/" in path
         rejected = self.traffic.enter(scope, media=media)
         status = 499
 
