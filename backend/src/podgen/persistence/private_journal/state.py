@@ -51,12 +51,6 @@ def facts(repo, project, run_id, *, attempt_id=None, step_id=None, include_data=
         return rows
 
 
-def attempts(journal, run_id, stage):
-    from .attempt_projection import project_attempts
-
-    return project_attempts(journal.repo, journal.project, run_id, stage)
-
-
 def turns(journal, root):
     from .current_state import read_turns
 

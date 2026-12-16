@@ -39,14 +39,6 @@ def _authorize(repo, tx, project, run_id, rows):
 
 
 @current_inputs
-def project_attempts(repo, project, run_id, stage):
-    from .current_state import attempts
-
-    with read_connection(repo) as tx:
-        return attempts(repo, tx, project, run_id, stage)
-
-
-@current_inputs
 def project_attempts_many(repo, project, run_id, stages):
     from .current_state import attempts_many
 

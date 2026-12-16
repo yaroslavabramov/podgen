@@ -183,7 +183,6 @@ class EvaluationJournal:
         if len(stages) > 64:
             raise ContractError("stage_read_batch_too_large")
         with self.read_operation():
-            self.run(run_id)
             grouped = project_attempts_many(self.repo, self.project, run_id, stages)
             for stage, rows in grouped.items():
                 validate_lineage(rows, stage)

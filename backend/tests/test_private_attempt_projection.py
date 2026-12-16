@@ -323,7 +323,7 @@ def test_current_read_cost_does_not_grow_with_repeated_observations(attempts_cas
         assert case.journal.attempts(case.run_id, "draft") == expected
     finally:
         event.remove(case.repo.database.engine, "before_cursor_execute", capture)
-    assert len(statements) <= 12
+    assert len(statements) == 1
     assert not any("data->'state'" in sql or "archive_payloads" in sql for sql in statements)
 
 
