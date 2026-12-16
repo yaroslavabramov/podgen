@@ -101,6 +101,7 @@ def main():
             env = dict(
                 os.environ,
                 PYTHONDONTWRITEBYTECODE="1",
+                ORT_DISABLE_TELEMETRY="1",
                 PYTHONPATH=str(root / "src"),
                 PODGEN_CAPTURE_ADMISSION="1" if args.capture_admission else "0",
                 PODGEN_EPISODE_REPLAY_FIXTURES=str(args.fixtures.resolve()),
@@ -141,11 +142,13 @@ def main():
                 check=True,
                 stdout=subprocess.DEVNULL,
             )
+            worker = [sys.executable, str(Path(__file__).with_name("worker.py"))]
+            if sys.platform == "darwin":
+                # Native inference and audio libraries execute outside Python socket audit hooks.
+                policy = '(version 1) (allow default) (deny network-outbound (remote ip "*:*"))'
+                worker = ["/usr/bin/sandbox-exec", "-p", policy, *worker]
             subprocess.run(
-                [
-                    sys.executable,
-                    str(Path(__file__).with_name("worker.py")),
-                ],
+                worker,
                 cwd=root,
                 env=env,
                 check=True,

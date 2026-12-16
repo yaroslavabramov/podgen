@@ -4,7 +4,6 @@ import os
 from functools import lru_cache
 
 import numpy as np
-import onnxruntime as ort
 from tokenizers import Tokenizer
 
 from . import QueryRejected, RetrievalUnavailable
@@ -16,6 +15,10 @@ BATCH = 8
 
 class Network:
     def __init__(self, spec):
+        # Native telemetry initializes on import and can block worker shutdown.
+        os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+        import onnxruntime as ort
+
         directory = verify(spec)
         try:
             self.tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))

@@ -34,7 +34,11 @@ replays have finished. Keep outputs on the same volume for hard-linking.
 
 Source preflight uses a synthetic DNS answer for recorded hosts. The replay
 substitutes external responses and extraction outputs. Python host lookups,
-Internet socket connections and both HTTP clients are blocked. Retrieval
+Internet socket connections and both HTTP clients are blocked. The replay also
+disables [ONNX telemetry](https://github.com/microsoft/onnxruntime/blob/main/docs/Privacy.md)
+before native initialization. On macOS the worker and its children run with
+outbound IP connections denied by the OS. On other hosts run the offline worker
+in an isolated network namespace to enforce the same boundary on native code. Retrieval
 inference, tools, SQL, storage, decoding, master assembly and export run normally.
 Local model assets must already be available. Do not load credentials.
 
