@@ -49,9 +49,15 @@ class StreamingSearch(HybridSearch):
         )
 
     def search(self, args):
-        self.index.check_access()
-        allowed = self._scope(args.within)
+        # A ranked lookup checks current access in the result transaction itself.
+        # Even a rejected question or metadata-only page must be authorized.
+        try:
+            allowed = self._scope(args.within)
+        except QueryRejected:
+            self.index.check_access()
+            raise
         if not args.query.strip():
+            self.index.check_access()
             if args.within in self.cards:
                 rows = [
                     dict(source_id=key, start=a, end=b, read_start=a) for key, a, b in self.cards[args.within]
@@ -77,6 +83,7 @@ class StreamingSearch(HybridSearch):
                 next_offset=following if following < len(allowed) else None,
             )
         if len(args.query) > 1000 or not words(args.query):
+            self.index.check_access()
             raise QueryRejected("supply_a_search_question_up_to_1000_characters")
         request = dict(query=args.query, within=args.within, revision=self.revision)
         if diverse(self.profile):

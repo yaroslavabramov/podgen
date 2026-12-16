@@ -85,15 +85,27 @@ class OperationGuard:
         row = self.journal.execution.sets[self.command.run_id]
         authorize(self.journal.repo, tx, self.command.project_id, row["set_id"], action=True)
 
-    def __call__(self):
+    def _prepare_action(self):
         self.checkpoint()
-        if not isinstance(self.materials, ResearchMaterials):
+        if not self.supports_publication_snapshot:
             if digest(self.loader(self.command).as_payload()) != self.manifest["materials_hash"]:
                 raise Conflict("frozen_materials_changed")
-            return
+            return False
         if self._identity() != self.frozen_identity:
             raise Conflict("frozen_materials_changed")
         self.prepare_inputs()
+        return True
+
+    def prepare_tool(self, store, run_id):
+        """Only a corpus bound to these exact inputs can perform the live check itself."""
+        if store is not self.journal.execution or run_id != self.command.run_id:
+            raise Conflict("source_tool_execution_binding_changed")
+        if self._prepare_action():
+            self.checkpoint()
+
+    def __call__(self):
+        if not self._prepare_action():
+            return
         from podgen.persistence.execution.live import authorize
 
         row = self.journal.execution.sets[self.command.run_id]

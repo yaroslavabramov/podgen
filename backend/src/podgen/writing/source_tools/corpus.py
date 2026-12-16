@@ -156,7 +156,14 @@ class SourceCorpus:
         if self.research_materials is not None and self.research_materials.authorize is not None:
             return self.research_materials.authorize()
 
-    def _tool_scope(self, name):
+    def _bound_index(self):
+        if self._execution is None or self.retrieval is None:
+            return None
+        index = self.retrieval.index
+        store, run_id = self._execution
+        return index if index.journal.execution is store and index.access.run_id == run_id else None
+
+    def _tool_scope(self, name, arguments):
         from contextlib import nullcontext
         from itertools import chain
 
@@ -166,15 +173,37 @@ class SourceCorpus:
         if name == "search_sources" and self.retrieval is not None:
             # Inference must run outside any read snapshot.
             return nullcontext()
-        if self._execution is not None and name in ("read_source", "read_material"):
-            # Check the run as a whole first. The requested text resolves its
-            # own binding within that read, including after remote object I/O.
-            store, _ = self._execution
-            return read_operation(store.repo)
+        if name in ("read_source", "read_material"):
+            if self.retrieval is not None:
+                index = self._bound_index()
+                if index is not None:
+                    source_id = (
+                        arguments.get("source_id")
+                        if name == "read_source" and isinstance(arguments, dict)
+                        else None
+                    )
+                    doc = self.documents.get(source_id) if isinstance(source_id, str) else None
+                    return index.read_scope([doc.text] if doc is not None else [])
+                self.retrieval.index.check_access()
+            if self._execution is not None:
+                store, _ = self._execution
+                return read_operation(store.repo)
         return read_sources(chain(self.documents.values(), getattr(self._materials, "documents", ())))
 
+    def execute_guarded(self, name, arguments, *, guard, **options):
+        prepare = getattr(guard, "prepare_tool", None)
+        if self._execution is not None and prepare is not None:
+            prepare(*self._execution)
+        else:
+            guard()
+        return self.execute(name, arguments, **options)
+
     def execute(self, name, arguments, *, read_id, max_read_chars=PAGE_CHARS, default_read_chars=PAGE_CHARS):
-        with self._tool_scope(name):
+        with self._tool_scope(name, arguments):
+            # A bound search checks the same action before looking up results or
+            # starting inference. Always check the return, even for invalid arguments.
+            if name != "search_sources" or self._bound_index() is None:
+                self._authorize_materials()
             result = self._execute(
                 name,
                 arguments,
@@ -188,9 +217,6 @@ class SourceCorpus:
     def _execute(self, name, arguments, *, read_id, max_read_chars, default_read_chars):
         if self.fact_input_mode is not None and name not in {"search_sources", "read_source"}:
             return dict(error="unknown_source_tool")
-        self._authorize_materials()
-        if self.retrieval is not None and name in ("read_source", "read_material"):
-            self.retrieval.index.check_access()
         self.last_search_diagnostics = None
         if name == "read_material" and self.research_materials is not None:
             from podgen.writing.research_materials.tools import read

@@ -2,14 +2,12 @@
 
 import json
 from contextlib import contextmanager
-from hashlib import sha256
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import one, query
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import storage_profile
-from podgen.retrieval.lexical import words
 
 DOCUMENT = "project_id=:p AND document_key=:document"
 VERSION = "source-document-projection/1"
@@ -31,29 +29,6 @@ def _key(sha, length, profile, language):
             coordinates="python-unicode-codepoints/1",
         )
     )
-
-
-def encode_chunks(ranges, vectors, texts, cursor):
-    """Prepare a bounded projection batch outside its publication locks."""
-    chunks = []
-    for (start, end), vector, text in zip(ranges, vectors, texts, strict=True):
-        if not 0 <= start < end <= cursor:
-            raise Conflict("source_search_chunk_range_invalid")
-        if len(text) != end - start:
-            raise Conflict("source_search_chunk_text_length_mismatch")
-        tokens = words(text)
-        chunks.append(
-            dict(
-                start=start,
-                stop=end,
-                text=text.casefold(),
-                terms=sorted(set(tokens)),
-                phrase=" ".join(tokens),
-                vector=json.dumps(vector.tolist()),
-                passage=sha256(text.encode()).hexdigest(),
-            )
-        )
-    return json.dumps(chunks)
 
 
 class DocumentProjection:
@@ -128,71 +103,71 @@ class DocumentProjection:
             raise Conflict("source_search_document_binding_changed")
 
     @contextmanager
-    def lock(self, key):
-        # Inference holds a session lock, never a database transaction. Withdrawal
-        # can commit while inference runs; the next authorized batch will fail.
+    def lock(self, keys):
+        # A single autocommit session holds the document locks across local inference.
+        # Only the short metadata transactions take project or membership locks.
         repo = self.index.journal.repo
         with repo.database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as tx:
-            lock_key = self.lock_key(key)
-            held = one(tx, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) AS held", key=lock_key)
-            if not held["held"]:
-                raise RetrievalUnavailable("source_search_document_build_busy")
             try:
+                locks = query(
+                    tx,
+                    """SELECT k,pg_try_advisory_lock(hashtextextended(k,0)) AS held
+                       FROM unnest(CAST(:keys AS text[])) AS v(k)""",
+                    keys=[self.lock_key(key) for key in sorted(keys)],
+                ).mappings()
+                held = [row["k"] for row in locks if row["held"]]
+            except BaseException:
+                # A cancelled statement may have acquired an unknown prefix of session locks.
+                tx.invalidate()
+                raise
+            try:
+                if len(held) != len(keys):
+                    raise RetrievalUnavailable("source_search_document_build_busy")
                 yield
             finally:
-                query(tx, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=lock_key)
+                if held:
+                    try:
+                        query(
+                            tx,
+                            """SELECT pg_advisory_unlock(hashtextextended(k,0))
+                               FROM unnest(CAST(:keys AS text[])) AS v(k)""",
+                            keys=held,
+                        )
+                    except BaseException:
+                        tx.invalidate()
+                        raise
 
-    def begin(self, tx, key, doc, language):
-        params = dict(p=self.index.journal.project, document=key)
-        row = one(tx, "SELECT * FROM source_search_documents WHERE " + DOCUMENT, **params)
-        if row is not None:
-            self.validate(row, doc, language)
-            return dict(row)
-        query(
+    def begin(self, tx, documents):
+        # The session lock covers the re-read. A different run may have completed
+        # a projection since the initial metadata pass.
+        rows = query(
             tx,
-            "INSERT INTO source_search_documents(project_id,document_key,source_sha256,source_length,profile_sha256,profile,language) "
-            "VALUES(:p,:document,:sha,:length,:h,CAST(:profile AS jsonb),:language)",
-            **params,
-            sha=doc.digest,
-            length=len(doc.text),
+            """WITH inserted AS (
+                 INSERT INTO source_search_documents(
+                   project_id,document_key,source_sha256,source_length,profile_sha256,profile,language)
+                 SELECT :p,k,sha,n,:h,CAST(:profile AS jsonb),language
+                 FROM unnest(CAST(:keys AS text[]),CAST(:hashes AS text[]),
+                   CAST(:lengths AS integer[]),CAST(:languages AS text[])) AS v(k,sha,n,language)
+                 ON CONFLICT DO NOTHING RETURNING *
+               )
+               SELECT * FROM inserted UNION ALL
+               SELECT * FROM source_search_documents WHERE project_id=:p AND document_key=ANY(:keys)""",
+            p=self.index.journal.project,
             h=self.index.params["h"],
             profile=json.dumps(self.index.storage_profile),
-            language=language,
-        )
-        return dict(cursor_position=0, completed=False, chunk_count=0)
-
-    def append(self, tx, key, language, chunks, *, previous, cursor):
-        # PostgreSQL rechecks the cursor predicate after a concurrent update.
-        # No winner means no INSERT. A failed chunk rolls back the cursor too.
-        result = one(
-            tx,
-            """WITH advanced AS (
-                 UPDATE source_search_documents SET cursor_position=:cursor,
-                   chunk_count=chunk_count+jsonb_array_length(CAST(:chunks AS jsonb)),
-                   completed=source_length=:cursor
-                 WHERE project_id=:p AND document_key=:document AND language=:language
-                   AND NOT completed AND cursor_position=:previous AND source_length>=:cursor
-                 RETURNING project_id,document_key,language
-               ), published AS (
-                 INSERT INTO source_search_document_chunks
-                 SELECT d.project_id,d.document_key,c.start,c.stop,d.language,
-                        to_tsvector(CAST(:config AS regconfig),c.text),
-                        c.terms,c.phrase,CAST(c.vector AS vector),c.passage
-                 FROM advanced d CROSS JOIN jsonb_to_recordset(CAST(:chunks AS jsonb)) AS c(
-                      start integer,stop integer,text text,terms text[],
-                      phrase text,vector text,passage text)
-               )
-               SELECT 1 FROM advanced""",
-            p=self.index.journal.project,
-            document=key,
-            previous=previous,
-            cursor=cursor,
-            language=language,
-            config={"en": "english", "ru": "russian"}.get(language, "simple"),
-            chunks=chunks,
-        )
-        if result is None:
-            raise RetrievalUnavailable("source_search_build_cursor_changed")
+            keys=list(documents),
+            hashes=[doc.digest for doc, _ in documents.values()],
+            lengths=[len(doc.text) for doc, _ in documents.values()],
+            languages=[code for _, code in documents.values()],
+        ).mappings()
+        states = {}
+        for row in rows:
+            key = row["document_key"]
+            self.validate(row, *documents[key])
+            states[key] = dict(row)
+        if states.keys() != documents.keys():
+            raise RetrievalUnavailable("source_search_document_build_busy")
+        return states
 
     def finish_empty(self, tx, key):
         query(

@@ -2,12 +2,13 @@
 
 import hashlib
 import json
+from functools import partial
 
 from jsonschema import Draft202012Validator, ValidationError
 
 from podgen.domain.canonical import load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import Conflict, ContractError, RunFailure
+from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
 from podgen.runtime.evaluation import model_turns
 
 
@@ -146,12 +147,17 @@ def execute_tool(journal, root, corpus, contract, call, index, turn, guard, hist
         except ValidationError:
             result = dict(error="invalid_source_tool_arguments")
         else:
+            execute = corpus.execute
             if intents or not durable_intent:
-                guard()
+                guarded = getattr(corpus, "execute_guarded", None)
+                if guarded is None:
+                    guard()
+                else:
+                    execute = partial(guarded, guard=guard)
             from podgen.retrieval import RetrievalUnavailable
 
             try:
-                result = corpus.execute(
+                result = execute(
                     call["name"],
                     arguments,
                     read_id=data["read_id"],
@@ -168,7 +174,7 @@ def execute_tool(journal, root, corpus, contract, call, index, turn, guard, hist
                 raise RunFailure(
                     str(error), run_id=root["run_id"], invocation_id=root["invocation_id"]
                 ) from None
-            except Conflict:
+            except (AccessDenied, Conflict):
                 raise
             except ContractError as error:
                 # Our own tool code failed, not the model: keep the saved response and the unfinished

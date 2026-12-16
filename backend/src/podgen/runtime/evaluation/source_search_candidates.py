@@ -1,10 +1,9 @@
-"""Shared exhaustive branches; a versioned policy groups exact text before caps."""
+"""One scoped chunk scan with independent dense, lexical and exact rankings."""
 
 import json
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from podgen.persistence.database import query
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.chunks import Chunk
 from podgen.retrieval.lexical import TOKEN, words
@@ -16,47 +15,54 @@ PHRASE_MATCH = "strpos(' '||phrase_text||' ',:phrase)>0"
 ENTITIES = "CAST(:entities AS text[])"
 
 BRANCHES = {
-    "dense": (f"1-({DISTANCE})", None),
-    "lexical": (f"ts_rank_cd(lexical,{LEXICAL_QUERY})", f"lexical @@ {LEXICAL_QUERY}"),
+    "dense": DISTANCE,
+    "lexical": f"CASE WHEN lexical @@ {LEXICAL_QUERY} THEN ts_rank_cd(lexical,{LEXICAL_QUERY}) END",
     "exact": (
+        f"CASE WHEN {PHRASE_MATCH} OR exact_terms && {ENTITIES} THEN "
         f"({PHRASE_MATCH})::int + (SELECT count(*)::float FROM unnest({ENTITIES}) AS e(term) "
-        f"WHERE e.term=ANY(exact_terms))/GREATEST(cardinality({ENTITIES}),1)",
-        f"{PHRASE_MATCH} OR exact_terms && {ENTITIES}",
+        f"WHERE e.term=ANY(exact_terms))/GREATEST(cardinality({ENTITIES}),1) END"
     ),
 }
 
 
 def _selection(name, group_exact):
-    score, match = BRANCHES[name]
     if not group_exact:
-        where = f" WHERE {match}" if match else ""
-        order = DISTANCE if name == "dense" else "score DESC"
-        return (
-            f"SELECT source_id,start_offset,end_offset,{score} AS score FROM permitted{where} "
-            f"ORDER BY {order},source_id,start_offset LIMIT :limit"
-        )
+        order = ("dense_value" if name == "dense" else f"{name}_value DESC") + ",source_id,start_offset"
+        score = "1-dense_value" if name == "dense" else f"{name}_value"
+        return f"""SELECT '{name}' AS branch,row_number() OVER (ORDER BY {order}) AS position,
+                   source_id,start_offset,end_offset,{score} AS score
+                   FROM (SELECT * FROM scored WHERE {name}_value IS NOT NULL
+                         ORDER BY {order} LIMIT :limit) ranked"""
 
-    # Read permitted chunks once. Keep just the coordinates, hash and score.
-    # Only matches determine rank, but every permitted copy is an alias.
-    ranked = f"CASE WHEN {match} THEN {score} END" if match else score
+    # Score each branch independently. All exact copies are aliases, but only
+    # matching copies contribute to the tie breakers for the capped hash set.
+    score = "1-dense_value" if name == "dense" else f"{name}_value"
+    values = f"(SELECT source_id,start_offset,end_offset,passage_sha256,{score} AS score FROM scored)"
     order = """max(score) DESC,min(source_id) FILTER (WHERE score IS NOT NULL),
                min(start_offset) FILTER (WHERE score IS NOT NULL),passage_sha256"""
-    # Keep the capped hash set as a boolean subquery. A join with stale
-    # statistics can rescan the entire spilled corpus once per selected hash.
+    # A boolean subquery avoids repeated corpus scans with stale statistics.
     # The empty sentinel keeps missing fingerprints visible to validation.
-    return f""", scored AS MATERIALIZED (
-            SELECT source_id,start_offset,end_offset,passage_sha256,{ranked} AS score
-            FROM permitted
-        )
-        SELECT passage_sha256,max(score) AS score,
+    return f"""SELECT '{name}' AS branch,row_number() OVER (ORDER BY {order}) AS position,
+               passage_sha256,max(score) AS score,
                jsonb_agg(jsonb_build_object('source_id',source_id,'start',start_offset,'end',end_offset)
                          ORDER BY source_id,start_offset,end_offset) AS aliases
-        FROM scored
+        FROM {values} members
         WHERE (COALESCE(passage_sha256,'') IN (
-            SELECT COALESCE(passage_sha256,'') FROM scored WHERE score IS NOT NULL
+            SELECT COALESCE(passage_sha256,'') FROM {values} matching WHERE score IS NOT NULL
             GROUP BY passage_sha256 ORDER BY {order} LIMIT :limit
         )) IS TRUE
-        GROUP BY passage_sha256 ORDER BY {order}"""
+        GROUP BY passage_sha256"""
+
+
+def _statement(index, group_exact):
+    scores = ",".join(f"{expr} AS {name}_value" for name, expr in BRANCHES.items())
+    branches = " UNION ALL ".join(_selection(name, group_exact) for name in BRANCHES)
+    return (
+        index.permitted()
+        + f""", scored AS MATERIALIZED (
+        SELECT source_id,start_offset,end_offset,passage_sha256,{scores} FROM permitted
+    ) SELECT * FROM ({branches}) ranked"""
+    )
 
 
 def _grouped_candidate(row):
@@ -83,19 +89,17 @@ def candidates(index, text, vector, allowed, limit, *, group_exact):
             }
         ),
     )
-    result = {}
+    result = {name: [] for name in BRANCHES}
     try:
-        with index.access.transaction() as (tx, _):
-            permitted = index.permitted()
-            for name in BRANCHES:
-                rows = query(tx, permitted + _selection(name, group_exact), **params).mappings()
-                if group_exact:
-                    result[name] = [_grouped_candidate(row) for row in rows]
-                else:
-                    result[name] = [
-                        (Chunk(row["source_id"], row["start_offset"], row["end_offset"]), float(row["score"]))
-                        for row in rows
-                    ]
-        return result
+        rows = index.access.select(_statement(index, group_exact), params)
     except SQLAlchemyError as error:
         raise RetrievalUnavailable("source_search_index_unavailable") from error
+    # Preserve each branch's explicit order even when joined to an access decision.
+    for row in sorted(rows, key=lambda row: row["position"]):
+        candidate = (
+            _grouped_candidate(row)
+            if group_exact
+            else (Chunk(row["source_id"], row["start_offset"], row["end_offset"]), float(row["score"]))
+        )
+        result[row["branch"]].append(candidate)
+    return result

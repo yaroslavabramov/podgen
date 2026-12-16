@@ -10,7 +10,8 @@ from podgen.persistence.text_source import VerifiedText
 @contextmanager
 def read_sources(documents, *, prefetch_all=False):
     """Opt into unprepared owner lookups only when every listed text is needed."""
-    documents = tuple(documents)
+    # Multiple candidate passages or windows can reference the same bound text.
+    documents = {id(doc.text): doc for doc in documents}.values()
     repositories = {
         id(doc.text.repo): doc.text.repo for doc in documents if isinstance(doc.text, VerifiedText)
     }

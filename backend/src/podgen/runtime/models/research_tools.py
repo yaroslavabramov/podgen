@@ -56,12 +56,24 @@ class ResearchTools:
             return source_result(result)
         return result
 
-    def execute(self, name, args, *, read_id, **options):
+    def execute_guarded(self, name, args, *, guard, **options):
+        # Only the local source reader provides the action check. Acquisition,
+        # history, checkpoints and unresolved tools retain the ordinary guard.
+        if name in ("read_source", "read_material", "search_sources") and hasattr(
+            self.corpus, "execute_guarded"
+        ):
+            return self.execute(name, args, source_guard=guard, **options)
+        guard()
+        return self.execute(name, args, **options)
+
+    def execute(self, name, args, *, read_id, source_guard=None, **options):
         self.last_search_delivery = None
         if getattr(self.corpus, "fact_input_mode", None) is not None:
             from podgen.writing.research_materials.fact_source_mode import ALLOWED_TOOLS
 
             if name not in ALLOWED_TOOLS:
+                if source_guard is not None:
+                    source_guard()
                 return dict(error="unknown_source_tool")
         index = int(read_id[1:]) - 1
         if name in {"request_source", "request_research"}:
@@ -171,7 +183,12 @@ class ResearchTools:
 
             return read(self.corpus, args, read_id, text_page)
         try:
-            result = self.corpus.execute(name, args, read_id=read_id, **options)
+            if source_guard is not None:
+                result = self.corpus.execute_guarded(
+                    name, args, read_id=read_id, guard=source_guard, **options
+                )
+            else:
+                result = self.corpus.execute(name, args, read_id=read_id, **options)
             if name == "search_sources" and self.fact_navigation:
                 from .fact_navigation import annotate
 

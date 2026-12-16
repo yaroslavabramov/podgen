@@ -1,6 +1,7 @@
 """Authorized project-scoped FTS/pgvector adapter; selectors refer only to an admitted frozen input."""
 
 import json
+from contextlib import contextmanager
 from hashlib import sha256
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -24,6 +25,14 @@ class PostgresSearchIndex:
         self.storage_profile = storage_profile(profile)
         self.access = IndexAccess(journal, shared_input_ref)
         self.params = dict(p=journal.project, r=shared_input_ref.record_id, h=digest(self.storage_profile))
+
+    @contextmanager
+    def read_scope(self, texts):
+        try:
+            with self.access.read(texts):
+                yield
+        except SQLAlchemyError as error:
+            raise RetrievalUnavailable("source_search_index_unavailable") from error
 
     def check_access(self):
         try:

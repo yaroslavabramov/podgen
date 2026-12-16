@@ -291,7 +291,7 @@ def test_aliases_use_all_allowed_copies_but_only_matches_break_score_ties(repo, 
 
 
 def test_alias_expansion_does_not_rescan_the_document_index(repo, scope, monkeypatch):
-    from podgen.runtime.evaluation import source_search_candidates
+    from podgen.runtime.evaluation import source_search_access
 
     journal, ref = admitted(repo, scope[0])
     index = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
@@ -310,10 +310,10 @@ def test_alias_expansion_does_not_rescan_the_document_index(repo, scope, monkeyp
         for child in plan.get("Plans", []):
             yield from nodes(child)
 
-    monkeypatch.setattr(source_search_candidates, "query", measure)
+    monkeypatch.setattr(source_search_access, "query", measure)
     result = index.candidates("needle", models.query("needle"), set(docs), 4, group_exact=True)
     assert all(len(branch) == 4 for branch in result.values())
-    assert 0 < len(plans) <= 3
+    assert len(plans) == 1
     for plan in plans:
         # Accept a single scan or a lookup per permitted document.
         (scan,) = (n for n in nodes(plan) if n.get("Relation Name") == "source_search_document_chunks")

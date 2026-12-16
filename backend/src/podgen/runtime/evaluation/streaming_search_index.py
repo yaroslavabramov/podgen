@@ -6,13 +6,14 @@ from contextlib import contextmanager
 from sqlalchemy.exc import SQLAlchemyError
 
 from podgen.domain.errors import Conflict
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 from podgen.retrieval import RetrievalUnavailable
 
-from .document_projection import DocumentProjection, encode_chunks, identity
+from .document_projection import DocumentProjection, identity
 from .legacy_source_index import adopt as adopt_legacy
 from .source_search_index import WHERE, PostgresSearchIndex
 from .source_search_membership import bind, register_dependencies
+from .source_search_publication import append, publications
 
 
 class StreamingSearchIndex(PostgresSearchIndex):
@@ -45,32 +46,32 @@ class StreamingSearchIndex(PostgresSearchIndex):
 
     @contextmanager
     def document(self, source_id, doc, language):
-        key = identity(doc, self.profile, language)
+        with self.claim_documents([(source_id, doc, language)]) as states:
+            yield states[source_id]
+
+    @contextmanager
+    def claim_documents(self, documents):
+        labels, unique = self._identities(documents)
         try:
-            with self.projections.lock(key):
-                yield self.begin_document(source_id, doc, language)
+            with self.projections.lock(unique):
+                yield self._begin(labels, unique)
         except SQLAlchemyError as error:
             raise RetrievalUnavailable("source_search_index_unavailable") from error
 
     def begin_document(self, source_id, doc, language):
-        self.access.source_hashes.add(doc.digest)
-        key = identity(doc, self.profile, language)
-        with self.transaction() as (tx, hashes):
-            state = self._begin(tx, source_id, key, doc, language, hashes)
-        # Cache registration only after commit; a failed transaction must retry it.
-        self.registered_dependencies.update(hashes)
-        self.document_keys[source_id] = key
-        return state
+        return self._begin(*self._identities([(source_id, doc, language)]))[source_id]
 
-    def _begin(self, tx, source_id, key, doc, language, hashes):
-        state = self.projections.begin(tx, key, doc, language)
-        register_dependencies(self, tx, hashes)
-        bind(self, tx, {source_id: key})
-        if state["cursor_position"] == 0 and not state["completed"]:
-            imported = adopt_legacy(self, tx, source_id, key, doc, language)
-            if imported is not None:
-                state = imported
-        return state
+    def _begin(self, labels, unique):
+        with self.transaction() as (tx, hashes):
+            states = self.projections.begin(tx, unique)
+            register_dependencies(self, tx, hashes)
+            bind(self, tx, labels)
+            adopt_legacy(self, tx, unique, labels, states)
+        # Registration is valid only after commit. All aliases are now bound,
+        # but a shared projection needs exactly one active builder.
+        self.registered_dependencies.update(hashes)
+        self.document_keys.update(labels)
+        return {source: states.pop(key, None) for source, key in labels.items()}
 
     def restore_documents(self, documents):
         """Skip old language samples only for content-bound sources in this run."""
@@ -100,8 +101,7 @@ class StreamingSearchIndex(PostgresSearchIndex):
         self.document_keys.update(ready)
         return set(ready)
 
-    def prepare_documents(self, documents):
-        """Bind one bounded metadata batch, reusing completed work before inference."""
+    def _identities(self, documents):
         if len(documents) > 64:
             raise Conflict("source_search_prepare_batch_too_large")
         self.access.source_hashes.update(doc.digest for _, doc, _ in documents)
@@ -111,6 +111,11 @@ class StreamingSearchIndex(PostgresSearchIndex):
             if keys.setdefault(source_id, key) != key:
                 raise Conflict("source_search_document_binding_changed")
             unique[key] = doc, language
+        return keys, unique
+
+    def prepare_documents(self, documents):
+        """Bind one bounded metadata batch, reusing completed work before inference."""
+        keys, unique = self._identities(documents)
         with self.transaction() as (tx, hashes):
             completed = self.projections.prepared(tx, unique)
             ready = {source: key for source, key in keys.items() if key in completed}
@@ -127,19 +132,27 @@ class StreamingSearchIndex(PostgresSearchIndex):
         self.registered_dependencies.update(hashes)
 
     def append_batch(self, source_id, doc, ranges, language, vectors, *, previous, cursor, texts=None):
-        key = identity(doc, self.profile, language)
-        if self.document_keys.get(source_id) != key:
-            raise Conflict("source_search_document_binding_changed")
-        if not previous < cursor <= len(doc.text):
-            raise Conflict("source_search_build_cursor_invalid")
+        from podgen.retrieval.streaming_build import InferenceBatch
+
         if texts is None:
             from podgen.persistence.source_reading import read_sources
 
             with read_sources([doc]):
                 texts = [doc.text[start:end] for start, end in ranges]
-        chunks = encode_chunks(ranges, vectors, texts, cursor)
-        with self.transaction() as (tx, _):
-            self.projections.append(tx, key, language, chunks, previous=previous, cursor=cursor)
+        self.append_batches(
+            [InferenceBatch(source_id, doc, language, previous, cursor, ranges, texts, vectors)]
+        )
+
+    def append_batches(self, batches):
+        keyed = []
+        for batch in batches:
+            key = identity(batch.doc, self.profile, batch.language)
+            if self.document_keys.get(batch.source_id) != key:
+                raise Conflict("source_search_document_binding_changed")
+            keyed.append((key, batch))
+        for advances in publications(keyed):
+            with self.transaction() as (tx, _):
+                append(tx, self.journal.project, advances)
 
     def finish_empty(self, source_id):
         with self.transaction() as (tx, _):
@@ -156,40 +169,51 @@ class StreamingSearchIndex(PostgresSearchIndex):
             + " AND m.source_id=ANY(:scope) AND d.completed) "
         )
 
-    def result(self, key, request, rows=None):
-        with self.transaction() as (tx, _):
-            if rows is not None:
-                query(
-                    tx,
-                    "INSERT INTO source_search_results VALUES(:p,:r,:h,:key,CAST(:request AS jsonb),CAST(:rows AS jsonb)) ON CONFLICT DO NOTHING",
-                    **self.params,
-                    key=key,
-                    request=json.dumps(request),
-                    rows=json.dumps(rows),
-                )
-            saved = one(
-                tx,
+    def _saved(self, key):
+        try:
+            rows = self.access.select(
                 "SELECT request,results FROM source_search_results WHERE " + WHERE + " AND query_sha256=:key",
-                **self.params,
-                key=key,
+                dict(self.params, key=key),
             )
-            if saved is not None and saved["request"] != request:
-                raise Conflict("source_search_result_binding_changed")
-            return saved["results"] if saved is not None else None
+        except SQLAlchemyError as error:
+            raise RetrievalUnavailable("source_search_index_unavailable") from error
+        return rows[0] if rows else None
+
+    def result(self, key, request, rows=None):
+        if rows is None:
+            saved = self._saved(key)
+        else:
+            params = dict(self.params, key=key)
+            payload = dict(request=json.dumps(request), rows=json.dumps(rows))
+            with self.transaction() as (tx, _):
+                saved = one(
+                    tx,
+                    """INSERT INTO source_search_results
+                       VALUES(:p,:r,:h,:key,CAST(:request AS jsonb),CAST(:rows AS jsonb))
+                       ON CONFLICT DO NOTHING RETURNING request,results""",
+                    **params,
+                    **payload,
+                )
+                if saved is None:
+                    # A concurrent winner becomes visible in this next READ COMMITTED statement.
+                    saved = one(
+                        tx,
+                        "SELECT request,results FROM source_search_results WHERE "
+                        + WHERE
+                        + " AND query_sha256=:key",
+                        **params,
+                    )
+        if saved is not None and saved["request"] != request:
+            raise Conflict("source_search_result_binding_changed")
+        return saved["results"] if saved is not None else None
 
     def result_version(self, key, text, within):
-        with self.transaction() as (tx, _):
-            row = one(
-                tx,
-                "SELECT request,results FROM source_search_results WHERE " + WHERE + " AND query_sha256=:key",
-                **self.params,
-                key=key,
-            )
-            if (
-                row is None
-                or row["request"]["query"] != text
-                or row["request"]["within"] != within
-                or row["request"].get("retrieval_policy") != self.profile.get("retrieval_policy")
-            ):
-                raise Conflict("source_search_result_version_mismatch")
-            return row["results"]
+        row = self._saved(key)
+        if (
+            row is None
+            or row["request"]["query"] != text
+            or row["request"]["within"] != within
+            or row["request"].get("retrieval_policy") != self.profile.get("retrieval_policy")
+        ):
+            raise Conflict("source_search_result_version_mismatch")
+        return row["results"]
