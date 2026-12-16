@@ -73,6 +73,12 @@ GRANT UPDATE (admission_day,admissions) ON web_credit_accounts TO podgen_api;
 GRANT UPDATE (current_admission) ON web_purchases TO podgen_api;
 GRANT INSERT ON web_security_events TO podgen_api, podgen_operator;
 
+-- A reader can be first to encounter a stale dependency list after revalidation.
+-- Rebuild only the derived projection and its trigger-maintained exceptions.
+-- The API cannot write the immutable manifests, entries, or withdrawals.
+GRANT INSERT, DELETE ON execution_input_resources, execution_binding_exceptions TO podgen_api, podgen_worker;
+GRANT INSERT, UPDATE (owner_versions,resource_hash) ON execution_input_expansions TO podgen_api, podgen_worker;
+
 -- Generation has no browser credentials, subject identifiers or membership management.
 GRANT INSERT ON evaluator_blob_classifications, evaluator_protected_hashes,
   blobs, artifact_blobs, media_block_hashes, runtime_records, runtime_links,
@@ -80,15 +86,12 @@ GRANT INSERT ON evaluator_blob_classifications, evaluator_protected_hashes,
   hosted_research_heads, evaluation_writing_runs, evaluation_model_invocations, evaluation_model_turns,
   evaluation_invocation_events, writing_outcome_validations, execution_entries, execution_heads,
   execution_objects, execution_attempt_states, execution_step_states, execution_provider_calls,
-  execution_input_sets, execution_input_resources, execution_input_expansions, execution_state_inputs,
+  execution_input_sets, execution_state_inputs,
   execution_tool_results, web_provider_dispatches TO podgen_worker;
 GRANT USAGE ON SEQUENCE evaluation_invocation_events_sequence_seq TO podgen_worker;
 GRANT UPDATE ON hosted_research_heads, evaluation_writing_runs, execution_heads, execution_attempt_states,
   execution_step_states TO podgen_worker;
 GRANT UPDATE (dispatch_counts) ON web_purchases TO podgen_worker;
-GRANT UPDATE (owner_versions,resource_hash) ON execution_input_expansions TO podgen_worker;
-GRANT DELETE ON execution_input_resources TO podgen_worker;
-GRANT INSERT, DELETE ON execution_binding_exceptions TO podgen_worker;
 GRANT SELECT, INSERT ON source_search_indexes, source_search_documents, source_search_dependencies,
   source_search_chunks, source_search_document_chunks, source_search_memberships, source_search_results,
   source_search_scope_dependencies, source_search_builds TO podgen_worker;

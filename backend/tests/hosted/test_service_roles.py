@@ -8,11 +8,16 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.exc import ProgrammingError
 
+from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.errors import AccessDenied
+from podgen.persistence.database import one, query
+from podgen.persistence.private_journal.writer import commit
 from podgen.platform_setup_cli import install
 from podgen.web.bundles import Installer
 from podgen.web.funding import control
 from podgen.web.identity import access, memberships, sessions
 from tests.support.migrations import migration_database as migration_database
+from tests.support.private_journal_core import prepare_private
 
 from .support import sign_in, workspace
 
@@ -48,7 +53,11 @@ def restricted_roles(migration_database):
             tx.exec_driver_sql("RESET ROLE")
             tx.exec_driver_sql(f"SET LOCAL ROLE podgen_{role}_{suffix}")
 
-        scope = SimpleNamespace(transaction=lambda: nullcontext(tx), read_transaction=lambda: nullcontext(tx))
+        scope = SimpleNamespace(
+            transaction=lambda: nullcontext(tx),
+            read_transaction=lambda: nullcontext(tx),
+            snapshot_transaction=lambda **kw: nullcontext(tx),
+        )
         yield tx, scope, assume
 
 
@@ -95,3 +104,42 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
         tx.exec_driver_sql(f"SELECT status FROM {table} FOR UPDATE")
         _denied(tx, f"UPDATE {table} SET status='queued'")
         _denied(tx, f"UPDATE {table} SET claim_token=NULL")
+
+
+def test_api_rebuilds_stale_dependencies_but_cannot_change_the_inputs(restricted_roles):
+    tx, db, assume = restricted_roles
+    assume("api")
+    owner = workspace(db, None, sign_in(db))
+    repo, project = owner.repo, owner.project
+    assume("worker")
+    command = prepare_private(repo, project)
+    commit(repo, project, command)
+    result = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
+    repo.append_runtime(project, result, {"result": "ok"}, audience="evaluator")
+    query(
+        tx,
+        """INSERT INTO semantic_execution_links(project_id,runtime_record_id,entry_id)
+                VALUES(:p,:r,:e)""",
+        p=project,
+        r=result.record_id,
+        e=command.entry_id,
+    )
+    # A legacy expansion has no trustworthy dependency version. Playback is the first reader.
+    tx.exec_driver_sql("UPDATE execution_input_expansions SET owner_versions='{}'")
+    assume("api")
+    assert repo.get_runtime(project, result) == {"result": "ok"}
+    assert str(project) in one(tx, "SELECT owner_versions FROM execution_input_expansions")["owner_versions"]
+    _denied(tx, "UPDATE execution_input_sets SET roots='[]'")
+    _denied(tx, "INSERT INTO execution_entries DEFAULT VALUES")
+    _denied(tx, "DELETE FROM execution_record_withdrawals")
+    tx.exec_driver_sql("RESET ROLE")
+    query(
+        tx,
+        """INSERT INTO execution_record_withdrawals
+             SELECT project_id,identity::uuid,:event,'withdrawn' FROM execution_input_resources
+             WHERE resource_kind='runtime'""",
+        event=uuid4(),
+    )
+    assume("api")
+    with pytest.raises(AccessDenied):
+        repo.get_runtime(project, result)
