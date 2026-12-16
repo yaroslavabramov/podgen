@@ -28,6 +28,7 @@ class OperationGuard:
                 if self.materials.fixed_ref
                 else None,
                 bindings=self.materials.document_bindings,
+                preparation=self.materials.preparation,
                 documents=[
                     dict(path=doc.path, sha256=doc.sha256, ref=doc.ref.model_dump(mode="json"))
                     for doc in self.materials.documents

@@ -96,15 +96,17 @@ class WritingEvaluation:
                 max_total_input_tokens=max_total_input_tokens,
                 max_total_usd=max_total_usd,
             )
-            run = run_admission.admit(
-                journal,
-                command,
-                source,
-                recovery,
-                stop_after_plan=stop_after_plan,
-                max_elapsed_seconds=max_elapsed_seconds,
-                allow_legacy=self.legacy_offline_transport is not None,
-            )
+            # One bounded admission read. Remote bytes and writes terminate it.
+            with journal.read_operation():
+                run = run_admission.admit(
+                    journal,
+                    command,
+                    source,
+                    recovery,
+                    stop_after_plan=stop_after_plan,
+                    max_elapsed_seconds=max_elapsed_seconds,
+                    allow_legacy=self.legacy_offline_transport is not None,
+                )
             if isinstance(run, run_admission.FinishedRun):
                 return run.result
             command, manifest, materials = run.command, run.manifest, run.materials

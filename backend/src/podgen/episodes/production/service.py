@@ -10,6 +10,7 @@ from podgen.research.materials.preparation import CompleteResearchPreparation, p
 from podgen.runtime.evaluation import episode_editorial_policy
 from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.evaluation.material_handoff import MaterialPending
 from podgen.runtime.evaluation.service import WritingEvaluation
 
 from . import audio, budget_recovery, material_requests, recognition, research, writing
@@ -121,27 +122,33 @@ class EpisodeProduction:
             command = writing.command(self.config, journal, self.progress)
             self.state.register(command)
             self._save("writing")  # The child identity is durable before its first paid action.
-        elif journal.run(UUID(run_id)):
-            command = writing.saved_command(self.repo, self.project, UUID(run_id))
-        else:
+        elif run_id in self.progress.get("writing_commands", {}):
+            # Admission checks the immutable fingerprint under the writing lock.
             command = self.state.pending_command()
+        else:
+            # Older episode checkpoints did not store the original command.
+            command = writing.saved_command(self.repo, self.project, UUID(run_id))
         try:
             result = self.writer.run(command)
+        except MaterialPending as pending:
+            if pending.run_id != command.run_id:
+                raise Conflict("episode_writing_run_changed") from None
+            if command.editorial_terminal_cut:
+                raise ContractError("terminal_editorial_cut_requires_saved_material") from None
+            last = command.max_script_revisions + 1
+            if command.episode_editorial_policy is not None and pending.stage in {
+                f"revise-{last}",
+                f"reader-review-{last}",
+                f"fact-review-{last}",
+            }:
+                raise ContractError(episode_editorial_policy.LOCAL_REPAIR_REQUIRES_MATERIAL) from None
+            self.progress["pending_research_run_id"] = str(pending.research_child())
+            self._save("research_handoff")
+            return
         except RunFailure as error:
             if error.code == "terminal_editorial_cut_declined":
                 raise ContractError(error.code) from None
-            if command.editorial_terminal_cut and error.code == "source_material_handoff_pending":
-                raise ContractError("terminal_editorial_cut_requires_saved_material") from None
-            if error.code != "source_material_handoff_pending":
-                raise
-            if command.episode_editorial_policy is not None and self._final_repair_handoff(
-                journal, command, error.invocation_id
-            ):
-                raise ContractError(episode_editorial_policy.LOCAL_REPAIR_REQUIRES_MATERIAL) from None
-            handoff = writing.pending_handoff(journal, command.run_id, error.invocation_id)
-            self.progress["pending_research_run_id"] = handoff["child_run_id"]
-            self._save("research_handoff")
-            return
+            raise
         used = self.state.complete(
             command.run_id, result, writing.completed_revisions(journal, command.run_id, result)
         )
@@ -179,15 +186,6 @@ class EpisodeProduction:
             raise ContractError(result.get("failure_code") or "episode_writing_not_kept")
         self.state.request_materials(questions, script)
         self._save("terminal_materials")
-
-    @staticmethod
-    def _final_repair_handoff(journal, command, invocation_id):
-        index = command.max_script_revisions + 1
-        stages = [f"{base}-{index}" for base in ("revise", "reader-review", "fact-review")]
-        attempts = journal.attempts_many(command.run_id, stages)
-        return any(
-            str(row["invocation_id"]) == str(invocation_id) for rows in attempts.values() for row in rows
-        )
 
     def _final_local_repair(self, journal, command):
         """Continue once when both readings left only late, local findings in the last allowed round."""

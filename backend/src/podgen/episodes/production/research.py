@@ -113,22 +113,23 @@ def source_loader(parent, version, research_id, client, guard, fallback):
 def _sources(child, writing_runner, progress, guard, *, contents=None):
     """Only open the writing corpus when an agent has pages to admit or reads them directly."""
     from podgen.research.materials.line_reader import RunSourceReader
+    from podgen.runtime.evaluation.contracts import WritingRunCommand
     from podgen.runtime.evaluation.journal import EvaluationJournal
     from podgen.runtime.evaluation.research_indexing import RunIndexer
 
-    from .writing import saved_command
-
     run_id = UUID(progress["writing_run_id"])
-    command = saved_command(child.repo, child.project, run_id)
-    manifest = EvaluationJournal(child.repo, child.project).manifest(run_id)
-    materials = writing_runner.materials.load(command)
+    journal = EvaluationJournal(child.repo, child.project)
+    with journal.read_operation():
+        manifest = journal.manifest(run_id)
+        command = WritingRunCommand.model_validate(manifest["command"])
+        materials = writing_runner.materials.load(command)
     resolver = writing_runner.materials.resolver(command, materials, manifest=manifest)
     if contents is not None:
         from podgen.research.exa.contents import Contents
 
         client, source_key = contents
         resolver.acquire = Contents(child, client, guard, resolver.acquire, source_key=source_key)
-    indexer = RunIndexer.for_run(EvaluationJournal(child.repo, child.project), materials, manifest, run_id)
+    indexer = RunIndexer.for_run(journal, materials, manifest, run_id)
     reader = RunSourceReader(
         resolver, resolver.store(run_id), guard, admitted=indexer.add if indexer is not None else None
     )

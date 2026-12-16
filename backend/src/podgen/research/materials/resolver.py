@@ -27,7 +27,9 @@ class ResearchMaterialResolver:
         self.research_backend = validate_backend(research_backend)
         self.journal, self.materials, self.acquire = journal, materials, acquire
         self.parent_run_ids = tuple(parent_run_ids)
-        self.preparation = journal.repo.get_runtime(journal.project, materials.shared_ref)["preparation"]
+        self.preparation = getattr(materials, "preparation", None)
+        if self.preparation is None:
+            self.preparation = journal.repo.get_runtime(journal.project, materials.shared_ref)["preparation"]
         config = self.preparation.get("acquisition")
         self.config = CorpusAcquisition.model_validate(config) if config else None
 

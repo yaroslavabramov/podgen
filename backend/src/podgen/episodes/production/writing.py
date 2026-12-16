@@ -91,32 +91,3 @@ def completed_revisions(journal, run_id, result):
             if value.get("contract") != "writer-material-request/1":
                 count += 1
     return count
-
-
-def pending_handoff(journal, run_id, invocation_id):
-    from podgen.runtime.evaluation.workflow import stages_for
-
-    cmd = saved_command(journal.repo, journal.project, run_id)
-    invocation_id = UUID(str(invocation_id))
-    # Only an actual pending tool result is actionable. Do not turn arbitrary
-    # needs_attention failures into a new paid research commission.
-    for stage in stages_for(cmd):
-        root = journal.invocation(run_id, stage)
-        if root is None or root["status"] == "completed" or root["invocation_id"] != invocation_id:
-            continue
-        resolved = set()
-        for event in reversed(journal.events(root)):
-            if event["event_kind"] not in ("source_material_pending", "source_tool_result"):
-                continue
-            record = journal.read(RuntimeRef(record_kind="tool_execution", record_id=event["record_id"]))
-            data = record["data"]
-            key = (data.get("call_index"), data.get("call_id"), data.get("arguments_hash"))
-            if event["event_kind"] == "source_tool_result":
-                resolved.add(key)
-                continue
-            if key in resolved:
-                continue
-            result = record["data"]["result"]
-            if result.get("contract") in ("targeted-research-handoff/1", "targeted-research-handoff/2"):
-                return result
-    raise ContractError("episode_research_handoff_missing")

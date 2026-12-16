@@ -10,6 +10,7 @@ from podgen.domain.canonical import load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
 from podgen.runtime.evaluation import model_turns
+from podgen.runtime.evaluation.material_handoff import MaterialPending
 
 
 def account_usage(journal, root, profile, history, *, ledger=None):
@@ -197,9 +198,7 @@ def execute_tool(journal, root, corpus, contract, call, index, turn, guard, hist
         # its private checkpoint; capture never depends on dispatch permission.
         bind_material_result(journal, root, call["name"], result)
         journal.event(root, "source_material_pending", data=dict(data, result=result))
-        raise RunFailure(
-            "source_material_handoff_pending", run_id=root["run_id"], invocation_id=root["invocation_id"]
-        )
+        raise MaterialPending(root, result)
     if not isinstance(result, dict):
         raise ContractError("invalid_source_tool_result")
     if "passage" in result and (

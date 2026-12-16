@@ -102,7 +102,7 @@ class EpisodeProgress:
         return identity
 
     def pending_command(self) -> WritingRunCommand:
-        """Only used before the child has its own journal. Admitted runs use their saved manifest."""
+        """Restore the registered input. The writing run checks its saved fingerprint."""
         identity = self.current
         if not identity:
             raise ContractError("episode_writing_command_mismatch")

@@ -28,6 +28,10 @@ class ResearchMaterials:
     runtime_annex: dict = field(default_factory=dict, compare=False, repr=False)
     document_bindings: dict | None = field(default=None, compare=False, repr=False)
 
+    # The immutable input already carries the acquisition contract. Keep it
+    # out of model-facing payloads and do not reopen the report to recover it.
+    preparation: dict | None = field(default=None, compare=False, repr=False)
+
     def for_execution(self, store, run_id):
         """An execution-owned view; its callable checks current rights on every use.
 
@@ -198,18 +202,11 @@ def _load_materials(repo, project, ref, *, case_id, fixed_ref=None):
         tuple(documents),
         authorize=authorize,
         document_bindings=payload["bindings"] if lazy else None,
+        preparation=payload.get("preparation"),
     )
     if fixed_ref is not None:
         from podgen.runtime.evaluation.reusable_plan import load_approved_plan
 
         plan = load_approved_plan(repo, project, ref, packet, fixed_ref)
-        materials = ResearchMaterials(
-            packet,
-            ref,
-            tuple(documents),
-            plan,
-            fixed_ref,
-            authorize,
-            document_bindings=payload["bindings"] if lazy else None,
-        )
+        materials = replace(materials, fixed=plan, fixed_ref=fixed_ref)
     return materials
