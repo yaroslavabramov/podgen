@@ -72,9 +72,9 @@ def main():
     parser.add_argument("--command-slots", type=int, default=1)
     parser.add_argument("--preview-slots", type=int, default=1)
     args = parser.parse_args()
-    if args.env_file:
-        load_dotenv(args.env_file, override=False)
-    with runtime.startup_guard():
+    with runtime.command_guard("service startup"):
+        if args.env_file:
+            load_dotenv(args.env_file, override=False)
         run(args)
 
 

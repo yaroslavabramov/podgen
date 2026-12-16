@@ -1,4 +1,4 @@
-"""Hosted startup. Operator diagnostics never include payloads, URLs or exception messages."""
+"""Hosted commands. Diagnostics never include payloads, URLs or exception messages."""
 
 import logging
 import re
@@ -48,7 +48,7 @@ def validate_services(database, objects):
 
 
 @contextmanager
-def startup_guard():
+def command_guard(operation):
     """Do not send secrets from Pydantic, SQL or SDK diagnostics to container logs."""
     try:
         yield
@@ -56,4 +56,4 @@ def startup_guard():
         kind = error.code if isinstance(error, ContractError) else type(error).__name__
         if not re.fullmatch(r"[A-Za-z_0-9]{1,100}", kind):
             kind = "invalid_configuration"
-        raise SystemExit(f"Podgen service startup failed ({kind})") from None
+        raise SystemExit(f"Podgen {operation} failed ({kind})") from None

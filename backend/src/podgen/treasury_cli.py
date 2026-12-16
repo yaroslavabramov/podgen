@@ -5,10 +5,10 @@ import json
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
-from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
 from podgen.runtime_config import runtime_value
 from podgen.web.funding import ledger, treasury
+from podgen.web.service import runtime
 
 
 def _amount(text):
@@ -47,6 +47,7 @@ def _arguments(argv):
     return parser.parse_args(argv)
 
 
+@runtime.command_guard("treasury")
 def main(argv=None):
     options = vars(_arguments(argv))
     project = options.pop("workspace")
@@ -58,10 +59,7 @@ def main(argv=None):
         confirm=treasury.confirm,
         reconcile=treasury.reconcile,
     )
-    try:
-        database = Database(runtime_value("PODGEN_DATABASE_URL"))
-    except ContractError as exc:
-        raise SystemExit(str(exc)) from exc
+    database = Database(runtime_value("PODGEN_DATABASE_URL"), hide_parameters=True)
     try:
         with database.transaction() as tx:
             if operation in handlers:
@@ -69,11 +67,10 @@ def main(argv=None):
             else:
                 result = ledger.adjust(tx, project, kind=operation, **options)
         print(json.dumps(result, default=str))
-    except ContractError as exc:
-        raise SystemExit(exc.code) from exc
     finally:
         database.engine.dispose()
 
 
 if __name__ == "__main__":
+    runtime.configure_logging()
     main()

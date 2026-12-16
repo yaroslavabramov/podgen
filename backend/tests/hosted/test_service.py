@@ -100,7 +100,7 @@ def test_api_pool_exhaustion_counts_once_across_checkout_and_http_handler(platfo
 
 
 def test_startup_and_service_logs_hide_provider_and_database_messages():
-    with pytest.raises(SystemExit) as rejected, runtime.startup_guard():
+    with pytest.raises(SystemExit) as rejected, runtime.command_guard("service startup"):
         raise ValueError("private database URL")
     assert "private" not in str(rejected.value)
     record = logging.LogRecord(

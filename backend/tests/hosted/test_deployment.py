@@ -1,7 +1,10 @@
 """Credential boundaries for the shipped deployment, without contacting any service."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 import yaml
@@ -13,9 +16,11 @@ from podgen.web_worker_cli import build_worker, worker_database
 
 from .funding_support import policy
 
+BACKEND = Path(__file__).resolve().parents[2]
+
 
 def test_compose_keeps_browser_identity_out_of_generation():
-    compose = yaml.safe_load((Path(__file__).parents[2] / "deploy/compose.yaml").read_text())
+    compose = yaml.safe_load((BACKEND / "deploy/compose.yaml").read_text())
     services = compose["services"]
     api, worker = services["api"], services["worker"]
 
@@ -59,3 +64,40 @@ def test_paid_worker_needs_only_shared_settings(tmp_path, monkeypatch, issuer):
     path.write_text(json.dumps(legacy))
     assert WebConfig.load(path, worker=True, enable_paid_actions=True, enable_paid_previews=True) == config
     assert not config.approved_subjects and config.provider is None and config.bundle is None
+
+
+def test_operator_commands_redact_private_inputs_before_logging(tmp_path):
+    def failed(module, *args, database_url):
+        # Exercise the actual entry points with no inherited service credentials.
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "podgen." + module, *args],
+            cwd=tmp_path,
+            env={"PYTHONPATH": str(BACKEND / "src"), "PODGEN_DATABASE_URL": database_url},
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+        assert result.returncode == 1 and not result.stdout
+        assert "private" not in result.stderr and "Traceback" not in result.stderr
+        return result.stderr.strip()
+
+    pack = tmp_path / "presets.json"
+    pack.write_text(json.dumps({"internal": "private preset detail"}))
+    message = failed(
+        "platform_setup_cli",
+        "install",
+        "--pack",
+        pack,
+        "--bundle-hash",
+        "0" * 64,
+        database_url="postgresql+psycopg:///unused",
+    )
+    assert message == "Podgen platform setup failed (ValidationError)"
+    message = failed(
+        "treasury_cli",
+        "balance",
+        "--workspace",
+        str(uuid4()),
+        database_url="postgresql+psycopg://operator@localhost:private-port/unused",
+    )
+    assert message == "Podgen treasury failed (ValueError)"

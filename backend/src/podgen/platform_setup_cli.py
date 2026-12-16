@@ -15,6 +15,7 @@ from podgen.web.bundles import Bundle, Installer, export
 from podgen.web.config import WebConfig
 from podgen.web.funding import control
 from podgen.web.identity import memberships, sessions
+from podgen.web.service import runtime
 from podgen.web.storage import open_store
 
 
@@ -22,7 +23,7 @@ def export_pack(args):
     config = WebConfig.load(args.config)
     if config.hosted:
         raise ContractError("expected_operator_source_installation")
-    database = Database(config.database_url)
+    database = Database(config.database_url, hide_parameters=True)
     objects = open_store(config.objects)
     try:
         repo = Repository(database, objects, config.actor, purpose="generation")
@@ -66,7 +67,8 @@ def install(database, bundle, expected):
         cursor = batch[-1]["project_id"]
 
 
-def main():
+@runtime.command_guard("platform setup")
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     build = sub.add_parser("export")
@@ -90,10 +92,10 @@ def main():
         command.add_argument("--operator", required=True)
         command.add_argument("--reason", required=True)
     sub.add_parser("purge-expired")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.action == "export":
         return export_pack(args)
-    database = Database(runtime_value("PODGEN_DATABASE_URL"))
+    database = Database(runtime_value("PODGEN_DATABASE_URL"), hide_parameters=True)
     try:
         if args.action == "install":
             pack = Bundle.model_validate(load_unique_json(args.pack.read_bytes())).check()
@@ -105,8 +107,6 @@ def main():
             objects = open_store(config.objects)
             try:
                 print(verify_restore(database, objects))
-            except ContractError as error:
-                parser.exit(1, f"Storage verification failed ({error.code}).\n")
             finally:
                 objects.close()
         elif args.action == "spending-status":
@@ -138,4 +138,5 @@ def main():
 
 
 if __name__ == "__main__":
+    runtime.configure_logging()
     main()

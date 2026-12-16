@@ -18,9 +18,9 @@ def main():
     parser.add_argument("--port", type=int, default=8100)
     parser.add_argument("--trusted-proxy", help="Comma-separated proxy IP addresses or CIDRs for hosted mode")
     args = parser.parse_args()
-    if args.env_file:
-        load_dotenv(args.env_file, override=False)
-    with runtime.startup_guard():
+    with runtime.command_guard("service startup"):
+        if args.env_file:
+            load_dotenv(args.env_file, override=False)
         config = WebConfig.load(
             args.config,
             enable_paid_actions=args.enable_paid_actions,
