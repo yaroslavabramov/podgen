@@ -9,10 +9,14 @@ from podgen.audio.synthesis.registry import adapter
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.dispatch import bind
-from podgen.domain.errors import Conflict, ContractError
+from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, query
+from podgen.persistence.repository import Repository
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.voice_samples import TEXT, VoiceSampleConfig, run
+
+from ..media_access import AudioSource
+from . import catalog
 
 VERSION = "voice-catalog-sample/1"
 TEXTS = {
@@ -67,6 +71,8 @@ class VoiceSamples:
             raise ContractError("voice_sample_batch_too_large")
         with self.web.repo.database.read_transaction() as tx:
             self.web.authorize(tx)
+            if self.web.hosted:
+                return catalog.lookup(tx, keys)
             return {
                 r["sample_key"]: dict(r)
                 for r in query(
@@ -80,12 +86,13 @@ class VoiceSamples:
     def attach(self, preset, items):
         keys = [specification(self.web, preset, item["id"])[0] for item in items]
         saved = self.rows(keys)
+        prefix = f"/api/workspaces/{self.web.project}" if self.web.hosted else "/api"
         return [
             dict(
                 item,
                 has_sample=key in saved,
                 sample_url=(
-                    f"/api/voices/{quote(item['id'], safe='')}/sample?preset={quote(preset.id, safe='')}"
+                    f"{prefix}/voices/{quote(item['id'], safe='')}/sample?preset={quote(preset.id, safe='')}"
                     if key in saved
                     else None
                 ),
@@ -93,14 +100,33 @@ class VoiceSamples:
             for item, key in zip(items, keys, strict=True)
         ]
 
-    def blob(self, preset, voice_id):
+    def source(self, preset, voice_id):
         key, _, _ = specification(self.web, preset, voice_id)
         saved = self.rows([key]).get(key)
         if saved is None:
             raise Conflict("voice_sample_not_prepared")
-        return BlobRef.model_validate(saved["audio_blob"])
+        if saved["voice_id"] != voice_id:
+            raise AccessDenied()
+        web, repo = self.web, self.web.repo
+        if web.hosted:
+            repo = Repository(repo.database, repo.objects, saved["published_by"], purpose="evaluation")
+
+        def check(tx):
+            web.authorize(tx)
+            if web.hosted and catalog.lookup(tx, [key]).get(key) != saved:
+                raise AccessDenied()
+
+        return AudioSource(
+            repo,
+            saved["project_id"],
+            RuntimeRef.model_validate(saved["result_ref"]),
+            BlobRef.model_validate(saved["audio_blob"]),
+            check,
+        )
 
     def ensure(self, preset, voice_id, transport):
+        if self.web.hosted:
+            raise AccessDenied()
         self.authorize(write=True)
         key, identity, spec = specification(self.web, preset, voice_id)
         saved = self.rows([key]).get(key)
@@ -119,6 +145,8 @@ class VoiceSamples:
 
     def publish(self, preset, voice_id, audio, result):
         """Publish only a complete native result for this exact synthesis request."""
+        if self.web.hosted:
+            raise AccessDenied()
         key, _, spec = specification(self.web, preset, voice_id)
         manifest = audio.get("manifest")
         expected = adapter(spec.profile.synthesis.provider).prepare(spec.profile.synthesis, spec.source)

@@ -5,6 +5,7 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from itertools import batched
 from threading import Lock
 
 from dotenv import load_dotenv
@@ -12,18 +13,32 @@ from dotenv import load_dotenv
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.providers import audio_transport
 from podgen.persistence.database import Database
-from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
+from podgen.web.casting import catalog
 from podgen.web.casting.samples import VoiceSamples, specification
 from podgen.web.casting.voices import VoiceLibrary
 from podgen.web.config import WebConfig
+from podgen.web.storage import open_store
 from podgen.web.store import WebStore
 
 
 def provision(
-    samples, presets, voices, *, max_cost_usd, transport_factory=audio_transport, workers=3, start_interval=0
+    samples,
+    presets,
+    voices,
+    *,
+    max_cost_usd,
+    transport_factory=audio_transport,
+    workers=3,
+    start_interval=0,
+    publish_catalog=False,
 ):
-    unique = {}
+    if samples.web.hosted:
+        raise ContractError("operator_installation_required")
+    if publish_catalog:
+        with samples.web.repo.database.read_transaction() as tx:
+            catalog.require_operator(samples.web, tx)
+    unique, publications = {}, {}
     for preset in presets:
         cursor = ""
         for _ in range(20):
@@ -31,12 +46,18 @@ def provision(
             for voice in page["items"]:
                 key, _, spec = specification(samples.web, preset, voice["id"])
                 unique.setdefault(key, (preset, voice["id"], spec.profile.reservation_usd))
+                if publish_catalog:
+                    publications.setdefault(key, (preset, voice))
             cursor = page["next_cursor"]
             if not cursor:
                 break
         else:
             raise ContractError("voice_catalog_pagination_limit")
-    saved = samples.rows(list(unique))
+    if publish_catalog:
+        skipped = catalog.excluded(samples.web, publications)
+        for key in skipped:
+            del publications[key], unique[key]
+    saved = {key for batch in batched(unique, 100) for key in samples.rows(batch)}
     pending = [row for key, row in unique.items() if key not in saved]
     reservation = sum((Decimal(row[2]) for row in pending), Decimal(0))
     if reservation > Decimal(max_cost_usd):
@@ -58,27 +79,45 @@ def provision(
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(build, pending))
-    return dict(voices=len(unique), reused=len(saved), reservation_usd=str(reservation), results=results)
+    summary = dict(voices=len(unique), reused=len(saved), reservation_usd=str(reservation), results=results)
+    if publish_catalog:
+        summary["withdrawn"] = sorted(skipped)
+    if publish_catalog and not any(row["status"] == "failed" for row in results):
+        catalog.publish(samples.web, publications)
+        summary["published"] = [dict(voice_id=v["id"], sample_key=k) for k, (_, v) in publications.items()]
+    return summary
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
     parser.add_argument("--env-file")
-    parser.add_argument("--max-cost-usd", required=True, type=Decimal)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--publish-catalog", action="store_true", help="Release to hosted workspaces")
+    mode.add_argument("--revoke", metavar="SAMPLE_KEY", help="Permanently withdraw a published sample")
+    parser.add_argument("--max-cost-usd", type=Decimal)
     parser.add_argument("--workers", type=int, choices=range(1, 5), default=3)
     args = parser.parse_args()
-    if not args.max_cost_usd.is_finite() or args.max_cost_usd < 0:
-        parser.error("max-cost-usd must be nonnegative")
+    if args.revoke is None and (
+        args.max_cost_usd is None or not args.max_cost_usd.is_finite() or args.max_cost_usd < 0
+    ):
+        parser.error("preparation requires a nonnegative --max-cost-usd")
     if args.env_file:
         load_dotenv(args.env_file, override=False)
     config = WebConfig.load(args.config)
+    if not config.project or not config.actor:
+        parser.error("an operator project and actor are required")
     repo = Repository(
-        Database(config.database_url), FileObjectStore(config.objects), config.actor, purpose="evaluation"
+        Database(config.database_url), open_store(config.objects), config.actor, purpose="evaluation"
     )
     samples = VoiceSamples(WebStore(repo, config.project))
     voices = VoiceLibrary(authorize=lambda: samples.authorize(write=True))
     try:
+        samples.web.validate_installation()
+        if args.revoke is not None:
+            catalog.revoke(samples.web, args.revoke)
+            print(json.dumps(dict(revoked=args.revoke)))
+            return
         result = provision(
             samples,
             config.presets.values(),
@@ -86,11 +125,13 @@ def main():
             max_cost_usd=args.max_cost_usd,
             workers=args.workers,
             start_interval=7.5,
+            publish_catalog=args.publish_catalog,
         )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         if any(row["status"] == "failed" for row in result["results"]):
             raise SystemExit(1)
     finally:
+        repo.objects.close()
         repo.database.engine.dispose()
 
 

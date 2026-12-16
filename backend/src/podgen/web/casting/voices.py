@@ -6,15 +6,21 @@ import httpx
 
 from podgen.domain.errors import ContractError
 
+from . import catalog
+
 BASE = "https://generativelanguage.googleapis.com/v1beta/voices"
 
 
 class VoiceLibrary:
-    def __init__(self, client=None, authorize=None):
+    def __init__(self, client=None, authorize=None, *, hosted=False, store=None):
         self.client = client
         self.authorize = authorize
+        self.hosted = hosted
+        self.store = store
 
     def _get(self, preset, suffix="", params=None):
+        if self.hosted:
+            raise ContractError("hosted_voice_discovery_disabled")
         if self.authorize is not None:
             self.authorize()
         profile = preset.config.settings.audio_profile
@@ -49,6 +55,9 @@ class VoiceLibrary:
             raise ContractError("voice_library_unavailable") from error
 
     def list(self, preset, *, search="", cursor=""):
+        if self.hosted:
+            voices, following = catalog.page(self.store, preset, search, cursor)
+            return dict(items=[self.public(v) for v in voices], next_cursor=following, provider="gemini")
         if (
             preset.config.output_language == "en"
             and preset.config.settings.audio_profile.synthesis.provider == "gemini"
@@ -82,6 +91,11 @@ class VoiceLibrary:
     def get(self, preset, identity):
         from .studio_voices import rows
 
+        if self.hosted:
+            found, _ = catalog.page(self.store, preset, identities={identity})
+            if not found:
+                raise ContractError("voice_not_available")
+            return found[0]
         if preset.config.settings.audio_profile.synthesis.provider == "gemini":
             studio = next((voice for voice in rows() if voice["id"] == identity), None)
             if studio is not None:
@@ -121,6 +135,12 @@ class VoiceLibrary:
             else {preset.config.settings.audio_profile.synthesis.voice_id}
         )
         pending = {h.voice_id for h in cast.hosts} - provisioned
+        if self.hosted:
+            if pending:
+                found, _ = catalog.page(self.store, preset, identities=pending)
+                if pending != {voice["id"] for voice in found}:
+                    raise ContractError("voice_not_available")
+            return
         from .studio_voices import rows
 
         if preset.config.settings.audio_profile.synthesis.provider == "gemini":
