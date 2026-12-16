@@ -57,21 +57,20 @@ def test_unchanged_descriptors_keep_the_same_tuples_and_all_input_generations(pr
     )
     with repo.database.transaction() as tx:
         _append(tx, keys, 1, root=True, attempt=dict(stage="draft", status="prepared"))
+        # A pooled backend can still have unflushed updates from a prior transaction.
+        step_updates = "SELECT pg_stat_get_xact_tuples_updated('execution_step_states'::regclass)"
+        before = query(tx, step_updates).scalar_one()
         _append(
             tx, keys, 2, physical=dict(status="prepared"), state=dict(status="submitting", input_tokens=8)
         )
         submitted = _state(tx, keys)
         assert submitted["attempt"]["status"] == "tool_running"
         assert submitted["step"] == dict(status="submitting", input_tokens=8)
-        assert (
-            query(
-                tx, "SELECT pg_stat_get_xact_tuples_updated('execution_step_states'::regclass)"
-            ).scalar_one()
-            == 0
-        )
+        assert query(tx, step_updates).scalar_one() == before
         _append(tx, keys, 3, state=dict(status="response_completed", output_tokens=12))
         received = _state(tx, keys)
         assert received["attempt_row"] == submitted["attempt_row"]
+        assert received["step_row"] != submitted["step_row"]
         assert received["step"] == dict(status="response_completed", input_tokens=8, output_tokens=12)
         _append(tx, keys, 4, state=dict(status="response_completed"))
         _append(tx, dict(keys, inputs=later["set_id"]), 5)
