@@ -12,6 +12,39 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Reading dependencies and publishing checkpoints
+
+We ran the [hosted editor order](../../backend/tests/hosted/test_order_lifecycle.py) on both revisions in succession with PostgreSQL 17, Procrastinate and file storage. Both orders served 20 HTTP requests and delivered identical 432,102-byte WAV files. They read 5,104,785 bytes and published 3,393,419 bytes each. Provider activity matched across runs, including one research submission and poll, 17 counts, 17 model submissions, one synthesis and one recognition.
+
+| Measurement | `700529f7` | `045112f7` |
+| --- | ---: | ---: |
+| SQLAlchemy statements | 1,573 | 1,462 |
+| Writing stage statements | 851 | 748 |
+| Artifact metadata reads | 100 | 64 |
+| Standalone checkpoint binding reads | 24 | 0 |
+| Attempt and turn descriptor reads | 40 | 28 |
+| Standalone role lookups via AccessFacts | 72 | 59 |
+| Application transactions | 533 | 503 |
+| PostgreSQL top-level calls | 2,910 | 2,739 |
+| PostgreSQL nested calls | 2,007 | 2,007 |
+| Peak process RSS, MiB | 1,205 | 1,164 |
+| Test duration, seconds | 12.75 | 12.47 |
+
+The application saved 111 statements and 30 transactions. Stage and query counts overlap. The stage and lookup breakdown comes from separate instrumented runs before the final deferral of parent-owned binding checks. These took 9.44 and 21.51 seconds. Total statements and transactions matched the final comparison, which disabled stack capture. PostgreSQL top-level execution time was 483 and 492 ms. These samples show fewer round trips. They establish no latency, server CPU or memory improvement.
+
+All 93 journal entries remain. Of these, 51 capture the intent to count, the count receipt with submission intent, and the provider response for 17 calls. They distinguish recoverable work from uncertain dispatch. The writer checks exact source bindings before upload and again at commit. Parent references are resolved before checking external inputs. Large reference sets retain paged checks. Stage configuration and history share one short snapshot. Evaluation and generation share the actor’s membership in this snapshot and check permissions independently. A new dispatch and public reads still require current access.
+
+The [handoff benchmark](../../backend/benchmarks/test_episode_handoffs.py) included assembly, completed resume and export. Every case preserved provider calls, audio hashes and object byte counts. Resume took four statements throughout. The fixtures vary research follow-ups and produce short audio.
+
+| Follow-ups | SQL before → after | Bytes read / published | Peak RSS before → after, MiB |
+| ---: | ---: | ---: | ---: |
+| 0 | 1,328 → 1,218 | 5,266,993 / 3,037,991 | 1,269 → 1,012 |
+| 1 | 1,846 → 1,695 | 5,652,640 / 3,211,085 | 1,067 → 992 |
+| 2 | 2,325 → 2,151 | 5,912,816 / 3,299,934 | 1,003 → 1,088 |
+| 4 | 3,273 → 3,053 | 6,424,940 / 3,470,942 | 864 → 1,034 |
+
+Two worker processes with one episode slot each consumed orders for different workspaces from one PostgreSQL queue. Both completed research, generation, playback metadata, acceptance and verified download. Production overlapped for 13.8 seconds. Each order made the same provider calls as the single order. The largest worker RSS observed at delivery completion was 966 MiB. Sampling the test database every 100 ms found up to 10 sessions including the API and up to 2 active queries. This small run verifies concurrent progress. It does not measure sustained capacity, contention within one workspace, remote storage or provider quotas.
+
 ## Delivery, playback and publication through migration 0065
 
 One [editor order](../../backend/tests/hosted/test_order_lifecycle.py) per version ran against PostgreSQL 17 with the real worker, file storage and simulated providers. The order covered a research poll, production, playback and acceptance.
