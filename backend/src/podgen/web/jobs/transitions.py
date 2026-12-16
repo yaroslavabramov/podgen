@@ -35,6 +35,8 @@ def active(lane):
 
 def owned(lane, *, episode=False, write=False, waiting=False):
     fields = ",r.status,r.revision,r.desired_state" if episode else ""
+    if write and episode and not waiting:
+        fields = ",r.*"
     if waiting:
         fields += """,r.progress->'research_status' AS research,
             (SELECT h.projection #>> '{current,key}' FROM hosted_research_heads h

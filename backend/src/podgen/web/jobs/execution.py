@@ -94,15 +94,18 @@ class JobExecution:
                 transitions.interrupt_orphans(tx, lane, self.local)
 
     def fence(self, tx, job, *, dispatch=False, production=False):
-        ownership.acquire(tx, job, dispatch=dispatch, production=production)
+        claim = ownership.acquire(tx, job, dispatch=dispatch, production=production)
+        if production:
+            return {key: value for key, value in claim.items() if key not in ("live", "granted", "paused")}
 
     def dispatch(self, tx, job, kind, identity):
         if tx is None:
             with self.database.transaction() as connection:
                 self.dispatch(connection, job, kind, identity)
             return
-        self.fence(tx, job, dispatch=True)
-        if self.local is None:
+        if self.local is not None:
+            self.fence(tx, job, dispatch=True)
+        else:
             provider_dispatch.authorize(tx, job, kind, identity, self.limits)
 
     def progress(self, job, phase):

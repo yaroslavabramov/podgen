@@ -23,31 +23,38 @@ def permission(job):
         raise JobStopped("job_grant_revoked") from None
 
 
-def acquire(tx, job, *, dispatch=False, production=False, waiting=False):
+def claim(job, *, dispatch=False, production=False, waiting=False):
     """Lock the grant before the delivery and any production row."""
     grant, params = permission(job)
     lane = lane_for(job)
     episode = (dispatch or production or waiting) and lane == COMMANDS
     gate = transitions.owned(lane, episode=episode, write=production, waiting=waiting)
-    row = one(
-        tx,
-        f"""WITH permitted AS MATERIALIZED ({grant}), owned AS MATERIALIZED ({gate})
-        SELECT EXISTS (SELECT FROM permitted) AS granted,owned.*
-        FROM (VALUES(1)) seed(n) LEFT JOIN owned ON true""",
-        **(params | binding(job)),
+    paused = (
+        "owned.desired_state='paused'"
+        if dispatch and episode and job["operation"] not in ("accept", "repair")
+        else "false"
     )
+    sql = f"""WITH permitted AS MATERIALIZED ({grant}), owned AS MATERIALIZED ({gate}),
+        claim AS MATERIALIZED (
+            SELECT EXISTS (SELECT FROM permitted) AS granted,owned.*,{paused} AS paused
+            FROM (VALUES(1)) seed(n) LEFT JOIN owned ON true
+        )"""
+    return sql, params | binding(job)
+
+
+def checked(row):
     if not row["granted"]:
         raise JobStopped("job_grant_revoked")
     if not row["live"]:
         raise DeliveryLost()
-    if (
-        dispatch
-        and episode
-        and row["desired_state"] == "paused"
-        and job["operation"] not in ("accept", "repair")
-    ):
+    if row["paused"]:
         raise ProductionPaused()
     return row
+
+
+def acquire(tx, job, *, dispatch=False, production=False, waiting=False):
+    sql, params = claim(job, dispatch=dispatch, production=production, waiting=waiting)
+    return checked(one(tx, sql + " SELECT * FROM claim", **params))
 
 
 def defer(tx, job, revision, delay, *, ready):

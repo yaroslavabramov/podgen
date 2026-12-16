@@ -25,7 +25,17 @@ class ProductionJournal:
 
     def _row(self, tx, *, lock=False, control_only=False):
         if lock and self.delivery_guard is not None:
-            self.delivery_guard(tx)
+            # The hosted guard locks this episode after checking the executor
+            # and originating grant in the same statement.
+            locked = self.delivery_guard(tx)
+            if (
+                locked is None
+                or self.repo.purpose != "evaluation"
+                or (locked["project_id"], locked["run_id"], locked["actor_id"])
+                != (self.project, self.run_id, self.repo.actor_id)
+            ):
+                raise AccessDenied()
+            return locked
         fields = "r.epoch,r.desired_state,r.revision" if control_only else "r.*"
         # Only an owned read snapshot can reuse the exact role joined below.
         facts = access_facts(self.repo, tx, owned_read_only=True)

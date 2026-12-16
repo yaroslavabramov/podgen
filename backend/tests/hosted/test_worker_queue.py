@@ -107,7 +107,7 @@ def test_old_delivery_cannot_publish_even_if_episode_epoch_is_unchanged(store, o
     enqueue(store, journal)
     job = q.claim()
     worker = ProductionJournal(
-        store.repo, store.project, journal.run_id, delivery_guard=lambda tx: q.fence(tx, job)
+        store.repo, store.project, journal.run_id, delivery_guard=lambda tx: q.fence(tx, job, production=True)
     )
     row = worker.claim()
     expire(q, job)
