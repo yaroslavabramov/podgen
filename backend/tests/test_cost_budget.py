@@ -75,6 +75,21 @@ def test_inconsistent_or_missing_usage_is_explicit():
         cost_budget.charge(budget(), "other", openai(1, 0, 0, 1))
 
 
+@pytest.mark.parametrize(
+    "response",
+    [
+        dict(usage="missing"),
+        dict(usage=dict(input_tokens=10, output_tokens=1, input_tokens_details=["wrong"])),
+        openai(10, False, 0, 1),
+        openai(10, 0, 1, 1, ttl={"ttl_30m_tokens": 2, "ttl_12h_tokens": -1}),
+        dict(openai(10, 0, 0, 1), output=42),
+    ],
+)
+def test_invalid_receipt_cannot_produce_a_charge(response):
+    with pytest.raises(ContractError, match="run_cost_usage_inconsistent"):
+        cost_budget.charge(budget(), "gpt-6.1-terra", response)
+
+
 def test_reservation_is_the_largest_possible_charge():
     value = budget()
     reserved = cost_budget.reservation(value, "gpt-6.1-terra", 55_000, 24_576, web_search=True)

@@ -115,26 +115,42 @@ def _long(rates, input_tokens):
     return "1", "1"
 
 
+def _details(value):
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ContractError("run_cost_usage_inconsistent")
+    return value
+
+
+def _optional_tokens(value):
+    if value is None:
+        return 0
+    if type(value) is not int or value < 0:
+        raise ContractError("run_cost_usage_inconsistent")
+    return value
+
+
 def charge(value, model, response):
     """Actual charge of one completed response from its normalized usage receipt."""
     rates = _rates(value, model)
-    usage = response.get("usage") or {}
+    usage = _details(response.get("usage"))
     total, output = usage.get("input_tokens"), usage.get("output_tokens")
     if type(total) is not int or type(output) is not int:
         raise ContractError("run_cost_usage_missing")
-    details = usage.get("input_tokens_details") or {}
-    cached = details.get("cached_tokens") or 0
-    written = details.get("cache_write_tokens") or 0
+    details = _details(usage.get("input_tokens_details"))
+    cached = _optional_tokens(details.get("cached_tokens"))
+    written = _optional_tokens(details.get("cache_write_tokens"))
     if rates["provider"] == "anthropic":
         writes = {rates["adapter_cache_ttl"]: written}
     else:
-        ttl = details.get("cache_write_tokens_details") or {}
-        writes = {key: ttl.get(key + "_tokens", 0) for key in rates["cache_write"]}
+        ttl = _details(details.get("cache_write_tokens_details"))
+        writes = {key: _optional_tokens(ttl.get(key + "_tokens")) for key in rates["cache_write"]}
         if sum(writes.values()) != written:
             # An unattributed write is priced at the most expensive retention.
             writes = {max(rates["cache_write"], key=lambda key: Decimal(rates["cache_write"][key])): written}
     uncached = total - cached - written
-    if min(uncached, cached, written, output) < 0:
+    if min(uncached, output) < 0:
         raise ContractError("run_cost_usage_inconsistent")
     input_multiplier, output_multiplier = _long(rates, total)
     amount = (
@@ -143,9 +159,12 @@ def charge(value, model, response):
         + sum(_tokens(count, rates["cache_write"][key], input_multiplier) for key, count in writes.items())
         + _tokens(output, rates["output"], output_multiplier)
     )
+    results = response.get("output")
+    if results is not None and not isinstance(results, list):
+        raise ContractError("run_cost_usage_inconsistent")
     searches = sum(
         1
-        for item in response.get("output") or ()
+        for item in results or ()
         if isinstance(item, dict)
         and item.get("type") == "web_search_call"
         and item.get("status") == "completed"

@@ -1,6 +1,7 @@
 """Temporary Terra storage uses the regular journal, model gateway and resume path."""
 
 import json
+from types import SimpleNamespace
 from uuid import uuid4
 
 import httpx2
@@ -15,7 +16,9 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile, load_profile
 from podgen.runtime.evaluation.technical_recovery import resume_current
 from podgen.runtime.models import reader_transport
+from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.openai_provider import OpenAIProvider
+from tests.support.model_step_publication import run
 
 
 def prepare(repo, project):
@@ -184,3 +187,65 @@ def test_resume_never_submits_a_second_reader_generation(repo, scope, result):
     else:
         assert charges["uncertain_calls"] == 1 and charges["output_reserved"] == profile.output_limit
         assert charges["cost_microusd"] == 2810
+
+
+@pytest.mark.parametrize(
+    "usage",
+    [
+        dict(output_tokens=8),
+        dict(
+            input_tokens=105,
+            output_tokens=8,
+            input_tokens_details=dict(cached_tokens=100, cache_write_tokens=6),
+        ),
+        dict(input_tokens=105, output_tokens=8, input_tokens_details=dict(cache_write_tokens="invalid")),
+    ],
+)
+def test_reader_keeps_cost_reservation_until_priceable_receipt(repo, scope, usage):
+    journal, command, invocation, profile, body = prepare(repo, scope[0])
+
+    def receipt(value):
+        response = dict(
+            id="resp_priced",
+            status="completed",
+            model=body["model"],
+            metadata=body["metadata"],
+            output=[],
+            usage=value,
+        )
+        return WireReply(json.dumps(response).encode())
+
+    attempted = receipt(usage)
+    provider = SimpleNamespace(
+        count=lambda _: WireReply(b'{"input_tokens":100}'),
+        submit=lambda _, **kwargs: attempted,
+    )
+    run(ModelGateway(journal, lambda _: provider), invocation, profile, command.limits)
+    reopened = EvaluationJournal(repo, scope[0])
+    row = reopened.invocation(command.run_id, "reader-review")
+    assert reopened.last_response(row) == attempted.body
+    charges = reopened.execution.current_head(command.run_id)["accounting"]
+    assert charges["generation_calls"] == charges["uncertain_calls"] == 1
+    assert charges["cost_microusd"] == 2810
+
+    gateway = ModelGateway(reopened, lambda _: provider)
+    gateway._archive_reply(row, receipt(dict(input_tokens=105, output_tokens=8)), body)
+    settled = reopened.execution.current_head(command.run_id)["accounting"]
+    assert settled["cost_microusd"] == 145 and not settled.get("uncertain_calls")
+    gateway._archive_reply(row, attempted, body)
+    assert reopened.execution.current_head(command.run_id)["accounting"] == settled
+
+
+def test_explicit_submit_rejection_releases_the_reservation(repo, scope):
+    journal, command, invocation, profile, _ = prepare(repo, scope[0])
+
+    def rejected(body, **kwargs):
+        reply = WireReply(b'{"error":{"code":"credit_balance_exhausted"}}', 429)
+        raise ProviderFault("provider_http_429", reply=reply)
+
+    provider = SimpleNamespace(count=lambda _: WireReply(b'{"input_tokens":100}'), submit=rejected)
+    with pytest.raises(RunFailure, match="provider_http_429"):
+        run(ModelGateway(journal, lambda _: provider), invocation, profile, command.limits)
+    charges = EvaluationJournal(repo, scope[0]).execution.current_head(command.run_id)["accounting"]
+    assert charges["generation_calls"] == charges["rejected_calls"] == 1
+    assert not any(charges.get(key) for key in ("uncertain_calls", "cost_microusd", "output_reserved"))

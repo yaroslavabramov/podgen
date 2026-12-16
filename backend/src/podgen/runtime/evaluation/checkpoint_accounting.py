@@ -56,6 +56,10 @@ def compile_charges(phase, command, by_kind, intent, receipt):
         old_revision, old = (
             load(owner, operation) if command.head.preserve_active else owner.charge(operation)
         )
+        # A completed response can have usable output but insufficient usage
+        # details to settle the prior reservation or correct a known cost.
+        if "output_tokens" in charge and "cost_microusd" in old and "cost_microusd" not in charge:
+            continue
         if old == charge:
             continue
         changes.append(ChargeChange(operation, old_revision, old, charge, command.entry_id))
