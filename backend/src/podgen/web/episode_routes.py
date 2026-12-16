@@ -31,12 +31,16 @@ def _journal(store, identity):
     return ProductionJournal(store.repo, store.project, identity)
 
 
+def _content_head(store, identity):
+    with read_connection(store.repo) as tx:
+        store.authorize(tx)
+        return _journal(store, identity).read(tx=tx)
+
+
 def _content(ctx, identity, projector):
     store = ctx.store
     with read_operation(store.repo):
-        with read_connection(store.repo) as tx:
-            store.authorize(tx)
-            row = _journal(store, identity).read(tx=tx)
+        row = _content_head(store, identity)
         result = projector(store.repo, store.project, row)
     if store.hosted:
         store.check_access()
@@ -152,9 +156,27 @@ def routes(*, hosted):
     def sources(ctx: Scope, identity: UUID):
         return _content(ctx, identity, content.sources)
 
-    @router.get("/{identity}/findings", response_model=views.Findings if hosted else views.LocalFindings)
-    def findings(ctx: Scope, identity: UUID):
-        return _content(ctx, identity, content.findings)
+    if hosted:
+
+        @router.get("/{identity}/findings", response_model=views.Findings)
+        def findings(ctx: Scope, identity: UUID, revision: int | None = Query(default=None, ge=0)):
+            """Match revision to the playing master and use it as expected_revision for repairs."""
+            store = ctx.store
+            with read_operation(store.repo):
+                row = _content_head(store, identity)
+                if revision is not None and row["revision"] != revision:
+                    raise Conflict("episode_master_changed_reload_before_playback")
+                result = content.findings(store.repo, store.project, row)
+            # A retry can reuse every candidate ID while replacing its audio and timing.
+            with store.repo.database.read_transaction() as tx:
+                store.authorize_episode(tx, identity, row["revision"])
+            return dict(result, revision=row["revision"])
+
+    else:
+
+        @router.get("/{identity}/findings", response_model=views.LocalFindings)
+        def findings(ctx: Scope, identity: UUID):
+            return _content(ctx, identity, content.findings)
 
     @router.put("/{identity}/archive", response_model=ArchiveInput)
     def archive(ctx: Scope, identity: UUID, body: ArchiveInput):

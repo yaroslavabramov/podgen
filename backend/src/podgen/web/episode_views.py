@@ -168,7 +168,7 @@ class Repair(Passage):
     text: str
 
 
-class Findings(BaseModel):
+class ListeningReview(BaseModel):
     candidates: list[Candidate]
     can_repair: bool
     matches_current_master: bool
@@ -176,7 +176,11 @@ class Findings(BaseModel):
     repairs: list[Repair]
 
 
-class LocalFindings(Findings):
+class Findings(ListeningReview):
+    revision: int
+
+
+class LocalFindings(ListeningReview):
     repairs: list[dict[str, JsonValue]]
     repair_master_id: UUID | None
     repair_master_sha256: str | None
