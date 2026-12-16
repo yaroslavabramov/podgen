@@ -1,5 +1,7 @@
 """Direct bounded journal reads; technical control does not load its parent graph."""
 
+from itertools import batched
+
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import AccessDenied
 from podgen.domain.references import walk_values
@@ -54,9 +56,9 @@ def load(repo, project, references):
                 from .runtime_records import validate_runtime_inputs
 
                 validate_runtime_inputs(repo, tx, project, outputs, "project")
-        if legacy:
+        for batch in batched(legacy, 64):
             result.update(
-                zip((ref.record_id for ref in legacy), repo.get_runtime_many(project, legacy), strict=True)
+                zip((ref.record_id for ref in batch), repo.get_runtime_many(project, batch), strict=True)
             )
         return JournalRead(result, rows)
 

@@ -6,7 +6,7 @@ from uuid import uuid5
 from podgen.domain.acquisition import AcquisitionRequest
 from podgen.domain.canonical import digest
 from podgen.research.hosted.corpus_acquisition import canonical_url
-from podgen.sources.acquisition.batch import run_batch
+from podgen.sources.acquisition.batch import download_documents
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import DocumentAdmissions
@@ -56,23 +56,26 @@ def attempt_keys(store, config, urls):
 def download(resolver, store, urls, guard):
     keys, outcomes = attempt_keys(store, resolver.config, urls)
 
-    async def process(url, acquire):
-        guard()
-        key = keys[url]
-        request = AcquisitionRequest(
+    requests = {
+        url: AcquisitionRequest(
             operation_id=uuid5(store.run_id, key),
             source_id=uuid5(store.project, "reported-source:" + url),
             url=url,
             profile_ref=resolver.config.profile_ref,
             rights=resolver.config.rights,
         )
-        result = await acquire(store.repo, store.project, request)
-        outcomes[url] = result.model_dump(mode="json")
-        store.put(key, outcomes[url])
+        for url, key in keys.items()
+        if url not in outcomes
+    }
 
-    missing = [url for url in keys if url not in outcomes]
-    if missing:
-        asyncio.run(run_batch(missing, resolver.acquire, process))
+    def completed(url, result):
+        outcomes[url] = result.model_dump(mode="json")
+        store.put(keys[url], outcomes[url])
+
+    if requests:
+        asyncio.run(
+            download_documents(store.repo, store.project, requests, resolver.acquire, completed, guard=guard)
+        )
     return keys, outcomes
 
 

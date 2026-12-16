@@ -251,3 +251,128 @@ def test_pause_during_overlapping_fetches_resumes_from_received_documents(repo, 
         assert all(row["acquisition"]["status"] == "available" for row in result["sources"])
 
     asyncio.run(run())
+
+
+def test_source_window_shares_admission_and_resumes_each_operation_independently(
+    repo, scope, producer, monkeypatch
+):
+    from podgen.sources.acquisition import admission, service
+    from podgen.sources.acquisition.batch import acquire_requests
+    from tests.source_acquisition_support import document, setup
+
+    request, _ = setup(repo, scope, producer)
+    project = scope[0]
+    requests = [
+        request.model_copy(update=dict(operation_id=uuid4(), url=f"https://example.org/article-{n}"))
+        for n in range(3)
+    ]
+    admitted, calls, results = [], [], {}
+    start = admission.start
+
+    def register(repo, project, jobs):
+        admitted.append(len(jobs))
+        return start(repo, project, jobs)
+
+    async def fetch(self, url, profile, **kwargs):
+        calls.append(url)
+        return document(url=url)
+
+    monkeypatch.setattr(admission, "start", register)
+    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+    first = asyncio.run(service.acquire_source(repo, project, requests[1]))
+    asyncio.run(acquire_requests(repo, project, requests, results.__setitem__))
+    assert results[requests[1].url] == first
+    assert admitted == [1, 3]
+    assert sorted(calls) == [r.url for r in requests]
+    assert all(result.status == "available" for result in results.values())
+
+
+@pytest.mark.asyncio
+async def test_window_refills_while_first_url_is_still_downloading(repo, scope, producer, monkeypatch):
+    from podgen.sources.acquisition import service
+    from podgen.sources.acquisition.batch import DOCUMENT_WORKERS, acquire_requests
+    from tests.source_acquisition_support import document, setup
+
+    request, _ = setup(repo, scope, producer)
+    requests = [
+        request.model_copy(update=dict(operation_id=uuid4(), url=f"https://example.org/refill-{n}"))
+        for n in range(DOCUMENT_WORKERS + 1)
+    ]
+    last_started = asyncio.Event()
+
+    async def fetch(self, url, profile, **kwargs):
+        if url == requests[0].url:
+            await last_started.wait()
+        if url == requests[-1].url:
+            last_started.set()
+        return document(url=url)
+
+    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+    results = {}
+    await asyncio.wait_for(acquire_requests(repo, scope[0], requests, results.__setitem__), 10)
+    assert len(results) == len(requests)
+    assert last_started.is_set()
+
+
+@pytest.mark.asyncio
+async def test_document_window_retries_publication_without_repeating_external_work(
+    repo, scope, producer, monkeypatch
+):
+    from podgen.persistence import artifact_batch
+    from podgen.sources.acquisition import service
+    from podgen.sources.acquisition.batch import acquire_requests
+    from podgen.sources.acquisition.store import AcquisitionStore
+    from tests.source_acquisition_support import document, setup
+
+    request, _ = setup(repo, scope, producer)
+    project = scope[0]
+    requests = [
+        request.model_copy(
+            update=dict(operation_id=uuid4(), source_id=uuid4(), url=f"https://example.org/{i}")
+        )
+        for i in range(3)
+    ]
+    calls, extractions, results, publications = [], [], {}, []
+    publish, extract = artifact_batch.publish, service.DocumentExtractors.extract
+
+    def interrupted(repo, tx, project, batch, **kwargs):
+        values = publish(repo, tx, project, batch, **kwargs)
+        if batch.artifacts:
+            publications.append([node.kind for node in batch.artifacts])
+            if len(publications) == 1:
+                raise RuntimeError("interrupted publication")
+        return values
+
+    async def fetch(self, url, profile, **kwargs):
+        calls.append(url)
+        return document(url=url)
+
+    async def count(self, body, *args, **kwargs):
+        extractions.append(body.requested_url)
+        return await extract(self, body, *args, **kwargs)
+
+    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+    monkeypatch.setattr(service.DocumentExtractors, "extract", count)
+    monkeypatch.setattr(artifact_batch, "publish", interrupted)
+    with pytest.raises(RuntimeError, match="interrupted publication"):
+        await acquire_requests(repo, project, requests, results.__setitem__)
+    assert not results
+    for item in requests:
+        store = AcquisitionStore(repo, project, item.operation_id)
+        assert store.get("result") is None and store.get("original:outcome") is None
+    await acquire_requests(repo, project, requests, results.__setitem__)
+    assert sorted(calls) == sorted(extractions) == [r.url for r in requests]
+    assert len(publications) == 2
+    for kinds in publications:
+        assert kinds.count("ProcessingProfile") == 1
+        assert kinds.count("SourceRevision") == kinds.count("SourceRepresentation") == 3
+    for item in requests:
+        source = results[item.url].sources[0]
+        assert source.source_revision_ref.artifact_id == item.source_id
+        representation = repo.get(project, source.representation_refs[0])
+        assert representation.payload["source_revision_ref"] == source.source_revision_ref.model_dump(
+            mode="json"
+        )

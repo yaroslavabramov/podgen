@@ -6,35 +6,17 @@ from podgen.domain.acquisition import AcquisitionRequest, AcquisitionResult
 from podgen.domain.canonical import digest
 from podgen.persistence.acquisition_contracts import JournalBinding
 from podgen.sources.acquisition.batch import DOCUMENT_WORKERS as DOCUMENT_WORKERS
-from podgen.sources.acquisition.batch import run_batch
+from podgen.sources.acquisition.batch import download_documents
 
 
-async def _acquire_one(journal, operation_id, config, key, url, valid, reusable, acquire):
-    outcome = reusable.get(url)
-    if outcome is None:
-        if valid:
-            request = AcquisitionRequest(
-                operation_id=uuid5(operation_id, url),
-                source_id=uuid5(journal.project, "reported-source:" + url),
-                url=url,
-                profile_ref=config.profile_ref,
-                rights=config.rights,
-            )
-            result = await acquire(journal.repo, journal.project, request)
-            if result.acquisition_record_ref == JournalBinding(request.operation_id, "request").reference():
-                # acquire_source commits its own terminal receipt before returning.
-                # A retry enters that same operation and validates its request and result.
-                return result.model_dump(mode="json")
-        else:
-            result = AcquisitionResult(
-                acquisition_record_ref=journal.put(key + ":request", dict(reported_url=url)),
-                sources=[],
-                status="failed",
-                diagnostics=["invalid_reported_source_url"],
-            )
-        outcome = result.model_dump(mode="json")
-    journal.put(key, outcome)
-    return outcome
+def _request(journal, operation_id, config, url):
+    return AcquisitionRequest(
+        operation_id=uuid5(operation_id, url),
+        source_id=uuid5(journal.project, "reported-source:" + url),
+        url=url,
+        profile_ref=config.profile_ref,
+        rights=config.rights,
+    )
 
 
 async def acquire_documents(journal, operation_id, config, root, documents, reusable, acquire):
@@ -44,19 +26,29 @@ async def acquire_documents(journal, operation_id, config, root, documents, reus
     saved = journal.get_many(keys.values())
     outcomes = {url: saved[key] for url, key in keys.items() if key in saved}
 
-    async def process(url, acquire):
-        outcomes[url] = await _acquire_one(
-            journal, operation_id, config, keys[url], url, documents[url], reusable, acquire
-        )
-
-    pending = []
+    requests = {}
     for url, valid in documents.items():
         if url in outcomes:
             continue
-        if not valid or url in reusable:
-            await process(url, acquire)
+        if url in reusable:
+            outcomes[url] = reusable[url]
+        elif not valid:
+            outcomes[url] = AcquisitionResult(
+                acquisition_record_ref=journal.put(keys[url] + ":request", dict(reported_url=url)),
+                sources=[],
+                status="failed",
+                diagnostics=["invalid_reported_source_url"],
+            ).model_dump(mode="json")
         else:
-            pending.append(url)
-    if pending:
-        await run_batch(pending, acquire, process)
+            requests[url] = _request(journal, operation_id, config, url)
+            continue
+        journal.put(keys[url], outcomes[url])
+
+    def completed(url, result):
+        outcomes[url] = result.model_dump(mode="json")
+        expected = JournalBinding(requests[url].operation_id, "request").reference()
+        if result.acquisition_record_ref != expected:
+            journal.put(keys[url], outcomes[url])
+
+    await download_documents(journal.repo, journal.project, requests, acquire, completed)
     return outcomes

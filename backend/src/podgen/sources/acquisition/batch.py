@@ -1,20 +1,45 @@
 """Bounded downloads with one local browser/extractor slot per operation."""
 
 import asyncio
-from functools import partial
+from itertools import batched
 
 from .service import acquire_source
 
 # Each active acquisition may retain a full body.
 DOCUMENT_WORKERS = 3
+# A window holds only metadata, byte proofs and advisory keys. Slow downloads
+# must not leave the other two workers idle after the first three URLs.
+ADMISSION_WINDOW = 10
+
+
+async def download_documents(repo, project, requests, acquire, completed, *, guard=None):
+    """Share one download path across a corpus and subsequent material requests."""
+    if not requests:
+        return
+
+    async def native(urls, transport=None):
+        await acquire_requests(
+            repo, project, (requests[url] for url in urls), completed, transport=transport, guard=guard
+        )
+
+    async def process(url, loader):
+        if guard is not None:
+            guard()
+        completed(url, await loader(repo, project, requests[url]))
+
+    if acquire is acquire_source:
+        return await native(requests)
+    batch = getattr(acquire, "acquire_batch", None)
+    if batch is not None:
+        return await batch(list(requests), process, documents=native)
+    await run_batch(requests, acquire, process)
 
 
 async def run_batch(items, acquire, process):
-    batch = getattr(acquire, "acquire_batch", None)
-    if batch is not None:
-        return await batch(items, process)
-    if acquire is acquire_source:
-        acquire = partial(acquire_source, local_slot=asyncio.Lock())
+    await _run(items, lambda item: process(item, acquire))
+
+
+async def _run(items, process):
     pending = iter(items)
     failure = None
 
@@ -25,7 +50,7 @@ async def run_batch(items, acquire, process):
             if item is None:
                 return
             try:
-                await process(item, acquire)
+                await process(item)
             except asyncio.CancelledError as error:
                 if failure is None:
                     failure = error
@@ -40,3 +65,44 @@ async def run_batch(items, acquire, process):
             group.create_task(worker())
     if failure is not None:
         raise failure
+
+
+async def acquire_requests(repo, project, requests, process, *, transport=None, guard=None):
+    """One admission per download window, independent receipts after each await."""
+    from .admission import authorize_queued, start
+    from .completion import finish
+    from .service import acquire_locked
+    from .store import AcquisitionStore, lock_sources
+
+    local_slot = asyncio.Lock()
+
+    async def window(group):
+        jobs = [(AcquisitionStore(repo, project, r.operation_id), r) for r in group]
+        admissions = start(repo, project, jobs)
+        results = {}
+
+        async def download(index):
+            store, request = jobs[index]
+            profile, saved = admissions[index]
+            # Only the three active workers retain the original and extracted text.
+            jobs[index] = admissions[index] = None
+            if guard is not None:
+                guard()
+            if index >= DOCUMENT_WORKERS:
+                if saved is None:
+                    authorize_queued(store, request)
+                else:
+                    saved = store.get("result")
+            page = transport(request.url) if transport else None
+            results[request.operation_id] = await acquire_locked(
+                store, request, profile, saved, local_slot=local_slot, fetcher=page, extractors=page
+            )
+
+        await _run(range(len(group)), download)
+        committed = finish(repo, project, results)
+        for request in group:
+            process(request.url, committed[request.operation_id])
+
+    for group in batched(requests, ADMISSION_WINDOW):
+        with lock_sources(repo, project, [r.operation_id for r in group]):
+            await window(group)

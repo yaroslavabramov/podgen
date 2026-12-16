@@ -107,7 +107,7 @@ class Contents:
             return {}, None
         return usable_pages(data, set(urls)), record["received_at"].replace("+00:00", "Z")
 
-    async def acquire_batch(self, items, process):
+    async def acquire_batch(self, items, process, *, documents=None):
         plan = self.sources.get(PLAN)
         recovered = plan is not None
         if plan is None:
@@ -120,28 +120,34 @@ class Contents:
             originals[link["target"] if link else None].append(url)
         local_slot = asyncio.Lock()
 
-        async def fallback(repo, project, request):
-            self._check()
-            if self.fallback is acquire_source:
-                return await acquire_source(repo, project, request, local_slot=local_slot)
-            return await self.fallback(repo, project, request)
+        async def group(items, pages, stamp):
+            def transport(url):
+                link = plan["links"].get(url)
+                row = pages.get(link["target"]) if link else None
+                if row:
+                    return Page(url, link, row, stamp)
+                self._check()
+                return None
 
-        for i, urls in enumerate(plan["batches"]):
-            group = [u for target in urls for u in originals[target]]
-            if not group:
-                continue
-            pages, stamp = await self._load(f"contents:{i}", urls, recovered=recovered)
+            if documents is not None and self.fallback is acquire_source:
+                return await documents(items, transport)
 
-            async def acquire(repo, project, request, *, pages=pages, stamp=stamp):
-                link = plan["links"][request.url]
-                row = pages.get(link["target"])
-                if not row:
-                    return await fallback(repo, project, request)
-                page = Page(request.url, link, row, stamp)
+            async def acquire(repo, project, request):
+                page = transport(request.url)
+                if page is None:
+                    if self.fallback is acquire_source:
+                        return await acquire_source(repo, project, request, local_slot=local_slot)
+                    return await self.fallback(repo, project, request)
                 return await acquire_source(
                     repo, project, request, fetcher=page, extractors=page, local_slot=local_slot
                 )
 
-            await run_batch(group, acquire, process)
+            await run_batch(items, acquire, process)
+
+        for i, urls in enumerate(plan["batches"]):
+            selected = [u for target in urls for u in originals[target]]
+            if selected:
+                pages, stamp = await self._load(f"contents:{i}", urls, recovered=recovered)
+                await group(selected, pages, stamp)
         if originals[None]:
-            await run_batch(originals[None], fallback, process)
+            await group(originals[None], {}, None)

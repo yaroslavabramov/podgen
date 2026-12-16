@@ -10,6 +10,7 @@ from podgen.domain.contracts.common import BlobRef
 from podgen.domain.dispatch import before_external, is_hosted
 from podgen.domain.errors import ContractError
 from podgen.persistence.artifact_preparation import verified_bytes
+from podgen.persistence.publication_plan import PublicationBatch
 from podgen.sources.extraction.contracts import ExtractedDocument
 
 from .network import _check_ssrf
@@ -163,8 +164,7 @@ async def extract_document(
         acquisition_ref,
         records[role + ":representation"],
     )
-    store.outcomes[role] = represented
-    return AcquiredSource.model_validate(represented["source"])
+    return _outcome(store, role, represented)
 
 
 def saved_extracted_text(store, source):
@@ -194,6 +194,12 @@ def extraction_failure(
         [type(error).__name__ + ":" + str(error)],
         transfer_failure="size_limit" if isinstance(error, ByteLimitExceeded) else None,
     )
+    return _outcome(store, role, value)
+
+
+def _outcome(store, role, value):
+    if isinstance(value, PublicationBatch):
+        return value
     store.outcomes[role] = value
     return AcquiredSource.model_validate(value["source"])
 

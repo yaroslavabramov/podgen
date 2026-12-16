@@ -1,10 +1,9 @@
 """Production project-audience journal over Repository and immutable runtime records."""
 
 import io
-from contextlib import contextmanager
 from uuid import uuid5
 
-from podgen.domain.acquisition import VERSION, AcquisitionRequest
+from podgen.domain.acquisition import VERSION
 from podgen.domain.contracts.common import CodeProducer
 from podgen.domain.errors import Conflict
 from podgen.persistence.acquisition_contracts import JournalBinding
@@ -20,77 +19,14 @@ class RestrictedSourceBytes(ValueError):
 class AcquisitionStore:
     def __init__(self, repo, project_id, operation_id):
         self.repo, self.project, self.operation = repo, project_id, operation_id
-        self.completion, self.completed = None, None
+        self.completion = None
         self.outcomes, self.texts = {}, {}
         self.initial = {}
 
     def start(self, request):
-        """One SQL boundary owns request registration, config and recovery state."""
-        from podgen.persistence.acquisition_reads import load
-        from podgen.persistence.artifact_batch import publish
-        from podgen.persistence.publication_plan import PublicationBatch, PublicationIdentities
+        from .admission import start
 
-        from .profile import load_profile
-
-        keys = ["request", "result"] + [
-            role + ":" + suffix
-            for role in ("original", "mediawiki", "jina", "promoted_pdf", "browser")
-            for suffix in ("outcome", "original", "source", "extracted", "representation")
-        ]
-        refs = {key: self.ref(key) for key in keys}
-        raw = request.model_dump(mode="json")
-
-        def initialize(tx):
-            loaded = load(self.repo, self.project, tuple(refs.values()))
-            records = {key: loaded.get(ref.record_id) for key, ref in refs.items()}
-            saved = records["request"]
-            # Reconstructed requests inherit the operation's pinned transport on resume.
-            if (
-                saved
-                and isinstance(request, AcquisitionRequest)
-                and "contract" not in request.model_fields_set
-            ):
-                expected = dict(raw, contract=saved["contract"])
-            else:
-                expected = raw
-            if saved is not None and saved != expected:
-                raise Conflict("source_acquisition_record_changed")
-            if records["result"] is not None:
-                return None, records
-            if records["request"] is None:
-                identities = PublicationIdentities(
-                    tx,
-                    (tx.get_transaction(), tx.get_nested_transaction()),
-                    self.project,
-                    frozenset(ref.record_id for ref in refs.values()),
-                    {row["record_id"]: row for row in loaded.rows},
-                )
-                publish(
-                    self.repo,
-                    tx,
-                    self.project,
-                    PublicationBatch(runtimes=(self.node("request", raw),)),
-                    identities=identities,
-                )
-            else:
-                from podgen.persistence.acquisition_policy import JournalBinding, semantic_inputs
-                from podgen.persistence.runtime_records import validate_runtime_inputs
-
-                required = semantic_inputs(JournalBinding(self.operation, "request"), raw)
-                validate_runtime_inputs(self.repo, tx, self.project, required, "project")
-            request_row = next(
-                (row for row in loaded.rows if row["record_id"] == self.ref("request").record_id), None
-            )
-            if request_row is not None and request_row["reference_policy"] == "legacy/1":
-                from .legacy_recovery import decode
-
-                records = decode(tx, self.project, self.operation, records)
-            profile = load_profile(self.repo, self.project, request.profile_ref)
-            return profile, records
-
-        profile, records = archive_write(self.repo, self.project, initialize)
-        self.initial = records
-        return profile, records["result"]
+        return start(self.repo, self.project, [(self, request)])[0]
 
     def stages(self, role, suffixes):
         keys = [role + ":" + suffix for suffix in suffixes]
@@ -167,12 +103,14 @@ class AcquisitionStore:
             operation_id=uuid5(self.operation, key),
         )
 
-    @contextmanager
     def lock(self):
-        with session_locks(
-            self.repo.database,
-            [f"source-acquisition:{self.project}:{self.operation}"],
-            busy=Conflict("source_acquisition_busy"),
-            authorize=lambda tx: self.repo.authorize_project(tx, self.project, write=True),
-        ):
-            yield
+        return lock_sources(self.repo, self.project, [self.operation])
+
+
+def lock_sources(repo, project, operations):
+    return session_locks(
+        repo.database,
+        [f"source-acquisition:{project}:{operation}" for operation in operations],
+        busy=Conflict("source_acquisition_busy"),
+        authorize=lambda tx: repo.authorize_project(tx, project, write=True),
+    )

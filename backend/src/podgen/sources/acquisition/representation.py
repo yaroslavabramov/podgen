@@ -2,6 +2,7 @@
 
 import re
 from bisect import bisect_right
+from dataclasses import replace
 from uuid import uuid5
 
 from podgen.domain.acquisition import AcquiredSource
@@ -133,10 +134,10 @@ def publish_document(
             store.ref(role + ":extracted"),
             prior=source.ref if source is not None else None,
         )
-    source_key = role + ":source"
+    source_key = f"{store.operation}:{role}:source"
     source_changed = source is None or source_body != source.payload
     if source_changed:
-        operation_key = role + ":metadata-source" if source is not None else source_key
+        operation_key = role + ":metadata-source" if source is not None else role + ":source"
         nodes.append(
             ArtifactNode(
                 source_key,
@@ -163,11 +164,12 @@ def publish_document(
         )
         identity = digest(profile_body)
         operation = uuid5(store.project, "source-extractor-profile/1:" + identity)
+        profile_key = f"profile:{operation}"
         from podgen.domain.contracts.common import CodeProducer
 
         nodes.append(
             ArtifactNode(
-                "extractor-profile",
+                profile_key,
                 "ProcessingProfile",
                 profile_body,
                 CodeProducer(
@@ -195,6 +197,7 @@ def publish_document(
                 )
             )
         representation_key = role + ":representation"
+        local_key = f"{store.operation}:{representation_key}"
         payload = dict(
             source_revision_ref=source_ref,
             representation_kind="document_layout"
@@ -203,7 +206,7 @@ def publish_document(
             content_blob=text_proof.ref.model_dump(mode="json"),
             canonical_text_blob=text_proof.ref.model_dump(mode="json"),
             extractor=dict(
-                profile_ref={"$artifact": "extractor-profile"},
+                profile_ref={"$artifact": profile_key},
                 name=extracted.name,
                 version=extracted.version,
                 configuration_hash=digest(configuration),
@@ -221,14 +224,14 @@ def publish_document(
         )
         nodes.append(
             ArtifactNode(
-                representation_key,
+                local_key,
                 "SourceRepresentation",
                 payload,
                 store.producer(representation_key),
                 uuid5(store.operation, representation_key),
             )
         )
-        representation_refs.append({"$artifact": representation_key})
+        representation_refs.append({"$artifact": local_key})
         proofs.append(text_proof)
     prepared = prepare(store.repo, store.project, "SourceRevision", source_body, verified=proofs)
     outcome_key = role + ":outcome"
@@ -243,23 +246,26 @@ def publish_document(
     outcome = dict(source=source_value)
     if transfer_failure:
         outcome["transfer_failure"] = transfer_failure
-    runtime_nodes = [store.node(outcome_key, outcome)]
+    outcome_node = store.node(outcome_key, outcome)
+    runtime_nodes = [replace(outcome_node, key=str(outcome_node.ref.record_id))]
     completed = (
         store.completion(role, outcome, extracted.text if extracted is not None else None)
         if store.completion
         else None
     )
     if completed is not None:
-        runtime_nodes.append(store.node("result", completed))
+        runtime_nodes.append(replace(store.node("result", completed), key=str(store.operation)))
     batch = PublicationBatch(
         artifacts=tuple(nodes), runtimes=tuple(runtime_nodes), external_artifacts=external, prepared=prepared
     )
+    # Only terminal metadata can wait. A fallback needs a durable outcome
+    # and resolved artifact references before it can start another fetch.
+    if completed is not None:
+        return batch
     values = archive_write(
         store.repo, store.project, lambda tx: publish(store.repo, tx, store.project, batch)
     )
-    if "result" in values.payloads:
-        store.completed = values.payloads["result"]
-    return values.payloads[outcome_key]
+    return values.payloads[runtime_nodes[0].key]
 
 
 _NONSPACE = re.compile(r"\S")
