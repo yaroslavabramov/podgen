@@ -16,9 +16,10 @@ npm run --prefix frontend build
 ```
 
 The backend needs an existing authorized project, PostgreSQL and its filesystem
-object store. Migrate the selected database with `alembic upgrade head` from
-`backend/`, using `PODGEN_DATABASE_URL` for that installation. Migration 0037 adds
-only the web adapter's tables and indexes; it preserves production history.
+object store. Stop existing consumers and let their in-flight calls finish. Migrate the selected
+database with `alembic upgrade head` from `backend/`, using
+`PODGEN_DATABASE_URL` for that installation. Migration 0050 marks any
+remaining pre-lease claims as interrupted.
 
 An existing episode can supply the installation's first production preset:
 
@@ -31,11 +32,23 @@ uv run --project backend python -m podgen.web_cli \
   --config tmp/podgen-web.local.json --env-file .env
 ```
 
-Open [Podgen](http://127.0.0.1:8100/). Generation and repair are disabled by default.
-Add `--enable-paid-actions` to enable those user actions. Add
-`--enable-paid-previews` separately for explicitly confirmed conversation auditions.
-Voice samples are provisioned once by the operator; listening is an ordinary audio
-read and never starts or charges generation. Prepare the catalog before serving:
+Open [Podgen](http://127.0.0.1:8100/). The API serves the library independently.
+Start the worker in another terminal for episode commands, including acceptance.
+
+```sh
+uv run --project backend python -m podgen.web_worker_cli \
+  --config tmp/podgen-web.local.json --env-file .env
+```
+
+Generation and repair are off by default. To allow them, add `--enable-paid-actions`
+to **both** commands. For explicitly confirmed conversation auditions, add
+`--enable-paid-previews` on both sides. The API and worker must share the same
+configuration, PostgreSQL database and object store. Put provider credentials in
+the worker environment. Enabling a paid worker allows it to pick up previously
+approved queued work immediately.
+
+Voice samples are provisioned once by the operator. Playback never starts or
+charges generation. The following catalog preparation can incur provider costs.
 
 ```sh
 uv run --project backend python -m podgen.web_voice_samples_cli \
@@ -70,12 +83,20 @@ This is a local operator application, bound to 127.0.0.1. It is not an internet
 account/login service. Never put it behind an external proxy without implementing
 user authentication and a deployment authorization boundary.
 
-The serial consumer owns a PostgreSQL session lock. Browser closure does not stop
-work. A process crash leaves a running command for the next startup to mark
-`interrupted`. Continuing requires an explicit user action; the production journal
-remains responsible for recovering paid work and refusing uncertain resubmission.
-Queued commands survive restarts. Only one active command may exist per episode.
-Pause is a separate control so it can reach an in-flight operation.
+The worker uses a dedicated PostgreSQL session for notifications and readiness.
+Use direct connections or session pooling. One project can run one episode
+command and one preview concurrently, across all processes. The worker defaults
+to one slot per enabled lane. Use `--command-slots` and `--preview-slots` to
+assign up to three active slots per process, or zero to disable a lane.
+
+Closing a tab leaves admitted jobs in the database. When research is still
+running at the provider, the worker releases its slot and checks the same remote
+job again after 15 seconds. Pause cancels queued or waiting work and stops
+in-flight work at the next safe boundary. SIGINT and SIGTERM drain active jobs.
+After a crash, a surviving or restarted worker marks only expired claims
+`interrupted`. A live worker renews its two-minute lease every 40 seconds.
+Continue interrupted work explicitly. The native journals preserve receipts
+and block unsafe resubmission. See the [queue contract](../docs/podcast-production/web-interface.md#worker-lifecycle).
 
 Show edits use compare-and-swap revisions. Episode inputs and downloaded media are
 bound to exact versions. The server checks access at each request. Audio supports
@@ -90,7 +111,7 @@ whole-file hash on every seek.
 npm run --prefix frontend test
 npm run --prefix frontend build
 uv run --project backend pytest -q backend/tests/web
-uv run --project backend ruff check backend/src/podgen/web backend/src/podgen/web_cli.py backend/src/podgen/web_setup_cli.py backend/tests/web
+uv run --project backend ruff check backend/src/podgen/web backend/src/podgen/web_cli.py backend/src/podgen/web_worker_cli.py backend/src/podgen/web_setup_cli.py backend/tests/web
 ```
 
 The [import test](tests/architecture.test.ts) follows TypeScript imports, re-exports,

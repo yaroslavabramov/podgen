@@ -32,7 +32,9 @@ resubmit automatically. Interrupted jobs require explicit continuation. A failed
 reading or incomplete audio cannot become a completed audition. Saving a show
 never starts an audition or requires buying one.
 
-The existing fenced web worker owns consumption of episode and audition jobs.
+The [separate worker](web-interface.md#worker-lifecycle) has dedicated audition
+capacity. Cancellation is available while queued. An interrupted or cancelled
+audition needs a fresh confirmation before another claim.
 Results belong to the actor/project and remain comparable after edits/reloads.
 A result is marked current only when its cast/preset identity matches the draft.
 No production prompt is modified by this feature. Production scripts use

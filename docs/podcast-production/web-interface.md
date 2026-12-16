@@ -24,9 +24,8 @@ checks and a per-process CSRF token protect local actions.
 
 1. Freeze design reference and list supported capabilities.
 2. Add versioned show persistence, bounded episode reads and durable commands.
-3. Add an HTTP adapter and a single fenced background command consumer. A browser
-   disconnect cannot cancel a submitted operation. Interrupted jobs need explicit
-   resumption; the worker never blindly repeats an uncertain paid request.
+3. Separate HTTP admission from worker execution. A browser disconnect cannot
+   cancel a submitted operation. Interrupted jobs need explicit resumption.
 4. Implement the shell, library, show editor, composer, episode tabs and account.
 5. Bind actual WAV playback, findings, repairs, acceptance and downloads to the
    exact episode revision. Serve media with HTTP ranges and fresh authorization.
@@ -111,9 +110,41 @@ Search/filtering runs in PostgreSQL before keyset pagination. Episode listing is
 bounded to 50 items; history to 100. A show catalog is currently bounded to 200
 shows per operator; creation beyond that contract fails explicitly. Larger catalogs
 need a separate paginated catalog workflow.
-A process restart marks claimed commands interrupted and keeps queued commands.
-A second consumer for the same actor/project fails startup. A dead consumer is
-reported by episode reads and blocks new command submission.
+
+## Worker lifecycle
+
+Run `podgen.web_worker_cli` separately from the HTTP process. Each worker
+advertises its enabled capabilities through shared advisory locks on a direct
+PostgreSQL session. Session pooling is compatible. Transaction pooling cannot
+preserve these locks or `LISTEN`. New admissions check the appropriate worker
+capability. Exact retries return the existing job even when workers are offline.
+
+`web_commands` and `web_auditions` retain the authoritative input, queue state
+and claim. Notifications wake consumers. Startup and reconnect always rescan
+durable rows. Consumers claim due jobs with `FOR UPDATE SKIP LOCKED`. A partial
+unique index limits each project to one running job per lane across workers.
+Each worker has separate episode and preview capacities with up to three active
+slots in total. Use more processes to serve additional workspaces.
+
+The database clock controls a 120-second lease renewed every 40 seconds.
+The original token must still be live when updating progress, the production
+head, a delayed handoff or a result. A graceful stop drains work with renewal.
+After hard termination, a consumer marks expired claims interrupted. It never
+sweeps valid claims at startup. New ownership requires explicit user action.
+A fresh confirmation binds the next attempt of a cancelled or interrupted
+preview. An uncertain provider charge may additionally require reconciliation.
+
+A pending research response returns the same command to the queue after a
+15-second delay. The next attempt checks the new episode revision, keeps the
+admitted payload and reopens the existing research job. No slot waits on the
+poll interval. Pause atomically cancels queued work or requests a stop at the
+next dispatch boundary. A later pause also invalidates a claimed resume that
+has yet to enter the production coordinator.
+
+The worker checks its initiating grant on claim, before each provider action and
+at publication of mutable results. A durable dispatch intent and its credit
+reservation share a transaction. Provider I/O starts after commit. An arriving
+receipt remains recordable even if the original lease or grant has ended.
 
 ## Verification
 
@@ -165,10 +196,10 @@ preparation, exact show/episode binding and admission of one deterministic durab
 the production execution lock. Enqueueing rechecks write authorization after
 preparation. A network replay verifies the frozen configuration and reuses its
 original command; once a command exists it does not reopen a research child that
-may already be executing. A failed enqueue leaves recoverable preparation and can
-be retried with the same run ID. The existing serial worker, coordinator, receipts
-and recovery retain ownership of all paid execution. Disabling paid actions rejects
-launch before preparation; worker unavailability is reported before admission.
+may already be executing. New one-click launches commit the episode, command and any
+required credit hold together. An admission failure leaves no new runnable
+command. The worker prepares the deterministic research child on first use.
+Explicit local preparation still supports inspecting that child before launch.
 
 A two-host composer selects one stable `host-1`/`host-2` identity as storyteller.
 The compiler applies the roles to a copy of the saved cast for this episode, leaving
