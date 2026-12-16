@@ -9,6 +9,7 @@ from pydantic import BaseModel, JsonValue
 from .casting.contracts import CastInput
 from .contracts import ShowInput
 from .identity.memberships import Member
+from .issues import Issue
 from .profiles import LongEpisodeLimits
 
 
@@ -141,12 +142,13 @@ class Preview(BaseModel):
     created_at: datetime
     updated_at: datetime
     confirmation: str
-    error_code: str | None
+    error_code: Issue | None
     utterances: list[Line] | None
     has_audio: bool
 
 
 class LocalPreview(Preview):
+    error_code: str | None
     settings: dict[str, JsonValue]
     max_cost_usd: str
     cost: dict[str, JsonValue] | None

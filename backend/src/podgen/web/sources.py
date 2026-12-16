@@ -1,11 +1,11 @@
 """Public source catalog: retained titles, resolved origins and acquisition state."""
 
 import re
-from urllib.parse import urlsplit
 from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.research.hosted.journal import ResearchJournal
+from podgen.sources.acquisition.network import validate_destination
 
 
 def origin_url(value):
@@ -34,8 +34,16 @@ def sources(repo, project, row):
                 )
     values = {}
     for source in records:
-        url = origin_url(source.get("resolved_url") or source["reported_url"])
-        domain = urlsplit(url).hostname or "Source"
+        # Reports can include unacquired, malformed links. Never resolve a
+        # destination while browsing or turn a non-web scheme into a hyperlink.
+        raw = source.get("resolved_url") or source.get("reported_url")
+        if not isinstance(raw, str) or re.search(r"[\s\x00-\x1f\x7f\\]", raw):
+            continue
+        url = origin_url(raw)
+        try:
+            domain = validate_destination(url)
+        except ValueError:
+            continue
         label = source.get("reported_label") or ""
         if domain == "vertexaisearch.cloud.google.com" and re.fullmatch(
             r"[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", label

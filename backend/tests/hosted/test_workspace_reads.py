@@ -52,3 +52,24 @@ def test_workspace_reads_use_one_fresh_snapshot_even_with_a_worker(platform, iss
         assert not browser.get(root + episode).json()["worker_available"]
         assert browser.post("/api/auth/logout").status_code == 204
         assert browser.get(root + episode).status_code == 401
+
+
+def test_archived_engine_diagnostics_are_not_part_of_the_browser_contract(platform, issuer, database):
+    with client(platform) as browser:
+        session = login(browser, issuer)
+        root = prefix(session)
+        body = episode_body(create_show(browser, root))
+        response = browser.post(root + "/episodes", json=body)
+        assert response.status_code == 201
+        with database.transaction() as tx:
+            query(
+                tx,
+                """UPDATE episode_production_runs SET status='needs_attention',
+                       progress=progress || jsonb_build_object('error_code','InternalStorageError')
+                    WHERE project_id=:p AND run_id=:r""",
+                p=UUID(session["workspaces"][0]["project_id"]),
+                r=UUID(body["run_id"]),
+            )
+        detail = browser.get(root + "/episodes/" + body["run_id"])
+        assert detail.json()["error_code"] == "needs_attention"
+        assert "InternalStorageError" not in browser.get(root + "/episodes").text

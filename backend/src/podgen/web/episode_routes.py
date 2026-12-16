@@ -175,7 +175,11 @@ def routes(*, hosted):
             commands.pause(ctx.store, identity)
             return ctx.store.episode_rows(identity=identity)[0]
 
-    @router.post("/{identity}/commands", status_code=202, response_model=views.Command)
+    @router.post(
+        "/{identity}/commands",
+        status_code=202,
+        response_model=views.Command if hosted else views.LocalCommand,
+    )
     def command(ctx: Configured, identity: UUID, body: command_input, quote_hash: QuoteHash = None):
         return episodes.submit_command(
             ctx.store, ctx.config, identity, body, quote_hash=quote_hash, available=ctx.available

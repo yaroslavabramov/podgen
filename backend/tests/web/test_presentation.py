@@ -137,6 +137,19 @@ def test_source_catalog_keeps_titles_publishers_and_canonical_links():
             status="available",
         ),
         dict(reported_url="https://example.com/paper", title="Duplicate", status="not_acquired"),
+        *(
+            dict(reported_url=url, title="Invalid", status="not_acquired")
+            for url in (
+                "javascript:void(0)",
+                "data:text/plain,untrusted",
+                "file:///private/file",
+                "https://user:pass@example.org",
+                "https://[",
+                "https://example.org:123456",
+                "https://example.org\n",
+                "https://example.org\\@elsewhere.test",
+            )
+        ),
     ]
     repo = SimpleNamespace(get_runtime=lambda *_: dict(content=dict(sources=records)))
     row = dict(progress=dict(materials_ref=dict(record_kind="user_input", record_id=str(uuid4()))))

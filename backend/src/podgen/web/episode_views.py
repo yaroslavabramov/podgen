@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, JsonValue
 
+from .issues import Issue
 from .views import Line
 
 
@@ -26,7 +27,7 @@ class Episode(BaseModel):
     target_seconds: int
     created_at: datetime
     updated_at: datetime
-    error_code: str | None
+    error_code: Issue | None
     acceptance: Acceptance | None
     verified_audio: bool
     show_id: UUID | None
@@ -35,11 +36,13 @@ class Episode(BaseModel):
     command_id: UUID | None
     operation: str | None
     command_status: str | None
-    command_error: str | None
+    command_error: Issue | None
     active: bool
 
 
 class LocalEpisode(Episode):
+    error_code: str | None
+    command_error: str | None
     target_seconds: str
     acceptance: dict[str, JsonValue] | None
 
@@ -73,6 +76,10 @@ class Command(BaseModel):
     command_id: UUID
     operation: str
     status: str
+    error_code: Issue | None
+
+
+class LocalCommand(Command):
     error_code: str | None
 
 
