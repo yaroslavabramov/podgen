@@ -4,6 +4,7 @@ import argparse
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from decimal import Decimal
 from itertools import batched
 from threading import Lock
@@ -18,7 +19,7 @@ from podgen.web.casting import catalog
 from podgen.web.casting.samples import VoiceSamples, specification
 from podgen.web.casting.voices import VoiceLibrary
 from podgen.web.config import WebConfig
-from podgen.web.storage import open_store
+from podgen.web.storage import S3Storage, open_store
 from podgen.web.store import WebStore
 
 
@@ -104,20 +105,28 @@ def main():
         parser.error("preparation requires a nonnegative --max-cost-usd")
     if args.env_file:
         load_dotenv(args.env_file, override=False)
-    config = WebConfig.load(args.config)
-    if not config.project or not config.actor:
+    config = WebConfig.load(args.config, worker=True)
+    if config.hosted or not config.project or not config.actor:
         parser.error("an operator project and actor are required")
-    repo = Repository(
-        Database(config.database_url), open_store(config.objects), config.actor, purpose="evaluation"
-    )
-    samples = VoiceSamples(WebStore(repo, config.project))
-    voices = VoiceLibrary(authorize=lambda: samples.authorize(write=True))
-    try:
-        samples.web.validate_installation()
+    if args.publish_catalog and not isinstance(config.objects, S3Storage):
+        parser.error("--publish-catalog requires the shared S3 bucket")
+    with ExitStack() as cleanup:
+        database = Database(config.database_url)
+        cleanup.callback(database.engine.dispose)
+        # Withdrawal is a database operation. It must work during a storage outage.
+        objects = None
+        if args.revoke is None:
+            objects = open_store(config.objects)
+            cleanup.callback(objects.close)
+        repo = Repository(database, objects, config.actor, purpose="evaluation")
+        web = WebStore(repo, config.project)
+        web.validate_installation()
         if args.revoke is not None:
-            catalog.revoke(samples.web, args.revoke)
+            catalog.revoke(web, args.revoke)
             print(json.dumps(dict(revoked=args.revoke)))
             return
+        samples = VoiceSamples(web)
+        voices = VoiceLibrary(authorize=lambda: samples.authorize(write=True))
         result = provision(
             samples,
             config.presets.values(),
@@ -130,9 +139,6 @@ def main():
         print(json.dumps(result, ensure_ascii=False, indent=2))
         if any(row["status"] == "failed" for row in result["results"]):
             raise SystemExit(1)
-    finally:
-        repo.objects.close()
-        repo.database.engine.dispose()
 
 
 if __name__ == "__main__":

@@ -48,7 +48,7 @@ conclusions in evals/reports.
 
 [Qualification and remaining limits](../../evals/reports/operations.md#casting).
 
-## Prebuilt catalog sample ownership (2026-12-02 correction)
+## Prebuilt catalog sample ownership
 
 Catalog samples are installation content, provisioned by the operator before
 serving voices. Browsers never admit or start voice sample generation. They read
@@ -60,11 +60,39 @@ remain separate user-initiated content.
 existing native voice-sample journal exclusively owns dispatch, budget, receipts,
 unknown outcomes and processing. Keys include exact prepared provider request,
 processing contract and loudness, excluding show/actor/preset names and prices.
-Results are shared within the authorized project. A batch preflights the sum of
+By default, results stay in the operator project. A batch preflights the sum of
 reservations for missing unique samples against an explicit operator budget;
 completed work is skipped. Incomplete native journals resume their exact saved
 configuration. Unknown outcomes never trigger another submit. No user-facing
 queue or synthetic completion state is introduced.
+
+### Publishing samples to hosted workspaces
+
+Use a separate local-mode operator configuration. It must point to the hosted
+PostgreSQL database and [private S3 bucket](blob-publication.md#hosted-storage-and-playback).
+Its project must have no workspace and the configured actor must have the
+`operator` role. Select compatible synthesis profiles and languages in its
+presets. Provider credentials belong to the operator process. The hosted API
+lists built-in Gemini voices and approved catalog entries without a provider key.
+
+Run the following commands from the backend environment. The first discovers
+voices and releases an already prepared catalog. A zero spending cap stops the
+batch if new reservations are required. Only set a positive cap with an approved
+budget. Omitting `--publish-catalog` prepares private project samples as before.
+
+```sh
+python -m podgen.web_voice_samples_cli --config operator.json --publish-catalog --max-cost-usd 0
+python -m podgen.web_voice_samples_cli --config operator.json --revoke SAMPLE_KEY
+```
+
+The publication command prints each approved voice ID and its sample key. The
+second command permanently withdraws one key. It requires PostgreSQL alone.
+Rerunning publication skips withdrawn keys before budgeting. Once a complete
+batch succeeds, the catalog links each approved native listening copy without
+copying audio to tenant projects. Existing and new workspaces use these links
+immediately. Every playback request rechecks the caller, the publisher's role,
+the exact recording binding and withdrawals. Personal previews and unreleased
+operator samples remain private.
 
 ## Language and host count
 

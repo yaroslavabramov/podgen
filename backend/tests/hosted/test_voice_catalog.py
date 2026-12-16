@@ -1,5 +1,6 @@
 """A tenant can hear released samples, never browse the publishing project's private recordings."""
 
+import sys
 from dataclasses import replace
 from decimal import Decimal
 from uuid import uuid4
@@ -7,6 +8,7 @@ from uuid import uuid4
 import pytest
 from starlette.requests import Request
 
+from podgen import web_voice_samples_cli as cli
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one, query
 from podgen.web import playback
@@ -92,7 +94,13 @@ def test_only_an_explicit_release_is_playable_across_workspaces(repo, scope, ope
         catalog.revoke(tenant, key)
     with pytest.raises(AccessDenied):
         catalog.publish(WebStore(tenant.repo, tenant.project), {})
-    catalog.revoke(publisher, key)
+    config = cli.WebConfig(
+        database.engine.url, publisher.project, repo.actor_id, objects.root, {operator.id: operator}
+    )
+    monkeypatch.setattr(cli.WebConfig, "load", lambda *args, **kwargs: config)
+    monkeypatch.setattr(cli, "open_store", lambda *_: pytest.fail("object storage unavailable"))
+    monkeypatch.setattr(sys, "argv", ["samples", "--config", "operator.json", "--revoke", key])
+    cli.main()
     catalog.revoke(publisher, key)
     with pytest.raises(AccessDenied):
         source.authorize()
@@ -102,3 +110,14 @@ def test_only_an_explicit_release_is_playable_across_workspaces(repo, scope, ope
     repeated = publish()
     assert repeated["published"] == [] and repeated["withdrawn"] == [key]
     assert len(speech.calls) == 1
+
+
+def test_operator_cannot_publish_local_paths_to_the_shared_catalog(repo, scope, monkeypatch, capsys):
+    config = cli.WebConfig(repo.database.engine.url, scope[0], repo.actor_id, repo.objects.root, {})
+    monkeypatch.setattr(cli.WebConfig, "load", lambda *args, **kwargs: config)
+    monkeypatch.setattr(
+        sys, "argv", ["samples", "--config", "operator.json", "--publish-catalog", "--max-cost-usd", "0"]
+    )
+    with pytest.raises(SystemExit):
+        cli.main()
+    assert "shared S3 bucket" in capsys.readouterr().err
