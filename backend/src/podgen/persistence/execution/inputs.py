@@ -15,6 +15,7 @@ from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, one, query
 
+from ..project_access import LOCK_MEMBER
 from .expansions import previous_resources, store
 from .live import INPUT_BATCH, StaleInputs, authorize
 from .live_query import STALE_ROOTS_SQL
@@ -77,21 +78,27 @@ def bind(repo, project, run_id, roots):
     """Only input/admission owners call this; publication never adds unknown refs."""
     roots = tuple(roots)
 
-    def write(tx):
-        repo.authorize_project(tx, project, write=True)
+    def acquire(tx):
         current = one(
             tx,
-            """SELECT w.actor_id,latest.* FROM evaluation_writing_runs w
+            f"""WITH {LOCK_MEMBER}
+            SELECT member.role,latest.* FROM member CROSS JOIN evaluation_writing_runs w
             LEFT JOIN LATERAL (
                 SELECT * FROM execution_input_sets WHERE project_id=w.project_id AND run_id=w.run_id
                 ORDER BY generation DESC LIMIT 1
-            ) latest ON true WHERE w.project_id=:p AND w.run_id=:r""",
+            ) latest ON true WHERE w.project_id=:p AND w.run_id=:r AND w.actor_id=:actor""",
             p=project,
             r=run_id,
+            actor=repo.actor_id,
         )
-        if current is None or current["actor_id"] != repo.actor_id or repo.purpose != "evaluation":
+        if current is None or repo.purpose != "evaluation":
             raise AccessDenied()
-        previous = {k: v for k, v in current.items() if k != "actor_id"} if current["set_id"] else None
+        previous = dict(current)
+        member = {"role": previous.pop("role")}
+        return member, previous if previous["set_id"] else None
+
+    def write(tx, previous):
+        repo.authorize_project(tx, project, write=True)
         # Purpose is part of the root identity. Promotion to generation must
         # perform its own walk even for an existing evaluation reference.
         known = _indexed(previous["roots"]) if previous else {}
@@ -122,7 +129,7 @@ def bind(repo, project, run_id, roots):
         authorize(repo, tx, project, row["set_id"], action=True)
         return row
 
-    return publish_with_refresh(repo, project, write)
+    return publish_with_refresh(repo, project, write, acquire=acquire)
 
 
 def publish_with_refresh(repo, project, write, *, acquire=None):

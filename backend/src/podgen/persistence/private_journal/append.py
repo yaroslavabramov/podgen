@@ -8,6 +8,7 @@ from podgen.persistence.execution.live_query import authorization_for
 from podgen.persistence.object_versions import retired
 from podgen.persistence.project_access import LOCK_MEMBER, allows_evaluation
 
+from . import bindings
 from .encoding import JSON_COLUMNS
 from .objects import catalog
 
@@ -103,7 +104,8 @@ def append(tx, repo, project, publication, *, uploaded, versions):
     tables, catalog_result, objects = catalog(
         list(dict.fromkeys(o.reference for o in command.objects.values()))
     )
-    retirement, bindings = retired(versions)
+    retirement, version_params = retired(versions)
+    sources = bindings.selection(publication.basis.sources, command, params) if uploaded else "NULL"
     collision = _COLLISION if row["archive_ids"] else "false"
     result = one(
         tx,
@@ -123,13 +125,13 @@ def append(tx, repo, project, publication, *, uploaded, versions):
               AND NOT denied AND allowed AND cardinality(stale_sets)=0
         ), appended AS ({entry}), advanced AS ({advance})
         {tables}
-        SELECT c.*,{retirement} AS retired,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}
+        SELECT c.*,{sources} AS sources,{retirement} AS retired,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}
         FROM checked c""",
         **params,
         **values,
         **fields,
         **objects,
-        **bindings,
+        **version_params,
         r=command.run_id,
         expected=command.expected_revision,
         owned=row["owned_hashes"],
@@ -137,6 +139,8 @@ def append(tx, repo, project, publication, *, uploaded, versions):
     if result is None or result["denied"] or not allows_evaluation(repo.purpose, result["role"]):
         raise AccessDenied()
     live.check_result(project, result)
+    if uploaded:
+        bindings.validate(tx, project, command, publication.basis.sources, result["sources"])
     if result["current_revision"] == command.expected_revision:
         if result["collision"]:
             raise Conflict("private_archive_reference_already_owned")

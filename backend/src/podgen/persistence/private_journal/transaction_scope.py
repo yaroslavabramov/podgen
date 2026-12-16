@@ -7,7 +7,7 @@ from podgen.persistence.database import query
 from podgen.persistence.execution import live
 from podgen.persistence.project_access import allows_evaluation
 
-from . import accounting
+from . import accounting, bindings
 
 _PARENT_FIELDS = (
     "entry_id",
@@ -22,7 +22,7 @@ _PARENT_FIELDS = (
     "owned_hashes",
 )
 _PARENT_COLUMNS = ",".join(f"e.{name} AS parent_{name}" for name in _PARENT_FIELDS)
-_EXTRA = {"member_role", "denied", "stale_sets", "allowed", "prior_charges"}
+_EXTRA = {"member_role", "denied", "stale_sets", "allowed", "prior_charges", "sources"}
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,7 @@ class Basis:
     head: dict | None
     parents: dict
     charges: dict
+    sources: tuple
 
     @property
     def revision(self):
@@ -57,11 +58,15 @@ def load(repo, tx, project, command):
     parent_hashes = " || e.owned_hashes" if command.parents else ""
     requests = [(command.input_set_id, command.action)]
     decision, params = live.decision(repo, project, requests)
+    refs = bindings.collect(command)
+    # Resolve parent-owned references first. Joining their bindings here would
+    # repeat the same result for every parent, even on purely private transitions.
+    sources = "NULL" if command.parents else bindings.selection(refs, command, params)
     rows = (
         query(
             tx,
             f"""WITH access_check AS MATERIALIZED ({decision})
-        SELECT {columns}m.role AS member_role,a.*,({prior}) AS prior_charges,
+        SELECT {columns}m.role AS member_role,a.*,({prior}) AS prior_charges,{sources} AS sources,
         EXISTS(SELECT 1 FROM execution_entry_denials
           WHERE project_id=:p AND entry_id=ANY(CAST(:parents AS uuid[]))) OR
         EXISTS(SELECT 1 FROM blob_access_revocations
@@ -102,7 +107,9 @@ def load(repo, tx, project, command):
     head = None
     if row["revision"] is not None:
         head = {k: v for k, v in row.items() if not k.startswith("parent_") and k not in _EXTRA}
-    result = Basis(head, parent_rows, row["prior_charges"] or {})
+    external = tuple(bindings.external(refs, command, parent_rows))
+    bindings.validate(tx, project, command, external, row["sources"])
+    result = Basis(head, parent_rows, row["prior_charges"] or {}, external)
     # Only references to an older input generation can require a second decision.
     extra = [pair for pair in result.sets(command) if pair[0] != command.input_set_id]
     if extra:

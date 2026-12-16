@@ -13,7 +13,7 @@ from podgen.persistence.execution.live import authorize_many
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import authorized_read
 
-from . import bindings, control, privacy, transaction_scope
+from . import control, privacy, transaction_scope
 from .accounting import changes
 from .append import append
 from .contracts import Checkpoint, PrivateBytes, PrivateObjectUse
@@ -56,7 +56,6 @@ def _resolve(tx, project, command, fingerprint):
 
 def _prepare(repo, tx, project, command, body, fingerprint):
     basis = transaction_scope.load(repo, tx, project, command)
-    bindings.validate(tx, project, command, basis.parents)
     for obj in command.objects.values():
         if isinstance(obj, PrivateObjectUse):
             parent = basis.parents.get(obj.owner_entry_id)
@@ -93,9 +92,6 @@ def _publish(repo, project, command, body, fingerprint):
         # expected revision. A changed revision cannot apply a stale delta.
         publication = staged or _prepare(repo, tx, project, command, body, fingerprint)
         result = append(tx, repo, project, publication, uploaded=staged is not None, versions=versions)
-        if staged is not None:
-            # A rebuilt input generation must still declare these exact bindings.
-            bindings.validate(tx, project, command, publication.basis.parents)
         if result["current_revision"] != command.expected_revision:
             _resolve(tx, project, command, fingerprint)
         state = (result["episode_epoch"], result["desired_state"]) if "episode_epoch" in result else None

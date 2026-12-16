@@ -126,3 +126,81 @@ def test_head_explicit_clear_and_unknown_submit_cannot_restart(private):
                 head=HeadChange(phase="counting"),
             ),
         )
+
+
+@pytest.mark.parametrize(
+    ("mutation", "error", "reason"),
+    [
+        ("DELETE FROM execution_series_resources", ContractError, "unbound_private_checkpoint_source"),
+        ("UPDATE execution_series_resources SET binding='{}'::jsonb", AccessDenied, "reference_unavailable"),
+    ],
+)
+def test_source_binding_is_checked_again_after_upload(private, monkeypatch, mutation, error, reason):
+    from podgen.persistence.private_journal import writer
+
+    repo, project, command = private
+    with repo.database.read_transaction() as tx:
+        source = one(
+            tx,
+            """SELECT binding FROM execution_input_resources
+            WHERE project_id=:p AND set_id=:s AND resource_kind='runtime'""",
+            p=project,
+            s=command.input_set_id,
+        )["binding"]
+    obj = prepare(b"synthetic local content", project)
+    view = dict(
+        record_id=str(command.archive_id("request")),
+        record_kind="tool_execution",
+        payload=dict(source=source, body=obj.reference.model_dump(mode="json")),
+    )
+    command = replace(command, views=(view,), objects=dict(raw=obj))
+    upload = writer.upload
+
+    def change_binding(repo, project, values):
+        versions = upload(repo, project, values)
+        with repo.database.transaction() as tx:
+            result = query(
+                tx,
+                f"""{mutation}
+                WHERE project_id=:p AND run_id=:r AND resource_kind='runtime' AND identity=:i""",
+                p=project,
+                r=command.run_id,
+                i=source["record_id"],
+            )
+            assert result.rowcount == 1
+        return versions
+
+    monkeypatch.setattr(writer, "upload", change_binding)
+    with pytest.raises(error, match=reason):
+        commit(repo, project, command)
+    with repo.database.read_transaction() as tx:
+        assert not one(
+            tx,
+            "SELECT 1 FROM execution_entries WHERE project_id=:p AND run_id=:r",
+            p=project,
+            r=command.run_id,
+        )
+
+
+def test_checkpoint_validates_all_pages_of_external_sources(private, monkeypatch):
+    from podgen.persistence.execution.inputs import bind
+    from podgen.persistence.private_journal import bindings
+    from podgen.runtime.evaluation.journal import EvaluationJournal
+
+    repo, project, command = private
+    monkeypatch.setattr(bindings, "PAGE", 1)
+    journal = EvaluationJournal(repo, project)
+    refs = [journal.record(dict(number=n), kind="user_input").model_dump(mode="json") for n in range(3)]
+    bound = bind(repo, project, command.run_id, [dict(purpose="evaluation", ref=r) for r in refs[:2]])
+
+    def checkpoint(sources):
+        view = dict(
+            record_id=str(command.archive_id("request")),
+            record_kind="tool_execution",
+            payload=dict(sources=sources),
+        )
+        return replace(command, views=(view,), input_set_id=bound["set_id"])
+
+    with pytest.raises(ContractError, match="unbound_private_checkpoint_source"):
+        commit(repo, project, checkpoint(refs))
+    assert commit(repo, project, checkpoint(refs[:2]))["created"]
