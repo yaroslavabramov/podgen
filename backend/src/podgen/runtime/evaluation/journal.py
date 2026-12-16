@@ -12,6 +12,7 @@ from podgen.persistence.database import one, query
 from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.project_access import require_evaluation
 from podgen.persistence.runtime_records import append_runtime
+from podgen.persistence.text_source import text_projections
 
 from .attempts import validate_lineage
 from .contracts import command_payload
@@ -53,7 +54,8 @@ class EvaluationJournal:
             if not held:
                 raise Conflict("evaluation_run_busy")
             try:
-                yield
+                with text_projections():
+                    yield
             finally:
                 query(connection, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=key)
 

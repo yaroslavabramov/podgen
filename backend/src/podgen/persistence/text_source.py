@@ -1,18 +1,14 @@
 """Authorized, checksum-verified Unicode ranges without retaining a corpus in RAM."""
 
 import codecs
-import tempfile
 from contextlib import contextmanager
-from pathlib import Path
-from threading import Lock
 
 from podgen.domain.contracts.common import ArtifactRef
-from podgen.domain.errors import AccessDenied
+from podgen.domain.errors import AccessDenied, ContractError
 
 from .read_authorization import checked_node, object_io, read_connection, read_operation
-
-_CACHE = tempfile.TemporaryDirectory(prefix="podgen-unicode-")
-_LOCK = Lock()
+from .text_projections import ProjectionFiles, active_files
+from .text_projections import text_projections as text_projections
 
 
 def _authorize_binding(repo, project, reference, blob, prepared=None):
@@ -58,9 +54,9 @@ class VerifiedText:
     def __init__(self, repo, project, reference, blob):
         self.repo, self.project, self.reference, self.blob = repo, project, reference, blob
         self.prepared = None
-        self.blob_project = project
         self.sha256 = blob.sha256
-        self.path = Path(_CACHE.name) / blob.sha256
+        self._local = None
+        self._length = None
 
     def bind_execution(self, store, run_id):
         self.repo = store.repo
@@ -76,58 +72,65 @@ class VerifiedText:
             other.repo.actor_id,
         )
 
+    def _write_projection(self, owner, output):
+        decoder = codecs.getincrementaldecoder("utf-8")()
+        remaining = self.blob.byte_length
+        with object_io(self.repo):
+            for chunk in self.repo.objects.iter_read(owner, self.blob):
+                remaining -= len(chunk)
+                if remaining < 0:
+                    raise ContractError("blob_integrity_error")
+                output.write(decoder.decode(chunk).encode("utf-32-le"))
+        if remaining:
+            raise ContractError("blob_integrity_error")
+        output.write(decoder.decode(b"", final=True).encode("utf-32-le"))
+
+    @contextmanager
     def _ensure(self):
-        if self.path.exists():
-            return
-        with _LOCK:
-            if self.path.exists():
-                return
-            decoder = codecs.getincrementaldecoder("utf-8")()
-            # Publish only after the complete raw stream passed checksum/length
-            # verification and strict UTF-8 decoding. The cache is a projection.
-            with tempfile.NamedTemporaryFile(dir=_CACHE.name, delete=False) as output:
-                temporary = Path(output.name)
-                try:
-                    with object_io(self.repo):
-                        for chunk in self.repo.objects.iter_read(self.blob_project, self.blob):
-                            output.write(decoder.decode(chunk).encode("utf-32-le"))
-                    output.write(decoder.decode(b"", final=True).encode("utf-32-le"))
-                    output.flush()
-                    temporary.replace(self.path)
-                finally:
-                    temporary.unlink(missing_ok=True)
+        files = active_files()
+        if files is None:
+            # Standalone users retain a single projection for this value only.
+            if self._local is None:
+                self._local = ProjectionFiles(max_files=1)
+            files = self._local
+        # A concurrent builder can be waiting on a remote object. Wait for
+        # the projection before opening this reader's authorization snapshot.
+        with (
+            files.access() as get,
+            authorized_blob(self.repo, self.project, self.reference, self.blob, self.prepared) as owner,
+        ):
+            key = self.sha256, self.blob.byte_length
+            stream, size = get(key, lambda output: self._write_projection(owner, output))
+            yield stream, size // 4
+        self._length = size // 4
 
     def verify(self):
-        with authorized_blob(self.repo, self.project, self.reference, self.blob, self.prepared) as owner:
-            self.blob_project = owner
-            self._ensure()
+        with self._ensure():
+            pass
 
     def authorize(self):
         """Check this exact binding for metadata use, without opening its content."""
         _authorize_binding(self.repo, self.project, self.reference, self.blob, self.prepared)
 
     def __len__(self):
-        if not self.path.exists():
+        if self._length is None:
             self.verify()
-        return self.path.stat().st_size // 4
+        return self._length
 
     def __getitem__(self, key):
-        with authorized_blob(self.repo, self.project, self.reference, self.blob, self.prepared) as owner:
-            self.blob_project = owner
-            self._ensure()
-            length = self.path.stat().st_size // 4
+        with self._ensure() as (stream, length):
             if isinstance(key, slice):
                 start, stop, step = key.indices(length)
                 if step != 1:
-                    return str(self)[key]
+                    stream.seek(0)
+                    return stream.read().decode("utf-32-le")[key]
             else:
                 start = key + length if key < 0 else key
                 if not 0 <= start < length:
                     raise IndexError(key)
                 stop = start + 1
-            with self.path.open("rb") as stream:
-                stream.seek(start * 4)
-                return stream.read(max(0, stop - start) * 4).decode("utf-32-le")
+            stream.seek(start * 4)
+            return stream.read(max(0, stop - start) * 4).decode("utf-32-le")
 
     def __str__(self):
         return self[:]

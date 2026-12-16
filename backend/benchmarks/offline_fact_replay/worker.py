@@ -56,7 +56,7 @@ with database.read_transaction() as tx:
 assert legacy == dict(documents=51, chunks=1227), legacy
 metrics = Metrics(database, objects)
 original_slice = VerifiedText.__getitem__
-original_ensure = VerifiedText._ensure
+original_write = VerifiedText._write_projection
 
 
 def read_projection(self, key):
@@ -65,16 +65,13 @@ def read_projection(self, key):
     return result
 
 
-def ensure_projection(self):
-    existing = self.path.exists()
-    result = original_ensure(self)
-    if not existing:
-        objects.counts["unicode_projection_created_bytes"] += self.path.stat().st_size
-    return result
+def write_projection(self, owner, stream):
+    original_write(self, owner, stream)
+    objects.counts["unicode_projection_created_bytes"] += stream.tell()
 
 
 VerifiedText.__getitem__ = read_projection
-VerifiedText._ensure = ensure_projection
+VerifiedText._write_projection = write_projection
 
 for cls, method in [
     (EvaluationJournal, "read"),

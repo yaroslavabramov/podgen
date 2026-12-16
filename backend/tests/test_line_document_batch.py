@@ -68,7 +68,7 @@ def test_resumed_source_mapping_does_not_materialize_all_old_bodies(reader, monk
 
     def count(text):
         opened.append(text.reference)
-        ensure(text)
+        return ensure(text)
 
     monkeypatch.setattr(VerifiedText, "_ensure", count)
     assert resumed.source_for(URLS[0], "S12") == "S12"
