@@ -46,22 +46,34 @@ class RuntimeFacts:
         self.rows, self.references, self.missing = {}, {}, set()
         self.semantic_sources = {}
         self.checked_provenance = set()
+        self.bound_artifacts = set()
 
     def prefetch(self, project, references, *, blob_keys=()):
         self._closure(project, [reference.record_id for reference in references], blob_keys=blob_keys)
 
-    def require(self, repo, project, references, *, blob_keys=()):
+    def require(self, repo, project, references, *, blob_keys=(), use_bindings=False):
         from .private_journal.semantic_access import authorize_closure
 
-        self.prefetch(project, references, blob_keys=blob_keys)
-        authorize_closure(repo, self, project, references)
+        # Compilation must walk every edge so it can emit complete resources.
+        # A normal evaluation read can discharge matching edges from a live set.
+        deferred = self._closure(
+            project,
+            [reference.record_id for reference in references],
+            blob_keys=blob_keys,
+            defer_artifacts=use_bindings and repo.purpose == "evaluation",
+        )
+        authorize_closure(repo, self, project, references, artifacts=deferred)
+        if deferred:
+            self.artifacts.expand(
+                ref.revision_id for ref in deferred if (project, ref) not in self.bound_artifacts
+            )
 
     def row(self, project, reference):
         self._closure(project, [reference.record_id])
         row = self.rows.get((project, reference.record_id))
         return row if row is not None and row["record_kind"] == reference.record_kind else None
 
-    def _closure(self, project, identities, *, blob_keys=()):
+    def _closure(self, project, identities, *, blob_keys=(), defer_artifacts=False):
         from .runtime_frontier import load
 
         if self.publication is not None:
@@ -115,13 +127,15 @@ class RuntimeFacts:
             self.missing.update((project, identity) for identity in unknown - found)
         # Live blob/role/privacy facts are loaded into this snapshot only, even
         # when every immutable runtime edge came from the invocation owner.
-        artifact_ids, blob_keys = set(), set(blob_keys)
+        artifacts, blob_keys = set(), set(blob_keys)
         for identity in loaded:
             references = self.references[project, identity]
-            artifact_ids.update(ref.revision_id for ref in references if isinstance(ref, ArtifactRef))
+            artifacts.update(ref for ref in references if isinstance(ref, ArtifactRef))
             blob_keys.update(ref.storage_key for ref in references if isinstance(ref, BlobRef))
-        self.artifacts.expand(artifact_ids)
+        if not defer_artifacts:
+            self.artifacts.expand(ref.revision_id for ref in artifacts)
         self._live_facts(project, loaded, blob_keys)
+        return artifacts if defer_artifacts else None
 
     def _accept(self, row):
         key = row["project_id"], row["record_id"]

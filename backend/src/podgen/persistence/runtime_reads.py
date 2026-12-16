@@ -11,7 +11,7 @@ from .read_authorization import read_connection
 
 def _authorize(repo, tx, project, references, *, existing_only=False):
     facts = access_facts(repo, tx).runtimes
-    facts.require(repo, project, references)
+    facts.require(repo, project, references, use_bindings=True)
     if existing_only:
         # Absence comes from the metadata query. A present row with the wrong
         # kind or an inaccessible dependency must fail the entire read.

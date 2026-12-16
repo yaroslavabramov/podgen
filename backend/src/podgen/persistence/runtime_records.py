@@ -83,7 +83,9 @@ def validate_runtime_inputs(
             facts = access_facts(reader, tx, same_inputs_as=inputs)
             inputs = facts
             facts.artifacts.expand(artifacts)
-            facts.runtimes.require(reader, project, runtimes, blob_keys=blobs)
+            facts.runtimes.require(
+                reader, project, runtimes, blob_keys=blobs, use_bindings=audience == "evaluator"
+            )
             facts.prefetch_runtime_links()
             for linked in references:
                 if isinstance(linked, ArtifactRef):

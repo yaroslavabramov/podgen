@@ -135,7 +135,8 @@ class ScopeAccess:
         references = facts.runtimes.references[project_id, ref.record_id]
         for linked in references:
             if isinstance(linked, ArtifactRef):
-                self.repo._authorize_artifact(tx, project_id, linked)
+                if (project_id, linked) not in facts.runtimes.bound_artifacts:
+                    self.repo._authorize_artifact(tx, project_id, linked)
             elif isinstance(linked, RuntimeRef):
                 self.repo._runtime(tx, project_id, linked)
             else:
