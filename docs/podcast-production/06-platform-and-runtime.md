@@ -1,6 +1,11 @@
 # Platform and reliable execution
 
-The current system is a Python backend. Domain contracts are defined with Pydantic. PostgreSQL stores versioned state and operational records; the object-store interface retains immutable payloads, source bytes and media. Evaluation and episode commands exercise the same application services. The original deployment design also describes an HTTP API, a TypeScript client, a workflow engine and observability. The CLI does not require a deployed web application.
+The Python backend uses Pydantic for domain contracts. The [hosted API](hosted-api.md)
+checks a browser session and the selected workspace on each request. PostgreSQL owns
+commands, progress, claims and accounting. The independent worker runs the same episode
+services as the CLI. Private object storage retains immutable payloads, sources and audio.
+See [deployment and operations](hosted-deployment.md) for service boundaries and recovery.
+The CLI also runs independently.
 
 ## Canonical storage
 

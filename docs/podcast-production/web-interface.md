@@ -1,5 +1,9 @@
 # Web interface implementation
 
+This page describes the bundled local client and shared production workflow.
+For multi-user sessions, workspace URLs and quote confirmation see the
+[hosted API](hosted-api.md) and [deployment guide](hosted-deployment.md).
+
 ## Scope and ownership
 
 `design/ui-mockup/` is the visual reference, preserved unchanged. The application

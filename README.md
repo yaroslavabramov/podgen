@@ -4,6 +4,10 @@ Podgen turns a topic into a researched podcast. A planner chooses the story, a w
 
 The local [web interface](frontend/README.md) and [Python CLI](backend/README.md) share the episode coordinator. See the [architecture](docs/podcast-production/README.md) for the production path and the [evaluation decisions](evals/reports/README.md) for research, writing and audio comparisons.
 
+For a multi-user installation see the [hosted API](docs/podcast-production/hosted-api.md)
+and [deployment guide](docs/podcast-production/hosted-deployment.md). The API
+and generation worker run independently. The bundled UI targets local use.
+
 ## Try an offline example
 
 From the repository root, with Python 3.12+ and [uv](https://docs.astral.sh/uv/) installed:

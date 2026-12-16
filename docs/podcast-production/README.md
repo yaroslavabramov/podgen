@@ -2,6 +2,10 @@
 
 Podgen turns a topic into a researched, scripted and narrated podcast. The episode coordinator runs hosted research, acquires the cited sources, commissions a plan and its review, and sends the accepted plan to the writer. An editorial reader and a fact-checker assess the resulting script independently. An accepted reading outcome can proceed to synthesis and assembly. The exported master still requires listening.
 
+For a hosted installation start with the [browser API](hosted-api.md),
+[deployment and recovery](hosted-deployment.md), [workspace funding](workspace-funding.md)
+and [worker lifecycle](web-interface.md#worker-lifecycle).
+
 ## Code ownership
 
 | Responsibility | Implementation |
