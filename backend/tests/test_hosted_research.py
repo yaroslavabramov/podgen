@@ -50,6 +50,23 @@ def test_unknown_submission_never_submits_again(monkeypatch, reply):
     assert [name for name, _ in provider.calls] == ["submit"]
 
 
+@pytest.mark.parametrize(
+    "body",
+    [b"", b"{}", b'{"id":"job/one","status":"unknown"}', b'{"id":"job/one","status":[]}'],
+)
+def test_invalid_successful_poll_never_reuses_an_old_status_as_a_new_reply(monkeypatch, body):
+    journal, _ = ready(monkeypatch)
+    provider = Provider(response(), Response(200, {}, body), response())
+    advance(journal, provider)
+    failed = advance(journal, provider)
+    assert failed["operation_error"] == "invalid_poll_response"
+    assert failed["provider_job_id"] == "job/one" and failed == status(journal)
+    assert journal.get("exchange:2:receipt")["status_code"] == 200
+    resumed = advance(journal, provider)
+    assert resumed["state"] == "in_progress" and "operation_error" not in resumed
+    assert [name for name, _ in provider.calls] == ["submit", "get", "get"]
+
+
 def test_poll_error_keeps_job_and_report_is_lossless(monkeypatch, tmp_path):
     journal, _ = ready(monkeypatch)
     full_text = "История часов. " * 12000

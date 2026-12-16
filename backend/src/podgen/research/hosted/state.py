@@ -82,6 +82,19 @@ def status(journal, *, projection=None):
         value["state"] = (
             "result_processing_required" if current["status"] == "completed" else current["status"]
         )
+        last = saved["last_exchange"]
+        # A valid poll always advances the snapshot key, even when the job
+        # stays in progress. Preserve the last good ID for an explicit retry.
+        if (
+            last["operation"] == "get"
+            and last["receipt"]
+            and last["complete"]
+            and not last["error"]
+            and last["status_code"] is not None
+            and last["status_code"] < 300
+            and last["key"] != current["key"]
+        ):
+            value["operation_error"] = "invalid_poll_response"
     elif saved["submissions"]:
         value["state"] = "provider_rejected" if saved["submit_rejected"] else "outcome_unknown"
     else:

@@ -133,6 +133,10 @@ from the episode and a meaningful `reason`. For paid commands use
 | `repair` | Send the unique, listener-confirmed `candidate_ids` together for this revision. |
 | `accept` | Submit directly without a quote after listening to the assembled, verified master. |
 
+After `episode_research_invalid_poll_response`, the worker stops automatic
+polling. Use `resume` to check the same provider job again. This keeps the
+original paid submission and does not consume another research allowance.
+
 After `episode_audio_verification_provider_rejected`, the service permits
 one explicit `resume` with `retry_recognition: true` and a nonempty `reason`.
 Quote this decision separately. It sends the stored recording for recognition
