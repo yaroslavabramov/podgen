@@ -263,6 +263,66 @@ def test_exact_sql_groups_before_every_candidate_cap_and_keeps_all_aliases(repo,
             )
 
 
+def test_aliases_use_all_allowed_copies_but_only_matches_break_score_ties(repo, scope):
+    journal, ref = admitted(repo, scope[0])
+    index = PostgresSearchIndex(journal, ref, profile())
+    high, low = np.eye(2, 384, dtype=np.float32)
+    # "the" is a stop word only in S1. Its copy belongs in the lexical
+    # aliases, but S3 must tie-break against S2 without S1's lower ID.
+    for name, text, language, vector in [
+        ("S0", "the!", "simple", high),  # outside the requested scope
+        ("S1", "the!", "en", low),
+        ("S2", "the.", "simple", high),
+        ("S3", "the!", "simple", high),
+    ]:
+        index.add_document(name, document(text), [(0, len(text))], language, [vector])
+    allowed = {"S1", "S2", "S3"}
+    branches = index.candidates("the", high, allowed, 2, group_exact=True)
+    assert [c.source_id for c, _, _ in branches["lexical"]] == ["S2", "S1"]
+    assert [c.source_id for c, _, _ in branches["exact"]] == ["S1", "S2"]
+    assert [(c.source_id, score) for c, score, _ in branches["dense"]] == [("S1", 1.0), ("S2", 1.0)]
+    for branch in branches.values():
+        assert {c.source_id: [a.source_id for a in aliases] for c, _, aliases in branch} == {
+            "S1": ["S1", "S3"],
+            "S2": ["S2"],
+        }
+    top = index.candidates("the", high, allowed, 1, group_exact=True)
+    assert all(values == branches[name][:1] for name, values in top.items())
+
+
+def test_alias_expansion_does_not_rescan_the_document_index(repo, scope, monkeypatch):
+    from podgen.runtime.evaluation import source_search_candidates
+
+    journal, ref = admitted(repo, scope[0])
+    index = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    docs = {f"S{i}": document(f"needle document {i}") for i in range(8)}
+    models = TinyModels()
+    StreamingSearch(docs, {}, streaming_profile(), index=index, network=models)
+    plans = []
+
+    def measure(tx, sql, **params):
+        plan = query(tx, "EXPLAIN (ANALYZE, FORMAT JSON) " + sql, **params).scalar_one()[0]["Plan"]
+        plans.append(plan)
+        return query(tx, sql, **params)
+
+    def nodes(plan):
+        yield plan
+        for child in plan.get("Plans", []):
+            yield from nodes(child)
+
+    monkeypatch.setattr(source_search_candidates, "query", measure)
+    result = index.candidates("needle", models.query("needle"), set(docs), 4, group_exact=True)
+    assert all(len(branch) == 4 for branch in result.values())
+    assert 0 < len(plans) <= 3
+    for plan in plans:
+        # Accept a single scan or a lookup per permitted document.
+        (scan,) = (n for n in nodes(plan) if n.get("Relation Name") == "source_search_document_chunks")
+        assert 0 < scan["Actual Loops"] <= len(docs)
+        for node in nodes(plan):
+            if "CTE Name" in node and node["Actual Rows"] >= len(docs):
+                assert node["Actual Loops"] == 1
+
+
 def test_policy_switch_reuses_vectors_and_rejects_cross_policy_result_versions(repo, scope):
     journal, ref = admitted(repo, scope[0])
     run = uuid4()
