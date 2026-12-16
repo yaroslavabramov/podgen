@@ -17,10 +17,7 @@ from .jobs import COMMANDS, transitions
 PRODUCTION_COMMANDS = ("run", "resume", "continue_budget")
 
 
-def validate_budget(journal, row, operation, payload):
-    if operation not in PRODUCTION_COMMANDS:
-        return
-    stop = budget_recovery.describe(journal, row)
+def validate_budget(stop, operation, payload):
     if operation == "continue_budget":
         if stop is None or stop["stop_id"] != payload["budget_stop_id"]:
             raise Conflict("episode_writing_budget_stop_changed")

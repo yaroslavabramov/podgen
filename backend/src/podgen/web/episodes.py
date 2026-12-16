@@ -1,163 +1,124 @@
-"""Episode preparation pins an immutable show revision without duplicating the coordinator."""
+"""Bind explicit UI intentions to the existing production journal and queue."""
+
+from uuid import uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.episodes.production import budget_recovery
 from podgen.episodes.production.journal import ProductionJournal
-from podgen.episodes.production.prepare import prepare
-from podgen.persistence.database import one, query
+from podgen.episodes.production.prepare import prepare_research_child
+from podgen.persistence.database import one
 
-from .commands import validate, validate_budget
-
-
-def _prepare(store, config, body, *, ensure_research=True):
-    repo, project = store.repo, store.project
-    with repo.database.read_transaction() as tx:
-        store.show(body.show_id, tx)
-        show = one(
-            tx,
-            """SELECT payload FROM web_show_revisions
-          WHERE project_id=:p AND show_id=:s AND revision=:v""",
-            p=project,
-            s=body.show_id,
-            v=body.show_revision,
-        )
-        if show is None:
-            raise AccessDenied()
-        show = show["payload"]
-        previous = one(
-            tx,
-            """SELECT configuration_hash,actor_id,configuration->'hosts'->>'show_title' AS show_title
-               FROM episode_production_runs WHERE project_id=:p AND run_id=:r""",
-            p=project,
-            r=body.run_id,
-        )
-        if previous and previous["actor_id"] != repo.actor_id:
-            raise Conflict("episode_run_configuration_changed")
-        if previous and previous["show_title"] is None:
-            # Rebuild the configuration that was pinned before titles were sent to the hosts.
-            show = {key: value for key, value in show.items() if key != "name"}
-    preset = config.preset(show["preset_id"], show["preset_hash"])
-    from .casting.compilation import compile_production, normalize
-
-    if body.storyteller_id is not None:
-        cast = normalize(preset, show.get("cast"))
-        if len(cast.hosts) != 2 or body.storyteller_id not in {h.id for h in cast.hosts}:
-            raise ContractError("episode_storyteller_unavailable")
-        value = cast.model_dump(mode="json")
-        for host in value["hosts"]:
-            host["role"] = "teller" if host["id"] == body.storyteller_id else "listener"
-        show = dict(show, cast=value)
-
-    # Replayed starts must match the stored configuration even if the operator changed the offer.
-    if not previous and body.max_research_jobs is not None:
-        if body.max_research_jobs > preset.research_limit(body.minutes):
-            raise ContractError("episode_research_limit_unavailable")
-
-    production = compile_production(
-        preset,
-        show,
-        run_id=body.run_id,
-        topic=body.topic,
-        minutes=body.minutes,
-        cutoff=body.knowledge_cutoff.isoformat(),
-        writing_max_cost_usd=body.writing_max_cost_usd,
-        max_research_jobs=body.max_research_jobs,
-    )
-    raw = production.model_dump(mode="json")
-    if previous and previous["configuration_hash"] != digest(raw):
-        raise Conflict("episode_run_configuration_changed")
-    # Replay the complete provider-free preparation: a prior failure may have
-    # saved the parent but not yet prepared its deterministic research child.
-    if ensure_research:
-        prepare(repo, project, production)
-    with repo.database.transaction() as tx:
-        store.authorize(tx, write=True)
-        query(
-            tx,
-            """INSERT INTO web_episodes(project_id,run_id,actor_id,show_id,show_revision)
-          VALUES(:p,:r,:a,:s,:v) ON CONFLICT DO NOTHING""",
-            p=project,
-            r=body.run_id,
-            a=repo.actor_id,
-            s=body.show_id,
-            v=body.show_revision,
-        )
-        saved = one(
-            tx, "SELECT * FROM web_episodes WHERE project_id=:p AND run_id=:r", p=project, r=body.run_id
-        )
-        if (saved["actor_id"], saved["show_id"], saved["show_revision"]) != (
-            repo.actor_id,
-            body.show_id,
-            body.show_revision,
-        ):
-            raise Conflict("episode_membership_changed")
+from .command_admission import Admission, lock_run
+from .commands import PRODUCTION_COMMANDS, validate, validate_budget
+from .episode_preparation import prepare
+from .identity.access import PAID_OPERATIONS
 
 
 def create(store, config, body):
-    _prepare(store, config, body)
+    prepared = prepare(store, config, body)
+    if prepared is None:
+        return store.episode_rows(identity=body.run_id)[0]
+    with store.repo.database.transaction() as tx:
+        store.authorize(tx, write=True)
+        lock_run(tx, store.project, body.run_id)
+        row = prepared.save(tx, store)
+    if not store.hosted:
+        # Local clients can inspect their commissioned request before queuing.
+        prepare_research_child(ProductionJournal(store.repo, store.project, body.run_id), row)
     return store.episode_rows(identity=body.run_id)[0]
 
 
-def start(store, config, body):
-    """One durable user action; replay cannot queue another paid production command."""
-    from uuid import uuid5
-
-    from podgen.episodes.production.journal import ProductionJournal
-
-    from .commands import validate
-
-    if not config.enable_paid_actions:
-        raise ContractError("paid_actions_disabled_on_this_installation")
+def _start(store, config, body, *, available=None, quote_hash=None, quote_only=False):
     identity = uuid5(body.run_id, "web-start-production/1")
-    # Serialize admission only. The production worker has a separate execution lock.
-    with store.repo.database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as fence:
-        store.authorize(fence, write=True)
-        key = f"web-start:{store.project}:{body.run_id}"
-        query(fence, "SELECT pg_advisory_lock(hashtextextended(:k,0))", k=key)
-        try:
-            with store.repo.database.read_transaction() as tx:
-                store.authorize(tx, write=True)
-                previous = one(
-                    tx,
-                    "SELECT 1 FROM web_commands WHERE project_id=:p AND command_id=:id",
-                    p=store.project,
-                    id=identity,
-                )
-            # An admitted command proves preparation finished. Revalidate its exact configuration,
-            # but do not reopen the research child while its worker may already be running.
-            _prepare(store, config, body, ensure_research=not bool(previous))
-            payload = dict(expected_revision=0, reason="Generate episode requested by the user.")
-            with store.repo.database.transaction() as tx:
-                store.authorize(tx, write=True)
-                if not previous:
-                    validate(
-                        ProductionJournal(store.repo, store.project, body.run_id).read(),
-                        "run",
-                        payload,
-                        paid=True,
-                    )
-                store.enqueue(identity, body.run_id, "run", payload, tx=tx)
-            return store.episode_rows(identity=body.run_id)[0]
-        finally:
-            query(fence, "SELECT pg_advisory_unlock(hashtextextended(:k,0))", k=key)
+    payload = dict(expected_revision=0, reason="Generate episode requested by the user.")
+    prepared = prepare(store, config, body, start_id=identity)
+
+    def admit(tx):
+        if prepared is None:
+            raise Conflict("command_admission_changed")
+        row = prepared.preview(tx, store) if quote_only else prepared.save(tx, store)
+        validate(row, "run", payload, paid=config.enable_paid_actions)
+        return row, prepared.preset
+
+    request_hash = digest(dict(start=body.model_dump(mode="json")))
+    admission = Admission(request_hash, admit, available, quote_hash, quote_only)
+    return store.enqueue(identity, body.run_id, "run", payload, admission=admission)
 
 
-def submit_command(store, config, identity, body):
-    """Validate a new action and enqueue it within the same authorized write."""
+def quote_start(store, config, body):
+    return _start(store, config, body, quote_only=True)
+
+
+def start(store, config, body, *, available, quote_hash=None):
+    _start(store, config, body, available=available, quote_hash=quote_hash)
+    return store.episode_rows(identity=body.run_id)[0]
+
+
+def _preset(tx, store, config, run_id):
+    row = one(
+        tx,
+        """SELECT r.payload FROM web_episodes e JOIN web_show_revisions r
+           ON (e.project_id,e.show_id,e.show_revision)=(r.project_id,r.show_id,r.revision)
+           WHERE e.project_id=:p AND e.run_id=:run AND e.actor_id=:actor""",
+        p=store.project,
+        run=run_id,
+        actor=store.repo.actor_id,
+    )
+    if row is None:
+        raise AccessDenied()
+    saved = row["payload"]
+    return config.preset(saved["preset_id"], saved["preset_hash"])
+
+
+def _command(store, config, identity, body, *, available=None, quote_hash=None, quote_only=False):
+    if quote_only and body.operation not in PAID_OPERATIONS:
+        raise ContractError("quote_not_applicable")
     payload = body.model_dump(mode="json", exclude={"command_id", "operation"}, exclude_none=True)
-    with store.repo.database.transaction() as tx:
-        store.authorize(tx, write=True)
-        previous = one(
-            tx,
-            "SELECT 1 FROM web_commands WHERE project_id=:p AND command_id=:id",
-            p=config.project,
-            id=body.command_id,
+    journal = ProductionJournal(store.repo, store.project, identity)
+    # Only a stopped writing job can need a read of legacy accounting. Complete
+    # those reads before locking any queue or credit row. A new revision fails CAS.
+    if body.operation in PRODUCTION_COMMANDS:
+        with store.repo.database.read_transaction() as tx:
+            store.authorize(tx, write=True, spend=True)
+            current = journal.read(tx=tx)
+        stop = (
+            budget_recovery.describe(journal, current)
+            if current["revision"] == body.expected_revision
+            else None
         )
-        # Replays must reach the fingerprint comparison even after the episode advances.
-        if not previous:
-            episode_journal = ProductionJournal(store.repo, config.project, identity)
-            row = episode_journal.read()
-            validate(row, body.operation, payload, paid=config.enable_paid_actions)
-            validate_budget(episode_journal, row, body.operation, payload)
-        job = store.enqueue(body.command_id, identity, body.operation, payload, tx=tx)
+
+    def admit(tx):
+        row = journal.read(tx=tx, lock=True)
+        validate(row, body.operation, payload, paid=config.enable_paid_actions)
+        if body.operation in PRODUCTION_COMMANDS:
+            if current["revision"] != row["revision"]:
+                raise Conflict("episode_changed_reload_before_action")
+            validate_budget(stop, body.operation, payload)
+        preset = None
+        if (
+            store.hosted
+            and body.operation in ("run", "resume")
+            and row["phase"] == "research"
+            and not store.funding.has_episode(tx, store.project, identity)
+        ):
+            preset = _preset(tx, store, config, identity)
+        return row, preset
+
+    request_hash = digest(dict(target=str(identity), command=body.model_dump(mode="json")))
+    return store.enqueue(
+        body.command_id,
+        identity,
+        body.operation,
+        payload,
+        admission=Admission(request_hash, admit, available, quote_hash, quote_only),
+    )
+
+
+def quote_command(store, config, identity, body):
+    return _command(store, config, identity, body, quote_only=True)
+
+
+def submit_command(store, config, identity, body, *, available, quote_hash=None):
+    job = _command(store, config, identity, body, available=available, quote_hash=quote_hash)
     return {k: job[k] for k in ("command_id", "status", "operation", "error_code")}
