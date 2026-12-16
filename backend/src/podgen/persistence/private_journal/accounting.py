@@ -31,7 +31,8 @@ WHERE fact->>'operation_id'=op.id::text
 """
 
 
-def operations(command):
+def changes(command):
+    facts, delta = [], {}
     if len(command.charges) > 64:
         raise ContractError("private_charge_batch_too_large")
     seen = set()
@@ -45,20 +46,7 @@ def operations(command):
             raise ContractError("invalid_private_charge_revision")
         if change.evidence_entry_id not in (*command.parents, command.entry_id):
             raise ContractError("private_charge_evidence_not_bound")
-        vector(change.old)
-        vector(change.new)
-    return list(seen)
-
-
-def changes(command, previous):
-    facts, delta = [], {}
-    for change in command.charges:
         old, new = vector(change.old), vector(change.new)
-        prior = previous.get(str(change.operation_id))
-        if (prior["revision"] if prior else 0) != change.expected_revision or (
-            vector(prior["new"]) if prior else {}
-        ) != old:
-            raise Conflict("private_charge_revision_conflict")
         for key in old.keys() | new.keys():
             delta[key] = delta.get(key, 0) + new.get(key, 0) - old.get(key, 0)
         facts.append(
@@ -79,6 +67,15 @@ def changes(command, previous):
     if command.kind == "accounting_correction" and (not facts or not command.head.preserve_active):
         raise ContractError("private_correction_must_preserve_coordinator")
     return facts
+
+
+def verify_previous(facts, previous):
+    for fact in facts:
+        prior = previous.get(fact["operation_id"])
+        if (prior["revision"] if prior else 0) + 1 != fact["revision"] or (
+            prior["new"] if prior else {}
+        ) != fact["old"]:
+            raise Conflict("private_charge_revision_conflict")
 
 
 def effective(tx, project, run_id, operation):

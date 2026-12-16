@@ -79,6 +79,8 @@ def _sources(repo, tx, project, command, sources, references):
             )
             SELECT a.*,
               (SELECT count(*) FROM selected) AS found,
+              (SELECT row_to_json(r) FROM runtime_records r
+               WHERE :first AND r.project_id=:p AND r.record_id=:record) AS existing_record,
               ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
               ARRAY(SELECT DISTINCT input_set_id FROM selected) AS sets,
               EXISTS(SELECT FROM selected WHERE denied) AS denied,
@@ -106,6 +108,7 @@ def _sources(repo, tx, project, command, sources, references):
         live.verify_decision(repo, tx, project, [(item, False) for item in row["sets"]], row)
         if index == 0:
             existing = set(row["linked"])
+            prior = row["existing_record"]
             for alias, (entry, kind) in (row["aliases"] or {}).items():
                 if UUID(alias) == record:
                     raise Conflict("semantic_result_identity_is_private_alias")
@@ -115,7 +118,7 @@ def _sources(repo, tx, project, command, sources, references):
         raise ContractError("semantic_execution_reference_not_bound")
     if existing and existing != declared:
         raise Conflict("semantic_execution_sources_changed")
-    return aliases, existing
+    return aliases, existing, prior
 
 
 def publish(repo, tx, project, command):
@@ -135,9 +138,11 @@ def publish(repo, tx, project, command):
     if command.entry_id not in sources:
         raise ContractError("semantic_result_missing_own_checkpoint")
     references = {ref.record_id for _, _, ref in walk_values(result.payload) if isinstance(ref, RuntimeRef)}
-    aliases, existing = _sources(repo, tx, project, command, sources, references)
+    aliases, existing, prior = _sources(repo, tx, project, command, sources, references)
     payload = _transform(result.payload, aliases)
-    append_runtime(repo, tx, project, result.reference, payload, audience="evaluator", replay=True)
+    append_runtime(
+        repo, tx, project, result.reference, payload, audience="evaluator", replay=True, existing=prior
+    )
     if not existing:
         for offset in range(0, len(sources), 128):
             insert_rows(

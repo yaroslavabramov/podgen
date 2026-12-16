@@ -146,7 +146,12 @@ class Publication:
 
         command = compile_checkpoint(self, action=guard is not None)
         try:
-            result = commit(self.journal.repo, self.journal.project, command)
+            result = commit(
+                self.journal.repo,
+                self.journal.project,
+                command,
+                previous=self.previous,
+            )
         except Conflict:
             self.journal.execution.invalidate()
             raise

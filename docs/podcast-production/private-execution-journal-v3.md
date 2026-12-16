@@ -62,11 +62,15 @@ up the committed observation before dispatching anything.
 `CheckpointWriter.commit(typed_command)` replaces `Publication`'s records/events/
 state/callback lists and arbitrary `phase.writes` SQL callbacks.
 
-1. Prepare the exact provider bytes and their content references in memory.
-2. In one transaction, lock membership and the run, validate live inputs,
-   parent entries, bindings and the expected revision, then append the entry
-   and its bytes and advance the head. No object-store round trip is involved.
-3. Expose the result after commit. A replay must match the original content.
+1. Prepare the provider bytes, content references and proposed next state
+   from the same revision used to compile the command.
+2. One PostgreSQL statement locks membership and the run, checks live access
+   and the expected revision, and provisionally appends the entry, bytes and
+   next head. It returns the locked prior state, parents and usage records.
+3. Inside that transaction, verify the proposal against those facts, including
+   bindings, state transitions and usage corrections. Any mismatch rolls back
+   the entire write. A stale delivery can only replay an identical entry.
+4. Expose the result after commit. No object-store round trip is involved.
 
 The run manifest binds its prompts and model profiles during input preparation.
 Later requests reuse those bindings. Each checkpoint still validates every

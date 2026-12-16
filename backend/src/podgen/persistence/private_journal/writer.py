@@ -8,12 +8,12 @@ from podgen.persistence.database import one
 from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.execution.live import authorize_many
 
-from . import control, privacy, transaction_scope
-from .accounting import changes
+from . import control, privacy, state
+from .accounting import changes, verify_previous
 from .append import append
 from .contracts import PrivateObjectUse
 from .encoding import encode, entry_row
-from .head import next_head
+from .head import next_head, validate_transition
 from .validation import validate
 
 
@@ -51,24 +51,40 @@ def _validate(repo, tx, project, command, basis, fingerprint):
                 raise ContractError("private_object_use_owner_mismatch")
     if basis.revision != command.expected_revision:
         _resolve(tx, project, command, fingerprint)
+    validate_transition(basis.head, command)
     control.validate(repo, tx, project, command, basis.head, basis.parents)
 
 
-def commit(repo, project, command):
+def commit(repo, project, command, *, previous=None):
     validate(command)
     command = deepcopy(command)
+    facts = changes(command)
     body, fingerprint = encode(command)
 
-    def acquire(tx):
-        basis = transaction_scope.load(repo, tx, project, command)
-        return dict(role=basis.role), basis
+    if previous is None and command.expected_revision:
+        previous = state.head(repo, project, command.run_id)
+    previous = deepcopy(previous)
+    head = next_head(previous, command)
+    row = entry_row(project, command, head, fingerprint, body, facts)
 
-    def write(tx, basis):
+    def acquire(tx):
+        basis, result = append(tx, repo, project, command, head, row)
+        return dict(role=basis.role), (basis, result)
+
+    def write(tx, acquired):
+        basis, result = acquired
         _validate(repo, tx, project, command, basis, fingerprint)
-        charges = changes(command, basis.charges)
-        head = next_head(basis.head, command)
-        row = entry_row(project, command, head, fingerprint, body, charges)
-        result = append(tx, repo, project, command, head, row)
+        if basis.head != ({key: previous[key] for key in head} if previous else None):
+            raise Conflict("private_checkpoint_revision_conflict")
+        verify_previous(facts, basis.charges)
+        if any(not 0 <= value <= 2**63 - 1 for value in head["accounting"].values()):
+            raise ContractError("private_accounting_overflow")
+        if result["collision"]:
+            raise Conflict("private_archive_reference_already_owned")
+        if result["mismatch"]:
+            raise Conflict("private_object_reused_with_different_identity")
+        if result["saved_revision"] != head["revision"]:
+            raise Conflict("private_checkpoint_revision_conflict")
         aliases = result["aliases"]
         if aliases:
             privacy.protect_private_owned(tx, project, command.entry_id, aliases)

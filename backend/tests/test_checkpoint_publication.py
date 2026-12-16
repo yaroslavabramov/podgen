@@ -13,6 +13,7 @@ from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import query
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.private_journal import writer
+from podgen.persistence.private_journal.contracts import HeadChange
 from podgen.persistence.private_journal.objects import prepare
 from tests.factories import Factory
 from tests.support.private_journal_core import private as private
@@ -38,13 +39,12 @@ def _state(repo, project):
 
 def test_private_receipt_uses_one_transaction_without_file_io(private, monkeypatch):
     repo, project, command = private
-    commands, transactions = [], []
+    commands = []
     monkeypatch.setattr(repo.objects, "stage", lambda *a, **kw: pytest.fail("external private upload"))
 
     def observe(conn, cursor, statement, parameters, context, many):
         assert not many
         commands.append(statement)
-        transactions.append(conn.get_transaction())
 
     event.listen(repo.database.engine, "before_cursor_execute", observe)
     try:
@@ -52,12 +52,33 @@ def test_private_receipt_uses_one_transaction_without_file_io(private, monkeypat
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", observe)
     assert result["created"] and _state(repo, project) == (1, 1, 1)
-    assert len(commands) == 2
-    assert transactions[0] is transactions[1]
+    assert len(commands) == 1
     assert all(
-        "INSERT INTO " + name in commands[1]
+        "INSERT INTO " + name in commands[0]
         for name in ("execution_heads", "execution_entries", "execution_objects")
     )
+
+
+def test_wrong_local_head_cannot_change_the_database_even_at_the_right_revision(private):
+    repo, project, command = private
+    head = writer.commit(repo, project, command)["head"]
+    followup = replace(command, expected_revision=1, operation_id=uuid4(), attempt_id=uuid4())
+    followup = _receipt(followup, project)
+    with pytest.raises(Conflict, match="revision_conflict"):
+        writer.commit(repo, project, followup, previous=dict(head, accounting={"count_calls": 8}))
+    assert _state(repo, project) == (1, 0, 1)
+    assert writer.commit(repo, project, followup, previous=head)["revision"] == 2
+    assert _state(repo, project) == (2, 1, 1)
+
+
+def test_replaying_intent_after_phase_advanced_returns_original_entry(private):
+    repo, project, command = private
+    writer.commit(repo, project, command)
+    intent = replace(command, kind="count_intent", expected_revision=1, head=HeadChange(phase="counting"))
+    first = writer.commit(repo, project, intent)
+    replay = writer.commit(repo, project, intent)
+    assert not replay["created"] and replay["entry_id"] == first["entry_id"]
+    assert _state(repo, project) == (2, 0, 1)
 
 
 def test_two_deliveries_publish_one_checkpoint_and_one_owner(private):

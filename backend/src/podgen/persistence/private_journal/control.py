@@ -160,10 +160,11 @@ def recovery(repo, tx, project, command, previous, rows):
         tx,
         """SELECT count(*) FROM execution_entries
         WHERE project_id=:p AND run_id=:r AND checkpoint_kind='authorized_replacement'
-        AND data->>'stage'=:stage""",
+        AND revision<=:prior AND data->>'stage'=:stage""",
         p=project,
         r=command.run_id,
         stage=stage,
+        prior=command.expected_revision,
     ).scalar_one()
     if count >= authorization["maximum_stage_replacements"]:
         raise Conflict("private_replacement_limit_exceeded")

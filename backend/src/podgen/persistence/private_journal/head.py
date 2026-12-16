@@ -2,13 +2,18 @@
 
 from podgen.domain.errors import Conflict, ContractError
 
-from .contracts import ACCOUNTING_FIELDS
-
 UNKNOWN = {"submitting", "waiting", "outcome_unknown"}
 RECOVERY_KINDS = {"authorized_replacement", "nested_begin", "nested_return"}
 
 
-def next_head(previous, command):
+def _switched(previous, command):
+    return (
+        previous.get("active_step_id") != command.step_id
+        or previous.get("active_attempt_id") != command.attempt_id
+    )
+
+
+def validate_transition(previous, command):
     previous = dict(previous or {})
     change = command.head
     effective_phase = change.phase or previous.get("phase") or "prepared"
@@ -44,10 +49,7 @@ def next_head(previous, command):
         raise ContractError("private_checkpoint_phase_mismatch")
     if command.kind == "observation" and previous and effective_phase != previous["phase"]:
         raise ContractError("private_observation_cannot_change_phase")
-    switched = (
-        previous.get("active_step_id") != command.step_id
-        or previous.get("active_attempt_id") != command.attempt_id
-    )
+    switched = _switched(previous, command)
     if (
         previous.get("phase") == "completed"
         and not switched
@@ -88,14 +90,16 @@ def next_head(previous, command):
         raise Conflict("private_unknown_operation_requires_authorized_recovery")
     if previous.get("phase") == "counting" and command.kind == "count_intent":
         raise Conflict("private_unknown_count_requires_authorized_recovery")
+
+
+def next_head(previous, command):
+    """Project the proposed state. Only the locked revision can authorize a transition."""
+    previous = dict(previous or {})
+    change = command.head
+    switched = _switched(previous, command)
     accounting = dict(previous.get("accounting") or {})
     for field, delta in change.accounting_delta.items():
-        if field not in ACCOUNTING_FIELDS or type(delta) is not int:
-            raise ContractError("invalid_private_accounting_delta")
-        value = accounting.get(field, 0) + delta
-        if not 0 <= value <= 2**63 - 1:
-            raise ContractError("private_accounting_overflow")
-        accounting[field] = value
+        accounting[field] = accounting.get(field, 0) + delta
     head = {
         field: previous.get(field)
         for field in (

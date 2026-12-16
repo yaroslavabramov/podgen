@@ -156,7 +156,7 @@ def prepare(
             phase="prepared", request_entry_id=command.entry_id, request_hash=obj.reference.sha256
         ),
     )
-    result = commit(journal.repo, journal.project, command)
+    result = commit(journal.repo, journal.project, command, previous=previous)
     journal.execution.committed(run_id, result["head"])
     journal.execution.remember_checkpoint(command)
     if result["created"]:

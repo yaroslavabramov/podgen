@@ -1,9 +1,10 @@
 """Atomic append of an execution entry, its bytes and the next coordinator revision."""
 
 from podgen.domain.dispatch import is_hosted, pending_episode
-from podgen.domain.errors import AccessDenied, Conflict
-from podgen.persistence.database import json_text, one
+from podgen.domain.errors import AccessDenied
+from podgen.persistence.database import json_text, query
 
+from . import transaction_scope
 from .encoding import JSON_COLUMNS
 from .objects import catalog
 
@@ -59,35 +60,37 @@ def _episode(repo, project, params):
 
 
 def append(tx, repo, project, command, head, row):
-    """The caller holds the project, membership and run locks until commit."""
-    params = dict(p=project, r=command.run_id, actor=repo.actor_id, expected=command.expected_revision)
+    """Append provisionally. The caller validates the locked facts before commit."""
+    scope, params, refs = transaction_scope.selection(repo, project, command, row["charge_operations"])
     status, episode = _episode(repo, project, params)
     entry, values = _entry(row)
     advance, fields = _advance(head, command.expected_revision == 0)
     tables, catalog_result, objects = catalog(project, command.objects.values())
     collision = _COLLISION if row["archive_ids"] else "false"
-    result = one(
-        tx,
-        f"""
-        WITH checked AS MATERIALIZED (
+    rows = (
+        query(
+            tx,
+            f"""
+        WITH {scope}, checked AS MATERIALIZED (
             SELECT {status}({collision}) AS collision FROM (VALUES(1)) seed(n)
             {episode}
-        ), admitted AS (SELECT 1 FROM checked WHERE NOT collision),
+        ), admitted AS (
+            SELECT 1 FROM checked WHERE NOT collision AND EXISTS (
+                SELECT FROM basis WHERE COALESCE(revision,0)=:expected AND allowed
+                    AND cardinality(stale_sets)=0 AND member_role=ANY(:evaluation_roles)
+            ) AND NOT EXISTS (SELECT FROM basis WHERE denied)
+        ),
         appended AS ({entry}), advanced AS ({advance})
         {tables}
-        SELECT c.*,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}
-        FROM checked c""",
-        **params,
-        **values,
-        **fields,
-        **objects,
+        SELECT b.*,c.*,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}
+        FROM basis b CROSS JOIN checked c""",
+            **params,
+            **values,
+            **fields,
+            **objects,
+            expected=command.expected_revision,
+        )
+        .mappings()
+        .all()
     )
-    if result is None:
-        raise AccessDenied()
-    if result["collision"]:
-        raise Conflict("private_archive_reference_already_owned")
-    if result["mismatch"]:
-        raise Conflict("private_object_reused_with_different_identity")
-    if result["saved_revision"] != head["revision"]:
-        raise Conflict("private_checkpoint_revision_conflict")
-    return result
+    return transaction_scope.verify(repo, tx, project, command, rows, refs, head), rows[0]
