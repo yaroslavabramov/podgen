@@ -40,3 +40,36 @@ def test_snapshot_modes_and_pool_reuse(database):
             assert modes(tx) == (pid, "repeatable read", "on")
     finally:
         db.engine.dispose()
+
+
+def test_burst_reuses_a_live_connection_and_recovers_a_closed_socket(database, monkeypatch):
+    from podgen.persistence import database as storage
+
+    db = Database(database.engine.url, pool_size=1, max_overflow=0)
+    now = 10
+    monkeypatch.setattr(storage, "monotonic", lambda: now)
+    ping = db.engine.dialect.do_ping
+    probes = []
+
+    def observe(connection):
+        probes.append(connection)
+        return ping(connection)
+
+    monkeypatch.setattr(db.engine.dialect, "do_ping", observe)
+    try:
+        with db.transaction() as tx:
+            pid = modes(tx)[0]
+        for _ in range(3):
+            with db.read_transaction() as tx:
+                assert modes(tx)[0] == pid
+        assert not probes
+        now += 2
+        with db.transaction() as tx:
+            assert modes(tx)[0] == pid
+        assert len(probes) == 1
+        with database.transaction() as admin:
+            assert admin.execute(text("SELECT pg_terminate_backend(:pid, 3000)"), dict(pid=pid)).scalar_one()
+        with db.read_transaction() as tx:
+            assert modes(tx)[0] != pid
+    finally:
+        db.engine.dispose()

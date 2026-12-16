@@ -1,10 +1,42 @@
 import json
 from contextlib import contextmanager
+from functools import lru_cache
+from select import POLLIN, poll
+from time import monotonic
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DisconnectionError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.pool import QueuePool
+
+
+def _check_connections(engine):
+    """Ping after a gap or a socket notification. Let SQLAlchemy replace dead sessions."""
+    dialect = engine.dialect
+
+    @event.listens_for(engine, "checkout")
+    def check(connection, record, proxy):
+        now = monotonic()
+        last = record.info.get("checkout")
+        record.info["checkout"] = now
+        if last is None:
+            return  # A newly established connection already has a server handshake.
+        if connection.closed:
+            raise DisconnectionError()
+        if now - last < 1:
+            # A failed socket is readable even with no query in flight.
+            sockets = poll()
+            sockets.register(connection, POLLIN)
+            if not sockets.poll(0):
+                return
+        try:
+            if not dialect.do_ping(connection):
+                raise DisconnectionError()
+        except dialect.dbapi.Error as exc:
+            if not dialect.is_disconnect(exc, connection, None):
+                raise
+            raise DisconnectionError() from exc
 
 
 class _ServicePool(QueuePool):
@@ -29,7 +61,8 @@ def json_text(value):
 
 class Database:
     def __init__(self, url: str, **engine_options):
-        self.engine = create_engine(url, pool_pre_ping=True, **engine_options)
+        self.engine = create_engine(url, **engine_options)
+        _check_connections(self.engine)
         self.connection_limit = None
         self.service = None
 
@@ -101,8 +134,13 @@ def read_only(connection) -> bool:
     return bool(connection.dialect.get_readonly(connection.connection.dbapi_connection))
 
 
+# Share SQLAlchemy's parsed statement and cache key, never bound parameters,
+# connection state or results. Dynamic batch shapes can evict older statements.
+_statement = lru_cache(maxsize=256)(text)
+
+
 def query(connection, sql, **params):
-    return connection.execute(text(sql), params)
+    return connection.execute(_statement(sql), params)
 
 
 def one(connection, sql, **params):
