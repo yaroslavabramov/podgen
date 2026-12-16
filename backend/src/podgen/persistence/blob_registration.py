@@ -5,7 +5,7 @@ from podgen.domain.errors import AccessDenied, Conflict
 
 from .blob_access import validate_identity
 from .database import json_text, query
-from .media_integrity import MEDIA_BATCH, media_registration
+from .media_integrity import index_new_audio
 from .object_versions import retired
 from .project_access import LOCK_MEMBER, WRITE_ROLES
 
@@ -64,29 +64,35 @@ def acquire_bindings(repo, tx, project, published, staged, *, versions, public_o
     The transaction rolls back on any failed identity check. A competing
     legacy key must still be verified outside SQL before the receipt commits.
     """
-    blocks = {(x.sha256, x.media_type): x.block_hashes for x in staged}
-    registration, params = media_registration(
-        project,
-        [ref.model_dump() for ref in published.values()],
-        [blocks[key] for key in published],
-        source="candidates",
-    )
+    media, params = index_new_audio(published, staged)
     retirement, bindings = retired(versions)
     inspection = _INSPECT.format(batch="batch", member="member")
     rows = (
         query(
             tx,
-            f"""WITH {LOCK_MEMBER}, {MEDIA_BATCH}, inspected AS MATERIALIZED ({inspection}),
-        candidates AS (
-            SELECT b.* FROM batch b JOIN inspected i USING(sha256,media_type)
+            f"""WITH {LOCK_MEMBER}, batch AS MATERIALIZED (
+            SELECT * FROM unnest(CAST(:keys AS text[]), CAST(:sha AS text[]),
+                CAST(:sizes AS bigint[]), CAST(:types AS text[]))
+            AS b(storage_key,sha256,byte_length,media_type)
+        ), inspected AS MATERIALIZED ({inspection}),
+        added AS (
+            INSERT INTO blobs(project_id,storage_key,sha256,byte_length,media_type)
+            SELECT :p,b.storage_key,b.sha256,b.byte_length,b.media_type
+            FROM batch b JOIN inspected i USING(sha256,media_type)
             WHERE i.storage_key IS NULL AND i.role=ANY(:writers)
-        ), {registration}
+            ON CONFLICT DO NOTHING RETURNING *
+        ){media}
         SELECT {retirement} AS retired, i.sha256,i.media_type,i.role,i.evaluator_only,i.access_revoked,
             COALESCE(i.storage_key,a.storage_key) AS storage_key,
             COALESCE(i.byte_length,a.byte_length) AS byte_length
         FROM inspected i LEFT JOIN added a USING(sha256,media_type)""",
             actor=repo.actor_id,
             writers=list(WRITE_ROLES),
+            p=project,
+            keys=[ref.storage_key for ref in published.values()],
+            sha=[ref.sha256 for ref in published.values()],
+            sizes=[ref.byte_length for ref in published.values()],
+            types=[ref.media_type for ref in published.values()],
             **params,
             **bindings,
         )

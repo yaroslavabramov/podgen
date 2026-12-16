@@ -26,35 +26,23 @@ def media_derivation(repo, key):
         yield lease
 
 
-MEDIA_BATCH = """
-batch AS MATERIALIZED (
-    SELECT * FROM unnest(CAST(:keys AS text[]), CAST(:sha AS text[]), CAST(:sizes AS bigint[]),
-                         CAST(:types AS text[]), CAST(:blocks AS bytea[]))
-    AS b(storage_key,sha256,byte_length,media_type,hashes)
-)
-"""
-
-
-def media_registration(project, rows, checksums, *, source="batch"):
-    """Only the actual INSERT winner publishes its immutable block index."""
-    sql = f"""
-        added AS (
-            INSERT INTO blobs(project_id,storage_key,sha256,byte_length,media_type)
-            SELECT :p,storage_key,sha256,byte_length,media_type FROM {source}
-            ON CONFLICT DO NOTHING RETURNING *
-        ), derived AS (
-            INSERT INTO media_block_hashes(project_id,storage_key,block_bytes,hashes)
-            SELECT project_id,storage_key,:size,hashes FROM added JOIN batch USING(storage_key)
-            WHERE hashes IS NOT NULL
-        )"""
-    return sql, dict(
-        p=project,
-        size=BLOCK_BYTES,
-        keys=[r["storage_key"] for r in rows],
-        sha=[r["sha256"] for r in rows],
-        sizes=[r["byte_length"] for r in rows],
-        types=[r["media_type"] for r in rows],
-        blocks=checksums,
+def index_new_audio(published, staged):
+    """Attach block hashes only for audio keys won by this INSERT."""
+    audio = {
+        published[item.sha256, item.media_type].storage_key: item.block_hashes
+        for item in staged
+        if item.block_hashes is not None
+    }
+    if not audio:
+        return "", {}
+    return (
+        """, derived AS (
+        INSERT INTO media_block_hashes(project_id,storage_key,block_bytes,hashes)
+        SELECT project_id,storage_key,:size,hashes FROM added
+        JOIN unnest(CAST(:audio_keys AS text[]), CAST(:blocks AS bytea[]))
+            AS media(storage_key,hashes) USING(storage_key)
+    )""",
+        dict(size=BLOCK_BYTES, audio_keys=list(audio), blocks=list(audio.values())),
     )
 
 
