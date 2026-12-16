@@ -123,8 +123,9 @@ _OPERATIONS = ContextVar("podgen_read_operations", default=())
 class ReadOperation:
     """Own local snapshots, releasing every snapshot before remote object I/O."""
 
-    def __init__(self, repo):
+    def __init__(self, repo, *, lock=None):
         self.repo = repo
+        self.lock = lock
         self.state = ReadAuthorization(None, repo.actor_id, repo.purpose, owner=self)
         self.resources = ExitStack()
         self.borrowers = 0
@@ -132,7 +133,16 @@ class ReadOperation:
 
     def connection(self):
         if self.state.transaction is None:
-            self.state.transaction = self.resources.enter_context(self.repo.database.read_transaction())
+            db = self.repo.database
+            self.state.transaction = self.resources.enter_context(
+                db.read_transaction() if self.lock is None else db.transaction()
+            )
+            if self.lock is not None:
+                try:
+                    self.lock(self.state.transaction)
+                except BaseException:
+                    self.release()
+                    raise
         return self.state.transaction
 
     def release(self):
@@ -158,17 +168,26 @@ def before_publication(repo):
 
 
 @contextmanager
-def read_operation(repo):
+def read_operation(repo, *, lock=None, fresh=False):
     """A bounded operation exposes repository values, never a SQL connection.
 
     Its SQL and remote object phases are disjoint. No caller can retain a public
     transaction handle while remote I/O releases the metadata snapshot.
+    Use fresh=True for a new snapshot at a public or external boundary.
+    A locked read owns a separate READ COMMITTED transaction. It must acquire
+    and check its own locks afresh on each connection, including after object I/O.
     """
     state = repo._read_authorization.get()
-    if state is not None and state.actor == repo.actor_id and state.purpose == repo.purpose:
+    if (
+        not fresh
+        and lock is None
+        and state is not None
+        and state.actor == repo.actor_id
+        and state.purpose == repo.purpose
+    ):
         yield
         return
-    operation = ReadOperation(repo)
+    operation = ReadOperation(repo, lock=lock)
     token = repo._read_authorization.set(operation.state)
     active = _OPERATIONS.set((*_OPERATIONS.get(), operation))
     try:
