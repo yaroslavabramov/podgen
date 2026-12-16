@@ -67,15 +67,18 @@ def test_normal_cycle_rejects_open_required_task_before_false_finalization(
     assert read_outcome(journal, options["run_id"])["status"] == "keep"
     assert journal.invocation(options["run_id"], "revise-2") is None
     requests = deepcopy(provider.requests)
-    original_output = EvaluationJournal.output
+    original_read = EvaluationJournal.read_many
     current = journal.output(journal.invocation(options["run_id"], "revise-1"))["output"]
 
-    def invalid_saved_review(self, invocation):
-        record = original_output(self, invocation)
-        if invocation["stage"] == "reader-review-1":
-            record = deepcopy(record)
-            record["output"] = contradict(record["output"], current)
-        return record
+    def invalid_saved_review(self, references):
+        refs = tuple(references)
+        records = list(original_read(self, refs))
+        for i, reference in enumerate(refs):
+            if reference.record_id == row["output_record_id"]:
+                record = deepcopy(records[i])
+                record["output"] = contradict(record["output"], current)
+                records[i] = record
+        return records
 
     # Simulate a finalized /2 record written before the validator fix. The
     # original immutable fixture is not modified in storage.
@@ -83,7 +86,7 @@ def test_normal_cycle_rejects_open_required_task_before_false_finalization(
         # A legacy outcome predates the current validation proof. Force a new
         # validator identity so all three entry points replay the saved review.
         corrupt.setattr("podgen.runtime.evaluation.reading_validation.VERSION", "test-recertification/1")
-        corrupt.setattr(EvaluationJournal, "output", invalid_saved_review)
+        corrupt.setattr(EvaluationJournal, "read_many", invalid_saved_review)
         with pytest.raises(ValidationError, match="keep_has_open_task"):
             read_outcome(journal, options["run_id"])
         with pytest.raises(ValidationError, match="keep_has_open_task"):
