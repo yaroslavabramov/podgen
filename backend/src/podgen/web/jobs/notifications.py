@@ -17,6 +17,12 @@ def _key(local, capability):
     return f"podgen:worker:{scope}:{capability}"
 
 
+def episode_lanes(store):
+    """Bind the two liveness keys to the episode query's existing pg_locks snapshot."""
+    local = None if store.hosted else (store.project, store.repo.actor_id)
+    return dict(accept_lane=_key(local, "command"), paid_lane=_key(local, "paid"))
+
+
 def available(store, *, preview=False, paid=True, tx=None):
     """Admission hint. Multiple workers can advertise the same lane concurrently."""
     if tx is None:

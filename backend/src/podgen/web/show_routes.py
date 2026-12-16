@@ -2,11 +2,11 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
-from . import views
+from . import library, views
 from .casting.compilation import clean_suggestions, require_format
-from .context import Configured, Scope
+from .context import Configured, workspace_read
 from .contracts import ShowCreate, ShowUpdate
 
 
@@ -39,8 +39,9 @@ def routes(*, hosted):
     create_contract = HostedShowCreate if hosted else ShowCreate
 
     @router.get("/shows", response_model=list[views.Show])
-    def shows(ctx: Scope):
-        return ctx.store.shows()
+    def shows(request: Request):
+        with workspace_read(request) as (ctx, tx):
+            return library.shows(tx, ctx.store.project, ctx.store.repo.actor_id)
 
     @router.post("/shows", status_code=201, response_model=views.Show)
     def add_show(ctx: Configured, body: create_contract):

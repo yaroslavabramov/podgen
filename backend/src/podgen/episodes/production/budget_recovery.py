@@ -25,9 +25,13 @@ class Extension:
     max_total_usd: str
 
 
+def may_be_stopped(phase, error_code):
+    return phase == "writing" and error_code == COST_FAILURE
+
+
 def _writing_run(row):
     progress = row["progress"]
-    if row["phase"] == "writing" and progress.get("error_code") == COST_FAILURE:
+    if may_be_stopped(row["phase"], progress.get("error_code")):
         if run_id := progress.get("writing_run_id"):
             return UUID(run_id)
     return None

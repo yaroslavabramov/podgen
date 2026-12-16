@@ -248,7 +248,7 @@ def test_hosted_preparation_replay_and_quote_use_current_state(platform, issuer,
 
 
 def test_hosted_streaming_request_size_and_failure_redaction(platform, issuer, monkeypatch, caplog):
-    from podgen.web.store import WebStore
+    from podgen.web import library
 
     def failing_read(*args, **kwargs):
         raise RuntimeError("test-secret-in-driver-diagnostic")
@@ -268,7 +268,7 @@ def test_hosted_streaming_request_size_and_failure_redaction(platform, issuer, m
             == 422
         )
         assert browser.get(root + "/funding", params={"before": 2**63}).status_code == 422
-        monkeypatch.setattr(WebStore, "shows", failing_read)
+        monkeypatch.setattr(library, "shows", failing_read)
         failure = browser.get(path)
         assert failure.status_code == 500 and failure.json() == {"code": "internal_error"}
         assert "RuntimeError" in caplog.text

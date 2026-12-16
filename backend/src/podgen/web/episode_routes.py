@@ -6,16 +6,17 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from podgen.domain.errors import Conflict, ContractError
+from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.episodes.production import budget_recovery
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.read_authorization import read_connection, read_operation
 
 from . import commands, content, editorial, episodes, library, media, playback
 from . import episode_views as views
-from .context import Configured, Scope
+from .context import Configured, Scope, workspace_read
 from .contracts import ArchiveInput, CommandInput, EpisodeInput
 from .funding import Quote
+from .jobs.notifications import episode_lanes
 from .route_types import AUDIO, QuoteHash
 
 
@@ -35,18 +36,24 @@ def _content(ctx, identity, projector):
     return result
 
 
-def _detail(ctx, identity):
-    store = ctx.store
-    journal = _journal(store, identity)
-    with store.repo.database.read_transaction() as tx:
-        store.authorize(tx)
-        head = journal.read(tx=tx)
-        row = library.page(tx, store.project, store.repo.actor_id, identity=identity, limit=1)[0]
-        available = ctx.available(store, paid=row["status"] != "assembled", tx=tx)
-    stop = budget_recovery.describe(journal, head) if not row["active"] else None
-    if stop and store.hosted:
+def _detail(request, identity):
+    with workspace_read(request) as (ctx, tx):
+        store = ctx.store
+        rows = library.page(
+            tx, store.project, store.repo.actor_id, identity=identity, limit=1, lanes=episode_lanes(store)
+        )
+        if not rows:
+            raise AccessDenied()
+        row = rows[0]
+        if not row["active"] and budget_recovery.may_be_stopped(row["phase"], row["error_code"]):
+            journal = _journal(store, identity)
+            head = journal.read(tx=tx)
+        else:
+            head = None
+    stop = budget_recovery.describe(journal, head) if head is not None else None
+    if head is not None and store.hosted:
         store.check_access()
-    return dict(row, budget_stop=stop, worker_available=available)
+    return dict(row, budget_stop=stop)
 
 
 def routes(*, hosted):
@@ -55,7 +62,7 @@ def routes(*, hosted):
 
     @router.get("", response_model=views.Page if hosted else views.LocalPage)
     def list_episodes(
-        ctx: Scope,
+        request: Request,
         before: UUID | None = None,
         show: UUID | None = None,
         category: Literal["all", "needs", "live", "accepted", "stopped", "archived"] = "all",
@@ -63,7 +70,17 @@ def routes(*, hosted):
     ):
         if len(search) > 10000:
             raise ContractError("search_too_long")
-        rows = ctx.store.episode_rows(before=before, limit=51, show=show, category=category, search=search)
+        with workspace_read(request) as (ctx, tx):
+            rows = library.page(
+                tx,
+                ctx.store.project,
+                ctx.store.repo.actor_id,
+                before=before,
+                limit=51,
+                show=show,
+                category=category,
+                search=search,
+            )
         return dict(items=rows[:50], next_cursor=rows[49]["run_id"] if len(rows) > 50 else None)
 
     @router.post("", status_code=201, response_model=episode_model)
@@ -85,12 +102,13 @@ def routes(*, hosted):
         return episodes.start(ctx.store, ctx.config, body, available=ctx.available, quote_hash=quote_hash)
 
     @router.get("/{identity}", response_model=views.Detail if hosted else views.LocalDetail)
-    def episode(ctx: Scope, identity: UUID):
-        return _detail(ctx, identity)
+    def episode(request: Request, identity: UUID):
+        return _detail(request, identity)
 
     @router.get("/{identity}/history", response_model=list[views.Milestone])
-    def history(ctx: Scope, identity: UUID, before: int = Query(default=2**63 - 1, ge=0, lt=2**63)):
-        return ctx.store.history(identity, before)
+    def history(request: Request, identity: UUID, before: int = Query(default=2**63 - 1, ge=0, lt=2**63)):
+        with workspace_read(request) as (ctx, tx):
+            return library.history(tx, ctx.store.project, ctx.store.repo.actor_id, identity, before)
 
     if not hosted:
 

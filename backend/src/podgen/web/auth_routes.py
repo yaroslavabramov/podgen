@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from . import views
 from .bundles import Installer
-from .context import LOGIN_COOKIE, SESSION_COOKIE, Configured, Scope
+from .context import LOGIN_COOKIE, SESSION_COOKIE, Scope, workspace_read
 from .funding import Balance, control
 from .identity import memberships, sessions
 from .identity.access import LoginRequired
@@ -75,9 +75,9 @@ def workspaces():
     router = APIRouter(tags=["Workspace"])
 
     @router.get("/session", response_model=views.WorkspaceSession)
-    def workspace_session(ctx: Configured):
-        grant = ctx.store.grant
-        with ctx.store.repo.database.read_transaction() as tx:
+    def workspace_session(request: Request):
+        with workspace_read(request, presets=True) as (ctx, tx):
+            grant = ctx.store.grant
             enabled = control.current(tx)["enabled"]
         available = bool(ctx.config.presets)
         return dict(
@@ -103,9 +103,8 @@ def workspaces():
         return memberships.change(ctx.store, account_id, body)
 
     @router.get("/funding", response_model=Balance)
-    def balance(ctx: Scope, before: int | None = Query(default=None, ge=0, lt=2**63)):
-        with ctx.store.repo.database.read_transaction() as tx:
-            ctx.store.authorize(tx, spend=True)
+    def balance(request: Request, before: int | None = Query(default=None, ge=0, lt=2**63)):
+        with workspace_read(request, spend=True) as (ctx, tx):
             return ctx.store.funding.balance(tx, ctx.store.project, before=before)
 
     return router

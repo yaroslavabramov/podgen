@@ -85,7 +85,7 @@ def test_grants_cross_tenant_read_write_and_spending(repo):
         job(WebStore(owner.repo, owner.project))
     assert guest.project != owner.project
     item = owner.save_show({"name": "Personal"})
-    assert guest.shows() == []
+    assert guest.episode_rows() == []
     with pytest.raises(AccessDenied):
         guest.show(item["id"])
 
@@ -96,7 +96,7 @@ def test_grants_cross_tenant_read_write_and_spending(repo):
 
     assert grant("viewer", 0).revision == grant("viewer", 0).revision == 1
     viewer = workspace(db, repo.objects, key, owner.project)
-    assert viewer.shows() == [item]
+    assert viewer.show(item["id"]) == item
     with pytest.raises(PermissionError):
         viewer.save_show({"name": "Changed"}, item["id"], 1)
     with pytest.raises(PermissionError):
@@ -124,7 +124,7 @@ def test_grants_cross_tenant_read_write_and_spending(repo):
     job(payer)
     assert grant(None, 3).revision == 4
     with pytest.raises(AccessDenied):
-        payer.shows()
+        payer.episode_rows()
     with pytest.raises(PermissionError):
         job(payer)
     assert grant("editor", 4, True).revision == 5
@@ -172,7 +172,7 @@ def test_owner_suspension_expires_sessions_and_outstanding_delegations(repo):
     with pytest.raises(LoginRequired):
         sign_in(db, subject=subject)
     with pytest.raises(AccessDenied):
-        payer.shows()
+        payer.episode_rows()
     with pytest.raises(PermissionError):
         job(payer)
     assert suspend(False)

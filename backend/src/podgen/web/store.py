@@ -39,19 +39,6 @@ class WebStore:
         with self.repo.database.read_transaction() as tx:
             self.authorize(tx, write=write, spend=spend)
 
-    def shows(self):
-        with self.repo.database.read_transaction() as tx:
-            self.authorize(tx)
-            rows = query(
-                tx,
-                """SELECT s.show_id id,s.revision,r.payload FROM web_shows s
-              JOIN web_show_revisions r USING(project_id,show_id,revision)
-              WHERE s.project_id=:p AND s.actor_id=:a ORDER BY s.updated_at DESC LIMIT 200""",
-                p=self.project,
-                a=self.repo.actor_id,
-            ).mappings()
-            return [dict(row["payload"], id=str(row["id"]), revision=row["revision"]) for row in rows]
-
     def show(self, identity, tx=None):
         if tx is None:
             with self.repo.database.read_transaction() as connection:
@@ -179,30 +166,3 @@ class WebStore:
 
     def enqueue(self, command_id, run_id, operation, payload, *, admission=None):
         return admit(self, Action(command_id, run_id, operation, payload), admission)
-
-    def history(self, identity, before=9223372036854775807):
-        with self.repo.database.read_transaction() as tx:
-            self.authorize(tx)
-            # Preserve the distinction between an empty page and an inaccessible run.
-            rows = (
-                query(
-                    tx,
-                    """SELECT page.* FROM episode_production_runs r
-                LEFT JOIN LATERAL (
-                    SELECT revision,created_at,milestone FROM episode_milestones
-                    WHERE project_id=r.project_id AND run_id=r.run_id AND revision<:before
-                    ORDER BY revision DESC LIMIT 100
-                ) page ON true
-                WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor
-                ORDER BY page.revision DESC""",
-                    p=self.project,
-                    r=identity,
-                    actor=self.repo.actor_id,
-                    before=before,
-                )
-                .mappings()
-                .all()
-            )
-            if not rows:
-                raise AccessDenied()
-            return [dict(row) for row in rows if row["revision"] is not None]

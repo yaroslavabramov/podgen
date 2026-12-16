@@ -13,7 +13,9 @@ def _runs(tx, project, actor, count=1):
         query(
             tx,
             """INSERT INTO episode_production_runs(project_id,run_id,actor_id,configuration,configuration_hash)
-        SELECT :p,gen_random_uuid(),:a,'{}','test' FROM generate_series(1,:n) RETURNING run_id""",
+        SELECT :p,gen_random_uuid(),:a,
+            jsonb_build_object('topic','History','output_language','en','format','solo','target_seconds',900),
+            'test' FROM generate_series(1,:n) RETURNING run_id""",
             p=project,
             a=actor,
             n=count,
