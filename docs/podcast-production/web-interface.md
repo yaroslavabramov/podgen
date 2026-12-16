@@ -159,8 +159,13 @@ lock the native delivery and verify its worker ID in the writing transaction.
 Graceful shutdown lets Procrastinate drain the tasks and maintain its heartbeat.
 
 Every 30 seconds a worker asks Procrastinate to prune workers silent for
-30 seconds. Recovery replaces an abandoned delivery only for queued operations.
-A fresh ID prevents a late acknowledgement from deleting the replacement.
+30 seconds. For queued operations recovery calls Procrastinate's retry function.
+The ID stays the same and the attempt number advances. Each worker
+[acknowledgement](../../backend/src/podgen/web/jobs/acknowledgement.py)
+locks the matching delivery, worker ID and attempt in the same statement
+that finishes or retries the job. A late acknowledgement changes nothing.
+Drain all older consumers before deploying this change, since they can
+acknowledge by ID alone.
 A started operation without a live delivery becomes interrupted. Restart
 requires explicit user action. A preview needs fresh confirmation. Reconcile
 uncertain provider submissions before any retry.

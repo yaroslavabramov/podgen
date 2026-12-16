@@ -1,14 +1,15 @@
 """The transport owns delivery. The application alone can authorize execution."""
 
-from concurrent.futures import ThreadPoolExecutor
+import asyncio
 from threading import Event
 from uuid import uuid4
 
 import pytest
+from procrastinate.jobs import Status
 from sqlalchemy.exc import ProgrammingError
 
 from podgen.persistence.database import Database, one, query
-from podgen.web.jobs import COMMANDS, JobExecution, lanes
+from podgen.web.jobs import COMMANDS, JobExecution, delivery, lanes
 from podgen.web.worker import Worker
 from tests.support.service_roles import migration_database as migration_database
 from tests.support.service_roles import restricted_roles as restricted_roles
@@ -100,56 +101,54 @@ def test_task_cannot_escape_rollback_or_be_forged_by_the_api(restricted_roles):
         db.engine.dispose()
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("started", [False, True])
-def test_crash_redelivers_only_unstarted_work(database, repo, scope, started):
+async def test_crash_redelivers_only_unstarted_work(database, repo, scope, started):
     local = scope[0], repo.actor_id
     jobs = JobExecution(database, repo.objects, local=local, paid=True)
+    app, _, _ = delivery.consumers(Worker(jobs))
+    manager = app.job_manager
+    queues = lanes.queues(local, COMMANDS, True)
     with database.transaction() as tx:
         row = insert(tx, local)
-        worker = one(tx, "SELECT procrastinate_register_worker_v1() AS id")["id"]
-        claimed = one(
-            tx,
-            "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]),:worker)",
-            names=lanes.queues(local, COMMANDS, True),
-            worker=worker,
-        )
-        assert claimed["id"] == row["delivery_id"]
-    if started:
-        job = jobs.start(COMMANDS, claimed["id"], worker)
-    with database.transaction() as tx:
-        query(
-            tx,
-            "UPDATE procrastinate_workers SET last_heartbeat=now()-interval '5 min' WHERE id=:id",
-            id=worker,
-        )
-    with ThreadPoolExecutor(max_workers=2) as threads:
-        list(threads.map(lambda _: jobs.recover(), range(2)))
-    with database.transaction() as tx:
-        replacement = one(tx, "SELECT procrastinate_register_worker_v1() AS id")["id"]
-        duplicate = one(
-            tx,
-            "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]),:worker)",
-            names=lanes.queues(local, COMMANDS, True),
-            worker=replacement,
-        )
-    if started:
-        assert not duplicate["id"]
-        assert saved(jobs, job)["status"] == "interrupted"
-    else:
-        assert duplicate["id"] and duplicate["id"] != claimed["id"]
-        assert jobs.start(COMMANDS, claimed["id"], worker) is None
-        # Even if the old consumer finishes late, it cannot delete B's delivery.
+    async with app.open_async():
+        worker = await manager.register_worker()
+        claimed = await manager.fetch_job(queues, worker)
+        assert claimed.id == row["delivery_id"]
+        if started:
+            job = jobs.start(COMMANDS, claimed.id, worker)
         with database.transaction() as tx:
-            assert not one(tx, "SELECT FROM procrastinate_jobs WHERE id=:id", id=claimed["id"])
-        assert jobs.start(COMMANDS, duplicate["id"], worker) is None
-        recovered = jobs.start(COMMANDS, duplicate["id"], replacement)
-        assert recovered["command_id"] == row["command_id"]
-        jobs.finish(recovered, "succeeded")
-        assert jobs.start(COMMANDS, duplicate["id"], replacement) is None
-        with database.transaction() as tx:
-            query(tx, "SELECT procrastinate_finish_job_v1(:id,'succeeded',true)", id=duplicate["id"])
-    with database.transaction() as tx:
-        query(tx, "SELECT procrastinate_unregister_worker_v1(:id)", id=replacement)
+            query(
+                tx,
+                "UPDATE procrastinate_workers SET last_heartbeat=now()-interval '5 min' WHERE id=:id",
+                id=worker,
+            )
+        await asyncio.gather(asyncio.to_thread(jobs.recover), asyncio.to_thread(jobs.recover))
+        # A late acknowledgement may arrive before the next fetch or after deletion.
+        await manager.finish_job(claimed, Status.SUCCEEDED, delete_job=True)
+        replacement = await manager.register_worker()
+        try:
+            current = await manager.fetch_job(queues, replacement)
+            if started:
+                assert current is None
+                assert saved(jobs, job)["status"] == "interrupted"
+            else:
+                assert current.id == claimed.id and current.attempts == claimed.attempts + 1
+                assert jobs.start(COMMANDS, claimed.id, worker) is None
+                # The original worker cannot retry or delete the new owner's attempt.
+                await manager.retry_job(claimed)
+                await manager.finish_job(claimed, Status.SUCCEEDED, delete_job=True)
+                recovered = jobs.start(COMMANDS, current.id, replacement)
+                assert recovered["command_id"] == row["command_id"]
+                jobs.finish(recovered, "succeeded")
+                assert jobs.start(COMMANDS, current.id, replacement) is None
+                await manager.finish_job(current, Status.SUCCEEDED, delete_job=True)
+                assert saved(jobs, row)["status"] == "succeeded"
+            await manager.retry_job(claimed)
+            with database.read_transaction() as tx:
+                assert not one(tx, "SELECT 1 FROM procrastinate_jobs WHERE id=:id", id=claimed.id)
+        finally:
+            await manager.unregister_worker(replacement)
 
 
 def test_live_workers_serialize_one_project_even_with_two_slots(database, repo, scope):
@@ -289,3 +288,28 @@ def test_transient_admission_errors_have_a_retry_limit(database, repo, scope, mo
             sleep(0.1)
     assert len(calls) == 4
     assert saved(jobs, row)["error_code"] == "job_admission_failed"
+
+
+@pytest.mark.asyncio
+async def test_same_worker_cannot_acknowledge_a_later_attempt(database, repo, scope):
+    local = scope[0], repo.actor_id
+    jobs = JobExecution(database, repo.objects, local=local, paid=True)
+    app, _, _ = delivery.consumers(Worker(jobs))
+    manager = app.job_manager
+    queues = lanes.queues(local, COMMANDS, True)
+    with database.transaction() as tx:
+        row = insert(tx, local)
+    async with app.open_async():
+        worker = await manager.register_worker()
+        try:
+            first = await manager.fetch_job(queues, worker)
+            await manager.retry_job(first)
+            current = await manager.fetch_job(queues, worker)
+            assert current.id == first.id == row["delivery_id"]
+            await manager.finish_job(first, Status.SUCCEEDED, delete_job=True)
+            await manager.retry_job(first)
+            job = jobs.start(COMMANDS, current.id, worker)
+            jobs.finish(job, "succeeded")
+            await manager.finish_job(current, Status.SUCCEEDED, delete_job=True)
+        finally:
+            await manager.unregister_worker(worker)

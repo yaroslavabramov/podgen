@@ -28,7 +28,11 @@ One [editor order](../../backend/tests/hosted/test_order_lifecycle.py) per versi
 
 Both runs served 20 HTTP requests and returned identical 432,102-byte audio. Each read 5,104,785 bytes and published 3,393,419. Both made one simulated research submission and poll, 17 counts, 17 model submissions, one synthesis and one recognition. Combining the publication lock and replay lookup saved round trips. Native queue polls increased from 15 to 23 during the longer run. These samples establish neither a speedup nor a memory improvement.
 
-[Crash recovery](../../backend/tests/hosted/test_procrastinate.py) replaced a stalled delivery before admission. With the old consumer deliberately released after the replacement was claimed, Procrastinate logged a missing job on the late acknowledgement. The new delivery completed once. Started operations remained interrupted. The [MinIO test](../../backend/tests/hosted/test_waveform_storage.py) observed no audio GET during waveform reads, concurrent opens, withdrawal or object restoration. Missing block hashes now fail before download. The API pool no longer reserves two sessions for checksum builders.
+[Crash recovery](../../backend/tests/hosted/test_procrastinate.py) now retries queued work through Procrastinate. Previously a late acknowledgement raised a missing-job error. With two live workers, both a late finish and a late retry left the replacement attempt running. It completed exactly once in each test. A lost worker after admission still requires explicit recovery. Drain old consumers before rollout.
+
+One additional editor order on each side of the acknowledgement change used 1,573 application statements, 533 transactions and the same HTTP, object and fixture counts as above. The audio SHA-256 matched. PostgreSQL top-level calls were 2,909 and 2,910, nested calls 2,006 and 2,007. Peak RSS was 1,269 and 1,126 MiB. These single runs measure the normal path only.
+
+The [MinIO test](../../backend/tests/hosted/test_waveform_storage.py) observed no audio GET during waveform reads, concurrent opens, withdrawal or object restoration. Missing block hashes now fail before download. The API pool no longer reserves two sessions for checksum builders.
 
 The [index benchmark](../../backend/benchmarks/reusable_source_index.py) included construction and the first search on preloaded synthetic documents, with deterministic inference doubles. Each second pass used a fresh run ID on the same database.
 

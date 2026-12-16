@@ -11,6 +11,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeout
 from podgen.persistence.database import query
 
 from . import lanes
+from .acknowledgement import WorkerJobManager
 
 
 def transient(error):
@@ -51,6 +52,7 @@ def consumers(service):
             conninfo=conninfo, min_size=1, max_size=1, kwargs={"autocommit": True}
         )
     )
+    app.job_manager = WorkerJobManager(app.connector)
     routes = {lane: lanes.queues(jobs.local, lane, jobs.paid) for lane in service.slots}
     by_queue = {name: lane for lane, names in routes.items() for name in names}
 
@@ -107,17 +109,12 @@ def recover(tx, local):
             SELECT id FROM procrastinate_jobs WHERE status='doing' AND worker_id IS NULL
             AND queue_name=ANY(:names) AND task_name='podgen.deliver'
             LIMIT 32 FOR UPDATE SKIP LOCKED
-        ),
-        -- An old consumer can still acknowledge its ID after losing its worker.
-        -- Reschedule through web_deliver so the replacement has a different ID.
-        commands AS (
-            UPDATE web_commands SET available_at=clock_timestamp()
-            WHERE delivery_id IN (SELECT id FROM abandoned) AND status='queued'
-        ), previews AS (
-            UPDATE web_auditions SET available_at=clock_timestamp()
-            WHERE delivery_id IN (SELECT id FROM abandoned) AND status='queued'
         )
-        SELECT procrastinate_finish_job_v1(id,'aborted',true) FROM abandoned
+        SELECT CASE WHEN EXISTS (SELECT FROM web_commands WHERE delivery_id=a.id AND status='queued')
+                      OR EXISTS (SELECT FROM web_auditions WHERE delivery_id=a.id AND status='queued')
+                    THEN procrastinate_retry_job_v2(a.id,now(),NULL,NULL,NULL)
+                    ELSE procrastinate_finish_job_v1(a.id,'aborted',true)
+               END FROM abandoned a
     """,
         names=names,
     )
