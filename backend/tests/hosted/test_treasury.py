@@ -47,6 +47,12 @@ def test_operator_commands_serialize_credits_and_keep_immutable_pages(database, 
 def test_resuming_keeps_the_dispatch_limit_and_needs_evidence_for_lost_charge(
     database, repo, producer, monkeypatch
 ):
+    from podgen.domain.dispatch import bind
+    from podgen.research.hosted.contracts import LineResearchProfile
+    from podgen.research.hosted.journal import ResearchJournal
+    from podgen.research.line.engine import Pass
+    from podgen.research.line.errors import Unknown
+
     store, config = offer_for(database, repo, producer, monkeypatch)
     project, funding = store.project, store.funding
     limits = funding.policy.limits
@@ -54,11 +60,41 @@ def test_resuming_keeps_the_dispatch_limit_and_needs_evidence_for_lost_charge(
     limits.max_dispatches["line_research_submit"] = 1
     credit(database, project, 100)
     request = purchase_for(store, config)
-    physical_id = f"{uuid4()}:pass:1:request"
+    journal = ResearchJournal(store.repo, project, uuid4())
+    physical_id = f"{journal.run_id}:line:1:0:request"
     action = "line_research_submit"
     with database.transaction() as tx:
         job = reserve(tx, funding, request, funding.quote(tx, request))
-        funding.verify(tx, job, kind=action, identity=physical_id)
+
+    class Lost:
+        calls = 0
+
+        def create(self, body):
+            self.calls += 1
+            raise Unknown("No receipt")
+
+    def check(tx, kind, identity):
+        funding.verify(tx, job, kind=kind, identity=identity)
+
+    def recheck(kind, identity):
+        with database.transaction() as tx:
+            check(tx, kind, identity)
+
+    client = Lost()
+    line = Pass(
+        journal, LineResearchProfile(), dict(instructions="Research"), 1, [], client, None, lambda: None, 0
+    )
+    with bind(recheck, commit=check), pytest.raises(FundingDenied, match="research_charge_unresolved"):
+        line.exchange(0, [], None)
+    assert client.calls == 1
+    with database.transaction() as tx:
+        expected = Decimal(line.spent) / 1000000
+        assert (
+            query(
+                tx, "SELECT reserved_usd FROM web_provider_dispatches WHERE project_id=:p", p=project
+            ).scalar_one()
+            == expected
+        )
         funding.close(tx, job, "interrupted")
         resume = purchase_for(store, config, "resume", revision=1)
         retry = reserve(tx, funding, resume, funding.quote(tx, resume))

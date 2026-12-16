@@ -96,8 +96,54 @@ def test_submit_and_recovery_charge_one_provider_operation(database, repo, produ
         gateway._archive_reply(row, response(dict(input_tokens=105, output_tokens=8)), body)
         with database.transaction() as tx:
             for _ in range(2):
-                assert not receipts.reconcile(tx, project, order.key)
+                assert not receipts.reconcile(tx, project, order.key).unpriced
                 corrected = _entry(tx, project)
                 assert corrected["outcome"] == "measured" and corrected["amount_usd"] == Decimal("0.000145")
                 assert corrected["evidence_id"] != entry["evidence_id"]
         assert len(calls) == 1
+
+
+def test_unpriced_completed_research_does_not_hold_failed_customer_delivery(
+    database, repo, producer, monkeypatch
+):
+    from podgen.episodes.production import providers
+    from podgen.web.funding import Funding, treasury
+    from podgen.web.jobs import Queue
+    from podgen.web.worker import Worker
+    from tests.episode_production_support import setup_episode
+    from tests.research_material_provider import ResearchProvider
+
+    from .funding_support import policy, prepare_episode, submit
+    from .queue_support import isolate_queue
+    from .support import sign_in, workspace
+
+    class Rejected(ResearchProvider):
+        def submit(self, body, **kwargs):
+            raise ProviderFault(
+                "provider_http_429", reply=WireReply(b'{"error":{"code":"credit_balance_exhausted"}}', 429)
+            )
+
+    store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
+    config, runner, research, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch)
+    settings = prepare_episode(store, config)
+    credit(database, store.project, 28)
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
+    monkeypatch.setattr(providers, "research_provider", lambda _: research)
+    monkeypatch.setattr(providers, "model_provider", lambda _: Rejected())
+    queue = Queue(database, repo.objects, funding=store.funding, paid=True)
+    with isolate_queue(database):
+        command, offer = submit(store, settings, runner.journal, "run")
+        job = queue.claim()
+        result = Worker(queue).execute(job)
+        assert result["status"] == "failed"
+    with database.transaction() as tx:
+        order = treasury.usage(tx, store.project, command.command_id)
+        actions = {r["action"]: r for r in order["dispatches"]}
+        research = actions["hosted_research_submit"]
+        assert research["outcome"] == "unknown" and research["reserved_usd"] > 0
+        assert actions["model_submit"]["outcome"] == "rejected"
+        assert treasury.reconcile(tx, store.project, job["admission_id"]) == dict(
+            state="released", unresolved_supplier_costs=True
+        )
+        assert store.funding.balance(tx, store.project)["available_credits"] == offer["total_credits"]

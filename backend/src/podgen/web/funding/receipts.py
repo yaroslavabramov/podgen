@@ -12,6 +12,7 @@ from podgen.persistence.private_journal.contracts import operation_id
 from podgen.research.hosted.journal import record_id as research_id
 from podgen.research.hosted.projection import REJECTED
 from podgen.runtime.evaluation.audio.attempts import prefix
+from podgen.runtime.evaluation.audio.fidelity.budget import price_for_frames
 from podgen.runtime.evaluation.audio.journal import record_id as audio_id
 
 
@@ -21,6 +22,15 @@ class Charge:
     amount: Decimal | None
     evidence: UUID | None
     reservation: Decimal | None = None
+    acknowledged: bool = False
+
+
+@dataclass
+class Outstanding:
+    """A delivered response can be missing a price without being a lost request."""
+
+    unpriced: bool = False
+    uncertain: bool = False
 
 
 def _amount(value):
@@ -33,9 +43,11 @@ def _amount(value):
         return None
 
 
-def _receipt(amount, evidence, *, outcome="measured", reserve=None):
+def _receipt(amount, evidence, *, outcome="measured", reserve=None, acknowledged=False):
     amount = _amount(amount)
-    return Charge(outcome if amount is not None else "unknown", amount, evidence, _amount(reserve))
+    return Charge(
+        outcome if amount is not None else "unknown", amount, evidence, _amount(reserve), acknowledged
+    )
 
 
 def _models(tx, project, operations):
@@ -82,6 +94,7 @@ def references(action, identity):
         return dict(receipt=research_id(run, key + ":receipt"))
     if action == "line_research_submit":
         return dict(
+            intent=research_id(run, key),
             result=research_id(run, key.replace(":request", ":response")),
             failure=research_id(run, key.replace(":request", ":failure")),
         )
@@ -135,9 +148,9 @@ def _line(records, rate):
         try:
             price = cost_budget.charge(dict(rates={"line": rate}), "line", response)
         except ContractError:
-            return _receipt(None, result["record_id"])
+            return _receipt(None, result["record_id"], acknowledged=True)
         return _receipt(Decimal(price) / 1000000, result["record_id"])
-    return _receipt(None, None)
+    return _receipt(None, failure["record_id"] if failure else None)
 
 
 def _read(action, records, row):
@@ -148,13 +161,13 @@ def _read(action, records, row):
     if action == "hosted_research_submit":
         if result:
             # An Exa total also contains page fees. Price each page batch separately.
-            return _receipt(result["agent"], result["record_id"])
+            return _receipt(result["agent"], result["record_id"], acknowledged=True)
         if ok and receipt["status_code"] in REJECTED:
             return _receipt(0, receipt["record_id"], outcome="rejected")
     if action == "exa_contents" and ok:
-        return _receipt(receipt["amount"], receipt["record_id"])
+        return _receipt(receipt["amount"], receipt["record_id"], acknowledged=receipt["status_code"] == 200)
     if action in ("audio_submit", "audio_replacement") and result:
-        return _receipt(result["estimate"], result["record_id"], outcome="estimated")
+        return _receipt(result["estimate"], result["record_id"], outcome="estimated", acknowledged=True)
     intent = records.get("intent")
     reserve = intent["reservation"] if intent else None
     if intent and ok and type(receipt["status_code"]) is int and 200 <= receipt["status_code"] < 300:
@@ -162,17 +175,26 @@ def _read(action, records, row):
             # Shared delivery budgets reserve the exact submitted frame price.
             return _receipt(reserve, receipt["record_id"], outcome="estimated", reserve=reserve)
         if action == "audio_localization" and (manifest := records.get("manifest")):
-            amount = Decimal(manifest["frames"]) * Decimal(row["asr_rate"]) / Decimal(manifest["hz"]) / 60
-            return _receipt(amount, receipt["record_id"], outcome="estimated", reserve=reserve)
-    return _receipt(None, receipt["record_id"] if receipt else None, reserve=reserve)
+            try:
+                amount = price_for_frames(int(manifest["frames"]), int(manifest["hz"]), row["asr_rate"])
+            except (ArithmeticError, ValueError, TypeError):
+                amount = None
+            return _receipt(
+                amount, receipt["record_id"], outcome="estimated", reserve=reserve, acknowledged=True
+            )
+    return _receipt(
+        None,
+        receipt["record_id"] if receipt else None,
+        reserve=reserve,
+        acknowledged=bool(ok and receipt["status_code"] in REJECTED),
+    )
 
 
-def _batch(tx, project, batch):
+def _batch(tx, project, batch, pending):
     ids = [references(row["action"], row["physical_id"]) for row in batch]
     models = _models(tx, project, {ref["charge"] for ref in ids if "charge" in ref})
     runtime = _runtime(tx, project, {target for ref in ids if "charge" not in ref for target in ref.values()})
     changes = []
-    pending = False
     for row, ref in zip(batch, ids, strict=True):
         if "charge" in ref:
             fact = models.get(ref["charge"]) or _receipt(None, None)
@@ -181,7 +203,9 @@ def _batch(tx, project, batch):
         # A subsequent incomplete observation cannot erase a known charge.
         if fact.amount is None and row["amount_usd"] is not None:
             continue
-        pending |= fact.amount is None
+        if fact.amount is None:
+            pending.unpriced = True
+            pending.uncertain |= not fact.acknowledged
         changes.append(
             dict(
                 action=row["action"],
@@ -208,7 +232,6 @@ def _batch(tx, project, batch):
             p=project,
             changes=json_text(changes),
         )
-    return pending
 
 
 def reconcile(tx, project, purchase_key):
@@ -222,7 +245,7 @@ def reconcile(tx, project, purchase_key):
         p=project,
         key=purchase_key,
     ).mappings()
-    pending = False
+    pending = Outstanding()
     for batch in batched(rows, 128):
-        pending |= _batch(tx, project, batch)
+        _batch(tx, project, batch, pending)
     return pending

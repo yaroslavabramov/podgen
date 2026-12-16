@@ -91,7 +91,7 @@ def reconcile(tx, project, admission):
     if state == "held" and complete:
         ledger.settle(tx, project, purchase, capture=True)
         state = "captured"
-    return dict(state=state, unresolved_supplier_costs=pending)
+    return dict(state=state, unresolved_supplier_costs=pending.unpriced)
 
 
 def release(tx, project, admission, operation_id, *, operator, reason):
@@ -121,7 +121,7 @@ def release(tx, project, admission, operation_id, *, operator, reason):
         return dict(entry)
     if complete or purchase["state"] != "held":
         raise Conflict("credit_release_not_permitted")
-    if receipts.reconcile(tx, project, purchase["purchase_key"]):
+    if receipts.reconcile(tx, project, purchase["purchase_key"]).uncertain:
         raise Conflict("provider_charges_unresolved")
     return ledger.settle(
         tx, project, purchase, capture=False, operator=operator, reason=reason, operation_id=operation_id

@@ -25,11 +25,14 @@ OBSERVATIONS = frozenset(
 )
 
 
-def _binding(tx, job, *, lock):
+def _binding(tx, job, *, lock, dispatch=False):
+    # Share the global gate until the native intent commits. Neither receipt
+    # storage nor settlement needs the switch to be on.
+    enabled = "(SELECT enabled FROM web_spend_control WHERE singleton FOR SHARE)" if dispatch else "true"
     row = one(
         tx,
-        """
-        SELECT p.*,a.terms
+        f"""
+        SELECT p.*,a.terms,{enabled} AS enabled
         FROM web_spend_admissions a JOIN web_purchases p USING(project_id,purchase_key)
         WHERE a.project_id=:p AND a.admission_id=:id AND p.current_admission=a.admission_id
         AND a.initiator_id=:initiator AND a.grant_revision=:grant AND p.target_id=:target
@@ -45,6 +48,8 @@ def _binding(tx, job, *, lock):
     )
     if not row:
         raise FundingDenied("funding_admission_missing")
+    if not row["enabled"]:
+        raise FundingDenied("new_spending_paused")
     return row
 
 
@@ -54,7 +59,8 @@ def verify(tx, policy, job, *, kind=None, identity=None):
             raise FundingDenied("unfunded_external_action")
         return
     dispatch = kind is not None and kind not in OBSERVATIONS
-    purchase = _binding(tx, job, lock=dispatch)
+    physical = dispatch and kind != "line_research_unknown"
+    purchase = _binding(tx, job, lock=physical, dispatch=physical)
     if purchase["state"] != "held":
         raise FundingDenied("funding_hold_closed")
     terms = purchase["terms"]
@@ -99,6 +105,9 @@ def verify(tx, policy, job, *, kind=None, identity=None):
                     FROM execution_entries e CROSS JOIN LATERAL jsonb_array_elements(e.charge_changes) c
                     WHERE e.project_id=:p AND charge_operations @> ARRAY[CAST(:charge AS uuid)]
                       AND c->>'operation_id'=CAST(:charge AS text) ORDER BY e.revision DESC LIMIT 1)
+                WHEN :action='line_research_submit' THEN (
+                    SELECT (payload->>'reservation_microusd')::numeric / 1000000 FROM runtime_records
+                    WHERE project_id=:p AND record_id=CAST(:intent AS uuid))
                 WHEN :action IN ('audio_recognition','audio_replacement','audio_localization') THEN (
                     SELECT (payload->>'reservation_usd')::numeric FROM runtime_records
                     WHERE project_id=:p AND record_id=CAST(:intent AS uuid))
@@ -181,5 +190,5 @@ def close(tx, job, status, code=None, result=None):
     # Recover a crash between the native assembly commit and the job finish.
     if delivered(tx, purchase):
         ledger.settle(tx, project, purchase, capture=True)
-    elif status in ("cancelled", "failed") and not pending and code != COST_FAILURE:
+    elif status in ("cancelled", "failed") and not pending.uncertain and code != COST_FAILURE:
         ledger.settle(tx, project, purchase, capture=False)

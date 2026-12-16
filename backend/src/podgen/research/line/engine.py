@@ -116,9 +116,13 @@ class Pass:
             web_search_reserved_calls=cost_budget.WEB_SEARCH_RESERVED_CALLS,
         )
 
-    def largest_charge(self, body):
-        """Upper bound for an attempt whose usage never arrived."""
-        added = len(json.dumps(body["input"], ensure_ascii=False))  # at most one token per character
+    def largest_charge(self, body, *, legacy=False):
+        """Reserve full output and the pinned search allowance before dispatch."""
+        if legacy:
+            # Older, unpriced intents only counted the input characters.
+            added = len(json.dumps(body["input"], ensure_ascii=False))
+        else:
+            added = len(json.dumps(body, ensure_ascii=False).encode("utf-8"))
         return cost_budget.reservation(
             self.rates,
             self.profile.model,
@@ -143,9 +147,11 @@ class Pass:
                 for key in uncertain:
                     before_external("line_research_unknown", f"{self.journal.run_id}:{key}")
                 uncertain.clear()
+                request = dict(
+                    body=body, final=final, created_at=now(), reservation_microusd=self.largest_charge(body)
+                )
                 with publishing("line_research_submit", f"{self.journal.run_id}:{keys[0]}"):
-                    self.journal.put(keys[0], dict(body=body, final=final, created_at=now()))
-                request = dict(body=body, final=final)
+                    self.journal.put(keys[0], request)
                 try:
                     value = wait(self.client, body, self.indexer)
                 except Rejected as error:
@@ -172,7 +178,9 @@ class Pass:
                     # Unanswered, or interrupted before any outcome was saved.
                     uncertain.append(keys[0])
                     self.health.uncertain += 1
-                    self.spent += self.largest_charge(request["body"])
+                    self.spent += request.get("reservation_microusd") or self.largest_charge(
+                        request["body"], legacy=True
+                    )
                 if fresh:
                     self.health.failed()
                 attempt += 1

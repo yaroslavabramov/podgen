@@ -16,11 +16,14 @@ def budget(max_cost_usd):
 
 def price_for_delivery(manifest, price):
     proof = manifest["transport_proof"]
-    rate = Decimal(price.usd_per_audio_minute)
-    frames = proof["sample_frames"]
+    return price_for_frames(proof["sample_frames"], proof["sample_rate_hz"], price.usd_per_audio_minute)
+
+
+def price_for_frames(frames, sample_rate_hz, usd_per_audio_minute):
+    rate = Decimal(usd_per_audio_minute)
     digits = len(rate.as_tuple().digits) + len(str(frames)) + 9
     with localcontext(prec=max(28, digits), rounding=ROUND_CEILING):
-        amount = frames * rate / (60 * proof["sample_rate_hz"])
+        amount = frames * rate / (60 * sample_rate_hz)
         # Reserve in billionths of a dollar, always rounding up a partial unit.
         return amount.quantize(Decimal("0.000000001"))
 

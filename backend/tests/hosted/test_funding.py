@@ -191,3 +191,22 @@ def test_fence_keeps_uncertain_spend_across_lease_expiry(database, offer):
         assert funding.balance(tx, store.project)["held_credits"] == 28
         failed = one(tx, "SELECT * FROM web_provider_dispatches WHERE project_id=:p", p=store.project)
         assert failed["outcome"] == "unknown" and failed["amount_usd"] is None and failed["reserved_usd"] == 1
+
+
+def test_global_pause_stops_intents_but_allows_polling_and_settlement(database, offer):
+    from podgen.persistence.database import query
+
+    store, config = offer
+    funding = store.funding
+    credit(database, store.project, 28)
+    episode = purchase_for(store, config)
+    with database.transaction() as tx:
+        job = reserve(tx, funding, episode, funding.quote(tx, episode))
+    with database.engine.connect() as tx:
+        # Roll the operator switch back along with the test's settlement.
+        query(tx, "UPDATE web_spend_control SET enabled=false WHERE singleton")
+        with pytest.raises(FundingDenied, match="new_spending_paused"):
+            funding.verify(tx, job, kind="hosted_research_submit", identity=str(uuid4()))
+        funding.verify(tx, job, kind="hosted_research_get", identity=str(uuid4()))
+        funding.close(tx, job, "cancelled")
+        assert funding.balance(tx, store.project)["available_credits"] == 28
