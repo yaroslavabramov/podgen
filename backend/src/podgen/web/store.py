@@ -3,6 +3,7 @@
 from uuid import uuid4
 
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, one, query, read_only
 
 from . import library
@@ -24,11 +25,18 @@ class WebStore:
         if self.repo.purpose != "evaluation":
             raise AccessDenied()
         if self.hosted:
-            access.authorize(tx, self.grant, write=write, spend=spend, manage=manage)
-        elif manage or not access.local_executor(
-            tx, self.project, self.repo.actor_id, lock=(write or spend) and not read_only(tx)
-        ):
-            raise AccessDenied()
+            role = access.authorize(tx, self.grant, write=write, spend=spend, manage=manage)
+        else:
+            role = access.local_executor_role(
+                tx, self.project, self.repo.actor_id, lock=(write or spend) and not read_only(tx)
+            )
+            if manage or not role:
+                raise AccessDenied()
+        # The membership join already returned the internal actor's role. The
+        # browser grant itself must still be checked at each delivery boundary.
+        facts = access_facts(self.repo, tx, owned_read_only=True)
+        if facts is not None:
+            facts.roles[self.project] = dict(role=role)
 
     def validate_installation(self):
         if self.hosted:
