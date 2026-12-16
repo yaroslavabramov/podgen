@@ -113,7 +113,7 @@ def test_unpriced_completed_research_does_not_hold_failed_customer_delivery(
     from tests.episode_production_support import setup_episode
     from tests.research_material_provider import ResearchProvider
 
-    from .funding_support import policy, prepare_episode, submit
+    from .funding_support import policy, prepare_episode, submit, verified
     from .queue_support import isolate_queue
     from .support import sign_in, workspace
 
@@ -127,7 +127,7 @@ def test_unpriced_completed_research_does_not_hold_failed_customer_delivery(
     config, runner, research, *_ = setup_episode(
         store.repo, (store.project, None), producer, monkeypatch, enable_browser=False
     )
-    settings = prepare_episode(store, config)
+    settings = prepare_episode(store, verified(config, monkeypatch))
     credit(database, store.project, 28)
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")

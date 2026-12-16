@@ -4,6 +4,7 @@ from podgen.web.bundles import export
 from podgen.web.config import Preset
 from tests.episode_production_support import setup_episode
 
+from .funding_support import policy, verified
 from .oidc_support import Issuer
 
 
@@ -15,7 +16,7 @@ def issuer():
 @pytest.fixture
 def operator(repo, scope, producer, monkeypatch):
     config, *_ = setup_episode(repo, (scope[0], None), producer, monkeypatch)
-    return Preset("test", "Science", config)
+    return Preset("test", "Science", verified(config, monkeypatch))
 
 
 @pytest.fixture
@@ -28,8 +29,6 @@ def platform(repo, bundle, issuer, monkeypatch):
     from podgen.web import app
     from podgen.web.config import HostedConfig
     from podgen.web.storage import S3Storage
-
-    from .funding_support import policy
 
     settings = HostedConfig(
         database_url=repo.database.engine.url.render_as_string(hide_password=False),

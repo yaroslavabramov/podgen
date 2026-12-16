@@ -13,6 +13,7 @@ from podgen.research.hosted.contracts import LineResearchProfile
 from podgen.runtime.evaluation.episode_editorial_policy import INITIAL_COST_KEY
 from podgen.sources.acquisition.profile import parse_profile
 
+from ..profiles import require_acceptance_path
 from .policy import Operation
 
 
@@ -125,6 +126,7 @@ def _minutes(config):
 
 def validate_offer(preset, config, *, initial=None):
     """The assignment and the queued command must fit the same server-side offer."""
+    require_acceptance_path(config)
     minutes = _minutes(config)
     offer = preset.long_episode_limits
     limit = (

@@ -12,6 +12,12 @@ from podgen.runtime.evaluation.contracts import WritingCostUSD
 from .input_types import Input
 
 
+def require_acceptance_path(config):
+    """New hosted masters must support review, acceptance and export."""
+    if config.settings.audio_verification is None:
+        raise ContractError("hosted_audio_verification_required")
+
+
 class LongEpisodeLimits(Input):
     """An optional operator offer for new episodes. The client submits the limits it displayed."""
 

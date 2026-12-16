@@ -115,6 +115,23 @@ def test_single_winner_for_last_credits_and_transactional_rollback(database, off
         assert [r["kind"] for r in wallet["entries"]] == ["release", "hold", "credit"]
 
 
+def test_unverified_legacy_profile_cannot_create_a_new_purchase(database, offer):
+    store, config = offer
+    old = config.model_copy(
+        update=dict(settings=config.settings.model_copy(update=dict(audio_verification=None)))
+    )
+    credit(database, store.project, 28)
+    with pytest.raises(ContractError, match="hosted_audio_verification_required"):
+        purchase_for(store, old, preset=Preset("old", "old", old))
+    purchase = purchase_for(store, old, "resume")
+    with database.transaction() as tx:
+        with pytest.raises(ContractError, match="hosted_audio_verification_required"):
+            store.funding.quote(tx, purchase)
+        with pytest.raises(ContractError, match="hosted_audio_verification_required"):
+            store.funding.reserve(tx, purchase, "0" * 64)
+        assert store.funding.balance(tx, store.project)["held_credits"] == 0
+
+
 def test_replay_resume_and_grant_use_one_quote_and_wait_for_publication(database, offer):
     store, config = offer
     credit(database, store.project, 28)

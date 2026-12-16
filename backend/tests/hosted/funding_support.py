@@ -4,6 +4,7 @@ from typing import get_args
 from uuid import uuid4
 
 from podgen.domain.canonical import digest
+from podgen.episodes.production.contracts import AudioVerification
 from podgen.episodes.production.progress import initial_checkpoint
 from podgen.web.funding import Funding, FundingPolicy, episode_purchase, ledger
 from podgen.web.funding.policy import PaidAction
@@ -42,10 +43,22 @@ def credit(database, project_id, amount):
         )
 
 
+def verified(config, monkeypatch):
+    monkeypatch.setenv("FISH_API_KEY", "fixture")
+    verification = AudioVerification(
+        price=dict(
+            usd_per_audio_minute="0.006", source_url="https://example.com/fixture", checked_at="2026-12-01"
+        )
+    )
+    return config.model_copy(
+        update=dict(settings=config.settings.model_copy(update=dict(audio_verification=verification)))
+    )
+
+
 def offer_for(database, repo, producer, monkeypatch):
     store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
     config, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch, enable_browser=False)
-    return store, config.model_copy(update=dict(target_seconds=840))
+    return store, verified(config, monkeypatch).model_copy(update=dict(target_seconds=840))
 
 
 def purchase_for(store, config, operation="run", *, preset=None, revision=0, **options):

@@ -6,7 +6,6 @@ import pytest
 
 from podgen.domain.errors import Conflict
 from podgen.episodes.production import providers, review
-from podgen.episodes.production.contracts import AudioVerification
 from podgen.persistence.database import query
 from podgen.runtime.evaluation.audio.fidelity.processing import revisions
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
@@ -17,7 +16,7 @@ from tests.episode_production_support import setup_episode
 from tests.support.episode_audio import LongScriptProvider, Recognizer
 from tests.support.web_worker import expire, saved
 
-from .funding_support import credit, policy, prepare_episode, submit
+from .funding_support import credit, policy, prepare_episode, submit, verified
 from .queue_support import isolate_queue
 from .support import sign_in, workspace
 
@@ -29,17 +28,9 @@ def test_offline_production_and_local_repair_charge_their_own_receipts(database,
     config, runner, hosted, _, speech, _ = setup_episode(
         repo, (project, None), producer, monkeypatch, enable_browser=False
     )
-    verification = AudioVerification(
-        price=dict(
-            usd_per_audio_minute="0.006", source_url="https://example.com/fixture", checked_at="2026-12-01"
-        )
-    )
-    settings = config.settings.model_copy(
-        update=dict(audio_verification=verification, audio_max_part_characters=256)
-    )
+    settings = verified(config, monkeypatch).settings.model_copy(update=dict(audio_max_part_characters=256))
     config = config.model_copy(update=dict(target_seconds=840, settings=settings))
     models = LongScriptProvider()
-    monkeypatch.setenv("FISH_API_KEY", "fixture")
     recognizer = Recognizer(repo, project, runner, config.run_id, misheard=True)
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
@@ -81,8 +72,8 @@ def test_offline_production_and_local_repair_charge_their_own_receipts(database,
     assert row["status"] == "assembled" and len(hosted.calls) == 1
     with database.read_transaction() as tx:
         assert store.funding.balance(tx, project)["available_credits"] == 72
-    _, audio, verified, _ = review.context(repo, project, row)
-    audit = UUID(verified["final_audit_id"])
+    _, audio, verification, _ = review.context(repo, project, row)
+    audit = UUID(verification["final_audit_id"])
     report = revisions(audio, audit)[-1]["result"]["report"]
     target = next(item for item in report["candidates"] if item["review_route"] == "user_confirmation")
     candidate = UUID(target["candidate_id"])

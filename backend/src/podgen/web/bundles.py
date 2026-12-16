@@ -20,7 +20,7 @@ from podgen.persistence.repository import Repository
 from podgen.sources.acquisition.profile import parse_profile
 
 from .input_types import Input, Title
-from .profiles import LongEpisodeLimits, parse_presets
+from .profiles import LongEpisodeLimits, parse_presets, require_acceptance_path
 
 _ALLOWED = {"ModelProfile", "ProcessingProfile", "Policy"}
 
@@ -72,6 +72,7 @@ class Bundle(Input):
             rows.append(dict(item.model_dump(mode="json", exclude_none=True), configuration=config))
         presets = parse_presets(rows)
         for row, preset in zip(rows, presets.values(), strict=True):
+            require_acceptance_path(preset.config)
             row["configuration"] = preset.config.model_dump(mode="json")
         return rows
 

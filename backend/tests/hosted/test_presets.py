@@ -51,6 +51,12 @@ def test_operator_pack_rejects_raw_references(bundle, operator):
         Bundle.model_validate(data).check()
 
 
+def test_hosted_offer_requires_an_acceptance_path(bundle):
+    del bundle.presets[0].configuration["settings"]["audio_verification"]
+    with pytest.raises(ContractError, match="hosted_audio_verification_required"):
+        bundle.check()
+
+
 def test_separate_hosted_runtime_settings(issuer, monkeypatch, tmp_path, bundle):
     (tmp_path / "pack.json").write_text(bundle.model_dump_json())
     path = tmp_path / "hosted.json"

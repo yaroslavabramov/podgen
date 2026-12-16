@@ -22,7 +22,7 @@ from tests.episode_production_support import REPORT, setup_episode
 from tests.hosted_research_support import Provider, response
 from tests.support.web_worker import saved
 
-from .funding_support import credit, offer_for, policy, prepare_episode, purchase_for, submit
+from .funding_support import credit, offer_for, policy, prepare_episode, purchase_for, submit, verified
 from .queue_support import isolate_queue
 from .support import sign_in, workspace
 
@@ -45,7 +45,7 @@ def test_operator_export_disables_browser_only_on_the_hosted_copy(repo, scope, o
 async def test_old_browser_profile_cannot_be_sold_or_started(database, repo, producer, monkeypatch):
     store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
     config, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch)
-    purchase = purchase_for(store, config.model_copy(update=dict(target_seconds=840)))
+    purchase = purchase_for(store, verified(config, monkeypatch).model_copy(update=dict(target_seconds=840)))
     credit(database, store.project, 100)
     with database.transaction() as tx:
         with pytest.raises(ContractError, match="hosted_browser_acquisition_forbidden"):

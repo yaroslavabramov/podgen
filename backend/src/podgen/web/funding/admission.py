@@ -37,6 +37,10 @@ def _terms(policy, purchase, prior):
         if purchase.service == "episode":
             field = "max_writing_total_usd"
             terms["costs"][field] = max(terms["costs"][field], prior["costs"][field], key=Decimal)
+    elif purchase.service == "episode" and "audio_recognition" not in terms["actions"]:
+        # A legacy preparation can outlive its preset. Only existing purchases
+        # can continue under their original unverified configuration.
+        raise ContractError("hosted_audio_verification_required")
     validate_terms(policy, terms)
     terms["dispatches"] = {k: v or policy.limits.max_dispatches[k] for k, v in terms["actions"].items()}
     terms["reservations"] = {
