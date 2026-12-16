@@ -67,7 +67,7 @@ class BlobDatabase:
             finally:
                 self.active.reset(token)
 
-    def execute(self, statement, params):
+    def execute(self, statement, params=None):
         sql = " ".join(str(statement).split())
         self.queries[sql] += 1
         if sql.startswith("SELECT role FROM project_members"):
@@ -124,11 +124,12 @@ class BlobDatabase:
                     and row["media_type"] in params["media"]
                 ]
             )
-        if sql.startswith("INSERT INTO blobs") and "project_id_0" in params:
+        if sql.startswith("INSERT INTO blobs") and params is None:
+            params = statement.compile().params
             inserted = []
-            for index in range(sum(key.startswith("project_id_") for key in params)):
+            for index in range(sum(key.startswith("project_id_m") for key in params)):
                 row = {
-                    key: params[f"{key}_{index}"]
+                    key: params[f"{key}_m{index}"]
                     for key in ("project_id", "storage_key", "sha256", "byte_length", "media_type")
                 }
                 duplicate = any(

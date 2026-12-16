@@ -192,27 +192,13 @@ def publish(repo, tx, project, batch, *, identities=None):
             rows, columns = encoded("artifact_revisions", groups["artifact_revisions"])
             inserted = insert_rows(tx, "artifact_revisions", rows, json_columns=columns, returning=True) or []
             for policy in (False, True):
+                columns = ("payload", "reference_manifest", "journal_binding") if policy else ("payload",)
                 runtime_group = [
-                    dict(
-                        row,
-                        **{
-                            key: json_text(row[key])
-                            for key in (
-                                ("payload", "reference_manifest", "journal_binding")
-                                if policy
-                                else ("payload",)
-                            )
-                        },
-                    )
+                    {**row, **{key: json_text(row[key]) for key in columns}}
                     for row in pending_runtime
                     if ("reference_policy" in row) == policy
                 ]
-                insert_rows(
-                    tx,
-                    "runtime_records",
-                    runtime_group,
-                    json_columns=("payload", "reference_manifest", "journal_binding"),
-                )
+                insert_rows(tx, "runtime_records", runtime_group, json_columns=columns)
             for table in TABLES[2:]:
                 rows, columns = encoded(table, groups[table])
                 insert_rows(tx, table, _unique(rows), json_columns=columns)
