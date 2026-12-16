@@ -7,20 +7,24 @@ permission cache, estimated speech timings or whole-recording PCM allocation.
 
 import json
 import wave
+from pathlib import Path
 
 import numpy as np
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
-from podgen.persistence.database import json_text, one, query
+from podgen.persistence.read_authorization import read_connection, read_operation
+from podgen.persistence.runtime_graph import RuntimeGraph
 
+from . import waveform_cache
 from .content import master
+from .media_access import AudioSource, current_revision
 
 ALGORITHM = "pcm-rms-256/1"
 
 
 def waveform(path):
-    with wave.open(str(path), "rb") as pcm:
+    with wave.open(str(path) if isinstance(path, Path) else path, "rb") as pcm:
         width, channels, rate, frames = (
             pcm.getsampwidth(),
             pcm.getnchannels(),
@@ -55,39 +59,23 @@ def waveform(path):
         return dict(duration=frames / rate, sample_rate=rate, peaks=[round(p / largest, 5) for p in peaks])
 
 
-def describe(repo, project, row):
-    audio, binding, subject = master(repo, project, row)
-    blob = BlobRef.model_validate(subject["audio_blob"])
-    path = repo.objects._path(project, blob.storage_key)
-    if path.stat().st_size != blob.byte_length:
-        raise ContractError("blob_integrity_error")
-    # Serialize only derivation of this immutable content, never provider work.
-    with repo.database.transaction() as tx:
-        repo.authorize_project(tx, project)
-        query(
-            tx,
-            "SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
-            key=f"waveform:{project}:{blob.sha256}:{ALGORITHM}",
-        )
-        saved = one(
-            tx,
-            "SELECT payload FROM web_audio_waveforms WHERE project_id=:p AND audio_sha256=:s AND algorithm=:v",
-            p=project,
-            s=blob.sha256,
-            v=ALGORITHM,
-        )
-        if saved:
-            result = saved["payload"]
-        else:
-            result = waveform(path)
-            query(
-                tx,
-                "INSERT INTO web_audio_waveforms(project_id,audio_sha256,algorithm,payload) VALUES(:p,:s,:v,CAST(:body AS jsonb))",
-                p=project,
-                s=blob.sha256,
-                v=ALGORITHM,
-                body=json_text(result),
-            )
+def describe(repo, project, row, *, check_scope=None):
+    def check_revision(tx):
+        if check_scope is not None:
+            check_scope(tx)
+        if row.get("run_id") is not None:
+            current_revision(tx, repo, project, row["run_id"], row["revision"])
+
+    graph = RuntimeGraph()
+    with graph.bind(repo), read_operation(repo):
+        if check_scope is not None:
+            with read_connection(repo) as tx:
+                check_scope(tx)
+        audio, binding, subject = master(repo, project, row)
+        blob = BlobRef.model_validate(subject["audio_blob"])
+        source = AudioSource(repo, project, binding.ref, blob, check_revision, graph)
+        source.authorize()
+    result = waveform_cache.load(source, ALGORITHM, waveform, authorize=source.authorize)
     utterances = subject["source"]["source"]["utterances"]
     starts = {}
     timeline_ref = subject["result"].get("timeline_blob")
@@ -103,6 +91,7 @@ def describe(repo, project, row):
         h["speaker_id"]: h["display_name"]
         for h in (row.get("configuration", {}).get("hosts") or {}).get("hosts", [])
     }
+    source.authorize()
     return dict(
         audio_sha256=blob.sha256,
         duration=result["duration"],

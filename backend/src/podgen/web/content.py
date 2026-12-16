@@ -2,7 +2,6 @@
 
 from uuid import uuid5
 
-from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import review
 from podgen.episodes.production.repair_targets import current_replacements
@@ -74,18 +73,6 @@ def findings(repo, project, row):
             for proposal, edit in pairs
         ],
     )
-
-
-def media_path(repo, project, row):
-    audio, binding, subject = master(repo, project, row)
-    blob = BlobRef.model_validate(subject["audio_blob"])
-    # Resolve the subject through the authorized archive, not a browser-supplied storage key.
-    # FileObjectStore is the explicit storage capability of this local installation.
-    audio.base.authorize_many([binding.ref])
-    path = repo.objects._path(project, blob.storage_key)
-    if path.stat().st_size != blob.byte_length:
-        raise ContractError("blob_integrity_error")
-    return path, blob
 
 
 def script_spans(selectors):
