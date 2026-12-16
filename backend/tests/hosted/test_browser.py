@@ -242,9 +242,11 @@ def test_frontend_schema_describes_permissions_and_safe_public_data(platform, is
                     and method == "get"
                     and "application/json" in op["responses"]["200"].get("content", {})
                 ):
-                    assert op["responses"]["200"]["content"]["application/json"].get(
-                        "schema"
-                    ) or path.endswith("/{kind}")
+                    assert op["responses"]["200"]["content"]["application/json"]["schema"]
+                if path.endswith("/download/{kind}"):
+                    content = op["responses"]["200"]["content"]
+                    assert content["application/json"]["schema"]["$ref"].endswith("/Acceptance")
+                    assert content["text/plain"]["schema"]["type"] == "string"
                 assert op["responses"]["422"]["content"]["application/json"]["schema"]["$ref"].endswith(
                     "/Error"
                 )

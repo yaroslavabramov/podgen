@@ -201,6 +201,9 @@ rejection on the command. A further quote returns HTTP 409 with
 
 JSON errors expose `code` and optional `fields` with `field` and `message`.
 Range failures may have an empty body. Render responses as untrusted text.
+If a job reports `provider_unavailable`, keep the order ID and wait for the
+operator to restore service. Get a new quote before confirming an interrupted
+job. Its earlier hold may have been released before the first paid request.
 
 | HTTP | Client action |
 | --- | --- |

@@ -188,7 +188,9 @@ def test_missing_synthesis_credentials_stop_preview_before_writing(preview, monk
     assert native_rows(preview)["dispatches"] == 0
     assert stopped["status"] == "interrupted"
     assert browser.get(preview.root + "/funding").json()["available_credits"] == 10
-    resumed, _, _ = start(preview, browser.get(url).json())
+    current = browser.get(url).json()
+    assert current["error_code"] == "provider_unavailable"
+    resumed, _, _ = start(preview, current)
     assert Worker(preview.queue).execute(resumed)["status"] == "completed"
     assert len(preview.speech.calls) == 1
 

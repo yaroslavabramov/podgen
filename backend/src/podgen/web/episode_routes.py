@@ -217,8 +217,9 @@ def routes(*, hosted):
         response_class=Response,
         responses={
             200: {
-                "description": "Accepted script or acceptance record",
-                "content": {"text/plain": {"schema": {"type": "string"}}, "application/json": {}},
+                "description": "Plain text for script, JSON for acceptance",
+                "model": views.Acceptance if hosted else dict,
+                "content": {"text/plain": {"schema": {"type": "string"}}},
             }
         },
     )

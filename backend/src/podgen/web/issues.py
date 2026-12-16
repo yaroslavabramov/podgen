@@ -36,6 +36,8 @@ class Issue(StrEnum):
     @classmethod
     def _missing_(cls, value):
         if isinstance(value, str):
+            if value == "audition_audio_not_configured" or value.endswith("_credential_missing"):
+                return cls.PROVIDER_UNAVAILABLE
             if value.endswith(("_outcome_unknown", "_charge_unresolved")):
                 return cls.PROVIDER_OUTCOME_UNKNOWN
             if value.endswith("_provider_rejected"):
