@@ -1,3 +1,6 @@
+from contextlib import closing
+from itertools import batched
+
 from podgen.audio.assembly.maps import final_master_map
 from podgen.audio.assembly.pcm import concatenate, layout
 from podgen.audio.media.processing import master_playback, tools, verify_assembly
@@ -5,23 +8,31 @@ from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 
 from .contracts import prefix
-from .joins import build_joins
+from .joins import publish_assembly
 from .prepare import prepare
+
+
+def _inputs(journal, config, manifest):
+    parts = zip(config.part_result_refs, manifest["parts"], strict=True)
+    for group in batched(parts, journal.batch_size):
+        with journal.read_operation():
+            journal.repo.authorize_runtime_many(journal.project, [ref for ref, _ in group])
+            for ref, part in group:
+                yield journal.repo.read_runtime_blob(
+                    journal.project, ref, BlobRef.model_validate(part["audio_blob"])
+                )
 
 
 def build(journal, config, *, samples=None, outcomes=()):
     with journal.lock():
-        manifest = prepare(journal, config, samples=samples, outcomes=outcomes)
+        manifest, completed = prepare(journal, config, samples=samples, outcomes=outcomes)
         key = prefix(config.assembly_id)
-        if journal.get(key + ":result"):
+        if completed:
             return journal.ref(key + ":result").model_dump(mode="json")
         if manifest["tool_versions"] != tools():
             raise Conflict("assembly_tool_versions_changed_create_new_assembly")
-        inputs = (
-            journal.base.read_blob(ref, BlobRef.model_validate(p["audio_blob"]))
-            for ref, p in zip(config.part_result_refs, manifest["parts"], strict=True)
-        )
-        master, proof = concatenate(inputs)
+        with closing(_inputs(journal, config, manifest)) as inputs:
+            master, proof = concatenate(inputs)
         metrics = verify_assembly(master, proof)
         playback, normalization, final_metrics = master_playback(
             master, config.preferred_lufs, config.true_peak_dbtp, config.headroom_db
@@ -39,12 +50,8 @@ def build(journal, config, *, samples=None, outcomes=()):
             for row, p in zip(proof["parts"], manifest["parts"], strict=True)
         ]
         mapping = final_master_map(source_map, rate, playback_rate, playback_frames)
-        joins = build_joins(
-            journal, config, mapping, proof["sample_frames"], rate, playback, playback_rate, playback_frames
-        )
         if final_metrics["sample_frames"] != playback_frames:
             raise ContractError("assembly_final_master_decode_mismatch")
-        final_blob = journal.blob(playback, "audio/wav")
         result = dict(
             contract="audio-evaluation-assembly-result/1",
             assembly_id=str(config.assembly_id),
@@ -54,14 +61,10 @@ def build(journal, config, *, samples=None, outcomes=()):
             source_ref=manifest["source_ref"],
             source_script_ref=manifest["source_script_ref"],
             source_script_hash=manifest["source_script_hash"],
-            assembly_pcm_blob=journal.blob(master, "audio/wav"),
-            master_pcm_blob=final_blob,
-            playback_audio_blob=final_blob,
             pcm_assembly=proof,
             assembly_metrics=metrics,
             metrics=final_metrics,
             frame_map=mapping,
-            joins=joins,
             normalization=dict(
                 normalization,
                 preferred_lufs=config.preferred_lufs,
@@ -80,5 +83,5 @@ def build(journal, config, *, samples=None, outcomes=()):
             acoustic_verdict="pending",
             production_ready=False,
         )
-        journal.put(key + ":result", result)
+        publish_assembly(journal, key + ":result", result, master, playback, config.join_context_seconds)
         return journal.ref(key + ":result").model_dump(mode="json")

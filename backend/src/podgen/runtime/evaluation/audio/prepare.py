@@ -11,7 +11,7 @@ from .source import approved_source, import_fragment, outcome_index
 
 
 def _sources(journal, fragments, outcomes):
-    inputs = {}
+    inputs, entries = {}, {}
     descriptors = outcome_index(outcomes)
     for group in batched(fragments, journal.batch_size):
         references = dict.fromkeys(fragment.outcome_ref for fragment in group)
@@ -22,8 +22,12 @@ def _sources(journal, fragments, outcomes):
             value = import_fragment(fragment, approved[fragment.outcome_ref])
             entries[key] = value
             inputs[fragment.fragment_id] = dict(ref=journal.ref(key).model_dump(mode="json"), value=value)
-        journal.put_many(entries)
-    return inputs
+        if len(entries) == journal.batch_size:
+            journal.put_many(entries)
+            entries = {}
+    # The final partial page and the manifest share a commit. Full pages
+    # remain resumable if request preparation fails before the manifest.
+    return inputs, entries
 
 
 def prepare(journal, config, *, outcomes=()):
@@ -36,7 +40,7 @@ def prepare(journal, config, *, outcomes=()):
             raise Conflict("audio_run_configuration_changed")
         return saved
     versions = tools()
-    inputs = _sources(journal, config.fragments, outcomes)
+    inputs, pending = _sources(journal, config.fragments, outcomes)
     cells = []
     for profile in config.profiles:
         port = adapter(profile.synthesis.provider)
@@ -81,5 +85,5 @@ def prepare(journal, config, *, outcomes=()):
         source_refs={key: value["ref"] for key, value in inputs.items()},
         processing_contract=getattr(config, "processing_contract", "ffmpeg-lossless-comparison/1"),
     )
-    journal.put("manifest", manifest)
+    journal.put_many({**pending, "manifest": manifest})
     return manifest

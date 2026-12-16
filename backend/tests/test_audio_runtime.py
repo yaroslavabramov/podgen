@@ -88,7 +88,7 @@ def test_fragment_groups_reauthorize_before_publish_and_resume_partial_preparati
     assert journal.get("manifest") is None
     manifest = prepare(journal, settings, outcomes=[descriptor])
     assert len(manifest["cells"]) == len(fragments) and journal.get("source:0") == first
-    assert groups == [journal.batch_size, 1] * 2
+    assert groups == [journal.batch_size, 2] * 2  # Last source and manifest commit together.
     assert checks == [descriptor.run_id] * 4
 
 

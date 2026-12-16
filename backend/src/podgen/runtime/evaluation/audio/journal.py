@@ -1,5 +1,6 @@
 """Audio state is derived from immutable WP-01 records; no writing-run impersonation."""
 
+from contextlib import contextmanager
 from uuid import uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
@@ -134,5 +135,7 @@ class AudioJournal:
 
         return self.base.read_blob(self.ref(key), BlobRef.model_validate(blob))
 
+    @contextmanager
     def lock(self):
-        return self.base.lock(uuid5(self.run_id, "audio-comparison-lock"))
+        with self.base.lock(uuid5(self.run_id, "audio-comparison-lock")), self.base.runtime_graph():
+            yield

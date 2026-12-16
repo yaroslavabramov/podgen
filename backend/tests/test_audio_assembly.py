@@ -118,3 +118,34 @@ def test_fidelity_v1_serialization_and_hash_remain_unchanged_with_v2_subjects(mo
     assert value.subject_kind == "assembly" and "result_ref" not in value.model_dump(mode="json")
     with pytest.raises(ValidationError):
         load_fidelity_config(json.dumps(dict(raw, subject=second["subject"])))
+
+
+def test_join_pages_keep_order_and_commit_the_last_page_with_the_masters(monkeypatch):
+    from podgen.runtime.evaluation.audio.assembly import joins
+
+    journal = MemoryJournal()
+    journal.batch_size = 4
+    pages, save = [], journal.blob_many
+
+    def observe(values):
+        pages.append(len(values))
+        return save(values)
+
+    monkeypatch.setattr(journal, "blob_many", observe)
+    mapping = [dict(assembly_end_frame=i + 1, master_end_frame=i + 1, source_result_ref=i) for i in range(6)]
+    result = dict(
+        frame_map=mapping,
+        playback_timebase=dict(
+            source_frames=6, source_sample_rate_hz=1, playback_sample_rate_hz=1, playback_frames=6
+        ),
+    )
+    monkeypatch.setattr(joins, "clip", lambda master, first, last: (bytes([first, last]), {}))
+    joins.publish_assembly(journal, "result", result, b"pcm", b"playback", 1)
+    saved = journal.get("result")
+    assert pages == [2, 2, 3]
+    assert [row["join_index"] for row in saved["joins"]] == [1, 2, 3, 4, 5]
+    assert [journal.bytes("result", row["audio_blob"]) for row in saved["joins"]] == [
+        bytes([i, i + 2]) for i in range(5)
+    ]
+    assert saved["playback_audio_blob"] == saved["master_pcm_blob"]
+    assert journal.bytes("result", saved["assembly_pcm_blob"]) == b"pcm"

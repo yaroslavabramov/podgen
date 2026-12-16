@@ -1,7 +1,7 @@
 from podgen.audio.media.processing import tools
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.audio.snapshots import schema_blob
+from podgen.runtime.evaluation.audio.snapshots import schema_bytes
 
 from .contracts import prefix
 from .source import prepare_sources
@@ -12,13 +12,17 @@ def prepare(journal, config, *, samples=None, outcomes=()):
         raise ContractError("assembly_wrong_comparison_run")
     key = prefix(config.assembly_id)
     raw = config.model_dump(mode="json")
-    saved = journal.get(key + ":manifest")
+    saved, result = journal.get_many([key + ":manifest", key + ":result"])
     if saved:
         if saved["configuration_hash"] != digest(raw):
             raise Conflict("assembly_configuration_changed")
-        return saved
-    full, parts = prepare_sources(journal, config, samples=samples, outcomes=outcomes)
-    source_ref = journal.put(key + ":source", full)
+        return saved, result is not None
+    if result is not None:
+        raise ContractError("assembly_missing_manifest")
+    with journal.read_operation():
+        full, parts = prepare_sources(journal, config, samples=samples, outcomes=outcomes)
+    source_ref = journal.ref(key + ":source")
+    bindings = config.bindings
     manifest = dict(
         contract="audio-evaluation-assembly-manifest/1",
         configuration=raw,
@@ -32,7 +36,7 @@ def prepare(journal, config, *, samples=None, outcomes=()):
         parts=[
             dict(
                 result_ref=ref.model_dump(mode="json"),
-                source_kind=config.bindings[index].kind,
+                source_kind=bindings[index].kind,
                 source_ref=p["source_ref"],
                 decoded_ref=p["decoded_ref"],
                 audio_blob=p["audio_blob"],
@@ -40,7 +44,6 @@ def prepare(journal, config, *, samples=None, outcomes=()):
             )
             for index, (ref, p) in enumerate(zip(config.part_result_refs, parts, strict=True))
         ],
-        config_schema_blob=schema_blob(journal, type(config)),
         tool_versions=tools(),
         coverage=dict(
             full_script=True,
@@ -52,5 +55,12 @@ def prepare(journal, config, *, samples=None, outcomes=()):
         ),
         production_ready=False,
     )
-    journal.put(key + ":manifest", manifest)
-    return manifest
+
+    def attach(blobs):
+        return {
+            key + ":source": full,
+            key + ":manifest": dict(manifest, config_schema_blob=blobs[0]),
+        }
+
+    records = journal.put_media([schema_bytes(type(config))], attach)
+    return records[key + ":manifest"], False
