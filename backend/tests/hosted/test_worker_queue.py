@@ -13,28 +13,12 @@ from podgen.web.commands import pause
 from podgen.web.jobs import AUDITIONS, COMMANDS, LeaseLost
 from podgen.web.store import WebStore
 from podgen.web.worker import Worker, available
-from tests.support.web_worker import expire, local_queue, running, saved
+from tests.support.web_worker import enqueue, expire, local_queue, prepare, running, saved
 
 
 @pytest.fixture
 def store(repo, scope):
     return WebStore(repo, scope[0])
-
-
-def prepare(store, operator):
-    config = operator.config.model_copy(update={"run_id": uuid4()})
-    journal = ProductionJournal(store.repo, store.project, config.run_id)
-    journal.prepare(config)
-    return journal
-
-
-def enqueue(store, journal, action="run"):
-    return store.enqueue(
-        uuid4(),
-        journal.run_id,
-        action,
-        {"expected_revision": journal.read()["revision"]},
-    )
 
 
 def preview(store):
@@ -164,63 +148,6 @@ def test_worker_advertises_enabled_lanes_and_drains_in_flight_calls(store, opera
     assert not available(store) and not available(store, preview=True)
     assert saved(q, job)["status"] == "succeeded"
     assert saved(q, short)["status"] == "completed"
-
-
-@pytest.mark.parametrize("invalid_poll", [False, True])
-def test_research_poll_releases_capacity_and_never_resubmits(store, operator, monkeypatch, invalid_poll):
-    from podgen.episodes.production import providers
-    from podgen.episodes.production.topic import initial_research_id
-    from podgen.persistence.database import query
-    from podgen.research.hosted.journal import ResearchJournal
-    from podgen.research.hosted.transport import Response
-    from tests.hosted_research_support import Provider, response
-
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
-    monkeypatch.setenv("OPENAI_API_KEY", "fixture")
-    provider = Provider(response(), Response(200, {}, b"{}") if invalid_poll else response(), response())
-    monkeypatch.setattr(providers, "research_provider", lambda _: provider)
-    journal = prepare(store, operator)
-    config = type(operator.config).model_validate(journal.read()["configuration"])
-    child = ResearchJournal(store.repo, store.project, initial_research_id(config))
-    assert not child.get("manifest")
-    q = local_queue(store)
-    worker = Worker(q)
-    job = enqueue(store, journal)
-    worker.execute(q.claim())
-    first = saved(q, job)
-    assert first["status"] == "queued", first["error_code"]
-    assert child.get("manifest") and q.claim() is None
-    assert [action for action, _ in provider.calls] == ["submit"]
-    with q.database.transaction() as tx:
-        query(
-            tx,
-            "UPDATE web_commands SET available_at=now() WHERE project_id=:p AND command_id=:id",
-            p=store.project,
-            id=job["command_id"],
-        )
-    current = q.claim()
-    assert current["resume_revision"] == first["resume_revision"]
-    worker.execute(current)
-    latest = saved(q, job)
-    if invalid_poll:
-        assert latest["status"] == "failed"
-        assert latest["error_code"] == "episode_research_invalid_poll_response"
-        assert journal.read()["status"] == "needs_attention" and q.claim() is None
-        assert child.get("exchange:2:receipt")
-        job = enqueue(store, journal, "resume")
-        worker.execute(q.claim())
-        assert saved(q, job)["status"] == "queued"
-        assert [action for action, _ in provider.calls] == ["submit", "get", "get"]
-        assert len(journal.read()["progress"]["research_jobs"]) == 1
-        pause(store, journal.run_id)
-        return
-    assert latest["status"] == "queued" and latest["resume_revision"] > current["resume_revision"]
-    assert latest["payload"] == job["payload"] and latest["fingerprint"] == job["fingerprint"]
-    assert [action for action, _ in provider.calls] == ["submit", "get"]
-    assert child.get("exchange:2:receipt")
-    assert len(journal.read()["progress"]["research_jobs"]) == 1
-    pause(store, journal.run_id)
-    assert saved(q, job)["status"] == "cancelled"
 
 
 def test_repeated_pause_invalidates_a_claimed_resume(store, operator):

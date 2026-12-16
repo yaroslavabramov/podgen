@@ -24,7 +24,7 @@ def permission(job):
         raise JobStopped("job_grant_revoked") from None
 
 
-def acquire(tx, job, *, funding=None, dispatch=False, production=False):
+def acquire(tx, job, *, funding=None, dispatch=False, production=False, waiting=False):
     """Lock the grant before the original lease and any production row.
 
     Read-only observations need evidence of a held purchase. Only a physical
@@ -32,8 +32,8 @@ def acquire(tx, job, *, funding=None, dispatch=False, production=False):
     """
     grant, params = permission(job)
     lane = lane_for(job)
-    episode = (dispatch or production) and lane == COMMANDS
-    lease = transitions.lease(lane, episode=episode, write=production, authorized=True)
+    episode = (dispatch or production or waiting) and lane == COMMANDS
+    lease = transitions.lease(lane, episode=episode, write=production, authorized=True, waiting=waiting)
     check = funding is not None and job["operation"] != "accept"
     fields = join = ""
     if check:
@@ -66,4 +66,32 @@ def acquire(tx, job, *, funding=None, dispatch=False, production=False):
             execution.check_hold(funding.policy, job, row)
         except FundingDenied as error:
             raise JobStopped(error.code) from None
+    return row
+
+
+def defer(tx, job, revision, delay):
+    """Only an unchanged, authorized episode can yield its original command."""
+    grant, params = permission(job)
+    gate = transitions.lease(COMMANDS, episode=True, write=True, authorized=True)
+    row = one(
+        tx,
+        f"""WITH permitted AS MATERIALIZED ({grant}), owned AS MATERIALIZED ({gate}),
+            deferred AS (
+                UPDATE web_commands j SET status='queued',claim_token=NULL,lease_until=NULL,
+                    resume_revision=:revision,available_at=clock_timestamp()+:delay*interval '1 second'
+                FROM owned
+                WHERE {transitions.active(COMMANDS)} AND owned.revision=:revision
+                    AND owned.desired_state='running' AND owned.status='waiting' RETURNING 1
+            )
+            SELECT EXISTS(SELECT FROM permitted) AS granted,
+                (SELECT desired_state FROM owned) AS desired_state,
+                EXISTS(SELECT FROM deferred) AS deferred""",
+        **(params | binding(job)),
+        revision=revision,
+        delay=delay,
+    )
+    if not row["granted"]:
+        raise JobStopped("job_grant_revoked")
+    if row["desired_state"] is None:
+        raise LeaseLost()
     return row

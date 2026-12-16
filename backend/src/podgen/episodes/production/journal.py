@@ -170,6 +170,11 @@ class ProductionJournal:
                 status = "pause_requested"
             return self._write(tx, row, progress=progress, phase=phase, status=status)
 
+    def fail_wait(self, tx, row, code):
+        if row["status"] != "waiting":
+            raise ProductionSuperseded()
+        return self._write(tx, row, status="needs_attention", progress=dict(row["progress"], error_code=code))
+
     def review(self, progress, status):
         """Record a review step of an assembled master; acceptance is final."""
         if status not in ("assembled", "accepted"):

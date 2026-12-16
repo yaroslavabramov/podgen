@@ -64,7 +64,18 @@ class Queue:
         if not job:
             return None
         try:
-            ownership.acquire(tx, job, funding=self.funding)
+            waiting = job.get("resume_revision") is not None
+            claim = ownership.acquire(tx, job, funding=self.funding, waiting=waiting)
+            if (
+                waiting
+                and claim["revision"] == job["resume_revision"]
+                and claim["status"] == "waiting"
+                and claim["desired_state"] == "running"
+                and (claim["research"] or {}).get("state") == "in_progress"
+                and claim["research"].get("provider_job_id")
+            ):
+                job["poll"] = claim["research"]
+                job["cursor"] = claim["cursor"]
         except JobStopped as error:
             transitions.finish(tx, job, self.funding, "interrupted", error.code)
             return None
@@ -167,27 +178,25 @@ class Queue:
         with self.database.transaction() as tx:
             if status in ("succeeded", "completed"):
                 try:
-                    # The terminal UPDATE itself checks the original live token.
+                    if (
+                        lane_for(job) == COMMANDS
+                        and result
+                        and result.get("status") in ("waiting", "pause_requested")
+                    ):
+                        return self._handoff(tx, job, result)
                     self._authorize(tx, job)
+                except LeaseLost:
+                    raise
                 except JobStopped as error:
                     return transitions.finish(tx, job, self.funding, "interrupted", error.code)
-                if (
-                    lane_for(job) == COMMANDS
-                    and result
-                    and result.get("status") in ("waiting", "pause_requested")
-                ):
-                    return self._handoff(tx, job, result)
             return transitions.finish(tx, job, self.funding, status, code, result)
 
     def _handoff(self, tx, job, result):
-        row = one(tx, transitions.lease(COMMANDS, episode=True, write=True), **binding(job))
-        if not row:
-            raise LeaseLost()
+        row = ownership.defer(tx, job, result.get("revision"), self.poll_seconds)
+        if row["deferred"]:
+            return None
         if row["desired_state"] == "paused":
             journal = ProductionJournal(self.repository(job), job["project_id"], job["run_id"])
             paused = journal.request("paused", tx=tx, settled=True)
             return transitions.finish(tx, job, self.funding, "succeeded", result=paused)
-        if row["revision"] != result["revision"] or row["status"] != "waiting":
-            return transitions.finish(tx, job, self.funding, "interrupted", "episode_state_changed")
-        transitions.defer(tx, job, row["revision"], self.poll_seconds)
-        return None
+        return transitions.finish(tx, job, self.funding, "interrupted", "episode_state_changed")

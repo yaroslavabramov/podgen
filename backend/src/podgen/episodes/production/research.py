@@ -44,6 +44,10 @@ def advance_job(parent, config, progress, run_id, provider, *, line=None, exa_fa
         state = line(child, episode_approval)
     except MissingManifest as exc:
         raise ContractError("episode_research_job_not_prepared") from exc
+    return checked_state(state)
+
+
+def checked_state(state):
     if state["state"] == "completed":
         return state
     # A line whose provider is failing waits like a running hosted job and resumes from its journal.

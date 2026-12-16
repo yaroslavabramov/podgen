@@ -55,11 +55,11 @@ def model_provider(profile):
     )
 
 
-def research_provider(settings):
+def research_provider(profile):
     from podgen.research.hosted.provider import GeminiResearchProvider
     from podgen.research.hosted.transport import HttpTransport
 
-    return GeminiResearchProvider(HttpTransport(settings.research_profile.request_timeout_seconds))
+    return GeminiResearchProvider(HttpTransport(profile.request_timeout_seconds))
 
 
 def recognition_transport(settings):

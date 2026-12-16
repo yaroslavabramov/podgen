@@ -9,10 +9,9 @@ from .commission import LineResearchRequired, authorized, now
 from .commission import approve as approve
 from .commission import manifest as manifest
 from .contracts import EXA_AGENT, TERMINAL_STATUSES, ResearchConfig
+from .exchange import Exchange
 from .material import report
-from .projection import apply_receipt, intent_head
 from .provider import prepare as prepare_request
-from .receipt import metadata
 from .state import head, latest, status
 
 
@@ -114,40 +113,17 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
         action = "cancel" if operation == "cancel" else "get" if current else "submit"
         from podgen.domain.dispatch import publishing
 
-        key = f"exchange:{saved['exchanges'] + 1}"
-        submitting = intent_head(saved, action)
+        exchange = Exchange.plan(journal, saved, action)
         with publishing("hosted_research_" + action, str(journal.run_id)):
-            journal.exchange(
-                key + ":intent",
-                dict(
-                    operation=action,
-                    created_at=now(),
-                    manifest_ref=journal.ref("manifest").model_dump(mode="json"),
-                    approval_ref=journal.ref("approval").model_dump(mode="json"),
-                    provider_job_id=current[1]["id"] if current else None,
-                ),
-                saved,
-                submitting,
-            )
-        request = value["request"]
-        if action == "submit":
-            response = provider.submit(request, credential)
-        else:
-            response = getattr(provider, action)(request, current[1]["id"], credential)
-        receipt = metadata(journal, key, response)
-        captured, decoded = apply_receipt(submitting, key, receipt, response.body)
-        fee = agent.bind_fee(journal, key, request, decoded[1]) if exa and decoded else None
-        journal.exchange(key + ":receipt", receipt, submitting, captured, response.body, fee)
+            journal.exchange(exchange.key + ":intent", exchange.intent, saved, exchange.pending)
+        captured, decoded, error = exchange.execute(
+            journal, provider, value["request"], credential, price=agent.bind_fee if exa else None
+        )
         updated = decoded or latest(inputs, projection=captured)
         if updated:
             result = finish(journal, updated, projection=captured)
         else:
             result = status(journal, projection=captured)
-        if (
-            not response.complete
-            or response.error
-            or response.status_code is None
-            or response.status_code >= 300
-        ):
-            result["operation_error"] = response.error or f"http_{response.status_code}"
+        if error:
+            result["operation_error"] = error
         return result

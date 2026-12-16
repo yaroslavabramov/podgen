@@ -195,11 +195,15 @@ class ResearchJournal:
 
         return archive_write(self.repo, self.project, write)
 
+    @property
+    def lock_key(self):
+        return f"hosted-research:{self.project}:{self.run_id}"
+
     @contextmanager
     def lock(self, *, write=True):
         with self.repo.database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as tx:
             self.repo.authorize_project(tx, self.project, write=write)
-            key = f"hosted-research:{self.project}:{self.run_id}"
+            key = self.lock_key
             if not one(tx, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) AS held", key=key)["held"]:
                 raise Conflict("hosted_research_run_busy")
             try:

@@ -61,10 +61,14 @@ def latest(journal, *, projection=None):
 def status(journal, *, projection=None):
     saved = head(journal) if projection is None else projection
     records = journal.get_many(("result", "approval"))
-    result, current = records.get("result"), saved["current"]
+    return describe(journal, saved, approved="approval" in records, result=records.get("result"))
+
+
+def describe(journal, saved, *, approved, result=None):
+    current = saved["current"]
     value = dict(
         run_id=str(journal.run_id),
-        approved="approval" in records,
+        approved=approved,
         submissions=saved["submissions"],
         provider_job_id=current["id"] if current else None,
         usage=current.get("usage") if current else None,

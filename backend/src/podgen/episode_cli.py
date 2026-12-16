@@ -240,7 +240,7 @@ def operate(args, repo, project):
         repo,
         project,
         args.run_id,
-        research_provider=providers.research_provider(settings),
+        research_provider=providers.research_provider(settings.research_profile),
         model_provider=providers.model_provider,
         audio_transport=providers.audio_transport(),
         recognition_transport=providers.recognition_transport(settings),

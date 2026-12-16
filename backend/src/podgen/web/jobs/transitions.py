@@ -4,7 +4,7 @@ from podgen.domain.dispatch import DispatchStopped
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import json_text, one
 
-from .scheduling import AUDITIONS, COMMANDS, lane_for
+from .scheduling import AUDITIONS, lane_for
 
 
 class JobStopped(DispatchStopped):
@@ -28,11 +28,16 @@ def active(lane, *, expired=False):
         AND j.lease_until {"<=" if expired else ">"} clock_timestamp()"""
 
 
-def lease(lane, *, episode=False, write=False, skip_locked=False, authorized=False):
+def lease(lane, *, episode=False, write=False, skip_locked=False, authorized=False, waiting=False):
     # PostgreSQL may evaluate WHERE before waiting on a tuple lock. If the
     # blocker releases an unchanged row there is no predicate recheck. Test
     # the deadline explicitly *after* locking the job and any episode head.
     fields = ",r.status,r.revision,r.desired_state" if episode else ""
+    if waiting:
+        fields += """,r.progress->'research_status' AS research,
+            (SELECT h.projection #>> '{current,key}' FROM hosted_research_heads h
+             WHERE h.project_id=r.project_id
+             AND h.run_id=CAST(r.progress #>> '{research_status,run_id}' AS uuid)) AS cursor"""
     join = "JOIN episode_production_runs r USING(project_id,run_id,actor_id)" if episode else ""
     lock = "UPDATE" if write else "SHARE"
     permission = "AND EXISTS (SELECT FROM permitted)" if authorized else ""
@@ -63,19 +68,6 @@ def renew(tx, job, ttl):
         **binding(job),
     )
     return row["live"]
-
-
-def defer(tx, job, revision, delay):
-    if not one(
-        tx,
-        f"""UPDATE web_commands j SET status='queued',claim_token=NULL,lease_until=NULL,
-            resume_revision=:revision,available_at=clock_timestamp()+:delay*interval '1 second'
-            WHERE {active(COMMANDS)} RETURNING 1""",
-        revision=revision,
-        delay=delay,
-        **binding(job),
-    ):
-        raise LeaseLost()
 
 
 def finish(tx, job, funding, status, code=None, result=None, *, expired=False):

@@ -3,12 +3,30 @@
 from contextlib import contextmanager
 from functools import partial
 from threading import Thread
+from uuid import uuid4
 
+from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import one, query
 from podgen.web.auditions import execution
 from podgen.web.jobs import AUDITIONS, Queue
 from podgen.web.jobs.scheduling import lane_for
 from podgen.web.worker import Worker
+
+
+def prepare(store, operator):
+    config = operator.config.model_copy(update={"run_id": uuid4()})
+    journal = ProductionJournal(store.repo, store.project, config.run_id)
+    journal.prepare(config)
+    return journal
+
+
+def enqueue(store, journal, action="run"):
+    return store.enqueue(
+        uuid4(),
+        journal.run_id,
+        action,
+        {"expected_revision": journal.read()["revision"]},
+    )
 
 
 def local_queue(store, **overrides):

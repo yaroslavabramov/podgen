@@ -134,7 +134,7 @@ def execute(repo, project, job, *, paid, lease_guard):
             project,
             job["run_id"],
             lease_guard=lease_guard,
-            research_provider=providers.research_provider(settings),
+            research_provider=providers.research_provider(settings.research_profile),
             model_provider=providers.model_provider,
             audio_transport=providers.audio_transport(),
             recognition_transport=providers.recognition_transport(settings),

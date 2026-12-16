@@ -12,6 +12,7 @@ from podgen.persistence.text_source import text_projections
 
 from ..diagnostics import Diagnostic
 from .queue import Queue
+from .research import poll
 from .scheduling import AUDITIONS, lane_for
 from .transitions import JobStopped, LeaseLost
 
@@ -28,33 +29,39 @@ class AuditionRun:
         self.queue.progress(job, phase)
 
 
+def _produce(queue, job, repo, preview, command, audition):
+    # A delayed task or duplicate delivery must not even start native work.
+    with queue.database.transaction() as tx:
+        queue.fence(tx, job)
+    with (
+        text_projections(),
+        bind(
+            lambda kind, identity: queue.dispatch(None, job, kind, identity),
+            commit=lambda tx, kind, identity: queue.dispatch(tx, job, kind, identity),
+            hosted=queue.local is None,
+        ),
+    ):
+        if preview:
+            return audition(AuditionRun(repo, job["project_id"], queue), job, paid=queue.previews)
+        return command(
+            repo,
+            job["project_id"],
+            job,
+            paid=queue.paid,
+            lease_guard=partial(queue.fence, job=job, production=True),
+        )
+
+
 def execute(queue, job, command, audition):
     repo = queue.repository(job)
     preview = lane_for(job) == AUDITIONS
     code, result = None, None
     status = "completed" if preview else "succeeded"
     try:
-        # A delayed task or duplicate delivery must not even start native work.
-        with queue.database.transaction() as tx:
-            queue.fence(tx, job)
-        with (
-            text_projections(),
-            bind(
-                lambda kind, identity: queue.dispatch(None, job, kind, identity),
-                commit=lambda tx, kind, identity: queue.dispatch(tx, job, kind, identity),
-                hosted=queue.local is None,
-            ),
-        ):
-            if preview:
-                result = audition(AuditionRun(repo, job["project_id"], queue), job, paid=queue.previews)
-            else:
-                result = command(
-                    repo,
-                    job["project_id"],
-                    job,
-                    paid=queue.paid,
-                    lease_guard=partial(queue.fence, job=job, production=True),
-                )
+        if job.get("poll"):
+            result = poll(queue, job, repo)
+        if result is None:
+            result = _produce(queue, job, repo, preview, command, audition)
     except LeaseLost:
         return
     except JobStopped as error:
