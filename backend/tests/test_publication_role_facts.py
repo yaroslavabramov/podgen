@@ -212,3 +212,37 @@ def test_episode_reads_and_writes_recheck_membership_across_interfaces(repo, sco
                 web.authorize(tx, write=True)
     with pytest.raises(AccessDenied):
         ProductionJournal(repo.for_purpose("generation"), project, config.run_id).read()
+
+
+def test_journal_record_checks_replay_and_locked_member_together(repo, scope):
+    from podgen.domain.errors import Conflict
+
+    project = scope[0]
+    journal = EvaluationJournal(repo, project)
+    record_id = uuid4()
+    statements = []
+
+    def capture(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(repo.database.engine, "before_cursor_execute", capture)
+    try:
+        ref = journal.record({"value": "first"}, record_id=record_id)
+    finally:
+        event.remove(repo.database.engine, "before_cursor_execute", capture)
+    # Classification traverses the graph after the immutable row is inserted.
+    insert = next(i for i, sql in enumerate(statements) if sql.startswith("INSERT INTO runtime_records"))
+    assert insert == 1
+    assert "FOR SHARE" in statements[0] and "JOIN runtime_records" in statements[0]
+    assert journal.record({"value": "first"}, record_id=record_id) == ref
+    with pytest.raises(Conflict, match="runtime_id_reused_with_different_input"):
+        journal.record({"value": "changed"}, record_id=record_id)
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            "UPDATE project_members SET role='editor' WHERE project_id=:p AND actor_id=:a",
+            p=project,
+            a=repo.actor_id,
+        )
+    with pytest.raises(AccessDenied):
+        journal.record({"value": "first"}, record_id=record_id)

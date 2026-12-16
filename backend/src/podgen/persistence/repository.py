@@ -285,14 +285,9 @@ class Repository:
             return checked_node(self, tx, key, lambda: ScopeAccess(self).runtime(tx, project_id, ref))
 
     def append_runtime(self, project_id, ref, payload, audience="project", *, replay=False):
-        from .archive_authorization import archive_write
-        from .runtime_records import append_runtime
+        from .runtime_records import publish_runtime
 
-        return archive_write(
-            self,
-            project_id,
-            lambda tx: append_runtime(self, tx, project_id, ref, payload, audience, replay=replay),
-        )
+        return publish_runtime(self, project_id, ref, payload, audience, replay=replay)
 
     def authorize_runtime(self, project_id, ref):
         """Freshly authorize a frozen reference without fetching its semantic body."""

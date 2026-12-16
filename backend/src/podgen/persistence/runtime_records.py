@@ -8,12 +8,37 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.dispatch import record_intent_insert
 from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
-from podgen.persistence.project_access import require_evaluation
+from podgen.persistence.project_access import EVALUATION_ROLES, LOCK_MEMBER, WRITE_ROLES, require_evaluation
 
 from .database import json_text, one, query
 
 
-def append_runtime(repo, tx, project, ref, payload, audience="project", *, replay=False):
+def publish_runtime(repo, project, ref, payload, audience, *, replay):
+    from .execution.inputs import publish_with_refresh
+
+    def acquire(tx):
+        row = one(
+            tx,
+            f"""WITH {LOCK_MEMBER}
+                SELECT member.role, r.record_id, r.record_kind, r.payload, r.audience
+                FROM member LEFT JOIN runtime_records r ON member.role=ANY(:roles)
+                  AND r.project_id=:p AND r.record_id=:r""",
+            p=project,
+            actor=repo.actor_id,
+            roles=list(EVALUATION_ROLES if audience == "evaluator" else WRITE_ROLES),
+            r=ref.record_id,
+        )
+        if row is None:
+            return None, None
+        return {"role": row["role"]}, row if row["record_id"] is not None else None
+
+    def write(tx, existing):
+        return append_runtime(repo, tx, project, ref, payload, audience, replay=replay, existing=existing)
+
+    return publish_with_refresh(repo, project, write, acquire=acquire)
+
+
+def append_runtime(repo, tx, project, ref, payload, audience="project", *, replay=False, existing=...):
     repo.authorize_project(tx, project, write=True)
     repo._lock(tx, project)
     if audience not in ("project", "evaluator"):
@@ -21,9 +46,13 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
     if audience == "evaluator":
         require_evaluation(repo, tx, project)
     canonical_bytes(payload)
-    existing = one(
-        tx, "SELECT * FROM runtime_records WHERE project_id=:p AND record_id=:r", p=project, r=ref.record_id
-    )
+    if existing is ...:
+        existing = one(
+            tx,
+            "SELECT * FROM runtime_records WHERE project_id=:p AND record_id=:r",
+            p=project,
+            r=ref.record_id,
+        )
     if existing:
         if (
             not replay

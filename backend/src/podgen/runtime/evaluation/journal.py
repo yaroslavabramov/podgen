@@ -84,12 +84,7 @@ class EvaluationJournal:
         ):
             self.complete(payload, reference=ref)
         else:
-
-            def write(tx):
-                self.authorize(tx)
-                append_runtime(self.repo, tx, self.project, ref, payload, "evaluator", replay=True)
-
-            publish_with_refresh(self.repo, self.project, write)
+            self.repo.append_runtime(self.project, ref, payload, "evaluator", replay=True)
         return ref
 
     def read(self, ref):
