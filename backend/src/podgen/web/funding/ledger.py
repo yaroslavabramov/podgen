@@ -12,7 +12,7 @@ MAX_CREDITS = 2**53 - 1
 
 def account(tx, project_id, *, lock=False):
     suffix = " FOR UPDATE" if lock else ""
-    return one(
+    wallet = one(
         tx,
         """
         SELECT balance,held,CASE WHEN admission_day=(statement_timestamp() AT TIME ZONE 'UTC')::date
@@ -20,7 +20,10 @@ def account(tx, project_id, *, lock=False):
         FROM web_credit_accounts WHERE project_id=:p"""
         + suffix,
         p=project_id,
-    ) or dict(balance=0, held=0, admissions=0)
+    )
+    if wallet is None and lock:
+        raise Conflict("insufficient_available_credits")
+    return wallet or dict(balance=0, held=0, admissions=0)
 
 
 def balance(tx, project_id, before=None):
@@ -92,7 +95,7 @@ def hold(tx, project_id, admission, amount):
         )
 
 
-def settle(tx, project_id, purchase, *, capture, operator=None, reason=None):
+def settle(tx, project_id, purchase, *, capture, operator=None, reason=None, operation_id=None):
     """Native delivery proof or an audited operator resolution is required."""
     admission = purchase["current_admission"]
     amount = purchase["units"] * purchase["unit_credits"]
@@ -109,10 +112,10 @@ def settle(tx, project_id, purchase, *, capture, operator=None, reason=None):
         p=project_id,
         key=purchase["purchase_key"],
     )
-    post(
+    return post(
         tx,
         project_id,
-        uuid5(admission, kind),
+        operation_id or uuid5(admission, kind),
         kind,
         -amount if capture else 0,
         -amount,
@@ -122,10 +125,14 @@ def settle(tx, project_id, purchase, *, capture, operator=None, reason=None):
     )
 
 
-def adjust(tx, project_id, operation_id, kind, *, operator, reason, credits=None, reverses=None):
-    """Offline treasury actions. A refund always names one original capture."""
+def audit_fields(operator, reason):
     if not operator.strip() or not reason.strip() or len(operator) > 200 or len(reason) > 1000:
         raise ContractError("credit_adjustment_requires_operator_and_reason")
+
+
+def adjust(tx, project_id, operation_id, kind, *, operator, reason, credits=None, reverses=None):
+    """Offline treasury actions. A refund always names one original capture."""
+    audit_fields(operator, reason)
     if kind == "refund":
         if credits is not None or not reverses:
             raise ContractError("refund_requires_original_capture")
@@ -138,12 +145,14 @@ def adjust(tx, project_id, operation_id, kind, *, operator, reason, credits=None
     ):
         raise ContractError("invalid_credit_adjustment")
     if kind == "credit":
-        query(
+        existing = one(
             tx,
             """INSERT INTO web_credit_accounts(project_id)
-            SELECT project_id FROM web_workspaces WHERE project_id=:p ON CONFLICT DO NOTHING""",
+            SELECT project_id FROM web_workspaces WHERE project_id=:p ON CONFLICT DO NOTHING RETURNING 1""",
             p=project_id,
         )
+        if not existing and not one(tx, "SELECT 1 FROM web_workspaces WHERE project_id=:p", p=project_id):
+            raise Conflict("workspace_not_found")
     account(tx, project_id, lock=True)
     if kind == "refund":
         capture = one(

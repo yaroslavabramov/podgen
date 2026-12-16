@@ -115,7 +115,7 @@ def test_single_winner_for_last_credits_and_transactional_rollback(database, off
         assert [r["kind"] for r in wallet["entries"]] == ["release", "hold", "credit"]
 
 
-def test_replay_resume_grant_and_refund_use_one_quoted_price(database, offer):
+def test_replay_resume_and_grant_use_one_quote_and_wait_for_publication(database, offer):
     store, config = offer
     credit(database, store.project, 28)
     initial = purchase_for(store, config)
@@ -163,19 +163,8 @@ def test_replay_resume_grant_and_refund_use_one_quoted_price(database, offer):
         current.close(tx, job, "succeeded", result=result)
         current.close(tx, job, "succeeded", result=result)
         wallet = current.balance(tx, store.project)
-        assert [r["kind"] for r in wallet["entries"]] == ["capture", "hold", "credit"]
-        assert wallet["available_credits"] == wallet["held_credits"] == 0
-        charge = wallet["entries"][0]
-    refund_id = uuid4()
-    params = dict(operator="customer support", reason="Unusable recording", reverses=charge["operation_id"])
-    with database.transaction() as tx:
-        refund = ledger.adjust(tx, store.project, refund_id, "refund", **params)
-        assert ledger.adjust(tx, store.project, refund_id, "refund", **params) == refund
-        with pytest.raises(Conflict, match="already_refunded"):
-            ledger.adjust(tx, store.project, uuid4(), "refund", **params)
-        with pytest.raises(Conflict, match="different_input"):
-            ledger.adjust(tx, store.project, refund_id, "refund", **dict(params, reason="Other reason"))
-        assert current.balance(tx, store.project)["available_credits"] == 28
+        assert [r["kind"] for r in wallet["entries"]] == ["hold", "credit"]
+        assert wallet["available_credits"] == 0 and wallet["held_credits"] == 28
 
 
 def test_fence_keeps_uncertain_spend_across_lease_expiry(database, offer):

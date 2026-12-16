@@ -78,3 +78,45 @@ def reserve(tx, funding, purchase, quote):
         command_id=purchase.job_id,
         admission_id=identity,
     )
+
+
+def prepare_episode(store, config):
+    from podgen.web import episodes
+    from podgen.web.config import Preset, WorkspaceSettings
+    from podgen.web.contracts import EpisodeInput
+
+    preset = Preset("test", "Science", config)
+    settings = WorkspaceSettings({preset.id: preset}, True, True)
+    show = store.save_show(
+        dict(
+            name="History", audience="A general audience", preset_id=preset.id, preset_hash=preset.fingerprint
+        )
+    )
+    episodes.create(
+        store,
+        settings,
+        EpisodeInput(
+            run_id=config.run_id,
+            show_id=show["id"],
+            show_revision=1,
+            topic=config.topic,
+            minutes=14,
+            knowledge_cutoff="2026-12-01",
+        ),
+    )
+    return settings
+
+
+def submit(store, settings, journal, operation, **fields):
+    from podgen.web import episodes
+    from podgen.web.contracts import CommandInput
+
+    body = CommandInput(
+        command_id=uuid4(), operation=operation, expected_revision=journal.read()["revision"], **fields
+    )
+    quote = episodes.quote_command(store, settings, journal.run_id, body)
+    result = episodes.submit_command(
+        store, settings, journal.run_id, body, quote_hash=quote["quote_hash"], available=lambda *a, **kw: True
+    )
+    assert result["status"] == "queued"
+    return body, quote

@@ -127,24 +127,45 @@ def verify(tx, policy, job, *, kind=None, identity=None):
         raise FundingDenied("provider_reservation_not_admitted")
 
 
-def delivered(purchase, status, result):
-    if not result:
-        return False
+def delivered(tx, purchase):
+    """A caller return value or a queue status alone cannot establish delivery."""
+    params = dict(
+        p=purchase["project_id"], target=purchase["target_id"], config=purchase["terms"]["configuration"]
+    )
     if purchase["service"] == "preview":
-        return status == "completed" and bool(result.get("master"))
-    if result.get("status") not in ("assembled", "accepted"):
+        return (
+            one(
+                tx,
+                """SELECT 1 FROM web_auditions
+            WHERE project_id=:p AND audition_id=:target AND admission_id=:id
+            AND prepared->>'manifest_hash'=:config AND status='completed'
+            AND result->'master'->>'record_id' IS NOT NULL""",
+                id=purchase["current_admission"],
+                **params,
+            )
+            is not None
+        )
+
+    row = one(
+        tx,
+        """
+        SELECT progress->'audio_master' AS master, progress->'audio_repairs'->>'audit_id' AS audit,
+            ARRAY(SELECT item->>'candidate_id' FROM
+              jsonb_array_elements(progress->'audio_repairs'->'proposals') item) AS candidates
+        FROM episode_production_runs WHERE project_id=:p AND run_id=:target AND configuration_hash=:config
+        AND status IN ('assembled','accepted') AND progress->'assembly_ref'->>'record_id' IS NOT NULL""",
+        **params,
+    )
+    if not row:
         return False
-    progress = result["progress"]
     if purchase["service"] == "episode":
-        return bool(progress.get("assembly_ref"))
+        return True
     expected = purchase["terms"]["repair"]
-    saved = progress.get("audio_repairs") or {}
-    current = progress.get("audio_master")
     return bool(
-        current
-        and digest(current) != expected["master"]
-        and saved.get("audit_id") == expected["audit"]
-        and sorted(row["candidate_id"] for row in saved["proposals"]) == expected["candidates"]
+        row["master"]
+        and digest(row["master"]) != expected["master"]
+        and row["audit"] == expected["audit"]
+        and sorted(row["candidates"]) == expected["candidates"]
     )
 
 
@@ -157,7 +178,8 @@ def close(tx, job, status, code=None, result=None):
     if purchase["state"] != "held":
         return
     pending = reconcile(tx, project, purchase["purchase_key"])
-    if delivered(purchase, status, result):
+    # Recover a crash between the native assembly commit and the job finish.
+    if delivered(tx, purchase):
         ledger.settle(tx, project, purchase, capture=True)
     elif status in ("cancelled", "failed") and not pending and code != COST_FAILURE:
         ledger.settle(tx, project, purchase, capture=False)
