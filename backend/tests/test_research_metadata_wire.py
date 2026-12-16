@@ -1,7 +1,8 @@
 """Optimization must not change one byte of native requests, even across recovery."""
 
 import json
-from copy import deepcopy
+from itertools import count
+from uuid import UUID
 
 import httpx2
 import pytest
@@ -20,13 +21,17 @@ def test_indexed_and_linear_runtime_send_exactly_the_same_native_bytes(monkeypat
     from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
     from podgen.sources.material_requests import MaterialResolution
 
-    original, profile, limits, original_corpus = research_setup(monkeypatch)
     results = []
     for history_type in (LinearMetadataHistory, ResearchHistory):
         monkeypatch.setattr(
             "podgen.runtime.evaluation.invocation.research_tool_gateway.ResearchHistory", history_type
         )
-        journal, corpus = deepcopy(original), deepcopy(original_corpus)
+        # Use the same initial IDs with independent repositories and execution state.
+        ids = count(1)
+        monkeypatch.setattr(
+            "tests.source_tool_runtime_support.uuid4", lambda ids=ids: UUID(int=next(ids), version=4)
+        )
+        journal, profile, limits, corpus = research_setup(monkeypatch)
         corpus._materials = type("Materials", (), {"runtime_admissions": []})()
         corpus.refresh = lambda: None
 
