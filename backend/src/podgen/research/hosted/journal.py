@@ -12,6 +12,10 @@ from podgen.persistence.database import json_text, one, query
 from podgen.persistence.runtime_records import append_runtime
 
 
+def record_id(run_id, key):
+    return uuid5(run_id, "hosted-research:" + key)
+
+
 class ResearchJournal:
     def __init__(self, repo, project, run_id):
         self.repo, self.project, self.run_id = repo, project, run_id
@@ -32,9 +36,7 @@ class ResearchJournal:
         self.repo.authorize_runtime_many(self.project, [self.ref(key) for key in keys])
 
     def ref(self, key):
-        return RuntimeRef(
-            record_kind="tool_execution", record_id=uuid5(self.run_id, "hosted-research:" + key)
-        )
+        return RuntimeRef(record_kind="tool_execution", record_id=record_id(self.run_id, key))
 
     def get(self, key):
         return self.get_many([key]).get(key)

@@ -10,13 +10,17 @@ from podgen.persistence.read_authorization import read_connection, read_operatio
 from ..journal import EvaluationJournal
 
 
+def record_id(run_id, key):
+    return uuid5(run_id, "audio:" + key)
+
+
 class AudioJournal:
     def __init__(self, repo, project, run_id):
         self.base = EvaluationJournal(repo, project)
         self.repo, self.project, self.run_id = repo, project, run_id
 
     def ref(self, key):
-        return RuntimeRef(record_kind="tool_execution", record_id=uuid5(self.run_id, "audio:" + key))
+        return RuntimeRef(record_kind="tool_execution", record_id=record_id(self.run_id, key))
 
     def get(self, key):
         return self.get_many([key])[0]
