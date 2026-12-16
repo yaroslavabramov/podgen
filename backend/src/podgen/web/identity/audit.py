@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 
+from podgen.domain.errors import ContractError
 from podgen.persistence.database import json_text, query
 
 
@@ -19,3 +20,8 @@ def record(tx, store, event, subject, **details):
             subject=subject,
             details=json_text(details),
         )
+
+
+def check_operator(operator, reason):
+    if not operator.strip() or not reason.strip() or len(operator) > 128 or len(reason) > 1000:
+        raise ContractError("operator_and_reason_required")

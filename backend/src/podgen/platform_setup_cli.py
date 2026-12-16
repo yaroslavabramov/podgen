@@ -11,6 +11,7 @@ from podgen.persistence.database import Database, query
 from podgen.persistence.repository import Repository
 from podgen.web.bundles import Bundle, Installer, export
 from podgen.web.config import WebConfig, runtime_value
+from podgen.web.funding import control
 from podgen.web.identity import memberships, sessions
 from podgen.web.storage import open_store
 
@@ -72,9 +73,13 @@ def main():
     deploy = sub.add_parser("install")
     deploy.add_argument("--pack", type=Path, required=True)
     deploy.add_argument("--bundle-hash", required=True)
-    for name in ("suspend", "reinstate"):
+    sub.add_parser("spending-status")
+    for name in ("suspend", "reinstate", "pause-spending", "resume-spending"):
         command = sub.add_parser(name)
-        command.add_argument("account_id", type=UUID)
+        if name.endswith("-spending"):
+            command.add_argument("--expected-revision", type=int, required=True)
+        else:
+            command.add_argument("account_id", type=UUID)
         command.add_argument("--operator", required=True)
         command.add_argument("--reason", required=True)
     sub.add_parser("purge-expired")
@@ -86,6 +91,19 @@ def main():
         if args.action == "install":
             pack = Bundle.model_validate(load_unique_json(args.pack.read_bytes())).check()
             print("Installed", install(database, pack, args.bundle_hash), "workspace packs")
+        elif args.action == "spending-status":
+            with database.read_transaction() as tx:
+                print(control.current(tx))
+        elif args.action.endswith("-spending"):
+            with database.transaction() as tx:
+                result = control.change(
+                    tx,
+                    enabled=args.action == "resume-spending",
+                    expected_revision=args.expected_revision,
+                    operator=args.operator,
+                    reason=args.reason,
+                )
+            print(result)
         elif args.action == "purge-expired":
             print("Purged", sessions.purge_expired(database), "expired secrets")
         else:

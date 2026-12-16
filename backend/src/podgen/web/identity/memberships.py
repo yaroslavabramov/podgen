@@ -5,11 +5,11 @@ from uuid import UUID, uuid4
 
 from pydantic import Field, model_validator
 
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import json_text, one, query
 
 from ..input_types import Input
-from .audit import record
+from .audit import check_operator, record
 
 
 class MemberChange(Input):
@@ -125,8 +125,7 @@ def change(store, account_id, body):
 
 def suspend(database, account_id, *, suspended: bool, operator: str, reason: str):
     """Only a trusted administrative process may suspend or reinstate an account."""
-    if not operator.strip() or not reason.strip() or len(operator) > 128 or len(reason) > 1000:
-        raise ContractError("operator_and_reason_required")
+    check_operator(operator, reason)
     with database.transaction() as tx:
         previous = one(
             tx, "SELECT suspended_at FROM web_accounts WHERE account_id=:a FOR UPDATE", a=account_id
