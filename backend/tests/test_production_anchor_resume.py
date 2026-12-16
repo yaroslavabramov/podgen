@@ -45,6 +45,7 @@ def test_production_strict_and_bounded_resume_restore_frozen_policy_but_reject_e
         assert digest(command_payload(resumed)) == fingerprint
         journal = SimpleNamespace(
             lock=lambda *args: nullcontext(),
+            read_operation=nullcontext,
             run=lambda *args, saved=fingerprint: dict(input_fingerprint=saved),
             manifest=lambda *args, saved=frozen: saved,
         )

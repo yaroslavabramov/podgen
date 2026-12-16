@@ -6,7 +6,12 @@ from podgen.domain.contracts.common import RuntimeRef
 
 def complete(journal, row, value):
     ref = journal.save(
-        dict(value, request_ref=dict(record_kind="tool_execution", record_id=str(row["request_record_id"])))
+        dict(
+            {"reading_refs": journal.records[row["request_record_id"]]["context"].get("reading_refs")},
+            **value,
+            invocation_id=str(row["invocation_id"]),
+            request_ref=dict(record_kind="tool_execution", record_id=str(row["request_record_id"])),
+        )
     )
     row.update(status="completed", output_record_id=RuntimeRef.model_validate(ref).record_id)
     return ref
