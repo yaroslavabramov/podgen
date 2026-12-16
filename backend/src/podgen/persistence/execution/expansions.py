@@ -87,11 +87,18 @@ def previous_resources(repo, tx, previous):
     return PreviousExpansion(set_id, UUID(header["series"]), header["ordinal"], rows, encoded)
 
 
+_CREATE = """
+created AS (
+ INSERT INTO execution_input_sets(project_id,run_id,set_id,generation,identity,roots)
+ VALUES(:p,:r,:s,:generation,:identity,CAST(:roots AS json))
+),
+"""
+
 _STAMP = """
-WITH point AS (
+WITH {creation} point AS (
  INSERT INTO execution_input_points(project_id,run_id,set_id,series_id,ordinal)
  VALUES(:p,:r,:s,:series,:ordinal)
-)
+), resources AS ({page})
 INSERT INTO execution_input_expansions VALUES(:p,:r,:s,CAST(:versions AS jsonb),:hash)
 ON CONFLICT(project_id,run_id,set_id) DO UPDATE
  SET owner_versions=EXCLUDED.owner_versions,resource_hash=EXCLUDED.resource_hash
@@ -107,7 +114,7 @@ SELECT :p,:r,:series,:ordinal,item.* FROM jsonb_to_recordset(CAST(:items AS json
 """
 
 
-def store(tx, row, resources, versions, *, previous=None):
+def store(tx, row, resources, versions, *, previous=None, create=False):
     # Only an exact superset can continue the series. A promotion (including
     # privacy-only to read-required), removal or binding change starts afresh.
     rows = {resource_key(item): item for item in resources}
@@ -123,14 +130,25 @@ def store(tx, row, resources, versions, *, previous=None):
             encoded[key] = _encode(item)
             changed.append(encoded[key])
     keys = dict(p=row["project_id"], r=row["run_id"], series=series, ordinal=ordinal)
+    # Publish the immutable roots, first resource page and projection together.
+    # Rebuilding an existing set never requires permission to insert new roots.
+    pages = batched(changed, PAGE_SIZE)
+    first = next(pages, ())
+    creation = (
+        dict(generation=row["generation"], identity=row["identity"], roots=json_text(row["roots"]))
+        if create
+        else {}
+    )
     query(
         tx,
-        _STAMP,
+        _STAMP.format(creation=_CREATE if create else "", page=_PAGE),
         **keys,
+        **creation,
         s=row["set_id"],
+        items="[" + b",".join(first).decode() + "]",
         versions=json_text(versions),
         hash=_resource_hash(encoded.values()),
     )
-    for page in batched(changed, PAGE_SIZE):
+    for page in pages:
         query(tx, _PAGE, **keys, items="[" + b",".join(page).decode() + "]")
     return PreviousExpansion(row["set_id"], series, ordinal, rows, encoded)

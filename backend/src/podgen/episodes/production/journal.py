@@ -89,35 +89,28 @@ class ProductionJournal:
     def _write(self, tx, row, **changes):
         if all(row[key] == value for key, value in changes.items()):
             return row
-        revision = row["revision"] + 1
-        fields = dict(row, **changes, revision=revision)
+        fields = dict(row, **changes)
+        fields["progress"] = json_text(fields["progress"])
         updated = one(
             tx,
-            """UPDATE episode_production_runs SET revision=:revision,epoch=:epoch,
-            desired_state=:desired_state,status=:status,phase=:phase,
-            progress=CAST(:progress AS jsonb),updated_at=now()
-            WHERE project_id=:project_id AND run_id=:run_id AND revision=:previous RETURNING *""",
-            **{**fields, "progress": json_text(fields["progress"]), "previous": row["revision"]},
+            """WITH changed AS (
+                UPDATE episode_production_runs SET revision=revision+1,epoch=:epoch,
+                desired_state=:desired_state,status=:status,phase=:phase,
+                progress=CAST(:progress AS jsonb),updated_at=now()
+                WHERE project_id=:project_id AND run_id=:run_id AND revision=:previous RETURNING *
+            ), recorded AS (
+                INSERT INTO episode_production_events(project_id,run_id,revision,payload)
+                SELECT project_id,run_id,revision,jsonb_build_object(
+                    'phase',phase,'status',status,'desired_state',desired_state,'epoch',epoch,
+                    'error_code',progress->'error_code')
+                FROM changed
+            )
+            SELECT * FROM changed""",
+            **fields,
+            previous=row["revision"],
         )
         if updated is None:
             raise ProductionSuperseded()
-        query(
-            tx,
-            """INSERT INTO episode_production_events(project_id,run_id,revision,payload)
-            VALUES(:p,:r,:revision,CAST(:payload AS jsonb))""",
-            p=self.project,
-            r=self.run_id,
-            revision=revision,
-            payload=json_text(
-                dict(
-                    phase=fields["phase"],
-                    status=fields["status"],
-                    desired_state=fields["desired_state"],
-                    epoch=fields["epoch"],
-                    error_code=fields["progress"].get("error_code"),
-                )
-            ),
-        )
         return dict(updated)
 
     def request(self, desired, *, tx=None, settled=False, cancel_revision=None):

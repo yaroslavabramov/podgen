@@ -12,8 +12,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, Contract, RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.archive_authorization import archive_write
-from podgen.persistence.batch_insert import insert_rows
-from podgen.persistence.database import json_text, one, query
+from podgen.persistence.database import one, query
 
 from ..project_access import LOCK_MEMBER
 from .expansions import previous_resources, store
@@ -71,7 +70,7 @@ def _extend(repo, tx, row, previous, additions):
     base = previous_resources(repo, tx, previous)
     roots = additions if base is not None else row["roots"]
     resources, versions = compile_resources(repo, tx, row["project_id"], roots, previous=base)
-    store(tx, row, resources, versions, previous=base)
+    store(tx, row, resources, versions, previous=base, create=True)
 
 
 def bind(repo, project, run_id, roots):
@@ -120,9 +119,6 @@ def bind(repo, project, run_id, roots):
             generation=previous["generation"] + 1 if previous else 0,
             identity=identity,
             roots=combined,
-        )
-        insert_rows(
-            tx, "execution_input_sets", [dict(row, roots=json_text(combined))], json_columns=("roots",)
         )
         additions = [requested[key] for key in sorted(requested.keys() - known.keys())]
         _extend(repo, tx, row, previous, additions)
