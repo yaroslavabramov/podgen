@@ -1,5 +1,8 @@
 """Publish and restore the immutable audio range index without a second object write."""
 
+from contextlib import contextmanager
+from threading import BoundedSemaphore
+
 from botocore.exceptions import BotoCoreError, ClientError
 
 from podgen.domain.errors import AccessDenied, ContractError
@@ -7,6 +10,27 @@ from podgen.domain.errors import AccessDenied, ContractError
 from .blob_access import validate_binding
 from .database import one, query
 from .media_blocks import BLOCK_BYTES, DIGEST_BYTES, BlockDigests
+
+# A cold derivation holds one autocommit session lock, just like the production
+# journal. Bound admissions before checking out connections so waiting consumers
+# cannot exhaust the pool needed to recheck permissions.
+_BUILDERS = BoundedSemaphore(2)
+
+
+@contextmanager
+def media_derivation(repo, key):
+    """Hold one per-object lock across a cold fetch, without holding a SQL snapshot."""
+    engine = repo.database.engine
+    with _BUILDERS, engine.connect().execution_options(isolation_level="AUTOCOMMIT") as lease:
+        try:
+            query(lease, "SELECT pg_advisory_lock(hashtextextended(:key,0))", key=key)
+            yield lease
+        finally:
+            try:
+                query(lease, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=key)
+            except BaseException:
+                lease.invalidate()
+                raise
 
 
 def register_media(tx, project, rows, checksums):
@@ -75,20 +99,28 @@ def verified_stream(repo, project, ref):
             raise ContractError("blob_integrity_error") from error
 
 
-def resolve(repo, project, ref, *, reauthorize):
-    """Caller has resolved the exact grant. Legacy objects require one verified full stream."""
+def cached_hashes(repo, project, ref):
+    """Read metadata in the same snapshot as the exact public grant."""
     from .read_authorization import read_connection
 
     with read_connection(repo) as tx:
+        return _lookup(tx, project, ref)
+
+
+def restore_hashes(repo, project, ref, *, reauthorize):
+    """Legacy objects require one verified full stream outside the grant snapshot."""
+    # Existing installations may receive concurrent first seeks. The second
+    # reader can reuse the first full verification after rechecking its grant.
+    with media_derivation(repo, f"blocks:{project}:{ref.storage_key}") as tx:
+        reauthorize()
         stored = _lookup(tx, project, ref)
-    if stored is not None:
-        return stored
-    blocks = BlockDigests()
-    for chunk in verified_stream(repo, project, ref):
-        blocks.update(chunk)
-    reauthorize()
-    calculated = blocks.digest()
-    with repo.database.transaction() as tx:
+        if stored is not None:
+            return stored
+        blocks = BlockDigests()
+        for chunk in verified_stream(repo, project, ref):
+            blocks.update(chunk)
+        reauthorize()
+        calculated = blocks.digest()
         query(
             tx,
             """INSERT INTO media_block_hashes(project_id,storage_key,block_bytes,hashes)

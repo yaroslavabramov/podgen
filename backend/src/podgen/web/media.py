@@ -31,7 +31,7 @@ def waveform(path):
             pcm.getframerate(),
             pcm.getnframes(),
         )
-        if width not in (1, 2, 3, 4) or not frames:
+        if width not in (1, 2, 3, 4) or not frames or not rate:
             raise ContractError("unsupported_waveform_pcm")
         peaks = []
         for index in range(256):
@@ -75,7 +75,7 @@ def describe(repo, project, row, *, check_scope=None):
         blob = BlobRef.model_validate(subject["audio_blob"])
         source = AudioSource(repo, project, binding.ref, blob, check_revision, graph)
         source.authorize()
-    result = waveform_cache.load(source, ALGORITHM, waveform, authorize=source.authorize)
+    result = waveform_cache.load(source, ALGORITHM, waveform)
     utterances = subject["source"]["source"]["utterances"]
     starts = {}
     timeline_ref = subject["result"].get("timeline_blob")

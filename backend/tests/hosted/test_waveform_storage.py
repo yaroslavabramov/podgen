@@ -46,7 +46,7 @@ def test_verified_stream_ignores_no_trailing_data_and_reopens_after_a_restore(da
         def load(web):
             source = AudioSource(web.repo, project, ref, blob, web.authorize)
             source.authorize()
-            return waveform_cache.load(source, media.ALGORITHM, media.waveform, authorize=source.authorize)
+            return waveform_cache.load(source, media.ALGORITHM, media.waveform)
 
         # A decoder that stops at the data chunk cannot catch this corruption.
         corrupt = writer.client.put_object(**target, Body=raw[:-1] + b"?", ContentType="audio/wav")

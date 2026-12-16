@@ -44,10 +44,10 @@ class StagedBlob:
 
 @contextmanager
 def stage_blob(stream, media_type, expected_sha256=None, expected_length=None, *, directory=None):
+    blocks = BlockDigests() if media_type.startswith("audio/") else None
     fd, filename = tempfile.mkstemp(prefix=".upload-", dir=directory)
     path = Path(filename)
     checksum, size = hashlib.sha256(), 0
-    blocks = BlockDigests() if media_type.startswith("audio/") else None
     try:
         with os.fdopen(fd, "wb") as target:
             while chunk := stream.read(BLOCK_SIZE):

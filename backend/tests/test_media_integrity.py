@@ -12,7 +12,7 @@ from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence import blob_publication
 from podgen.persistence.database import one, query
 from podgen.persistence.media_blocks import BLOCK_BYTES, verified_range
-from podgen.persistence.media_integrity import resolve
+from podgen.persistence.media_integrity import cached_hashes, restore_hashes
 
 
 class ShortReads(io.BytesIO):
@@ -115,16 +115,34 @@ def test_legacy_checksums_require_verified_bytes_and_live_access_once(repo, scop
     path = repo.objects._path(p, ref.storage_key)
     path.write_bytes(b"!" + raw[1:])
     with pytest.raises(ContractError, match="blob_integrity_error"):
-        resolve(repo, p, ref, reauthorize=lambda: pytest.fail("unverified content may not be published"))
+        restore_hashes(repo, p, ref, reauthorize=lambda: None)
     path.write_bytes(raw)
 
+    checks = []
+
     def revoked():
-        raise AccessDenied()
+        checks.append(True)
+        if len(checks) == 2:
+            raise AccessDenied()
 
     with pytest.raises(AccessDenied):
-        resolve(repo, p, ref, reauthorize=revoked)
+        restore_hashes(repo, p, ref, reauthorize=revoked)
     assert saved(repo, p) == {}
-    assert resolve(repo, p, ref, reauthorize=lambda: None) == hashes(raw)
+    gate, read, calls = Barrier(3), repo.objects.iter_read, []
+
+    def download(*args):
+        calls.append(True)
+        yield from read(*args)
+
+    def load(_):
+        assert cached_hashes(repo, p, ref) is None
+        gate.wait(timeout=10)
+        return restore_hashes(repo, p, ref, reauthorize=lambda: None)
+
+    with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=3) as pool:
+        patch.setattr(repo.objects, "iter_read", download)
+        assert list(pool.map(load, range(3))) == [hashes(raw)] * 3
+    assert len(calls) == 1
     monkeypatch.setattr(repo.objects, "iter_read", lambda *_: pytest.fail("repeated full download"))
-    assert resolve(repo, p, ref, reauthorize=lambda: None) == hashes(raw)
+    assert cached_hashes(repo, p, ref) == hashes(raw)
     assert saved(repo, p) == {ref.storage_key: hashes(raw)}
