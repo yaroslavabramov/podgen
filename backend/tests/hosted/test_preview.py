@@ -177,6 +177,22 @@ def test_preview_budget_refusal_releases_hold_without_episode_continuation(previ
     assert [row["kind"] for row in wallet["entries"]] == ["release", "hold", "credit"]
 
 
+def test_missing_synthesis_credentials_stop_preview_before_writing(preview, monkeypatch):
+    browser = preview.browser
+    prepared = browser.post(preview.url + "/prepare", json=preview.body).json()
+    job, url, _ = start(preview, prepared)
+    with monkeypatch.context() as offline:
+        offline.delenv(job["prepared"]["production"]["settings"]["audio_profile"]["credential_env"])
+        stopped = Worker(preview.queue).execute(job)
+    assert not preview.models.requests and not preview.speech.calls
+    assert native_rows(preview)["dispatches"] == 0
+    assert stopped["status"] == "interrupted"
+    assert browser.get(preview.root + "/funding").json()["available_credits"] == 10
+    resumed, _, _ = start(preview, browser.get(url).json())
+    assert Worker(preview.queue).execute(resumed)["status"] == "completed"
+    assert len(preview.speech.calls) == 1
+
+
 def test_local_preview_processing_failure_retains_supplier_usage_and_releases_customer_credit(
     preview, monkeypatch
 ):
@@ -250,6 +266,7 @@ def test_interrupted_preview_can_only_process_the_original_complete_receipt(
 
     requests = len(preview.models.requests)
     resumed, _, _ = start(preview, current)
+    monkeypatch.delenv(job["prepared"]["production"]["settings"]["audio_profile"]["credential_env"])
     for action in ("model_submit", "audio_submit"):
         with (
             queue.database.transaction() as tx,

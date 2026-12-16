@@ -220,3 +220,28 @@ def test_old_approval_cannot_authorize_a_retry_even_on_a_new_order(database, fun
         with pytest.raises(Conflict, match="episode_repair_retry_exhausted"):
             reserve(retry=True)
         assert order.queue.claim() is None
+
+
+def test_missing_recognizer_blocks_new_repair_speech_until_credentials_return(
+    database, funded_repair, monkeypatch
+):
+    order = funded_repair
+    queue = order.queue
+    initial = len(order.speech.calls), len(order.recognizer.calls)
+
+    def deliver():
+        submit(order.store, order.settings, order.journal, "repair", candidate_ids=[order.candidate])
+        job = queue.claim()
+        order.worker.execute(job)
+        return saved(queue, job)
+
+    with isolate_queue(database):
+        with monkeypatch.context() as offline:
+            offline.delenv("FISH_API_KEY")
+            stopped = deliver()
+        assert (len(order.speech.calls), len(order.recognizer.calls)) == initial
+        assert stopped["error_code"] == "episode_repair_asr_credential_missing"
+        with database.read_transaction() as tx:
+            assert order.store.funding.balance(tx, order.store.project)["available_credits"] == 72
+        assert deliver()["status"] == "succeeded"
+        assert (len(order.speech.calls), len(order.recognizer.calls)) == (initial[0] + 1, initial[1] + 1)

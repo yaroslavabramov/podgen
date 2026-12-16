@@ -1,5 +1,6 @@
 """Run only native recording and native short-audio synthesis; no planning or readings."""
 
+import os
 import time
 from decimal import Decimal
 from uuid import uuid5
@@ -8,6 +9,7 @@ from podgen.audio.synthesis import speech
 from podgen.audio.synthesis.contracts import SynthesisInput
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.dispatch import bind
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.episodes.production.contracts import ProductionConfig
@@ -21,6 +23,7 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.recording_stage import execute_recording
 from podgen.runtime.evaluation.stage import execute_stage
 
+from ..jobs import JobStopped
 from . import preview_native
 
 
@@ -57,8 +60,18 @@ def execute(store, job, model_provider=None, audio_transport=None):
         if time.monotonic() - started > command.limits.max_elapsed_seconds:
             raise ContractError("audition_time_limit_exceeded")
 
+    def require_synthesis(kind, identity):
+        # Only new writing needs a working speech profile. Previously received
+        # responses can still be retrieved and decoded on an offline worker.
+        if (
+            version == preview_native.HOSTED_VERSION
+            and kind in ("model_count", "model_submit")
+            and not os.environ.get(production.settings.audio_profile.credential_env)
+        ):
+            raise JobStopped("audition_audio_not_configured")
+
     try:
-        with journal.lock(command.run_id):
+        with journal.lock(command.run_id), bind(require_synthesis):
             journal.execution.prepare(command.run_id)
             materials = load_editorial_materials(
                 generation, store.project, command.author_ref, case_id=command.case_id
@@ -116,6 +129,8 @@ def execute(store, job, model_provider=None, audio_transport=None):
         store.progress(job, "recording")
         rendered = run(audio, spec, audio_transport or providers.audio_transport())
         if rendered.result_ref is None:
+            if version == preview_native.HOSTED_VERSION and rendered.status == "not_configured":
+                raise JobStopped("audition_audio_not_configured")
             raise ContractError("audition_audio_" + rendered.status)
         saved = audio.base.read(RuntimeRef.model_validate(rendered.result_ref))
         names = {h.speaker_id: h.display_name for h in production.hosts.hosts} if production.hosts else {}

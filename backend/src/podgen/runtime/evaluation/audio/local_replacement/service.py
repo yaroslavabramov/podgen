@@ -5,7 +5,7 @@ from decimal import Decimal
 from podgen.audio.media.processing import tools
 from podgen.audio.synthesis.contracts import PreparedRequest
 from podgen.audio.synthesis.transport import encode_request
-from podgen.domain.dispatch import publishing
+from podgen.domain.dispatch import is_hosted, publishing
 from podgen.domain.errors import ContractError
 
 from ..exchange_history import attempts
@@ -38,6 +38,8 @@ def synthesize(journal, proposal_id, transport, *, retry_reason=None):
             credential = os.environ.get(payload["profile"]["credential_env"])
             if not credential:
                 return "credential_missing"
+            if is_hosted() and not os.environ.get(payload["localization"]["credential_env"]):
+                return "asr_credential_missing"
             request = PreparedRequest.model_validate(payload["request"])
             checked_parent(journal, payload, mismatch="local_replacement_parent_audio_changed_before_submit")
             if encode_request(request) != journal.bytes(root + ":proposal", payload["wire_blob"]):
