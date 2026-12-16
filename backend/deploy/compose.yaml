@@ -1,0 +1,133 @@
+# Supply one immutable image and external PostgreSQL, S3 and OIDC services.
+# See ../../docs/podcast-production/hosted-deployment.md before enabling any paid lane.
+name: podgen
+
+x-base: &base
+  image: ${PODGEN_IMAGE:?Supply the image digest}
+  init: true
+  read_only: true
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,noexec,size=256m,mode=1777
+  logging:
+    driver: local
+    options:
+      max-file: "3"
+      max-size: 10m
+
+x-live: &live
+  <<: *base
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "-I", "-c", "import http.client as h, sys; c=h.HTTPConnection('127.0.0.1',8101,timeout=4); c.request('GET','/readyz'); sys.exit(c.getresponse().status != 200)"]
+    interval: 30s
+    timeout: 6s
+    start_period: 60s
+    retries: 3
+
+x-storage: &storage
+  AWS_EC2_METADATA_DISABLED: "true"
+  AWS_SHARED_CREDENTIALS_FILE: /run/secrets/objects
+
+services:
+  api:
+    <<: *live
+    command: >-
+      python -m podgen.web_cli --config /run/secrets/podgen.json
+      --host 0.0.0.0 --status-host 0.0.0.0
+      --trusted-proxy ${PODGEN_TRUSTED_PROXY:?Set the TLS proxy address}
+      ${PODGEN_PAID_FLAGS:-}
+    environment:
+      <<: *storage
+      PODGEN_DATABASE_URL_FILE: /run/secrets/api_db
+      PODGEN_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc
+    secrets:
+      - api_db
+      - oidc
+      - podgen.json
+      - presets.json
+      - source: api_objects
+        target: objects
+    ports:
+      - "127.0.0.1:8100:8100"
+      - "127.0.0.1:8101:8101"
+    networks: [api]
+    stop_grace_period: 60s
+    mem_limit: 1g
+    cpus: 1
+
+  worker:
+    <<: *live
+    command: >-
+      python -m podgen.web_worker_cli --config /run/secrets/podgen.json
+      --env-file /run/secrets/providers --status-host 0.0.0.0
+      --command-slots 1 --preview-slots 1 ${PODGEN_PAID_FLAGS:-}
+    environment:
+      <<: *storage
+      PODGEN_DATABASE_URL_FILE: /run/secrets/worker_db
+    secrets:
+      - worker_db
+      - providers
+      - podgen.json
+      - source: worker_objects
+        target: objects
+    volumes:
+      - type: bind
+        source: ${PODGEN_MODEL_DIR:?Mount the verified search model directory}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=1536m,mode=1777
+    ports:
+      - "127.0.0.1:8102:8101"
+    networks: [worker]
+    stop_grace_period: 35m
+    mem_limit: 4g
+    cpus: 2
+
+  migrate:
+    <<: *base
+    profiles: [operations]
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      PODGEN_DATABASE_URL_FILE: /run/secrets/migration_db
+    secrets: [migration_db]
+
+  operator:
+    <<: *base
+    profiles: [operations]
+    command: ["python", "-m", "podgen.platform_setup_cli", "spending-status"]
+    environment:
+      PODGEN_DATABASE_URL_FILE: /run/secrets/operator_db
+    secrets: [operator_db, presets.json]
+
+networks:
+  api: {}
+  worker: {}
+
+secrets:
+  podgen.json:
+    file: ${PODGEN_CONFIG_DIR:?Set the private configuration directory}/podgen.json
+  presets.json:
+    file: ${PODGEN_CONFIG_DIR}/presets.json
+  oidc:
+    file: ${PODGEN_CONFIG_DIR}/oidc
+  providers:
+    file: ${PODGEN_CONFIG_DIR}/providers
+  api_db:
+    file: ${PODGEN_CONFIG_DIR}/api_db
+  worker_db:
+    file: ${PODGEN_CONFIG_DIR}/worker_db
+  operator_db:
+    file: ${PODGEN_CONFIG_DIR}/operator_db
+  migration_db:
+    file: ${PODGEN_CONFIG_DIR}/migration_db
+  api_objects:
+    file: ${PODGEN_CONFIG_DIR}/api_objects
+  worker_objects:
+    file: ${PODGEN_CONFIG_DIR}/worker_objects

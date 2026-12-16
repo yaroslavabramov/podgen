@@ -1,0 +1,61 @@
+# One installation per rule group. Scrape the private listeners as podgen-api and podgen-worker.
+groups:
+  - name: podgen
+    rules:
+      - alert: PodgenApiUnavailable
+        expr: (max(up{job="podgen-api"}) == 0) or absent(up{job="podgen-api"})
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "No Podgen API can report metrics. Check private readiness and the database."
+      - alert: PodgenWorkersUnavailable
+        expr: (max(podgen_worker_ready{job="podgen-worker"}) == 0) or absent(podgen_worker_ready{job="podgen-worker"})
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "No Podgen worker is accepting jobs. Check LISTEN, database access and startup."
+      - alert: PodgenDatabaseSaturated
+        expr: |
+          increase(podgen_database_timeouts_total[5m]) > 0
+          or min_over_time(podgen_database_connections[2m]) >= podgen_database_pool_limit
+        labels: {severity: critical}
+        annotations:
+          summary: "A process exhausted its database pool. Check query and lock waits before scaling."
+      - alert: PodgenApiErrors
+        expr: |
+          sum(rate(podgen_http_responses_total{status=~"5.."}[5m]))
+          / sum(rate(podgen_http_responses_total[5m])) > 0.02
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "More than two percent of Podgen requests fail. Check overload, storage and database access."
+      - alert: PodgenSlowApi
+        expr: |
+          histogram_quantile(0.95, sum by (le,operation) (
+            rate(podgen_http_duration_seconds_bucket{operation!~"audio|sample|download"}[5m])
+          )) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Slow responses on {{ $labels.operation }}. Inspect request concurrency and database waits."
+      - alert: PodgenQueueDelayed
+        expr: |
+          max by (lane) (podgen_queue_oldest_seconds{lane="audition"}) > 120
+          or max by (lane) (podgen_queue_oldest_seconds{lane="command"}) > 900
+          or max by (lane) (podgen_queue_expired) > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "The {{ $labels.lane }} queue is delayed. Check spending state, leases and worker capacity."
+      - alert: PodgenUnsettledSpending
+        expr: max(podgen_unsettled_dispatches) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Provider dispatches remain unsettled after an hour. Reconcile receipts before retrying."
+      - alert: PodgenScratchLow
+        expr: podgen_scratch_free_bytes < 67108864
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Less than 64 MiB of temporary storage remains. Check current jobs and the scratch limit."

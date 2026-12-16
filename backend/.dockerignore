@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!migrations/**/*.py
+!migrations/**/*.sql
+!src/podgen/**/*.py
+!src/podgen/**/*.md
+!src/podgen/**/*.json
