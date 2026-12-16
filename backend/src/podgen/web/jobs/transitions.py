@@ -28,16 +28,17 @@ def active(lane, *, expired=False):
         AND j.lease_until {"<=" if expired else ">"} clock_timestamp()"""
 
 
-def lease(lane, *, episode=False, write=False, skip_locked=False):
+def lease(lane, *, episode=False, write=False, skip_locked=False, authorized=False):
     # PostgreSQL may evaluate WHERE before waiting on a tuple lock. If the
     # blocker releases an unchanged row there is no predicate recheck. Test
     # the deadline explicitly *after* locking the job and any episode head.
     fields = ",r.status,r.revision,r.desired_state" if episode else ""
     join = "JOIN episode_production_runs r USING(project_id,run_id,actor_id)" if episode else ""
     lock = "UPDATE" if write else "SHARE"
+    permission = "AND EXISTS (SELECT FROM permitted)" if authorized else ""
     return f"""WITH locked AS MATERIALIZED (
             SELECT j.lease_until{fields} FROM {lane.table} j {join}
-            WHERE {active(lane)} FOR {lock} {"SKIP LOCKED" if skip_locked else ""}
+            WHERE {active(lane)} {permission} FOR {lock} {"SKIP LOCKED" if skip_locked else ""}
         ) SELECT * FROM locked WHERE lease_until > clock_timestamp()"""
 
 

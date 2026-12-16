@@ -3,14 +3,13 @@
 from sqlalchemy.exc import DBAPIError
 
 from podgen.domain.errors import AccessDenied
-from podgen.episodes.production.control import ProductionPaused
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import json_text, one
 from podgen.persistence.repository import Repository
 
-from ..funding import FundingDenied
+from ..funding import FundingDenied, execution
 from ..identity.access import authorize_job
-from . import scheduling, transitions
+from . import ownership, scheduling, transitions
 from .scheduling import AUDITIONS, COMMANDS, lane_for
 from .transitions import JobStopped, LeaseLost, binding
 
@@ -65,8 +64,7 @@ class Queue:
         if not job:
             return None
         try:
-            self._authorize(tx, job)
-            self._fund(tx, job)
+            ownership.acquire(tx, job, funding=self.funding)
         except JobStopped as error:
             transitions.finish(tx, job, self.funding, "interrupted", error.code)
             return None
@@ -133,30 +131,15 @@ class Queue:
                     raise
 
     def fence(self, tx, job, *, dispatch=False, production=False):
-        """Lock in admission order: grant, original lease, episode control."""
-        self._authorize(tx, job)
-        lane = lane_for(job)
-        episode = (dispatch or production) and lane == COMMANDS
-        row = one(
-            tx,
-            transitions.lease(lane, episode=episode, write=production),
-            **binding(job),
-        )
-        if not row:
-            raise LeaseLost()
-        if (
-            dispatch
-            and episode
-            and row["desired_state"] == "paused"
-            and job["operation"] not in ("accept", "repair")
-        ):
-            raise ProductionPaused()
-        return row["lease_until"]
+        return ownership.acquire(tx, job, dispatch=dispatch, production=production)["lease_until"]
 
     def dispatch(self, tx, job, kind, identity):
         if tx is None:
             with self.database.transaction() as connection:
                 self.dispatch(connection, job, kind, identity)
+            return
+        if kind in execution.OBSERVATIONS and job["operation"] != "accept":
+            ownership.acquire(tx, job, dispatch=True, funding=self.funding)
             return
         deadline = self.fence(tx, job, dispatch=True)
         if self.funding is not None:

@@ -25,32 +25,51 @@ OBSERVATIONS = frozenset(
 )
 
 
-def _binding(tx, job, *, lock, dispatch=False):
-    # Share the global gate until the native intent commits. Neither receipt
-    # storage nor settlement needs the switch to be on.
+def purchase_query(job, *, lock, dispatch=False):
+    """Resolve exactly one purchase, including the original admission and grant."""
     enabled = "(SELECT enabled FROM web_spend_control WHERE singleton FOR SHARE)" if dispatch else "true"
-    row = one(
-        tx,
+    return (
         f"""
         SELECT p.*,a.terms,{enabled} AS enabled
         FROM web_spend_admissions a JOIN web_purchases p USING(project_id,purchase_key)
-        WHERE a.project_id=:p AND a.admission_id=:id AND p.current_admission=a.admission_id
-        AND a.initiator_id=:initiator AND a.grant_revision=:grant AND p.target_id=:target
+        WHERE a.project_id=:p AND a.admission_id=:admission AND p.current_admission=a.admission_id
+        AND a.initiator_id=:initiator AND a.grant_revision=:grant_revision AND p.target_id=:target
         AND a.job_id=:job AND a.operation=:operation"""
         + (" FOR UPDATE OF p" if lock else ""),
-        p=job["project_id"],
-        id=job.get("admission_id"),
-        initiator=job["initiator_id"],
-        grant=job["grant_revision"],
-        target=job.get("run_id") or job.get("audition_id"),
-        job=job.get("command_id") or job.get("audition_id"),
-        operation=job.get("operation", "preview"),
+        dict(
+            p=job["project_id"],
+            admission=job.get("admission_id"),
+            initiator=job["initiator_id"],
+            grant_revision=job["grant_revision"],
+            target=job.get("run_id") or job.get("audition_id"),
+            job=job.get("command_id") or job.get("audition_id"),
+            operation=job.get("operation", "preview"),
+        ),
     )
+
+
+def _binding(tx, job, *, lock, dispatch=False):
+    sql, params = purchase_query(job, lock=lock, dispatch=dispatch)
+    row = one(tx, sql, **params)
     if not row:
         raise FundingDenied("funding_admission_missing")
     if not row["enabled"]:
         raise FundingDenied("new_spending_paused")
     return row
+
+
+def check_hold(policy, job, purchase):
+    if not purchase or not purchase["purchase_key"]:
+        raise FundingDenied("funding_admission_missing")
+    if purchase["state"] != "held":
+        raise FundingDenied("funding_hold_closed")
+    terms = purchase["terms"]
+    if job.get("operation") == "preview" and job["prepared"].get("manifest_hash") != terms["configuration"]:
+        raise FundingDenied("audition_quote_changed")
+    try:
+        validate_terms(policy, terms)
+    except ContractError as exc:
+        raise FundingDenied(exc.code) from exc
 
 
 def verify(tx, policy, job, *, kind=None, identity=None):
@@ -61,15 +80,8 @@ def verify(tx, policy, job, *, kind=None, identity=None):
     dispatch = kind is not None and kind not in OBSERVATIONS
     physical = dispatch and kind != "line_research_unknown"
     purchase = _binding(tx, job, lock=physical, dispatch=physical)
-    if purchase["state"] != "held":
-        raise FundingDenied("funding_hold_closed")
+    check_hold(policy, job, purchase)
     terms = purchase["terms"]
-    if job.get("operation") == "preview" and job["prepared"].get("manifest_hash") != terms["configuration"]:
-        raise FundingDenied("audition_quote_changed")
-    try:
-        validate_terms(policy, terms)
-    except ContractError as exc:
-        raise FundingDenied(exc.code) from exc
     if not dispatch:
         return
     project = job["project_id"]

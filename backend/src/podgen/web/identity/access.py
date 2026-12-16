@@ -146,14 +146,19 @@ def authorize(tx, grant, *, write=False, spend=False, manage=False, episode_id=N
     return row
 
 
+def _local(episode_id, lock):
+    return f"""SELECT {_executor_fields(episode_id)} FROM project_members x
+        WHERE x.project_id=:p AND x.actor_id=:actor AND x.role=ANY(:roles)
+        AND NOT EXISTS (SELECT FROM web_workspaces w WHERE w.project_id=x.project_id)""" + (
+        " FOR SHARE OF x" if lock else ""
+    )
+
+
 def local_executor(tx, project_id, actor_id, *, lock=False, episode_id=None):
     """A local installation can never point at a hosted tenant, even with its actor ID."""
     return one(
         tx,
-        f"""SELECT {_executor_fields(episode_id)} FROM project_members x
-        WHERE x.project_id=:p AND x.actor_id=:actor AND x.role=ANY(:roles)
-        AND NOT EXISTS (SELECT FROM web_workspaces w WHERE w.project_id=x.project_id)"""
-        + (" FOR SHARE OF x" if lock else ""),
+        _local(episode_id, lock),
         p=project_id,
         episode=episode_id,
         actor=actor_id,
@@ -161,30 +166,28 @@ def local_executor(tx, project_id, actor_id, *, lock=False, episode_id=None):
     )
 
 
-def authorize_job(tx, project_id, actor_id, initiator_id, operation, *, grant_revision, lock=False):
-    """A session can expire after consent. The authorizing grant must still exist."""
+def job_grant(project_id, actor_id, initiator_id, operation, *, grant_revision, lock):
+    """The original grant must still exist, even after the browser session expires."""
     if operation != "accept" and operation not in PAID_OPERATIONS:
         raise PermissionError
+    params = dict(p=project_id, actor=actor_id, roles=list(EVALUATION_ROLES))
     if initiator_id is None:
-        if grant_revision is not None or not local_executor(tx, project_id, actor_id, lock=lock):
+        if grant_revision is not None:
             raise PermissionError
-        return
-    row = one(
-        tx,
-        f"""SELECT m.role,m.can_spend {_MEMBERS}
+        return _local(None, lock), params
+    return (
+        f"""SELECT x.role AS executor_role {_MEMBERS}
         WHERE {_CURRENT} AND m.project_id=:p AND w.actor_id=:actor
-        AND m.account_id=:account AND m.revision=:revision"""
+        AND m.account_id=:account AND m.revision=:grant_revision
+        AND m.role IN ('owner','editor') AND (m.can_spend OR :free)"""
         + (" FOR SHARE OF a,o,m,x" if lock else ""),
-        p=project_id,
-        actor=actor_id,
-        account=initiator_id,
-        revision=grant_revision,
-        roles=list(EVALUATION_ROLES),
+        dict(params, account=initiator_id, grant_revision=grant_revision, free=operation == "accept"),
     )
-    if (
-        not row
-        or row["role"] not in ("owner", "editor")
-        or operation in PAID_OPERATIONS
-        and not row["can_spend"]
-    ):
+
+
+def authorize_job(tx, project_id, actor_id, initiator_id, operation, *, grant_revision, lock=False):
+    sql, params = job_grant(
+        project_id, actor_id, initiator_id, operation, grant_revision=grant_revision, lock=lock
+    )
+    if not one(tx, sql, **params):
         raise PermissionError
