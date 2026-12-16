@@ -28,6 +28,10 @@ def options(profile, allowed):
     return dict(profile.options)
 
 
+def adapter_version(provider, language):
+    return f"{provider}-synthesis/{2 if language == 'en' else 1}"
+
+
 def prepared(profile, source, url, body, *, query=None, headers=None):
     if "text" in body:
         text = body["text"]
@@ -38,7 +42,7 @@ def prepared(profile, source, url, body, *, query=None, headers=None):
     else:
         text = "".join(row["text"] for row in body["input"][0]["content"])
     return PreparedRequest(
-        adapter_version=f"{profile.provider}-synthesis/{2 if source.output_language == 'en' else 1}",
+        adapter_version=adapter_version(profile.provider, source.output_language),
         provider=profile.provider,
         model_id=profile.model_id,
         url=url,

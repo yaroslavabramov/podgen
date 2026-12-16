@@ -12,22 +12,22 @@ TITLE = "Последний поезд"
 TEXT = "Это вымышленная история для пробы ведущих. Друзья Лена и Саша собирались на последний поезд. Лена предложила выехать на вокзал заранее. Саша решил сначала зайти в кафе: до поезда оставалось сорок минут. Заказ задержался, а на дороге оказалась пробка. На платформу они пришли через две минуты после отправления. Пришлось остаться в городе до утра. На следующую поездку они договорились закладывать время на непредвиденные задержки. Саша взял приготовленный дома кофе, и на вокзал они приехали заранее."
 
 
-def admit(repo, project, production):
+PATH = "audition/story.txt"
+
+
+def packet(production):
     from podgen.episodes.production.topic import assignment
 
     a = assignment(production).model_dump(mode="json")
     a["style_guidance"] = ["Это проба ведущих по вымышленной истории, а не документальный выпуск."]
-    scope = f"audition:{production.run_id}"
-    path = "audition/story.txt"
-    ref = import_document(repo, project, TEXT.encode(), source_path=path, purpose="primary", scope_key=scope)
-    packet = dict(
+    return dict(
         contract="editorial-input/1",
         assignment=a,
         documents=[
             dict(
                 key="story",
                 title=TITLE,
-                source_path=path,
+                source_path=PATH,
                 sha256=sha256(TEXT.encode()).hexdigest(),
                 purpose="primary",
             )
@@ -49,4 +49,9 @@ def admit(repo, project, production):
             ],
         ),
     )
-    return import_shared(repo, project, packet, {path: ref.model_dump(mode="json")})
+
+
+def admit(repo, project, production):
+    scope = f"audition:{production.run_id}"
+    ref = import_document(repo, project, TEXT.encode(), source_path=PATH, purpose="primary", scope_key=scope)
+    return import_shared(repo, project, packet(production), {PATH: ref.model_dump(mode="json")})

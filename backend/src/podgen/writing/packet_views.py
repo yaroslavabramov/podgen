@@ -4,6 +4,7 @@ import re
 from pathlib import PurePosixPath
 
 from podgen.domain.errors import ContractError
+from podgen.research.materials.assignment import SourceDocument
 
 from .card_catalog import card_id
 
@@ -13,10 +14,13 @@ UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
 def validate_model_content(value, documents=(), path=""):
     forbidden = set()
     for doc in documents:
-        forbidden.update(
-            (doc.path, doc.sha256, str(getattr(doc.ref, "record_id", getattr(doc.ref, "revision_id", ""))))
-        )
-        forbidden.add(PurePosixPath(doc.path).name)
+        if isinstance(doc, SourceDocument):
+            # An unbound document has a path and digest before archival admission.
+            source = doc.source_path
+        else:
+            source = doc.path
+            forbidden.add(str(getattr(doc.ref, "record_id", getattr(doc.ref, "revision_id", ""))))
+        forbidden.update((source, doc.sha256, PurePosixPath(source).name))
 
     def walk(item, at):
         if isinstance(item, dict):

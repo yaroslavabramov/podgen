@@ -79,11 +79,15 @@ def routes(*, hosted):
 
     @router.post("/auditions/prepare", response_model=preview)
     def prepare_preview(ctx: Configured, body: AuditionInput):
-        ctx.store.check_access(write=True)
+        if hosted:
+            ctx.store.grant.require(write=True)
+        else:
+            ctx.store.check_access(write=True)
         row = prepare(ctx.auditions, ctx.config, body, ctx.voices)
-        if body.context_id is not None:
-            ctx.auditions.attach(body.context_id, row["audition_id"])
-        ctx.store.check_access(write=True)
+        if not hosted:
+            if body.context_id is not None:
+                ctx.auditions.attach(body.context_id, row["audition_id"])
+            ctx.store.check_access(write=True)
         return public(row)
 
     @router.get("/auditions/{identity}", response_model=preview)

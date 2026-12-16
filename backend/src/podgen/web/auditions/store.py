@@ -7,7 +7,7 @@ from podgen.persistence.database import json_text, one, query
 from ..funding import preview_purchase
 from ..identity import audit
 from ..jobs import AUDITIONS, transitions
-from .preview_preparation import VERSION
+from .preview_native import SUPPORTED
 
 
 class Auditions:
@@ -33,13 +33,17 @@ class Auditions:
             self.web.authorize(tx)
             return self._row(tx, identity, lock=False)
 
-    def insert(self, identity, fingerprint, settings_hash, request, prepared):
+    def insert(
+        self, identity, fingerprint, settings_hash, request, prepared, *, validate=None, context_id=None
+    ):
         with self.repo.database.transaction() as tx:
             self.web.authorize(tx, write=True)
-            query(
+            if validate is not None:
+                validate(tx)
+            inserted = one(
                 tx,
                 """INSERT INTO web_auditions(project_id,actor_id,audition_id,fingerprint,settings_hash,request,prepared,prepared_by)
-              VALUES(:p,:a,:id,:f,:s,CAST(:r AS jsonb),CAST(:b AS jsonb),:by) ON CONFLICT DO NOTHING""",
+              VALUES(:p,:a,:id,:f,:s,CAST(:r AS jsonb),CAST(:b AS jsonb),:by) ON CONFLICT DO NOTHING RETURNING *""",
                 p=self.project,
                 a=self.repo.actor_id,
                 id=identity,
@@ -49,36 +53,43 @@ class Auditions:
                 b=json_text(prepared),
                 by=self.web.initiator_id,
             )
-        return self.get(identity)
+            # A competing insert may have committed while this statement was waiting.
+            row = dict(inserted) if inserted else self._row(tx, identity, lock=False)
+            if context_id is not None:
+                self._attach(tx, context_id, identity)
+            return row
 
     def attach(self, context_id, identity):
         """Membership belongs to a draft/show; paid content keeps its existing identity."""
         with self.repo.database.transaction() as tx:
             self.web.authorize(tx, write=True)
-            row = one(
+            self._attach(tx, context_id, identity)
+
+    def _attach(self, tx, context_id, identity):
+        row = one(
+            tx,
+            """INSERT INTO web_audition_contexts(project_id,actor_id,context_id,audition_id,created_at)
+            SELECT project_id,actor_id,:c,audition_id,created_at FROM web_auditions
+            WHERE project_id=:p AND actor_id=:a AND audition_id=:id
+            ON CONFLICT DO NOTHING RETURNING audition_id""",
+            p=self.project,
+            a=self.repo.actor_id,
+            c=context_id,
+            id=identity,
+        )
+        if row is None:
+            # A duplicate is fine; an inaccessible audition is not.
+            exists = one(
                 tx,
-                """INSERT INTO web_audition_contexts(project_id,actor_id,context_id,audition_id,created_at)
-                SELECT project_id,actor_id,:c,audition_id,created_at FROM web_auditions
-                WHERE project_id=:p AND actor_id=:a AND audition_id=:id
-                ON CONFLICT DO NOTHING RETURNING audition_id""",
+                """SELECT audition_id FROM web_audition_contexts
+                WHERE project_id=:p AND actor_id=:a AND context_id=:c AND audition_id=:id""",
                 p=self.project,
                 a=self.repo.actor_id,
                 c=context_id,
                 id=identity,
             )
-            if row is None:
-                # A duplicate is fine; an inaccessible audition is not.
-                exists = one(
-                    tx,
-                    """SELECT audition_id FROM web_audition_contexts
-                    WHERE project_id=:p AND actor_id=:a AND context_id=:c AND audition_id=:id""",
-                    p=self.project,
-                    a=self.repo.actor_id,
-                    c=context_id,
-                    id=identity,
-                )
-                if exists is None:
-                    raise AccessDenied()
+            if exists is None:
+                raise AccessDenied()
 
     def list(self, before=None, *, context_id=None):
         with self.repo.database.read_transaction() as tx:
@@ -149,7 +160,7 @@ class Auditions:
 
     def _purchase(self, row, approval):
         if self.web.hosted:
-            if row["prepared"].get("version") != VERSION:
+            if row["prepared"].get("version") not in SUPPORTED:
                 raise ContractError("unsupported_paid_preview")
             if self.offers is None:
                 raise ContractError("workspace_presets_unavailable")

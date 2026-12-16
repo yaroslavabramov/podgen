@@ -64,6 +64,8 @@ def verify(tx, policy, job, *, kind=None, identity=None):
     if purchase["state"] != "held":
         raise FundingDenied("funding_hold_closed")
     terms = purchase["terms"]
+    if job.get("operation") == "preview" and job["prepared"].get("manifest_hash") != terms["configuration"]:
+        raise FundingDenied("audition_quote_changed")
     try:
         validate_terms(policy, terms)
     except ContractError as exc:

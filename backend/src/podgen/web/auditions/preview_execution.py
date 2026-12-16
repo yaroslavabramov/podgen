@@ -6,6 +6,7 @@ from uuid import uuid5
 
 from podgen.audio.synthesis import speech
 from podgen.audio.synthesis.contracts import SynthesisInput
+from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
@@ -20,19 +21,36 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.recording_stage import execute_recording
 from podgen.runtime.evaluation.stage import execute_stage
 
-from .preview_preparation import VERSION
+from . import preview_native
 
 
 def execute(store, job, model_provider=None, audio_transport=None):
     prepared = job["prepared"]
-    if prepared["version"] != VERSION:
+    version = prepared["version"]
+    if version not in preview_native.SUPPORTED:
         raise ContractError("audition_preview_version_changed")
-    command = WritingRunCommand.model_validate(prepared["command"])
+    if digest({k: v for k, v in prepared.items() if k != "manifest_hash"}) != prepared["manifest_hash"]:
+        raise ContractError("audition_preview_inputs_changed")
     production = ProductionConfig.model_validate(prepared["production"])
+    if production.run_id != job["audition_id"]:
+        raise ContractError("audition_preview_inputs_changed")
     generation = Repository(
         store.repo.database, store.repo.objects, store.repo.actor_id, purpose="generation"
     )
     journal = EvaluationJournal(store.repo, store.project)
+    if version == preview_native.HOSTED_VERSION:
+        manifest = preview_native.materialize(store, journal, generation, production, prepared)
+    else:
+        manifest = journal.manifest(uuid5(production.run_id, "writing"))
+        if manifest["command"] != prepared["command"]:
+            raise ContractError("audition_preview_inputs_changed")
+    command = WritingRunCommand.model_validate(manifest["command"])
+    if (command.project_id, command.actor_id, command.run_id) != (
+        store.project,
+        store.repo.actor_id,
+        uuid5(production.run_id, "writing"),
+    ):
+        raise ContractError("audition_preview_inputs_changed")
     started = time.monotonic()
 
     def guard():
@@ -41,7 +59,6 @@ def execute(store, job, model_provider=None, audio_transport=None):
 
     try:
         with journal.lock(command.run_id):
-            manifest = journal.manifest(command.run_id)
             journal.execution.prepare(command.run_id)
             materials = load_editorial_materials(
                 generation, store.project, command.author_ref, case_id=command.case_id
@@ -104,7 +121,7 @@ def execute(store, job, model_provider=None, audio_transport=None):
         names = {h.speaker_id: h.display_name for h in production.hosts.hosts} if production.hosts else {}
         return dict(
             kind="preview",
-            preview_version=VERSION,
+            preview_version=version,
             master=rendered.result_ref,
             script_ref=result.ref.model_dump(mode="json"),
             audio_run_id=str(audio.run_id),

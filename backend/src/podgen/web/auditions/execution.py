@@ -13,6 +13,8 @@ from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.service import WritingEvaluation
 
+from .preview_native import SUPPORTED
+
 
 def execute(store, job, *, paid, model_provider=None, audio_transport=None):
     if not paid:
@@ -20,15 +22,19 @@ def execute(store, job, *, paid, model_provider=None, audio_transport=None):
     row = job
     if row["status"] != "running" or row["claim_token"] is None:
         raise Conflict("audition_not_claimed")
+    if row["prepared"].get("version") in SUPPORTED:
+        from .preview_execution import execute as preview_execute
+
+        return preview_execute(store, row, model_provider, audio_transport)
+    if row.get("admission_id"):
+        raise ContractError("unsupported_paid_preview")
     if row["prepared"].get("kind") == "voice":
         from .voice import execute as execute_voice
 
         return execute_voice(store, row, audio_transport)
-    if row["prepared"].get("version") == "host-recording-preview/2":
-        from .preview_execution import execute as preview_execute
-
-        return preview_execute(store, row, model_provider, audio_transport)
     prepared = row["prepared"]
+    if prepared.get("version") != "show-audition/1":
+        raise ContractError("audition_preview_version_changed")
     config = ProductionConfig.model_validate(prepared["production"])
     command = WritingRunCommand.model_validate(prepared["command"])
     writer = WritingEvaluation(store.repo, model_provider or providers.model_provider)
