@@ -13,6 +13,7 @@ from podgen.research.hosted.journal import record_id as research_id
 from podgen.research.hosted.projection import REJECTED
 from podgen.runtime.evaluation.audio.attempts import prefix
 from podgen.runtime.evaluation.audio.fidelity.budget import price_for_frames
+from podgen.runtime.evaluation.audio.fidelity.deliveries import rejected as recognition_rejected
 from podgen.runtime.evaluation.audio.journal import record_id as audio_id
 
 from . import synthesis
@@ -195,7 +196,9 @@ def _read(action, records, row):
         None,
         receipt["record_id"] if receipt else None,
         reserve=reserve,
-        acknowledged=bool(ok and receipt["status_code"] in REJECTED),
+        acknowledged=recognition_rejected(receipt)
+        if action == "audio_recognition"
+        else bool(ok and receipt["status_code"] in REJECTED),
     )
 
 
@@ -206,7 +209,7 @@ def _batch(tx, project, batch, pending):
     missing = [
         ref["receipt"]
         for row, ref in zip(batch, ids, strict=True)
-        if row["action"] == "audio_submit"
+        if row["action"] in ("audio_submit", "audio_replacement")
         and ref["result"] not in runtime
         and _successful(runtime.get(ref["receipt"]))
     ]

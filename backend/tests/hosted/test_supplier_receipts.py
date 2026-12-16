@@ -3,12 +3,16 @@
 import json
 from decimal import Decimal
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 
-from podgen.domain.dispatch import bind
+from podgen.domain.dispatch import bind, publishing
 from podgen.domain.errors import RunFailure
 from podgen.persistence.database import one
+from podgen.runtime.evaluation.audio.fidelity.budget import INTENT
+from podgen.runtime.evaluation.audio.fidelity.contracts import prefix
+from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.web.funding import FundingDenied, receipts
@@ -19,6 +23,37 @@ from .funding_support import credit, offer_for, purchase_for, reserve
 
 def _entry(tx, project):
     return one(tx, "SELECT * FROM web_provider_dispatches WHERE project_id=:p", p=project)
+
+
+@pytest.mark.parametrize("status,complete,held", [(402, True, 0), (402, False, 28), (408, True, 28)])
+def test_recognition_refusal_releases_customer_credit_but_keeps_unpriced_supplier_reserve(
+    database, repo, producer, monkeypatch, status, complete, held
+):
+    store, config = offer_for(database, repo, producer, monkeypatch)
+    project, funding = store.project, store.funding
+    credit(database, project, 28)
+    order = purchase_for(store, config)
+    with database.transaction() as tx:
+        job = reserve(tx, funding, order, funding.quote(tx, order))
+
+    journal = AudioJournal(store.repo, project, uuid4())
+    key = prefix(uuid4())
+
+    def enforce(tx, kind, identity):
+        funding.verify(tx, job, kind=kind, identity=identity)
+
+    with bind(lambda *_: None, commit=enforce), publishing("audio_recognition", f"{journal.run_id}:{key}"):
+        journal.put(key + ":submit", dict(contract=INTENT, reservation_usd="0.001"))
+    journal.put(
+        key + ":receipt",
+        dict(contract="audio-recognition-http-receipt/1", status_code=status, complete=complete, error=None),
+    )
+    with database.transaction() as tx:
+        funding.close(tx, job, "failed")
+        entry = _entry(tx, project)
+        assert entry["outcome"] == "unknown" and entry["amount_usd"] is None
+        assert entry["reserved_usd"] == Decimal("0.001")
+        assert funding.balance(tx, project)["held_credits"] == held
 
 
 @pytest.mark.parametrize("outcome", ["rejected", "uncertain", "incomplete", "over_limit"])

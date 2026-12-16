@@ -10,6 +10,7 @@ from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import query
 from podgen.runtime.evaluation.audio.fidelity.processing import revisions
 from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.evaluation.audio.local_replacement import processing
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
 from podgen.web.funding import Funding, ledger, treasury
 from podgen.web.jobs import COMMANDS, Queue
@@ -129,8 +130,21 @@ def test_offline_production_and_local_repair_charge_their_own_receipts(database,
     candidate = UUID(target["candidate_id"])
     proposal = uuid5(config.run_id, f"episode-repair:{audit}:{candidate}")
     recognizer.spliced = lambda: audio.get(prefix(proposal) + ":proposal")["payload"]
+
+    def interrupt_decoding(audio):
+        raise InterruptedError("lost worker during local processing of a paid replacement")
+
+    with isolate_queue(database), monkeypatch.context() as stop:
+        stop.setattr(processing, "decode", interrupt_decoding)
+        submit(store, workspace_settings, runner.journal, "repair", candidate_ids=[candidate])
+        interrupted = queue.claim()
+        assert worker.execute(interrupted)["status"] == "interrupted"
+    attempt = prefix(proposal) + ":attempt:1"
+    assert audio.get(attempt + ":receipt") and not audio.get(attempt + ":processing:1:result")
+    submitted = len(speech.calls)
     delivered, second, repair = execute("repair", candidate_ids=[candidate])
-    assert second["total_credits"] == 5
+    assert second["total_credits"] == second["already_held_credits"] == 5
+    assert len(speech.calls) == submitted and audio.get(attempt + ":processing:2:result")
     assert delivered["progress"]["audio_master"]["kind"] == "local_master"
     with database.read_transaction() as tx:
         wallet = store.funding.balance(tx, project)
@@ -159,6 +173,8 @@ def test_offline_production_and_local_repair_charge_their_own_receipts(database,
         cost = treasury.usage(tx, project, repair["command_id"])
         assert cost["state"] == "captured" and cost["current_admission"] == repair["admission_id"]
         assert {x["action"] for x in cost["dispatches"]} == {"audio_replacement", "audio_localization"}
+        [replacement] = [x for x in cost["dispatches"] if x["action"] == "audio_replacement"]
+        assert replacement["evidence_id"] == audio.ref(attempt + ":processing:2:result").record_id
         charge = wallet["entries"][0]
         assert charge["kind"] == "capture" and charge["balance_delta"] == -5
         params = dict(operator="support", reason="Unusable repair", reverses=charge["operation_id"])
