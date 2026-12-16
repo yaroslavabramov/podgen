@@ -29,50 +29,80 @@ def authorize(repo, tx, project, set_id, *, action=False):
     return authorize_many(repo, tx, project, [(set_id, action)])
 
 
+def principal(repo, project):
+    return dict(p=project, actor=repo.actor_id, reader=repo.purpose, evaluation_roles=list(EVALUATION_ROLES))
+
+
+def decision(repo, project, requests):
+    """Embed a bounded set of authorization checks in the statement doing the work."""
+    batch = tuple(requests)
+    if not 1 <= len(batch) <= INPUT_BATCH:
+        raise ValueError("invalid_authorization_batch_size")
+    if any(type(action) is not bool for _, action in batch):
+        raise TypeError("execution authorization action must be a boolean")
+    params = principal(repo, project)
+    if len(batch) == 1:
+        params.update(single_set=batch[0][0], single_action=batch[0][1])
+    else:
+        params.update(sets=[s for s, _ in batch], actions=[a for _, a in batch])
+    return authorization_sql(len(batch)), params
+
+
+def check_result(project, row):
+    if row is None:
+        raise AccessDenied()
+    if row["stale_sets"]:
+        raise StaleInputs(project, row["stale_sets"])
+    if not row["allowed"]:
+        raise AccessDenied()
+
+
+def _remember(repo, tx, project, requests):
+    for set_id, action in requests:
+        checked_node(
+            repo, tx, ("execution_inputs", project, set_id, None if action else repo.purpose), lambda: True
+        )
+        if action:
+            checked_node(repo, tx, ("execution_inputs", project, set_id, repo.purpose), lambda: True)
+
+
+def verify_decision(repo, tx, project, requests, row):
+    """Use only the decision returned by this statement in the active read snapshot."""
+    check_result(project, row)
+    _remember(repo, tx, project, requests)
+
+
+def authorized_in_snapshot(repo, tx, project, set_id, *, action=False):
+    if type(action) is not bool:
+        raise TypeError("execution authorization action must be a boolean")
+    state = authorization_state(repo, tx)
+    return (
+        state is not None
+        and state.transaction is tx
+        and state.actor == repo.actor_id
+        and state.purpose == repo.purpose
+        and ("execution_inputs", project, set_id, None if action else repo.purpose) in state.completed
+    )
+
+
 def authorize_many(repo, tx, project, requests):
     """Check each distinct live resource once per bounded metadata batch.
 
     Purpose is part of the union identity. A public read never borrows evaluator
     privileges, and every requested expansion must be fresh before any grant.
     """
-    state = authorization_state(repo, tx)
-    active = (
-        state is not None
-        and state.transaction is tx
-        and state.actor == repo.actor_id
-        and state.purpose == repo.purpose
-    )
     pending = {}
     for set_id, action in requests:
-        if type(action) is not bool:
-            raise TypeError("execution authorization action must be a boolean")
-        key = ("execution_inputs", project, set_id, None if action else repo.purpose)
-        if not active or key not in state.completed:
+        if not authorized_in_snapshot(repo, tx, project, set_id, action=action):
             pending[set_id] = pending.get(set_id, False) or action
     stale = []
     for batch in batched(pending.items(), INPUT_BATCH):
-        row = one(
-            tx,
-            authorization_sql(len(batch)),
-            p=project,
-            sets=[s for s, _ in batch],
-            actions=[a for _, a in batch],
-            single_set=batch[0][0],
-            single_action=batch[0][1],
-            actor=repo.actor_id,
-            reader=repo.purpose,
-            evaluation_roles=list(EVALUATION_ROLES),
-        )
-        if row["stale_sets"]:
-            stale.extend(row["stale_sets"])
-        elif not row["allowed"]:
-            raise AccessDenied()
+        sql, params = decision(repo, project, batch)
+        try:
+            check_result(project, one(tx, sql, **params))
+        except StaleInputs as error:
+            stale.extend(error.set_ids)
     if stale:
         raise StaleInputs(project, stale)
-    for set_id, action in pending.items():
-        checked_node(
-            repo, tx, ("execution_inputs", project, set_id, None if action else repo.purpose), lambda: True
-        )
-        if action:
-            checked_node(repo, tx, ("execution_inputs", project, set_id, repo.purpose), lambda: True)
+    _remember(repo, tx, project, pending.items())
     return True

@@ -36,6 +36,28 @@ def _state(repo, project):
         )
 
 
+def test_private_receipt_uses_one_preflight_and_one_atomic_publication(private):
+    repo, project, command = private
+    commands = []
+
+    def observe(conn, cursor, statement, parameters, context, many):
+        assert not many
+        commands.append(statement)
+
+    event.listen(repo.database.engine, "before_cursor_execute", observe)
+    try:
+        result = writer.commit(repo, project, _receipt(command, project))
+    finally:
+        event.remove(repo.database.engine, "before_cursor_execute", observe)
+    assert result["created"] and _state(repo, project) == (1, 1, 1)
+    assert len(commands) == 2
+    assert "INSERT INTO" not in commands[0]
+    assert all(
+        "INSERT INTO " + name in commands[1]
+        for name in ("execution_heads", "execution_entries", "execution_objects")
+    )
+
+
 def test_two_deliveries_publish_one_checkpoint_and_one_owner(private, monkeypatch):
     repo, project, command = private
     command = _receipt(command, project)
@@ -66,7 +88,7 @@ def test_sql_retry_never_repeats_object_upload(private, monkeypatch):
         upload(*args)
 
     def race(conn, cursor, statement, parameters, context, many):
-        if statement.startswith("INSERT INTO execution_heads "):
+        if "INSERT INTO execution_heads " in statement:
             writes.append(1)
             if len(writes) == 1:
                 cursor.execute("DO $$ BEGIN RAISE serialization_failure; END $$")

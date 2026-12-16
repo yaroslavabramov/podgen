@@ -3,7 +3,7 @@
 from uuid import UUID
 
 from podgen.domain.errors import Conflict, ContractError
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 
 from .contracts import ACCOUNTING_FIELDS, ChargeChange
 
@@ -17,10 +17,24 @@ def vector(value):
     return {key: amount for key, amount in value.items() if amount}
 
 
-def changes(tx, project, command):
+# The charge revision advances only through the same fenced head as the entry.
+# Read the latest fact per requested operation alongside that head.
+PRIOR_CHARGES = """
+SELECT jsonb_object_agg(op.id::text, fact) FROM unnest(CAST(:operations AS uuid[])) op(id)
+CROSS JOIN LATERAL (
+    SELECT charge_changes FROM execution_entries
+    WHERE project_id=:p AND run_id=:r AND charge_operations @> ARRAY[op.id]
+    ORDER BY revision DESC LIMIT 1
+) previous
+CROSS JOIN LATERAL jsonb_array_elements(previous.charge_changes::jsonb) fact
+WHERE fact->>'operation_id'=op.id::text
+"""
+
+
+def operations(command):
     if len(command.charges) > 64:
         raise ContractError("private_charge_batch_too_large")
-    facts, delta, seen = [], {}, set()
+    seen = set()
     for change in command.charges:
         if not isinstance(change, ChargeChange) or not isinstance(change.operation_id, UUID):
             raise ContractError("invalid_private_charge_change")
@@ -33,30 +47,14 @@ def changes(tx, project, command):
             raise ContractError("private_charge_evidence_not_bound")
         vector(change.old)
         vector(change.new)
-    previous = {}
-    if command.charges:
-        for row in query(
-            tx,
-            """SELECT requested.operation_id,prior.charge_changes
-            FROM unnest(CAST(:ids AS uuid[])) requested(operation_id)
-            LEFT JOIN LATERAL(SELECT charge_changes FROM execution_entries
-              WHERE project_id=:p AND run_id=:r AND charge_operations @> ARRAY[requested.operation_id]
-              ORDER BY revision DESC LIMIT 1) prior ON true""",
-            p=project,
-            r=command.run_id,
-            ids=[c.operation_id for c in command.charges],
-        ).mappings():
-            previous[row["operation_id"]] = next(
-                (
-                    item
-                    for item in row["charge_changes"] or []
-                    if item["operation_id"] == str(row["operation_id"])
-                ),
-                None,
-            )
+    return list(seen)
+
+
+def changes(command, previous):
+    facts, delta = [], {}
     for change in command.charges:
         old, new = vector(change.old), vector(change.new)
-        prior = previous[change.operation_id]
+        prior = previous.get(str(change.operation_id))
         if (prior["revision"] if prior else 0) != change.expected_revision or (
             vector(prior["new"]) if prior else {}
         ) != old:

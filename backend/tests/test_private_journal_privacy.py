@@ -15,7 +15,7 @@ from podgen.persistence.execution.inputs import bind, refresh
 from podgen.persistence.execution.live import authorize
 from podgen.persistence.private_journal.access import entry_privacy
 from podgen.persistence.private_journal.objects import prepare, upload
-from podgen.persistence.private_journal.privacy import protect_private_owned
+from podgen.persistence.private_journal.privacy import ALIASES, protect_private_owned
 from podgen.persistence.repository import Repository
 from tests.privacy_graph_cases import Graph
 from tests.privacy_projection_support import seed_graph
@@ -77,9 +77,16 @@ def _entry(case, body=None, *, parents=(), bound=None, abort=False):
                 ],
                 on_conflict=True,
             )
-        protect_private_owned(
-            tx, case.project, entry_id, {value.reference.sha256} if value and not known else set()
-        )
+        if value and not known:
+            aliases = set(
+                query(
+                    tx,
+                    f"WITH fresh(sha256) AS (SELECT CAST(:sha AS text)) {ALIASES}",
+                    p=case.project,
+                    sha=value.reference.sha256,
+                ).scalars()
+            )
+            protect_private_owned(tx, case.project, entry_id, aliases)
         if abort:
             raise RuntimeError("SYNTHETIC private checkpoint rollback")
     return entry_id, value.reference if value else None
@@ -271,13 +278,39 @@ def test_later_generation_withdrawal_preserves_earlier_entry(private_scope):
         assert late_blob.sha256 in revoked and early_blob.sha256 not in revoked
 
 
-def test_reused_private_sha_performs_no_alias_query_or_walk(monkeypatch):
-    def forbidden(*args, **kwargs):
-        pytest.fail("Reused private bytes entered first-ownership alias classification")
+def test_reused_private_sha_skips_alias_classification(private_scope, monkeypatch):
+    from podgen.persistence.private_journal import privacy, writer
+    from podgen.persistence.private_journal.contracts import Checkpoint
 
-    monkeypatch.setattr("podgen.persistence.private_journal.privacy.query", forbidden)
-    monkeypatch.setattr("podgen.persistence.private_journal.privacy.protected_alias_origins", forbidden)
-    protect_private_owned(object(), uuid4(), uuid4(), set())
+    case = private_scope
+    calls = []
+    original = privacy.protect_private_owned
+
+    def observe(tx, project, entry, aliases):
+        calls.append(aliases)
+        return original(tx, project, entry, aliases)
+
+    monkeypatch.setattr(privacy, "protect_private_owned", observe)
+    raw = b"SYNTHETIC alias with repeated content"
+    alias_blob = case.repo.save_blob(case.project, io.BytesIO(raw), "text/plain")
+    case.repo.append_runtime(
+        case.project,
+        RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
+        dict(blob=alias_blob.model_dump(mode="json")),
+    )
+    for revision, media in enumerate(["text/plain", "text/plain", "application/octet-stream"]):
+        command = Checkpoint(
+            run_id=case.run_id,
+            attempt_id=case.run_id,
+            operation_id=uuid4(),
+            kind="observation",
+            input_set_id=case.bound["set_id"],
+            expected_revision=revision,
+            data=dict(sequence=revision),
+            objects=dict(body=prepare(raw, case.project, media)),
+        )
+        assert writer.commit(case.repo, case.project, command)["created"]
+    assert [set(v) for v in calls] == [{alias_blob.sha256}]
 
 
 def test_private_first_protection_rollback_leaves_generic_aliases_readable(private_scope):

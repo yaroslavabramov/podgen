@@ -57,15 +57,14 @@ def test_publication_descriptor_rollback_and_warm_checkpoint_query_bound(repo, s
     before = dict(journal.execution.current_head(root["run_id"]))
     phase = tj.publication(turn)
     ref = phase.event("failure", data=dict(code="synthetic"))
-    original = writer.query
+    original = writer.append
 
-    def rollback(tx, sql, **params):
-        if sql.startswith("UPDATE execution_heads SET"):
-            raise RuntimeError("synthetic rollback")
-        return original(tx, sql, **params)
+    def rollback(*args, **params):
+        original(*args, **params)
+        raise RuntimeError("synthetic rollback")
 
     with monkeypatch.context() as patch:
-        patch.setattr(writer, "query", rollback)
+        patch.setattr(writer, "append", rollback)
         with pytest.raises(RuntimeError, match="synthetic rollback"):
             phase.commit()
     assert not phase.finished

@@ -65,15 +65,16 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
 
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, history = setup(repo, scope)
     attempted = []
-    original = writer.insert_rows
+    original = writer.append
 
-    def insert_then_crash(tx, table, rows, **options):
-        original(tx, table, rows, **options)
-        if table == "execution_entries" and rows[0]["checkpoint_kind"] == "provider_receipt":
-            attempted.extend(rows)
+    def insert_then_crash(tx, repo, project, publication, **options):
+        outcome = original(tx, repo, project, publication, **options)
+        if publication.command.kind == "provider_receipt":
+            attempted.append(publication.row)
             raise RuntimeError("crash before commit")
+        return outcome
 
-    monkeypatch.setattr(writer, "insert_rows", insert_then_crash)
+    monkeypatch.setattr(writer, "append", insert_then_crash)
     sent = []
 
     def submit(body, **options):
@@ -273,16 +274,17 @@ def test_ordinary_counted_turn_uses_prepared_inputs_without_graph_or_history_rer
     def capture(conn, cursor, sql, parameters, context, many):
         assert not many
         statement = sql.lstrip()
-        counters[statement.split()[0]] += 1
+        counters["statements"] += 1
         if "SELECT * FROM evaluation_model_turns" in sql:
             assert "turn_index=" in sql
             counters["history"] += 1
         if "data,archive_views FROM execution_entries" in sql:
             assert "step_id=" in sql
-        if statement.startswith("INSERT INTO execution_entries "):
+        if "INSERT INTO execution_entries " in statement:
             counters["checkpoints"] += 1
-        if statement.startswith(
-            (
+        if any(
+            insert in statement
+            for insert in (
                 "INSERT INTO evaluation_model_",
                 "INSERT INTO evaluation_invocation_",
                 "INSERT INTO execution_provider_calls ",
@@ -340,11 +342,9 @@ def test_ordinary_counted_turn_uses_prepared_inputs_without_graph_or_history_rer
     assert counters["history"] == 0  # Count preparation already owns the current physical descriptor.
     assert counters["checkpoints"] == 5
     assert calls == dict(count=history_length + 1, submit=history_length + 1)
-    # SQL bounds cover the complete operation and stay independent of history.
-    assert counters["UPDATE"] <= 12
-    assert counters["INSERT"] <= 10
-    assert counters["SELECT"] < 120 + 32 * ((document_count + 63) // 64)
-    assert counters["WITH"] <= 24  # Acquisition metadata is loaded per union, never per document.
+    # A single read and a fenced append per durable boundary, including
+    # accounting, fresh permissions, object ownership and the head CAS.
+    assert counters["statements"] <= 2 * counters["checkpoints"]
     print(
         "ordinary turn growth:",
         document_count,

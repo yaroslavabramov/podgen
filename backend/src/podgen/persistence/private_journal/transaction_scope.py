@@ -1,11 +1,13 @@
-"""Read one checkpoint's head, immutable parents and live denials together."""
+"""Read a checkpoint's authoritative head, parents, charge revisions and permissions once."""
 
-from uuid import UUID
+from dataclasses import dataclass
 
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
-from podgen.persistence.access_facts import access_facts
+from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
+from podgen.persistence.execution import live
 from podgen.persistence.project_access import allows_evaluation
+
+from . import accounting
 
 _PARENT_FIELDS = (
     "entry_id",
@@ -20,34 +22,46 @@ _PARENT_FIELDS = (
     "owned_hashes",
 )
 _PARENT_COLUMNS = ",".join(f"e.{name} AS parent_{name}" for name in _PARENT_FIELDS)
-_COLLISION = """EXISTS(SELECT 1 FROM runtime_records
-    WHERE project_id=:p AND record_id=ANY(CAST(:aliases AS uuid[]))) OR
-    EXISTS(SELECT 1 FROM execution_entries
-    WHERE project_id=:p AND archive_ids && CAST(:aliases AS uuid[]))"""
+_EXTRA = {"member_role", "denied", "stale_sets", "allowed", "prior_charges"}
 
 
-def load(repo, tx, project, command, *, lock, prepared=None):
-    # Only the immutable parent descriptors survive upload. Both snapshots check
-    # entry and hash denials, run ownership and the caller's current membership.
-    read_parents = prepared is None and bool(command.parents)
-    hashes = {obj.reference.sha256 for obj in command.objects.values()}
-    if prepared:
-        hashes.update(sha for row in prepared.values() for sha in row["owned_hashes"])
-    aliases = [UUID(str(view["record_id"])) for view in command.views] if lock else []
-    columns = _PARENT_COLUMNS + "," if read_parents else ""
+@dataclass(frozen=True)
+class Basis:
+    """Immutable inputs to a single CAS. No access decision survives upload."""
+
+    head: dict | None
+    parents: dict
+    charges: dict
+
+    @property
+    def revision(self):
+        return self.head["revision"] if self.head else 0
+
+    def sets(self, command):
+        requests = dict.fromkeys((p["input_set_id"] for p in self.parents.values()), False)
+        requests[command.input_set_id] = command.action
+        return tuple(requests.items())
+
+
+def load(repo, tx, project, command):
+    """A single snapshot defines both the next revision and the charges it may correct."""
+    operations = accounting.operations(command)
+    prior = accounting.PRIOR_CHARGES if operations else "NULL"
+    columns = _PARENT_COLUMNS + "," if command.parents else ""
     parents = (
         """LEFT JOIN execution_entries e ON e.project_id=r.project_id AND e.run_id=r.run_id
            AND e.entry_id=ANY(CAST(:parents AS uuid[]))"""
-        if read_parents
+        if command.parents
         else ""
     )
-    parent_hashes = " || e.owned_hashes" if read_parents else ""
-    membership = "" if lock else "JOIN project_members m ON m.project_id=r.project_id AND m.actor_id=:actor"
-    result = query(
-        tx,
-        f"""SELECT {columns}r.actor_id AS owner_actor_id,r.execution_storage AS run_storage,
-        {"NULL" if lock else "m.role"} AS member_role,
-        {_COLLISION if aliases else "false"} AS collision,
+    parent_hashes = " || e.owned_hashes" if command.parents else ""
+    requests = [(command.input_set_id, command.action)]
+    decision, params = live.decision(repo, project, requests)
+    rows = (
+        query(
+            tx,
+            f"""WITH access_check AS MATERIALIZED ({decision})
+        SELECT {columns}m.role AS member_role,a.*,({prior}) AS prior_charges,
         EXISTS(SELECT 1 FROM execution_entry_denials
           WHERE project_id=:p AND entry_id=ANY(CAST(:parents AS uuid[]))) OR
         EXISTS(SELECT 1 FROM blob_access_revocations
@@ -56,48 +70,43 @@ def load(repo, tx, project, command, *, lock, prepared=None):
         FROM evaluation_writing_runs r
         JOIN execution_input_sets s ON s.project_id=r.project_id AND s.run_id=r.run_id AND s.set_id=:set_id
         LEFT JOIN execution_heads h ON h.project_id=r.project_id AND h.run_id=r.run_id
-        {membership}
+        JOIN project_members m ON m.project_id=r.project_id AND m.actor_id=:actor
         {parents}
-        WHERE r.project_id=:p AND r.run_id=:r
-        {"FOR UPDATE OF r" if lock else ""}""",
-        p=project,
-        r=command.run_id,
-        set_id=command.input_set_id,
-        actor=repo.actor_id,
-        parents=list(command.parents),
-        hashes=list(hashes),
-        aliases=aliases,
+        CROSS JOIN access_check a
+        WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor
+        AND (r.execution_storage='private/3' OR (:adopting AND r.execution_storage='legacy'))""",
+            **params,
+            r=command.run_id,
+            set_id=command.input_set_id,
+            adopting=command.kind == "legacy_adopted",
+            parents=list(command.parents),
+            operations=operations,
+            hashes=sorted({obj.reference.sha256 for obj in command.objects.values()}),
+        )
+        .mappings()
+        .all()
     )
-    rows = result.mappings().all()
     if not rows or any(row["denied"] for row in rows):
         raise AccessDenied()
     row = rows[0]
-    if not lock:
-        access_facts(repo, tx).roles[project] = dict(role=row["member_role"])
-    role = repo.authorize_project(tx, project, write=True)
-    if not allows_evaluation(repo.purpose, role) or row["owner_actor_id"] != repo.actor_id:
+    if not allows_evaluation(repo.purpose, row["member_role"]):
         raise AccessDenied()
-    if row["run_storage"] != "private/3" and not (
-        command.kind == "legacy_adopted" and row["run_storage"] == "legacy"
-    ):
-        raise AccessDenied()
-    if row["collision"] and (row["revision"] or 0) == command.expected_revision:
-        raise Conflict("private_archive_reference_already_owned")
-    if read_parents:
-        prepared = {
+    live.verify_decision(repo, tx, project, requests, row)
+    parent_rows = {}
+    if command.parents:
+        parent_rows = {
             item["parent_entry_id"]: {field: item["parent_" + field] for field in _PARENT_FIELDS}
             for item in rows
+            if item["parent_entry_id"] is not None
         }
-    if set(prepared or ()) != set(command.parents):
+    if set(parent_rows) != set(command.parents):
         raise ContractError("private_control_owner_mismatch")
-    # The command's input set belongs to this run by the inner join. Every
-    # parent has the same guarantee via the immutable entry's composite FK.
     head = None
     if row["revision"] is not None:
-        head = {
-            name: value
-            for name, value in row.items()
-            if not name.startswith("parent_")
-            and name not in {"owner_actor_id", "run_storage", "member_role", "denied", "collision"}
-        }
-    return head, prepared or {}
+        head = {k: v for k, v in row.items() if not k.startswith("parent_") and k not in _EXTRA}
+    result = Basis(head, parent_rows, row["prior_charges"] or {})
+    # Only references to an older input generation can require a second decision.
+    extra = [pair for pair in result.sets(command) if pair[0] != command.input_set_id]
+    if extra:
+        live.authorize_many(repo, tx, project, extra)
+    return result

@@ -130,14 +130,17 @@ def bind(repo, project, run_id, roots):
     return publish_with_refresh(repo, project, write)
 
 
-def publish_with_refresh(repo, project, write):
+def publish_with_refresh(repo, project, write, *, acquire=None):
     """Rebuild stale ancestors before retrying the rolled-back metadata transaction."""
     retries = {}
     pending = [(project, write)]
     while pending:
         owner, operation = pending[-1]
         try:
-            result = archive_write(repo, owner, operation)
+            if operation is write and acquire is not None:
+                result = archive_write(repo, owner, operation, acquire=acquire)
+            else:
+                result = archive_write(repo, owner, operation)
         except StaleInputs as stale:
             stale.check_retries(retries, limit=3)
             pending.extend(_refresh_jobs(repo, stale.project, stale.set_ids))

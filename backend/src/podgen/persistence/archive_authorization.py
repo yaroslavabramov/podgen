@@ -16,11 +16,13 @@ MAX_WRITES = 3
 RETRY_WINDOW_SECONDS = 2
 
 
-def archive_write(repo, project, write):
+def archive_write(repo, project, write, *, acquire=None):
     """Publish after one full check; project/member locks serialize supported withdrawals.
 
-    This is not the general transaction policy. No provider/network operations belong
-    in `write`. A serialization retry repeats only rolled-back immutable SQL publication.
+    A combined write can acquire the same LOCK_MEMBER fence in its own
+    statement and pass the locked role and statement result to the finisher.
+    Neither callback may perform I/O outside PostgreSQL. A serialization
+    retry repeats only rolled-back metadata work.
     """
     before_publication(repo)
     deadline = monotonic() + RETRY_WINDOW_SECONDS
@@ -29,14 +31,17 @@ def archive_write(repo, project, write):
         committing = False
         try:
             with repo.database.snapshot_transaction() as tx:
-                member = lock_project(tx, project, actor=repo.actor_id)
+                if acquire is None:
+                    member = lock_project(tx, project, actor=repo.actor_id)
+                else:
+                    member, result = acquire(tx)
                 with (
                     publication_scope(tx, project, repo.actor_id, member) as publication,
                     authorized_read(repo, tx),
                 ):
                     repo._read_authorization.get().write_projects.add(project)
                     writes += 1
-                    result = write(tx)
+                    result = write(tx) if acquire is None else write(tx, result)
                     publication.sync()
                 confirm = authorize_intent(tx)
                 # Never replay a callback once COMMIT may have succeeded.

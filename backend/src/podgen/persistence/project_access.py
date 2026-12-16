@@ -12,20 +12,22 @@ WRITE_ROLES = (*EVALUATION_ROLES, "editor")
 _FENCE = "UPDATE projects SET validity_version=validity_version WHERE project_id=:p"
 
 
+# A member row can reach FOR SHARE only after the write returned its
+# project. All publication statements use the withdrawal lock order.
+LOCK_MEMBER = f"""
+pinned AS ({_FENCE} RETURNING project_id),
+member AS MATERIALIZED (
+    SELECT role FROM project_members m JOIN pinned USING(project_id)
+    WHERE m.project_id=:p AND m.actor_id=:actor FOR SHARE OF m
+)
+"""
+
+
 def lock_project(tx, project, *, actor=None):
     if actor is None:
         query(tx, _FENCE, p=project)
         return None
-    # A member row can reach FOR SHARE only after the update returned its
-    # project. Keep this lock order consistent with withdrawal.
-    return one(
-        tx,
-        f"""WITH pinned AS ({_FENCE} RETURNING project_id)
-        SELECT role FROM project_members m JOIN pinned USING(project_id)
-        WHERE m.project_id=:p AND m.actor_id=:a FOR SHARE OF m""",
-        p=project,
-        a=actor,
-    )
+    return one(tx, f"WITH {LOCK_MEMBER} SELECT role FROM member", p=project, actor=actor)
 
 
 def allows_evaluation(purpose, role):

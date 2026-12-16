@@ -128,6 +128,7 @@ SELECT ARRAY(SELECT set_id FROM stale ORDER BY set_id) AS stale_sets, NOT (
      (b.blobs AND EXISTS(SELECT 1 FROM blob_access_revocations v
             WHERE v.project_id=b.owner_id AND v.sha256=b.sha OFFSET 0))
     OR (b.guarded AND (
+        {{pending_ownership}}
         EXISTS(SELECT 1 FROM evaluator_protected_hashes h
                WHERE h.project_id=b.owner_id AND h.sha256=b.sha OFFSET 0)
         OR EXISTS(SELECT 1 FROM execution_objects e
@@ -136,13 +137,23 @@ SELECT ARRAY(SELECT set_id FROM stale ORDER BY set_id) AS stale_sets, NOT (
 """
 
 
+def authorization_for(requested, *, owning=False):
+    """Check a bounded SQL relation of (set_id, action).
+
+    Writes in a sibling CTE cannot see each other's inserts. Include hashes
+    becoming private in that same publication in the guarded-read decision.
+    """
+    owned = "(b.owner_id=:p AND b.sha=ANY(CAST(:owned AS text[]))) OR" if owning else ""
+    return _TOPOLOGY.format(requested=requested) + _DECISION.format(pending_ownership=owned)
+
+
 def authorization_sql(count):
     requested = (
         "SELECT CAST(:single_set AS uuid) AS set_id,CAST(:single_action AS boolean) AS action"
         if count == 1
         else "SELECT * FROM unnest(CAST(:sets AS uuid[]),CAST(:actions AS boolean[])) AS q(set_id,action)"
     )
-    return _TOPOLOGY.format(requested=requested) + _DECISION
+    return authorization_for(requested)
 
 
 STALE_ROOTS_SQL = (

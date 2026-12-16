@@ -142,15 +142,14 @@ def test_pending_count_bytes_release_only_after_successful_absorbed_commit(repo,
 
     from podgen.persistence.private_journal import writer
 
-    original = writer.query
+    original = writer.append
 
-    def rollback(tx, sql, **params):
-        if sql.startswith("UPDATE execution_heads SET"):
-            raise RuntimeError("synthetic publication rollback")
-        return original(tx, sql, **params)
+    def rollback(*args, **params):
+        original(*args, **params)
+        raise RuntimeError("synthetic publication rollback")
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(writer, "query", rollback)
+        patch.setattr(writer, "append", rollback)
         with pytest.raises(RuntimeError, match="synthetic publication rollback"):
             phase.commit()
     assert receipt.identity in context.pending_counts

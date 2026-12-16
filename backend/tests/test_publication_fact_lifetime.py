@@ -430,11 +430,8 @@ def test_direct_parent_privacy_cache_hit_after_savepoint_rollback_rechecks_withd
     archive_write(saved.repo, saved.project, write)
 
 
-@pytest.mark.parametrize("boundary", ["registered_sha", "propagated_sha"])
-def test_private_checkpoint_protection_invalidates_warm_generic_alias_facts(
-    private_scope, monkeypatch, boundary
-):
-    from podgen.persistence.private_journal import privacy, writer
+def test_private_checkpoint_protection_invalidates_warm_generic_alias_facts(private_scope, monkeypatch):
+    from podgen.persistence.private_journal import privacy
     from podgen.persistence.private_journal.objects import prepare
     from podgen.persistence.publication_scope import owner_for
 
@@ -461,27 +458,26 @@ def test_private_checkpoint_protection_invalidates_warm_generic_alias_facts(
         objects=dict(body=prepare(body, case.project)),
     )
     checkpoints = []
-    module, name, target = (
-        (writer, "register", shared)
-        if boundary == "registered_sha"
-        else (privacy, "protect_private_owned", derived)
-    )
-    original = getattr(module, name)
+    original = privacy.protect_private_owned
 
     def protect(tx, project, entry_id, values):
         # Use the real commit transaction and mutation; only insert a read probe.
         assert owner_for(tx) is not None
         assert case.repo._read_authorization.get().transaction is tx
         with authorized_read(public, tx):
-            public._check_blob(tx, project, target)
+            # Direct ownership already belongs to the atomic append. The
+            # derived bytes change visibility during alias propagation.
+            with pytest.raises(AccessDenied):
+                public._check_blob(tx, project, shared)
+            public._check_blob(tx, project, derived)
             returned = original(tx, project, entry_id, values)
             checkpoints.append(entry_id)
             with pytest.raises(AccessDenied):
-                public._check_blob(tx, project, target)
-            case.repo._check_blob(tx, project, target)
+                public._check_blob(tx, project, derived)
+            case.repo._check_blob(tx, project, derived)
         return returned
 
-    monkeypatch.setattr(module, name, protect)
+    monkeypatch.setattr(privacy, "protect_private_owned", protect)
     committed = commit(case.repo, case.project, command)
     assert committed["created"] and checkpoints == [command.entry_id]
     with pytest.raises(AccessDenied):

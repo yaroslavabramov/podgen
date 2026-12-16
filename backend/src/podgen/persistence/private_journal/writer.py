@@ -1,78 +1,111 @@
-"""One typed atomic checkpoint writer. No generic runtime/event/blob publications."""
+"""Publish an immutable checkpoint with at most one upload and a fenced compare-and-swap."""
 
 from copy import deepcopy
+from dataclasses import dataclass
 
 from sqlalchemy.exc import IntegrityError
 
 from podgen.domain.dispatch import record_intent_insert
 from podgen.domain.errors import Conflict, ContractError
-from podgen.persistence.batch_insert import insert_rows
-from podgen.persistence.database import json_text, one, query
+from podgen.persistence.database import one, query
 from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.execution.live import authorize_many
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import authorized_read
 
-from . import bindings, control, transaction_scope
+from . import bindings, control, privacy, transaction_scope
 from .accounting import changes
-from .contracts import PrivateBytes, PrivateObjectUse
-from .encoding import JSON_COLUMNS, encode, entry_row
+from .append import append
+from .contracts import Checkpoint, PrivateBytes, PrivateObjectUse
+from .encoding import encode, entry_row
 from .head import next_head
-from .objects import register, upload
+from .objects import upload
 from .validation import validate
 
 
-def _existing(tx, project, command, fingerprint):
+@dataclass(frozen=True)
+class Publication:
+    command: Checkpoint
+    basis: transaction_scope.Basis
+    head: dict
+    row: dict
+
+
+class _Replayed(Exception):
+    """Stop the write transaction without acknowledging a new dispatch."""
+
+    def __init__(self, row):
+        self.result = dict(row, created=False)
+
+
+def _resolve(tx, project, command, fingerprint):
     row = one(
         tx,
-        "SELECT entry_id,content_hash,revision FROM execution_entries WHERE project_id=:p AND run_id=:r AND commit_key=:key",
+        """SELECT entry_id,content_hash,revision FROM execution_entries
+           WHERE project_id=:p AND run_id=:r AND commit_key=:key""",
         p=project,
         r=command.run_id,
         key=command.commit_key,
     )
-    if row is not None and row["content_hash"] != fingerprint:
+    if row is None:
+        raise Conflict("private_checkpoint_revision_conflict")
+    if row["content_hash"] != fingerprint:
         raise Conflict("private_checkpoint_reused_with_different_content")
-    return dict(row, created=False) if row is not None else None
+    raise _Replayed(row)
 
 
-def commit(repo, project, command):
-    validate(command)
-    command = deepcopy(command)
-    body, fingerprint = encode(command)
-    pending_bytes = list(
-        {obj.reference: obj for obj in command.objects.values() if isinstance(obj, PrivateBytes)}.values()
-    )
-    prepared_parents = None
-    if pending_bytes:
-        existing, prepared_parents = preflight(repo, project, command, fingerprint)
-        if existing is not None:
-            return existing
-        upload(repo, project, pending_bytes)
+def _prepare(repo, tx, project, command, body, fingerprint):
+    basis = transaction_scope.load(repo, tx, project, command)
+    bindings.validate(tx, project, command, basis.parents)
+    for obj in command.objects.values():
+        if isinstance(obj, PrivateObjectUse):
+            parent = basis.parents.get(obj.owner_entry_id)
+            if (
+                parent is None
+                or obj.reference.model_dump(mode="json") not in parent["owned_objects"].values()
+            ):
+                raise ContractError("private_object_use_owner_mismatch")
+    if basis.revision != command.expected_revision:
+        _resolve(tx, project, command, fingerprint)
+    control.validate(repo, tx, project, command, basis.head, basis.parents)
+    charges = changes(command, basis.charges)
+    head = next_head(basis.head, command)
+    row = entry_row(project, command, head, fingerprint, body, charges)
+    return Publication(command, basis, head, row)
 
-    def write(tx):
-        previous, parent_rows = transaction_scope.load(
-            repo, tx, project, command, lock=True, prepared=prepared_parents
-        )
-        if (previous["revision"] if previous else 0) != command.expected_revision:
-            existing = _existing(tx, project, command, fingerprint)
-            if existing is not None:
-                authorize_command(repo, tx, project, command, parent_rows)
-                return existing
-            raise Conflict("private_checkpoint_revision_conflict")
-        control.validate(repo, tx, project, command, previous, parent_rows)
-        charge_facts = changes(tx, project, command)
-        head = next_head(previous, command)
-        objects = list({obj.reference for obj in command.objects.values()})
-        fresh_hashes = register(tx, project, command.entry_id, objects)
-        row = entry_row(project, command, head, fingerprint, body, charge_facts)
-        insert_rows(tx, "execution_entries", [row], json_columns=JSON_COLUMNS)
-        if fresh_hashes:
-            from .privacy import protect_private_owned
 
-            protect_private_owned(tx, project, command.entry_id, fresh_hashes)
-        # Authorize live inputs after first private classification, including
-        # aliases of bytes owned by this checkpoint.
-        authorize_command(repo, tx, project, command, parent_rows)
+@current_inputs
+def _preflight(repo, project, command, body, fingerprint):
+    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
+        return _prepare(repo, tx, project, command, body, fingerprint)
+
+
+def _publish(repo, project, command, body, fingerprint):
+    values = {obj.reference: obj for obj in command.objects.values() if isinstance(obj, PrivateBytes)}
+    staged = None
+    if values:
+        staged = _preflight(repo, project, command, body, fingerprint)
+        upload(repo, project, list(values.values()))
+
+    def acquire(tx):
+        # The preflight data remains valid only if the whole run has the
+        # expected revision. A changed revision cannot apply a stale delta.
+        publication = staged or _prepare(repo, tx, project, command, body, fingerprint)
+        result = append(tx, repo, project, publication, uploaded=staged is not None)
+        if staged is not None:
+            # A rebuilt input generation must still declare these exact bindings.
+            bindings.validate(tx, project, command, publication.basis.parents)
+        if result["current_revision"] != command.expected_revision:
+            _resolve(tx, project, command, fingerprint)
+        return dict(role=result["role"]), (publication, result["aliases"])
+
+    def finish(tx, acquired):
+        publication, aliases = acquired
+        if aliases:
+            privacy.protect_private_owned(tx, project, command.entry_id, aliases)
+            # The SQL decision includes direct owners. A generic alias can
+            # also make a previously public derivative private.
+            authorize_many(repo, tx, project, publication.basis.sets(command))
         if command.semantic_result is not None:
             from .semantic import publish
 
@@ -80,26 +113,11 @@ def commit(repo, project, command):
         if command.kind == "legacy_adopted":
             query(
                 tx,
-                "UPDATE evaluation_writing_runs SET execution_storage='private/3' WHERE project_id=:p AND run_id=:r AND execution_storage='legacy'",
+                """UPDATE evaluation_writing_runs SET execution_storage='private/3'
+                WHERE project_id=:p AND run_id=:r AND execution_storage='legacy'""",
                 p=project,
                 r=command.run_id,
             )
-        fields = dict(head, project_id=project, run_id=command.run_id)
-        fields["accounting"] = json_text(fields["accounting"])
-        if previous is None:
-            insert_rows(tx, "execution_heads", [fields], json_columns=("accounting",))
-        else:
-            assignments = ",".join(
-                f"{key}=CAST(:{key} AS jsonb)" if key == "accounting" else f"{key}=:{key}" for key in head
-            )
-            updated = query(
-                tx,
-                f"UPDATE execution_heads SET {assignments} WHERE project_id=:project_id AND run_id=:run_id AND revision=:expected RETURNING revision",
-                **fields,
-                expected=command.expected_revision,
-            ).scalar()
-            if updated is None:
-                raise Conflict("private_checkpoint_revision_conflict")
         if command.kind in {
             "count_intent",
             "count_receipt_count_intent",
@@ -108,51 +126,30 @@ def commit(repo, project, command):
         }:
             record_intent_insert(tx)
         return dict(
-            entry_id=command.entry_id, content_hash=fingerprint, revision=head["revision"], created=True
+            entry_id=command.entry_id,
+            content_hash=fingerprint,
+            revision=publication.head["revision"],
+            created=True,
         )
 
+    return publish_with_refresh(repo, project, finish, acquire=acquire)
+
+
+def commit(repo, project, command):
+    validate(command)
+    command = deepcopy(command)
+    body, fingerprint = encode(command)
     try:
-        return publish_with_refresh(repo, project, write)
-    except IntegrityError as error:
-        if (
-            getattr(getattr(error.orig, "diag", None), "constraint_name", None)
-            != "execution_entries_project_id_run_id_commit_key_key"
-        ):
-            raise
-        with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-            _, parents = transaction_scope.load(repo, tx, project, command, lock=False)
-            authorize_command(repo, tx, project, command, parents)
-            existing = _existing(tx, project, command, fingerprint)
-            if existing is None:
-                raise
-            return existing
-
-
-def authorize_command(repo, tx, project, command, parent_rows):
-    """The scope query proves ownership. Recheck all purposes and bindings in this snapshot."""
-    requests = [(command.input_set_id, command.action)]
-    requests.extend((set_id, False) for set_id in {row["input_set_id"] for row in parent_rows.values()})
-    authorize_many(repo, tx, project, requests)
-    bindings.validate(tx, project, command, parent_rows)
-    for obj in command.objects.values():
-        if isinstance(obj, PrivateObjectUse):
-            parent = parent_rows.get(obj.owner_entry_id)
+        try:
+            return _publish(repo, project, command, body, fingerprint)
+        except IntegrityError as error:
             if (
-                parent is None
-                or obj.reference.model_dump(mode="json") not in parent["owned_objects"].values()
+                getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+                != "execution_entries_project_id_run_id_commit_key_key"
             ):
-                raise ContractError("private_object_use_owner_mismatch")
-
-
-@current_inputs
-def preflight(repo, project, command, fingerprint):
-    # No authorization snapshot survives the external object upload.
-    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        previous, parents = transaction_scope.load(repo, tx, project, command, lock=False)
-        authorize_command(repo, tx, project, command, parents)
-        if (previous["revision"] if previous else 0) != command.expected_revision:
-            existing = _existing(tx, project, command, fingerprint)
-            if existing is None:
-                raise Conflict("private_checkpoint_revision_conflict")
-            return existing, parents
-        return None, parents
+                raise
+            # A concurrent acknowledgement must match the entire command.
+            _preflight(repo, project, command, body, fingerprint)
+            raise
+    except _Replayed as replay:
+        return replay.result

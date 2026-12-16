@@ -46,56 +46,41 @@ def upload(repo, project, values):
                 raise ContractError("private_object_identity_mismatch")
 
 
-def register(tx, project, entry_id, references):
-    """Register at most one bounded checkpoint, returning only first private SHAs."""
-    from podgen.domain.errors import Conflict
-    from podgen.persistence.database import query
+def catalog(references):
+    """Attach one bounded catalog write to a successful execution entry.
 
-    references = list(dict.fromkeys(references))
+    Read the old and inserted rows explicitly. PostgreSQL snapshot semantics
+    hide sibling writes from table scans in the same statement.
+    """
+    from .privacy import ALIASES
+
     if not references:
-        return set()
-    params, rows = dict(project=project, entry=entry_id), []
-    for index, ref in enumerate(references):
-        params.update(
-            {
-                f"{key}{index}": value
-                for key, value in dict(
-                    sha=ref.sha256,
-                    media=ref.media_type,
-                    length=ref.byte_length,
-                    key=ref.storage_key,
-                ).items()
-            }
-        )
-        rows.append(f"(:project,:sha{index},:media{index},:length{index},:key{index},:entry)")
-    # Read existing catalog identities once while registering the same bounded
-    # batch. This removes the second catalog scan, not just a client round-trip.
-    catalog = list(
-        query(
-            tx,
-            f"""WITH prior AS MATERIALIZED (
-        SELECT * FROM execution_objects WHERE project_id=:project
-        AND sha256=ANY(CAST(:hashes AS text[]))
-    ), added AS (
-        INSERT INTO execution_objects(project_id,sha256,media_type,byte_length,storage_key,first_entry_id)
-        VALUES {",".join(rows)} ON CONFLICT DO NOTHING RETURNING *
-    ) SELECT *,false AS inserted FROM prior UNION ALL SELECT *,true AS inserted FROM added""",
-            **params,
-            hashes=[ref.sha256 for ref in references],
-        ).mappings()
+        return "", "false AS mismatch, ARRAY[]::text[] AS aliases", {}
+    params = dict(
+        object_sha=[ref.sha256 for ref in references],
+        object_media=[ref.media_type for ref in references],
+        object_size=[ref.byte_length for ref in references],
+        object_key=[ref.storage_key for ref in references],
     )
-    prior_hashes = {row["sha256"] for row in catalog if not row["inserted"]}
-    fresh = {row["sha256"] for row in catalog if row["inserted"]} - prior_hashes
-    if fresh:
-        from podgen.persistence.read_authorization import AccessChange, notify
-
-        notify(tx, AccessChange())
-    stored = {(row["sha256"], row["media_type"]): row for row in catalog}
-    if any(
-        (row := stored.get((ref.sha256, ref.media_type))) is None
-        or row["byte_length"] != ref.byte_length
-        or row["storage_key"] != ref.storage_key
-        for ref in references
-    ):
-        raise Conflict("private_object_reused_with_different_identity")
-    return fresh
+    tables = """
+    , claims AS MATERIALIZED (
+        SELECT a.entry_id,c.* FROM appended a CROSS JOIN
+          unnest(CAST(:object_sha AS text[]),CAST(:object_media AS text[]),
+                 CAST(:object_size AS bigint[]),CAST(:object_key AS text[]))
+          AS c(sha256,media_type,byte_length,storage_key)
+    ), prior AS MATERIALIZED (
+        SELECT sha256,media_type,byte_length,storage_key FROM execution_objects
+        WHERE project_id=:p AND sha256=ANY(CAST(:object_sha AS text[]))
+    ), registered AS (
+        INSERT INTO execution_objects(project_id,sha256,media_type,byte_length,storage_key,first_entry_id)
+        SELECT :p,sha256,media_type,byte_length,storage_key,entry_id FROM claims
+        ON CONFLICT DO NOTHING RETURNING sha256,media_type,byte_length,storage_key
+    ), fresh AS MATERIALIZED (
+        SELECT sha256 FROM registered EXCEPT SELECT sha256 FROM prior
+    )
+    """
+    result = f"""EXISTS(
+        SELECT sha256,media_type,byte_length,storage_key FROM claims
+        EXCEPT (SELECT * FROM prior UNION ALL SELECT * FROM registered)
+    ) AS mismatch, ARRAY({ALIASES}) AS aliases"""
+    return tables, result, params
