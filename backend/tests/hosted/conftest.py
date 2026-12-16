@@ -21,3 +21,29 @@ def operator(repo, scope, producer, monkeypatch):
 @pytest.fixture
 def bundle(repo, scope, operator):
     return export(repo, scope[0], {operator.id: operator})
+
+
+@pytest.fixture
+def platform(repo, bundle, issuer, monkeypatch):
+    from podgen.web import app
+    from podgen.web.config import HostedConfig
+    from podgen.web.storage import S3Storage
+
+    from .funding_support import policy
+
+    settings = HostedConfig(
+        database_url=repo.database.engine.url.render_as_string(hide_password=False),
+        objects=S3Storage("podgen-test"),
+        provider=issuer.settings,
+        client_secret="test",
+        bundle=bundle,
+        bundle_hash=bundle.fingerprint,
+        enable_paid_actions=True,
+        enable_paid_previews=True,
+        funding=policy(),
+        registration="open",
+    )
+    monkeypatch.setattr(app, "open_store", lambda _: repo.objects)
+    return app.create_app(
+        settings, identity_transport=issuer.client._transport, available=lambda *a, **kw: True
+    )

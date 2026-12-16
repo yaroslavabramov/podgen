@@ -13,7 +13,7 @@ def web(repo, scope, producer, monkeypatch):
     production, *_ = setup_episode(repo, scope, producer, monkeypatch)
     preset = Preset("local", "Test production profile", production)
     config = WebConfig("unused", scope[0], repo.actor_id, Path(repo.objects.root), {preset.id: preset}, True)
-    app = create_app(config, repository=repo, start_worker=False)
+    app = create_app(config, repository=repo, available=lambda *a, **kw: True)
     with TestClient(app) as client:
         session = client.get("/api/session").json()
         client.headers["X-Podgen-CSRF"] = session["csrf_token"]

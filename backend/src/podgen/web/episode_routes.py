@@ -1,27 +1,61 @@
-"""Episode HTTP routes. Submission owns writes and the production journal owns state."""
+"""Workspace-scoped library, commands and read-only public episode views."""
 
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import JSONResponse
 
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production import budget_recovery
 from podgen.episodes.production.journal import ProductionJournal
-from podgen.persistence.read_authorization import read_operation
+from podgen.persistence.read_authorization import read_connection, read_operation
 
-from . import content, episodes, media
-from . import editorial as editorial_views
+from . import commands, content, editorial, episodes, library, media, playback
+from . import episode_views as views
+from .context import Configured, Scope
 from .contracts import ArchiveInput, CommandInput, EpisodeInput
+from .funding import Quote
+from .route_types import AUDIO, QuoteHash
 
 
-def routes(store, config, *, available):
-    repo = store.repo
-    router = APIRouter()
+def _journal(store, identity):
+    return ProductionJournal(store.repo, store.project, identity)
 
-    @router.get("/api/episodes")
+
+def _content(ctx, identity, projector):
+    store = ctx.store
+    with read_operation(store.repo):
+        with read_connection(store.repo) as tx:
+            store.authorize(tx)
+            row = _journal(store, identity).read(tx=tx)
+        result = projector(store.repo, store.project, row)
+    if store.hosted:
+        store.check_access()
+    return result
+
+
+def _detail(ctx, identity):
+    store = ctx.store
+    journal = _journal(store, identity)
+    with store.repo.database.read_transaction() as tx:
+        store.authorize(tx)
+        head = journal.read(tx=tx)
+        row = library.page(tx, store.project, store.repo.actor_id, identity=identity, limit=1)[0]
+        available = ctx.available(store, paid=row["status"] != "assembled", tx=tx)
+    stop = budget_recovery.describe(journal, head) if not row["active"] else None
+    if stop and store.hosted:
+        store.check_access()
+    return dict(row, budget_stop=stop, worker_available=available)
+
+
+def routes(*, hosted):
+    router = APIRouter(prefix="/episodes", tags=["Episodes"])
+    episode_model = views.Episode if hosted else views.LocalEpisode
+
+    @router.get("", response_model=views.Page if hosted else views.LocalPage)
     def list_episodes(
+        ctx: Scope,
         before: UUID | None = None,
         show: UUID | None = None,
         category: Literal["all", "needs", "live", "accepted", "stopped", "archived"] = "all",
@@ -29,127 +63,120 @@ def routes(store, config, *, available):
     ):
         if len(search) > 10000:
             raise ContractError("search_too_long")
-        rows = store.episode_rows(
-            before=str(before) if before else None, limit=51, show=show, category=category, search=search
-        )
-        return dict(items=rows[:50], next_cursor=str(rows[49]["run_id"]) if len(rows) > 50 else None)
+        rows = ctx.store.episode_rows(before=before, limit=51, show=show, category=category, search=search)
+        return dict(items=rows[:50], next_cursor=rows[49]["run_id"] if len(rows) > 50 else None)
 
-    @router.post("/api/episodes", status_code=201)
-    def create_episode(body: EpisodeInput):
-        return episodes.create(store, config, body)
+    @router.post("", status_code=201, response_model=episode_model)
+    def create_episode(ctx: Configured, body: EpisodeInput):
+        return episodes.create(ctx.store, ctx.config, body)
 
-    @router.post("/api/episodes/start", status_code=202)
-    def start_episode(body: EpisodeInput):
-        if not available():
-            return JSONResponse({"code": "background_processor_unavailable"}, status_code=503)
-        return episodes.start(store, config, body)
+    if hosted:
 
-    def journal(identity):
-        return ProductionJournal(repo, config.project, identity)
+        @router.post("/start/quote", response_model=Quote)
+        def quote_start(ctx: Configured, body: EpisodeInput):
+            return episodes.quote_start(ctx.store, ctx.config, body)
 
-    @router.get("/api/episodes/{identity}")
-    def episode(identity: UUID):
-        episode_journal = journal(identity)
-        head = episode_journal.read()
-        view = store.episode_rows(identity=identity)[0]
-        return dict(
-            view,
-            budget_stop=budget_recovery.describe(episode_journal, head)
-            if not view["active"] and view["revision"] == head["revision"]
-            else None,
-            worker_available=available(),
-        )
+        @router.post("/{identity}/commands/quote", response_model=Quote)
+        def quote_command(ctx: Configured, identity: UUID, body: CommandInput):
+            return episodes.quote_command(ctx.store, ctx.config, identity, body)
 
-    @router.get("/api/episodes/{identity}/history")
-    def history(identity: UUID, before: int = 9223372036854775807):
-        return store.history(identity, before)
+    @router.post("/start", status_code=202, response_model=episode_model)
+    def start_episode(ctx: Configured, body: EpisodeInput, quote_hash: QuoteHash = None):
+        return episodes.start(ctx.store, ctx.config, body, available=ctx.available, quote_hash=quote_hash)
 
-    @router.get("/api/episodes/{identity}/editorial")
-    def editorial(identity: UUID):
-        with read_operation(repo):
-            return content.editorial(repo, config.project, journal(identity).read())
+    @router.get("/{identity}", response_model=views.Detail if hosted else views.LocalDetail)
+    def episode(ctx: Scope, identity: UUID):
+        return _detail(ctx, identity)
 
-    @router.get("/api/episodes/{identity}/plan")
-    def plan(identity: UUID):
-        with read_operation(repo):
-            return editorial_views.plan_view(repo, config.project, journal(identity).read())
+    @router.get("/{identity}/history", response_model=list[views.Milestone])
+    def history(ctx: Scope, identity: UUID, before: int = Query(default=2**63 - 1, ge=0, lt=2**63)):
+        return ctx.store.history(identity, before)
 
-    @router.get("/api/episodes/{identity}/script")
-    def script(identity: UUID):
-        with read_operation(repo):
-            return editorial_views.script(repo, config.project, journal(identity).read())
+    if not hosted:
 
-    @router.get("/api/episodes/{identity}/media")
-    def media_view(identity: UUID, revision: int):
-        row = journal(identity).read()
+        @router.get("/{identity}/editorial", response_model=dict)
+        def editorial_archive(ctx: Scope, identity: UUID):
+            return _content(ctx, identity, content.editorial)
+
+    @router.get("/{identity}/plan", response_model=views.Plan | None)
+    def plan(ctx: Scope, identity: UUID):
+        return _content(ctx, identity, editorial.plan_view)
+
+    @router.get("/{identity}/script", response_model=views.Script | None)
+    def script(ctx: Scope, identity: UUID):
+        return _content(ctx, identity, editorial.script)
+
+    @router.get("/{identity}/media", response_model=views.Media)
+    def media_view(ctx: Scope, identity: UUID, revision: int):
+        store = ctx.store
+        row = _journal(store, identity).read()
         if row["revision"] != revision:
             raise Conflict("episode_master_changed_reload_before_playback")
-        with read_operation(repo):
-            return media.describe(repo, config.project, row)
+        return media.describe(store.repo, store.project, row, check_scope=store.authorize)
 
-    @router.get("/api/episodes/{identity}/sources")
-    def sources(identity: UUID):
-        with read_operation(repo):
-            return content.sources(repo, config.project, journal(identity).read())
+    @router.get("/{identity}/sources", response_model=views.Sources)
+    def sources(ctx: Scope, identity: UUID):
+        return _content(ctx, identity, content.sources)
 
-    @router.get("/api/episodes/{identity}/findings")
-    def findings(identity: UUID):
-        with read_operation(repo):
-            return content.findings(repo, config.project, journal(identity).read())
+    @router.get("/{identity}/findings", response_model=views.Findings if hosted else views.LocalFindings)
+    def findings(ctx: Scope, identity: UUID):
+        return _content(ctx, identity, content.findings)
 
-    @router.put("/api/episodes/{identity}/archive")
-    def archive(identity: UUID, body: ArchiveInput):
-        journal(identity).read()
-        store.archive(identity, body.archived)
-        return dict(archived=body.archived)
+    @router.put("/{identity}/archive", response_model=ArchiveInput)
+    def archive(ctx: Scope, identity: UUID, body: ArchiveInput):
+        ctx.store.archive(identity, body.archived)
+        return body
 
-    @router.post("/api/episodes/{identity}/pause")
-    def pause(identity: UUID):
-        journal(identity).request("paused")
-        return store.episode_rows(identity=identity)[0]
+    @router.post("/{identity}/pause", response_model=episode_model)
+    def pause(ctx: Scope, identity: UUID):
+        commands.pause(ctx.store, identity)
+        return ctx.store.episode_rows(identity=identity)[0]
 
-    @router.post("/api/episodes/{identity}/commands", status_code=202)
-    def command(identity: UUID, body: CommandInput):
-        if not available():
-            return JSONResponse({"code": "background_processor_unavailable"}, status_code=503)
-        return episodes.submit_command(store, config, identity, body)
-
-    @router.api_route("/api/episodes/{identity}/audio", methods=["GET", "HEAD"])
-    def audio(identity: UUID, revision: int, download: bool = False):
-        row = journal(identity).read()
-        if row["revision"] != revision:
-            raise Conflict("episode_master_changed_reload_before_playback")
-        with read_operation(repo):
-            path, blob = content.media_path(repo, config.project, row)
-        return FileResponse(
-            path,
-            media_type="audio/wav",
-            filename=f"podgen-{identity}.wav" if download else None,
-            headers={"ETag": '"' + blob.sha256 + '"'},
-            content_disposition_type="attachment" if download else "inline",
+    @router.post("/{identity}/commands", status_code=202, response_model=views.Command)
+    def command(ctx: Configured, identity: UUID, body: CommandInput, quote_hash: QuoteHash = None):
+        return episodes.submit_command(
+            ctx.store, ctx.config, identity, body, quote_hash=quote_hash, available=ctx.available
         )
 
-    @router.get("/api/episodes/{identity}/download/{kind}")
-    def download(identity: UUID, kind: str, revision: int):
-        row = journal(identity).read()
+    @router.get("/{identity}/audio", response_class=Response, responses=AUDIO)
+    @router.head("/{identity}/audio", response_class=Response, responses=AUDIO)
+    def audio(request: Request, ctx: Scope, identity: UUID, revision: int, download: bool = False):
+        return playback.episode(request, ctx.store, identity, revision, download)
+
+    @router.get(
+        "/{identity}/download/{kind}",
+        response_class=Response,
+        responses={
+            200: {
+                "description": "Accepted script or acceptance record",
+                "content": {"text/plain": {"schema": {"type": "string"}}, "application/json": {}},
+            }
+        },
+    )
+    def download(ctx: Scope, identity: UUID, kind: Literal["script", "acceptance"], revision: int):
+        store = ctx.store
+        row = _journal(store, identity).read()
         if row["revision"] != revision or row["status"] != "accepted":
             raise Conflict("download_requires_current_accepted_master")
         if kind == "acceptance":
+            acceptance = row["progress"]["audio_acceptance"]
+            if store.hosted:
+                acceptance = views.Acceptance.model_validate(acceptance).model_dump(mode="json")
+            store.check_access()
             return JSONResponse(
-                row["progress"]["audio_acceptance"],
+                acceptance,
                 headers={"Content-Disposition": f'attachment; filename="podgen-{identity}-acceptance.json"'},
             )
-        if kind == "script":
-            with read_operation(repo):
-                script = editorial_views.script(repo, config.project, row)
-            if script is None:
-                raise ContractError("accepted_script_unavailable")
-            text = "\n\n".join(f"{u['speaker']}: {u['text']}" for u in script["utterances"]) + "\n"
-            return Response(
-                text,
-                media_type="text/plain; charset=utf-8",
-                headers={"Content-Disposition": f'attachment; filename="podgen-{identity}-script.txt"'},
-            )
-        raise AccessDenied()
+        with read_operation(store.repo):
+            script = editorial.script(store.repo, store.project, row)
+        if script is None:
+            raise ContractError("accepted_script_unavailable")
+        text = "\n\n".join(f"{u['speaker']}: {u['text']}" for u in script["utterances"]) + "\n"
+        store.check_access()
+        return Response(
+            text,
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="podgen-{identity}-script.txt"'},
+        )
 
     return router

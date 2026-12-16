@@ -22,7 +22,7 @@ def main():
     parser.add_argument("--episode", action="append", type=UUID, default=[])
     parser.add_argument("--media", action="store_true", help="Build or reuse the immutable waveform twice")
     args = parser.parse_args()
-    app = create_app(WebConfig.load(args.config), start_worker=False)
+    app = create_app(WebConfig.load(args.config))
     store = app.state.store
     results = []
     with TestClient(app) as client:
