@@ -307,7 +307,12 @@ class DiskS3:
 
     def get_object(self, **kw):
         self._call("get")
-        return {"Body": CountingBody(self.objects[kw["Key"]]["path"].open("rb"), self.counts)}
+        saved = self.objects[kw["Key"]]
+        return dict(
+            Body=CountingBody(saved["path"].open("rb"), self.counts),
+            ContentLength=saved["ContentLength"],
+            ContentType=saved["ContentType"],
+        )
 
     def upload_fileobj(self, source, bucket, key, ExtraArgs):
         # Exact old production entry point, used by the baseline measurement.

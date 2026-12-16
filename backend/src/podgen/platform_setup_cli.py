@@ -9,6 +9,7 @@ from podgen.domain.canonical import load_unique_json
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database, query
 from podgen.persistence.repository import Repository
+from podgen.persistence.storage_inventory import verify_restore
 from podgen.runtime_config import runtime_value
 from podgen.web.bundles import Bundle, Installer, export
 from podgen.web.config import WebConfig
@@ -75,6 +76,10 @@ def main():
     deploy = sub.add_parser("install")
     deploy.add_argument("--pack", type=Path, required=True)
     deploy.add_argument("--bundle-hash", required=True)
+    verify = sub.add_parser(
+        "verify-storage", help="Read all objects of an isolated, quiescent hosted restore"
+    )
+    verify.add_argument("--config", type=Path, required=True)
     sub.add_parser("spending-status")
     for name in ("suspend", "reinstate", "pause-spending", "resume-spending"):
         command = sub.add_parser(name)
@@ -93,6 +98,17 @@ def main():
         if args.action == "install":
             pack = Bundle.model_validate(load_unique_json(args.pack.read_bytes())).check()
             print("Installed", install(database, pack, args.bundle_hash), "workspace packs")
+        elif args.action == "verify-storage":
+            config = WebConfig.load(args.config, worker=True)
+            if not config.hosted:
+                raise ContractError("expected_hosted_installation")
+            objects = open_store(config.objects)
+            try:
+                print(verify_restore(database, objects))
+            except ContractError as error:
+                parser.exit(1, f"Storage verification failed ({error.code}).\n")
+            finally:
+                objects.close()
         elif args.action == "spending-status":
             with database.read_transaction() as tx:
                 print(control.current(tx))

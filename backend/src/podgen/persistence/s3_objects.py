@@ -46,10 +46,11 @@ class S3ObjectStore(StagedObjectStore):
 
     @contextmanager
     def open_range(self, project_id, ref, start, stop):
-        if not 0 <= start < stop <= ref.byte_length:
+        complete = start == 0 and stop == ref.byte_length
+        if not complete and not 0 <= start < stop <= ref.byte_length:
             raise ContractError("invalid_media_range")
         address = self._address(project_id, ref)
-        if start or stop < ref.byte_length:
+        if not complete:
             address["Range"] = f"bytes={start}-{stop - 1}"
         try:
             result = self.client.get_object(**address)
@@ -117,23 +118,17 @@ class S3ObjectStore(StagedObjectStore):
             raise ContractError("blob_integrity_error")
 
     def read(self, project_id, ref):
-        result = self.client.get_object(**self._address(project_id, ref))
-        try:
-            data = result["Body"].read()
-        finally:
-            result["Body"].close()
+        with self.open_range(project_id, ref, 0, ref.byte_length) as body:
+            data = body.read()
         verify(data, ref)
         return data
 
     def iter_read(self, project_id, ref, *, block_size=BLOCK_SIZE):
-        result = self.client.get_object(**self._address(project_id, ref))
         checksum, size = hashlib.sha256(), 0
-        try:
-            while chunk := result["Body"].read(block_size):
+        with self.open_range(project_id, ref, 0, ref.byte_length) as body:
+            while chunk := body.read(block_size):
                 checksum.update(chunk)
                 size += len(chunk)
                 yield chunk
-        finally:
-            result["Body"].close()
         if size != ref.byte_length or checksum.hexdigest() != ref.sha256:
             raise ContractError("blob_integrity_error")
