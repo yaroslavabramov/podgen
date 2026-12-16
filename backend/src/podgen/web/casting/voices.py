@@ -128,7 +128,7 @@ class VoiceLibrary:
             has_sample=bool(voice.get("sample_audio")),
         )
 
-    def validate(self, preset, cast):
+    def validate(self, preset, cast, *, tx=None):
         provisioned = (
             {h.voice_id for h in preset.config.hosts.hosts}
             if preset.config.hosts
@@ -136,10 +136,13 @@ class VoiceLibrary:
         )
         pending = {h.voice_id for h in cast.hosts} - provisioned
         if self.hosted:
-            if pending:
-                found, _ = catalog.page(self.store, preset, identities=pending)
-                if pending != {voice["id"] for voice in found}:
-                    raise ContractError("voice_not_available")
+            if not pending:
+                return
+            if tx is not None:
+                return catalog.require_selection(tx, preset, pending)
+            with self.store.repo.database.read_transaction() as tx:
+                self.store.authorize(tx)
+                catalog.require_selection(tx, preset, pending)
             return
         from .studio_voices import rows
 

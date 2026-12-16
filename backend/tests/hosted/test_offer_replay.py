@@ -1,5 +1,6 @@
 """A catalogue rollout must not change an already approved purchase."""
 
+from contextlib import closing
 from dataclasses import replace
 from uuid import UUID, uuid4
 
@@ -92,3 +93,79 @@ def test_replay_preserves_approved_terms_but_new_sales_require_an_active_offer(
             replay = buy(browser, sale, request, quote)
             assert replay.status_code == 202 and replay.json() == original
         assert browser.get(root + "/funding").json() == before
+
+
+@pytest.mark.parametrize("service", ["preview", "episode", "command"])
+def test_replay_belongs_to_the_original_member_and_grant(platform, issuer, database, service):
+    with client(platform) as owner, closing(client(platform)) as editor:
+        me = login(owner, issuer)
+        other = login(editor, issuer)
+        root = prefix(me)
+        credit(database, UUID(me["workspaces"][0]["project_id"]), 100)
+        member = root + "/members/" + other["account_id"]
+        invite = dict(role="editor", can_spend=True, expected_revision=0)
+        assert owner.put(member, json=invite).status_code == 200
+        if service == "preview":
+            preset = editor.get(root + "/session").json()["presets"][0]
+            path, request = preview(editor, root, preset, "Listeners")
+            sale = path + "/start"
+        else:
+            request = episode_body(create_show(owner, root))
+            path = root + "/episodes/start"
+            if service == "command":
+                assert owner.post(root + "/episodes", json=request).status_code == 201
+                path = root + "/episodes/" + request["run_id"] + "/commands"
+                request = dict(command_id=str(uuid4()), operation="run", expected_revision=0)
+            sale = path
+        price = path + "/quote"
+        quote = quoted(editor, price, request)
+        assert buy(editor, sale, request, quote).status_code == 202
+        before = owner.get(root + "/funding").json()
+        assert owner.post(price, json=request).status_code == 409
+        assert buy(owner, sale, request, quote).status_code == 409
+        assert owner.put(member, json=dict(role=None, expected_revision=1)).status_code == 200
+        assert editor.post(price, json=request).status_code == 404
+        assert buy(editor, sale, request, quote).status_code == 404
+        assert owner.put(member, json=dict(invite, expected_revision=2)).status_code == 200
+        assert editor.post(price, json=request).status_code == 409
+        assert buy(editor, sale, request, quote).status_code == 409
+        assert owner.get(root + "/funding").json() == before
+
+
+def test_show_create_replays_revision_one_but_update_still_requires_a_current_offer(platform, issuer):
+    with client(platform) as owner, closing(client(platform)) as editor:
+        me = login(owner, issuer)
+        root = prefix(me)
+        other = login(editor, issuer)
+        member = root + "/members/" + other["account_id"]
+        assert owner.put(member, json=dict(role="editor", expected_revision=0)).status_code == 200
+        preset = owner.get(root + "/session").json()["presets"][0]
+        cast = preset["default_cast"]
+        cast["hosts"][0]["manner"] = "Use short examples."
+        show = dict(
+            show_id=str(uuid4()),
+            name="History",
+            audience="Listeners",
+            preset_id=preset["id"],
+            preset_hash=preset["hash"],
+            cast=cast,
+        )
+        catalog = root + "/shows"
+        identity = catalog + "/" + show["show_id"]
+        first = owner.post(catalog, json=show)
+        assert first.status_code == 201, first.text
+        assert first.json()["cast"]["hosts"][0]["manner_preset"] is None
+        assert editor.post(catalog, json=show).status_code == 409
+        update = dict(show, expected_revision=1, name="History in pictures")
+        del update["show_id"]
+        changed = editor.put(identity, json=update)
+        assert changed.status_code == 200 and changed.json()["revision"] == 2
+        assert editor.put(identity, json=update).status_code == 409
+        rollout(platform, UUID(me["workspaces"][0]["project_id"]), install=False)
+        assert owner.post(catalog, json=show).json() == first.json()
+        assert owner.post(catalog, json=dict(show, name="Other")).status_code == 409
+        assert owner.post(catalog, json=dict(show, show_id=str(uuid4()))).status_code == 503
+        assert owner.put(identity, json=dict(update, expected_revision=2)).status_code == 503
+        assert owner.get(catalog).json() == [changed.json()]
+        assert owner.put(member, json=dict(role=None, expected_revision=1)).status_code == 200
+        assert editor.post(catalog, json=show).status_code == 404

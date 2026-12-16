@@ -50,11 +50,21 @@ def default_cast(preset):
 
 def normalize(preset, value):
     cast = CastInput.model_validate(value) if value else default_cast(preset)
+    require_format(preset, cast)
+    return clean_suggestions(cast)
+
+
+def require_format(preset, cast):
     if len(cast.hosts) != (2 if preset.config.format == "dialogue" else 1):
         raise ContractError("cast_does_not_match_show_format")
+
+
+def clean_suggestions(value):
+    """Canonical show fields do not depend on the current catalogue."""
     # An edited suggestion is custom; never preserve a misleading preset badge.
     from .presets import MANNERS, RELATIONSHIPS
 
+    cast = value.model_copy(deep=True)
     for host in cast.hosts:
         if host.manner_preset and host.manner != next(
             p["description"] for p in MANNERS if p["id"] == host.manner_preset

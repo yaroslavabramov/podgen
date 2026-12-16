@@ -70,7 +70,7 @@ class WebStore:
             raise AccessDenied()
         return dict(row["payload"], id=str(identity), revision=row["revision"])
 
-    def save_show(self, value, identity=None, expected=None):
+    def save_show(self, value, identity=None, expected=None, *, validate=None):
         identity = identity or uuid4()
         with self.repo.database.transaction() as tx:
             self.authorize(tx, write=True)
@@ -121,9 +121,18 @@ class WebStore:
                     v=expected,
                 )
                 if changed is None:
-                    self.show(identity, tx)
+                    if not one(
+                        tx,
+                        "SELECT 1 FROM web_shows WHERE project_id=:p AND show_id=:s AND actor_id=:a",
+                        **params,
+                    ):
+                        raise AccessDenied()
                     raise Conflict("show_changed_reload_before_saving")
                 revision = changed["revision"]
+            if validate is not None:
+                # Only a fresh revision needs a live catalogue check. A failure
+                # rolls back the new head in this same transaction.
+                validate(tx)
             query(
                 tx,
                 """INSERT INTO web_show_revisions(project_id,show_id,revision,payload,initiator_id)

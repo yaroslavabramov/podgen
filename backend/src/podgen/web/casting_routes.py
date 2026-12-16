@@ -10,7 +10,6 @@ from podgen.domain.errors import Conflict, ContractError
 from . import playback, views
 from .auditions.preview_preparation import prepare
 from .auditions.store import public
-from .casting.compilation import normalize
 from .casting.contracts import CastInput
 from .casting.presets import MANNERS, RELATIONSHIPS, VERSION
 from .casting.samples import VoiceSamples
@@ -121,12 +120,3 @@ def routes(*, hosted):
         return playback.audition(request, ctx.store, ctx.auditions, identity)
 
     return router
-
-
-def validate_show(config, voices, body):
-    preset = config.preset(body.preset_id, body.preset_hash)
-    if body.cast is None:
-        return body
-    cast = normalize(preset, body.cast)
-    voices.validate(preset, cast)
-    return body.model_copy(update={"cast": cast})

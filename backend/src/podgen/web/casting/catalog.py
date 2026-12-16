@@ -35,43 +35,54 @@ def _profile(preset):
 
 def page(web, preset, search="", cursor="", *, identities=None):
     """Resolve a bounded page or exact cast in a single live lookup."""
-    if identities is not None and len(identities) > PAGE_SIZE:
-        raise ContractError("voice_sample_batch_too_large")
     if web is None or not web.hosted:
         raise AccessDenied()
-    if preset.config.settings.audio_profile.synthesis.provider != "gemini":
-        raise ContractError("voice_library_not_supported_for_profile")
     with web.repo.database.read_transaction() as tx:
         web.authorize(tx)
-        records = query(
-            tx,
-            f"""SELECT c.voice_id,c.details {_ACTIVE}
-            AND c.profile_hash=:profile AND c.voice_id COLLATE "C" > :cursor
-            AND (CAST(:voices AS text[]) IS NULL OR c.voice_id=ANY(CAST(:voices AS text[])))
-            AND strpos(lower(concat_ws(' ',c.voice_id,c.details->>'name',c.details->>'description')),
-                       lower(:search)) > 0
-            ORDER BY c.voice_id COLLATE "C" LIMIT :limit""",
-            profile=_profile(preset),
-            voices=None if identities is None else list(identities),
-            cursor=cursor or "",
-            search=search,
-            limit=PAGE_SIZE + 1,
-        ).mappings()
-        combined = {
-            r["id"]: r
-            for r in studio_voices(search)
-            if r["id"] > (cursor or "") and (identities is None or r["id"] in identities)
-        }
-        for row in records:
-            data = row["details"]
-            combined[row["voice_id"]] = dict(
-                id=row["voice_id"],
-                type="prebuilt",
-                display_name=data["name"],
-                description=data.get("description", ""),
-                language_code=data.get("language"),
-                gender=data.get("gender"),
-            )
+        return _page(tx, preset, search, cursor, identities)
+
+
+def require_selection(tx, preset, identities):
+    """Validate a cast inside the authorized show write, without opening another connection."""
+    voices, _ = _page(tx, preset, "", "", identities)
+    if identities != {voice["id"] for voice in voices}:
+        raise ContractError("voice_not_available")
+
+
+def _page(tx, preset, search, cursor, identities):
+    if identities is not None and len(identities) > PAGE_SIZE:
+        raise ContractError("voice_sample_batch_too_large")
+    if preset.config.settings.audio_profile.synthesis.provider != "gemini":
+        raise ContractError("voice_library_not_supported_for_profile")
+    records = query(
+        tx,
+        f"""SELECT c.voice_id,c.details {_ACTIVE}
+        AND c.profile_hash=:profile AND c.voice_id COLLATE "C" > :cursor
+        AND (CAST(:voices AS text[]) IS NULL OR c.voice_id=ANY(CAST(:voices AS text[])))
+        AND strpos(lower(concat_ws(' ',c.voice_id,c.details->>'name',c.details->>'description')),
+                   lower(:search)) > 0
+        ORDER BY c.voice_id COLLATE "C" LIMIT :limit""",
+        profile=_profile(preset),
+        voices=None if identities is None else list(identities),
+        cursor=cursor or "",
+        search=search,
+        limit=PAGE_SIZE + 1,
+    ).mappings()
+    combined = {
+        r["id"]: r
+        for r in studio_voices(search)
+        if r["id"] > (cursor or "") and (identities is None or r["id"] in identities)
+    }
+    for row in records:
+        data = row["details"]
+        combined[row["voice_id"]] = dict(
+            id=row["voice_id"],
+            type="prebuilt",
+            display_name=data["name"],
+            description=data.get("description", ""),
+            language_code=data.get("language"),
+            gender=data.get("gender"),
+        )
     keys = sorted(combined)
     selected = keys[:PAGE_SIZE]
     return [combined[k] for k in selected], selected[-1] if len(keys) > PAGE_SIZE else None

@@ -2,7 +2,6 @@
 
 import secrets
 from contextlib import asynccontextmanager
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -11,11 +10,11 @@ from podgen.persistence.database import Database, one
 from podgen.persistence.media_integrity import CONCURRENT_MEDIA_DERIVATIONS
 from podgen.persistence.repository import Repository
 
-from . import auth_routes, casting_routes, episode_routes, views
+from . import auth_routes, casting_routes, episode_routes, show_routes, views
 from .auditions.store import Auditions
 from .casting.voices import VoiceLibrary
-from .context import Configured, Scope, WebContext, workspace_path
-from .contracts import DEFERRED, ShowCreate, ShowUpdate
+from .context import WebContext, workspace_path
+from .contracts import DEFERRED
 from .funding import Funding
 from .http_security import ERRORS, BrowserBoundary, handlers
 from .identity.oidc import AuthorizationCode
@@ -26,35 +25,6 @@ from .service.requests import RequestGate
 from .service.traffic import Traffic
 from .storage import open_store
 from .store import WebStore
-
-
-class HostedShowCreate(ShowCreate):
-    show_id: UUID
-
-
-def _shows(hosted):
-    router = APIRouter(tags=["Shows"])
-    create_contract = HostedShowCreate if hosted else ShowCreate
-
-    @router.get("/shows", response_model=list[views.Show])
-    def shows(ctx: Scope):
-        return ctx.store.shows()
-
-    @router.post("/shows", status_code=201, response_model=views.Show)
-    def add_show(ctx: Configured, body: create_contract):
-        ctx.store.check_access(write=True)
-        body = casting_routes.validate_show(ctx.config, ctx.voices, body)
-        return ctx.store.save_show(body.model_dump(mode="json", exclude={"show_id"}), body.show_id)
-
-    @router.put("/shows/{identity}", response_model=views.Show)
-    def update_show(ctx: Configured, identity: UUID, body: ShowUpdate):
-        ctx.store.check_access(write=True)
-        body = casting_routes.validate_show(ctx.config, ctx.voices, body)
-        return ctx.store.save_show(
-            body.model_dump(mode="json", exclude={"expected_revision"}), identity, body.expected_revision
-        )
-
-    return router
 
 
 def _local(app, repo, config, voices, csrf):
@@ -143,7 +113,7 @@ def create_app(config, *, repository=None, voice_library=None, available=None, i
     else:
         repo = repository or Repository(database, objects, config.actor, purpose="evaluation")
         api = _local(app, repo, config, voice_library, secrets.token_urlsafe(32))
-    api.include_router(_shows(config.hosted))
+    api.include_router(show_routes.routes(hosted=config.hosted))
     api.include_router(casting_routes.routes(hosted=config.hosted))
     api.include_router(episode_routes.routes(hosted=config.hosted))
     app.include_router(api)
