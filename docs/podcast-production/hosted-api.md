@@ -8,6 +8,18 @@ object storage or a running server, run this from [backend](../../backend/).
 uv run --frozen python -m podgen.web_cli --hosted-openapi > /tmp/podgen-openapi.json
 ```
 
+For TypeScript, the following command keeps optional request fields such as
+`retry_recognition` optional even when the server supplies a default.
+
+```sh
+npx --yes openapi-typescript@7.10.1 /tmp/podgen-openapi.json --default-non-nullable false -o /tmp/hosted-api.d.ts
+```
+
+Use the generated `paths` type for endpoint parameters and responses. For
+browser request headers use `Omit<Operation["parameters"]["header"], "Origin">`
+where `Operation` is the selected write operation. Browsers send that header
+automatically.
+
 [Deployment](hosted-deployment.md) covers the two services that back this contract.
 Serve the hosted client at `/` on the same HTTPS origin. Route `/api/` and
 `/openapi.json` to the backend.
