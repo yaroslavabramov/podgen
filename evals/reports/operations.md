@@ -488,3 +488,31 @@ bindings to the same bytes. All handles closed between locks. Eviction,
 oversized documents, failed decoding and delayed child reads are covered by
 [the projection tests](../../backend/tests/test_verified_text.py). See the
 [retention and restore procedure](../../docs/podcast-production/blob-publication.md#retention-and-restore).
+
+### Hosted source requests
+
+On a migrated PostgreSQL database, a funded worker claim ran with the production
+episode guard and synthetic DNS and HTTP transports. Native measurements include
+fetch, extraction and publication of a 1,515-byte text document. The Exa rows
+cover ten reported links through URL selection, one Contents POST and durable
+receipt capture. The empty provider result was delivered to a test consumer.
+These rows exclude the later native fallback for each missing document.
+
+| Operation | SQL before → after | Transactions | DNS calls | HTTP calls |
+| --- | ---: | ---: | ---: | ---: |
+| Native source | 57 → 57 | 13 → 13 | 2 → 1 | 1 GET |
+| Native source with a redirect | 57 → 62 | 13 → 15 | 4 → 2 | 2 GET |
+| Exa, one host | 38 → 42 | 11 → 12 | 10 → 1 | 1 POST |
+| Exa, ten hosts | 38 → 51 | 11 → 15 | 10 → 10 | 1 POST |
+| Exa, one citation redirect and nine other hosts | 48 → 70 | 15 → 22 | 11 → 11 | 1 GET, 1 POST |
+| Exa, six citation redirects to distinct hosts and four other hosts | 98 → 120 | 35 → 42 | 16 → 11 | 6 GET, 1 POST |
+
+HTTP counts stayed constant. A new redirect checks both episode control and
+the worker's spending grant before another connection. Exa checks the grant
+once per concurrent group of up to five distinct hosts, including a separate
+group for returned redirect targets. The DNS column counts preflight calls.
+Real TCP connections also resolve and pin a validated IP. No external network
+or paid provider ran. The [worker test](../../backend/tests/hosted/test_source_access.py)
+revokes access during the first response and observes no DNS lookup or GET
+for the destination. Operators must separately verify the
+[deployed network boundary](../../docs/podcast-production/source-acquisition-runtime.md#hosted-worker-network-policy).
