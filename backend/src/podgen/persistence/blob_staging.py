@@ -10,6 +10,8 @@ from pathlib import Path
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 
+from .media_blocks import BlockDigests
+
 BLOCK_SIZE = 1024 * 1024
 
 
@@ -24,6 +26,7 @@ class StagedBlob:
     sha256: str
     byte_length: int
     media_type: str
+    block_hashes: bytes | None
 
     def reference(self, project_id):
         media_hash = hashlib.sha256(self.media_type.encode()).hexdigest()
@@ -44,10 +47,13 @@ def stage_blob(stream, media_type, expected_sha256=None, expected_length=None, *
     fd, filename = tempfile.mkstemp(prefix=".upload-", dir=directory)
     path = Path(filename)
     checksum, size = hashlib.sha256(), 0
+    blocks = BlockDigests() if media_type.startswith("audio/") else None
     try:
         with os.fdopen(fd, "wb") as target:
             while chunk := stream.read(BLOCK_SIZE):
                 checksum.update(chunk)
+                if blocks is not None:
+                    blocks.update(chunk)
                 size += len(chunk)
                 target.write(chunk)
             target.flush()
@@ -57,7 +63,7 @@ def stage_blob(stream, media_type, expected_sha256=None, expected_length=None, *
             raise ContractError("blob_checksum_mismatch")
         if expected_length is not None and size != expected_length:
             raise ContractError("blob_length_mismatch")
-        yield StagedBlob(path, sha, size, media_type)
+        yield StagedBlob(path, sha, size, media_type, blocks.digest() if blocks is not None else None)
     finally:
         path.unlink(missing_ok=True)
 

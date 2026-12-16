@@ -6,6 +6,7 @@ from podgen.domain.errors import ContractError
 from .batch_insert import insert_rows
 from .blob_access import validate_identity
 from .database import json_text, one, query
+from .media_integrity import register_media
 
 
 def check_identity(repo, tx, project_id, sha256, *, public_only=False):
@@ -65,6 +66,16 @@ def _inspect_batch(repo, tx, project, staged):
     return found
 
 
+def _register(tx, project, new, staged):
+    if not new:
+        return []
+    rows = [dict(project_id=project, **ref.model_dump()) for ref in new.values()]
+    blocks = {(x.sha256, x.media_type): x.block_hashes for x in staged if x.block_hashes is not None}
+    if blocks:
+        return register_media(tx, project, rows, [blocks.get(key) for key in new])
+    return insert_rows(tx, "blobs", rows, on_conflict=True, returning=True)
+
+
 def publish_staged(repo, project, staged, *, publish=None):
     """One storage policy; optionally commit a receipt with its blob bindings.
 
@@ -90,25 +101,7 @@ def publish_staged(repo, project, staged, *, publish=None):
     def commit(tx):
         current = _inspect_batch(repo, tx, project, staged)
         new = {key: ref for key, ref in published.items() if key not in current}
-        inserted = (
-            insert_rows(
-                tx,
-                "blobs",
-                [
-                    dict(
-                        project_id=project,
-                        storage_key=ref.storage_key,
-                        sha256=ref.sha256,
-                        byte_length=ref.byte_length,
-                        media_type=ref.media_type,
-                    )
-                    for ref in new.values()
-                ],
-                on_conflict=True,
-                returning=True,
-            )
-            or []
-        )
+        inserted = _register(tx, project, new, staged)
         winners = current | {
             (row["sha256"], row["media_type"]): BlobRef(
                 **{key: row[key] for key in ("storage_key", "sha256", "byte_length", "media_type")}
