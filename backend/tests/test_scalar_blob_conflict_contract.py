@@ -70,6 +70,8 @@ def test_scalar_conflict_retries_only_registration_and_verifies_outside_sql(
                 WHERE pg_backend_pid()=ANY(pg_blocking_pids(pid))""",
             ).first():
                 assert monotonic() < deadline and not pending.done()
+                # A newly connected publisher may be missing from the first statistics snapshot.
+                query(tx, "SELECT pg_stat_clear_snapshot()")
                 sleep(0.01)
         assert pending.result(timeout=10) == winner
     assert len(inspected) == 1

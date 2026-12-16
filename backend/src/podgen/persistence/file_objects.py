@@ -45,9 +45,8 @@ class FileObjectStore(StagedObjectStore):
             raise ContractError("blob_integrity_error") from error
 
     def stage(self, project_id, stream, media_type, **kwargs):
-        scope = self.root / str(project_id)
-        scope.mkdir(exist_ok=True)
-        return stage_blob(stream, media_type, directory=scope, **kwargs)
+        # Staging is private temporary storage. A project path is created only at publication.
+        return stage_blob(stream, media_type, directory=self.root, **kwargs)
 
     def publish(self, project_id, staged):
         ref = staged.reference(project_id)

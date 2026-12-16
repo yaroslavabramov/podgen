@@ -74,7 +74,9 @@ class ResearchJournal:
         )
 
     def blob(self, body, media="application/json"):
-        return self.repo.save_blob(self.project, io.BytesIO(body), media).model_dump(mode="json")
+        from podgen.persistence.blob_batch import save_blobs
+
+        return save_blobs(self.repo, self.project, [(body, media)])[0].model_dump(mode="json")
 
     def bytes(self, key, blob):
         return self.repo.read_runtime_blob(self.project, self.ref(key), BlobRef.model_validate(blob))

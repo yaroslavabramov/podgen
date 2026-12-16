@@ -11,8 +11,8 @@ from .blob_publication import publish_staged
 def save_blobs(repo, project, values, *, publish=None):
     if not values or len(values) > 64:
         raise ContractError("invalid_blob_publication_size")
-    with repo.database.transaction() as tx:
-        repo.authorize_project(tx, project, write=True)
+    # The bytes already belong to the caller. The shared publisher checks
+    # membership and every digest together before the first storage request.
     with ExitStack() as stack:
         staged = [
             stack.enter_context(repo.objects.stage(project, io.BytesIO(data), media))

@@ -1,6 +1,5 @@
 """SQL projection + immutable, evaluator-only full-payload records in WP-01 storage."""
 
-import io
 import json
 from contextlib import contextmanager
 from uuid import UUID, uuid4, uuid5
@@ -57,7 +56,7 @@ class EvaluationJournal:
                 self.execution.end_lease(run_id)
 
     def blob(self, data, media="application/json"):
-        return self.repo.save_blob(self.project, io.BytesIO(data), media)
+        return self.blob_many([(data, media)])[0]
 
     def blob_many(self, values):
         from podgen.persistence.blob_batch import save_blobs
