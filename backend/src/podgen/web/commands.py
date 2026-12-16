@@ -2,7 +2,7 @@
 
 from podgen.domain.cost_budget import microusd
 from podgen.domain.errors import Conflict, ContractError
-from podgen.episodes.production import budget_recovery, providers, review
+from podgen.episodes.production import budget_recovery, providers, recognition, review
 from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.episodes.production.prepare import prepare_research_child
@@ -27,7 +27,7 @@ def validate_budget(stop, operation, payload):
         raise Conflict("episode_writing_budget_authorization_required")
 
 
-def validate(row, operation, payload, *, paid):
+def validate(row, operation, payload, *, paid, hosted=False):
     if row["revision"] != payload["expected_revision"]:
         raise Conflict("episode_changed_reload_before_action")
     if operation in (*PRODUCTION_COMMANDS, "repair") and not paid:
@@ -36,6 +36,16 @@ def validate(row, operation, payload, *, paid):
         raise Conflict("episode_automatic_work_finished")
     if operation == "run" and row["desired_state"] == "paused":
         raise Conflict("episode_paused_use_resume")
+    if hosted and operation in PRODUCTION_COMMANDS:
+        error = row["progress"].get("error_code")
+        refused = row["phase"] == "audio" and error == recognition.REJECTED
+        if payload.get("retry_recognition"):
+            if operation != "resume" or not refused:
+                raise Conflict("episode_recognition_retry_unavailable")
+        elif refused:
+            raise Conflict("episode_recognition_retry_required")
+        elif row["phase"] == "audio" and error in recognition.TERMINAL:
+            raise Conflict("episode_recognition_retry_unavailable")
     if operation == "continue_budget":
         if row["phase"] != "writing" or row["progress"].get("error_code") != COST_FAILURE:
             raise Conflict("episode_writing_budget_stop_changed")
@@ -105,12 +115,14 @@ def execute(repo, project, job, *, paid, lease_guard):
             if row["status"] != "waiting" or row["revision"] != revision:
                 raise Conflict("episode_changed_reload_before_action")
         else:
-            validate(row, operation, payload, paid=paid)
+            validate(row, operation, payload, paid=paid, hosted=job.get("initiator_id") is not None)
         settings = ProductionConfig.model_validate(row["configuration"]).settings
         providers.credentials(repo, project, settings, row["progress"])
         if row["phase"] == "research" and not delayed and not row["progress"].get("research_status"):
             prepare_research_child(journal, row)
         options = dict(wait=False, resume_revision=revision)
+        if operation == "resume" and not delayed and payload.get("retry_recognition"):
+            options["recognition_retry"] = recognition.Retry(payload["reason"])
         if operation == "continue_budget" and not delayed:
             options["budget_extension"] = budget_recovery.Extension(
                 expected_revision=revision,

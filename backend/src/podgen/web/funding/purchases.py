@@ -177,6 +177,8 @@ def _production(config, progress, operation, payload, preset):
         costs["max_verification_usd"] = verify.max_cost_usd
         actions["audio_recognition"] = None
         reservations["audio_recognition"] = verify.max_cost_usd
+        if payload.get("retry_recognition"):
+            terms["retry_recognition"] = True
     return minutes, dict(terms, reservations=reservations)
 
 

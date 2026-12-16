@@ -108,7 +108,7 @@ def configuration(config, outcome, script, *, speech_projection=None):
     )
 
 
-def render(parent, config, progress, transport, recognition_transport=None):
+def render(parent, config, progress, transport, recognition_transport=None, *, recognition_retry=None):
     writing_run = progress["writing_run_id"]
     from uuid import UUID
 
@@ -152,6 +152,7 @@ def render(parent, config, progress, transport, recognition_transport=None):
                 dict(kind="assembly", ref=ref),
                 "audio-verification/1:0",
                 recognition_transport,
+                retry=recognition_retry,
             )
             audits.append(str(audit))
         else:
@@ -212,6 +213,7 @@ def render(parent, config, progress, transport, recognition_transport=None):
                 dict(kind="comparison_result", ref=refs[position]),
                 f"audio-verification/1:{round_index + 1}:part:{position}",
                 recognition_transport,
+                retry=recognition_retry,
             )
             audits.append(str(parts[position]))
         assembly = AssemblyConfig(

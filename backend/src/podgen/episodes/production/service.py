@@ -12,7 +12,7 @@ from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.service import WritingEvaluation
 
-from . import audio, budget_recovery, material_requests, research, writing
+from . import audio, budget_recovery, material_requests, recognition, research, writing
 from .contracts import ProductionConfig
 from .control import ProductionPaused, ProductionSuperseded, bind
 from .journal import ProductionJournal
@@ -250,6 +250,7 @@ class EpisodeProduction:
         poll_seconds=15,
         resume_revision=None,
         budget_extension: budget_recovery.Extension | None = None,
+        recognition_retry: recognition.Retry | None = None,
     ):
         with self.journal.lock():
             if budget_extension is not None:
@@ -300,6 +301,7 @@ class EpisodeProduction:
                                 self.progress,
                                 self.audio_transport,
                                 self.recognition_transport,
+                                recognition_retry=recognition_retry,
                             )
                             self.progress["assembly_ref"] = ref
                             if verification is not None:

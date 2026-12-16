@@ -27,16 +27,17 @@ class RetryPolicy(Contract):
 
 def deliveries(journal, config):
     root = prefix(config.audit_id)
-    rows = [dict(key=root, authorization=None)]
-    n = 1
-    while journal.get(f"{root}:retry:{n}:authorization") is not None:
-        key = f"{root}:retry:{n}"
-        rows.append(dict(key=key, authorization=journal.get(key + ":authorization")))
-        n += 1
-    return [
-        dict(r, intent=journal.get(r["key"] + ":submit"), receipt=journal.get(r["key"] + ":receipt"))
-        for r in rows
-    ]
+    key, authorization, rows = root, None, []
+    with journal.read_operation():
+        while True:
+            following = f"{root}:retry:{len(rows) + 1}"
+            intent, receipt, next_authorization = journal.get_many(
+                [key + ":submit", key + ":receipt", following + ":authorization"]
+            )
+            rows.append(dict(key=key, authorization=authorization, intent=intent, receipt=receipt))
+            if next_authorization is None:
+                return rows
+            key, authorization = following, next_authorization
 
 
 def latest(journal, config):
@@ -44,7 +45,10 @@ def latest(journal, config):
 
 
 def reserved(journal, config):
-    rows = deliveries(journal, config)
+    return totals(deliveries(journal, config))
+
+
+def totals(rows):
     return sum(bool(r["intent"]) for r in rows), sum(
         (Decimal(r["intent"]["reservation_usd"]) for r in rows if r["intent"]), Decimal(0)
     )

@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from .casting.contracts import CastInput
@@ -71,6 +71,21 @@ class HostedEpisodeInput(EpisodeInput):
 
 class HostedCommandInput(CommandInput):
     max_total_usd: SkipJsonSchema[RetryLimit | None] = None
+    retry_recognition: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Only for resume after episode_audio_verification_provider_rejected. "
+            "Supply an explicit reason and set true to consent to one more paid recognition "
+            "of the saved audio. Quote and submit the same body at the current episode revision."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def recognition_consent(self):
+        if self.retry_recognition and (self.operation != "resume" or "reason" not in self.model_fields_set):
+            raise ValueError("A recognition retry requires resume and an explicit reason.")
+        return self
 
 
 class ArchiveInput(Input):

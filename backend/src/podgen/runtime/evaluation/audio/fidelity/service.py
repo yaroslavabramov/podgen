@@ -1,20 +1,23 @@
 import os
 from decimal import Decimal
 
+from podgen.domain.dispatch import is_hosted
 from podgen.domain.errors import ContractError
 
 from .budget import admits, price_for_delivery
 from .contracts import FidelityConfigV3, prefix
-from .deliveries import RetryPolicy, deliveries, latest, reserved
+from .deliveries import RetryPolicy, deliveries, latest, rejected, totals
 from .prepare import prepare
 from .processing import from_receipt, process, revisions
 from .submission import submit
 
 
 def state(journal, config):
-    delivery = latest(journal, config)
+    return _state(journal, config, latest(journal, config))
+
+
+def _state(journal, config, delivery):
     key = delivery["key"]
-    receipts = delivery["receipt"]
     processed = [
         r
         for r in revisions(journal, config.audit_id)
@@ -24,60 +27,75 @@ def state(journal, config):
         return "candidates_generated"
     if processed and processed[-1]["failure"]:
         return processed[-1]["failure"]["status"]
-    if receipts:
-        if not receipts["complete"] or receipts["error"]:
-            return "outcome_unknown"
-        if not 200 <= receipts["status_code"] < 300:
-            return "provider_rejected"
+    return _delivery_status(delivery)
+
+
+def _delivery_status(delivery):
+    receipt = delivery["receipt"]
+    if not receipt:
+        return "outcome_unknown" if delivery["intent"] else "prepared"
+    if not receipt["complete"] or receipt["error"]:
+        return "outcome_unknown"
+    if 200 <= receipt["status_code"] < 300:
         return "receipt_saved"
-    return "outcome_unknown" if delivery["intent"] else "prepared"
+    if is_hosted():
+        if not rejected(receipt):
+            return "outcome_unknown"
+        if delivery["authorization"]:
+            return "retry_exhausted"
+    return "provider_rejected"
 
 
-def run(journal, config, transport, *, retry_policy=None):
+def _authorize_retry(journal, config, rows, reservation, retry_policy):
+    policy = RetryPolicy.model_validate(retry_policy)
+    old = rows[-1]
+    if not policy.reason.strip() or _delivery_status(old) != "provider_rejected":
+        raise ContractError("asr_retry_requires_complete_provider_rejection")
+    count, cost = totals(rows)
+    if (
+        count >= policy.max_total_requests
+        or cost + reservation > Decimal(policy.max_total_cost_usd)
+        or (isinstance(config, FidelityConfigV3) and not admits(journal, config, reservation))
+    ):
+        return False
+    key = f"{prefix(config.audit_id)}:retry:{len(rows)}"
+    journal.put(
+        key + ":authorization",
+        dict(
+            contract="audio-asr-retry-authorization/1",
+            policy=policy.model_dump(mode="json"),
+            parent_receipt_ref=journal.ref(old["key"] + ":receipt").model_dump(mode="json"),
+        ),
+    )
+    return True
+
+
+def run(journal, config, transport, *, retry_policy=None, retry_if_rejected=None):
     with journal.lock():
         manifest = prepare(journal, config)
-        root = prefix(config.audit_id)
         shared = isinstance(config, FidelityConfigV3)
         reservation = (
             price_for_delivery(manifest, config.price) if shared else Decimal(config.reservation_usd)
         )
+        rows = deliveries(journal, config)
+        old = rows[-1]
+        # Decide under the journal lock. A prior worker may already have
+        # authorized the retry or saved its receipt before advancing the episode.
+        if retry_if_rejected and not old["authorization"] and rejected(old["receipt"]):
+            retry_policy = retry_if_rejected()
         if retry_policy is not None:
-            policy = RetryPolicy.model_validate(retry_policy)
-            old = latest(journal, config)
-            if (
-                not policy.reason.strip()
-                or not old["receipt"]
-                or not old["receipt"]["complete"]
-                or old["receipt"]["error"]
-                or 200 <= old["receipt"]["status_code"] < 300
-            ):
-                raise ContractError("asr_retry_requires_complete_provider_rejection")
-            count, cost = reserved(journal, config)
-            if (
-                count >= policy.max_total_requests
-                or cost + reservation > Decimal(policy.max_total_cost_usd)
-                or (shared and not admits(journal, config, reservation))
-            ):
+            if not _authorize_retry(journal, config, rows, reservation, retry_policy):
                 return "budget_exhausted"
-            key = f"{root}:retry:{len(deliveries(journal, config))}"
-            journal.put(
-                key + ":authorization",
-                dict(
-                    contract="audio-asr-retry-authorization/1",
-                    policy=policy.model_dump(mode="json"),
-                    parent_receipt_ref=journal.ref(old["key"] + ":receipt").model_dump(mode="json"),
-                ),
-            )
-        delivery = latest(journal, config)
-        key = delivery["key"]
-        current = state(journal, config)
+            rows = deliveries(journal, config)
+        delivery = rows[-1]
+        current = _state(journal, config, delivery)
         if current not in ("prepared", "receipt_saved"):
             return current
         if current == "prepared":
             credential = os.environ.get(config.credential_env)
             if not credential:
                 return "credential_missing"
-            submitted, cost = reserved(journal, config)
+            submitted, cost = totals(rows)
             policy = (
                 delivery["authorization"]["policy"]
                 if delivery["authorization"]

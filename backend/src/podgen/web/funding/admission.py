@@ -68,6 +68,15 @@ def _terms(policy, purchase, prior):
         raise ContractError("hosted_audio_verification_required")
     validate_terms(policy, terms)
     terms["dispatches"] = {k: v or policy.limits.max_dispatches[k] for k, v in terms["actions"].items()}
+    # A declined purchase needs another dispatch before taking a fresh hold.
+    # Interrupted work with an existing hold can still adopt its saved receipt.
+    if (
+        terms.get("retry_recognition")
+        and prior
+        and prior["state"] == "released"
+        and prior["dispatch_counts"].get("audio_recognition", 0) >= terms["dispatches"]["audio_recognition"]
+    ):
+        raise ContractError("provider_allowance_exceeded")
     terms["reservations"] = {
         k: terms["reservations"].get(k, policy.variable_costs[k]) for k in terms["actions"]
     }

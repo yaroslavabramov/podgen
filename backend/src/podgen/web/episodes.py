@@ -98,7 +98,11 @@ def _budget_stop(store, journal, body):
 def _command(store, config, identity, body, *, available=None, quote_hash=None, quote_only=False):
     if quote_only and body.operation not in PAID_OPERATIONS:
         raise ContractError("quote_not_applicable")
-    payload = body.model_dump(mode="json", exclude={"command_id", "operation"}, exclude_none=True)
+    request = body.model_dump(mode="json")
+    # Preserve archived request hashes and fingerprints when no new delivery was authorized.
+    if not request.get("retry_recognition"):
+        request.pop("retry_recognition", None)
+    payload = {k: v for k, v in request.items() if k not in ("command_id", "operation") and v is not None}
     journal = ProductionJournal(store.repo, store.project, identity)
     if body.operation in PRODUCTION_COMMANDS:
         revision, stop = _budget_stop(store, journal, body)
@@ -113,7 +117,7 @@ def _command(store, config, identity, body, *, available=None, quote_hash=None, 
                 raise ContractError("episode_budget_unavailable")
             if body.operation == "continue_budget":
                 native = continuation.resolve(store.funding.policy, stop, payload)
-        validate(row, body.operation, native, paid=config.enable_paid_actions)
+        validate(row, body.operation, native, paid=config.enable_paid_actions, hosted=store.hosted)
         if body.operation in PRODUCTION_COMMANDS:
             validate_budget(stop, body.operation, native)
         preset = None
@@ -126,7 +130,7 @@ def _command(store, config, identity, body, *, available=None, quote_hash=None, 
             preset = _preset(tx, store, config, identity)
         return row, preset, native
 
-    request_hash = digest(dict(target=str(identity), command=body.model_dump(mode="json")))
+    request_hash = digest(dict(target=str(identity), command=request))
     return store.enqueue(
         body.command_id,
         identity,
