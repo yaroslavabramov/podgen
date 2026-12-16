@@ -164,3 +164,30 @@ def test_malformed_scale_gender_remains_for_audio_review(words, digits):
 @pytest.mark.parametrize("words,digits", [("тысяча ноль", "1000"), ("миллион ноль", "1000000")])
 def test_trailing_zero_after_scale_remains_uncertain(words, digits):
     assert report(words, recognition(digits))["candidates"]
+
+
+def test_reprocessing_reuses_matching_schemas_and_publishes_only_changes(monkeypatch):
+    journal, config = setup(monkeypatch)
+    assert run(journal, config, ASR()) == "candidates_generated"
+    original = processing.revisions(journal, config.audit_id)[0]["prepared"]
+    store, batches = journal.blob_many, []
+
+    def capture(values):
+        batches.append(values)
+        return store(values)
+
+    monkeypatch.setattr(journal, "blob_many", capture)
+    assert reprocess(journal, config, "Same schemas") == "candidates_generated"
+    assert not batches
+    schema = processing.schema_bytes
+    changed = (b'{"title":"revised recognition"}', "application/schema+json")
+    monkeypatch.setattr(
+        processing,
+        "schema_bytes",
+        lambda model: changed if model is processing.Recognition else schema(model),
+    )
+    assert reprocess(journal, config, "Updated recognition schema") == "candidates_generated"
+    assert batches == [[changed]]
+    current = processing.revisions(journal, config.audit_id)[-1]["prepared"]
+    assert current["recognition_schema_blob"] != original["recognition_schema_blob"]
+    assert current["candidates_schema_blob"] == original["candidates_schema_blob"]

@@ -9,7 +9,7 @@ from podgen.audio.recognition.fish import prepare as prepare_request
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.audio.snapshots import schema_blob
+from podgen.runtime.evaluation.audio.snapshots import schema_bytes
 
 from .contracts import FidelityConfigV3, prefix
 from .subject import resolve
@@ -50,18 +50,10 @@ def prepare(journal, config):
         audio_variant=subject["audio_variant"],
         playback_audio_blob=subject["playback_audio_blob"],
         playback_normalization=subject["playback_normalization"],
-        transport_blob=journal.blob(transport, "audio/flac"),
         transport_proof=proof,
         request=request,
-        # Archive the serialized body as opaque bytes, as in local repairs.
-        # The form type and boundary belong to the recognizer request. On a
-        # signed S3 multipart POST the form type would signal a browser upload.
-        wire_blob=journal.blob(wire, "application/octet-stream"),
         prompt_snapshot=None,
         expected_text_sent_to_recognizer=False,
-        config_schema_blob=schema_blob(journal, type(config)),
-        recognition_schema_blob=schema_blob(journal, Recognition),
-        candidates_schema_blob=schema_blob(journal, CandidateReportV7),
         recognition_contract=VERSION,
         candidates_contract=VERSION_CANDIDATES,
         tool_versions=tools(),
@@ -75,5 +67,15 @@ def prepare(journal, config):
     value["subject_result_ref" if config.subject_kind == "comparison_result" else "subject_assembly_ref"] = (
         config.subject_ref.model_dump(mode="json")
     )
-    journal.put(key + ":manifest", value)
-    return value
+    # The multipart boundary belongs to the request. Store the wire body as opaque bytes.
+    files = {
+        "transport_blob": (transport, "audio/flac"),
+        "wire_blob": (wire, "application/octet-stream"),
+        "config_schema_blob": schema_bytes(type(config)),
+        "recognition_schema_blob": schema_bytes(Recognition),
+        "candidates_schema_blob": schema_bytes(CandidateReportV7),
+    }
+    name = key + ":manifest"
+    return journal.put_media(
+        list(files.values()), lambda refs: {name: dict(value, **dict(zip(files, refs, strict=True)))}
+    )[name]

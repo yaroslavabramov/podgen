@@ -33,18 +33,21 @@ def submit(journal, config, manifest, delivery, submitted, policy, reservation, 
     with publishing("audio_recognition", f"{journal.run_id}:{key}"):
         journal.put(key + ":submit", intent)
     response = transport.submit(manifest["request"], wire, credential)
-    journal.put(
-        key + ":receipt",
-        dict(
-            contract="audio-recognition-http-receipt/1",
-            submit_ref=journal.ref(key + ":submit").model_dump(mode="json"),
-            status_code=response.status_code,
-            headers=response.headers,
-            raw_response_blob=journal.blob(
-                response.body, response.headers.get("content-type", "application/octet-stream")
-            ),
-            elapsed_ms=response.elapsed_ms,
-            complete=response.complete,
-            error=response.error,
-        ),
+    name = key + ":receipt"
+    media = response.headers.get("content-type", "application/octet-stream")
+    saved = journal.put_media(
+        [(response.body, media)],
+        lambda refs: {
+            name: dict(
+                contract="audio-recognition-http-receipt/1",
+                submit_ref=journal.ref(key + ":submit").model_dump(mode="json"),
+                status_code=response.status_code,
+                headers=response.headers,
+                raw_response_blob=refs[0],
+                elapsed_ms=response.elapsed_ms,
+                complete=response.complete,
+                error=response.error,
+            )
+        },
     )
+    return dict(delivery, intent=intent, receipt=saved[name])

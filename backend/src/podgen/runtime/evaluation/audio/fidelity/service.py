@@ -13,16 +13,12 @@ from .submission import submit
 
 
 def state(journal, config):
-    return _state(journal, config, latest(journal, config))
+    return _state(journal, latest(journal, config), revisions(journal, config.audit_id))
 
 
-def _state(journal, config, delivery):
+def _state(journal, delivery, history):
     key = delivery["key"]
-    processed = [
-        r
-        for r in revisions(journal, config.audit_id)
-        if from_receipt(r, journal.ref(key + ":receipt").model_dump(mode="json"))
-    ]
+    processed = [r for r in history if from_receipt(r, journal.ref(key + ":receipt").model_dump(mode="json"))]
     if processed and processed[-1]["result"]:
         return "candidates_generated"
     if processed and processed[-1]["failure"]:
@@ -88,7 +84,8 @@ def run(journal, config, transport, *, retry_policy=None, retry_if_rejected=None
                 return "budget_exhausted"
             rows = deliveries(journal, config)
         delivery = rows[-1]
-        current = _state(journal, config, delivery)
+        history = revisions(journal, config.audit_id)
+        current = _state(journal, delivery, history)
         if current not in ("prepared", "receipt_saved"):
             return current
         if current == "prepared":
@@ -107,7 +104,7 @@ def run(journal, config, transport, *, retry_policy=None, retry_if_rejected=None
                 or (shared and retry_policy is None and not admits(journal, config, reservation))
             ):
                 return "budget_exhausted"
-            submit(
+            delivery = submit(
                 journal,
                 config,
                 manifest,
@@ -118,10 +115,10 @@ def run(journal, config, transport, *, retry_policy=None, retry_if_rejected=None
                 credential,
                 transport,
             )
-            current = state(journal, config)
+            current = _delivery_status(delivery)
             if current != "receipt_saved":
                 return current
-        return process(journal, config, manifest)
+        return process(journal, config, manifest, delivery, history)
 
 
 def reprocess(journal, config, reason):
@@ -129,7 +126,8 @@ def reprocess(journal, config, reason):
         raise ContractError("fidelity_reprocess_reason_required")
     with journal.lock():
         manifest = prepare(journal, config)
-        receipt = latest(journal, config)["receipt"]
+        delivery = latest(journal, config)
+        receipt = delivery["receipt"]
         if (
             not receipt
             or not receipt["complete"]
@@ -137,4 +135,6 @@ def reprocess(journal, config, reason):
             or not 200 <= receipt["status_code"] < 300
         ):
             raise ContractError("fidelity_reprocess_requires_complete_success_receipt")
-        return process(journal, config, manifest, reason=reason)
+        return process(
+            journal, config, manifest, delivery, revisions(journal, config.audit_id), reason=reason
+        )
