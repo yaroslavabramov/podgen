@@ -1,8 +1,9 @@
 """Project/content/media identity, server-checked writes and bounded legacy verification."""
 
 import hashlib
+from contextlib import contextmanager
 
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from podgen.domain.errors import ContractError
 
@@ -14,6 +15,9 @@ from .s3_publication import create, error_code, missing
 class S3ObjectStore(StagedObjectStore):
     def __init__(self, client, bucket: str):
         self.client, self.bucket = client, bucket
+
+    def close(self):
+        self.client.close()
 
     def _address(self, project_id, ref):
         if not ref.storage_key.startswith(f"{project_id}/"):
@@ -27,6 +31,44 @@ class S3ObjectStore(StagedObjectStore):
             if missing(exc):
                 return None
             raise
+
+    def check_available(self, project_id, ref):
+        try:
+            head = self._head(project_id, ref)
+        except (ClientError, BotoCoreError) as error:
+            raise ContractError("media_storage_unavailable") from error
+        if not head or head["ContentLength"] != ref.byte_length or head.get("ContentType") != ref.media_type:
+            raise ContractError("blob_integrity_error")
+        checksum = head.get("ChecksumSHA256")
+        if checksum and head.get("ChecksumType") != "COMPOSITE" and "-" not in checksum:
+            if checksum != full_checksum(ref):
+                raise ContractError("blob_integrity_error")
+
+    @contextmanager
+    def open_range(self, project_id, ref, start, stop):
+        if not 0 <= start < stop <= ref.byte_length:
+            raise ContractError("invalid_media_range")
+        address = self._address(project_id, ref)
+        if start or stop < ref.byte_length:
+            address["Range"] = f"bytes={start}-{stop - 1}"
+        try:
+            result = self.client.get_object(**address)
+            try:
+                if (
+                    result["ContentLength"] != stop - start
+                    or result.get("ContentType") != ref.media_type
+                    or "Range" in address
+                    and result.get("ContentRange") != f"bytes {start}-{stop - 1}/{ref.byte_length}"
+                ):
+                    raise ContractError("blob_integrity_error")
+                yield result["Body"]
+            finally:
+                result["Body"].close()
+        except ClientError as error:
+            code = "blob_integrity_error" if missing(error) else "media_storage_unavailable"
+            raise ContractError(code) from error
+        except BotoCoreError as error:
+            raise ContractError("media_storage_unavailable") from error
 
     def publish(self, project_id, staged):
         ref = staged.reference(project_id)

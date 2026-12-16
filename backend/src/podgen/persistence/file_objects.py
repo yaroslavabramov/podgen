@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID
 
@@ -15,12 +16,33 @@ class FileObjectStore(StagedObjectStore):
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
 
+    def close(self):
+        # Each operation owns its file descriptor.
+        pass
+
     def _path(self, project_id: UUID, key: str):
         prefix = f"{project_id}/"
         path = (self.root / key).resolve()
         if not key.startswith(prefix) or not path.is_relative_to(self.root / str(project_id)):
             raise ContractError("invalid_blob_scope")
         return path
+
+    def check_available(self, project_id, ref):
+        with self.open_range(project_id, ref, 0, ref.byte_length):
+            pass
+
+    @contextmanager
+    def open_range(self, project_id, ref, start, stop):
+        if not 0 <= start <= stop <= ref.byte_length:
+            raise ContractError("invalid_media_range")
+        try:
+            with self._path(project_id, ref.storage_key).open("rb") as source:
+                if os.fstat(source.fileno()).st_size != ref.byte_length:
+                    raise ContractError("blob_integrity_error")
+                source.seek(start)
+                yield source
+        except OSError as error:
+            raise ContractError("blob_integrity_error") from error
 
     def stage(self, project_id, stream, media_type, **kwargs):
         scope = self.root / str(project_id)
