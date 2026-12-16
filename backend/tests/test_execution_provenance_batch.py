@@ -1,6 +1,7 @@
 """The cost of a runtime result must not multiply by its editorial generations."""
 
 from dataclasses import replace
+from io import BytesIO
 from uuid import uuid4
 
 import pytest
@@ -50,11 +51,20 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
             )
         roots.append(result)
     subject = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    payload = {"results": [ref.model_dump(mode="json") for ref in roots]}
+    audio = repo.save_blob(project, BytesIO(b"synthetic audio"), "audio/wav")
+    payload = {
+        "audio": audio.model_dump(mode="json"),
+        "results": [ref.model_dump(mode="json") for ref in roots],
+    }
     repo.append_runtime(project, subject, payload, audience="evaluator")
-    checks = []
+    checks, frontiers = [], []
 
     def observe(connection, cursor, sql, parameters, context, many):
+        if (
+            "FROM semantic_execution_links l JOIN execution_entries" in sql
+            or "FROM blobs b WHERE project_id=" in sql
+        ):
+            frontiers.append(parameters)
         if "AS stale_set" in sql and "execution_input_expansions" in sql:
             checks.append(parameters)
 
@@ -62,6 +72,9 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
     try:
         with read_operation(repo):
             assert repo.get_runtime(project, subject) == payload
+            # The root and its semantic children share a query with the WAV.
+            assert len(frontiers) == (generations + 1 + 63) // 64
+            assert sum(len(row.get("keys", [])) for row in frontiers) == 1
             expected_batches = (generations + 63) // 64
             assert len(checks) == expected_batches
             requested = [
@@ -204,3 +217,29 @@ def test_private_entry_denial_closes_legacy_artifact_links_like_a_full_graph_rea
     for action in (False, True):
         with repo.database.read_transaction() as tx, pytest.raises(AccessDenied):
             authorize(repo, tx, project, bound["set_id"], action=action)
+
+
+def test_blob_frontier_longer_than_runtime_frontier_cannot_skip_a_late_withdrawal(repo, scope):
+    from tests.authorization_helpers import withdraw_blob
+
+    project = scope[0]
+    blobs = [repo.save_blob(project, BytesIO(str(i).encode()), "audio/wav") for i in range(65)]
+    ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
+    body = dict(clips=[blob.model_dump(mode="json") for blob in blobs])
+    repo.append_runtime(project, ref, body)
+    batches = []
+
+    def count(connection, cursor, sql, parameters, context, many):
+        if "FROM blobs b WHERE project_id=" in sql:
+            batches.append(parameters["keys"])
+
+    event.listen(repo.database.engine, "before_cursor_execute", count)
+    try:
+        assert repo.get_runtime(project, ref) == body
+    finally:
+        event.remove(repo.database.engine, "before_cursor_execute", count)
+    assert [len(batch) for batch in batches] == [64, 1]
+    withdrawn = next(blob for blob in blobs if blob.storage_key == batches[-1][0])
+    withdraw_blob(repo, project, withdrawn)
+    with pytest.raises(AccessDenied):
+        repo.get_runtime(project, ref)

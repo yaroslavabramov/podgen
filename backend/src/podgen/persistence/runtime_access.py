@@ -1,9 +1,28 @@
 """Frontier reads of typed runtime references, without retaining semantic payloads."""
 
+from itertools import batched, zip_longest
+
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 
+from .blob_access import BLOB_FACTS
 from .database import query
 from .execution.entry_denials import ENTRY_DENIED
+
+_SOURCES = f"""
+SELECT l.runtime_record_id,e.entry_id,e.input_set_id,({ENTRY_DENIED}) AS denied
+FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
+WHERE l.project_id=:p AND l.runtime_record_id=ANY(CAST(:records AS uuid[]))
+"""
+
+# Runtime roots often introduce both blob and semantic references. Read those
+# independent frontiers together without multiplying their cardinalities.
+_SOURCES_WITH_BLOBS = f"""
+SELECT s.*,NULL::uuid AS project_id,NULL::text AS storage_key,NULL::text AS sha256,
+       NULL::bigint AS byte_length,NULL::text AS media_type,
+       NULL::boolean AS access_revoked,NULL::boolean AS evaluator_only
+FROM ({_SOURCES}) s
+UNION ALL SELECT NULL,NULL,NULL,NULL,b.* FROM ({BLOB_FACTS}) b
+"""
 
 
 class RuntimeFacts:
@@ -102,8 +121,7 @@ class RuntimeFacts:
             artifact_ids.update(ref.revision_id for ref in references if isinstance(ref, ArtifactRef))
             blob_keys.update(ref.storage_key for ref in references if isinstance(ref, BlobRef))
         self.artifacts.expand(artifact_ids)
-        self.blobs.load(project, blob_keys)
-        self._semantic_sources(project, loaded)
+        self._live_facts(project, loaded, blob_keys)
 
     def _accept(self, row):
         key = row["project_id"], row["record_id"]
@@ -125,27 +143,34 @@ class RuntimeFacts:
         refs.extend(BlobRef.model_validate(value) for value in row["blob_references"])
         self.references[key] = refs
 
-    def _semantic_sources(self, project, loaded):
-        pending = []
+    def _live_facts(self, project, loaded, blob_keys):
+        sources = []
         for identity in loaded:
             key = project, identity
-            if self.rows[key].get("reference_policy") == "acquisition-journal/2":
-                self.semantic_sources[key] = []
-            else:
-                pending.append(identity)
-        for offset in range(0, len(pending), 64):
-            batch = pending[offset : offset + 64]
-            for identity in batch:
-                self.semantic_sources[project, identity] = []
+            self.semantic_sources[key] = []
+            if self.rows[key].get("reference_policy") != "acquisition-journal/2":
+                sources.append(identity)
+        keys = self.blobs.pending(project, blob_keys)
+        for records, blobs in zip_longest(batched(sources, 64), batched(keys, 64)):
+            if not records:
+                self.blobs.load(project, blobs)
+                continue
             for row in query(
                 self.tx,
-                f"""SELECT l.runtime_record_id,e.entry_id,e.input_set_id,({ENTRY_DENIED}) AS denied
-                FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
-                WHERE l.project_id=:p AND l.runtime_record_id=ANY(CAST(:ids AS uuid[]))""",
+                _SOURCES_WITH_BLOBS if blobs else _SOURCES,
                 p=project,
-                ids=batch,
+                records=list(records),
+                keys=list(blobs or ()),
             ).mappings():
-                self.semantic_sources[project, row["runtime_record_id"]].append(dict(row))
+                if row["runtime_record_id"] is not None:
+                    self.semantic_sources[project, row["runtime_record_id"]].append(
+                        {
+                            field: row[field]
+                            for field in ("runtime_record_id", "entry_id", "input_set_id", "denied")
+                        }
+                    )
+                else:
+                    self.blobs.rows[project, row["storage_key"]] = row
 
     def payload(self, project, reference):
         # Caller authorizes the node first. A full body is fetched only for an

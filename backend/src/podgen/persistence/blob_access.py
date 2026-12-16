@@ -3,6 +3,13 @@
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.project_access import allows_evaluation
 
+BLOB_FACTS = """
+SELECT b.project_id,b.storage_key,b.sha256,b.byte_length,b.media_type,
+EXISTS(SELECT 1 FROM blob_access_revocations v WHERE v.project_id=b.project_id AND v.sha256=b.sha256) AS access_revoked,
+EXISTS(SELECT 1 FROM protected_byte_hashes c WHERE c.project_id=b.project_id AND c.sha256=b.sha256) AS evaluator_only
+FROM blobs b WHERE project_id=:p AND storage_key=ANY(:keys)
+"""
+
 
 def validate_identity(*, evaluator_only, access_revoked, purpose, role, public_only=False):
     if evaluator_only and (public_only or not allows_evaluation(purpose, role)):
@@ -27,20 +34,20 @@ class BlobFacts:
         self.repo, self.tx, self.role, self.rows = repo, tx, role, {}
         self.publication = publication
 
-    def load(self, project, keys):
-        keys = tuple(keys)
-        from .database import query
-
+    def pending(self, project, keys):
+        keys = set(keys)
         if self.publication is not None:
             self.publication.sync()
-        pending = [key for key in set(keys) if (project, key) not in self.rows]
+        return [key for key in keys if (project, key) not in self.rows]
+
+    def load(self, project, keys):
+        from .database import query
+
+        pending = self.pending(project, keys)
         for offset in range(0, len(pending), 64):
             for row in query(
                 self.tx,
-                """SELECT b.*,
-                EXISTS(SELECT 1 FROM blob_access_revocations v WHERE v.project_id=b.project_id AND v.sha256=b.sha256) AS access_revoked,
-                EXISTS(SELECT 1 FROM protected_byte_hashes c WHERE c.project_id=b.project_id AND c.sha256=b.sha256) AS evaluator_only
-                FROM blobs b WHERE project_id=:p AND storage_key=ANY(:keys)""",
+                BLOB_FACTS,
                 p=project,
                 keys=pending[offset : offset + 64],
             ).mappings():
