@@ -443,3 +443,48 @@ after. Allowing the expression to be inlined hid those calls but cost 311 ms.
 The release comparison runs ANALYZE and a checkpoint **before** starting
 the counters, exclusively on disposable PostgreSQL clusters. Production
 vacuuming and checkpoints remain enabled.
+
+### Private media and worker storage
+
+Two passes through [the native HTTP path](../../backend/tests/web/test_full_path.py)
+used PostgreSQL, local files and offline provider fixtures. Both passed playback,
+acceptance and download. The first pass already verified ranges. Grouping
+assembly reads and resolving the grant, recording and block hashes in one
+snapshot reduced work before opening storage. The second snapshot checks
+permissions after the read. The SQL counts below cover complete HTTP requests.
+
+| Request | Earlier SQL | Final SQL | Final audio bytes read |
+| --- | ---: | ---: | ---: |
+| 44-byte seek on a 432,102-byte master | 39 | 30 | 262,144 |
+| 44-byte seek on a 2,160,102-byte master | 47 | 30 | 262,144 |
+| Full accepted download after repair | 38 | 30 | 2,160,041 |
+| Cold waveform on the larger original master | 62 | 52 | 2,160,102 |
+| Saved waveform on that master | 40 | 30 | 0 |
+
+Playback and download went from four transactions to two. The two original
+masters reached 31 and 56 runtime records. Each seek loaded the immutable
+graph once. Peak Python allocations for the seeks were 0.77 and 0.88 MiB.
+These short fixtures fit in one 4 MiB delivery batch.
+
+A separate storage trial used independent writer and reader clients on a
+versioned loopback MinIO bucket. Starting from the resolved hosted binding
+with 67 linked runtime inputs, a 901-byte seek used 12 SQL statements and one
+262,144-byte GET. Sending 16 MiB used 27 statements and one 16 MiB GET. Live
+authorization ran at entry and after each of four batches. The immutable graph
+loaded once. Peak traced Python allocations were 12.5 MiB for the full read.
+The process reached 156 MiB RSS including fixture setup. This trial preceded
+the final snapshot consolidation and excludes episode resolution. A public
+cloud link and concurrent hour-long downloads were outside the measurement.
+
+The staged mixed publication used three SQL statements including the digest
+insert. Concurrent writers kept a single binding. Three concurrent cold seeks
+on a legacy local recording shared one full verification. Tests also covered
+same-length corruption, deleted and restored S3 versions, withdrawal during
+I/O, independent viewers and client disconnect. Three concurrent waveform
+readers on MinIO produced one GET. No waveform survived a denied cold read.
+
+Three consecutive writing locks each built one Unicode projection for two
+bindings to the same bytes. All handles closed between locks. Eviction,
+oversized documents, failed decoding and delayed child reads are covered by
+[the projection tests](../../backend/tests/test_verified_text.py). See the
+[retention and restore procedure](../../docs/podcast-production/blob-publication.md#retention-and-restore).

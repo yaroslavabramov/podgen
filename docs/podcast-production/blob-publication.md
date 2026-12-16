@@ -2,7 +2,7 @@
 
 `Repository.save_blob` owns authorization and database publication. The object store owns immutable bytes and storage integrity. `blob_staging` owns one temporary file for the operation; it reads the caller's stream once, in 1 MiB blocks, and verifies any supplied SHA256/length before network I/O. Temporary files are removed on normal completion and exceptions.
 
-The repository checks membership before accepting bytes, then checks current membership, evaluator classification and revocation after staging. It looks up `(project, SHA256, media type)` before uploading. After storage work it checks authorization again before publishing or returning the handle. No S3 call runs inside a database transaction. Public reads retain their existing authorization and full SHA256 verification.
+The repository checks membership before accepting bytes, then checks current membership, evaluator classification and revocation after staging. It looks up `(project, SHA256, media type)` before uploading. After storage work it checks authorization again before publishing or returning the handle. No S3 call runs inside a database transaction. Full reads verify the original SHA256. Audio ranges verify the aligned blocks described below.
 
 New keys contain project, complete content SHA256 and complete media-type SHA256. Existing database references, including historical random S3 keys and filesystem paths, remain unchanged. Content identity never confers access. A different project or media type has its own key and database row.
 
@@ -22,7 +22,83 @@ Owned multipart uploads are aborted on ordinary errors, including losing a condi
 
 The S3-compatible endpoint must support conditional PUT/complete, SHA256 part/object receipts and checksum-enabled HEAD. New writes fail closed if it omits required integrity receipts; there is no silent weakening for an incompatible endpoint. The tested SDK floor is boto3/botocore 1.43.124. HEAD requires permissions sufficient to distinguish a missing key and retrieve stored checksums (including applicable KMS permissions).
 
+## Hosted storage and playback
+
+Set `objects` in the API, worker and operator configurations to the same private,
+versioned S3 bucket. A filesystem path remains valid for a local installation.
+For example, a managed bucket can use the following object setting.
+
+```json
+{
+  "objects": {"bucket": "example-private-podcasts", "region": "us-east-1"}
+}
+```
+
+For a compatible service add an HTTPS `endpoint_url`. Plain HTTP is limited to
+loopback tests. The SDK resolves credentials for each process. Keep them out of
+configuration files and browser responses. Give the API read and checksum access
+only. Workers and publishing operators also need conditional uploads and multipart
+completion and abort. Reserve version restoration and deletion for operators.
+
+The API accepts an episode revision, completed audition or approved catalog
+identity. It resolves the exact linked recording on the server. Permission to
+read one recording never grants storage access to its other inputs. Each response
+can reuse immutable runtime links. Session, membership, publication, revision
+and source withdrawals are checked again after storage reads before releasing
+audio. An interruption or a failed check closes the object stream. Clients can
+resume with a new authorized range request and the original strong ETag.
+
+Staging computes SHA256 for each aligned 256 KiB audio block. The original blob
+registration statement also stores the ordered digest bytes in
+`media_block_hashes`. A 16 MiB file adds 2 KiB of hashes. One contiguous range
+uses a single aligned GET. Verification consumes at most 4 MiB at a time and
+trims the edges. A HEAD request transfers no audio. The first GET for a legacy
+recording verifies its original length and SHA256 in a streaming pass before
+persisting missing hashes. There is no upload or key migration.
+
+The first waveform request streams and verifies the complete recording before
+saving its 256 peaks. A PostgreSQL session lock per recording and derivative
+coordinates concurrent cold waveform or legacy hash builders across hosts.
+Up to two builders per API process may hold such connections. No SQL transaction
+or grant spans the remote read. A saved waveform requires only a storage
+availability check for the audio. Script timing comes from its own authorized
+timeline.
+
+## Retention and restore
+
+- **Worker scratch.** Give each worker private temporary space. A job keeps
+  at most 128 anonymous Unicode projections and 256 MiB in total. One larger
+  document can occupy the cache alone, up to four times its original byte
+  length. Job exit, cancellation and handoff to a later poll close the files.
+  Size the volume for all concurrent jobs, their largest individual documents,
+  upload staging and codec scratch. A standalone text reader owns its projection
+  until that reader is released.
+- **Failed writes.** Set the incomplete multipart expiry later than the longest
+  allowed active upload. After a crash, clean named staging files only after
+  the owning process has stopped. Quarantine unregistered keys for longer than
+  the upload and retry window. Before removal, exclude active writers and
+  reconcile against current blob rows, historical keys and every retained backup.
+  Avoid a bucket-wide expiry rule on completed objects.
+- **Shared and archived data.** Keep published objects and their versions while
+  any live, archived or recoverable record refers to them. Archiving an episode
+  changes its visibility in the library. Withdrawal blocks use immediately and
+  remains part of the authorization history. Shared samples retain their native
+  receipts even after catalog withdrawal.
+- **Backups.** Protect database backups and object versions together. Record the
+  database restore point and corresponding bucket versions. Retain those versions
+  through the last backup that needs them. Set the retention period and deletion
+  process for the deployment before accepting customer data.
+- **Restore.** Keep dispatch and public access closed. Restore PostgreSQL and
+  object versions to the same point, then apply later withdrawals, suspensions
+  and catalog revocations and invalidate old sessions. Verify stored lengths
+  and SHA256 against the restored bindings. Exercise a range, a waveform and a
+  denied read under separate principals. Reconcile later receipts, outstanding
+  holds and uncertain paid calls before enabling workers.
+
 ## Evidence
+
+The [private media checks](../../evals/reports/operations.md#private-media-and-worker-storage)
+cover complete HTTP reads, local and remote range costs, recovery and withdrawal.
 
 A historical comparison recorded 4 MiB and 64 MiB uploads against the original implementation at `31b545cb`. On the 64 MiB case, first publication went from 64 MiB uploaded and 128 MiB downloaded to 64 MiB uploaded and zero downloaded. A duplicate issued one HEAD, transferred no object body and reused one stored object. Integrated SQL-double counts were eight statements on first save and seven on duplicate. A loopback HTTP service separately checked native SDK checksums and multipart ordering. These results describe the measured doubles and loopback transport. Production PostgreSQL and an external S3 service were outside that trial.
 
