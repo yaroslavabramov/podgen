@@ -7,6 +7,40 @@ the [episode list](hosted.md#account-and-library) used two. The
 research. See [hosted qualification](hosted.md) for the worker, provider limits,
 playback and recovery.
 
+## Single writing journal
+
+Compared `691d5570` and `8d274f79` using separate PostgreSQL 17 databases,
+the file adapter and simulated providers. The [document](../../backend/benchmarks/test_episode_operation_scaling.py)
+and [handoff](../../backend/benchmarks/test_episode_handoffs.py) cases include
+export and completed resume. The last column counts top-level and nested
+PostgreSQL statements whose SQL mentioned any retired table. A mention
+counts even when a branch did no work. These counts overlap client SQL.
+
+| Operation | Client SQL before / after | Transactions before / after | Retired table mentions before / after |
+| --- | ---: | ---: | ---: |
+| One document | 1,296 / 1,291 | 429 / 428 | 47 + 93 / 0 |
+| 32 documents | 2,760 / 2,755 | 805 / 804 | 47 + 93 / 0 |
+| No follow-ups | 1,354 / 1,346 | 459 / 457 | 53 + 102 / 0 |
+| Four follow-ups | 3,367 / 3,351 | 1,069 / 1,063 | 73 + 131 / 0 |
+
+All four pairs matched on master SHA-256, provider calls, logical object calls
+and byte counts. Model requests matched after normalizing UUIDs and hex digests.
+The 32-document case read 5,668,754 bytes and published 3,221,821. Four
+follow-ups read 6,424,940 and published 3,470,942. PostgreSQL top-level calls
+on four follow-ups rose from 5,609 to 5,747 despite fewer client statements.
+
+Keep the single journal for simpler ownership. A speedup was not established.
+The 32-document pair took 11.11 / 21.85 seconds and peaked at 984 / 573 MiB.
+Another pair on populated databases took 11.23 / 13.36 seconds and peaked at
+1,001 / 954 MiB. Production latency and memory remain unverified.
+
+[Migration tests](../../backend/tests/test_writing_migrations.py) verify that
+older experiments block removal and that a clean database has no former tables.
+[Projection tests](../../backend/tests/test_execution_projection_writes.py)
+verify that existing current descriptors survive the upgrade and accept new
+events. The [stage lookup](../../backend/tests/test_execution_control_growth.py)
+reads one matching row with 4,096 unrelated attempts.
+
 ## Reusing writing results and reading live access facts
 
 The [document](../../backend/benchmarks/test_episode_operation_scaling.py) and
@@ -129,7 +163,7 @@ After separating the runtime, provider and storage packages, the same test used 
 
 The project access and episode checkpoint changes kept all four counters above unchanged. The first separate runs took 12.87 and 17.32 seconds, with other tests populating the database between runs. Repeating both versions back to back on that populated database took 13.84 and 13.36 seconds with peak process memory of 1.11 and 1.10 GB. Neither comparison establishes a speed change. Both used local transports and resumed without another provider call. The [interrupted reservation test](../../backend/tests/test_episode_progress.py) also stopped before the child journal existed and resumed the saved command without repeating research.
 
-The [journal lookup test](../../backend/tests/test_execution_control_growth.py) read two parent records with two SQL statements at 0, 128 and 4,096 unrelated events. The query plan visited two rows at the largest size. The [event reader test](../../backend/tests/test_model_turn_batch_reads.py) checks the actual groups of identifiers sent to PostgreSQL and the full ordered contents of 129 events.
+The former journal lookup test read two parent records with two SQL statements at 0, 128 and 4,096 unrelated events. The query plan visited two rows at the largest size. The [event reader test](../../backend/tests/test_model_turn_batch_reads.py) checks the actual groups of identifiers sent to PostgreSQL and the full ordered contents of 129 events.
 
 An older staging format still checks access to the entire input set. Revoking the unused fixed plan can therefore block an own-plan run even though the selector omitted the text. The [access regression tests](../../backend/tests/test_own_plan.py) distinguish selection from authorization.
 
