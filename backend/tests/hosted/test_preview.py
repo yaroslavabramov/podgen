@@ -158,6 +158,22 @@ def test_drift_after_consent_cannot_write_or_charge(preview, monkeypatch, change
     assert preview.browser.post(prepare, json=preview.body).json()["id"] != saved["id"]
 
 
+def test_preview_budget_refusal_releases_hold_without_episode_continuation(preview, monkeypatch):
+    monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.001")
+    saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
+    job, url, consent = start(preview, saved)
+    balance = preview.root + "/funding"
+    assert preview.browser.get(balance).json()["held_credits"] == 3
+    failed = Worker(preview.queue).execute(job)
+    assert failed["status"] == "failed" and failed["error_code"] == "run_cost_budget_exceeded"
+    assert native_rows(preview)["dispatches"] == 0
+    assert not preview.models.requests and not preview.speech.calls
+    assert preview.browser.post(url + "/start", **consent).status_code == 409
+    wallet = preview.browser.get(balance).json()
+    assert wallet["available_credits"] == 10 and wallet["held_credits"] == 0
+    assert [row["kind"] for row in wallet["entries"]] == ["release", "hold", "credit"]
+
+
 def test_worker_rejects_mismatched_approval_and_altered_body(preview):
     saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
     job, _, _ = start(preview, saved)

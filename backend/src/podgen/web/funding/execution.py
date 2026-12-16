@@ -195,6 +195,10 @@ def close(tx, job, status, code=None, result=None, *, policy):
     elif (
         status in ("cancelled", "failed")
         and not pending.uncertain
-        and (code != COST_FAILURE or continuation.exhausted(tx, policy, purchase))
+        and (
+            purchase["service"] != "episode"
+            or code != COST_FAILURE
+            or continuation.exhausted(tx, policy, purchase)
+        )
     ):
         ledger.settle(tx, project, purchase, capture=False)

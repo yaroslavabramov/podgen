@@ -52,9 +52,7 @@ def available(tx, store, run_id, stop):
 
 
 def exhausted(tx, policy, purchase):
-    """Only a durable, priced refusal can release a hold on a writing stop."""
-    if purchase["service"] != "episode":
-        return False
+    """Only a durable, priced refusal can release an episode hold on a writing stop."""
     row = one(
         tx,
         """SELECT progress->CAST(:summary AS text)->'retry_cost' AS retry FROM episode_production_runs
