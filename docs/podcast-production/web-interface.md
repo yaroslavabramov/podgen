@@ -135,28 +135,32 @@ object I/O releases the snapshot and clears both sets of facts.
 Procrastinate 3.12.0 owns delivery, scheduling, worker heartbeats
 and concurrency on the same PostgreSQL database. `web_commands` and
 `web_auditions` retain the authorized request, progress and outcome. A
-[trigger](../../backend/migrations/versions/0062_native_jobs.py) binds a new
+[trigger](../../backend/migrations/versions/0063_delivery_scope.py) binds a new
 delivery ID in the transaction that admits or defers work. No request text,
 credentials or customer identity travels in task arguments. Cancellation
 removes a pending delivery. A stale ID cannot activate a later confirmation.
 
 [Workers](../../backend/src/podgen/web/jobs/delivery.py) consume the oldest
 eligible delivery at equal priority. Busy projects can have consecutive turns.
-All commands for one project share a Procrastinate mutex across routes.
-Previews have a separate project mutex. Delayed jobs yield until due.
+Generation and previews each have a separate mutex per project. Acceptance
+and research polling share a mutex per episode, so another episode can be
+accepted while generation runs or is paused. Delayed jobs yield until due.
 A reserved slot handles acceptance and polling. Up to three generation
 slots are split between episodes and previews. Each consumer polls once
 per second through the stock Psycopg connector. Each handoff waits for
 the previous task to release its mutex and the next consumer to poll.
 
 Only a queued operation matching the current delivery can start work.
-Procrastinate retries admission after two seconds if the grant is busy
-or spending is paused. Progress, dispatch, production writes and settlement
+Procrastinate waits two seconds between admission attempts during a spending
+pause. A transient database failure can retry up to three times within the
+delivery attempt budget. A permanent SQL error interrupts admission immediately.
+Progress, dispatch, production writes and settlement
 lock the native delivery and verify its worker ID in the writing transaction.
 Graceful shutdown lets Procrastinate drain the tasks and maintain its heartbeat.
 
 Every 30 seconds a worker asks Procrastinate to prune workers silent for
-30 seconds. Recovery retries abandoned deliveries only for queued operations.
+30 seconds. Recovery replaces an abandoned delivery only for queued operations.
+A fresh ID prevents a late acknowledgement from deleting the replacement.
 A started operation without a live delivery becomes interrupted. Restart
 requires explicit user action. A preview needs fresh confirmation. Reconcile
 uncertain provider submissions before any retry.

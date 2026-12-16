@@ -12,6 +12,33 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Delivery, playback and publication through migration 0065
+
+One [editor order](../../backend/tests/hosted/test_order_lifecycle.py) per version ran against PostgreSQL 17 with the real worker, file storage and simulated providers. The order covered a research poll, production, playback and acceptance.
+
+| Measurement | `6f925d3e` | After 0065 |
+| --- | ---: | ---: |
+| SQLAlchemy statements | 1,599 | 1,573 |
+| Application transactions | 534 | 533 |
+| Standalone runtime ID lookups | 43 | 20 |
+| PostgreSQL top-level calls | 2,932 | 2,917 |
+| Nested calls | 2,002 | 2,012 |
+| Peak process RSS, MiB | 1,241 | 1,195 |
+| Test duration, seconds | 8.93 | 16.65 |
+
+Both runs served 20 HTTP requests and returned identical 432,102-byte audio. Each read 5,104,785 bytes and published 3,393,419. Both made one simulated research submission and poll, 17 counts, 17 model submissions, one synthesis and one recognition. Combining the publication lock and replay lookup saved round trips. Native queue polls increased from 15 to 23 during the longer run. These samples establish neither a speedup nor a memory improvement.
+
+[Crash recovery](../../backend/tests/hosted/test_procrastinate.py) replaced a stalled delivery before admission. With the old consumer deliberately released after the replacement was claimed, Procrastinate logged a missing job on the late acknowledgement. The new delivery completed once. Started operations remained interrupted. The [MinIO test](../../backend/tests/hosted/test_waveform_storage.py) observed no audio GET during waveform reads, concurrent opens, withdrawal or object restoration. Missing block hashes now fail before download. The API pool no longer reserves two sessions for checksum builders.
+
+The [index benchmark](../../backend/benchmarks/reusable_source_index.py) included construction and the first search on preloaded synthetic documents, with deterministic inference doubles. Each second pass used a fresh run ID on the same database.
+
+| Documents × 4,000 characters | Cold SQL before → after | Warm SQL before → after | Stored vector bytes on both revisions |
+| --- | ---: | ---: | ---: |
+| 8 | 38 → 33 | 28 → 23 | 36,960 |
+| 32 | 56 → 51 | 28 → 23 | 147,840 |
+
+At 32 documents each cold pass embedded 96 chunks. Neither second pass tokenized or embedded document text. Each pass embedded one query. Peak traced Python allocations for 32 documents were 4.32 → 4.28 MB cold and 3.54 → 3.53 MB warm. The benchmark excludes native model memory, storage fetches, provider traffic and network byte counts.
+
 ## Editor order after the writing and storage changes
 
 One [complete order](../../backend/tests/hosted/test_order_lifecycle.py) per
