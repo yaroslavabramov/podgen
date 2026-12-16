@@ -9,7 +9,8 @@ from .execution.reads import current_inputs
 from .read_authorization import read_connection
 
 
-def _authorize(repo, tx, project, references, *, existing_only=False):
+def require_in_snapshot(repo, tx, project, references, *, existing_only=False):
+    """One provenance and dependency policy for values, byte bindings and plain reads."""
     facts = access_facts(repo, tx).runtimes
     facts.require(repo, project, references, use_bindings=True)
     if existing_only:
@@ -39,7 +40,7 @@ def authorize_many(repo, project, references):
         return
     with read_connection(repo) as tx:
         repo.authorize_project(tx, project)
-        _authorize(repo, tx, project, references)
+        require_in_snapshot(repo, tx, project, references)
 
 
 @current_inputs
@@ -53,7 +54,7 @@ def read_many(repo, project, references, *, existing_only=False):
         selected = {}
         for offset in range(0, len(references), 64):
             batch = references[offset : offset + 64]
-            checked = _authorize(repo, tx, project, batch, existing_only=existing_only)
+            checked = require_in_snapshot(repo, tx, project, batch, existing_only=existing_only)
             selected.update((ref.record_id, ref) for ref in checked)
         return {
             selected[row["record_id"]]: row["payload"]

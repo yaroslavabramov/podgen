@@ -303,14 +303,8 @@ class Repository:
 
         authorize_many(self, project_id, tuple(references))
 
-    @current_inputs
     def get_runtime(self, project_id, ref):
-        with read_connection(self) as tx:
-            self._runtime(tx, project_id, ref)
-            from .access_facts import access_facts
-
-            facts = access_facts(self, tx)
-            return facts.runtimes.payload(project_id, ref)
+        return self.get_runtime_many(project_id, (ref,))[0]
 
     def get_runtime_many(self, project_id, references):
         """Read at most 64 requested bodies in order, preserving duplicate references.

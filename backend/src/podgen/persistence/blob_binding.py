@@ -27,7 +27,9 @@ def authorize_binding(repo, project, reference, blob, prepared=None):
                 ):
                     raise AccessDenied()
             else:
-                repo._runtime(tx, project, reference)
+                from .runtime_reads import require_in_snapshot
+
+                require_in_snapshot(repo, tx, project, (reference,))
                 if blob not in facts.runtimes.references[project, reference.record_id]:
                     raise AccessDenied()
             repo._check_blob(tx, project, blob)

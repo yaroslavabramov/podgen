@@ -185,14 +185,3 @@ class RuntimeFacts:
                     )
                 else:
                     self.blobs.rows[project, row["storage_key"]] = row
-
-    def payload(self, project, reference):
-        # Caller authorizes the node first. A full body is fetched only for an
-        # explicit public read and is never retained in authorization facts.
-        return query(
-            self.tx,
-            "SELECT payload FROM runtime_records WHERE project_id=:p AND record_id=:r AND record_kind=:k",
-            p=project,
-            r=reference.record_id,
-            k=reference.record_kind,
-        ).scalar_one()

@@ -34,6 +34,16 @@ class AudioJournal:
     def read_operation(self):
         return self.base.read_operation()
 
+    def read(self, ref):
+        return self.read_many((ref,))[0]
+
+    def read_many(self, refs):
+        """Audio records are immutable runtime roots, never private writing aliases."""
+        with read_operation(self.repo):
+            with read_connection(self.repo) as tx:
+                self.base.authorize(tx)
+            return self.repo.get_runtime_many(self.project, refs)
+
     def get_many(self, keys):
         keys = tuple(keys)
         if len(keys) > 64:

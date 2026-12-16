@@ -13,14 +13,16 @@ def resolve(journal, ref):
 
 
 def _resolve(journal, ref):
-    result = journal.base.read(ref)
+    result = journal.read(ref)
     if result.get("contract") != "audio-evaluation-assembly-result/1":
         raise ContractError("fidelity_subject_is_not_assembly")
     try:
         key = prefix(UUID(result["assembly_id"]))
     except (ValueError, KeyError) as error:
         raise ContractError("fidelity_invalid_assembly_identity") from error
-    manifest = journal.get(key + ":manifest")
+    manifest, source = journal.read_many(
+        (journal.ref(key + ":manifest"), RuntimeRef.model_validate(result["source_ref"]))
+    )
     if (
         not manifest
         or journal.ref(key + ":result") != ref
@@ -32,7 +34,6 @@ def _resolve(journal, ref):
         or result["configuration_hash"] != manifest["configuration_hash"]
     ):
         raise ContractError("fidelity_assembly_outside_comparison")
-    source = journal.base.read(RuntimeRef.model_validate(result["source_ref"]))
     if (
         source["source_script_hash"] != result["source_script_hash"]
         or source["source_script_ref"] != result["source_script_ref"]
@@ -44,7 +45,7 @@ def _resolve(journal, ref):
         refs = dict.fromkeys(RuntimeRef.model_validate(part["source_ref"]) for part in manifest["parts"])
         refs.pop(RuntimeRef.model_validate(result["source_ref"]), None)
         voices = merged_voices(
-            row["source"] for batch in batched(refs, 64) for row in journal.base.read_many(batch)
+            row["source"] for batch in batched(refs, 64) for row in journal.read_many(batch)
         )
         if voices:
             source = dict(source, source=dict(source["source"], speaker_voices=voices))

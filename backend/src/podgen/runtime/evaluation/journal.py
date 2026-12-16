@@ -130,7 +130,9 @@ class EvaluationJournal:
             row = self.run(run_id)
             if row is None:
                 raise AccessDenied()
-            return self.read(RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"]))
+            # The run FK identifies a runtime record, never a private execution alias.
+            ref = RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"])
+            return self.repo.get_runtime(self.project, ref)
 
     def create_run(self, command, manifest):
         fingerprint = digest(command_payload(command))
