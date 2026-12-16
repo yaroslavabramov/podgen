@@ -78,7 +78,8 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
 
     # The first local start cannot have older receipts. After any interruption
     # restore from the journal. The intent CAS still precedes provider dispatch.
-    first = journal.execution.take_first_start(root)
+    fresh = journal.execution.take_first_start(root)
+    first = fresh is not None
     history = ResearchHistory(journal, root, first=first)
     start_turn, prefix_receipts = resume_lineage(
         journal, history.ancestors, receipt_metadata=history.result_metadata
@@ -107,7 +108,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             output_tokens=None if usage["unknown"] else usage["known_output"],
         )
         return gateway._output_text(root, response, web_search=search_enabled)
-    original, original_record = journal.request_snapshot(root)
+    original, original_record = fresh if first else journal.request_snapshot(root)
     task = original if len(history.ancestors) == 1 else journal.request(history.ancestors[0])
     execution_contract = dict(
         contract, definitions=role_definitions(contract, root["stage"], profile.provider)

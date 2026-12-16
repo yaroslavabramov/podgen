@@ -95,6 +95,7 @@ class ModelGateway:
             limits=limits,
             totals=totals,
             guard=guard,
+            request_snapshot=self.journal.execution.take_first_start(invocation),
             manifest_snapshot=manifest_snapshot,
         )
 

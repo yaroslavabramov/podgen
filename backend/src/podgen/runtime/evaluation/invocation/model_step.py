@@ -43,7 +43,6 @@ class ModelStep:
                 run_id=invocation["run_id"],
                 invocation_id=invocation["invocation_id"],
             )
-        from podgen.domain.contracts.common import RuntimeRef
         from podgen.domain.errors import AccessDenied, ContractError
         from podgen.runtime.evaluation.wire_budget import check_tokens, check_visible, visible_sizes
 
@@ -54,13 +53,9 @@ class ModelStep:
             step.phase.absorb(pending_receipt, prepend=True)
         try:
             with j.read_operation():
-                if request_snapshot is None:
-                    body = j.request(invocation)
-                    record = j.read(
-                        RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
-                    )
-                else:
-                    body, record = request_snapshot
+                body, record = (
+                    request_snapshot if request_snapshot is not None else j.request_snapshot(invocation)
+                )
                 manifest = (
                     manifest_snapshot if manifest_snapshot is not None else j.manifest(invocation["run_id"])
                 )

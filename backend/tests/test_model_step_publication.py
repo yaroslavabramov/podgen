@@ -612,3 +612,66 @@ def test_root_usage_overflow_does_not_roll_back_received_response(repo, scope):
     ref = RuntimeRef(record_kind="tool_execution", record_id=receipts[-1]["record_id"])
     assert journal.read_blob(ref, BlobRef.model_validate(journal.read(ref)["response_blob"])) == received[-1]
     assert len(received) == 2
+
+
+def test_new_commission_hands_off_exact_bytes_once_even_if_the_caller_changes_its_copy(repo, scope):
+    from tests.support.model_step_publication import create_run
+
+    journal, command, _ = create_run(repo, scope)
+    body = {"input": ["Original, with punctuation."]}
+    context = {"profile_ref": command.writer_profile_ref.model_dump(mode="json"), "roles": ("one",)}
+    row = journal.prepare(command.run_id, "draft", body, context)
+    body["input"].clear()
+    context["profile_ref"].clear()
+    cold = EvaluationJournal(repo, scope[0])
+    assert cold.execution.take_first_start(row) is None
+    assert journal.execution.take_first_start(row) == cold.request_snapshot(row)
+    assert journal.execution.take_first_start(row) is None
+
+
+def test_withdrawn_request_cannot_dispatch_from_the_local_handoff(repo, scope, monkeypatch):
+    from podgen.persistence.database import query
+    from tests.support.model_step_publication import priced_reader
+
+    project, _ = scope
+    journal, command, row, profile, _ = priced_reader(repo, project)
+    manifest = journal.manifest(command.run_id)
+    with repo.database.transaction() as tx:
+        result = query(
+            tx,
+            """INSERT INTO execution_entry_denials
+               SELECT project_id,entry_id,:event,'request withdrawn' FROM execution_entries
+               WHERE project_id=:p AND run_id=:r AND attempt_id=:a""",
+            event=uuid4(),
+            p=project,
+            r=command.run_id,
+            a=row["invocation_id"],
+        )
+        assert result.rowcount == 1
+    monkeypatch.setattr(journal, "request_snapshot", lambda *_: pytest.fail("request was reloaded"))
+    provider = SimpleNamespace(count=lambda *_: pytest.fail("counted a withdrawn request"))
+    with pytest.raises(AccessDenied):
+        ModelGateway(journal, lambda _: provider).invoke(
+            row,
+            profile,
+            limits=command.limits,
+            totals=dict(input=0, output=0),
+            guard=lambda: None,
+            manifest_snapshot=manifest,
+        )
+
+
+def test_interruption_before_dispatch_expires_the_pending_handoff(repo, scope):
+    from tests.support.model_step_publication import create_run
+
+    journal, command, _ = create_run(repo, scope)
+    with journal.lock(command.run_id):
+        row = journal.prepare(
+            command.run_id,
+            "draft",
+            {"input": []},
+            {"profile_ref": command.writer_profile_ref.model_dump(mode="json")},
+        )
+    with journal.lock(command.run_id):
+        assert journal.execution.take_first_start(row) is None
+        assert journal.request(row) == {"input": []}

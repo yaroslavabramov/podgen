@@ -67,6 +67,11 @@ def test_cold_restore_reuses_provenance_discards_bodies_and_rechecks_withdrawal(
                 "event_metadata",
                 lambda _: pytest.fail("fresh attempt tried to restore old provider events"),
             )
+            local.setattr(
+                journal,
+                "request_snapshot",
+                lambda _: pytest.fail("fresh attempt fetched the request it just published"),
+            )
             invoke(gateway, root, model, limits)
         assert not journal.execution.take_first_start(root)
 

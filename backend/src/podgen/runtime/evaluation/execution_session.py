@@ -1,5 +1,7 @@
 """One run's prepared inputs and expected coordinator revision; no permission cache."""
 
+import json
+
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.references import walk_values
@@ -98,15 +100,25 @@ class ExecutionSession:
         self._head_run, self._head = run_id, head
         self._issued = None
 
-    def issued(self, row):
-        """Only a new root inserted by this caller can start with empty history."""
+    def issued(self, row, body, record):
+        """Hand off only a newly committed role, with its exact request bytes."""
         if not row["attempt_index"] and row["attempt_kind"] == "role":
-            self._issued = dict(row)
+            self._issued = dict(row), body, record
 
     def take_first_start(self, row):
-        """One shot. A resume, retry, different owner or later commit must restore."""
+        """Consume once. Resume, retries and subsequent commits read the archive.
+
+        This transports content only. The dispatch checkpoint still checks
+        the request owner, withdrawals and the expected head before sending.
+        """
         issued, self._issued = self._issued, None
-        return issued is not None and issued == row
+        if issued is None or issued[0] != row:
+            return None
+        return json.loads(issued[1]), issued[2]
+
+    def end_lease(self, run_id):
+        if self._issued is not None and self._issued[0]["run_id"] == run_id:
+            self._issued = None
 
     def invalidate(self):
         self._issued = None

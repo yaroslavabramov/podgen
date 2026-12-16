@@ -19,13 +19,14 @@ JSON_COLUMNS = (
 )
 
 
-def _json(value):
+def archive_value(value):
+    """Detach a JSON-shaped value using the same representation as private/3 storage."""
     if isinstance(value, UUID):
         return str(value)
     if isinstance(value, dict):
-        return {key: _json(child) for key, child in value.items()}
+        return {key: archive_value(child) for key, child in value.items()}
     if isinstance(value, (tuple, list)):
-        return [_json(child) for child in value]
+        return [archive_value(child) for child in value]
     return value
 
 
@@ -39,8 +40,8 @@ def content(command):
         step_index=command.step_index,
         input_set_id=str(command.input_set_id),
         observation_no=command.observation_no,
-        data=_json(command.data),
-        views=_json(command.views),
+        data=archive_value(command.data),
+        views=archive_value(command.views),
         objects={slot: obj.reference.model_dump(mode="json") for slot, obj in command.objects.items()},
         object_origins={
             slot: str(obj.owner_entry_id)
@@ -48,8 +49,8 @@ def content(command):
             if isinstance(obj, PrivateObjectUse)
         },
         parents=[str(parent) for parent in command.parents],
-        head=_json(asdict(command.head)),
-        charges=_json([asdict(charge) for charge in command.charges]),
+        head=archive_value(asdict(command.head)),
+        charges=archive_value([asdict(charge) for charge in command.charges]),
         semantic_result=dict(
             reference=command.semantic_result.reference.model_dump(mode="json"),
             payload=command.semantic_result.payload,

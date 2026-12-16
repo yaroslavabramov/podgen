@@ -57,6 +57,7 @@ class EvaluationJournal:
                 with text_projections():
                     yield
             finally:
+                self.execution.end_lease(run_id)
                 query(connection, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=key)
 
     def blob(self, data, media="application/json"):

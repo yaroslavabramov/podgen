@@ -36,7 +36,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
     )
     input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot)
-    original, original_record = journal.request_snapshot(root)
+    original, original_record = journal.execution.take_first_start(root) or journal.request_snapshot(root)
     allowed_choices = {"auto"}
     if (
         start_turn == contract["max_model_turns"] - 1
