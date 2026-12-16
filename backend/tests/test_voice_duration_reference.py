@@ -1,7 +1,6 @@
 """Saved metadata calibration, compact real requests and historical serialization."""
 
 from copy import deepcopy
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -199,47 +198,24 @@ def test_old_assignment_shape_and_language_scope():
             )
 
 
-def test_actual_targeted_research_request_omits_internal_estimate(monkeypatch):
+def test_actual_targeted_research_request_omits_internal_estimate():
     import json
 
     from podgen.research.hosted import provider
     from podgen.research.line import pinning
-    from podgen.research.materials import research_requests as module
-    from podgen.research.materials.resolver import ResearchMaterialResolver
+    from podgen.research.line.commissions import commission
+    from podgen.research.materials.followup import configuration
 
     materials, *_ = materials_with_estimate()
-    captured = []
-
-    class Journal:
-        def __init__(self, repo, project, run_id):
-            self.run_id = run_id
-
-        def get(self, key):
-            return dict(config=dict(instructions="Research", profile={})) if key == "manifest" else None
-
-        def ref(self, key):
-            return RuntimeRef(record_kind="tool_execution", record_id=self.run_id)
-
-    def capture(child, config):
-        captured.append(config)
-        return dict(request_hash="hash")
-
-    monkeypatch.setattr(module, "ResearchJournal", Journal)
-    monkeypatch.setattr(module, "prepare", capture)
-    preparation = dict(research_run_id=str(uuid4()))
-    store = SimpleNamespace(
-        repo=SimpleNamespace(get_runtime=lambda project, ref: dict(preparation=preparation)),
-        project=uuid4(),
-        put=lambda *args: None,
-        ref=lambda *args: RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
-    )
-    resolver = ResearchMaterialResolver(store, materials, research_backend=pinning.VERSION)
-    module.resolve_research(
-        resolver, store, "key", dict(question="Question", reason="Reason"), uuid4(), lambda: None
+    config = configuration(
+        uuid4(),
+        materials,
+        dict(question="Question", reason="Reason"),
+        commission(pinning.VERSION, bound=False),
+        None,
     )
     expected = materials.packet.assignment.model_dump(mode="json")
     expected.pop("duration_estimate")
-    (config,) = captured
     assert config.assignment["episode_assignment"] == expected
     assert "duration_estimate" not in json.dumps(provider.prepare(config))
 

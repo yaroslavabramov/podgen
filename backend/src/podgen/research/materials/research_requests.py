@@ -1,72 +1,25 @@
 """Suspend a check on a concrete research question and import its completed answer."""
 
 import asyncio
-from uuid import UUID, uuid5
+from uuid import uuid5
 
 from podgen.domain.errors import ContractError
-from podgen.research.hosted.contracts import LINE_SYNTHESIS, ResearchConfig
+from podgen.research.hosted.contracts import LINE_SYNTHESIS
 from podgen.research.hosted.corpus_acquisition import acquire_corpus, document_url, same_document
-from podgen.research.hosted.journal import ResearchJournal
-from podgen.research.hosted.service import prepare
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import DocumentAdmissions, admit_report
 from .sections import source_mapping
 
 
-def original_run(resolver, store):
-    return ResearchJournal(store.repo, store.project, UUID(resolver.preparation["research_run_id"]))
-
-
-def resolve_research(resolver, store, key, arguments, operation_id, guard, *, parent=None):
-    original = original_run(resolver, store)
-    if parent is None:
-        parent = original.get("manifest")["config"]
-    child = ResearchJournal(store.repo, store.project, uuid5(operation_id, "targeted-research"))
-    episode_assignment = resolver.materials.packet.assignment.model_dump(mode="json")
-    episode_assignment.pop("duration_estimate", None)
-    targeted = arguments.get("research_contract") == "targeted-script-context/1"
+def resolve_research(resolver, store, key, arguments, operation_id, guard):
     from podgen.research.line.commissions import commission
 
-    from .targeted import INSTRUCTIONS
+    from .followup import open_job
 
+    targeted = arguments.get("research_contract") == "targeted-script-context/1"
     line = commission(resolver.research_backend, bound=targeted)
-    config = ResearchConfig(
-        run_id=child.run_id,
-        instructions=line.instructions if line else INSTRUCTIONS if targeted else parent["instructions"],
-        profile=line.profile if line else parent["profile"],
-        assignment=dict(
-            user_request=arguments["question"],
-            output_language=resolver.materials.output_language,
-            scope=dict(source_mode="open_web"),
-            reason=arguments["reason"],
-            **(
-                dict(
-                    script_context={
-                        k: v
-                        for k, v in (arguments.get("script_context") or {}).items()
-                        if k in {"anchors", "utterances"}
-                    }
-                )
-                if targeted
-                else dict(episode_assignment=episode_assignment)
-            ),
-            task="Resolve this specific open question; do not repeat the general episode research.",
-        ),
-    )
-    manifest = prepare(child, config)
-    handoff = dict(
-        contract="targeted-research-handoff/2" if targeted else "targeted-research-handoff/1",
-        **(dict(script_binding=arguments.get("script_context")) if targeted else {}),
-        child_run_id=str(child.run_id),
-        question=arguments["question"],
-        reason=arguments["reason"],
-        request_hash=manifest["request_hash"],
-        parent_report_ref=original.ref("result").model_dump(mode="json"),
-        request_ref=child.ref("manifest").model_dump(mode="json"),
-    )
-    store.put(key + ":handoff", handoff)
-    result = child.get("result")
+    child, handoff, result = open_job(resolver, store, key, arguments, operation_id, line)
     if not result:
         return MaterialResolution(
             dict(

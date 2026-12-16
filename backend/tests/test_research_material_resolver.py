@@ -69,6 +69,10 @@ def test_specific_research_handoff_resumes_same_question_and_separates_report_fr
     assert child.get("manifest")["config"]["assignment"]["user_request"] == args["question"]
     assert "parent_report_ref" not in child.get("manifest")["config"]["assignment"]
     assert "record_kind" not in child.get("manifest")["request"]["body"]["input"]
+    monkeypatch.setattr(
+        "podgen.research.materials.followup.prepare",
+        lambda *_: pytest.fail("Resuming a recorded handoff must not prepare another provider request"),
+    )
     assert (
         resolver.resolve("request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None)
         == pending
