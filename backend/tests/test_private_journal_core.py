@@ -135,8 +135,7 @@ def test_head_explicit_clear_and_unknown_submit_cannot_restart(private):
         ("UPDATE execution_series_resources SET binding='{}'::jsonb", AccessDenied, "reference_unavailable"),
     ],
 )
-def test_source_binding_is_checked_again_after_upload(private, monkeypatch, mutation, error, reason):
-    from podgen.persistence.private_journal import writer
+def test_source_binding_is_checked_at_commit(private, mutation, error, reason):
 
     repo, project, command = private
     with repo.database.read_transaction() as tx:
@@ -154,23 +153,16 @@ def test_source_binding_is_checked_again_after_upload(private, monkeypatch, muta
         payload=dict(source=source, body=obj.reference.model_dump(mode="json")),
     )
     command = replace(command, views=(view,), objects=dict(raw=obj))
-    upload = writer.upload
-
-    def change_binding(repo, project, values):
-        versions = upload(repo, project, values)
-        with repo.database.transaction() as tx:
-            result = query(
-                tx,
-                f"""{mutation}
-                WHERE project_id=:p AND run_id=:r AND resource_kind='runtime' AND identity=:i""",
-                p=project,
-                r=command.run_id,
-                i=source["record_id"],
-            )
-            assert result.rowcount == 1
-        return versions
-
-    monkeypatch.setattr(writer, "upload", change_binding)
+    with repo.database.transaction() as tx:
+        result = query(
+            tx,
+            f"""{mutation}
+            WHERE project_id=:p AND run_id=:r AND resource_kind='runtime' AND identity=:i""",
+            p=project,
+            r=command.run_id,
+            i=source["record_id"],
+        )
+        assert result.rowcount == 1
     with pytest.raises(error, match=reason):
         commit(repo, project, command)
     with repo.database.read_transaction() as tx:

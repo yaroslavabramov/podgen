@@ -63,16 +63,17 @@ Missing waveform metadata raises `master_waveform_unavailable`.
 
 The [scheduled sweep](hosted-deployment.md#scheduled-storage-cleanup) scans
 current keys one S3 page at a time. It checks old content-addressed keys against
-both `blobs` and `execution_objects` in batches. Unknown projects, legacy paths,
+the `blobs` catalog in batches. Private journal bytes live in PostgreSQL
+from migration 0066 onward. Unknown projects, legacy paths,
 multiple versions, delete markers and missing or inconsistent upload metadata
 are outside its scope. It never downloads the body.
 
 For each candidate the operator takes the same project write lock as the
-publishers, rereads both catalogs under READ COMMITTED and records the exact
+publishers, rereads the catalog under READ COMMITTED and records the exact
 version in `retired_object_versions`. Only after commit does it request deletion
 of that version. A publisher that registered first keeps its object. A publisher
 that verified the retired version before losing the lock rolls back its whole
-registration, including any private receipt. Concurrent repeatable-read writers
+registration. Concurrent repeatable-read writers
 retry SQL on serialization failure. A retry of the sweep can finish a failed or
 uncertain delete. Reuploading the same bytes creates an independent version.
 Keep retirement records with the project, including through restore. The table

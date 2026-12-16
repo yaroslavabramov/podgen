@@ -59,13 +59,14 @@ def _load_run(repo, tx, project, run_id):
     return {key: value for key, value in row.items() if key != "reader_role"}
 
 
-def entries(repo, tx, project, references, *, include_payload):
+def entries(repo, tx, project, references, *, include_payload, prefetch_bytes=False):
     return _entries(
         repo,
         tx,
         project,
         include_payload,
         "e.archive_ids && CAST(:ids AS uuid[])",
+        prefetch_bytes=prefetch_bytes,
         ids=list({ref.record_id for ref in references}),
     )
 
@@ -78,6 +79,7 @@ def attempt_entries(repo, tx, project, run_id, attempt, cursor, end, limit, *, i
         include_payload,
         """e.run_id=:run AND e.attempt_id=:attempt AND e.revision>:cursor AND e.revision<=:end
         AND jsonb_path_exists(e.archive_views, '$[*].event') ORDER BY e.revision LIMIT :batch""",
+        prefetch_bytes=include_payload,
         run=run_id,
         attempt=attempt,
         cursor=cursor,
@@ -86,10 +88,22 @@ def attempt_entries(repo, tx, project, run_id, attempt, cursor, end, limit, *, i
     )
 
 
-def _entries(repo, tx, project, include_payload, selector, **params):
+def _entries(repo, tx, project, include_payload, selector, *, prefetch_bytes, **params):
     columns = "e.entry_id,e.run_id,e.input_set_id,e.projection_version,e.archive_views,e.revision"
     if include_payload:
         columns += ",e.owned_objects,e.archive_payloads"
+    if include_payload and prefetch_bytes:
+        # Keep a 64-entry page below 8 MiB of extra wire data. Large entries
+        # are read individually only when the caller asks for their bytes.
+        columns += """,
+        CASE WHEN (SELECT sum(CAST(value->>'byte_length' AS bigint))
+                   FROM jsonb_each(e.owned_objects)) <= 131072 THEN ARRAY(
+            SELECT (SELECT o.body FROM execution_objects o
+                    WHERE o.project_id=e.project_id AND o.storage_key=b.value->>'storage_key'
+                      AND o.sha256=b.value->>'sha256' AND o.media_type=b.value->>'media_type'
+                      AND o.byte_length=CAST(b.value->>'byte_length' AS bigint))
+            FROM jsonb_each(e.owned_objects) b ORDER BY b.key COLLATE "C"
+        ) END AS wire_bytes"""
     rows = list(
         query(
             tx,

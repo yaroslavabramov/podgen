@@ -6,10 +6,11 @@ import pytest
 from pydantic import ValidationError
 
 from podgen import writing_cli
+from podgen.domain.errors import Conflict
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.reading_outcome import read_outcome
+from podgen.runtime.evaluation.reading_outcome import audit_outcome, read_outcome
 from tests.source_excerpt_cases import pin_before_reading_audit
 from tests.support.editorial_independence import invoke
 from tests.support.independent_readings import setup_review
@@ -80,16 +81,14 @@ def test_normal_cycle_rejects_open_required_task_before_false_finalization(
                 records[i] = record
         return records
 
-    # Simulate a finalized /2 record written before the validator fix. The
-    # original immutable fixture is not modified in storage.
     with monkeypatch.context() as corrupt:
-        # A legacy outcome predates the current validation proof. Force a new
-        # validator identity so all three entry points replay the saved review.
-        corrupt.setattr("podgen.runtime.evaluation.reading_validation.VERSION", "test-recertification/1")
         corrupt.setattr(EvaluationJournal, "read_many", invalid_saved_review)
         with pytest.raises(ValidationError, match="keep_has_open_task"):
+            audit_outcome(journal, options["run_id"])
+        corrupt.setattr("podgen.runtime.evaluation.reading_validation.VERSION", "unavailable-proof/1")
+        with pytest.raises(Conflict, match="proof_missing"):
             read_outcome(journal, options["run_id"])
-        with pytest.raises(ValidationError, match="keep_has_open_task"):
+        with pytest.raises(Conflict, match="proof_missing"):
             export_run(repo, project, options["run_id"], tmp_path / "invalid-export")
         assert invoke(prefix, "resume", run_id=options["run_id"], export_dir=tmp_path / "invalid-resume") == 2
     assert provider.requests == requests

@@ -33,7 +33,7 @@ def _count(repo, project, table):
         return query(tx, f"SELECT count(*) FROM {table} WHERE project_id=:p", p=project).scalar_one()
 
 
-def test_sweep_preserves_both_catalogs_unknown_keys_and_history(versioned_store, repo, scope):
+def test_sweep_preserves_external_catalog_unknown_keys_and_history(versioned_store, repo, scope):
     store, project = versioned_store, scope[0]
     actual = Repository(repo.database, store, repo.actor_id, purpose="evaluation")
     blob = actual.save_blob(project, io.BytesIO(b"public"), "text/plain")
@@ -56,21 +56,20 @@ def test_sweep_preserves_both_catalogs_unknown_keys_and_history(versioned_store,
     assert _sweep(actual)["deleted"] == 1
     assert _sweep(actual)["eligible"] == 0
     assert store.read(project, blob) == b"public"
-    assert store.read(project, private.reference) == b"private"
+    assert private.reference.storage_key not in {
+        item["Key"] for item in store.client.list_object_versions(Bucket=store.bucket)["Versions"]
+    }
     remaining = store.client.list_object_versions(Bucket=store.bucket)
     assert len(remaining["Versions"]) == preview["scanned"]
     assert not remaining.get("DeleteMarkers")
     assert orphan.storage_key not in {item["Key"] for item in remaining["Versions"]}
 
 
-@pytest.mark.parametrize("private", [False, True])
-def test_retirement_wins_before_registration(versioned_store, repo, scope, monkeypatch, private):
+def test_retirement_wins_before_registration(versioned_store, repo, scope, monkeypatch):
     store, project = versioned_store, scope[0]
     actual = Repository(repo.database, store, repo.actor_id, purpose="evaluation")
     value = prepare(b"late writer", project)
-    if private:
-        command = replace(prepare_private(actual, project), objects={"body": value})
-    table = "execution_objects" if private else "blobs"
+    table = "blobs"
     before = _count(actual, project, table)
     original = store.publish_version
 
@@ -80,8 +79,6 @@ def test_retirement_wins_before_registration(versioned_store, repo, scope, monke
         return result
 
     def save():
-        if private:
-            return writer.commit(actual, project, command)
         return actual.save_blob(project, io.BytesIO(value.body), value.reference.media_type)
 
     with monkeypatch.context() as patch:

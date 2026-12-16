@@ -164,7 +164,7 @@ def test_unrecorded_intent_never_permits_dispatch():
 
 
 @pytest.mark.parametrize("superseded", [False, True])
-def test_episode_change_during_upload_stops_intent_in_same_commit(
+def test_episode_change_before_publication_stops_intent_in_same_commit(
     repo, scope, producer, monkeypatch, superseded
 ):
     from podgen.episodes.production import control
@@ -176,20 +176,20 @@ def test_episode_change_during_upload_stops_intent_in_same_commit(
     owner.prepare(config)
     epoch = owner.claim()["epoch"]
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
-    upload = writer.upload
+    publish = writer.publish_with_refresh
     stopped = []
 
-    def interrupt(*args):
-        upload(*args)
+    def interrupt(*args, **kwargs):
         if not stopped:
             stopped.append(owner.claim() if superseded else owner.request("paused"))
+        return publish(*args, **kwargs)
 
     def unexpected(*args):
         pytest.fail("a stale owner made an external request")
 
-    monkeypatch.setattr(writer, "upload", interrupt)
+    monkeypatch.setattr(writer, "publish_with_refresh", interrupt)
     provider = SimpleNamespace(count=unexpected, submit=unexpected)
-    # The commit itself must check the episode, even after upload.
+    # The commit itself must check the episode, even after preparation.
     monkeypatch.setattr(owner, "check_dispatch", lambda *_: pytest.fail("detached guard"))
     with (
         control.bind(owner, epoch),

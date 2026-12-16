@@ -5,6 +5,7 @@ from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
+from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
 from podgen.persistence.private_journal.archive_pages import authorize_attempts
 
 from .contracts import STAGES
@@ -16,6 +17,7 @@ class ExportSelection:
 
     def __init__(self, journal, run_id, row, files):
         self.source = journal
+        self.archive = ExecutionArchiveAdapter(journal.repo, journal.project, prefetch_bytes=True)
         self.run_id = run_id
         self.files = files
         self.manifest_ref = RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"])
@@ -98,6 +100,6 @@ class ExportSelection:
         missing = list(dict.fromkeys(ref for ref in refs if ref not in self.records))
         found = {}
         if missing:
-            found = dict(zip(missing, self.source.read_many(missing), strict=True))
+            found = dict(zip(missing, self.archive.read_many(missing), strict=True))
             self._remember(ref.model_dump(mode="json") for ref in missing)
         return [self.records[ref] if ref in self.records else found[ref] for ref in refs]

@@ -18,8 +18,9 @@ New execution storage has three ordinary tables and one semantic-boundary relati
   invocation payload rows. Indexes support attempt/step history, exact-count
   identity, provider observations, tool identity and charge corrections.
 - `execution_objects`: unique `(project_id, sha256, media_type)`, immutable length
-  and deterministic versioned content key. These are private execution bytes,
-  separate from generic blob registration. Identical bytes reuse one object.
+  and deterministic content key. PostgreSQL owns the private request and receipt
+  bytes and checks their size and SHA-256. Identical bytes of the same media
+  type reuse one row within a project.
 - `semantic_execution_links`: created only when publishing a real semantic result;
   links that result to its execution entry. No technical runtime stubs or per-entry
   generic reference edges are created.
@@ -61,13 +62,15 @@ up the committed observation before dispatching anything.
 `CheckpointWriter.commit(typed_command)` replaces `Publication`'s records/events/
 state/callback lists and arbitrary `phase.writes` SQL callbacks.
 
-1. Compile exact candidate bytes and authorize the current run/input boundary.
-2. Stage and upload a bounded group of complete byte slots outside SQL, using
-   deterministic content keys and conditional-create/integrity verification.
-3. In one short transaction, fence the head/byte-privacy mutation, register missing
-   private objects, perform fresh ACL/input/SHA checks, validate the typed transition,
-   insert one entry and CAS the single head. No network wait occurs in this scope.
-4. Expose committed history/accounting to the caller only after commit.
+1. Prepare the exact provider bytes and their content references in memory.
+2. In one transaction, lock membership and the run, validate live inputs,
+   parent entries, bindings and the expected revision, then append the entry
+   and its bytes and advance the head. No object-store round trip is involved.
+3. Expose the result after commit. A replay must match the original content.
+
+The run manifest binds its prompts and model profiles during input preparation.
+Later requests reuse those bindings. Each checkpoint still validates every
+external reference against the bound inputs and checks current access.
 
 The first durable count intent also creates/prepares the physical step, and stores
 its full request candidate and exact native count request. `turn_preparation` no
@@ -90,8 +93,8 @@ needs them. Full history stays persisted, outside the fixed-size head.
 A crash after durable submit intent and before receipt leaves an uncertain outcome;
 it never authorizes resend. A stale worker cannot advance a fenced head. A matching
 late receipt may reconcile its original operation through a typed CAS command,
-subject to the unchanged live capture policy. Orphan uploaded bytes grant no access
-and cannot make an operation appear complete.
+subject to the live capture policy. A rolled-back checkpoint leaves no new
+private bytes.
 
 ## Accounting and cold recovery
 
@@ -155,7 +158,9 @@ plus the position of its archive view.
 
 `evaluation_writing_runs` owns run identity, the pinned manifest and status.
 Generic runtime records still hold semantic inputs and results. The archive
-adapter resolves their references and rechecks access after object reads.
+adapter loads private bytes on demand. Export includes them in authorized pages up to
+128 KiB per entry. Larger bodies load on demand under the same access policy.
+External reads of shared inputs still require fresh access after I/O.
 Changes to the journal leave model prompts, native request bytes and
 provider receipt identities unchanged.
 

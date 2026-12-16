@@ -1,22 +1,34 @@
-"""Complete content-addressed byte staging; metadata is committed with its checkpoint."""
+"""Private wire bytes are content-addressed rows owned by the checkpoint transaction."""
 
 import hashlib
-import io
-from contextlib import ExitStack
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
-from podgen.persistence.object_versions import publish_object
-from podgen.persistence.read_authorization import require_external_boundary
+from podgen.persistence.blob_staging import content_key, verify
+from podgen.persistence.database import one
 
 from .contracts import PrivateBytes
 
 
+def read(tx, project, ref):
+    row = one(
+        tx,
+        """SELECT body FROM execution_objects
+        WHERE project_id=:p AND storage_key=:storage_key AND sha256=:sha256
+          AND byte_length=:byte_length AND media_type=:media_type""",
+        p=project,
+        **ref.model_dump(),
+    )
+    if row is None:
+        raise ContractError("private_object_missing")
+    verify(row["body"], ref)
+    return row["body"]
+
+
 def prepare(data, project, media_type="application/json"):
     checksum = hashlib.sha256(data).hexdigest()
-    media = hashlib.sha256(media_type.encode()).hexdigest()
     ref = BlobRef(
-        storage_key=f"{project}/content-v1/{checksum}/{media}",
+        storage_key=content_key(project, checksum, media_type),
         sha256=checksum,
         byte_length=len(data),
         media_type=media_type,
@@ -24,59 +36,40 @@ def prepare(data, project, media_type="application/json"):
     return PrivateBytes(ref, data)
 
 
-def upload(repo, project, values):
-    require_external_boundary()
-    if len(values) > 64:
-        raise ContractError("private_object_batch_too_large")
-    versions = {}
-    with ExitStack() as stack:
-        staged = [
-            stack.enter_context(
-                repo.objects.stage(
-                    project,
-                    io.BytesIO(value.body),
-                    value.reference.media_type,
-                    expected_sha256=value.reference.sha256,
-                    expected_length=value.reference.byte_length,
-                )
-            )
-            for value in values
-        ]
-        for value, item in zip(values, staged, strict=True):
-            ref = publish_object(repo.objects, project, item, versions)
-            if ref != value.reference:
-                raise ContractError("private_object_identity_mismatch")
-    return versions
-
-
-def catalog(references):
-    """Attach one bounded catalog write to a successful execution entry.
-
-    Read the old and inserted rows explicitly. PostgreSQL snapshot semantics
-    hide sibling writes from table scans in the same statement.
-    """
+def catalog(project, objects):
+    """Insert new bytes once. Borrowed slots must already have a matching owner."""
     from .privacy import ALIASES
 
-    if not references:
+    if not objects:
         return "", "false AS mismatch, ARRAY[]::text[] AS aliases", {}
+    bodies = {}
+    for value in objects:
+        ref = value.reference
+        if isinstance(value, PrivateBytes):
+            if ref.storage_key != content_key(project, ref.sha256, ref.media_type):
+                raise ContractError("private_object_identity_mismatch")
+            bodies[ref] = value.body
+        else:
+            bodies.setdefault(ref, None)
     params = dict(
-        object_sha=[ref.sha256 for ref in references],
-        object_media=[ref.media_type for ref in references],
-        object_size=[ref.byte_length for ref in references],
-        object_key=[ref.storage_key for ref in references],
+        object_sha=[ref.sha256 for ref in bodies],
+        object_media=[ref.media_type for ref in bodies],
+        object_size=[ref.byte_length for ref in bodies],
+        object_key=[ref.storage_key for ref in bodies],
+        object_body=list(bodies.values()),
     )
     tables = """
     , claims AS MATERIALIZED (
         SELECT a.entry_id,c.* FROM appended a CROSS JOIN
           unnest(CAST(:object_sha AS text[]),CAST(:object_media AS text[]),
-                 CAST(:object_size AS bigint[]),CAST(:object_key AS text[]))
-          AS c(sha256,media_type,byte_length,storage_key)
+                 CAST(:object_size AS bigint[]),CAST(:object_key AS text[]),CAST(:object_body AS bytea[]))
+          AS c(sha256,media_type,byte_length,storage_key,body)
     ), prior AS MATERIALIZED (
         SELECT sha256,media_type,byte_length,storage_key FROM execution_objects
         WHERE project_id=:p AND sha256=ANY(CAST(:object_sha AS text[]))
     ), registered AS (
-        INSERT INTO execution_objects(project_id,sha256,media_type,byte_length,storage_key,first_entry_id)
-        SELECT :p,sha256,media_type,byte_length,storage_key,entry_id FROM claims
+        INSERT INTO execution_objects(project_id,sha256,media_type,byte_length,storage_key,first_entry_id,body)
+        SELECT :p,sha256,media_type,byte_length,storage_key,entry_id,body FROM claims WHERE body IS NOT NULL
         ON CONFLICT DO NOTHING RETURNING sha256,media_type,byte_length,storage_key
     ), fresh AS MATERIALIZED (
         SELECT sha256 FROM registered EXCEPT SELECT sha256 FROM prior

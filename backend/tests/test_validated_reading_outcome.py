@@ -1,4 +1,4 @@
-"""Native structural proof, legacy adoption and fresh authorization; no paid transport."""
+"""Native structural proof, missing validation and fresh authorization; no paid transport."""
 
 from uuid import uuid4
 
@@ -92,35 +92,10 @@ def test_interrupted_publication_rolls_back_outcome_and_proof(repo, scope, produ
         )
 
 
-def test_legacy_outcome_requires_full_validation_before_its_single_adoption(
-    repo, scope, producer, monkeypatch
-):
+def test_uncertified_outcome_cannot_be_published_by_reading_it(repo, scope, producer, monkeypatch):
     journal, run_id = native(repo, scope, producer, monkeypatch, legacy=True)
-    assert count_proofs(repo, scope[0], run_id) == 0
-    calls = []
-    replay = reading_audit_replay.audit_outcome
-    monkeypatch.setattr(
-        reading_audit_replay, "audit_outcome", lambda *args: (calls.append(1), replay(*args))[1]
-    )
-    expected = read_outcome(journal, run_id)
-    assert expected["status"] == "keep" and len(calls) == 1
-    assert read_outcome(EvaluationJournal(repo, scope[0]), run_id) == expected and len(calls) == 1
-    assert count_proofs(repo, scope[0], run_id) == 1
-
-
-def test_source_withdrawal_between_audit_and_commit_prevents_proof_publication(
-    repo, scope, producer, monkeypatch
-):
-    journal, run_id = native(repo, scope, producer, monkeypatch, legacy=True)
-    blob = BlobRef.model_validate(journal.manifest(run_id)["materials_blob"])
-    publish = reading_validation.publish_with_refresh
-
-    def withdraw_then_publish(*args):
-        withdraw_blob(repo, scope[0], blob)
-        return publish(*args)
-
-    monkeypatch.setattr(reading_validation, "publish_with_refresh", withdraw_then_publish)
-    with pytest.raises(AccessDenied):
+    monkeypatch.setattr(reading_audit_replay, "audit_outcome", lambda *_: pytest.fail("implicit audit"))
+    with pytest.raises(Conflict, match="proof_missing"):
         read_outcome(journal, run_id)
     assert count_proofs(repo, scope[0], run_id) == 0
 
@@ -137,22 +112,16 @@ def test_proof_never_caches_acl_or_grants_access_after_source_revocation(repo, s
     assert count_proofs(repo, scope[0], run_id) == 1
 
 
-def test_competing_conflicting_proof_is_rejected_without_overwriting_it(repo, scope, producer, monkeypatch):
+def test_conflicting_proof_is_rejected_without_overwriting_it(repo, scope, producer, monkeypatch):
     journal, run_id = native(repo, scope, producer, monkeypatch, legacy=True)
-    publish = reading_validation.publish_with_refresh
-
-    def conflict_then_publish(*args):
-        with repo.database.transaction() as tx:
-            query(
-                tx,
-                "INSERT INTO writing_outcome_validations VALUES(:p,:r,:v,'{}'::jsonb,now())",
-                p=scope[0],
-                r=run_id,
-                v=reading_validation.VERSION,
-            )
-        return publish(*args)
-
-    monkeypatch.setattr(reading_validation, "publish_with_refresh", conflict_then_publish)
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            "INSERT INTO writing_outcome_validations VALUES(:p,:r,:v,'{}'::jsonb,now())",
+            p=scope[0],
+            r=run_id,
+            v=reading_validation.VERSION,
+        )
     with pytest.raises(Conflict, match="binding_mismatch"):
         read_outcome(journal, run_id)
     with pytest.raises(Conflict, match="binding_mismatch"):

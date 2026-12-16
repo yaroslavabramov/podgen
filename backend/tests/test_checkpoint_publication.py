@@ -36,13 +36,15 @@ def _state(repo, project):
         )
 
 
-def test_private_receipt_uses_one_preflight_and_one_atomic_publication(private):
+def test_private_receipt_uses_one_transaction_without_file_io(private, monkeypatch):
     repo, project, command = private
-    commands = []
+    commands, transactions = [], []
+    monkeypatch.setattr(repo.objects, "stage", lambda *a, **kw: pytest.fail("external private upload"))
 
     def observe(conn, cursor, statement, parameters, context, many):
         assert not many
         commands.append(statement)
+        transactions.append(conn.get_transaction())
 
     event.listen(repo.database.engine, "before_cursor_execute", observe)
     try:
@@ -51,41 +53,34 @@ def test_private_receipt_uses_one_preflight_and_one_atomic_publication(private):
         event.remove(repo.database.engine, "before_cursor_execute", observe)
     assert result["created"] and _state(repo, project) == (1, 1, 1)
     assert len(commands) == 2
-    assert "INSERT INTO" not in commands[0]
+    assert transactions[0] is transactions[1]
     assert all(
         "INSERT INTO " + name in commands[1]
         for name in ("execution_heads", "execution_entries", "execution_objects")
     )
 
 
-def test_two_deliveries_publish_one_checkpoint_and_one_owner(private, monkeypatch):
+def test_two_deliveries_publish_one_checkpoint_and_one_owner(private):
     repo, project, command = private
     command = _receipt(command, project)
-    uploaded = Barrier(2, timeout=20)
-    upload = writer.upload
+    start = Barrier(2, timeout=20)
 
-    def together(*args):
-        upload(*args)
-        uploaded.wait()
+    def deliver(_):
+        start.wait()
+        return writer.commit(repo, project, command)
 
-    monkeypatch.setattr(writer, "upload", together)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: writer.commit(repo, project, command), range(2)))
+        results = list(pool.map(deliver, range(2)))
     assert sorted(row["created"] for row in results) == [False, True]
     assert {row["entry_id"] for row in results} == {command.entry_id}
     assert _state(repo, project) == (1, 1, 1)
     assert not writer.commit(repo, project, command)["created"]
 
 
-def test_sql_retry_never_repeats_object_upload(private, monkeypatch):
+def test_sql_retry_keeps_one_copy_of_the_wire_bytes(private):
     repo, project, command = private
     command = _receipt(command, project)
-    upload = writer.upload
-    uploads, writes = [], []
-
-    def count_uploads(*args):
-        uploads.append(1)
-        upload(*args)
+    writes = []
 
     def race(conn, cursor, statement, parameters, context, many):
         if "INSERT INTO execution_heads " in statement:
@@ -93,30 +88,28 @@ def test_sql_retry_never_repeats_object_upload(private, monkeypatch):
             if len(writes) == 1:
                 cursor.execute("DO $$ BEGIN RAISE serialization_failure; END $$")
 
-    monkeypatch.setattr(writer, "upload", count_uploads)
     event.listen(repo.database.engine, "before_cursor_execute", race)
     try:
         assert writer.commit(repo, project, command)["created"]
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", race)
-    assert len(uploads) == 1 and len(writes) == 2
+    assert len(writes) == 2
     assert _state(repo, project) == (1, 1, 1)
 
 
-def test_interrupted_second_object_cannot_advance_checkpoint(private, monkeypatch):
+def test_interruption_after_sql_append_rolls_back_bytes_and_checkpoint(private, monkeypatch):
     repo, project, command = private
     first, second = prepare(b"first", project), prepare(b"second", project)
     command = replace(command, objects={"first": first, "second": second})
-    publish = repo.objects.publish
+    append = writer.append
 
-    def interrupt(project, staged):
-        if staged.reference(project) == second.reference:
-            raise OSError("interrupted")
-        return publish(project, staged)
+    def interrupt(*args):
+        append(*args)
+        raise RuntimeError("interrupted")
 
     with monkeypatch.context() as patch:
-        patch.setattr(repo.objects, "publish", interrupt)
-        with pytest.raises(OSError, match="interrupted"):
+        patch.setattr(writer, "append", interrupt)
+        with pytest.raises(RuntimeError, match="interrupted"):
             writer.commit(repo, project, command)
     assert _state(repo, project) == (0, 0, 0)
     assert writer.commit(repo, project, command)["created"]
@@ -124,19 +117,17 @@ def test_interrupted_second_object_cannot_advance_checkpoint(private, monkeypatc
 
 
 @pytest.mark.parametrize("withdraw", ["entry", "hash"])
-def test_parent_denial_during_upload_prevents_publication(private, scope, producer, monkeypatch, withdraw):
+def test_parent_denial_at_commit_prevents_publication(private, scope, producer, withdraw):
     repo, project, command = private
     parent = _receipt(command, project)
     writer.commit(repo, project, parent)
-    upload = writer.upload
 
     policy = Factory(repo, *scope, producer).make("Policy", dict(policy_kind="audio", rules={}))
     reason = DependencyLedger(repo).invalidate(
         project, policy.ref, reason="test revocation", category="quality"
     )
 
-    def withdraw_after(*args):
-        upload(*args)
+    def revoke():
         with repo.database.transaction() as tx:
             if withdraw == "entry":
                 query(
@@ -156,7 +147,6 @@ def test_parent_denial_during_upload_prevents_publication(private, scope, produc
                     event=reason,
                 )
 
-    monkeypatch.setattr(writer, "upload", withdraw_after)
     child = replace(
         command,
         kind="observation",
@@ -165,6 +155,7 @@ def test_parent_denial_during_upload_prevents_publication(private, scope, produc
         parents=(parent.entry_id,),
         objects={"new": prepare(b"next", project)},
     )
+    revoke()
     with pytest.raises(AccessDenied):
         writer.commit(repo, project, child)
     assert _state(repo, project) == (1, 1, 1)

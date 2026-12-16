@@ -23,7 +23,6 @@ def _unbound(tx, project, keys):
         SELECT k FROM unnest(CAST(:keys AS text[])) AS wanted(k)
         WHERE EXISTS (SELECT FROM projects WHERE project_id=:p)
           AND NOT EXISTS (SELECT FROM blobs WHERE project_id=:p AND storage_key=k)
-          AND NOT EXISTS (SELECT FROM execution_objects WHERE project_id=:p AND storage_key=k)
         """,
             p=project,
             keys=keys,

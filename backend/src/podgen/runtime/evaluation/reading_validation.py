@@ -1,7 +1,6 @@
 """One full structural validation; immutable content bindings never cache access."""
 
 from dataclasses import dataclass
-from uuid import uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
@@ -9,6 +8,7 @@ from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import json_text, one
 from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.read_authorization import read_connection
+from podgen.runtime.evaluation.contracts import run_manifest_ref
 
 from .reading_decision import AuditedRecords
 from .reading_workflow import outcome_ref, round_ref
@@ -38,16 +38,24 @@ def _stored(journal, run_id):
         journal.authorize(tx)
         row = one(
             tx,
-            """SELECT r.actor_id,r.manifest_id,v.binding FROM evaluation_writing_runs r
+            """SELECT r.actor_id,r.manifest_id,v.binding,
+            v.binding IS NULL AND EXISTS(
+                SELECT FROM runtime_records WHERE project_id=:p AND record_id=:outcome
+            ) AS missing_proof
+            FROM evaluation_writing_runs r
             LEFT JOIN writing_outcome_validations v ON v.project_id=r.project_id
               AND v.run_id=r.run_id AND v.validator_version=:v
             WHERE r.project_id=:p AND r.run_id=:r""",
             p=journal.project,
             r=run_id,
             v=VERSION,
+            outcome=outcome_ref(run_id).record_id,
         )
         if row and row["actor_id"] != journal.repo.actor_id:
             raise AccessDenied()
+        if row and row["missing_proof"]:
+            # A stored outcome must never be mistaken for an unfinished run and resubmitted.
+            raise Conflict("validated_reading_outcome_proof_missing")
         if row and row["binding"] is not None:
             value = row["binding"]
             if (
@@ -126,11 +134,11 @@ def complete(journal, run_id, manifest, outcome, script, reports, terminal_round
     """Commit the checked terminal round and its proof in the same publication.
 
     The live cycle has verified each commission, reading, rewrite and decision.
-    The archive reader performs that work only when adopting an older outcome.
+    Only explicit audits replay the archived readings.
     """
     from podgen.persistence.runtime_records import append_runtime
 
-    manifest_ref = RuntimeRef(record_kind="context_assembly", record_id=uuid5(run_id, "manifest"))
+    manifest_ref = run_manifest_ref(run_id)
     checked = AuditedRecords(
         outcome, manifest_ref, manifest, script, reports["reader"].record, reports["fact"].record
     )
@@ -159,32 +167,6 @@ def complete(journal, run_id, manifest, outcome, script, reports, terminal_round
     return validated
 
 
-def _certify(journal, run_id):
-    """Adopt an older outcome after complete independent verification."""
-    from .reading_audit_replay import audit_outcome
-
-    # A separate lease also works inside the writer's existing run lease.
-    with journal.lock(uuid5(run_id, VERSION)):
-        with journal.read_operation():
-            saved = _stored(journal, run_id)
-            if saved is not None:
-                return _read_saved(journal, run_id, saved)
-        checked = audit_outcome(journal, run_id, read_validated)
-        if checked is None:
-            return None
-        validated = _validated(run_id, checked)
-        binding = validated.binding
-
-        def publish(tx):
-            journal.authorize(tx)
-            journal.repo.authorize_project(tx, journal.project, write=True)
-            journal.authorize_many([RuntimeRef.model_validate(row["ref"]) for row in binding["records"]])
-            _save(tx, journal, validated)
-
-        publish_with_refresh(journal.repo, journal.project, publish)
-        return validated
-
-
 def read_validated(journal, run_id):
     value = read_descriptor(journal, run_id)
     return value.outcome if value else None
@@ -193,16 +175,4 @@ def read_validated(journal, run_id):
 def read_descriptor(journal, run_id, *, outcome=None):
     with journal.read_operation():
         saved = _stored(journal, run_id)
-        if saved is not None:
-            return _read_saved(journal, run_id, saved, outcome)
-        with read_connection(journal.repo) as tx:
-            journal.authorize(tx)
-            exists = one(
-                tx,
-                "SELECT 1 FROM runtime_records WHERE project_id=:p AND record_id=:r",
-                p=journal.project,
-                r=outcome_ref(run_id).record_id,
-            )
-        if not exists:
-            return None
-    return _certify(journal, run_id)
+        return _read_saved(journal, run_id, saved, outcome) if saved is not None else None

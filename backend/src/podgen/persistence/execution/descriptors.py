@@ -21,7 +21,10 @@ class DescriptorCache:
         return None
 
     def remember(self, key, value):
-        size = len(json.dumps((key, value), default=str, ensure_ascii=True).encode())
+        if isinstance(value, bytes):
+            size = len(value) + len(str(key).encode())
+        else:
+            size = len(json.dumps((key, value), default=str, ensure_ascii=True).encode())
         if size > min(self.max_entry_bytes, self.max_bytes):
             return  # A cache miss preserves full persistence; no meaning is cut.
         previous = self.entries.pop(key, None)

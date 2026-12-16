@@ -3,12 +3,7 @@
 from podgen.domain.dispatch import is_hosted, pending_episode
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import json_text, one
-from podgen.persistence.execution import live
-from podgen.persistence.execution.live_query import authorization_for
-from podgen.persistence.object_versions import retired
-from podgen.persistence.project_access import LOCK_MEMBER, allows_evaluation
 
-from . import bindings
 from .encoding import JSON_COLUMNS
 from .objects import catalog
 
@@ -42,36 +37,6 @@ def _entry(row):
     return sql, {"e_" + key: value for key, value in row.items()}
 
 
-def _access(repo, project, command, basis, uploaded):
-    if not uploaded:
-        # The read and write belong to this same repeatable-read transaction.
-        # No new bytes were staged. Reused slots already have owners.
-        return "SELECT true AS allowed, ARRAY[]::uuid[] AS stale_sets, false AS denied", live.principal(
-            repo, project
-        )
-    requested = """SELECT CAST(:input_set AS uuid) AS set_id, CAST(:action AS boolean) AS action"""
-    params = live.principal(repo, project)
-    older = [s for s, _ in basis.sets(command) if s != command.input_set_id]
-    if older:
-        requested += " UNION ALL SELECT unnest(CAST(:older AS uuid[])),false"
-        params["older"] = older
-    params.update(
-        input_set=command.input_set_id,
-        action=command.action,
-        parents=list(command.parents),
-        parent_hashes=sorted({h for parent in basis.parents.values() for h in parent["owned_hashes"]}),
-    )
-    return (
-        f"""SELECT a.*,
-      EXISTS(SELECT 1 FROM execution_entry_denials
-             WHERE project_id=:p AND entry_id=ANY(CAST(:parents AS uuid[]))) OR
-      EXISTS(SELECT 1 FROM blob_access_revocations
-             WHERE project_id=:p AND sha256=ANY(CAST(:owned AS text[]) || CAST(:parent_hashes AS text[])))
-        AS denied FROM ({authorization_for(requested, owning=True)}) a""",
-        params,
-    )
-
-
 def _episode(repo, project, params):
     fence = pending_episode()
     if fence is None:
@@ -93,61 +58,36 @@ def _episode(repo, project, params):
     )
 
 
-def append(tx, repo, project, publication, *, uploaded, versions):
-    """The fence serializes grants and privacy. The head fences all charge and parent facts."""
-    command = publication.command
-    row = publication.row
-    access, params = _access(repo, project, command, publication.basis, uploaded)
+def append(tx, repo, project, command, head, row):
+    """The caller holds the project, membership and run locks until commit."""
+    params = dict(p=project, r=command.run_id, actor=repo.actor_id, expected=command.expected_revision)
     status, episode = _episode(repo, project, params)
     entry, values = _entry(row)
-    advance, fields = _advance(publication.head, command.expected_revision == 0)
-    tables, catalog_result, objects = catalog(
-        list(dict.fromkeys(o.reference for o in command.objects.values()))
-    )
-    retirement, version_params = retired(versions)
-    sources = bindings.selection(publication.basis.sources, command, params) if uploaded else "NULL"
+    advance, fields = _advance(head, command.expected_revision == 0)
+    tables, catalog_result, objects = catalog(project, command.objects.values())
     collision = _COLLISION if row["archive_ids"] else "false"
     result = one(
         tx,
         f"""
-        WITH {LOCK_MEMBER},
-        access_check AS MATERIALIZED ({access}),
-        checked AS MATERIALIZED (
-            SELECT {status}m.role,COALESCE(h.revision,0) AS current_revision,a.*,({collision}) AS collision
-            FROM member m JOIN evaluation_writing_runs r ON r.project_id=:p
-            LEFT JOIN execution_heads h ON h.project_id=r.project_id AND h.run_id=r.run_id
+        WITH checked AS MATERIALIZED (
+            SELECT {status}({collision}) AS collision FROM (VALUES(1)) seed(n)
             {episode}
-            CROSS JOIN access_check a
-            WHERE r.run_id=:r AND r.actor_id=:actor AND m.role=ANY(:evaluation_roles)
-            FOR UPDATE OF r
-        ), admitted AS (
-            SELECT 1 FROM checked WHERE current_revision=:expected AND NOT collision
-              AND NOT denied AND allowed AND cardinality(stale_sets)=0
-        ), appended AS ({entry}), advanced AS ({advance})
+        ), admitted AS (SELECT 1 FROM checked WHERE NOT collision),
+        appended AS ({entry}), advanced AS ({advance})
         {tables}
-        SELECT c.*,{sources} AS sources,{retirement} AS retired,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}
+        SELECT c.*,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}
         FROM checked c""",
         **params,
         **values,
         **fields,
         **objects,
-        **version_params,
-        r=command.run_id,
-        expected=command.expected_revision,
-        owned=row["owned_hashes"],
     )
-    if result is None or result["denied"] or not allows_evaluation(repo.purpose, result["role"]):
+    if result is None:
         raise AccessDenied()
-    live.check_result(project, result)
-    if uploaded:
-        bindings.validate(tx, project, command, publication.basis.sources, result["sources"])
-    if result["current_revision"] == command.expected_revision:
-        if result["collision"]:
-            raise Conflict("private_archive_reference_already_owned")
-        if result["retired"]:
-            raise Conflict("storage_version_retired")
-        if result["mismatch"]:
-            raise Conflict("private_object_reused_with_different_identity")
-        if result["saved_revision"] != publication.head["revision"]:
-            raise Conflict("private_checkpoint_revision_conflict")
+    if result["collision"]:
+        raise Conflict("private_archive_reference_already_owned")
+    if result["mismatch"]:
+        raise Conflict("private_object_reused_with_different_identity")
+    if result["saved_revision"] != head["revision"]:
+        raise Conflict("private_checkpoint_revision_conflict")
     return result

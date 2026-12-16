@@ -26,11 +26,17 @@ GRANT SELECT ON
   execution_input_sets, execution_input_resources, execution_input_expansions,
   execution_input_points, execution_series_resources, execution_series_exceptions,
   execution_unmatched_series_bindings,
-  execution_objects, execution_record_withdrawals, execution_entry_denials,
+  execution_record_withdrawals, execution_entry_denials,
   execution_binding_exceptions, execution_unmatched_bindings, execution_dependency_changes,
   execution_state_inputs, web_workspaces, web_memberships, web_episodes, web_commands, web_auditions,
   web_spend_control, web_generation_requests, alembic_version
   TO podgen_api, podgen_worker, podgen_operator;
+
+-- API authorization needs the private content identity. Only workers and
+-- restore operators read the original provider requests and responses.
+GRANT SELECT (project_id, sha256, media_type, byte_length, storage_key, first_entry_id)
+  ON execution_objects TO podgen_api;
+GRANT SELECT ON execution_objects TO podgen_worker, podgen_operator;
 
 -- Provisioning and approved profile publication require the same immutable writer as generation.
 GRANT INSERT ON artifacts, artifact_revisions, revision_links, artifact_dependencies,
@@ -77,8 +83,8 @@ GRANT INSERT ON execution_series_resources TO podgen_api, podgen_worker;
 GRANT INSERT, DELETE ON execution_series_exceptions TO podgen_api, podgen_worker;
 GRANT INSERT, DELETE, UPDATE (active) ON execution_input_points TO podgen_api, podgen_worker;
 GRANT INSERT, UPDATE (owner_versions,resource_hash) ON execution_input_expansions TO podgen_api, podgen_worker;
--- A committed outcome may predate validation or survive an interrupted certification.
-GRANT INSERT ON writing_outcome_validations TO podgen_api, podgen_worker;
+-- Only the publisher can commit an outcome and its validation.
+GRANT INSERT ON writing_outcome_validations TO podgen_worker;
 
 -- Generation has no browser credentials, subject identifiers or membership management.
 GRANT INSERT ON evaluator_blob_classifications, evaluator_protected_hashes,

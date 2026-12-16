@@ -1,4 +1,4 @@
-"""Structural commands are checked before any object upload or database mutation."""
+"""Structural commands are checked before any database mutation."""
 
 from uuid import UUID
 

@@ -9,6 +9,7 @@ from sqlalchemy import event
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
+from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
 from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.model_turns import TurnJournal
 from podgen.runtime.models.contracts import WireReply
@@ -36,18 +37,19 @@ def test_private_batch_bodies_share_only_their_local_authorization_snapshot(repo
             data=dict(full_text="z" * padding),
             reply=WireReply(f'{{"value":{i}}}'.encode()),
         )
-        for i in range(16)
+        for i in range(16 if padding else 64)
     ]
+    archive = ExecutionArchiveAdapter(repo, scope[0], prefetch_bytes=True)
     lookups = []
 
     def capture(conn, cursor, sql, parameters, context, many):
-        if "FROM execution_entries" in sql and "archive_ids &&" in sql:
+        if "archive_ids &&" in sql or "SELECT body FROM execution_objects" in sql:
             lookups.append(sql)
 
     event.listen(repo.database.engine, "before_cursor_execute", capture)
     try:
         with journal.read_operation():
-            records = journal.read_many(refs)
+            records = archive.read_many(refs)
             for i, (ref, record) in enumerate(zip(refs, records, strict=True)):
                 assert len(record["data"]["full_text"]) == padding
                 blob = BlobRef.model_validate(record["response_blob"])
@@ -65,14 +67,17 @@ def test_private_batch_bodies_share_only_their_local_authorization_snapshot(repo
         event.remove(repo.database.engine, "before_cursor_execute", capture)
 
 
-def test_remote_blob_read_discards_the_warmed_private_snapshot(repo, scope):
+def test_private_bytes_need_no_remote_read_and_revocation_denies_new_snapshot(repo, scope):
     journal, root, *_ = setup(repo, scope)
-    ref = journal.event(root, "snapshot_probe", reply=WireReply(b'{"value":"private"}'))
-    repo.objects = RemoteStore(repo, lambda: _revoke(repo, scope[0]))
+    raw = b'{"value":"private"}'
+    ref = journal.event(root, "snapshot_probe", reply=WireReply(raw))
+    repo.objects = RemoteStore(repo, lambda: pytest.fail("private byte read escaped PostgreSQL"))
     with journal.read_operation():
-        record = journal.read(ref)
-        with pytest.raises(AccessDenied):
-            journal.read_blob(ref, BlobRef.model_validate(record["response_blob"]))
+        blob = BlobRef.model_validate(journal.read(ref)["response_blob"])
+        assert journal.read_blob(ref, blob) == raw
+    _revoke(repo, scope[0])
+    with pytest.raises(AccessDenied):
+        journal.read_blob(ref, blob)
     assert repo._read_authorization.get() is None
 
 
@@ -110,16 +115,17 @@ def test_physical_requests_share_a_large_inherited_context_once_per_batch(repo, 
             manifest_snapshot=manifest,
         )
         refs.append(RuntimeRef(record_kind="tool_execution", record_id=turn["request_record_id"]))
+    archive = ExecutionArchiveAdapter(repo, scope[0], prefetch_bytes=True)
     lookups = []
 
     def capture(conn, cursor, sql, parameters, context, many):
-        if "FROM execution_entries" in sql and "archive_ids &&" in sql:
+        if "archive_ids &&" in sql or "SELECT body FROM execution_objects" in sql:
             lookups.append(sql)
 
     event.listen(repo.database.engine, "before_cursor_execute", capture)
     try:
         with journal.read_operation():
-            records = journal.read_many(refs)
+            records = archive.read_many(refs)
             for ref, record in zip(refs, records, strict=True):
                 assert record["context"]["full_context"] == "z" * 70000
                 assert (
@@ -129,3 +135,12 @@ def test_physical_requests_share_a_large_inherited_context_once_per_batch(repo, 
         assert len(lookups) == 2  # One physical batch and its common immutable context.
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", capture)
+
+
+def test_large_private_reply_is_loaded_intact_on_demand(repo, scope):
+    journal, root, *_ = setup(repo, scope)
+    raw = json.dumps({"value": "x" * 150000}).encode()
+    ref = journal.event(root, "snapshot_probe", reply=WireReply(raw))
+    with journal.read_operation():
+        record = journal.read(ref)
+        assert journal.read_blob(ref, BlobRef.model_validate(record["response_blob"])) == raw

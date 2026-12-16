@@ -20,6 +20,11 @@ def verify(data: bytes, ref: BlobRef):
         raise ContractError("blob_integrity_error")
 
 
+def content_key(project, checksum, media_type):
+    media_hash = hashlib.sha256(media_type.encode()).hexdigest()
+    return f"{project}/content-v1/{checksum}/{media_hash}"
+
+
 @dataclass(frozen=True)
 class StagedBlob:
     path: Path
@@ -29,9 +34,8 @@ class StagedBlob:
     block_hashes: bytes | None
 
     def reference(self, project_id):
-        media_hash = hashlib.sha256(self.media_type.encode()).hexdigest()
         return BlobRef(
-            storage_key=f"{project_id}/content-v1/{self.sha256}/{media_hash}",
+            storage_key=content_key(project_id, self.sha256, self.media_type),
             sha256=self.sha256,
             byte_length=self.byte_length,
             media_type=self.media_type,

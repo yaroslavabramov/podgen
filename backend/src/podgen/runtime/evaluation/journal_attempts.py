@@ -110,8 +110,7 @@ def prepare(
         else None,
         authorization=authorization,
     )
-    # Freeze before upload. Neither a caller mutation nor an upload callback
-    # may change the request handed to the gateway after commit.
+    # Freeze the request so a caller cannot mutate the first dispatch after commit.
     request = archive_value(request)
     invocation = dict(
         project_id=journal.project,

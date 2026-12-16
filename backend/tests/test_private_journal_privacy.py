@@ -14,7 +14,7 @@ from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind, refresh
 from podgen.persistence.execution.live import authorize
 from podgen.persistence.private_journal.access import entry_privacy
-from podgen.persistence.private_journal.objects import prepare, upload
+from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.privacy import ALIASES, protect_private_owned
 from podgen.persistence.repository import Repository
 from tests.privacy_graph_cases import Graph
@@ -24,8 +24,6 @@ from tests.support.private_journal_privacy import private_scope as private_scope
 
 def _entry(case, body=None, *, parents=(), bound=None, abort=False):
     value = prepare(body, case.project) if body is not None else None
-    if value is not None:
-        upload(case.repo, case.project, [value])
     entry_id = uuid4()
     case.revision += 1
     with case.repo.database.transaction() as tx:
@@ -73,6 +71,7 @@ def _entry(case, body=None, *, parents=(), bound=None, abort=False):
                         project_id=case.project,
                         **value.reference.model_dump(),
                         first_entry_id=entry_id,
+                        body=value.body,
                     )
                 ],
                 on_conflict=True,

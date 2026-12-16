@@ -84,6 +84,8 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
         _denied(tx, "UPDATE web_accounts SET suspended_at=now()")
         _denied(tx, "UPDATE web_spend_control SET enabled=false")
         _denied(tx, "INSERT INTO web_generation_requests DEFAULT VALUES")
+        _denied(tx, "SELECT body FROM execution_objects")
+        query(tx, "SELECT sha256 FROM execution_objects LIMIT 1")
 
     with roles.worker.transaction() as tx:
         access.authorize_job(
@@ -215,13 +217,11 @@ def test_api_rebuilds_stale_dependencies_but_cannot_change_the_inputs(restricted
         owner.repo.get_runtime(project, result)
 
 
-def test_api_recovers_a_script_committed_just_before_validation(
-    restricted_roles, repo, producer, monkeypatch
-):
+def test_api_can_read_but_never_certify_the_workers_script(restricted_roles, repo, producer, monkeypatch):
     roles = restricted_roles
     owner = workspace(roles.api, repo.objects, sign_in(roles.api))
     worker = Repository(roles.worker, repo.objects, owner.repo.actor_id, purpose="evaluation")
-    _, run_id = native(worker, (owner.project, None), producer, monkeypatch, legacy=True)
+    _, run_id = native(worker, (owner.project, None), producer, monkeypatch)
     row = dict(progress=dict(writing_run_id=str(run_id)), configuration={})
     script = editorial.script(owner.repo, owner.project, row)
     assert script["checked"] and script["utterances"]
@@ -229,6 +229,7 @@ def test_api_recovers_a_script_committed_just_before_validation(
     with roles.api.transaction() as tx:
         assert tx.exec_driver_sql("SELECT count(*) FROM writing_outcome_validations").scalar_one() == 1
         _denied(tx, "DELETE FROM writing_outcome_validations")
+        _denied(tx, "INSERT INTO writing_outcome_validations DEFAULT VALUES")
         _denied(tx, "INSERT INTO runtime_records DEFAULT VALUES")
 
 

@@ -7,23 +7,24 @@ from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.access_facts import access_facts
+from podgen.persistence.blob_staging import verify
 from podgen.persistence.execution.descriptors import DescriptorCache
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import (
     authorization_state,
     checked_node,
-    object_io,
     read_connection,
     read_operation,
 )
 
 
 class ExecutionArchiveAdapter:
-    def __init__(self, repo, project):
+    def __init__(self, repo, project, *, prefetch_bytes=False):
+        self.prefetch_bytes = prefetch_bytes
         self.repo, self.project = repo, project
 
     def _private_many(self, references, *, include_payload=True):
-        return _private_many(self.repo, self.project, references, include_payload=include_payload)
+        return _private_many(self.repo, self, references, include_payload=include_payload)
 
     def _load(self, references, *, include_payload=True):
         if len(references) > 64:
@@ -51,7 +52,14 @@ class ExecutionArchiveAdapter:
                 return result
             from .metadata_access import entries as read_entries
 
-            entries = read_entries(self.repo, tx, self.project, pending, include_payload=include_payload)
+            entries = read_entries(
+                self.repo,
+                tx,
+                self.project,
+                pending,
+                include_payload=include_payload,
+                prefetch_bytes=self.prefetch_bytes,
+            )
             result.update(self._decode(tx, entries, references, include_payload=include_payload))
             return result
 
@@ -68,11 +76,13 @@ class ExecutionArchiveAdapter:
             if row["projection_version"] != 3:
                 raise ContractError("unsupported_private_archive_projection")
             payloads = row["archive_payloads"] if include_payload else [None] * len(row["archive_views"])
-            owned = (
-                {BlobRef.model_validate(value) for value in row["owned_objects"].values()}
-                if include_payload
-                else set()
-            )
+            owned = {}
+            if include_payload:
+                owned = {key: BlobRef.model_validate(value) for key, value in row["owned_objects"].items()}
+                if row.get("wire_bytes"):
+                    for key, body in zip(sorted(owned), row["wire_bytes"], strict=True):
+                        if body is not None:
+                            bodies.remember(owned[key], body)
             for view, payload in zip(row["archive_views"], payloads, strict=True):
                 identity = UUID(view["record_id"])
                 if identity in requested:
@@ -88,7 +98,7 @@ class ExecutionArchiveAdapter:
                         grants = [
                             ref.model_dump(mode="json")
                             for _, _, ref in walk_values(payload)
-                            if isinstance(ref, BlobRef) and ref in owned
+                            if isinstance(ref, BlobRef) and ref in owned.values()
                         ]
                         cache.remember((identity, view["record_kind"], "blob_bindings"), grants)
                     if remember_bodies:
@@ -157,13 +167,14 @@ class ExecutionArchiveAdapter:
         with read_operation(self.repo):
             if not self._private_binding(reference, blob):
                 return self.repo.read_runtime_blob(self.project, reference, blob)
-            with object_io(self.repo):
-                value = self.repo.objects.read(self.project, blob)
-            # Remote storage releases the old snapshot. Recheck current ACL,
-            # input generation, parent withdrawal, SHA revocation and exact binding.
-            if not self._private_binding(reference, blob):
-                raise AccessDenied()
-            return value
+            from .objects import read
+
+            with read_connection(self.repo) as tx:
+                body = self._cache(tx, bodies=True).get(blob)
+                if body is None:
+                    return read(tx, self.project, blob)
+                verify(body, blob)
+                return body
 
     def _cache(self, tx, *, bodies=False):
         return checked_node(
@@ -171,7 +182,7 @@ class ExecutionArchiveAdapter:
             tx,
             ("private_archive_snapshot_bodies" if bodies else "private_archive_snapshot", self.project),
             lambda: (
-                DescriptorCache(max_entries=64, max_entry_bytes=2 * 1024 * 1024)
+                DescriptorCache(max_entries=256, max_entry_bytes=2 * 1024 * 1024)
                 if bodies
                 else DescriptorCache(max_entries=256)
             ),
@@ -203,8 +214,8 @@ class ExecutionArchiveAdapter:
 
 
 @current_inputs
-def _private_many(repo, project, references, *, include_payload=True):
-    return ExecutionArchiveAdapter(repo, project)._load(references, include_payload=include_payload)
+def _private_many(repo, archive, references, *, include_payload=True):
+    return archive._load(references, include_payload=include_payload)
 
 
 @current_inputs

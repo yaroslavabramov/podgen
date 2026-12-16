@@ -67,10 +67,10 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
     attempted = []
     original = writer.append
 
-    def insert_then_crash(tx, repo, project, publication, **options):
-        outcome = original(tx, repo, project, publication, **options)
-        if publication.command.kind == "provider_receipt":
-            attempted.append(publication.row)
+    def insert_then_crash(tx, repo, project, command, head, row):
+        outcome = original(tx, repo, project, command, head, row)
+        if command.kind == "provider_receipt":
+            attempted.append(row)
             raise RuntimeError("crash before commit")
         return outcome
 
@@ -494,42 +494,22 @@ def test_action_guard_sees_new_sha_classification_in_same_publication_snapshot(r
     assert generation.get_runtime(project, source)
 
 
-def test_upload_rechecks_membership_after_preflight_parent_reuse(repo, scope, monkeypatch):
+def test_checkpoint_checks_membership_after_building_the_event(repo, scope):
     from podgen.persistence.database import query
-    from podgen.persistence.private_journal import writer
 
     journal, root, *_ = setup(repo, scope)
     before = dict(journal.execution.current_head(root["run_id"]))
     phase = journal.publication(root)
     ref = phase.event("probe", reply=WireReply(b'{"complete":"SYNTHETIC received bytes"}'))
-    uploads, parent_reads = [], []
-    original_upload = writer.upload
-    from sqlalchemy import event
-
-    def observe(conn, cursor, statement, parameters, context, many):
-        if "e.owned_objects AS parent_owned_objects" in statement:
-            parent_reads.append(1)
-
-    def upload_then_revoke(repo, project, values):
-        assert repo._read_authorization.get() is None
-        original_upload(repo, project, values)
-        uploads.append(1)
-        with repo.database.transaction() as tx:
-            query(
-                tx,
-                "DELETE FROM project_members WHERE project_id=:p AND actor_id=:actor",
-                p=project,
-                actor=repo.actor_id,
-            )
-
-    monkeypatch.setattr(writer, "upload", upload_then_revoke)
-    event.listen(repo.database.engine, "before_cursor_execute", observe)
-    try:
-        with pytest.raises(AccessDenied):
-            phase.commit()
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", observe)
-    assert uploads == [1] and parent_reads == [1]
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            "DELETE FROM project_members WHERE project_id=:p AND actor_id=:actor",
+            p=scope[0],
+            actor=repo.actor_id,
+        )
+    with pytest.raises(AccessDenied):
+        phase.commit()
     assert not phase.finished and repo._read_authorization.get() is None
     with repo.database.read_transaction() as tx:
         assert (

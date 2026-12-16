@@ -81,8 +81,8 @@ to private execution aliases.
 Full structural validation belongs to editorial acceptance. A versioned immutable
 proof binds the manifest, outcome, final script and final reviews. Ordinary reads
 authorize those exact inputs and check their bindings. They do not replay all
-revision and review logic. A legacy outcome without a proof must pass the complete
-audit before adoption. Full replay remains an explicit audit operation.
+revision and review logic. A stored outcome without a matching proof fails closed.
+Reading it cannot certify it or authorize another generation. Full replay remains an explicit audit operation.
 
 One locked audio operation owns its immutable attempt/result/accounting descriptors.
 Successful steps return them to render and accounting directly. Recovery reads the

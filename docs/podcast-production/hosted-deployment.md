@@ -166,6 +166,28 @@ consumer against this database. Use `podgen.web_worker_cli`. No broker or
 separate scheduler service is required. Roll back with the matched backup
 and image. Keep future library schema upgrades in Alembic.
 
+For 0066, stop the API and cleanup, drain workers and back up both stores.
+A fresh install needs no object credentials for this migration. With existing
+journal rows, give the migration process read access to the original objects.
+Set `PODGEN_JOURNAL_SOURCE` to their absolute directory or to the JSON value of
+the `objects` setting. For S3, supply read credentials to that process.
+Allow database and WAL space for the journal. The migration verifies the length
+and SHA-256 of every imported body and rolls back on failure. It leaves the
+original objects intact. Reapply grants, verify the restore inventory and
+retain source versions through the last backup that depends on them.
+Only then resume cleanup. Rollback requires the matching backup and image.
+
+For an existing S3 journal, substitute the following command for the migration
+command in the startup sequence. The read-only credentials file must be readable
+by UID 10001. No object credentials stay mounted after the import.
+
+```sh
+podgen_compose run --rm --no-deps \
+  -e PODGEN_JOURNAL_SOURCE="$(jq -ce .objects "$PODGEN_CONFIG_DIR/worker.json")" \
+  -e AWS_SHARED_CREDENTIALS_FILE=/run/secrets/journal_reader \
+  -v "$PODGEN_CONFIG_DIR/api_objects:/run/secrets/journal_reader:ro" migrate
+```
+
 ## Start with spending disabled
 
 1. Configure the TLS proxy before accepting a login. Serve the client at
