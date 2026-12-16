@@ -172,6 +172,7 @@ def main():
                 (args.out / "restore.json").write_text(
                     json.dumps(
                         dict(
+                            writing_admitted=True,
                             project=source["project"],
                             actor=source["actor"],
                             objects=str(args.out / "objects"),

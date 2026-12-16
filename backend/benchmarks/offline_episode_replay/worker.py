@@ -14,6 +14,7 @@ import httpx
 import httpx2
 from equivalence import compare
 from probe import Probe
+from research_tape import ResearchTape, compare_research
 
 from podgen.audio.synthesis.contracts import HttpReceipt
 from podgen.domain.canonical import digest
@@ -24,7 +25,6 @@ from podgen.episodes.production.prepare import prepare
 from podgen.episodes.production.service import EpisodeProduction
 from podgen.persistence.database import Database
 from podgen.persistence.repository import Repository
-from podgen.research.hosted.transport import Response
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.models.contracts import WireReply
@@ -102,25 +102,6 @@ async def acquisition(repo, project, request):
 
 
 research_root = root / "research" / json.loads((root / "status.json").read_text())["research"]["run_id"]
-
-
-class Hosted:
-    def __init__(self):
-        self.calls = 0
-
-    def step(self):
-        self.calls += 1
-        folder = research_root / f"exchange-{self.calls}"
-        r = json.loads((folder / "receipt.json").read_text())
-        return Response(
-            r["status_code"], r["headers"], (folder / "response.bin").read_bytes(), r["complete"], r["error"]
-        )
-
-    def submit(self, *args):
-        return self.step()
-
-    def get(self, *args):
-        return self.step()
 
 
 class Tape:
@@ -287,7 +268,7 @@ class Speech:
 for key in [config.settings.research_profile.credential_env, config.settings.audio_profile.credential_env]:
     os.environ[key] = "offline-placeholder"
 tape = Tape()
-hosted = Hosted()
+hosted = ResearchTape(research_root, admitted=state.get("writing_admitted", False))
 speech = Speech()
 
 
@@ -335,6 +316,7 @@ try:
             create(journal, *args, **kwargs)
             if tape.seen or speech.calls:
                 raise AssertionError("Provider calls preceded writing admission")
+            hosted.verify()
             print("Captured writing admission", flush=True)
             raise SystemExit(0)
 
@@ -372,6 +354,12 @@ try:
     current = json.loads((actual_export / "writing" / writing_id / "review-outcome.json").read_text())
     oracle = dict(
         **compare(root, actual_export),
+        research_exchanges=compare_research(
+            research_root,
+            actual_export
+            / "research"
+            / json.loads((actual_export / "status.json").read_text())["research"]["run_id"],
+        ),
         same_final_script_hash=original["script_hash"] == current["script_hash"],
         same_master_wav_sha256=checksum(root / "audio/master.wav")
         == checksum(actual_export / "audio/master.wav"),
@@ -379,6 +367,7 @@ try:
         expected_generation_counts={str(key): len(values) for key, values in tape.values.items()},
         actual_generation_counts={str(key): value for key, value in tape.seen.items()},
     )
+    hosted.verify()
     assert speech.calls == len(samples)
     assert oracle["same_final_script_hash"] and oracle["same_master_wav_sha256"]
     assert oracle["expected_generation_counts"] == oracle["actual_generation_counts"]

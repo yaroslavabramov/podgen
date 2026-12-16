@@ -30,6 +30,8 @@ def test_complete_episode_document_growth(repo, scope, producer, monkeypatch, tm
     }
     monkeypatch.setattr(support, "Fetcher", lambda: Fetcher(retained))
     config, runner, hosted, models, speech, fetcher = setup_episode(repo, scope, producer, monkeypatch)
+    # Run the same commission even if repeated samples span midnight UTC.
+    config = config.model_copy(update={"knowledge_cutoff": "2026-12-15"})
     prepare(repo, scope[0], config)
     result = runner.run()
     assert result["phase"] == result["status"] == "assembled"

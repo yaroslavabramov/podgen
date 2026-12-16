@@ -38,6 +38,8 @@ Internet socket connections and both HTTP clients are blocked. Retrieval
 inference, tools, SQL, storage, decoding, master assembly and export run normally.
 Local model assets must already be available. Do not load credentials.
 
+The replay checks the research request, operation sequence and polling job IDs.
+A post-admission state (`"writing_admitted": true`) forbids any research dispatch.
 Every native generation/count request is compared before a retained answer can be
 consumed. Run and invocation UUIDs and opaque catalog/result version identifiers
 are normalized. Content, instructions, tools and other request parameters must
