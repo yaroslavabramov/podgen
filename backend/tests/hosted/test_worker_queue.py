@@ -10,7 +10,7 @@ from podgen.domain.errors import Conflict
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.web.auditions.store import Auditions, confirmation
 from podgen.web.commands import pause
-from podgen.web.jobs import AUDITIONS, COMMANDS, LeaseLost
+from podgen.web.jobs import AUDITIONS, LeaseLost
 from podgen.web.store import WebStore
 from podgen.web.worker import Worker, available
 from tests.support.web_worker import enqueue, expire, local_queue, prepare, running, saved
@@ -39,13 +39,13 @@ def test_dual_consumers_claim_once_and_only_reap_expired_leases(store, operator)
     q, other = queues
     assert other.claim() is None
     assert q.renew([first]) == []
-    assert other.schedule({COMMANDS}).delay > 0
+    other.recover()
     assert saved(q, first)["status"] == "running"
     expire(q, first)
     assert q.renew([first]) == [first]
     with pytest.raises(LeaseLost):
         q.finish(first, "succeeded")
-    other.schedule({COMMANDS})
+    other.recover()
     assert saved(q, first)["status"] == "interrupted"
     assert other.claim()["command_id"] == second["command_id"]
     with pytest.raises(LeaseLost):
@@ -67,7 +67,7 @@ def test_renewed_preview_requires_new_confirmation_and_rejects_old_owner(store):
     with pytest.raises(Conflict, match="not_queued"):
         auditions.cancel(identity)
     expire(q, stale)
-    q.schedule({AUDITIONS})
+    q.recover()
     interrupted = auditions.get(identity)
     assert interrupted["status"] == "interrupted"
     with pytest.raises(Conflict, match="confirmation_changed"):
@@ -214,7 +214,7 @@ def test_separate_local_process_advertises_only_enabled_commands(store, tmp_path
     assert process.returncode == 0 and not available(store, paid=False)
 
 
-def test_reconnect_rescans_committed_rows_even_when_notification_was_lost(store, operator, monkeypatch):
+def test_admission_reopens_after_availability_session_recovers(store, operator, monkeypatch):
     from types import SimpleNamespace
 
     from podgen.web.jobs import notifications
@@ -240,7 +240,7 @@ def test_reconnect_rescans_committed_rows_even_when_notification_was_lost(store,
 
         def notifies(self, *, timeout):
             if disconnect.wait(timeout):
-                raise client.OperationalError("simulated lost notification session")
+                raise client.OperationalError("simulated lost availability session")
             return ()
 
     def connect(*args, **kwargs):
@@ -262,10 +262,10 @@ def test_reconnect_rescans_committed_rows_even_when_notification_was_lost(store,
         try:
             assert reconnecting.wait(4)
             assert not worker.ready.is_set() and not available(store)
-            job = enqueue(store, journal)
-            assert not calls
         finally:
             release.set()
+        assert worker.ready.wait(4)
+        job = enqueue(store, journal)
         assert received.wait(4)
     assert calls == [job["command_id"]]
     assert saved(q, job)["status"] == "succeeded"
@@ -284,8 +284,8 @@ def test_locked_expired_lease_is_recoverable_but_never_a_timer(store, operator):
             locked, "SELECT FROM web_auditions WHERE audition_id=:id FOR UPDATE", id=upcoming["audition_id"]
         )
         query(locked, "SELECT FROM web_commands WHERE command_id=:id FOR UPDATE", id=old["command_id"])
-        busy = queue.schedule({COMMANDS, AUDITIONS})
-        assert not busy.expired and not busy.ready and busy.delay is None
+        queue.recover()
+        assert saved(queue, old)["status"] == "running"
     with queue.database.transaction() as tx:
         query(
             tx,
@@ -296,9 +296,8 @@ def test_locked_expired_lease_is_recoverable_but_never_a_timer(store, operator):
         )
     with queue.database.transaction() as locked:
         query(locked, "SELECT FROM web_commands WHERE command_id=:id FOR UPDATE", id=old["command_id"])
-        plan = queue.schedule({COMMANDS, AUDITIONS})
-        assert not plan.expired and not plan.ready
-        assert plan.delay > 10
+        queue.recover()
+        assert queue.claim(AUDITIONS) is None
         assert saved(queue, old)["status"] == "running"
-    queue.schedule({COMMANDS, AUDITIONS})
+    queue.recover()
     assert saved(queue, old)["status"] == "interrupted"

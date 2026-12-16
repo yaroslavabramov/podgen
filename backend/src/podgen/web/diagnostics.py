@@ -12,7 +12,7 @@ class Diagnostic(StrEnum):
     SETTLEMENT_FAILED = "Job settlement failed (%s)"
     LEASE_LOST = "Worker no longer owns %d lease(s)"
     WORKER_DATABASE_UNAVAILABLE = "Worker database unavailable (%s)"
-    LISTENER_DISCONNECTED = "Queue listener disconnected (%s)"
+    AVAILABILITY_DISCONNECTED = "Worker availability session disconnected (%s)"
     EXECUTION_FAILED = "Job execution failed (%s)"
 
 

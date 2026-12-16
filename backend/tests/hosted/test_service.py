@@ -9,10 +9,10 @@ from starlette.testclient import TestClient
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
 from podgen.web.diagnostics import Diagnostic
-from podgen.web.jobs import Queue
 from podgen.web.service import runtime, status
 from podgen.web.service.metrics import WorkerMetrics
 from podgen.web.worker import Worker
+from tests.support.delivery import DeliveryDriver
 
 from .browser import client, login, prefix
 
@@ -47,7 +47,7 @@ def test_private_probe_sees_api_loop_without_disclosing_credentials(platform, is
 
 
 def test_worker_renewal_and_readiness_have_separate_states(database):
-    q = Queue(database, None)
+    q = DeliveryDriver(database, None)
     worker = Worker(q)
     metrics = WorkerMetrics(worker)
     checks = status.application(
@@ -69,7 +69,7 @@ def test_worker_renewal_and_readiness_have_separate_states(database):
 
 def test_worker_counts_failed_checkouts_even_when_probe_handles_timeout(database):
     limited = Database.for_service(database.engine.url, "worker", connections=1)
-    worker = Worker(Queue(limited, None))
+    worker = Worker(DeliveryDriver(limited, None))
     metrics = WorkerMetrics(worker)
     checks = status.application(metrics, alive=lambda: True, ready=lambda: True)
     try:

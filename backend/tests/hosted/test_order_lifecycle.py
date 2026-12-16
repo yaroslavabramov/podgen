@@ -1,18 +1,20 @@
 """One hosted order crosses HTTP, the durable queue, engine, player and acceptance."""
 
 import hashlib
-from contextlib import closing
+from contextlib import ExitStack, closing
+from queue import SimpleQueue
 from uuid import UUID, uuid4
 
 import pytest
 
 from podgen.episodes.production import providers
-from podgen.persistence.database import query
-from podgen.web.jobs import COMMANDS, CONTROL, Queue
+from podgen.persistence.database import one
+from podgen.web.jobs import COMMANDS, CONTROL, JobExecution
 from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
 from tests.hosted_research_support import Provider, response
 from tests.research_material_provider import ResearchProvider
+from tests.support.web_worker import running
 
 from .browser import client, create_show, episode_body, login, prefix
 from .queue_support import isolate_queue
@@ -28,9 +30,17 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: models)
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
-    queue = Queue(database, repo.objects, limits=platform.state.config.limits, paid=True)
-    worker = Worker(queue)
-    with isolate_queue(database), client(platform) as owner, closing(client(platform)) as editor:
+    queue = JobExecution(
+        database, repo.objects, limits=platform.state.config.limits, paid=True, poll_seconds=0.15
+    )
+    deliveries = SimpleQueue()
+    worker = Worker(queue, observe=lambda job, result, _: deliveries.put((job, result)))
+    with (
+        isolate_queue(database),
+        client(platform) as owner,
+        closing(client(platform)) as editor,
+        ExitStack() as stack,
+    ):
         root = prefix(login(owner, issuer))
         member = login(editor, issuer)["account_id"]
         grant = owner.put(f"{root}/members/{member}", json=dict(role="editor", expected_revision=0))
@@ -41,24 +51,21 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         admitted = editor.post(url, json=order)
         assert admitted.status_code == 202, admitted.text
         assert editor.post(url, json=order).json() == admitted.json()
-        job = queue.claim(COMMANDS)
-        assert job["initiator_id"] == UUID(member)
-        assert worker.execute(job) is None
-        with database.transaction() as tx:
-            query(
+        project = UUID(root.rsplit("/", 1)[-1])
+        with database.read_transaction() as tx:
+            job = one(
                 tx,
-                """UPDATE web_commands SET available_at=now()
-                  WHERE project_id=:p AND command_id=:id AND status='queued'""",
-                p=job["project_id"],
-                id=job["command_id"],
+                "SELECT * FROM web_commands WHERE project_id=:p AND run_id=:r",
+                p=project,
+                r=UUID(order["run_id"]),
             )
-        poll = queue.claim(CONTROL)
-        assert worker.execute(poll) is None
-        ready = queue.claim(COMMANDS)
-        assert job["command_id"] == poll["command_id"] == ready["command_id"]
-        recognizer = ScriptRecognizer(queue.repository(ready), job["project_id"], job["run_id"])
+        assert job["initiator_id"] == UUID(member)
+        recognizer = ScriptRecognizer(queue.repository(job), project, job["run_id"])
         monkeypatch.setattr(providers, "recognition_transport", lambda _: recognizer)
-        result = Worker(queue).execute(ready)
+        stack.enter_context(running(worker))
+        for lane in (COMMANDS, CONTROL, COMMANDS):
+            current, result = deliveries.get(timeout=45)
+            assert current["kind"] == lane.kind and current["command_id"] == job["command_id"]
         assert result["status"] == "succeeded", result["error_code"]
         episode = editor.get(base).json()
         assert episode["needs_attention"] and episode["verified_audio"] and not episode["active"]
@@ -85,10 +92,18 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         )
         response_accepted = editor.post(base + "/commands", json=decision)
         assert response_accepted.status_code == 202, response_accepted.text
-        assert worker.execute(queue.claim(CONTROL))["status"] == "succeeded"
+        accept, result = deliveries.get(timeout=10)
+        assert accept["kind"] == CONTROL.kind and accept["operation"] == "accept"
+        assert result["status"] == "succeeded"
         assert editor.post(base + "/commands", json=decision).status_code == 202
         assert editor.post(url, json=order).status_code == 202
-        assert queue.claim(CONTROL) is None and queue.claim(COMMANDS) is None
+        with database.read_transaction() as tx:
+            assert not one(
+                tx,
+                "SELECT 1 FROM web_commands WHERE project_id=:p AND status IN ('queued','running')",
+                p=project,
+            )
+        assert deliveries.empty()
         accepted = owner.get(base).json()
         assert accepted["status"] == "accepted" and not accepted["needs_attention"]
         assert editor.get(audio_url).status_code == 409

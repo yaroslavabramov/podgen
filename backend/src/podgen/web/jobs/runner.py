@@ -11,9 +11,9 @@ from podgen.persistence.repository import Repository
 from podgen.persistence.text_source import text_projections
 
 from ..diagnostics import Diagnostic
-from .queue import Queue
+from .execution import JobExecution
+from .lanes import AUDITIONS, lane_for
 from .research import poll
-from .scheduling import AUDITIONS, lane_for
 from .transitions import JobStopped, LeaseLost
 
 log = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 class AuditionRun:
     repo: Repository
     project: UUID
-    queue: Queue
+    queue: JobExecution
 
     def progress(self, job, phase):
         self.queue.progress(job, phase)

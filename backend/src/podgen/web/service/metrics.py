@@ -9,7 +9,7 @@ from sqlalchemy import event
 
 from podgen.persistence.database import one, query
 
-from ..jobs.scheduling import AUDITIONS, COMMANDS, CONTROL
+from ..jobs.lanes import AUDITIONS, COMMANDS, CONTROL
 
 
 class Metrics:
@@ -109,7 +109,7 @@ class WorkerMetrics(Metrics):
             buckets=(1, 5, 15, 60, 300, 900, 1800, 3600, 7200),
             registry=self.registry,
         )
-        self.gauge("worker_ready", "Listener connected and scheduler accepting jobs.").set_function(
+        self.gauge("worker_ready", "Consumers registered and execution leases maintained.").set_function(
             lambda: int(worker.ready.is_set() and not worker.stopping.is_set())
         )
         active = self.gauge("worker_active", "Occupied worker slots.", ("lane",))

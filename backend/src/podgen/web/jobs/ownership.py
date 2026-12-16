@@ -5,7 +5,7 @@ from podgen.persistence.database import one
 
 from ..identity.access import job_grant
 from . import transitions
-from .scheduling import COMMANDS, lane_for
+from .lanes import COMMANDS, lane_for
 from .transitions import JobStopped, LeaseLost, binding
 
 

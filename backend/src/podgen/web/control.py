@@ -1,7 +1,7 @@
 """One installation gate. Replays and reading existing work never acquire it."""
 
 from podgen.domain.errors import Conflict, ContractError
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 
 from .identity.audit import check_operator, record_operator
 
@@ -43,5 +43,4 @@ def change(tx, *, enabled, expected_revision, operator, reason, renew_pause=Fals
             return state
         raise Conflict("spending_control_changed")
     record_operator(tx, "spending_control", operator=operator, reason=reason, **row)
-    query(tx, "SELECT pg_notify('podgen_web_jobs','spend_control')")
     return dict(row)

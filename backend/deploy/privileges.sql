@@ -51,6 +51,11 @@ GRANT UPDATE (created_at) ON web_workspaces TO podgen_api, podgen_operator;
 
 -- Both services can cancel or finish work. Only the worker can dispatch.
 GRANT INSERT ON web_generation_requests TO podgen_worker;
+-- Only workers can consume deliveries. API admission runs through web_deliver.
+GRANT SELECT, INSERT, UPDATE, DELETE ON procrastinate_jobs, procrastinate_workers,
+  procrastinate_events, procrastinate_periodic_defers TO podgen_worker;
+GRANT USAGE ON SEQUENCE procrastinate_jobs_id_seq, procrastinate_events_id_seq,
+  procrastinate_workers_id_seq TO podgen_worker;
 GRANT UPDATE ON web_commands, web_auditions, episode_production_runs TO podgen_api, podgen_worker;
 GRANT INSERT ON episode_production_events, episode_milestones TO podgen_api, podgen_worker;
 

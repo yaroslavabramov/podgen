@@ -1,4 +1,4 @@
-"""One disposable LISTEN session per consumer. Only committed rows carry work."""
+"""Advertise capability for HTTP admission for the lifetime of a healthy worker."""
 
 import logging
 from threading import Event, Thread
@@ -8,7 +8,7 @@ import psycopg
 from podgen.persistence.database import one
 
 from ..diagnostics import Diagnostic
-from .scheduling import AUDITIONS, COMMANDS, CONTROL
+from .lanes import AUDITIONS, COMMANDS, CONTROL
 
 log = logging.getLogger(__name__)
 
@@ -49,10 +49,10 @@ def worker_available(tx, *, local=None, preview=False, paid=True):
     )
 
 
-class Listener(Thread):
-    def __init__(self, queue, lanes, stopping, changed, progressing):
-        super().__init__(name="podgen-listener", daemon=True)
-        self.stopping, self.changed, self.progressing = stopping, changed, progressing
+class Availability(Thread):
+    def __init__(self, queue, lanes, stopping, progressing):
+        super().__init__(name="podgen-availability", daemon=True)
+        self.stopping, self.progressing = stopping, progressing
         self.connected, self.ready = Event(), Event()
         self.engine = queue.database.engine
         self.keys = []
@@ -64,7 +64,6 @@ class Listener(Thread):
             self.keys.append(_key(queue.local, "preview"))
 
     def _advertise(self, session):
-        # Keep receiving notifications while a stalled scheduler recovers.
         # Only this disposable connection owns the worker's availability locks.
         if self.progressing():
             if not self.ready.is_set():
@@ -83,23 +82,20 @@ class Listener(Thread):
         backoff = 1
         while not self.stopping.is_set():
             try:
-                # No pooled connection may inherit LISTEN state or liveness locks.
+                # Never put a session holding availability locks back in the pool.
                 with psycopg.connect(*args, **options, autocommit=True) as session:
-                    session.execute("LISTEN podgen_web_jobs")
                     self.connected.set()
-                    self.changed.set()  # Read the durable queue after every reconnect.
                     backoff = 1
                     while not self.stopping.is_set():
                         self._advertise(session)
+                        # Detect a closed socket without polling PostgreSQL. Procrastinate
+                        # owns the actual LISTEN connections.
                         for _ in session.notifies(timeout=0.5):
-                            self.changed.set()
-                            if self.stopping.is_set():
-                                break
+                            pass
             except psycopg.Error as error:
-                log.warning(Diagnostic.LISTENER_DISCONNECTED, type(error).__name__)
+                log.warning(Diagnostic.AVAILABILITY_DISCONNECTED, type(error).__name__)
             finally:
                 self.connected.clear()
                 self.ready.clear()
-                self.changed.set()
             self.stopping.wait(backoff)
             backoff = min(backoff * 2, 30)

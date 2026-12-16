@@ -15,10 +15,11 @@ from podgen.runtime.evaluation.audio import results
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.web.auditions import story
 from podgen.web.config import Preset
-from podgen.web.jobs import AUDITIONS, Queue
+from podgen.web.jobs import AUDITIONS
 from podgen.web.worker import Worker
 from tests.episode_production_support import Speech
 from tests.support.casting import ConversationProvider
+from tests.support.delivery import DeliveryDriver
 from tests.support.dialogue_recording import HOSTS
 from tests.support.independent_readings import ReadingProvider
 from tests.support.web_worker import expire
@@ -39,7 +40,7 @@ def operator(operator, request):
 
 @pytest.fixture
 def preview(platform, issuer, database, repo, monkeypatch):
-    queue = Queue(database, repo.objects, limits=platform.state.config.limits, previews=True)
+    queue = DeliveryDriver(database, repo.objects, limits=platform.state.config.limits, previews=True)
     with isolate_queue(database), client(platform) as browser:
         session = login(browser, issuer)
         root = prefix(session)
@@ -258,7 +259,7 @@ def test_restart_after_render_reuses_manifest_and_paid_receipts(preview, monkeyp
     prior = native_rows(preview)
     requests = len(preview.models.requests)
     expire(queue, job)
-    queue.schedule({AUDITIONS})
+    queue.recover()
     assert browser.post(url + "/start", **consent).status_code == 409
     restart, _, _ = start(preview, browser.get(url).json())
     result = Worker(queue).execute(restart)

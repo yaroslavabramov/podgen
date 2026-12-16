@@ -9,9 +9,9 @@ import pytest
 from podgen.episodes.production import providers, review
 from podgen.runtime.evaluation.audio.fidelity.processing import revisions
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
-from podgen.web.jobs import Queue
 from podgen.web.worker import Worker
 from tests.episode_production_support import setup_episode
+from tests.support.delivery import DeliveryDriver
 from tests.support.episode_audio import LongScriptProvider, Recognizer
 from tests.support.web_worker import saved
 
@@ -48,7 +48,7 @@ def reviewed_episode(database, repo, producer, monkeypatch):
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
     monkeypatch.setattr(providers, "recognition_transport", lambda _: recognizer)
     workspace_settings = prepare_episode(store, config)
-    queue = Queue(database, repo.objects, limits=policy(), paid=True)
+    queue = DeliveryDriver(database, repo.objects, limits=policy(), paid=True)
     worker = Worker(queue)
 
     with isolate_queue(database):

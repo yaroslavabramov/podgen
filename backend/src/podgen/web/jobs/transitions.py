@@ -1,10 +1,10 @@
-"""Queue transitions are conditional writes bound to the current claim."""
+"""JobExecution transitions are conditional writes bound to the current claim."""
 
 from podgen.domain.dispatch import DispatchStopped
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import json_text, one
 
-from .scheduling import AUDITIONS, lane_for
+from .lanes import AUDITIONS, lane_for
 
 
 class JobStopped(DispatchStopped):

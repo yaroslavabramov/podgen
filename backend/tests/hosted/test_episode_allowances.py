@@ -11,12 +11,12 @@ from podgen.episodes.production.budget_recovery import SUMMARY
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import one
 from podgen.runtime.evaluation.total_input_recovery import COST_FAILURE
-from podgen.web.jobs import Queue
 from podgen.web.profiles import LongEpisodeLimits
 from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
 from tests.hosted_research_support import Provider, response
 from tests.research_material_provider import ResearchProvider
+from tests.support.delivery import DeliveryDriver
 
 from .browser import client, create_show, episode_body, login, prefix
 from .queue_support import isolate_queue
@@ -76,7 +76,7 @@ def test_budget_retry_preserves_authorized_work(platform, issuer, database, repo
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: model)
     monkeypatch.setattr(providers, "audio_transport", Speech)
-    queue = Queue(database, repo.objects, limits=platform.state.config.limits, paid=True)
+    queue = DeliveryDriver(database, repo.objects, limits=platform.state.config.limits, paid=True)
     limits = queue.limits
     limits.max_writing_total_usd = "3.250000999" if allowed else "0.851"
     with isolate_queue(database), client(platform) as browser:

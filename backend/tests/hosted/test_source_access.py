@@ -17,10 +17,10 @@ from podgen.sources.acquisition.http import HttpSourceFetcher
 from podgen.sources.acquisition.profile import load_profile, parse_profile
 from podgen.web import commands, limits
 from podgen.web.identity import memberships
-from podgen.web.jobs import Queue
 from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, setup_episode
 from tests.hosted_research_support import Provider, response
+from tests.support.delivery import DeliveryDriver
 from tests.support.web_worker import saved
 
 from .generation_support import offer_for, policy, prepare_episode, submit, verified
@@ -82,7 +82,7 @@ def test_new_order_requires_all_delivery_credentials_before_initial_research(
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.delenv(missing)
-    queue = Queue(database, repo.objects, limits=policy(), paid=True)
+    queue = DeliveryDriver(database, repo.objects, limits=policy(), paid=True)
     monkeypatch.setattr(providers, "research_provider", lambda _: pytest.fail("Research must not start"))
     with isolate_queue(database):
         submit(store, offers, journal, "run")
@@ -107,7 +107,7 @@ def test_previously_queued_browser_profile_stops_before_spending(
     monkeypatch.setattr(providers, "research_provider", lambda _: pytest.fail("Research must not start"))
     if operation == "resume":
         commands.pause(store, config.run_id)
-    queue = Queue(database, repo.objects, limits=policy(), paid=True)
+    queue = DeliveryDriver(database, repo.objects, limits=policy(), paid=True)
     with isolate_queue(database):
         # Reproduce a sale made before hosted profiles excluded the browser.
         with monkeypatch.context() as previous:
@@ -151,7 +151,7 @@ def test_worker_revocation_blocks_redirect_before_dns(database, repo, producer, 
         "HttpSourceFetcher",
         lambda **kwargs: HttpSourceFetcher(transport=httpx.MockTransport(redirect), **kwargs),
     )
-    queue = Queue(database, repo.objects, limits=policy(), paid=True)
+    queue = DeliveryDriver(database, repo.objects, limits=policy(), paid=True)
     with isolate_queue(database):
         submit(store, offers, journal, "run")
         job = queue.claim()

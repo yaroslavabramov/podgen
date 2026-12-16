@@ -8,9 +8,10 @@ from uuid import uuid4
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import one, query
 from podgen.web.auditions import execution
-from podgen.web.jobs import AUDITIONS, Queue
-from podgen.web.jobs.scheduling import lane_for
+from podgen.web.jobs import AUDITIONS
+from podgen.web.jobs.lanes import lane_for
 from podgen.web.worker import Worker
+from tests.support.delivery import DeliveryDriver
 
 
 def prepare(store, operator):
@@ -32,7 +33,7 @@ def enqueue(store, journal, action="run"):
 def local_queue(store, **overrides):
     options = dict(paid=True, previews=True)
     options.update(overrides)
-    return Queue(
+    return DeliveryDriver(
         store.repo.database, store.repo.objects, local=(store.project, store.repo.actor_id), **options
     )
 

@@ -13,8 +13,9 @@ from podgen.web.auditions.store import Auditions, confirmation
 from podgen.web.config import Preset, WorkspaceSettings
 from podgen.web.identity import memberships, sessions
 from podgen.web.identity.memberships import MemberChange
-from podgen.web.jobs import AUDITIONS, JobStopped, Queue
+from podgen.web.jobs import AUDITIONS, JobStopped
 from tests.episode_production_support import setup_episode
+from tests.support.delivery import DeliveryDriver
 from tests.support.web_worker import expire, running, saved
 
 from .generation_support import policy, verified
@@ -30,7 +31,7 @@ def team(database, repo, producer, monkeypatch):
     memberships.change(owner, account, MemberChange(role="editor", expected_revision=0))
     editor = workspace(database, repo.objects, secret, owner.project)
     config, *_ = setup_episode(owner.repo, (owner.project, None), producer, monkeypatch, enable_browser=False)
-    q = Queue(database, repo.objects, limits=policy(), paid=True, previews=True)
+    q = DeliveryDriver(database, repo.objects, limits=policy(), paid=True, previews=True)
     with isolate_queue(database):
         yield (
             owner,
@@ -200,7 +201,7 @@ def contenders(team, producer, monkeypatch):
     return q, owner, config, other, second_config
 
 
-def test_recently_served_workspace_waits_behind_other_ready_projects(contenders):
+def test_equal_priority_deliveries_follow_submission_order(contenders):
     q, owner, config, other, second_config = contenders
     first = admit_preview(owner, prepare_preview(owner, config))
     second = admit_preview(owner, prepare_preview(owner, config))
@@ -208,8 +209,9 @@ def test_recently_served_workspace_waits_behind_other_ready_projects(contenders)
     job = q.claim(AUDITIONS)
     assert job["audition_id"] == first["audition_id"]
     q.finish(job, "failed", "fixture")
+    job = q.claim(AUDITIONS)
+    assert job["audition_id"] == second["audition_id"]
     assert q.claim(AUDITIONS)["audition_id"] == contender["audition_id"]
-    assert q.claim(AUDITIONS)["audition_id"] == second["audition_id"]
     assert q.claim(AUDITIONS) is None
 
 
@@ -245,14 +247,14 @@ def test_expired_job_recovery_does_not_enter_another_projects_work(contenders):
     first = admit_preview(owner, prepare_preview(owner, config))
     pending = admit_preview(other, prepare_preview(other, second))
     expire(q, q.claim(AUDITIONS))
-    assert AUDITIONS in q.schedule({AUDITIONS}).ready
+    q.recover()
     assert saved(q, first)["status"] == "interrupted"
     assert q.claim(AUDITIONS)["audition_id"] == pending["audition_id"]
 
 
 def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
     from podgen.persistence.database import query
-    from podgen.web.jobs import COMMANDS, CONTROL, scheduling
+    from podgen.web.jobs import COMMANDS, CONTROL, lanes
 
     owner, _, _, q, config = team
     preview = admit_preview(owner, prepare_preview(owner, config))
@@ -264,8 +266,8 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
         query(
             tx,
             """INSERT INTO web_commands(project_id,command_id,actor_id,run_id,operation,payload,fingerprint,
-                initiator_id,grant_revision)
-                VALUES (:p,:id,:actor,:run,'run','{}','fixture',:owner,:revision)""",
+                initiator_id,grant_revision,available_at)
+                VALUES (:p,:id,:actor,:run,'run','{}','fixture',:owner,:revision,now())""",
             p=owner.project,
             id=command,
             actor=owner.repo.actor_id,
@@ -273,14 +275,25 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
             owner=owner.initiator_id,
             revision=owner.grant_revision,
         )
-        assert scheduling.claim(tx, AUDITIONS, None, True, 120) is None
-        assert scheduling.claim(tx, COMMANDS, None, True, 120) is None
-        open_lane = scheduling.wakeup(tx, None, [(AUDITIONS, True, True)])
-        closed_lane = scheduling.wakeup(tx, None, [(AUDITIONS, True, False)])
-        assert not open_lane.ready and open_lane.expired == closed_lane.expired
-        assert open_lane.delay == pytest.approx(closed_lane.delay, abs=0.2)
-        query(tx, "UPDATE web_commands SET resume_revision=3 WHERE command_id=:id", id=command)
-        assert scheduling.claim(tx, CONTROL, None, True, 120)["command_id"] == command
+        for lane in (AUDITIONS, COMMANDS):
+            with pytest.raises(lanes.Paused), tx.begin_nested():
+                row = one(
+                    tx,
+                    "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]), NULL)",
+                    names=lanes.queues(None, lane, True),
+                )
+                lanes.activate(tx, lane, None, row["id"], 120)
+        query(
+            tx,
+            "UPDATE web_commands SET resume_revision=3,available_at=now()-interval '1 second' WHERE command_id=:id",
+            id=command,
+        )
+        row = one(
+            tx,
+            "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]), NULL)",
+            names=lanes.queues(None, CONTROL, True),
+        )
+        assert lanes.activate(tx, CONTROL, None, row["id"], 120)["command_id"] == command
     assert q.claim(AUDITIONS)["audition_id"] == preview["audition_id"]
 
 

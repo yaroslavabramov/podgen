@@ -1,7 +1,5 @@
 """Lease ownership, current grants and durable handoff of waiting jobs."""
 
-from sqlalchemy.exc import DBAPIError
-
 from podgen.domain.errors import AccessDenied
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import json_text, one
@@ -9,12 +7,12 @@ from podgen.persistence.repository import Repository
 
 from ..identity.access import authorize_job
 from . import dispatch as provider_dispatch
-from . import ownership, scheduling, transitions
-from .scheduling import AUDITIONS, COMMANDS, CONTROL, lane_for
+from . import lanes, ownership, transitions
+from .lanes import AUDITIONS, COMMANDS, CONTROL, lane_for
 from .transitions import JobStopped, LeaseLost, binding
 
 
-class Queue:
+class JobExecution:
     def __init__(
         self,
         database,
@@ -78,55 +76,23 @@ class Queue:
             return None
         return job
 
-    def claim(self, lane=COMMANDS):
-        if lane == AUDITIONS and not self.previews:
-            return None
-        # SKIP LOCKED covers queue rows. A grant change can
-        # still block after selection. Roll back that claim and give another
-        # workspace a turn before returning to the other lane and heartbeats.
-        blocked = []
-        while len(blocked) < 8:
-            job = None
-            try:
-                with scheduling.transaction(self.database, self.lease_seconds) as tx:
-                    job = scheduling.claim(
-                        tx,
-                        lane,
-                        self.local,
-                        self.paid or lane == AUDITIONS,
-                        self.lease_seconds,
-                        blocked=blocked,
-                    )
-                    return self._check_claim(tx, job)
-            except DBAPIError as error:
-                if getattr(error.orig, "sqlstate", None) == "55P03" and job:
-                    blocked.append(job["project_id"])
-                    continue
-                # Two snapshots can disagree on which job just became due.
-                diag = getattr(error.orig, "diag", None)
-                if getattr(diag, "constraint_name", None) == lane.table + "_running":
-                    return None
-                raise
-        return None
+    def start(self, lane, delivery_id):
+        with lanes.transaction(self.database, self.lease_seconds) as tx:
+            job = lanes.activate(tx, lane, self.local, delivery_id, self.lease_seconds)
+            return self._check_claim(tx, job)
 
     def renew(self, jobs):
-        with scheduling.transaction(self.database, self.lease_seconds) as tx:
+        with lanes.transaction(self.database, self.lease_seconds) as tx:
             return [job for job in jobs if not transitions.renew(tx, job, self.lease_seconds)]
 
-    def schedule(self, available):
-        capacity = (
-            (CONTROL, self.paid, CONTROL in available),
-            (COMMANDS, self.paid, COMMANDS in available),
-            (AUDITIONS, self.previews, self.previews and AUDITIONS in available),
-        )
-        with scheduling.transaction(self.database, self.lease_seconds) as tx:
-            schedule = scheduling.wakeup(tx, self.local, capacity)
-        if schedule.expired:
-            with scheduling.transaction(self.database, self.lease_seconds) as tx:
-                for lane in (COMMANDS, AUDITIONS):
-                    for job in scheduling.expired(tx, lane, self.local):
-                        transitions.finish(tx, job, "interrupted", "worker_interrupted", expired=True)
-        return schedule
+    def recover(self):
+        from .delivery import recover
+
+        with lanes.transaction(self.database, self.lease_seconds) as tx:
+            recover(tx, self.local)
+            for lane in (COMMANDS, AUDITIONS):
+                for job in lanes.expired(tx, lane, self.local):
+                    transitions.finish(tx, job, "interrupted", "worker_interrupted", expired=True)
 
     def fence(self, tx, job, *, dispatch=False, production=False):
         return ownership.acquire(tx, job, dispatch=dispatch, production=production)["lease_until"]

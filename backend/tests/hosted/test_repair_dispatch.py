@@ -9,7 +9,8 @@ from podgen.persistence.database import query
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.local_replacement import processing
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
-from podgen.web.jobs import COMMANDS, JobStopped, Queue
+from podgen.web.jobs import JobStopped
+from tests.support.delivery import DeliveryDriver
 from tests.support.web_worker import expire, saved
 
 from .generation_support import offer_for, policy, prepare_episode, submit
@@ -23,7 +24,7 @@ def test_repair_requires_approved_attempt_and_current_finding(database, repo, pr
     settings = prepare_episode(store, config)
     journal = ProductionJournal(store.repo, project, config.run_id)
     audio = AudioJournal(store.repo, project, uuid5(config.run_id, "audio-render/2"))
-    queue = Queue(database, repo.objects, limits=policy(), paid=True)
+    queue = DeliveryDriver(database, repo.objects, limits=policy(), paid=True)
     audit = str(uuid4())
     assembly = audio.put("assembly", dict(contract="test-assembly/1")).model_dump(mode="json")
     master = dict(kind="assembly", ref=assembly)
@@ -88,7 +89,7 @@ def test_recovery_reuses_existing_repair_receipt(database, reviewed_episode, mon
             with pytest.raises(InterruptedError, match="crashed after publishing"):
                 worker.execute(repair)
         expire(queue, repair)
-        queue.schedule({COMMANDS})
+        queue.recover()
         assert saved(queue, repair)["status"] == "interrupted"
     delivered = order.journal.read()
     assert len(order.speech.calls) == submitted and audio.get(attempt + ":processing:2:result")

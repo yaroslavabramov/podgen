@@ -1,0 +1,206 @@
+"""The transport owns delivery. The application alone can authorize execution."""
+
+from threading import Event
+from uuid import uuid4
+
+import pytest
+from sqlalchemy.exc import ProgrammingError
+
+from podgen.persistence.database import Database, one, query
+from podgen.web.jobs import COMMANDS, JobExecution, lanes
+from podgen.web.worker import Worker
+from tests.support.service_roles import migration_database as migration_database
+from tests.support.service_roles import restricted_roles as restricted_roles
+from tests.support.web_worker import expire, running, saved
+
+
+def insert(tx, local, *, status="queued", delay=0, operation="run"):
+    return one(
+        tx,
+        """
+        INSERT INTO web_commands(project_id,actor_id,command_id,run_id,operation,payload,
+                                 fingerprint,available_at,status)
+        VALUES(:project,:actor,:id,:run,:operation,'{}','test',now()+:delay*interval '1s',:status)
+        RETURNING *""",
+        project=local[0],
+        actor=local[1],
+        id=uuid4(),
+        run=uuid4(),
+        status=status,
+        delay=delay,
+        operation=operation,
+    )
+
+
+def test_upgrade_preserves_due_time_and_only_enqueues_pending_work(migration_database):
+    db, migrate = migration_database
+    migrate("0058_generation")
+    local = uuid4(), uuid4()
+    with db.transaction() as tx:
+        pending = insert(tx, local, delay=3600)
+        insert(tx, local, status="succeeded")
+    migrate("head")
+    with db.transaction() as tx:
+        rows = (
+            query(
+                tx,
+                """SELECT c.command_id,j.* FROM procrastinate_jobs j
+                           LEFT JOIN web_commands c ON j.id=c.delivery_id""",
+            )
+            .mappings()
+            .all()
+        )
+        assert len(rows) == 1
+        job = rows[0]
+        assert job["command_id"] == pending["command_id"]
+        assert job["scheduled_at"] == pending["available_at"]
+        assert job["args"] == {} and job["queue_name"] in lanes.queues(local, COMMANDS, True)
+        query(tx, "UPDATE web_commands SET status='cancelled' WHERE command_id=:id", id=pending["command_id"])
+        assert not one(tx, "SELECT 1 FROM procrastinate_jobs")
+        assert not one(tx, "SELECT 1 FROM procrastinate_events")
+
+
+def test_task_cannot_escape_rollback_or_be_forged_by_the_api(restricted_roles):
+    roles = restricted_roles
+    local = uuid4(), uuid4()
+    with roles.api.engine.connect() as tx:
+        row = insert(tx, local)
+        assert row["delivery_id"]
+        with roles.owner.transaction() as other:
+            assert not one(other, "SELECT 1 FROM procrastinate_jobs")
+        tx.rollback()
+        with pytest.raises(ProgrammingError, match="permission denied"):
+            tx.exec_driver_sql(
+                "INSERT INTO procrastinate_jobs(queue_name,task_name) VALUES ('pod_episode','forged')"
+            )
+    with roles.owner.transaction() as tx:
+        assert not one(tx, "SELECT 1 FROM procrastinate_jobs")
+        assert not one(tx, "SELECT 1 FROM web_commands")
+    with roles.owner.transaction() as tx:
+        query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=local[0])
+        query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=local[0], a=local[1])
+    with roles.api.transaction() as tx:
+        row = insert(tx, local)
+    with roles.worker.read_transaction() as tx:
+        role = tx.exec_driver_sql("SELECT current_user").scalar_one()
+    # The library opens its own connections under the same restricted role.
+    db = Database(roles.worker.engine.url.update_query_dict({"options": f"-crole={role}"}))
+    done = Event()
+    jobs = JobExecution(db, None, local=local, paid=True)
+    try:
+        with running(Worker(jobs, executor=lambda *a, **kw: {}, observe=lambda *a: done.set())):
+            assert done.wait(6)
+        assert saved(jobs, row)["status"] == "succeeded"
+        with db.read_transaction() as tx:
+            assert not one(tx, "SELECT 1 FROM procrastinate_jobs")
+            assert not one(tx, "SELECT 1 FROM procrastinate_workers")
+    finally:
+        db.engine.dispose()
+
+
+@pytest.mark.parametrize("started", [False, True])
+def test_crash_redelivers_only_unstarted_work(database, repo, scope, started):
+    local = scope[0], repo.actor_id
+    jobs = JobExecution(database, repo.objects, local=local, paid=True)
+    with database.transaction() as tx:
+        row = insert(tx, local)
+        worker = one(tx, "SELECT procrastinate_register_worker_v1() AS id")["id"]
+        claimed = one(
+            tx,
+            "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]),:worker)",
+            names=lanes.queues(local, COMMANDS, True),
+            worker=worker,
+        )
+        assert claimed["id"] == row["delivery_id"]
+    if started:
+        job = jobs.start(COMMANDS, claimed["id"])
+        expire(jobs, job)
+    with database.transaction() as tx:
+        query(
+            tx,
+            "UPDATE procrastinate_workers SET last_heartbeat=now()-interval '5 min' WHERE id=:id",
+            id=worker,
+        )
+    jobs.recover()
+    with database.transaction() as tx:
+        duplicate = one(
+            tx,
+            "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]),NULL)",
+            names=lanes.queues(local, COMMANDS, True),
+        )
+        assert duplicate["id"] == claimed["id"]
+    recovered = jobs.start(COMMANDS, duplicate["id"])
+    if started:
+        assert recovered is None and saved(jobs, job)["status"] == "interrupted"
+    else:
+        assert recovered["command_id"] == row["command_id"]
+        jobs.finish(recovered, "succeeded")
+    assert jobs.start(COMMANDS, duplicate["id"]) is None
+    with database.transaction() as tx:
+        query(tx, "SELECT procrastinate_finish_job_v1(:id,'succeeded',true)", id=duplicate["id"])
+
+
+def test_live_workers_serialize_one_project_even_without_notifications(database, repo, scope, monkeypatch):
+    import asyncio
+
+    from procrastinate import PsycopgConnector
+
+    async def disconnected(*args, **kwargs):
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(PsycopgConnector, "listen_notify", disconnected)
+    local = scope[0], repo.actor_id
+    jobs = JobExecution(database, repo.objects, local=local, paid=True)
+    started, release, finished = Event(), Event(), Event()
+    calls = []
+
+    def run(_, __, job, **kwargs):
+        calls.append(job["command_id"])
+        if len(calls) == 1:
+            started.set()
+            assert release.wait(10)
+        else:
+            finished.set()
+        return {}
+
+    with running(Worker(jobs, command_slots=2, executor=run)):
+        with database.transaction() as tx:
+            first = insert(tx, local)
+            second = insert(tx, local)
+        try:
+            assert started.wait(5)
+            assert not finished.wait(0.3)
+            assert saved(jobs, second)["status"] == "queued"
+        finally:
+            release.set()
+        assert finished.wait(5)
+    assert calls == [first["command_id"], second["command_id"]]
+    assert all(saved(jobs, job)["status"] == "succeeded" for job in (first, second))
+
+
+def test_control_and_production_never_execute_simultaneously_for_one_project(database, repo, scope):
+    local = scope[0], repo.actor_id
+    jobs = JobExecution(database, repo.objects, local=local, paid=True)
+    entered, release, accepted = Event(), Event(), Event()
+
+    def execute(_, __, job, **kwargs):
+        if job["operation"] == "run":
+            entered.set()
+            assert release.wait(8)
+        else:
+            accepted.set()
+        return {}
+
+    with running(Worker(jobs, executor=execute)):
+        with database.transaction() as tx:
+            first = insert(tx, local)
+        try:
+            assert entered.wait(4)
+            with database.transaction() as tx:
+                other = insert(tx, local, operation="accept")
+            assert not accepted.wait(0.4)
+            assert saved(jobs, other)["status"] == "queued"
+        finally:
+            release.set()
+        assert accepted.wait(6)
+    assert all(saved(jobs, job)["status"] == "succeeded" for job in (first, other))

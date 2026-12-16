@@ -26,22 +26,22 @@ def preview(store):
     return auditions.enqueue(row["audition_id"], "m", True, available=lambda tx: True)
 
 
-def test_readiness_and_admission_follow_scheduler_progress_with_a_live_listener(store, monkeypatch):
+def test_readiness_and_admission_require_lease_maintenance_progress(store, monkeypatch):
     from podgen.web import worker as consumer
 
     q = local_queue(store)
-    scan = q.schedule
+    q.lease_seconds = 1.5
+    scan = q.recover
     entered, release = Event(), Event()
 
-    def blocked(capacity):
+    def blocked():
         entered.set()
         assert release.wait(6)
-        return scan(capacity)
+        return scan()
 
     with running(Worker(q)) as worker:
         assert available(store) and available(store, preview=True)
-        monkeypatch.setattr(q, "schedule", blocked)
-        worker.changed.set()
+        monkeypatch.setattr(q, "recover", blocked)
         try:
             assert entered.wait(2)
             monkeypatch.setattr(consumer, "monotonic", lambda: monotonic() + q.lease_seconds)
@@ -49,7 +49,7 @@ def test_readiness_and_admission_follow_scheduler_progress_with_a_live_listener(
             while available(store) or available(store, preview=True):
                 assert monotonic() < deadline
                 sleep(0.02)
-            assert worker.listener.connected.is_set() and not worker.ready.is_set()
+            assert worker.availability.connected.is_set() and not worker.ready.is_set()
         finally:
             release.set()
         assert worker.ready.wait(3)
@@ -92,7 +92,7 @@ def test_locked_command_cannot_block_preview_renewal_or_revive_a_dead_lease(stor
                 )
         finally:
             release.set()
-    q.schedule({COMMANDS, AUDITIONS})
+    q.recover()
     assert saved(q, command)["status"] == "interrupted"
     assert saved(q, short)["status"] == "completed"
 
@@ -142,7 +142,8 @@ def test_row_locked_until_after_expiry_rejects_the_old_owner(store, operation):
 
 def test_acceptance_can_finish_during_another_workspaces_production(database, repo):
     from podgen.persistence.database import query
-    from podgen.web.jobs import CONTROL, Queue
+    from podgen.web.jobs import CONTROL
+    from tests.support.delivery import DeliveryDriver
 
     from .generation_support import policy
     from .queue_support import isolate_queue
@@ -176,7 +177,7 @@ def test_acceptance_can_finish_during_another_workspaces_production(database, re
         if job["operation"] == "accept" and job["kind"] == CONTROL.kind and result["status"] == "succeeded":
             accepted.set()
 
-    queue = Queue(database, repo.objects, paid=True, limits=policy())
+    queue = DeliveryDriver(database, repo.objects, paid=True, limits=policy())
     first, second = (workspace(database, repo.objects, sign_in(database)) for _ in range(2))
     with isolate_queue(database), running(Worker(queue, executor=execute, observe=observe)) as worker:
         try:

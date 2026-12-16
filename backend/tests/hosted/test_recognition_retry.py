@@ -11,12 +11,13 @@ from podgen.persistence.database import query
 from podgen.runtime.evaluation.audio.fidelity import service
 from podgen.runtime.evaluation.audio.fidelity.contracts import prefix as audit_prefix
 from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.web.jobs import COMMANDS, LeaseLost, Queue
+from podgen.web.jobs import LeaseLost
 from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
 from tests.hosted_research_support import Provider, response
 from tests.research_material_provider import ResearchProvider
 from tests.support.audio_fidelity_evaluation import ASR, setup
+from tests.support.delivery import DeliveryDriver
 from tests.support.web_worker import expire, saved
 
 from .browser import client, create_show, episode_body, login, prefix
@@ -100,7 +101,7 @@ def _recover_saved_response(monkeypatch, browser, base, queue, retry, worker, co
         lost.setattr(service, "process", lose_lease)
         assert worker.execute(retry) is None
     expire(queue, retry)
-    queue.schedule({COMMANDS})
+    queue.recover()
     assert saved(queue, retry)["status"] == "interrupted"
     assert browser.post(url, **consent).json()["status"] == "interrupted"
     body = dict(_retry(browser.get(base).json()["revision"]), reason="Recover after interruption.")
@@ -132,7 +133,7 @@ def test_hosted_recognition_retry(platform, issuer, database, repo, monkeypatch,
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: models)
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
-    queue = Queue(database, repo.objects, limits=platform.state.config.limits, paid=True)
+    queue = DeliveryDriver(database, repo.objects, limits=platform.state.config.limits, paid=True)
     queue.limits.max_dispatches["audio_recognition"] = 2
     with isolate_queue(database), client(platform) as browser:
         session = login(browser, issuer)

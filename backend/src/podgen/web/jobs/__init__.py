@@ -1,6 +1,6 @@
 """PostgreSQL-backed execution of already admitted web jobs."""
 
-from .queue import JobStopped, LeaseLost, Queue
-from .scheduling import AUDITIONS, COMMANDS, CONTROL
+from .execution import JobExecution, JobStopped, LeaseLost
+from .lanes import AUDITIONS, COMMANDS, CONTROL
 
-__all__ = ("AUDITIONS", "COMMANDS", "CONTROL", "JobStopped", "LeaseLost", "Queue")
+__all__ = ("AUDITIONS", "COMMANDS", "CONTROL", "JobStopped", "LeaseLost", "JobExecution")
