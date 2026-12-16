@@ -2,73 +2,19 @@
 
 import json
 from types import SimpleNamespace
-from uuid import uuid4
 
 import httpx2
 import pytest
 
-from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.compiler import response_request
-from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand, command_payload
+from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile, load_profile
 from podgen.runtime.evaluation.technical_recovery import resume_current
-from podgen.runtime.models import reader_transport
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.openai_provider import OpenAIProvider
+from tests.support.model_step_publication import priced_reader as prepare
 from tests.support.model_step_publication import run
-
-
-def prepare(repo, project):
-    reference = create_profile(
-        repo,
-        project,
-        model=reader_transport.MODEL,
-        context_limit=200000,
-        output_limit=512,
-        reasoning_effort="low",
-        allow_reader_background=True,
-    ).ref
-    stage = "reader-review"
-    profile = load_profile(repo, project, reference, stage)
-    journal = EvaluationJournal(repo, project)
-    command = WritingRunCommand(
-        run_id=uuid4(),
-        project_id=project,
-        actor_id=repo.actor_id,
-        case_id="background-test",
-        author_ref=journal.record({"synthetic": True}, kind="user_input"),
-        writer_profile_ref=reference,
-        reviewer_profile_ref=reference,
-    )
-    version = reader_transport.pin(repo, project, stage, profile)
-    assert version == reader_transport.VERSION
-    manifest = dict(
-        command=command_payload(command),
-        stages=[stage],
-        **{reader_transport.KEY: version, cost_budget.KEY: cost_budget.policy([reader_transport.MODEL])},
-    )
-    journal.create_run(command, manifest)
-    request = response_request(
-        command.run_id,
-        stage,
-        profile,
-        {"output_language": "en", "script": "After rain, the garden is wet."},
-        "Read the script and return a short verdict.",
-        {
-            "type": "object",
-            "properties": {"verdict": {"type": "string"}},
-            "required": ["verdict"],
-            "additionalProperties": False,
-        },
-    )
-    body = reader_transport.compile_body(request, stage, profile, version)
-    invocation = journal.prepare(
-        command.run_id, stage, body, {"profile_ref": reference.model_dump(mode="json")}
-    )
-    return journal, command, invocation, profile, body
 
 
 @pytest.mark.parametrize("result", ["completed", "disconnected", "unbound", "expired", "unknown"])

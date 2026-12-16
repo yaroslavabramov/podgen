@@ -76,3 +76,59 @@ def run(gateway, turn, profile, limits, **options):
         full_response=True,
         **options,
     )
+
+
+def priced_reader(repo, project):
+    """One invocation with a pinned price and a retrievable response ID."""
+    from podgen.domain import cost_budget
+    from podgen.runtime.evaluation.compiler import response_request
+    from podgen.runtime.evaluation.profiles import load_profile
+    from podgen.runtime.models import reader_transport
+
+    reference = create_profile(
+        repo,
+        project,
+        model=reader_transport.MODEL,
+        context_limit=200000,
+        output_limit=512,
+        reasoning_effort="low",
+        allow_reader_background=True,
+    ).ref
+    stage = "reader-review"
+    profile = load_profile(repo, project, reference, stage)
+    journal = EvaluationJournal(repo, project)
+    command = WritingRunCommand(
+        run_id=uuid4(),
+        project_id=project,
+        actor_id=repo.actor_id,
+        case_id="background-test",
+        author_ref=journal.record({"synthetic": True}, kind="user_input"),
+        writer_profile_ref=reference,
+        reviewer_profile_ref=reference,
+    )
+    version = reader_transport.pin(repo, project, stage, profile)
+    assert version == reader_transport.VERSION
+    manifest = dict(
+        command=command_payload(command),
+        stages=[stage],
+        **{reader_transport.KEY: version, cost_budget.KEY: cost_budget.policy([reader_transport.MODEL])},
+    )
+    journal.create_run(command, manifest)
+    request = response_request(
+        command.run_id,
+        stage,
+        profile,
+        {"output_language": "en", "script": "After rain, the garden is wet."},
+        "Read the script and return a short verdict.",
+        {
+            "type": "object",
+            "properties": {"verdict": {"type": "string"}},
+            "required": ["verdict"],
+            "additionalProperties": False,
+        },
+    )
+    body = reader_transport.compile_body(request, stage, profile, version)
+    invocation = journal.prepare(
+        command.run_id, stage, body, {"profile_ref": reference.model_dump(mode="json")}
+    )
+    return journal, command, invocation, profile, body

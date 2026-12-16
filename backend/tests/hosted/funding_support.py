@@ -3,8 +3,13 @@
 from typing import get_args
 from uuid import uuid4
 
-from podgen.web.funding import FundingPolicy, ledger
+from podgen.domain.canonical import digest
+from podgen.episodes.production.progress import initial_checkpoint
+from podgen.web.funding import Funding, FundingPolicy, episode_purchase, ledger
 from podgen.web.funding.policy import PaidAction
+from tests.episode_production_support import setup_episode
+
+from .support import sign_in, workspace
 
 
 def policy(**limits):
@@ -35,3 +40,41 @@ def credit(database, project_id, amount):
         return ledger.adjust(
             tx, project_id, uuid4(), "credit", credits=amount, operator="test", reason="Test balance"
         )
+
+
+def offer_for(database, repo, producer, monkeypatch):
+    store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
+    config, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch)
+    return store, config.model_copy(update=dict(target_seconds=840))
+
+
+def purchase_for(store, config, operation="run", *, preset=None, revision=0, **options):
+    payload = dict(expected_revision=revision, **options)
+    row = dict(
+        run_id=config.run_id,
+        configuration=config.model_dump(mode="json"),
+        revision=revision,
+        progress=initial_checkpoint(config),
+    )
+    return episode_purchase(
+        store,
+        uuid4(),
+        operation,
+        payload,
+        row,
+        preset=preset,
+        request_hash=digest(dict(run=str(config.run_id), operation=operation, payload=payload)),
+    )
+
+
+def reserve(tx, funding, purchase, quote):
+    identity = funding.reserve(tx, purchase, quote["quote_hash"])
+    return dict(
+        project_id=purchase.project_id,
+        initiator_id=purchase.initiator_id,
+        grant_revision=purchase.grant_revision,
+        run_id=purchase.target_id,
+        operation=purchase.operation,
+        command_id=purchase.job_id,
+        admission_id=identity,
+    )
