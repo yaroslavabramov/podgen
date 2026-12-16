@@ -11,7 +11,40 @@ from podgen.runtime.evaluation.audio.fidelity.export import export
 from podgen.runtime.evaluation.audio.fidelity.prepare import prepare
 from podgen.runtime.evaluation.audio.fidelity.processing import revisions
 from podgen.runtime.evaluation.audio.fidelity.service import reprocess, run
+from tests.support.audio_fidelity_candidates import recognition
 from tests.support.audio_fidelity_evaluation import ASR, setup
+
+
+@pytest.mark.parametrize(
+    "transcript,limit,statuses",
+    [
+        ("Точное русское произношение. Без лишних слов.", 45, []),
+        ("Плохое русское произношение. Без лишних фраз.", 1, ["range_exceeds_review_limit"] * 2),
+        ("Плохое русское произношение. Без лишних фраз.", 45, ["extracted"] * 2),
+    ],
+    ids=["no-clips", "over-limit", "two-clips"],
+)
+def test_processing_reads_master_only_once_for_extractable_clips(monkeypatch, transcript, limit, statuses):
+    journal, config = setup(monkeypatch)
+    config = config.model_copy(update=dict(max_review_clip_seconds=limit))
+    manifest = deepcopy(prepare(journal, config))
+    master_reads = []
+    read = journal.bytes
+
+    def track(key, blob):
+        if blob == manifest["audio_blob"]:
+            master_reads.append(key)
+        return read(key, blob)
+
+    monkeypatch.setattr(journal, "bytes", track)
+    response = HttpReceipt(200, {}, recognition(transcript).model_dump_json().encode(), 5)
+    assert run(journal, config, ASR(response)) == "candidates_generated"
+    key = prefix(config.audit_id)
+    result = revisions(journal, config.audit_id)[-1]["result"]
+    assert result["checked_audio"]["audio_sha256"] == manifest["audio_blob"]["sha256"]
+    assert journal.get(key + ":manifest") == manifest
+    assert [item["clip_status"] for item in result["report"]["candidates"]] == statuses
+    assert master_reads == ([key + ":manifest"] if "extracted" in statuses else [])
 
 
 def test_success_resume_and_reprocess_archive_exact_bytes_without_second_payment(monkeypatch, tmp_path):

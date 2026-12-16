@@ -105,10 +105,12 @@ def _publish(journal, config, manifest, output_key, parsed):
         max_clip_seconds=config.max_review_clip_seconds,
         review_routing=journal.get(output_key)["review_routing"],
     )
-    audio = journal.bytes(key + ":manifest", manifest["audio_blob"])
+    audio = None
     for candidate in report["candidates"]:
         if candidate["clip_status"] != "ready_for_extraction":
             continue
+        if audio is None:
+            audio = journal.bytes(key + ":manifest", manifest["audio_blob"])
         selected = candidate["audio_range"]
         body, extraction = clip(audio, selected["start_frame"], selected["end_frame"])
         candidate.update(
