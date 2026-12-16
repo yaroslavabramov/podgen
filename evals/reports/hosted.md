@@ -12,6 +12,31 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## One order and document growth after 59de0178
+
+PostgreSQL 17, local files and offline providers. The [editor journey](../../backend/tests/hosted/test_order_lifecycle.py) includes sign-in, member grant, duplicate submissions, research, production, playback, acceptance and download. Four fresh databases ran four orders each, in new, old, old, new version order. Warm rows use the median of orders 2–4 across the two databases per version. [Document](../../backend/benchmarks/test_episode_operation_scaling.py) and [return](../../backend/benchmarks/test_episode_handoffs.py) rows are single complete operations including export and completed resume, in matched sequences per version.
+
+| Operation | Application SQL | Transactions | PostgreSQL top-level calls | Server execution ms | Wall seconds | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Warm editor order | 1,130 → 1,055 | 389 → 344 | 2,077 → 1,912 | 208 → 222 | 4.253 → 4.263 | 1,063 → 1,025 |
+| 1 document | 905 → 830 | 311 → 266 | 1,605 → 1,440 | 214 → 232 | 4.64 → 4.88 | 1,257 → 1,224 |
+| 8 documents | 1,143 → 960 | 388 → 327 | 1,983 → 1,692 | 279 → 249 | 5.65 → 5.59 | 1,117 → 877 |
+| 32 documents | 2,064 → 1,561 | 687 → 579 | 3,452 → 2,789 | 441 → 382 | 8.26 → 7.41 | 1,196 → 1,099 |
+| 0 returns | 946 → 876 | 333 → 290 | 1,704 → 1,548 | 223 → 244 | 5.08 → 5.51 | 1,210 → 1,156 |
+| 1 return | 1,308 → 1,263 | 462 → 426 | 2,312 → 2,195 | 296 → 272 | 5.83 → 5.99 | 1,289 → 1,006 |
+| 2 returns | 1,652 → 1,600 | 589 → 549 | 3,014 → 2,763 | 353 → 329 | 6.55 → 6.6 | 1,145 → 1,155 |
+| 4 returns | 2,332 → 2,266 | 835 → 787 | 4,037 → 4,144 | 421 → 407 | 7.33 → 7.18 | 1,244 → 1,310 |
+
+**Decision.** Share registration and final publication across up to ten URLs. Three downloads can proceed at once. A download and its extraction each retain their own durable receipt. A failed metadata commit can retry the whole window without either external operation. The 32-document test retained 32 fetches, 17 counts, 17 submissions, 10 tool calls, 2,752,425 bytes read and 1,513,975 published. An intermediate run with only shared registration used 1,869 statements. Shared publication eliminated 308 more.
+
+For new runs the locked manifest supplies the stage configuration once. Attempt insertion checks the bound generation inputs. The checkpoint returns the committed attempt and usage. Generation and evaluation keep separate bindings because private evaluation data cannot authorize model input. Resume still reads the archive. The production delivery used 876 → 801 statements in 302 → 257 transactions. A call-stack sample of the full 1,055 identified 456 statements in writing, 233 in audio, 159 in research and 207 elsewhere. This includes 93 durable execution appends. Profile and prompt bindings add work to the nine input-set writes, whose median WAL grew from 145 to 207 kB. Median total WAL grew from 2.21 to 2.33 MB and shared buffer hits fell from 75,838 to 73,954.
+
+SQLAlchemy statement counts exclude driver health probes. A separate cold-order trace counted 385 → 4 such probes, about 18 → 1 ms locally. The pool now probes after a gap or socket activity, and SQLAlchemy replaces disconnected sessions. A connection can still fail during use. The database helper reuses up to 256 parsed SQL shapes. Bound parameters, access decisions and query results stay local.
+
+**Limits.** Warm production worker time was 2.734 → 2.619 s, including 0.650 → 0.610 s in SQL cursor execution. Overall warm time was flat. The two cold orders took 6.29–7.27 s before and 7.44–7.60 s after. Server execution rose for the warm order and some small cases. No general latency or throughput improvement is established. Wall time includes scheduling, cold model initialization and FFmpeg. One earlier instrumented run hit the 45 s worker wait under high host load. The 16 final orders completed. The live providers, remote PostgreSQL, S3 and the full retained 53-document case remain unmeasured.
+
+All compared orders retained their WAV hashes and provider counts. Each editor order made 20 HTTP requests (440,074 response bytes), 17 counts, 17 model submissions, one research submission and poll, one synthesis and one transcription. It read 3,281,875 object bytes and published 1,691,963. Two worker processes completed independent orders with 5.73 s overlap. Sampling every 100 ms observed up to ten database sessions including the API, two active queries and no lock waits.
+
 ## Research return and checkpoint costs
 
 Compared with `938f6991` on PostgreSQL 17. Each series starts on a migrated database and runs its cases in the same order. The editor order covers sign-in through download, while the [return fixture](../../backend/benchmarks/test_episode_handoffs.py) includes setup, HTTP preparation, production, completed resume, export and an unrelated revision. The [document fixture](../../backend/benchmarks/test_episode_operation_scaling.py) holds writing and audio turns constant.

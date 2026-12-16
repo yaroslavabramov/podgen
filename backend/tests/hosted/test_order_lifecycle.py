@@ -1,11 +1,13 @@
 """One hosted order crosses HTTP, the durable queue, engine, player and acceptance."""
 
 import hashlib
-from contextlib import ExitStack, closing
+from collections import Counter
+from contextlib import ExitStack, closing, contextmanager
 from queue import SimpleQueue
 from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import event
 
 from podgen.episodes.production import providers
 from podgen.persistence.database import one
@@ -18,6 +20,25 @@ from tests.support.web_worker import running
 
 from .browser import client, create_show, episode_body, login, prefix
 from .queue_support import isolate_queue
+
+
+@contextmanager
+def order_sql(*databases):
+    """Count the API and worker engines through the accepted download."""
+    counts = Counter()
+
+    def statement(*args):
+        counts["statements"] += 1
+
+    def transaction(*args):
+        counts["transactions"] += 1
+
+    with ExitStack() as stack:
+        for engine in {db.engine for db in databases}:
+            for name, listener in (("before_cursor_execute", statement), ("begin", transaction)):
+                event.listen(engine, name, listener)
+                stack.callback(event.remove, engine, name, listener)
+        yield counts
 
 
 def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, database, repo, monkeypatch):
@@ -36,6 +57,7 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
     deliveries = SimpleQueue()
     worker = Worker(queue, observe=lambda job, result, _: deliveries.put((job, result)))
     with (
+        order_sql(database, platform.state.database) as counts,
         isolate_queue(database),
         client(platform) as owner,
         closing(client(platform)) as editor,
@@ -110,3 +132,5 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         recording = owner.get(base + f"/audio?revision={accepted['revision']}")
         assert recording.status_code == 200 and recording.content[:32] == first.content
         assert hashlib.sha256(recording.content).hexdigest() == media["audio_sha256"]
+    assert counts["statements"] <= 1080
+    assert counts["transactions"] <= 355
