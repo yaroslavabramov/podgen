@@ -159,7 +159,8 @@ def test_concurrent_failure_drains_active_documents_and_resumes_in_report_order(
     asyncio.run(run())
 
 
-def test_real_corpus_overlaps_fetches_and_serializes_extraction(repo, scope, producer, monkeypatch):
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_real_corpus_overlaps_fetches_and_serializes_extraction(repo, scope, producer, monkeypatch, wrapped):
     from podgen.research.hosted.journal import ResearchJournal
     from podgen.sources.acquisition import service
     from tests.source_acquisition_support import document, setup
@@ -197,7 +198,14 @@ def test_real_corpus_overlaps_fetches_and_serializes_extraction(repo, scope, pro
     monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
     monkeypatch.setattr(service.DocumentExtractors, "extract", extract)
     operation = uuid4()
-    result = asyncio.run(asyncio.wait_for(acquire_corpus(journal, operation, config), 10))
+    slot = asyncio.Lock()
+
+    async def adapter(repo, project, request):
+        acquired = await service.acquire_source(repo, project, request, local_slot=slot)
+        return AcquisitionResult.model_validate_json(acquired.model_dump_json())
+
+    acquire = adapter if wrapped else service.acquire_source
+    result = asyncio.run(asyncio.wait_for(acquire_corpus(journal, operation, config, acquire=acquire), 10))
     from podgen.domain.canonical import digest
 
     assert not journal.get_many(f"source-acquisition:{operation}:document:{digest(url)}" for url in urls)

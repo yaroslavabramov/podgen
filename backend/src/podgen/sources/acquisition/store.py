@@ -5,8 +5,9 @@ from contextlib import contextmanager
 from uuid import uuid5
 
 from podgen.domain.acquisition import VERSION, AcquisitionRequest
-from podgen.domain.contracts.common import CodeProducer, RuntimeRef
+from podgen.domain.contracts.common import CodeProducer
 from podgen.domain.errors import Conflict
+from podgen.persistence.acquisition_contracts import JournalBinding
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.session_locks import session_locks
 
@@ -97,8 +98,12 @@ class AcquisitionStore:
             return {key: self.initial.pop(key) for key in keys}
         return self.get_many(keys)
 
+    def _binding(self, key):
+        role, _, stage = key.rpartition(":")
+        return JournalBinding(self.operation, stage, role)
+
     def ref(self, key):
-        return RuntimeRef(record_kind="acquisition_record", record_id=uuid5(self.operation, key))
+        return self._binding(key).reference()
 
     def get(self, key):
         return self.get_many([key])[key]
@@ -131,12 +136,10 @@ class AcquisitionStore:
             raise
 
     def node(self, key, payload):
-        from podgen.persistence.acquisition_policy import JournalBinding
         from podgen.persistence.publication_plan import RuntimeNode
 
-        parts = key.split(":", 1)
-        binding = JournalBinding(self.operation, parts[-1], parts[0] if len(parts) == 2 else "")
-        return RuntimeNode(key, self.ref(key), payload, journal=binding)
+        binding = self._binding(key)
+        return RuntimeNode(key, binding.reference(), payload, journal=binding)
 
     def receipt(self, key, body, media_type, build):
         from podgen.persistence.blob_publication import publish_staged

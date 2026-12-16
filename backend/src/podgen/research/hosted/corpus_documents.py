@@ -4,9 +4,9 @@ from uuid import uuid5
 
 from podgen.domain.acquisition import AcquisitionRequest, AcquisitionResult
 from podgen.domain.canonical import digest
+from podgen.persistence.acquisition_contracts import JournalBinding
 from podgen.sources.acquisition.batch import DOCUMENT_WORKERS as DOCUMENT_WORKERS
 from podgen.sources.acquisition.batch import run_batch
-from podgen.sources.acquisition.service import StoredAcquisition
 
 
 async def _acquire_one(journal, operation_id, config, key, url, valid, reusable, acquire):
@@ -21,7 +21,7 @@ async def _acquire_one(journal, operation_id, config, key, url, valid, reusable,
                 rights=config.rights,
             )
             result = await acquire(journal.repo, journal.project, request)
-            if isinstance(result, StoredAcquisition):
+            if result.acquisition_record_ref == JournalBinding(request.operation_id, "request").reference():
                 # acquire_source commits its own terminal receipt before returning.
                 # A retry enters that same operation and validates its request and result.
                 return result.model_dump(mode="json")
