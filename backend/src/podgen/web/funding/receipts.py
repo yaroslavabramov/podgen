@@ -125,7 +125,9 @@ def runtime_facts(tx, project, ids):
     rows = query(
         tx,
         """
-        SELECT record_id,cost_usd AS amount,usage->>'agent_usd' AS agent,
+        SELECT record_id,contract,cost_usd AS amount,usage->>'agent_usd' AS agent,
+            approval->'max_requests' AS replacement_limit,
+            approval#>'{localization_budget,max_requests}' AS localization_limit,
             cost->>'usd' AS estimate,outcome,reservation_usd AS reservation,complete,error,status_code,
             response->'usage' AS usage,transport_proof->>'sample_frames' AS frames,
             transport_proof->>'sample_rate_hz' AS hz,
@@ -133,7 +135,7 @@ def runtime_facts(tx, project, ids):
                 SELECT item->>'status' FROM json_array_elements(response->'output') item
                 WHERE item->>'type'='web_search_call') END AS searches
         FROM runtime_records CROSS JOIN LATERAL json_to_record(payload) x(
-            cost_usd text, usage json, cost json, outcome text, reservation_usd text,
+            contract text, approval json, cost_usd text, usage json, cost json, outcome text, reservation_usd text,
             complete json, error json, status_code json, response json, transport_proof json)
         WHERE project_id=:p AND record_id=ANY(CAST(:ids AS uuid[]))""",
         p=project,
@@ -224,7 +226,7 @@ def _read(action, records, row):
         receipt["record_id"] if receipt else None,
         reserve=reserve,
         acknowledged=recognition_rejected(receipt)
-        if action == "audio_recognition"
+        if action in ("audio_recognition", "audio_localization")
         else bool(ok and receipt["status_code"] in REJECTED),
     )
 

@@ -54,7 +54,11 @@ def test_single_approval_separate_budgets_and_no_second_tts_after_asr_failure(mo
 
 @pytest.mark.parametrize(
     "receipt",
-    [HttpReceipt(503, {}, b"unknown", 1), HttpReceipt(200, {}, b"partial", 1, False, "ReadTimeout")],
+    [
+        HttpReceipt(503, {}, b"unknown", 1),
+        HttpReceipt(200, {}, b"partial", 1, False, "ReadTimeout"),
+        HttpReceipt(402, {}, b"partial", 1, False, "ReadTimeout"),
+    ],
 )
 def test_asr_unknown_never_retries_or_repays_tts(monkeypatch, receipt):
     j, c, _ = fixture(monkeypatch)

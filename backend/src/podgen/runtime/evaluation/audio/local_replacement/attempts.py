@@ -3,6 +3,7 @@ from decimal import Decimal
 from podgen.domain.errors import ContractError
 
 from ..exchange_history import attempts, revisions
+from ..fidelity.deliveries import rejected as recognition_rejected
 
 
 def receipt_state(receipt):
@@ -10,6 +11,8 @@ def receipt_state(receipt):
         code = receipt["status_code"]
         if type(code) is int and 200 <= code < 300:
             return "receipt_saved"
+        if receipt.get("contract") == "audio-local-asr-receipt/1":
+            return "provider_rejected" if recognition_rejected(receipt) else "outcome_unknown"
         if code in (400, 401, 403, 404, 405, 413, 415, 422, 429):
             return "provider_rejected"
     return "outcome_unknown"

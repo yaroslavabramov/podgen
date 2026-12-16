@@ -1,6 +1,5 @@
 """A listening review must stay bound to the master that supplied its time ranges."""
 
-from dataclasses import replace
 from uuid import UUID, uuid4, uuid5
 
 import pytest
@@ -13,21 +12,12 @@ from podgen.web.context import SESSION_COOKIE
 from podgen.web.funding import Funding
 from podgen.web.identity import sessions
 from tests.episode_production_support import setup_episode
-from tests.support.episode_audio import LongScriptProvider, Recognizer
+from tests.support.episode_audio import LongScriptProvider
 
 from .browser import client, login, prefix
 from .funding_support import policy, verified
+from .repair_support import TwoFindings
 from .support import workspace
-
-
-class TwoFindings(Recognizer):
-    """Mishear both occurrences in the verification retake, one in each sentence."""
-
-    def submit(self, request, body, credential):
-        receipt = super().submit(request, body, credential)
-        if len(self.calls) == 2:
-            return replace(receipt, body=receipt.body.replace(b"chronology", b"calendar"))
-        return receipt
 
 
 def test_hosted_findings_schema_has_optional_input_and_required_output_revision(platform):
