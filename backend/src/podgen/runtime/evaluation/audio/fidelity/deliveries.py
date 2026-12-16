@@ -9,6 +9,16 @@ from podgen.domain.contracts.common import Contract, DecimalString, Text
 from .contracts import prefix
 
 
+def rejected(receipt):
+    """Only an explicit refusal proves non-delivery. Timeout and gateway errors remain uncertain."""
+    return bool(
+        receipt
+        and receipt["complete"]
+        and not receipt["error"]
+        and receipt["status_code"] in (400, 401, 402, 403, 404, 405, 413, 415, 422, 429)
+    )
+
+
 class RetryPolicy(Contract):
     reason: Text
     max_total_requests: int = Field(ge=2, le=3)
