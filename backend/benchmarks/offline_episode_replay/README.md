@@ -56,7 +56,11 @@ resume must consume no more responses.
 Outputs include SQL call-site/phase metrics, object traffic, peak RSS, the equality
 oracle, complete export, completed database dump and immutable object copy. The
 additional `cold_outcome_read` phase is separate from complete-run totals. SQL counts
-in `sql` are client executions. `server_sql` separately reports PostgreSQL top-level
+in `sql` are client executions. `pool_by_phase` also counts connection checkouts
+and actual driver health checks, including their duration in nanoseconds. These
+can make a round trip even when the driver sends an empty statement that does
+not enter SQL statistics. The handoff probe includes these counters in
+`sql_by_phase`. `server_sql` separately reports PostgreSQL top-level
 and nested statements (including function/trigger SQL), rows, buffers, temporary
 traffic and WAL. The observer uses a separate untracked connection; it never resets
 statistics. Eviction or reset invalidates the measurement. Top-level time and buffer

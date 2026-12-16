@@ -6,6 +6,7 @@ import sys
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 
+from offline_episode_replay.pool_probe import pool_traffic
 from sqlalchemy import event
 
 _WRITE = re.compile(r"\b(?:INSERT INTO|DELETE FROM|UPDATE \w+ SET)\b", re.I)
@@ -90,7 +91,8 @@ class EpisodeSQL:
         event.listen(self.engine, "begin", self._begin)
         event.listen(self.engine, "before_cursor_execute", self._observe)
         try:
-            yield
+            with pool_traffic(self.engine, lambda: self.metrics[self.current]):
+                yield
         finally:
             event.remove(self.engine, "before_cursor_execute", self._observe)
             event.remove(self.engine, "begin", self._begin)

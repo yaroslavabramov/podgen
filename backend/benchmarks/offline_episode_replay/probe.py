@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from contextlib import contextmanager
 from pathlib import Path
 
+from pool_probe import pool_traffic
 from server_probe import ServerProbe
 from sqlalchemy import event
 
@@ -24,6 +25,8 @@ class Probe:
         self.tables = Counter()
         self.durations = defaultdict(float)
         self.high_water_marks = {}
+        self.pool = defaultdict(Counter)
+        self.traffic = pool_traffic(database.engine, lambda: self.pool[self.phase])
         event.listen(database.engine, "before_cursor_execute", self.before)
         event.listen(database.engine, "after_cursor_execute", self.after)
 
@@ -75,6 +78,7 @@ class Probe:
             json.dumps(
                 dict(
                     sql=dict(self.counts),
+                    pool_by_phase=dict(self.pool),
                     server_sql=self.server.report(),
                     seconds=dict(self.durations),
                     peak_rss_by_phase_end=dict(self.high_water_marks),

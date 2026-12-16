@@ -294,7 +294,9 @@ def render(*args, **kwargs):
 
 
 audio.render = render
-try:
+
+
+def replay():
     with probe.scope("prepare"):
         prepare(repo, project, config)
     runner = EpisodeProduction(
@@ -373,6 +375,11 @@ try:
     assert oracle["expected_generation_counts"] == oracle["actual_generation_counts"]
     (out / "oracle.json").write_text(json.dumps(oracle, indent=2))
     print("COMPLETE", result["status"], dict(probe.counts), flush=True)
+
+
+try:
+    with probe.traffic:
+        replay()
 finally:
     probe.save()
     (out / "replay-calls.json").write_text(
