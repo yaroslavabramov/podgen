@@ -1,6 +1,7 @@
 """Prepare and install an approved preset pack or administer hosted account access."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 from uuid import UUID
@@ -132,7 +133,7 @@ def main(argv=None):
                 objects.close()
         elif args.action == "spending-status":
             with database.read_transaction() as tx:
-                print(control.current(tx))
+                print(json.dumps(control.current(tx)))
         elif args.action == "isolate-restore":
             print(
                 isolate_restore(
@@ -152,7 +153,7 @@ def main(argv=None):
                     operator=args.operator,
                     reason=args.reason,
                 )
-            print(result)
+            print(json.dumps(result))
         elif args.action == "purge-expired":
             print("Purged", sessions.purge_expired(database), "expired secrets")
         else:

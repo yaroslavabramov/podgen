@@ -157,6 +157,9 @@ returned `sample_url` when available. These samples are prepublished.
 2. For `prepared`, `cancelled` or `interrupted` under `/auditions/{id}`,
    POST `{"confirmation":"…"}` to `/quote` and `/start` with the latest
    confirmation and send the quote header on start. A preview uses its own slot.
+   If synthesis already returned a complete recording, the worker can finish
+   local processing without calling the models again. Stop on
+   `preview_charge_unresolved` and request operator review.
 3. Read the preview by ID or list `GET /auditions` using `context_id` and
    `before`. Play `/audio` when ready. To cancel queued work, POST the
    confirmation to `/cancel`. Refetch after interruption or cancellation.
@@ -190,7 +193,9 @@ a new command ID, those findings, a reason and `retry_repair: true`. Ask
 the user to confirm. Only the refused step may be sent again. If the
 localization service refused the recording, the original synthesis is reused.
 A lost browser response still calls for the original command ID and body.
-Stop on an unknown outcome or `episode_repair_retry_exhausted`.
+Stop on an unknown outcome. A second refusal still appears as a provider
+rejection on the command. A further quote returns HTTP 409 with
+`episode_repair_retry_exhausted`.
 
 ## Errors
 

@@ -1,5 +1,6 @@
 """Exercise packaged database grants on a migrated disposable database."""
 
+import json
 from dataclasses import replace
 from decimal import Decimal
 from types import SimpleNamespace
@@ -13,7 +14,7 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import one, query
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.repository import Repository
-from podgen.platform_setup_cli import install, isolate_restore
+from podgen.platform_setup_cli import install, isolate_restore, main
 from podgen.web import editorial
 from podgen.web.bundles import Installer
 from podgen.web.casting import catalog
@@ -35,6 +36,29 @@ def _denied(tx, statement):
     with pytest.raises(ProgrammingError) as error, tx.begin_nested():
         tx.exec_driver_sql(statement)
     assert error.value.orig.sqlstate == "42501"
+
+
+def test_operator_cli_can_pin_the_closed_gate_before_enabling_workers(restricted_roles, monkeypatch, capsys):
+    operator = restricted_roles.operator
+    with operator.read_transaction() as tx:
+        name = tx.exec_driver_sql("SELECT current_user").scalar_one()
+    url = operator.engine.url.update_query_dict({"options": f"-crole={name}"})
+    monkeypatch.delenv("PODGEN_DATABASE_URL_FILE", raising=False)
+    monkeypatch.setenv("PODGEN_DATABASE_URL", url.render_as_string(hide_password=False))
+    capsys.readouterr()
+
+    def command(*args):
+        main(args)
+        return json.loads(capsys.readouterr().out)
+
+    initial = command("spending-status")
+    options = ["--operator", "release", "--reason", "Check pilot deployment", "--expected-revision"]
+    paused = command("pause-spending", *options, str(initial["revision"]))
+    assert paused == command("spending-status") == dict(enabled=False, revision=1)
+    with pytest.raises(SystemExit, match="spending_control_changed"):
+        command("resume-spending", *options, str(initial["revision"]))
+    assert command("spending-status") == paused
+    assert command("resume-spending", *options, str(paused["revision"])) == dict(enabled=True, revision=2)
 
 
 def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle):

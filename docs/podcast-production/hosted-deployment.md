@@ -4,7 +4,8 @@ The [browser API](hosted-api.md) serves accounts, libraries, commands and privat
 media. A separate [worker](web-interface.md#worker-lifecycle) claims durable
 PostgreSQL jobs. Both use the same version of the production engine. The existing
 [local UI](../../frontend/README.md) targets a single operator. Serve a hosted
-client separately on the API origin.
+client separately on the API origin. The [qualification report](../../evals/reports/hosted.md)
+describes the tested workload, process limits and recovery drill.
 
 ## Prepare a release
 
@@ -15,11 +16,21 @@ fingerprint together. Keep secrets, models and data outside the build context.
 ```sh
 revision=$(git rev-parse HEAD)
 docker build --build-arg REVISION="$revision" -t "podgen:$revision" .
+export PODGEN_IMAGE="podgen:$revision"
 export PODGEN_MODEL_DIR=/srv/podgen/models
-export PODGEN_SEARCH_CACHE="$PODGEN_MODEL_DIR"
-uv run --locked python -m podgen.retrieval prepare
-uv run --locked python -m podgen.retrieval check
+install -d -m 0750 -o 10001 -g 10001 "$PODGEN_MODEL_DIR"
+docker run --rm --read-only --user 10001:10001 --cap-drop ALL \
+  --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=256m \
+  --mount "type=bind,src=$PODGEN_MODEL_DIR,dst=/models" \
+  "$PODGEN_IMAGE" python -m podgen.retrieval prepare
 ```
+
+This example uses a dedicated cache on Linux with no UID remapping. Create
+the directory as an administrator. For rootless Docker or mapped IDs, grant
+the container's effective UID access to that directory. Run the installer
+using the worker UID. Downloaded weights can be private to their owner.
+Only the installer needs write access and access to the model repository.
+The running worker mounts the cache read-only and verifies it at startup.
 
 For [Compose](../../backend/deploy/compose.yaml), set `PODGEN_IMAGE` to the
 immutable image reference, `PODGEN_CONFIG_DIR` to the private directory below
@@ -62,6 +73,12 @@ A plain secret file contains only the value, without a variable assignment.
 | `presets.json` | Reviewed profile pack for the API and provisioning command. |
 | `podgen.json`, `worker.json` | Browser and worker configuration respectively. |
 
+For new episodes the worker needs `EXA_API_KEY` to collect sources. Include
+the configured `credential_env` values for research, synthesis and recognition,
+plus `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` for each model family in use.
+Follow-up research on an exact script passage uses `OPENAI_API_KEY` even when
+the writing profiles use another provider. Keep these keys in `providers`.
+
 Export approved profiles from the local installation that owns them. This
 reads the profiles offline and disables browser fallback in the exported pack.
 Review the pack for private data, provider configuration and voice rights.
@@ -77,7 +94,9 @@ uv run --locked python -m podgen.platform_setup_cli export \
 Register one confidential OpenID Connect client with the exact redirect URI
 `https://studio.example.org/api/auth/callback` on your own domain. Pin its
 issuer and HTTPS endpoints. Require the authorization code flow, S256 PKCE,
-`client_secret_basic` and RS256 ID tokens. See
+`client_secret_basic` and RS256 ID tokens. The client ID must be the sole
+audience and, if supplied, the authorized party (`azp`). Each token needs a
+`kid` matching one signing key in the JWKS with a 2048–8192 bit RSA modulus. See
 [ID token validation](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)
 and [OAuth security guidance](https://www.rfc-editor.org/rfc/rfc9700.html).
 Use one origin without a trailing slash. Replace the example values and the
@@ -133,17 +152,29 @@ jq '{mode,objects,funding}' "$PODGEN_CONFIG_DIR/podgen.json" > "$PODGEN_CONFIG_D
    after each migration. `PGSERVICE` below names a private libpq service for
    that owner on the same database. The SQL file resets the group grants
    on all tables and sequences in the dedicated public schema.
-4. Set `BUNDLE_HASH` to the approved fingerprint. Install the pack before
+4. Set `BUNDLE_HASH` to the approved fingerprint and `OPERATOR` to the operator's
+   audit identity. The initial database gate is open for compatibility.
+   Pause it before any process starts with paid flags. For a restored database,
+   follow [restore and rollback](#restore-and-rollback) first.
+5. Install the pack before
    switching API versions, then repeat after every old API replica has drained.
    This catches signups during the rollout. Installation is idempotent per
    workspace. New signups provision their workspace in the login transaction.
 
 ```sh
+set -eu
+unset PODGEN_PAID_FLAGS
 podgen_compose() { docker compose -f deploy/compose.yaml --profile operations "$@"; }
-podgen_admin() { podgen_compose run --rm --no-deps operator python -m podgen.platform_setup_cli "$@"; }
+podgen_admin() { podgen_compose run --rm --no-deps -T operator python -m podgen.platform_setup_cli "$@"; }
 podgen_compose config --quiet
 podgen_compose run --rm --no-deps migrate
 PGSERVICE=podgen_migration psql -X -v ON_ERROR_STOP=1 -f deploy/privileges.sql
+REV=$(podgen_admin spending-status | jq -er .revision)
+PAUSED=$(podgen_admin pause-spending --expected-revision "$REV" --operator "$OPERATOR" \
+  --reason "Verify the installation before opening paid work")
+REV=$(printf '%s' "$PAUSED" | jq -er 'select(.enabled == false) | .revision')
+podgen_admin spending-status | jq -e --argjson rev "$REV" '.enabled == false and .revision == $rev'
+podgen_compose run --rm --no-deps worker python -m podgen.retrieval check
 podgen_admin install --pack /run/secrets/presets.json --bundle-hash "$BUNDLE_HASH"
 podgen_compose up -d --wait worker api
 podgen_admin install --pack /run/secrets/presets.json --bundle-hash "$BUNDLE_HASH"
@@ -172,16 +203,23 @@ It deletes at most 1,000 expired records from each table per invocation.
   To withdraw an account use
   `podgen_admin suspend "$ACCOUNT" --operator "$OPERATOR" --reason "$REASON"`.
   Reinstatement uses `reinstate` and requires a fresh login.
-- For an approved pilot set `PODGEN_PAID_FLAGS` to the approved combination of
+- For an approved pilot verify that `podgen_admin spending-status` still reports
+  `enabled: false`. Set `PODGEN_PAID_FLAGS` to the approved combination of
   `--enable-paid-actions` and `--enable-paid-previews`. Recreate the worker
   first, then the API. Verify the loaded pack and limits before using
-  `resume-spending` with the latest revision, operator and reason. Limit initial
+  `podgen_admin resume-spending --expected-revision "$REV" --operator "$OPERATOR" --reason "$REASON"`
+  with the revision returned by the pause. Limit initial
   enrollment to invited accounts and validate one authorized purchase through
   settlement. Keep issuer quotas and provider spend caps in force.
 - Start with one episode and one preview slot, 12 requests and at most four
   simultaneous media responses per API process. Reserve 14 pooled connections
   per default API and 12 per fully enabled worker plus a dedicated listener
   per worker. Allow headroom for migrations, monitoring and overlapping replicas.
+  The service connections require PostgreSQL startup options. They limit a
+  lock wait to two seconds and individual statements to 20 seconds in the API
+  and 90 seconds in the worker. Scheduling has shorter transaction-local limits.
+  If settlement times out, the worker frees its slot. After lease expiry the
+  recovery pass checks saved delivery and receipts before settling the hold.
   Give additional replicas distinct private ports or use service networking.
   Drain by SIGTERM. Avoid killing live submissions. Recover expired attempts
   according to [worker lifecycle](web-interface.md#worker-lifecycle).
@@ -195,19 +233,28 @@ It deletes at most 1,000 expired records from each table per invocation.
 
 ## Restore and rollback
 
-Keep the proxy closed and stop workers. Restore PostgreSQL and the corresponding
-object versions in isolation. Follow [retention and restore](blob-publication.md#retention-and-restore).
-Pause spending, invalidate sessions and pending login attempts, and reapply
-all later access withdrawals before admitting any traffic. For a quiescent
-restore, point the configuration at the restored stores and verify every
-published and private execution object.
+Stop the API and workers. Keep the proxy closed. Restore PostgreSQL and the
+corresponding object versions in isolation. Follow [retention and restore](blob-publication.md#retention-and-restore).
+Apply the grants to the restored database. Point the operator and worker
+configuration at the isolated stores. Check the connection target independently
+and set `RESTORED_DATABASE` to the exact PostgreSQL database name.
+
+Run `podgen_admin spending-status` against that copy and set `REV` to its
+current revision. The following command pauses spending, invalidates **all**
+browser sessions and unfinished logins and audits both actions in one
+transaction. It advances the revision even if spending was already paused.
+An old command cannot invalidate subsequent logins. If the connection drops,
+check the revision and audit history before issuing a new command.
 
 ```sh
+podgen_admin isolate-restore --database-name "$RESTORED_DATABASE" \
+  --expected-revision "$REV" --operator "$OPERATOR" --reason "$REASON"
 podgen_compose run --rm --no-deps worker python -m podgen.platform_setup_cli \
   verify-storage --config /run/secrets/worker.json
 ```
 
-An error blocks reopening. Verify an authorized stream and a denied read, then
+An error blocks reopening. Reapply all access withdrawals and suspensions
+after the backup point. Verify an authorized stream and a denied read, then
 compare balances, holds, latest job revisions and supplier receipts against
 independent records through the outage. Never resubmit a request whose outcome
 is unknown. Restore reads first. Resume compatible workers after reconciliation.
