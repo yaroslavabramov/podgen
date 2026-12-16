@@ -79,12 +79,16 @@ class EpisodeSQL:
 
     @contextmanager
     def phase(self, name):
+        if self.server:
+            before = self.server.snapshot()
         previous, self.current = self.current, name
         try:
             with self.measurement.phase(name):
                 yield
         finally:
             self.current = previous
+        if self.server:
+            self.server.finish_phase(name, before)
 
     @contextmanager
     def collect(self):

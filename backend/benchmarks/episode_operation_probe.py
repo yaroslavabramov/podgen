@@ -4,7 +4,10 @@ From backend/, with PODGEN_TEST_DATABASE_URL pointing at an isolated migrated da
 PYTHONPATH=benchmarks:. python -m pytest 'benchmarks/test_episode_handoffs.py::test_handoffs[4]' \
   -p episode_operation_probe --episode-probe-output=../tmp/four
 Use --episode-server-sql when pg_stat_statements.track=all. Add --episode-check-budgets
-for release candidates. The whole measurement
+for handoff and audio cases. For the speech comparison use the test ID
+benchmarks/test_episode_operation_scaling.py::test_complete_episode_audio_growth[256-31]
+or select [610-8] or [6000-3]. Use one fresh output directory per case.
+The whole measurement
 includes export and the append control when present. For the original episode
 boundary sum test_setup, http_prepare, run_* and completed_resume only.
 """
@@ -27,11 +30,21 @@ def pytest_addoption(parser):
 
 def check_budgets(summary):
     phases = summary["phases"]
+    metrics = summary["sql_by_phase"]
+    if "render" in phases:
+        # The fixed portion includes assembly and loading the source group.
+        # The allowance per part includes separate submit, receipt and usage commits.
+        [calls] = summary["provider_calls"]
+        parts = calls["audio"]
+        assert phases["render"]["sql_calls"] <= 160 + 100 * parts
+        assert metrics["render"]["transactions"] <= 30 + 20 * parts
+        assert not metrics["render"].get("repeated_reads")
+        assert phases["completed_resume"]["sql_calls"] <= 4
+        return
     invocations = [key for key in phases if key.startswith("run_")]
     if not invocations:
-        raise ValueError("Select a complete handoff case to check the release budgets")
+        raise ValueError("Select a handoff or audio scaling case to check the release budgets")
     names = ("test_setup", "http_prepare", *invocations, "completed_resume")
-    metrics = summary["sql_by_phase"]
     budget = {0: (4000, 750), 4: (8000, 1500)}.get(len(invocations) - 1)
     if budget:
         assert sum(phases[k]["sql_calls"] for k in names) <= budget[0]
