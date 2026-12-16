@@ -41,11 +41,19 @@ exactly. The older Apollo, Wright and Snow cases used cards and two source tools
 The December episode exposed twelve tools for revision and thirteen for the fact
 check. The Wright plan itself made a ground distance sound like altitude.
 
-The interrupted comparison cost $8.42 across sixteen attempts, including $4.36
-for drafts. Only one of the five pairs with two complete drafts was a dialogue.
-It ran to 2,219 words on Sonnet and 1,439 on Opus for the same 44 turns.
-Sonnet cut it to 1,096 words on revision but left a reply referring to a deleted
-measurement. These cases cannot establish quality on a current long episode.
+The interrupted comparison cost $8.42 across sixteen attempts. Across five
+pairs of complete drafts Sonnet cost $0.60 and Opus $1.26. One reader preferred
+Opus for spoken delivery in all five. Four pairs were solo, including two on
+Wright. Only the Apollo monologues both finished editing and passed both checks.
+Sonnet cost $0.40 and met the length brief. Opus cost $0.81 and ran long.
+
+Across Apollo, the Wright repeat and Snow, Anna's first 19 turns per topic
+averaged 38 words on Sonnet and 21 on Opus. In Snow she had to ask three times
+what the doctor asked residents. The comparison includes interrupted drafts.
+Only Apollo had two complete dialogues. Sonnet cut 2,219 words to 1,096, then
+fixed a reference to a deleted measurement on its second edit. It had cost
+$1.08 when checks stopped. Opus passed after one edit for $1.10 but still
+exceeded the requested length. Savings on finished dialogue remain unknown.
 
 Repricing the 15 December writing and revisions at [Sonnet rates](https://platform.claude.com/docs/en/about-claude/pricing) gives $3.06
 versus $5.02 for writing and both readings together. The 39% saving assumes
