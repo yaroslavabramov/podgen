@@ -6,11 +6,11 @@ import pytest
 
 from podgen.domain.errors import Conflict
 from podgen.episodes.production.journal import ProductionJournal
-from podgen.persistence.database import query
+from podgen.persistence.database import one, query
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.local_replacement import processing
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
-from podgen.web.funding import ledger, treasury
+from podgen.web.funding import execution, ledger, treasury
 from podgen.web.jobs import COMMANDS, JobStopped, Queue
 from tests.support.web_worker import expire, saved
 
@@ -65,8 +65,18 @@ def test_reconcile_cannot_bill_an_interrupted_repair_for_the_same_finding_on_a_l
 
     with database.transaction() as tx:
         admission = abandoned["admission_id"]
-        assert treasury.reconcile(tx, project, admission)["state"] == "held"
-        treasury.release(tx, project, admission, uuid4(), operator="test", reason="Abandoned before dispatch")
+        # Even a pre-upgrade hold must not capture the same finding on a different master.
+        purchase = one(
+            tx,
+            """SELECT p.*,a.terms FROM web_purchases p JOIN web_spend_admissions a
+            USING(project_id,purchase_key) WHERE project_id=:p AND a.admission_id=:id""",
+            p=project,
+            id=admission,
+        )
+        assert not execution.delivered(tx, purchase)
+        assert treasury.reconcile(tx, project, admission)["state"] == "released"
+        with pytest.raises(Conflict, match="release_not_permitted"):
+            treasury.release(tx, project, admission, uuid4(), operator="test", reason="Already released")
         wallet = store.funding.balance(tx, project)
         assert wallet["total_credits"] == 15 and wallet["held_credits"] == 0
         assert [r["balance_delta"] for r in wallet["entries"] if r["kind"] == "capture"] == [-5, -10]

@@ -200,12 +200,15 @@ def close(tx, job, status, code=None, result=None, *, policy):
     purchase = _binding(tx, job, lock=True)
     if purchase["state"] != "held":
         return
+    # Counts cover the whole purchase and advance atomically with each
+    # dispatch. An interrupted job that never left the worker has no exposure.
+    unstarted = status == "interrupted" and not purchase["dispatch_counts"]
     pending = reconcile(tx, project, purchase["purchase_key"])
     # Recover a crash between the native assembly commit and the job finish.
     if delivered(tx, purchase):
         ledger.settle(tx, project, purchase, capture=True)
     elif (
-        status in ("cancelled", "failed")
+        (unstarted or status in ("cancelled", "failed"))
         and not pending.uncertain
         and (
             purchase["service"] != "episode"

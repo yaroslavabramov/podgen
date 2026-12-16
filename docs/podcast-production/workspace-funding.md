@@ -76,8 +76,10 @@ entries. Pass `next_before` as `before` for the next page.
 A durable assembly, completed preview or matching repaired master captures the
 hold once. Expiry after publication recovers that charge without repeating work.
 Failure or cancellation releases it when delivery is known to have failed.
-Paused, interrupted and uncertain work can retain a hold. A price missing from
-a completed provider response leaves a supplier reserve independently.
+An interruption before the first paid dispatch releases the hold. Resuming
+requires a fresh quote and credit check. Paused work, interruptions after
+dispatch and uncertain outcomes can retain a hold. A price missing from a
+completed provider response leaves a supplier reserve independently.
 
 For Exa, a matched terminal response records the agent fee in the receipt
 transaction. Extraction and page collection can fail after this point.
