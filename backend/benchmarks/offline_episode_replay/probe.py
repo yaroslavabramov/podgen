@@ -23,7 +23,7 @@ class Probe:
         self.templates = Counter()
         self.tables = Counter()
         self.durations = defaultdict(float)
-        self.started = time.monotonic()
+        self.high_water_marks = {}
         event.listen(database.engine, "before_cursor_execute", self.before)
         event.listen(database.engine, "after_cursor_execute", self.after)
 
@@ -64,6 +64,8 @@ class Probe:
             yield
         finally:
             self.durations[name + ":wall"] += time.monotonic() - started
+            # Process maximum to date, never a sum of independent phase allocations.
+            self.high_water_marks[name] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
             self.server.finish_phase(name, server_before)
             self.phase = old
             self.save()
@@ -75,6 +77,7 @@ class Probe:
                     sql=dict(self.counts),
                     server_sql=self.server.report(),
                     seconds=dict(self.durations),
+                    peak_rss_by_phase_end=dict(self.high_water_marks),
                     peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                     stacks=[dict(phase=p, stack=list(s), count=n) for (p, s), n in self.stacks.most_common()],
                     templates=[dict(phase=p, sql=s, count=n) for (p, s), n in self.templates.most_common()],
