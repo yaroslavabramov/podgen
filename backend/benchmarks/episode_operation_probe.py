@@ -53,8 +53,12 @@ def check_budgets(summary):
     # Include setup, export, completed resume and the unrelated policy control.
     returns = len(invocations) - 1
     total = phases["complete_episode_with_export_and_resume"]
-    assert total["sql_calls"] <= 1100 + 450 * returns
-    assert sum(phase["transactions"] for phase in metrics.values()) <= 350 + 150 * returns
+    assert total["sql_calls"] <= 990 + 350 * returns
+    assert sum(phase["transactions"] for phase in metrics.values()) <= 340 + 130 * returns
+    # Startup and final assembly can hide a regression in repeated research.
+    for n in range(1, returns):
+        assert phases[f"run_{n}"]["sql_calls"] <= 340
+        assert metrics[f"run_{n}"]["transactions"] <= 125
     assert phases["completed_resume"]["sql_calls"] <= 4
     for key in ("control_before", "control_after"):
         assert not metrics[key].get("expansion_replacements")

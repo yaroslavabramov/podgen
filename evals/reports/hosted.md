@@ -12,6 +12,33 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Research return and checkpoint costs
+
+Compared with `938f6991` on PostgreSQL 17. Each series starts on a migrated database and runs its cases in the same order. The editor order covers sign-in through download, while the [return fixture](../../backend/benchmarks/test_episode_handoffs.py) includes setup, HTTP preparation, production, completed resume, export and an unrelated revision. The [document fixture](../../backend/benchmarks/test_episode_operation_scaling.py) holds writing and audio turns constant.
+
+| Case | Application SQL | Transactions | PostgreSQL top-level calls | Shared buffer hits | PostgreSQL execution ms | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Editor order | 1,173 → 1,130 | 389 | 2,126 → 2,092 | 71,248 → 70,208 | 289 → 501 | 1,065 → 1,063 |
+| 0 returns | 990 → 946 | 333 | 1,748 → 1,704 | 71,154 → 69,836 | 256 → 363 | 1,088 → 1,086 |
+| 1 return | 1,435 → 1,308 | 480 → 462 | 2,475 → 2,312 | 91,352 → 90,876 | 297 → 713 | 1,240 → 967 |
+| 2 returns | 1,862 → 1,652 | 625 → 589 | 3,177 → 3,048 | 121,918 → 99,980 | 416 → 794 | 941 → 1,068 |
+| 4 returns | 2,708 → 2,332 | 907 → 835 | 4,756 → 4,038 | 167,133 → 178,650 | 550 → 1,465 | 1,044 → 867 |
+| 1 document | 943 → 905 | 311 | 1,643 → 1,605 | 70,734 → 75,183 | 273 → 462 | 1,192 → 1,155 |
+| 8 documents | 1,188 → 1,143 | 388 | 2,028 → 1,983 | 98,991 → 114,817 | 326 → 666 | 1,035 → 1,042 |
+| 32 documents | 2,142 → 2,064 | 687 | 3,530 → 3,471 | 182,096 → 186,913 | 440 → 906 | 995 → 1,166 |
+
+The [budget](../../backend/benchmarks/episode_operation_probe.py) covers both the full operation and intermediate returns. With four returns, intermediate runs went from 406–412 statements to 323–329. Completed resume still took four statements. The editor production delivery went from 915 to 876 statements with no reduction in transaction count for the order.
+
+Timing regressed in the table. Reversing the editor pair gave 1,021 → 597 ms of PostgreSQL execution. Even the same statements with identical call counts varied from 130 → 200 ms and 410 → 235 ms across those two pairs. A fresh isolated four-return pair took 19.29 → 22.83 seconds overall and 873 → 980 ms inside PostgreSQL. Fewer round trips have not demonstrated an end-to-end speedup.
+
+The return path loads the request, result and material inheritance together under the material lock. Resume recovers a bounded set of archive references from the event index. The locked checkpoint checks parent generations and newly private hashes. Each new read still checks current membership, withdrawal and byte restrictions.
+
+The four-return fixture kept 25 counts, 25 model submissions, 16 tool calls, four Exa submissions, four polls and five contents calls. It read 2,488,378 bytes and published 1,384,092. The editor order kept 20 HTTP calls, 17 counts and submissions each, one research submission and poll, one synthesis and one transcription. It read 3,281,875 bytes and published 1,691,963. All matched runs produced identical WAV hashes and provider call counts. Two local workers completed separate orders with 12.3 seconds of overlap. Sampling every 100 ms observed at most 10 sessions including the API, two active queries and no lock waits.
+
+A separate worker profile attributed 1.46 s of 7.69 s to SQL cursor execution, and sampled roughly 2.45 s in FFmpeg processes. Five audio stages ran the same two version commands. After the SQL series above, version lookup started reusing successful banners for the same executable identity. The final editor pair ran 10 → 2 version commands (0.81 → 0.16 s), with all 17 other subprocesses retained. The main worker took 10.74 → 7.18 s including 2.06 → 1.43 s in cursor execution. Local scheduling also affected the unchanged work. Only the removed version commands have a direct measured saving here.
+
+Discarding immutable graph reuse reduced statements but increased shared buffer hits on the same editor order. Retain the bounded graph and probe edges by parent. On a populated database a 31-node read fell from 1,036 to 877 shared buffer hits after removing a repeated full edge scan. Timing and RSS varied with local load. No production latency claim. The 53-document retained replay still lacks its admission dump.
+
 ## Publication with multiple sources
 
 Compared with `5809d3c7`, the [editor order](../../backend/tests/hosted/test_order_lifecycle.py) went from 1,281 to 1,173 application statements and 409 to 389 transactions. Production accounted for 915 of the remaining statements. With the same 20 HTTP calls and provider counts the final WAV hash matched. The store read 3,289,148 → 3,281,875 bytes and published 1,691,963 in both runs. Two worker processes also finished two orders with 7.25 seconds of overlap, at most 10 sampled database sessions including the API, two active queries and no observed lock waits.
@@ -34,7 +61,7 @@ Publication loads the receipt and its parents together. Byte checks use the lock
 
 An exploratory run on a reused database gave 2,450 → 2,143 statements for 32 documents, with buffer hits rising from 276,435 to 453,172. The largest increase was in project-locking statements. The table uses matched initial database states. Plans and buffer costs on a long-lived deployment remain unqualified.
 
-Across 1 to 32 documents, the average extra cost fell from 47.8 to 38.7 statements per source. The [probe](../../backend/benchmarks/episode_operation_probe.py) checks document budgets with `--episode-check-budgets`. Completed handoff resume still costs four statements. The cost per additional research return remains about 430 statements. The 53-document retained replay lacks the admission dump in this checkout. These fixture tests do not establish production throughput.
+Across 1 to 32 documents, the average extra cost fell from 47.8 to 38.7 statements per source. The [probe](../../backend/benchmarks/episode_operation_probe.py) checks document budgets with `--episode-check-budgets`. Completed handoff resume still costs four statements. This earlier version averaged about 430 statements per additional research return. The 53-document retained replay lacks the admission dump in this checkout. These fixture tests do not establish production throughput.
 
 ## Runtime dependencies, worker claims and audio receipts
 
