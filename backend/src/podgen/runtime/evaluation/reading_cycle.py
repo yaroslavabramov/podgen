@@ -6,6 +6,7 @@ from podgen.writing.reading_audit.consistency import from_manifest as consistenc
 from .contracts import RunFailure
 from .episode_editorial_policy import repair_round
 from .reading_decision import decide, verify_terminal
+from .reading_history import ReviewedScript
 from .reading_stage import execute_reading_stage
 from .reading_workflow import VERSION, round_ref, round_stage
 from .reading_workflow import combine as combine
@@ -43,7 +44,7 @@ def execute_reading_cycle(
 
     continuing = KEY in manifest
 
-    def rewrite(index, script, script_ref, readings, refs):
+    def rewrite(index, script, script_ref, readings, refs, reviewed=None):
         stage = round_stage("revise", index)
         guard()
         result = execute_reading_stage(
@@ -53,6 +54,7 @@ def execute_reading_cycle(
             script_ref=script_ref,
             readings=readings,
             reading_refs=refs,
+            reviewed=reviewed,
             decision=combine(readings, consistency_contract=consistency_from_manifest(manifest)),
             approved_plan=own_plan["accepted_plan"] if own_plan else None,
         )
@@ -61,13 +63,14 @@ def execute_reading_cycle(
         outputs[stage], records[stage] = result.output, result.ref.model_dump(mode="json")
         totals["input"] += result.input_tokens
         totals["output"] += result.output_tokens_or_reservation
-        return result.record, records[stage]
+        return result.record, records[stage], result.revision
 
+    active = None
     if continuing:
         totals.update(manifest[KEY]["inherited_usage"])
         script, script_ref, readings, refs = seed(journal, manifest)
         outputs["draft"], records["draft"] = script, script_ref
-        script_record, script_ref = rewrite(1, script, script_ref, readings, refs)
+        script_record, script_ref, active = rewrite(1, script, script_ref, readings, refs)
         script = script_record["output"]
     elif command.initial_script_ref is not None:
         script_record = journal.repo.get_runtime(command.project_id, command.initial_script_ref)
@@ -102,8 +105,9 @@ def execute_reading_cycle(
                 script_ref=script_ref,
                 approved_plan=own_plan["accepted_plan"] if origin == "fact" and own_plan else None,
                 repair_review_anchors=repair_review_anchors,
+                active=active,
             )
-            reports[origin] = result.record
+            reports[origin] = result
             readings[origin], refs[origin] = result.output, result.ref.model_dump(mode="json")
             outputs[stage], records[stage] = result.output, refs[origin]
             totals["input"] += result.input_tokens
@@ -152,5 +156,6 @@ def execute_reading_cycle(
             verify_terminal(manifest, index, round_record, outcome, script_record, status)
             return complete(journal, command.run_id, manifest, outcome, script_record, reports, round_record)
         journal.record(round_record, record_id=ref.record_id)
-        script_record, script_ref = rewrite(index + 1, script, script_ref, readings, refs)
+        reviewed = ReviewedScript(script_ref, script_record, reports)
+        script_record, script_ref, active = rewrite(index + 1, script, script_ref, readings, refs, reviewed)
         script = script_record["output"]

@@ -65,12 +65,17 @@ def configuration(config, outcome, script, *, speech_projection=None, partition_
     )
 
 
-def render(parent, config, progress, transport, recognition_transport=None, *, recognition_retry=None):
+def render(
+    parent, config, progress, transport, recognition_transport=None, *, recognition_retry=None, validated=None
+):
     writing_run = UUID(progress["writing_run_id"])
     outcome = outcome_ref(writing_run)
     if outcome != RuntimeRef.model_validate(progress["outcome_ref"]):
         raise ContractError("episode_audio_outcome_mismatch")
-    validated = read_descriptor(EvaluationJournal(parent.repo, parent.project), writing_run)
+    if validated is None:
+        validated = read_descriptor(EvaluationJournal(parent.repo, parent.project), writing_run)
+    elif validated.run_id != writing_run:
+        raise ContractError("episode_audio_outcome_mismatch")
     checked = validated.outcome if validated else None
     if checked is None or checked["status"] != "keep":
         raise ContractError("episode_audio_requires_native_keep_outcome")

@@ -131,7 +131,9 @@ def complete(journal, run_id, manifest, outcome, script, reports, terminal_round
     from podgen.persistence.runtime_records import append_runtime
 
     manifest_ref = RuntimeRef(record_kind="context_assembly", record_id=uuid5(run_id, "manifest"))
-    checked = AuditedRecords(outcome, manifest_ref, manifest, script, reports["reader"], reports["fact"])
+    checked = AuditedRecords(
+        outcome, manifest_ref, manifest, script, reports["reader"].record, reports["fact"].record
+    )
     validated = _validated(run_id, checked)
 
     def publish(tx):
@@ -154,7 +156,7 @@ def complete(journal, run_id, manifest, outcome, script, reports, terminal_round
         _save(tx, journal, validated)
 
     publish_with_refresh(journal.repo, journal.project, publish)
-    return validated.outcome
+    return validated
 
 
 def _certify(journal, run_id):

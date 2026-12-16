@@ -79,14 +79,29 @@ class RevisionInvocation:
             raise Conflict("revision_application_mismatch")
 
 
-def prepare(journal, stage, manifest, *, script, script_ref, readings, reading_refs, speakers, approved_plan):
+def prepare(
+    journal,
+    stage,
+    manifest,
+    *,
+    script,
+    script_ref,
+    readings,
+    reading_refs,
+    speakers,
+    approved_plan,
+    reviewed=None,
+):
     if not stage.startswith("revise-") or not script_revision.enabled(manifest):
         return None
     if set(readings or {}) != {"reader", "fact"} or set(reading_refs or {}) != {"reader", "fact"}:
         raise Conflict("revision_readings_missing")
-    source, *reports = journal.read_many(
-        [RuntimeRef.model_validate(ref) for ref in (script_ref, *reading_refs.values())]
-    )
+    if reviewed is None:
+        source, *reports = journal.read_many(
+            [RuntimeRef.model_validate(ref) for ref in (script_ref, *reading_refs.values())]
+        )
+    else:
+        source, reports = reviewed.records(script_ref, reading_refs)
     composition = _composition(journal, source, script)
     questions = (composition or {}).get("unresolved_questions")
     if questions is None:

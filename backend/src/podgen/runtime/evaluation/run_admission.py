@@ -12,6 +12,7 @@ from .contracts import STAGES, RunFailure, WritingRunCommand, command_payload
 from .elapsed_budget import ElapsedBudget
 from .manifest import create_manifest
 from .planning_checkpoint import PlanningCheckpoint
+from .reading_validation import ValidatedOutcome, read_descriptor
 from .reading_workflow import independent
 from .run_configuration import production_command
 
@@ -28,7 +29,16 @@ class AdmittedRun:
 
 @dataclass(frozen=True)
 class FinishedRun:
+    """Persist the summary only. The active caller can consume the committed proof."""
+
     result: dict
+    validated: ValidatedOutcome | None = None
+
+    @classmethod
+    def reviewed(cls, command, validated):
+        from .reading_outcome import outcome_result
+
+        return cls(outcome_result(validated.outcome, command), validated)
 
 
 def _terminal(journal, command, manifest, materials):
@@ -47,12 +57,10 @@ def _terminal(journal, command, manifest, materials):
 
         verify(journal, command, manifest, materials())
     if terminal is None and independent(command):
-        from .reading_outcome import outcome_result, read_outcome
-
-        outcome = read_outcome(journal, command.run_id)
-        if outcome is not None:
-            terminal = outcome_result(outcome, command)
-    return terminal
+        validated = read_descriptor(journal, command.run_id)
+        if validated is not None:
+            return FinishedRun.reviewed(command, validated)
+    return FinishedRun(terminal) if terminal is not None else None
 
 
 def _completed(journal, command, existing):
@@ -109,8 +117,8 @@ def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_se
             if materials_hash(materials().as_payload()) != manifest["materials_hash"]:
                 raise Conflict("frozen_materials_changed")
             recovery.check_completed(journal, command)
-            journal.status(command.run_id, terminal["status"], terminal["failure_code"])
-            return FinishedRun(terminal)
+            journal.status(command.run_id, terminal.result["status"], terminal.result["failure_code"])
+            return terminal
         if _completed(journal, command, existing):
             recovery.check_completed(journal, command)
             result = completed_result(source.generation, journal, command, manifest)

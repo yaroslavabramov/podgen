@@ -24,7 +24,7 @@ def test_resume_reserved_command_before_first_dispatch(repo, scope, producer, mo
         raise Interrupted()
 
     with monkeypatch.context() as patch:
-        patch.setattr(runner.writer, "run", interrupt)
+        patch.setattr(runner.writer, "execute", interrupt)
         with pytest.raises(Interrupted):
             runner.run()
     saved = runner.journal.read()["progress"]
@@ -64,3 +64,34 @@ def test_invalid_reservation_cannot_dispatch_a_different_child():
     with pytest.raises(Conflict, match="writing_run_changed"):
         state.complete(uuid4(), {}, 1)
     assert state.data == saved == original
+
+
+def test_render_uses_live_descriptor_and_restores_after_process_loss(repo, scope, producer, monkeypatch):
+    from podgen.episodes.production import audio
+
+    config, runner, hosted, models, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
+    prepare(repo, scope[0], config)
+    original = audio.render
+    handoffs = []
+
+    class Interrupted(BaseException):
+        pass
+
+    def render(*args, validated, **kwargs):
+        handoffs.append(validated)
+        if len(handoffs) == 1:
+            raise Interrupted()
+        return original(*args, validated=validated, **kwargs)
+
+    monkeypatch.setattr(audio, "render", render)
+    with pytest.raises(Interrupted):
+        runner.run()
+    progress = runner.journal.read()["progress"]
+    assert str(handoffs[0].run_id) == progress["writing_run_id"]
+    assert handoffs[0].outcome["status"] == "keep"
+    requests = len(models.requests)
+    assert requests and not speech.calls
+    assert runner.run()["status"] == "assembled"
+    assert handoffs[1:] == [None]
+    assert len(models.requests) == requests
+    assert len(hosted.calls) == len(speech.calls) == 1

@@ -2,12 +2,9 @@
 
 from copy import deepcopy
 from dataclasses import dataclass
-from uuid import UUID
 
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.writing.projections import indexed_draft
 from podgen.writing.reading_audit import VERSION
 from podgen.writing.reading_audit.consistency import DELTA_VERSIONS
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
@@ -24,8 +21,8 @@ from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context
 from podgen.writing.revision.task_verification import comparison
 
+from ..reading_history import previous_reading
 from ..reading_workflow import base_stage
-from ..request_payload import request_payload
 from .evidence import snapshots
 from .memory import current_packet, fingerprint, project
 from .reference_text import alias_number, fields, text_aliases
@@ -54,7 +51,9 @@ class AuditContext:
     retained_decisions: tuple[dict, ...] = ()
 
 
-def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, bounded_evidence=None):
+def prepare(
+    journal, run_id, stage, manifest, materials, script, script_ref, *, bounded_evidence=None, active=None
+):
     """`bounded_evidence` None infers the projection from the run pin and the stage's attempt."""
     if from_manifest(manifest) is None or base_stage(stage) not in ("reader-review", "fact-review"):
         return None
@@ -90,39 +89,15 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
     if stable_references:
         binding["evidence_reference_max"] = 0
     if stage != base_stage(stage):
-        number = int(stage.rsplit("-", 1)[1])
-        revision = journal.invocation(run_id, f"revise-{number}")
-        if revision is None or revision["status"] != "completed":
-            raise Conflict("audit_native_revision_missing")
-        record = journal.output(revision)
-        current_ref = RuntimeRef(
-            record_kind="tool_execution", record_id=revision["output_record_id"]
-        ).model_dump(mode="json")
-        role = "fact" if fact else "reader"
-        prior_ref = RuntimeRef.model_validate(record["reading_refs"][role])
-        previous, prior = journal.read_many([RuntimeRef.model_validate(record["script_ref"]), prior_ref])
-        before = previous["output"]
-        from ..source_tool_trace import commission_invocation
-
-        writer = request_payload(journal.request(commission_invocation(journal, revision)))
+        prior_reading = previous_reading(journal, run_id, stage, script, script_ref, manifest, active)
+        record, before, writer = prior_reading.revision, prior_reading.before, prior_reading.writer
+        prior, prior_ref, prior_manifest = (
+            prior_reading.prior,
+            prior_reading.prior_ref,
+            prior_reading.manifest,
+        )
         if (
-            current_ref != script_ref
-            or record["output"] != script
-            or record["script_hash"] != digest(before)
-            or writer["script"] != indexed_draft(before)
-        ):
-            raise Conflict("audit_revision_binding_mismatch")
-        prior_run = UUID(prior["run_id"])
-        prior_manifest = manifest if prior_run == run_id else journal.manifest(prior_run)
-        prior_invocation = journal.invocation(prior_run, prior["stage"])
-        if (
-            base_stage(prior["stage"]) != base_stage(stage)
-            or prior_invocation is None
-            or prior_invocation["status"] != "completed"
-            or prior_invocation["output_record_id"] != prior_ref.record_id
-            or prior["script_ref"] != record["script_ref"]
-            or prior["script_hash"] != digest(before)
-            or from_manifest(prior_manifest) != VERSION
+            from_manifest(prior_manifest) != VERSION
             or "reading_audit" not in prior
             or "audit" not in prior["output"]
         ):
@@ -209,7 +184,7 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
             prior_manifest_hash=digest(prior_manifest),
             previous_script_ref=record["script_ref"],
             previous_script_hash=digest(before),
-            revision_ref=current_ref,
+            revision_ref=script_ref,
             revision_hash=digest(record),
         )
     if fact:

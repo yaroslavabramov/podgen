@@ -42,7 +42,11 @@ class WritingEvaluation:
     def prepare(self, command):
         return run_preparation.prepare(self.materials, command)
 
-    def run(
+    def run(self, command: WritingRunCommand, **options):
+        """Return the serializable result for standalone writing clients."""
+        return self.execute(command, **options).result
+
+    def execute(
         self,
         command: WritingRunCommand,
         *,
@@ -58,7 +62,7 @@ class WritingEvaluation:
         readmit_reading=None,
         max_elapsed_seconds=None,
         stop_after_plan=False,
-    ):
+    ) -> run_admission.FinishedRun:
         if command.actor_id != self.repo.actor_id:
             raise AccessDenied()
         if stop_after_plan and command.plan_mode != "own-plan":
@@ -91,7 +95,7 @@ class WritingEvaluation:
                     allow_legacy=self.legacy_offline_transport is not None,
                 )
             if isinstance(run, run_admission.FinishedRun):
-                return run.result
+                return run
             command, manifest, materials = run.command, run.manifest, run.materials
             checkpoint, elapsed_budget = run.checkpoint, run.elapsed
             references = run_validation.validate(
@@ -181,12 +185,11 @@ class WritingEvaluation:
                 if stop_after_plan:
                     checkpoint.mark(journal, "paused", datetime.now(timezone.utc))
                     journal.status(command.run_id, "plan_ready")
-                    return plan_ready_result(command, own_plan, totals)
+                    return run_admission.FinishedRun(plan_ready_result(command, own_plan, totals))
             if independent(command):
                 from .reading_cycle import execute_reading_cycle
-                from .reading_outcome import outcome_result
 
-                outcome = execute_reading_cycle(
+                validated = execute_reading_cycle(
                     journal=journal,
                     gateway=gateway,
                     generation=self.generation,
@@ -201,9 +204,9 @@ class WritingEvaluation:
                     repair_review_anchors=repair_review_anchors
                     or command.review_anchor_policy == "bounded-selection-v1",
                 )
-                result = outcome_result(outcome, command)
-                journal.status(command.run_id, result["status"], result["failure_code"])
-                return result
+                finished = run_admission.FinishedRun.reviewed(command, validated)
+                journal.status(command.run_id, finished.result["status"], finished.result["failure_code"])
+                return finished
             finalization = None
             for stage in STAGES:
                 guard()
@@ -239,7 +242,7 @@ class WritingEvaluation:
             journal.status(command.run_id, "completed_unaccepted")
         except author_material.NeedsWritingMaterial as stop:
             journal.status(command.run_id, stop.result["status"], stop.result["failure_code"])
-            return stop.result
+            return run_admission.FinishedRun(stop.result)
         except (RunFailure, ContractError) as error:
             journal.status(command.run_id, "needs_attention", error.code)
             raise
@@ -255,4 +258,4 @@ class WritingEvaluation:
 
         if finalization is not None:
             result["finalization"] = finalization
-        return result
+        return run_admission.FinishedRun(result)

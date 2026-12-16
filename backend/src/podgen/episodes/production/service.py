@@ -129,7 +129,8 @@ class EpisodeProduction:
             # Older episode checkpoints did not store the original command.
             command = writing.saved_command(self.repo, self.project, UUID(run_id))
         try:
-            result = self.writer.run(command)
+            finished = self.writer.execute(command)
+            result = finished.result
         except MaterialPending as pending:
             if pending.run_id != command.run_id:
                 raise Conflict("episode_writing_run_changed") from None
@@ -161,14 +162,11 @@ class EpisodeProduction:
         if used > allowance:
             raise ContractError("episode_revision_allowance_exhausted")
         if result.get("review_status") == "keep":
-            from podgen.runtime.evaluation.reading_outcome import read_outcome
-
-            outcome = read_outcome(journal, command.run_id)
-            if outcome is None or outcome["status"] != "keep":
+            if finished.validated is None or finished.validated.outcome["status"] != "keep":
                 raise ContractError("episode_native_keep_outcome_missing")
             self.progress["outcome_ref"] = result["outcome_ref"]
             self._save("audio")
-            return
+            return finished.validated
         if not fresh and allowance == 2 and self._final_local_repair(journal, command):
             return
         if fresh:
@@ -271,6 +269,7 @@ class EpisodeProduction:
             self.state = EpisodeProgress(row["progress"])
             self.progress.pop("error_code", None)
             self.progress.pop(budget_recovery.SUMMARY, None)
+            validated = None
             with bind(self.journal, self.epoch):
                 try:
                     while True:
@@ -283,7 +282,7 @@ class EpisodeProduction:
                         elif self.phase == "materials":
                             self._materials()
                         elif self.phase == "writing":
-                            self._writing()
+                            validated = self._writing()
                         elif self.phase == "research_handoff":
                             waiting = self._research(
                                 UUID(self.progress["pending_research_run_id"]), "research_handoff"
@@ -300,6 +299,7 @@ class EpisodeProduction:
                                 self.audio_transport,
                                 self.recognition_transport,
                                 recognition_retry=recognition_retry,
+                                validated=validated,
                             )
                             self.progress["assembly_ref"] = ref
                             if verification is not None:
