@@ -156,6 +156,16 @@ Update hosted clients at the same time. Send commands directly, including
 preview confirmation and expected revisions. Membership changes take only
 a role and the expected revision.
 
+For 0059, stop admission and drain all consumers. Back up the database.
+Apply Alembic migrations with the pinned Procrastinate distribution installed.
+The migration installs its schema and transfers queued work with its original
+due time. Reapply `deploy/privileges.sql` before restarting workers, then the
+API. The API can enqueue through authorized command changes. Only the worker
+service has direct access to transport tables. Never run a generic Procrastinate
+consumer against this database. Use `podgen.web_worker_cli`. No broker or
+separate scheduler service is required. Roll back with the matched backup
+and image. Keep future library schema upgrades in Alembic.
+
 ## Start with spending disabled
 
 1. Configure the TLS proxy before accepting a login. Serve the client at
@@ -237,8 +247,10 @@ It deletes at most 1,000 expired records from each table per invocation.
   and research polling. A completed poll returns its original command to the
   production pool, including after a restart. Allow 12 requests and at most four
   simultaneous media responses per API process. Reserve 14 pooled connections
-  per default API and 14 per fully enabled worker plus a dedicated listener
-  per worker. Allow headroom for migrations, monitoring and overlapping replicas.
+  per default API. A fully enabled default worker needs up to 22 connections.
+  Allow 14 for application work, four in the shared Procrastinate pool, three
+  notification sessions and one session advertising availability. Reserve
+  headroom for migrations, monitoring and overlapping replicas.
   The service connections require PostgreSQL startup options. They limit a
   lock wait to two seconds and individual statements to 20 seconds in the API
   and 90 seconds in the worker. Scheduling has shorter transaction-local limits.

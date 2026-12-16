@@ -128,7 +128,7 @@ account, storage, queue and provider limits work together.
   backups. Test interruption, deletion and restore across separate hosts.
 - [ ] **B4. Separate execution from HTTP.** Move the [consumer](../../backend/src/podgen/web/worker.py)
   out of API startup. Claim jobs across projects with bounded concurrency,
-  per-project fairness and separate capacity for previews, acceptance and due
+  per-project exclusion, FIFO within a priority and separate capacity for previews, acceptance and due
   research polls. Use renewable claims and reject stale completions.
   Persist the next poll time and release the worker
   while research is pending. A pending status check must not enter episode

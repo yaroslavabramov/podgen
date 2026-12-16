@@ -123,15 +123,27 @@ PostgreSQL session. Session pooling is compatible. Transaction pooling cannot
 preserve these locks or `LISTEN`. New admissions check the appropriate worker
 capability. Exact retries return the existing job even when workers are offline.
 
-`web_commands` and `web_auditions` retain the authoritative input, queue state
-and claim. Notifications wake consumers. Startup and reconnect always rescan
-durable rows. Consumers claim due jobs with `FOR UPDATE SKIP LOCKED`. A partial
-unique index limits each project to one running command and one preview across
-workers. Up to three generation slots are split between episodes and previews.
-Each worker serving episodes reserves one additional slot for acceptance and
-research observations. This slot can never run production. The database
-owns command identity, timing, fairness and the lease in the same row used
-for pause and recovery.
+Procrastinate 3.12.0 owns delivery, scheduling, worker heartbeats, notifications
+and concurrency on the same PostgreSQL database. `web_commands` and
+`web_auditions` retain the authorized request, progress and outcome. A
+[trigger](../../backend/migrations/versions/0059_procrastinate.py) binds a new
+delivery ID in the transaction that admits or defers work. No request text,
+credentials or customer identity travels in task arguments. Cancellation
+removes a pending delivery. A stale ID cannot activate a later confirmation.
+
+[Workers](../../backend/src/podgen/web/jobs/delivery.py) consume the oldest
+eligible delivery at equal priority. Busy projects can have consecutive turns.
+Each route has a per-project mutex. Delayed jobs yield until due.
+A partial unique index allows only one running command across routes,
+and one independent preview. Polls can hand work to production as soon
+as the application commits, even if the transport still has to acknowledge
+the previous task. A reserved slot handles acceptance and polling.
+Up to three generation slots are split between episodes and previews.
+
+Abandoned transport deliveries are retried after worker heartbeat expiry.
+Only an exact match on a queued operation can start execution. On a busy
+grant the library delays delivery. A paused installation defers generation
+for 15 seconds at a time. Worker shutdown drains running work.
 
 The database clock controls a 120-second lease renewed every 40 seconds.
 The original token must still be live when updating progress, the production

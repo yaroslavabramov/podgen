@@ -52,16 +52,38 @@ runs, particularly during ONNX initialization. The 19 storage integration
 and related checks used a disposable local MinIO server. All eight legacy
 journal recovery cases passed after migrating copies of both fixture databases.
 
-### Scheduling decision
+### Delivery after migration 0059
 
-A PostgreSQL trial with Procrastinate 3.12.0 passed the transaction rollback
-check. Both command and deferred job disappeared. With a project lock,
-an episode for C and a control job for D could run together while C's second
-job waited. At equal priority the default fetch order was A1, A2, B1.
-The [waiting-project test](../../backend/tests/hosted/test_worker_grants.py)
-requires A1, B1, A2. Keep the existing scheduler and one durable command
-record. Adding a broker would still leave project selection and lease fencing
-to the application. This trial checked default behavior only.
+Use Procrastinate 3.12.0 on the existing PostgreSQL server. The original
+A1, B1, A2 test assumed a round-robin policy. Equal-priority eligible jobs
+now use FIFO, giving A1, A2, B1 with one consumer. A large backlog in A may
+delay B. [Delivery checks](../../backend/tests/hosted/test_procrastinate.py)
+cover rollback, cancellation, restricted roles, a missed notification,
+worker loss before and after execution starts, and project exclusion.
+
+The [editor order](../../backend/tests/hosted/test_order_lifecycle.py)
+now uses live consumers through submission, a delayed poll, handoff and
+acceptance. The previous deployment (`44bb870c`) ran the same test with
+the same 150 ms fixture delay. Three fresh processes ran each version.
+A shared transport lock initially delayed the handoff until the next poll,
+raising median test time to 11.91 s. Separate route mutexes let consumers
+act on the original notification. The database still prevents concurrent
+execution of two commands for one project.
+
+| Median across three orders | Previous worker | Procrastinate |
+| --- | ---: | ---: |
+| Test duration, seconds | 7.70 | 7.74 |
+| SQLAlchemy statements | 1,732 | 1,688 |
+| PostgreSQL top-level calls, including transport | 3,075 | 3,086 |
+| Nested server calls | 1,920 | 2,002 |
+| Peak process RSS, MiB | 1,142 | 1,109 |
+
+All six masters matched, as did the provider calls and 3,393,419 published
+bytes. The repository read 5,164,741 / 5,104,785 bytes in the first pair.
+Procrastinate takes over scheduling at a small additional SQL cost. A fully
+enabled default worker now needs a connection budget of 22, up from 15.
+The timing ranges overlap. This short fixture cannot establish a throughput
+or memory improvement under sustained load.
 
 The [contention test](../../backend/tests/hosted/test_worker_contention.py)
 holds a production slot and finishes another project's acceptance. A completed
