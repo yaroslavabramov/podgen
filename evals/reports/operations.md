@@ -1,5 +1,12 @@
 # Operational checks
 
+On a retained episode with 53 documents, [production and export](#cost-before-changing-operation-boundaries)
+used 9,760 client SQL statements, down from 13,949. A signed-in user opening
+the [episode list](hosted.md#account-and-library) used two. The
+[fixture comparison](#combined-candidate) isolates the cost of follow-up
+research. See [hosted qualification](hosted.md) for the worker, spending,
+playback and recovery.
+
 ## Interface
 
 The December 2026 web tests ran the coordinator on a migrated PostgreSQL database with local replacements for external providers. Review, byte-range playback, acceptance and receipt download incurred no further generation calls. Both mobile (390 × 844) and desktop (1280 × 720) were checked. The browser keeps provisional answers for the current episode and master. The server owns confirmed acceptance and repair. Answers for an old master cannot authorize work on its replacement.
@@ -516,3 +523,196 @@ or paid provider ran. The [worker test](../../backend/tests/hosted/test_source_a
 revokes access during the first response and observes no DNS lookup or GET
 for the destination. Operators must separately verify the
 [deployed network boundary](../../docs/podcast-production/source-acquisition-runtime.md#hosted-worker-network-policy).
+
+## Release engine recheck
+
+The [coordinator comparison](#combined-candidate) uses the original
+[fixtures and budgets](#release-comparison-contract). The 60-minute brief
+uses a short script and three-second speech fixture. For actual hour-long
+audio, see the [hosted workload](hosted.md#full-hour-delivery). The
+[recording replay](#repeated-recording-comparison) checks a retained episode
+with full-size inputs. Both exclude external service latency.
+
+### Speech delivery scaling
+
+The [scaling probe](../../backend/benchmarks/test_episode_operation_scaling.py)
+keeps a 4,565-character fixture fixed and changes only the speech request
+limit. Compare `84d57459` with `63a7acca` on separate clones of a clean
+PostgreSQL template. The figures below cover rendering only. Each case also
+prepares, writes, resumes and exports the episode. These runs used simulated
+speech responses and real media processing.
+
+| Request limit | Parts | Client SQL, before / after | Transactions, before / after | Render seconds, before / after |
+| ---: | ---: | ---: | ---: | ---: |
+| 6,000 | 3 | 505 / 388 | 98 / 75 | 3.66 / 3.31 |
+| 610 | 8 | 1,168 / 836 | 228 / 165 | 6.97 / 6.58 |
+| 256 | 31 | 4,212 / 2,891 | 826 / 579 | 24.92 / 21.97 |
+
+The last row reports medians across three runs per revision. The other two
+are single runs. The complete 31-part operation fell from 8,351 to 7,030
+client statements. Rendering used 8,845 / 6,130 top-level PostgreSQL calls,
+2,910 / 2,910 nested calls, 39,367 / 26,083 rows and 1,059,246 / 621,815
+shared buffer hits. WAL was 982,857 / 966,918 bytes. Server execution took
+3.29 / 2.48 seconds. Peak process RSS across the whole case was 1,139 /
+1,048 decimal MB. Both versions read 93,237,969 bytes and published
+26,697,609 bytes during rendering. Each part and the exported master matched
+its counterpart. Completed resume used four statements and no new speech call.
+
+The renderer validates a bounded group of inputs and publishes related records
+together. At `a051616c` the 31-part case needed only 2,674 statements and
+517 transactions, but a crash during decoding could lose parsed usage.
+The selected version commits the supplier's usage before FFmpeg starts.
+[Publication tests](../../backend/tests/test_audio_publication.py) interrupt
+both a rolled-back write and the acknowledgement of a committed result.
+Neither case resubmits speech.
+
+The [opt-in budget](../../backend/benchmarks/episode_operation_probe.py)
+allows 160 statements plus 100 per part and 30 transactions plus 20 per
+part during rendering. It checks repeated reads within each transaction
+and the four-statement completed resume separately. The budgets leave some
+headroom at each measured size. The earlier renderer exceeds both limits
+at all three sizes.
+
+### Combined candidate
+
+Repeating the handoff cases with the updated renderer, research receipts
+and authorization checks gave the following results. The regular hosted
+queue has its own [mixed workload](hosted.md#mixed-workload). These
+comparisons cover the shared engine. Each case ran once in a fresh process.
+
+| Follow-ups | Statements through resume | Transactions through resume | Checkpoints | SQL including export and append control | PostgreSQL top-level / nested |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 3,309 | 684 | 102 | 4,143 | 6,070 / 3,168 |
+| 1 | 4,138 | 880 | 112 | 5,012 | 7,339 / 4,067 |
+| 2 | 4,920 | 1,069 | 119 | 5,834 | 8,544 / 5,002 |
+| 4 | 6,446 | 1,439 | 131 | 7,440 | 10,900 / 7,027 |
+
+The original [release comparison](#release-comparison-contract) required
+4,804 and 10,416 statements at the endpoints. The average incremental
+cost is now 784 statements across four returns. Both endpoint controls
+remained at four statements. No identical read repeated in a transaction
+through resume. The number of model calls, their exact counts, tool calls
+and speech submissions stayed fixed. With 1, 8 and 32 documents, the separate
+document cases used 4,006 / 4,563 / 6,619 client statements and 833 / 959 /
+1,421 transactions including export and two completed resumes.
+
+Repeating both endpoints with a prior episode, 4,288 runtime records and
+4,227 invocation events gave the same per-phase statement counts, transaction
+counts, provider calls and master digests as the clean runs.
+
+### Repeated recording comparison
+
+The [recording replay](#retained-episode) ran in both orders, starting with
+`e1072b61` in the first pair and `eb975e87` in the second. Each restored the
+same admission. All four runs matched on 53 documents, 28 research exchanges,
+84 model requests and their exact counts, two speech responses, review
+evidence, usage, accepted script and WAV. The table includes export and
+completed resume. The separate cold read cost 13 and 12 statements.
+
+| Measure | Original | Intermediate (`eb975e87`) |
+| --- | ---: | ---: |
+| Client statements | 13,949 | 10,038 |
+| Writing / audio / export | 11,942 / 431 / 1,523 | 8,695 / 299 / 1,008 |
+| Transactions | 2,556 | 2,331 |
+| Top-level / nested statements | 19,687 / 40,268 | 15,305 / 23,792 |
+| Top-level rows | 90,027 | 74,443 |
+| Shared buffer hits, millions | 7.10 / 7.10 | 4.15 / 4.14 |
+| WAL, decimal MB | 80.48 / 80.43 | 80.88 / 80.31 |
+| Server execution, seconds | 12.77 / 9.30 | 8.59 / 6.70 |
+| Elapsed, seconds | 349.64 / 248.17 | 332.58 / 236.38 |
+| Peak RSS, decimal MB | 1,328 / 1,076 | 1,022 / 1,337 |
+
+SQL fell 28% and elapsed time fell about 5% within each pair. The timings
+vary substantially between pairs. There is no consistent memory or WAL gain.
+Writing still dominates. These are local replay times with recorded replies.
+
+The probe calls the coordinator and exporter independently. The original
+kept decoded text for the process lifetime. Closing each operation now costs
+53 additional reads on independent export (652 streams, 678,734,804 bytes
+total). Comparing `ea60ed01` and `3c0dad7e` through `episode_cli.operate`
+confirmed the cost came from reopening 53 files in the immediate export.
+Sharing verified files only for that invocation restored the original 599
+streams and 675,112,148 bytes. Access is rechecked independently of file
+reuse. The CLI at `63a7acca` used 10,039 statements and 2,332 transactions
+including its initial state check. All variants published 379,061,814 bytes.
+
+### Reading one source
+
+Two costs were easy to miss in aggregate SQL totals. Constructing a list of
+sources for a research section opened each article to learn its character
+count. Later, a request for a single passage loaded the bindings of every
+prepared document. Both also affected editorial replay.
+
+At `92d772c2`, whole-source ranges stay open until a requested page needs
+the Unicode offsets. On a section of 512 documents, a six-result first
+page resolved six lengths instead of 512. The indexed page sliced 1,680
+characters instead of 34,800. All 176 results matched across different
+queries, offsets, scopes and sizes. A first read can still stream the entire
+selected blob to verify its checksum.
+
+At `07855dad`, passage reads authorize the complete run before resolving
+the selected binding. Withdrawing another input still blocks the run.
+Three interleaved pairs used PostgreSQL, the local object store, one
+research report and 1–128 articles. Each case read the original and the
+report independently, once cold and four times warm. All 120 paired
+responses and object counts matched. A cold read opened one object. Warm
+reads opened none. The [regressions](../../backend/tests/test_source_section_reads.py)
+also cover index restoration and access withdrawal.
+
+| Articles | SQL before / after | Bindings before / after | Median warm article ms | Median warm report ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 3 / 2 | 2 / 1 | 4.38 / 4.20 | 2.78 / 1.33 |
+| 8 | 3 / 2 | 9 / 1 | 2.49 / 0.96 | 2.62 / 0.93 |
+| 64 | 4 / 2 | 65 / 1 | 8.01 / 1.82 | 7.71 / 1.89 |
+| 128 | 5 / 2 | 129 / 1 | 14.34 / 3.10 | 14.67 / 2.80 |
+
+Each read used one transaction. These measurements exclude a live index
+check and remote storage. Remote I/O still ends the permission snapshot,
+so a fresh authorization can add queries.
+
+### Cost before changing operation boundaries
+
+The [retained episode](#retained-episode) used the same database snapshot
+and recorded responses throughout. The table counts client statements.
+Each row assigns a query to one phase, including writes and locks.
+
+| Phase | Original (`e1072b61`) | Before source changes (`17560fa5`) | `07855dad` |
+| --- | ---: | ---: | ---: |
+| Preparation and setup | 49 | 32 | 32 |
+| Bind the run and prepare search | 2,619 | 1,908 | 1,804 |
+| Plan and review the plan | 3,616 | 2,542 | 2,490 |
+| Write, review and revise | 5,517 | 4,139 | 4,017 |
+| Other writing work | 190 | 106 | 106 |
+| Audio | 431 | 299 | 299 |
+| Export | 1,523 | 1,008 | 1,008 |
+| Resume a completed episode | 4 | 4 | 4 |
+| Total | 13,949 | 10,038 | 9,760 |
+| Transactions | 2,556 | 2,331 | 2,279 |
+
+Aggregate improvements had hidden a regression. The number of queries from
+measuring document lengths had risen from 104 to 210. That change made
+none. The remaining search preparation cost includes building the initial
+index. Each embedding batch needs fresh authorization and a durable cursor.
+No database transaction spans inference.
+
+The command-line run used 9,761 statements and 2,280 transactions. Its extra
+transaction checks the initial state. It read all 53 source files once
+during writing and none on export. Total object traffic matched the original
+599 streams, 675,112,148 bytes read and 379,061,814 bytes published.
+
+Two comparisons in opposite orders gave identical counts at each revision
+and reproduced the native requests, counts, evidence, charges, script and WAV.
+The second pair was slower still. Direct replay took 542.15 and 493.61 seconds
+at `17560fa5`, 565.50 and 771.18 seconds at `07855dad`. The machine was under
+variable load, including during local inference. The results provide no
+evidence of an end-to-end speedup. Statement counts improved by 30% against
+the original, well short of a tenfold reduction.
+
+At `07855dad`, private checkpoint publication alone used 3,339 statements
+for 358 entries. Storing the 84 count intents, 84 combined count receipts
+and submit intents, and 84 provider observations used 2,520. Building the
+index cost 1,802 statements, including 52 document starts and 208 batches.
+Serving 69 source tools added 744 statements. Script export accounted for
+835 of the 1,008 export statements. These call sites define the next
+comparison. Count client statements, transactions, server calls and rows
+separately to detect work moved behind one client request.

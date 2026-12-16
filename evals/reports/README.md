@@ -7,6 +7,7 @@ Start with the question you are testing. Each record separates the production de
 | Which source reached the planner, and what did provider comparisons actually measure? | [Research and search](research.md) |
 | Why do longer assignments repeat material? Who handles qualifications and revisions? | [Planning, writing and host behaviour](editorial.md) |
 | What was exercised through the application? What needed manual repair? | [Operations, recording and listening](operations.md) |
+| How did separate API and worker processes handle access, spending, load and recovery? | [Hosted qualification](hosted.md) |
 | How do I run a comparison today? | [Cases and offline operators](../README.md) |
 
 For dialogue comparisons under [story-planning/1](../../backend/src/podgen/writing/story_planning.py), inspect the complete plan and its separate review. Both use one narrator. Hosts enter during recording. Compare like durations, input sets, language, planner, editor and stage boundaries. An accepted plan, an approved script, a rendered recording and a reviewed master answer different questions.

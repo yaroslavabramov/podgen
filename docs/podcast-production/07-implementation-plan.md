@@ -4,15 +4,15 @@ The roadmap describes the work needed to release a complete, listenable episode.
 
 ## Backend release work order
 
-Start at the first unchecked item. The [first SQL comparison](../../evals/reports/operations.md#episode-sql-baseline)
-is complete. Finish A before implementing B. Keep the current production engine,
-prompts, saved requests and local CLI compatible. The frontend can use the API
-contract from B1 independently.
+Start at the first unchecked item. The frontend can build against the
+[hosted API](hosted-api.md) and export its OpenAPI schema offline. Keep the
+production engine, prompts, saved requests and local CLI compatible.
 
-Use this checklist to resume work. For each item, commit the implementation and
-regression tests together, record the comparison and remaining gaps in
-[operations](../../evals/reports/operations.md), then mark the item complete.
-Keep raw traces and private replays out of Git.
+For changes to a completed item, run the relevant checks again. Record the
+comparison, decision and limits in [engine measurements](../../evals/reports/operations.md)
+or [hosted qualification](../../evals/reports/hosted.md). Keep private traces
+and replays out of Git. The [launch checklist](#launch-decisions-and-live-verification)
+tracks external decisions and checks that require a real deployment.
 
 ### A. Storage, authorization and SQL
 
@@ -67,6 +67,13 @@ Keep raw traces and private replays out of Git.
   copies, rebuild derived data from retained facts and rehearse rollback with
   in-flight episodes. Retire superseded paths once compatibility is verified.
 
+- [ ] **A8. Change the cost per operation.** Use the
+  [retained episode](../../evals/reports/operations.md#cost-before-changing-operation-boundaries)
+  to aim for a tenfold reduction from 13,949 client statements. Measure
+  checkpoint publication, source preparation, tool use and export together.
+  Preserve live authorization, receipts and recovery. Check actual server work
+  alongside calls. Run the complete replay on the integrated change.
+
 #### Evidence required before B
 
 1. Compare the same inputs and database snapshots, one heavy run at a time.
@@ -92,47 +99,61 @@ PostgreSQL owns durable commands and progress. Private object storage holds
 large payloads. The following order keeps paid dispatch disabled until the
 account, storage, queue and spending checks work together.
 
-- [ ] **B1. Define the API and account boundary.** Specify session, workspace,
+- [x] **B1. Define the API and account boundary.** Specify session, workspace,
   show, episode, preview, progress, pause, resume, playback and error contracts
   in the existing FastAPI schema. Cover idempotency and revision conflicts.
   Replace the [installation-wide actor](../../backend/src/podgen/web/app.py)
   in hosted mode with verified identity, revocable sessions and request-scoped
   project access. Provision a personal project and eligible profiles once per
   account. Test concurrent sign-up, logout, suspension and session expiry.
-- [ ] **B2. Enforce permissions end to end.** Map owner, editor and viewer actions
+- [x] **B2. Enforce permissions end to end.** Map owner, editor and viewer actions
   separately from spending, support and private archive access. Resolve the
   current creator-only filters on shows and episode runs explicitly. Preserve
   the initiating actor for audit. Test two users in one workspace and two
   unrelated workspaces, including direct IDs, history, samples, downloads,
   queued jobs and membership withdrawal. A customer role must never imply
   internal evaluator access.
-- [ ] **B3. Share storage across hosts.** Use the existing S3 adapter for hosted
+- [x] **B3. Share storage across hosts.** Use the existing S3 adapter for hosted
   objects. Replace local path assumptions for audio, previews and voice samples
   with authorized range reads. Verify checksums and revision binding. Define
   retention for temporary files, failed uploads, shared objects, archives and
   backups. Test interruption, deletion and restore across separate hosts.
-- [ ] **B4. Separate execution from HTTP.** Move the [consumer](../../backend/src/podgen/web/worker.py)
+- [x] **B4. Separate execution from HTTP.** Move the [consumer](../../backend/src/podgen/web/worker.py)
   out of API startup. Claim jobs across projects with bounded concurrency,
   per-project fairness and separate capacity for previews. Use renewable claims
   and reject stale completions. Persist the next poll time and release the worker
   while research is pending. Recheck permission, pause state and budget before
   dispatch. Test worker death, duplicate delivery, graceful shutdown, queued
   cancellation and recovery without racing another active worker.
-- [ ] **B5. Control spend.** Enforce server limits on research, writing,
+- [x] **B5. Control spend.** Enforce server limits on research, writing,
   synthesis, previews and repairs. Reserve credit atomically with admission.
   Reconcile usage against provider receipts and keep uncertain amounts reserved.
   Separate customer charges from provider costs. Test concurrent requests for
   the last credit, retries, failed jobs, refunds and audited adjustments.
-  Choose pricing and payment provider before enabling checkout. Verify duplicate
-  and out-of-order payment notifications before taking payments.
-- [ ] **B6. Rehearse release.** Set a tested concurrency limit from a mixed
+- [x] **B6. Rehearse release.** Set a tested concurrency limit from a mixed
   workload of long episodes, previews, status reads and playback. Record API
   latency percentiles, queue delay, throughput, database pool saturation, CPU,
   memory and disk limits per process. Test overload, rate limits, provider
   outages and a worker restart while the API serves requests. Deploy versioned
   containers with separate credentials, health checks, redacted logs and alerts.
-  Rehearse backup restore and rollback. Open access gradually within measured
-  capacity, with a switch to stop new paid work while preserving active receipts.
+  Rehearse backup restore, rollback and a switch to stop new paid work while
+  preserving active receipts.
+
+### Launch decisions and live verification
+
+- [ ] Choose the deployment region, domain, identity provider and initial
+  accounts. Configure the [deployment](hosted-deployment.md), network policy,
+  secrets, alerts, [retention and backup recovery](blob-publication.md#retention-and-restore).
+  Restore an isolated backup before allowing access.
+- [ ] Connect the hosted client and check login, workspace switching, quoting,
+  progress, playback, repair, acceptance and logout through the public proxy.
+- [ ] Approve provider profiles, spending limits and pilot credit prices. Test
+  a funded order and its settlement with real providers under an approved cap.
+  Repeat the mixed workload on deployment hardware. Open access gradually
+  within measured capacity.
+- [ ] Choose commercial pricing and a payment provider before enabling
+  checkout. Implement and verify payment reconciliation, including duplicate
+  and out-of-order notifications, before taking payments.
 
 ## Milestones and work packages
 

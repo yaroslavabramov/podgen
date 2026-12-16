@@ -1,0 +1,378 @@
+# Hosted backend qualification
+
+Use one API process and one worker with one episode slot and one independent
+preview slot for the initial invite-only deployment. Keep the API and worker
+near PostgreSQL and private storage. Increase replicas only after measuring
+queue delay, memory and database usage under real traffic. See the
+[deployment guide](../../docs/podcast-production/hosted-deployment.md),
+[browser contract](../../docs/podcast-production/hosted-api.md) and
+[engine measurements](operations.md#release-comparison-contract).
+
+These are local December 2026 measurements. External identity, research, model,
+speech and recognition providers used fixtures. No billable calls, public
+infrastructure, real payment events or customer traffic participated.
+
+## Account and library
+
+The [browser tests](../../backend/tests/hosted/test_browser.py) use the
+authorization code exchange, signed test tokens, cookies and browser headers.
+Concurrent first logins share one private workspace. Account suspension ends
+sessions. Removing and restoring a membership never revives old job consent.
+The API, worker, operator and optional voice publisher have separate
+[database roles](../../backend/tests/hosted/test_service_roles.py).
+
+A restricted PostgreSQL test reproduced two failures hidden by owner connections.
+The first authorized read after a dependency change could fail to rebuild the
+derived requirements. A script committed just before a worker interruption
+could fail to acquire its validation record. The API can now rebuild both.
+It cannot change the input manifests, append replies or undo withdrawals.
+The offline publisher can prepare, release and withdraw a sample without
+customer sessions, credit or job control.
+
+With authenticated workspace resolution, GET session, shows, episode list,
+detail and history each used two statements in one transaction. Funding used
+three. Ordinary reads never submit research or run production. The offline
+schema matched the mounted API on 37 paths and 42 operations.
+The [TypeScript export](../../docs/podcast-production/hosted-api.md) compiled
+with strict checking, exact optional properties and checked indexed access.
+The client fixture covered session selection, the documented episode request,
+quote headers, confirmation, pause, repair, preview and both download formats.
+Omitting a revision, injecting a supplier price in a literal or leaving out
+the start quote header failed the expected type checks. Server checks still
+apply independently of client types.
+
+## Queue and recovery
+
+A local research job submitted once, yielded its slot, polled once and yielded
+again. Adding 5,000 terminal commands left admission, first claim through yield,
+second claim through yield and pause at 9, 93, 64 and 7 SQL statements. This
+trial predates the bounded lock waits. With both lanes idle the old process
+ran ten pooled statements in 2.25 seconds. The replacement ran zero between
+scheduled checks and kept one dedicated LISTEN connection.
+
+A locked project previously stalled other workspaces and expired an unrelated
+preview. A writer could also publish after losing the lease during a lock wait.
+[Contention checks](../../backend/tests/hosted/test_worker_contention.py)
+cover these cases. With bounded waits, a complete two-lane scheduler cycle
+went from 30 to 34 statements in 13 transactions. Four local settings bound
+the two claims, renewal and the wakeup scan. Across 15 interleaved pairs,
+median cycle time changed from 4.93 to 5.59 ms without history and from
+4.64 to 5.02 ms with 4,096 finished jobs per lane.
+
+One remaining stall was outside the scheduler. A row lock on the first
+workspace's balance during settlement prevented the second preview from
+starting for the entire five-second observation. With service connection
+limits, the second preview completed while the first balance remained locked.
+The expired first claim was recovered without another dispatch. A separate
+worker test stops automatic polls when a successful HTTP status carries
+an unusable research reply. Explicit resume issues a GET on the original
+job. The three requests were one submission and two status reads.
+
+The old eight-connection pool timed out on overlapping downloads in both
+controls with three concurrent episodes. Slot-based limits let all three
+finish. One episode used up to 6 connections. Three used 18 of 26 plus the
+separate listener and reached 2.35 GiB process RSS. This higher concurrency
+is outside the initial deployment recommendation.
+
+After a forced process exit with research pending, playback returned 206.
+Repeating the accepted request returned 202. New paid work returned 503.
+A replacement consumer recovered the order, issued the same 37 physical
+submissions as the control and captured 120 test credits once. A missing
+supplier price kept an independent liability. The installation pause blocked
+new quotes while preserving settlement. Expired sessions remained unusable
+after reinstatement.
+
+## Quoting, receipts and retries
+
+- The [spend test](../../backend/tests/hosted/test_production_spend.py)
+  started with 100 credits. Delivery left 72. A repair published just before
+  worker loss settled once, leaving 67. Replaying the same refund left 72.
+  A second independent refund failed. Only one of two buyers of the last
+  credits acquired a hold. A known rejection released the hold. An uncertain
+  supplier result left it reserved.
+- An Exa completion can supply a price even when the report is invalid.
+  The [reconciliation test](../../backend/tests/hosted/test_exa_funding.py)
+  recovers the terminal fee from the same transaction as the raw receipt.
+  The separate Contents charge is excluded. Legacy reports and a crash after
+  receipt capture are covered. Missing prices remain explicit.
+- A funded draft refusal reused the accepted plan and completed research.
+  Continuation cost zero additional credits and captured the original quote
+  once. A legacy stop needed one 41,279-byte archive read on a fresh quote.
+  An exact replay took nine statements and no archive read, down from 32
+  and one read.
+- A confirmed recognition refusal required explicit consent to try again.
+  Interrupted or ambiguous replies remained blocked. For one saved master
+  without review clips, the retry went from 642 to 366 statements, 102 to
+  60 transactions and 601,693 to 169,591 bytes read. Only recognition ran.
+  Retrying the same HTTP command made zero further external calls.
+- The hosted preview moved writing admission behind consent. In a comparison
+  with the previous contract, preparing one preview fell from 118 to seven
+  statements. Preparing, quoting, confirming, running and listening, including
+  one exact retry and one abandoned draft, fell from 603 to 493. The earlier
+  worker used 328 statements and the new one 430. Unconfirmed work no longer
+  stages three objects or creates a writing run. Saved solo and dialogue
+  previews from the older contract still ran.
+- Checking late receipts adds one query during interrupted repair settlement
+  and two for an explicit 402. This preserves evidence of a charged delivery
+  after a crash. Normal episode settlement stayed at nine. For five repair
+  proposals on one master, the preparation step fell from 910 to 164 statements
+  and five master reads to one. The selected frame ranges matched.
+- A [multi-finding repair](../../backend/tests/hosted/test_repair_recovery.py)
+  stopped on its first refused submission. A separate order for the untouched
+  finding was blocked. Reversing the same selection and authorizing the retry
+  delivered the pair at the original price. A refused localization reused the
+  take. An incomplete 402, a second refusal and a one-attempt approval each
+  blocked a further submission.
+- A [preview interruption](../../backend/tests/hosted/test_preview.py) after the
+  complete speech response could resume local decoding without a provider key.
+  The replay could submit neither writing nor speech. Loss of the response
+  itself blocked replay. A decoding failure preserved usage for the operator
+  and released the customer's hold.
+- Removing the synthesis key used to permit preview writing. Removing the
+  recognition key permitted a paid replacement before localization failed.
+  Both cases now stop before the first paid action and return the credits.
+  Restoring the keys and confirming a new quote completed the work.
+
+See [workspace funding](../../docs/podcast-production/workspace-funding.md)
+for operator reconciliation. Credit prices in the tests do not define an offer.
+
+## Private playback and hour-long audio
+
+For disjoint ranges in one authenticated 256 KiB block, the original hosted
+path issued a GET for each part. The current implementation issues one,
+verifies each block and rechecks access before delivering each part. Different
+blocks may require additional GETs. The last change (`8f2516ef`) combined
+binding and runtime checks. Medians below are from 15 interleaved pairs per
+layout on the same PostgreSQL database and local MinIO bucket.
+
+| Hosted request | Initial SQL | Before last change / after | Transactions | Median ms before / after |
+| --- | ---: | ---: | ---: | ---: |
+| 128-byte seek | 29 | 22 / 20 | 3 | 40.68 / 39.44 |
+| Three parts | 47 | 32 / 28 | 5 | 65.07 / 62.67 |
+| Sixteen parts | 164 | 97 / 80 | 18 | 185.77 / 188.16 |
+
+A broader join of all artifact and runtime metadata reduced statement counts
+but increased the 16-part latency in two paired trials. It was discarded.
+
+Hour-scale measurements used a deterministic mono signal and real FFmpeg.
+The script, provider and database fixtures were separate from the full-size
+signal-processing run. These checks cover capacity and byte identity. They cannot evaluate voice quality.
+
+- **Assembly and recognition preparation.** For 360 s of 24 kHz input,
+  streaming lowered peak process RSS from 440 to 176 MiB. For 180 s at
+  48 kHz it fell from 325 to 209 MiB. The WAV, FLAC, frame map and proofs
+  matched. For 120 consecutive 30 s segments at 24 kHz, assembly took
+  176.57 s and FLAC preparation 6.41 s. The 48 kHz, 24-bit master was
+  518,400,102 bytes. Peak process RSS was 861 MiB. The largest sampled
+  temporary footprint was 1,209,600,204 bytes.
+- **Repair.** On a 150 s recording, a contextual retake kept the same WAV,
+  PCM, proof and timeline while reducing median process RSS from 294 to
+  158 MB. Wall time was 3.55 / 3.60 s. On the hour master a single middle
+  replacement took 67.97 s with 1,119 MB peak RSS. Ten logical local reads
+  transferred 1,555,616,297 bytes including three parent checks. Seventeen
+  writes staged 524,282,299 bytes. The test used the file store, an in-memory
+  journal and one simulated synthesis and recognition response each.
+- **Delivery.** A simplified journal bound the full hour master to authenticated
+  requests against PostgreSQL and private S3. One complete stream fell from
+  385 to 260 statements in 126 transactions. Four concurrent streams fell
+  from 1,540 to 1,040 in 504 transactions. All 2,073,600,408 bytes verified.
+  Local elapsed time was 7.81 / 7.72 s. Peak process RSS rose from 331 to
+  359 MiB. Revoking access after 4 MiB blocked the next block. A cold waveform
+  needed one GET and 22 statements. The saved waveform used one HEAD,
+  no audio bytes and 14 statements.
+
+## Mixed workload
+
+The API and worker ran as separate processes with separate database identities
+and storage clients. Two 60-minute orders with four follow-ups each and four
+previews ran while clients browsed, polled and sought through existing media.
+The transports returned short recordings (144,000 frames at 48 kHz, three seconds).
+For this test the poll interval was 0.5 s and lease 15 s. Production defaults
+are 15 and 120 s. The test exercised scheduling, actual indexing and delivery
+without modelling external latency or the cost of generating a full hour.
+
+| Endpoint | Requests | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Episodes | 113 | 4.76 | 14.85 | 23.08 |
+| Workspace session | 58 | 3.72 | 11.90 | 13.02 |
+| Accepted episode | 113 | 3.93 | 14.92 | 26.02 |
+| Audio range | 102 | 33.17 | 50.80 | 59.48 |
+| Active progress | 113 | 3.00 | 5.33 | 7.72 |
+| Preview status | 52 | 2.69 | 5.00 | 10.76 |
+
+The run finished both orders through acceptance and all four previews in
+30.84 s with no errors or remaining credit holds. The four background clients
+received 284 HTTP 200 and 102 HTTP 206 responses. The other rows above measure
+the order monitors. Median delay from eligibility to claim was 0.62 s for 12
+command claims and 2.22 s for four previews. The corresponding p95 values of
+8.08 s and 5.88 s are sample maxima. Three preceding runs finished in
+32.12–32.90 s without errors.
+
+| Process | Application SQL | Peak pooled / limit | CPU seconds | Sampled RSS MiB | Visible temporary bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| API | 3,422 | 2 / 14 | 2.64 | 163 | 0 |
+| Worker | 17,541 | 6 / 12 | 12.85 | 1,051 | 591,322 |
+
+The API read 28,219,366 bytes in 107 GETs. The worker read 14,172,228 bytes
+in 450 GETs and uploaded 2,683,051 bytes in 194 PUTs. The visible-file sample
+excludes anonymous files and may miss short-lived codec buffers. Container
+limits are headroom choices. A combined hour-long run with both lanes at those
+limits and production networking remains unmeasured.
+
+With 12 partial POSTs pending, the next request returned 503 and a five-second
+retry interval. Disconnects restored all slots. In a burst from one address
+40 requests succeeded and 50 returned 429. A different peer still received
+200. Health and metrics were available only on the private listener.
+
+### Full-hour delivery
+
+At `0deb4a09`, one new 60-minute order ran through the hosted API and a
+separate worker with the default 15 s poll and 120 s lease, four follow-ups,
+six previews and four background clients. The harness used real PostgreSQL,
+versioned MinIO, the native search index, FFmpeg and the HTTP player. It
+supplied synthetic words, tone recordings and timestamped recognition.
+This checks delivery, storage and isolation. Speech quality, provider latency
+and deployment hardware need separate tests.
+
+Two failures appeared only after increasing the workload.
+
+- The 6,000-character setting produced parts that exceeded the selected
+  adapter's 2,000-character maximum. A deterministic differential check
+  compiled 9,380 requests from 120 Unicode scripts across five adapters.
+  All 504 previously accepted layouts kept their boundaries and all 96
+  rejected layouts became deliverable. The [native tests](../../backend/tests/test_speech_partition.py)
+  check offsets, UTF-16 sizes, row limits and inserted separators.
+- The signed S3 multipart upload of a saved recognition request was treated
+  as a form submission. MinIO accepted 924 bytes with either content type.
+  At 16,778,048 bytes only the opaque binary upload succeeded. It round-tripped
+  with the original digest. The recognizer still receives the serialized
+  form and its exact boundary. The hour run archived a 181,153,633-byte body.
+
+The final script contained 50,358 spoken characters across 33 deliveries
+and 8,376 recognized words. The 3,600 s WAV was accepted and downloaded
+in full. Its 518,400,102 bytes matched the accepted digest. The download
+took 2.86 s. The entire exercise took 372.96 s with zero HTTP errors, pool
+timeouts or remaining customer holds.
+
+| Endpoint | Requests | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Episodes | 1,413 | 4.21 | 12.52 | 28.09 |
+| Workspace session | 727 | 3.36 | 10.32 | 13.84 |
+| Accepted episode | 1,413 | 4.24 | 12.47 | 29.25 |
+| Audio range | 1,245 | 38.74 | 63.36 | 94.77 |
+| Active progress | 887 | 3.73 | 11.25 | 23.93 |
+| Preview status | 63 | 3.76 | 8.36 | 12.40 |
+
+| Process | Client SQL | Peak pooled / limit | CPU seconds | Sampled RSS MiB | Visible temporary bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| API | 35,161 | 3 / 14 | 33.36 | 241 | 0 |
+| Worker | 24,492 | 6 / 12 | 32.45 | 997 | 1,209,600,204 |
+
+The first four rows of the latency table cover the background clients.
+The last two cover order monitors. Six command claims had 0.01 s median
+delay from eligibility and 0.02 s maximum. The corresponding values for
+previews were 1.36 and 5.66 s. Resource samples exclude child processes and
+anonymous scratch files. CPU seconds exclude the FFmpeg processes.
+
+The API received 1,365,174,450 bytes in 1,254 object reads. The worker
+received 1,049,306,111 bytes in 152 reads and uploaded 1,302,498,700 bytes
+in 782 single writes and 74 parts across four multipart objects.
+The order's command executions accounted for 18,098 of the worker's SQL
+statements in 3,693 transactions. Each of the 63 complete intervals between
+successive narrator turns cost 98 statements in 20 transactions. The interval
+after the final turn includes editorial checks. Rendering, verification and
+publication after choosing the speech fragments used 5,177 statements.
+The remaining worker traffic includes scheduling, previews and settlement.
+
+### Repeat after the speech changes
+
+At `17560fa5`, the same workload delivered an identical 518,400,102-byte
+master. All six previews completed. The four background clients received
+3,545 full responses and 1,239 partial responses. No requests failed, no
+connection timed out and no credits remained held. The exercise took
+371.60 s, including 2.89 s for the final download.
+
+| Endpoint | Requests | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Episodes | 1,411 | 4.19 | 11.55 | 19.68 |
+| Workspace session | 724 | 3.34 | 10.23 | 19.76 |
+| Accepted episode | 1,410 | 4.22 | 11.78 | 21.30 |
+| Audio range | 1,239 | 39.15 | 58.54 | 82.64 |
+| Active progress | 883 | 3.75 | 10.41 | 15.46 |
+| Preview status | 64 | 3.94 | 11.33 | 17.03 |
+
+Command execution fell to 16,694 statements and 3,430 transactions.
+All 1,404 saved statements came from rendering and publication, down to
+3,773. Worker reads stayed at 1,049,306,111 bytes. Uploads totaled
+1,302,498,676 bytes. The API read 1,363,601,586 bytes in 1,248 GETs.
+
+| Process | Application SQL | Peak pooled / limit | CPU seconds | Sampled RSS MiB | Visible temporary bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| API | 35,044 | 3 / 14 | 32.76 | 235 | 0 |
+| Worker | 22,971 | 5 / 12 | 31.00 | 926 | 1,209,600,204 |
+
+Median and maximum claim delays were 0.01 / 0.02 s for commands and
+1.43 / 5.78 s for previews. Keep one slot per lane for the pilot. Recheck
+provider latency, storage traffic and process limits on the target hosts.
+
+## Recovery drill
+
+A database restore into an isolated installation invalidated six sessions.
+A missing object blocked verification. Restoring the required bucket version
+allowed all 573 objects (140 registered blobs and 433 execution objects,
+13,007,734 bytes) to verify. An old session returned 401 and another workspace
+received 404. Fresh login restored authorized access. Both the candidate and
+the earlier compatible reader (`9576c67f`) returned the same script, audio
+digest and credit balance. The 175 dispatches were unchanged. This verified
+a read rollback with spending closed. No older worker consumed new jobs.
+
+A second restored database exercised the packaged `isolate-restore` command
+with the operator role. It disabled spending and invalidated six sessions and
+one pending login atomically. Row digests across 16 other tables matched,
+including 14 episodes, 75 credit entries, 36 purchases and 551 dispatches.
+The wrong database name and a stale revision both failed. A forced failure
+of the final audit insert rolled back both deletions and the spending change.
+
+### Release image and login
+
+The arm64 image built from `17560fa5` ran as UID 10001 with a read-only
+root filesystem. All 1,007 source, migration and configuration file digests
+matched the checkout. The worker opened both search models read-only. Both
+services passed readiness. The packaged OpenAPI document matched the offline
+export. The same image migrated a new PostgreSQL 16 database and upgraded a
+restored `0053` database to `0054_repair_batches`. The restore used a portable
+logical dump of the PostgreSQL 17 fixture.
+
+The operator paused spending and the worker verified all 1,349 objects
+(23,739,914 bytes) in the restored installation. Three legacy recognition
+forms produced MIME header warnings. Their stored media type lacked a
+boundary. Length and digest verification passed. The
+[new archive format](../../backend/src/podgen/runtime/evaluation/audio/fidelity/prepare.py)
+stores those bytes as binary. Existing references were left intact.
+
+With both services running, the authorized script and acceptance downloads
+returned 200, a stale revision returned 409 and a different workspace
+received 404. The full audio digest and a range within it matched. The
+dispatch count stayed at 551. The six restored sessions here were artificial
+credentials retained for an isolated upgrade test. In a recovery, run
+[`isolate-restore`](../../docs/podcast-production/hosted-deployment.md#restore-and-rollback)
+before giving users access.
+
+The fresh database also served a separate login rehearsal. A local HTTPS
+proxy and a signed [test issuer](../../backend/tests/hosted/oidc_support.py)
+ran over sockets with a temporary trust root. Closed registration rejected
+an unapproved subject. Two approved accounts got two private workspaces.
+One created a show and draft and shared it with a viewer. A bad CSRF token
+failed. Membership withdrawal immediately hid the draft. Login after logout
+reused the account, workspace and draft. Logout left zero active sessions.
+The API logged no request data, including during denied requests. This
+exercise used an HTTP client following redirects and made no paid submissions.
+
+In a separate browser test, two tabs shared the workspace. The browser
+followed a cross-site redirect through a signed test issuer. A wrong CSRF
+token returned 403. A saved draft appeared in both tabs. After logout in one
+tab, the next session read in the other returned 401. Signing in again
+restored one show and one draft. No provider dispatch was recorded.
+The test used a temporary client on loopback and a proxy that translated
+test origins and passed cookies unchanged. Test the finished frontend,
+public HTTPS proxy and selected identity provider together before launch.
