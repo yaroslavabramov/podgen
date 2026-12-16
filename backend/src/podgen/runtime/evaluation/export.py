@@ -3,17 +3,17 @@
 import json
 from pathlib import Path
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict
+from podgen.persistence.export_files import export_files
+from podgen.persistence.private_journal.archive_pages import snapshot
 from podgen.persistence.text_projections import text_projections
 
-from . import author_material
-from .contracts import STAGES
-from .export_archive import export_attempt as _export_attempt
-from .export_files import projection as _projection
 from .export_files import write as _write
+from .export_selection import ExportSelection
+from .export_stages import export_stages
 from .journal import EvaluationJournal
-from .usage import refused_without_generation, unsent_without_generation
+from .material_names import names_from_materials
 
 
 def _claim_directory(directory, project, run_id):
@@ -37,19 +37,27 @@ def _claim_directory(directory, project, run_id):
                 json.dump(expected, output)
         except FileExistsError:
             raise Conflict("export_directory_claim_race") from None
-    if any(path.is_symlink() for path in directory.rglob("*")):
-        raise Conflict("unsafe_export_symlink")
 
 
 @text_projections()
-def export_run(repo, project, run_id, directory):
-    journal = EvaluationJournal(repo, project)
-    row = journal.run(run_id)
-    if row is None:
-        raise Conflict("evaluation_run_missing")
+def export_run(repo, project, run_id, directory, *, owner=None, optional=False):
+    source = EvaluationJournal(repo, project)
     directory = Path(directory)
-    _claim_directory(directory, project, run_id)
-    manifest = journal.manifest(run_id)
+    with export_files(directory, repo, owner=owner) as (staged, files):
+        row = source.run(run_id)
+        if row is None:
+            if optional:
+                return None
+            raise Conflict("evaluation_run_missing")
+        _claim_directory(directory, project, run_id)
+        journal = ExportSelection(source, run_id, row, files)
+        with snapshot(journal, run_id, journal.attempt_rows, turns=journal.turn_roots) as archive:
+            return _render(journal, row, staged, archive)
+
+
+def _render(journal, row, directory, archive):
+    repo, project, run_id = journal.repo, journal.project, journal.run_id
+    manifest = journal.manifest_value
     result = dict(
         run_id=str(run_id),
         case_id=manifest["command"]["case_id"],
@@ -89,111 +97,18 @@ def export_run(repo, project, run_id, directory):
         result["planning_continuation"] = manifest["planning_continuation"]
     from .total_input_recovery import effective_ceiling
 
-    export_stages = manifest.get("stages", STAGES)
-    attempt_rows = journal.attempts_many(run_id, export_stages)
-    ceiling = effective_ceiling(
-        journal,
-        run_id,
-        manifest=manifest,
-        attempts=[row for stage in export_stages for row in attempt_rows[stage]],
-    )
+    ceiling = effective_ceiling(journal, run_id, manifest=manifest, attempts=journal.attempt_rows)
     if ceiling != manifest["command"]["limits"]["max_total_input_tokens"]:
         result["authorized_max_total_input_tokens"] = ceiling
-    manifest_ref = RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"])
-    _write(
-        directory / "inputs.json",
-        journal.read_blob(manifest_ref, BlobRef.model_validate(manifest["materials_blob"])),
-    )
-    from .reading_workflow import VERSION, base_stage
+    raw = journal.read_blob(journal.manifest_ref, BlobRef.model_validate(manifest["materials_blob"]))
+    _write(directory / "inputs.json", raw)
+    from .reading_workflow import VERSION
 
-    for stage in export_stages:
-        attempts = attempt_rows[stage]
-        if not attempts:
-            continue
-        for invocation in attempts:
-            if invocation["attempt_kind"] == "plan_target_repair":
-                result["additional_conditions"].append(
-                    dict(
-                        kind="plan-target-repair-v1",
-                        stage=stage,
-                        invocation_id=str(invocation["invocation_id"]),
-                        source_invocation_id=str(invocation["parent_invocation_id"]),
-                    )
-                )
-            base = Path("archive") / stage
-            if invocation["attempt_index"]:
-                base /= f"attempt-{invocation['attempt_index']}"
-            recover_web_tail = (
-                "web_search" in result
-                and base_stage(stage) == "fact-review"
-                and invocation["operation_kind"] == "role"
-                and invocation["status"] != "completed"
-            )
-            search_usage = _export_attempt(
-                journal,
-                invocation,
-                base,
-                write_json,
-                directory,
-                recover_web_tail=recover_web_tail,
-                manifest_snapshot=manifest,
-            )
-            if "web_search" in result and search_usage:
-                for key, count in search_usage.items():
-                    if count:
-                        result["web_search"][key] = result["web_search"].get(key, 0) + count
-            from .source_tool_contract import applies, from_manifest
-
-            if invocation["operation_kind"] == "role" and applies(stage, from_manifest(manifest)):
-                from .model_turns import charged_rows
-
-                # Preserve known physical usage even when the semantic stage is incomplete.
-                turns = charged_rows(journal, invocation)
-                if "web_search" in result and base_stage(stage) == "fact-review":
-                    result["web_search"]["uncertain_turns"].extend(
-                        str(turn["invocation_id"]) for turn in turns if turn["status"] == "outcome_unknown"
-                    )
-                result["input_tokens"] += sum(turn["input_tokens"] or 0 for turn in turns)
-                result["output_tokens_known"] += sum(turn["output_tokens"] or 0 for turn in turns)
-                result["unknown_usage_invocations"].extend(
-                    str(turn["invocation_id"]) for turn in turns if turn["output_tokens"] is None
-                )
-                continue
-            unsent = unsent_without_generation(journal, invocation)
-            if not unsent:
-                result["input_tokens"] += invocation["input_tokens"] or 0
-            if invocation["output_tokens"] is None and not (
-                unsent or refused_without_generation(journal, invocation)
-            ):
-                result["unknown_usage_invocations"].append(str(invocation["invocation_id"]))
-            else:
-                result["output_tokens_known"] += invocation["output_tokens"] or 0
-        selected = attempts[-1]
-        result["invocations"][stage] = dict(
-            **_projection(selected), attempts=[_projection(item) for item in attempts]
-        )
-        if selected["output_record_id"]:
-            output = journal.output(selected)
-            if output.get("contract") == author_material.CONTRACT:
-                stopped = author_material.result(output)
-                write_json(Path("material-request.json"), output)
-                if stopped["last_script_ref"] is not None:
-                    write_json(Path("last-script-ref.json"), stopped["last_script_ref"])
-                need = output["material_request"]
-                review = f"{need['question']}\n\n{need['why_needed']}\n"
-                _write(directory / "review-result.md", review.encode())
-                result["writer_material_request"] = stopped
-                result["review_status"] = stopped["review_status"]
-                continue
-            write_json(Path(stage + ".json"), output)
-            if base_stage(stage) in ("draft", "revise"):
-                _write(
-                    directory / (stage + ".txt"),
-                    (
-                        "\n\n".join(u["speaker"] + ": " + u["text"] for u in output["output"]["utterances"])
-                        + "\n"
-                    ).encode(),
-                )
+    names = None
+    if manifest.get("plan_mode") == "own-plan" or manifest.get("review_workflow") == VERSION:
+        names = names_from_materials(manifest, raw)
+    del raw
+    export_stages(journal, archive, result, write_json, directory)
     if manifest.get("input_contract") == "editorial-role-packets/1":
         from .editorial_input_export import export_inputs
 
@@ -201,6 +116,7 @@ def export_run(repo, project, run_id, directory):
             repo,
             project,
             manifest,
+            files=journal.files,
             write_json=write_json,
             write_bytes=lambda name, data: _write(directory / name, data),
         )
@@ -224,6 +140,7 @@ def export_run(repo, project, run_id, directory):
         and "writer_material_request" not in result
     ):
         from .reading_export import export_readings
+        from .reading_outcome import read_outcome
 
         result.update(
             export_readings(
@@ -232,12 +149,14 @@ def export_run(repo, project, run_id, directory):
                 manifest,
                 write_json,
                 lambda path, value: _write(directory / path, value.encode()),
+                names=names,
+                outcome=read_outcome(journal, run_id),
             )
         )
     if manifest.get("plan_mode") == "own-plan":
         from .planning_export import export_planning
 
-        readable, proof = export_planning(journal, run_id, language=manifest["output_language"])
+        readable, proof = export_planning(journal, run_id, language=manifest["output_language"], names=names)
         if readable is not None:
             _write(directory / "generated-plan.md", readable.encode("utf-8"))
         if proof is not None:

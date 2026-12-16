@@ -1,10 +1,10 @@
 """Compact readable evaluation plan; exact machine output remains in the adjacent JSON archives."""
 
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import one
+from podgen.persistence.read_authorization import read_connection
 
-from .material_names import display_materials, frozen_names
-from .plan_clearance import clearance_ref, verify_clearance
+from .material_names import display_materials
+from .plan_clearance import clearance_records, clearance_ref
 
 RU = {
     "title": "План выпуска",
@@ -202,8 +202,8 @@ def render_plan(candidate, review, accepted, language, *, material_titles=None):
     return "\n".join(lines) + "\n"
 
 
-def export_planning(journal, run_id, *, language):
-    with journal.repo.database.transaction() as tx:
+def export_planning(journal, run_id, *, language, names):
+    with read_connection(journal.repo) as tx:
         journal.authorize(tx)
         present = one(
             tx,
@@ -211,11 +211,10 @@ def export_planning(journal, run_id, *, language):
             p=journal.project,
             r=clearance_ref(run_id).record_id,
         )
-    proof = verify_clearance(journal, run_id) if present else None
-    if proof:
-        candidate = journal.read(RuntimeRef.model_validate(proof["candidate_plan_ref"]))
-        review = journal.read(RuntimeRef.model_validate(proof["plan_review_ref"]))
+    if present:
+        proof, candidate, review = clearance_records(journal, run_id)
     else:
+        proof = None
         from podgen.writing import plan_editing
 
         manifest = journal.manifest(run_id)
@@ -233,7 +232,7 @@ def export_planning(journal, run_id, *, language):
                     review,
                     False,
                     language,
-                    material_titles=frozen_names(journal, run_id, journal.manifest(run_id)),
+                    material_titles=names,
                 )
                 return rendered, None
             return None, None
@@ -254,8 +253,7 @@ def export_planning(journal, run_id, *, language):
                     else:
                         review = record
                     break
-    material_titles = frozen_names(journal, run_id, journal.manifest(run_id))
-    rendered = render_plan(candidate, review, proof is not None, language, material_titles=material_titles)
+    rendered = render_plan(candidate, review, proof is not None, language, material_titles=names)
     if proof and proof.get("additional_conditions"):
         rendered += (
             "\nАдреса отзыва исправлены отдельной модельной попыткой; это дополнительное условие оценки.\n"

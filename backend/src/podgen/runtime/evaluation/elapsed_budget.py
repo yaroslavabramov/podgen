@@ -8,6 +8,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import query
+from podgen.persistence.read_authorization import read_connection
 
 from .contracts import RunFailure
 
@@ -39,7 +40,7 @@ class ElapsedBudget:
         run = journal.run(run_id)
         manifest_hash = digest(manifest)
         manifest_ref = RuntimeRef(record_kind="context_assembly", record_id=run["manifest_id"])
-        with journal.repo.database.read_transaction() as tx:
+        with read_connection(journal.repo) as tx:
             journal.authorize(tx)
             identities = list(
                 query(

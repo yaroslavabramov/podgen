@@ -20,7 +20,15 @@ def frozen_names(journal, run_id, manifest):
     if manifest.get("input_contract") != "editorial-role-packets/1":
         return None
     ref = RuntimeRef(record_kind="context_assembly", record_id=uuid5(run_id, "manifest"))
-    frozen = json.loads(journal.read_blob(ref, BlobRef.model_validate(manifest["materials_blob"])))
+    return names_from_materials(
+        manifest, journal.read_blob(ref, BlobRef.model_validate(manifest["materials_blob"]))
+    )
+
+
+def names_from_materials(manifest, raw):
+    if manifest.get("input_contract") != "editorial-role-packets/1":
+        return None
+    frozen = json.loads(raw)
     packet = frozen["editorial_input"]
     if packet["contract"] == "research-editorial-input/1":
         from podgen.research.materials.contracts import ResearchPacket

@@ -179,9 +179,10 @@ def test_keyset_pages_match_complete_legacy_private_projection_without_payload_o
     assert not any(
         "archive_payloads" in sql or "SELECT * FROM execution_entries" in sql for sql in statements
     )
-    folds = [sql for sql in statements if "data->'physical'" in sql]
-    assert 3 <= len(folds) <= 8  # Packet folds, rather than one query for each of 130 turns.
-    assert all("LIMIT" in sql and "step_index=ANY" in sql for sql in folds)
+    turns_sql = [sql for sql in statements if "FROM execution_step_states" in sql]
+    assert len(turns_sql) == 3  # The mutable descriptors are snapshotted once in pages of 64.
+    assert all("LIMIT" in sql and "attempt_id=ANY" in sql for sql in turns_sql)
+    assert not any("data->'physical'" in sql for sql in statements)
     assert case.repo._read_authorization.get() is None
 
 

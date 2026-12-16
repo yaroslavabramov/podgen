@@ -7,6 +7,7 @@ from pathlib import Path
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
+from podgen.persistence.export_files import export_files
 from podgen.research.hosted.contracts import EXA_AGENT, is_line_request
 from podgen.research.hosted.receipt import exchanges, read_body
 from podgen.research.hosted.service import manifest
@@ -45,7 +46,7 @@ def bind(path, binding):
             temporary.unlink(missing_ok=True)
 
 
-def export(journal, folder):
+def export(journal, folder, *, owner=None):
     folder = Path(folder)
     value = manifest(journal)
     binding = dict(run_id=str(journal.run_id), manifest_hash=digest(value))
@@ -58,11 +59,20 @@ def export(journal, folder):
     else:
         folder.mkdir(parents=True, exist_ok=True)
         bind(path, binding)
+    with export_files(folder, journal.repo, owner=owner) as (staged, files):
+        remember = files.ledger(lambda keys: journal.authorize(*keys))
+        return _write(journal, value, staged, remember)
+
+
+def _write(journal, value, folder, remember):
     write_json(folder / "manifest.json", value)
     write_json(folder / "request.json", value["request"])
     from podgen.research.exa.contents import PLAN, batches, cost_summary
 
     records = journal.get_many(("approval", PLAN, "result"))
+    remember(["manifest", *records])
+    projection = head(journal)
+    current = status(journal, projection=projection)
     write_json(folder / "approval.json", records.get("approval"))
     if value["request"].get("kind") == EXA_AGENT:
         (folder / "request.txt").write_text(value["request"]["body"]["query"])
@@ -76,11 +86,13 @@ def export(journal, folder):
             + "\n"
         )
         for key, record in turns(journal):
+            remember([key])
             write_json(folder / "turns" / (key.replace(":", "-") + ".json"), record)
     else:
         (folder / "request.txt").write_text(value["request"]["body"]["input"])
-    keys = (f"exchange:{index}" for index in range(1, head(journal)["exchanges"] + 1))
+    keys = (f"exchange:{index}" for index in range(1, projection["exchanges"] + 1))
     for key, intent, receipt in exchanges(journal, keys):
+        _remember_exchange(remember, key, intent, receipt)
         directory = folder / key.replace(":", "-")
         write_json(directory / "intent.json", intent)
         if receipt:
@@ -91,6 +103,7 @@ def export(journal, folder):
         pages = batches(journal, contents)
         write_json(folder / "contents/costs.json", cost_summary(pages))
         for key, intent, receipt in pages:
+            _remember_exchange(remember, key, intent, receipt)
             directory = folder / "contents" / key.replace(":", "-")
             write_json(directory / "intent.json", intent)
             if receipt:
@@ -101,6 +114,11 @@ def export(journal, folder):
         write_json(folder / "result.json", result)
         (folder / "report.md").write_bytes(journal.bytes("result", result["report_text_blob"]))
         write_json(folder / "reported-sources.json", result["material"]["reported_sources"])
-    current = status(journal)
     write_json(folder / "status.json", current)
     return current
+
+
+def _remember_exchange(remember, key, intent, receipt):
+    remember(
+        key + suffix for suffix, value in ((":intent", intent), (":receipt", receipt)) if value is not None
+    )

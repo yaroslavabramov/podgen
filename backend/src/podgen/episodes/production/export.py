@@ -4,9 +4,11 @@ from pathlib import Path
 from uuid import UUID
 
 from podgen.domain.errors import ContractError
+from podgen.persistence.export_files import export_files
+from podgen.persistence.read_authorization import read_connection
 from podgen.research.export import export as export_research
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.runtime.evaluation.audio.assembly.export import export as export_assembly
+from podgen.runtime.evaluation.audio.assembly.export import export_saved as export_assembly
 from podgen.runtime.evaluation.audio.export_directory import bind_directory, write_json
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.export import export_run
@@ -37,15 +39,22 @@ def status(row):
 
 
 def export(journal, folder):
+    folder = Path(folder)
+    with export_files(folder, journal.repo) as (staged, files):
+        row = _read(journal)
+        files.check(lambda: _read(journal))
+        return _render(journal, row, folder, staged, files)
+
+
+def _read(journal):
+    with read_connection(journal.repo) as tx:
+        return journal.read(tx=tx)
+
+
+def _render(journal, row, folder, staged, files):
     from uuid import uuid5
 
-    from podgen.runtime.evaluation.audio.assembly.contracts import AssemblyConfig
-    from podgen.runtime.evaluation.journal import EvaluationJournal
-    from podgen.runtime.evaluation.reading_outcome import read_outcome
-
-    row = journal.read()
     config, progress = ProductionConfig.model_validate(row["configuration"]), row["progress"]
-    folder = Path(folder)
     bind_directory(
         folder,
         "episode-binding.json",
@@ -56,32 +65,46 @@ def export(journal, folder):
         ),
         row["configuration"],
     )
-    write_json(folder / "private/manifest.json", row["configuration"])
+    write_json(staged / "private/manifest.json", row["configuration"])
     for research_id in progress.get("research_jobs", []):
         export_research(
             ResearchJournal(journal.repo, journal.project, UUID(research_id)),
             folder / "research" / research_id,
+            owner=files,
         )
+    selected = None
     for run_id in progress.get("writing_runs", []):
-        writing = EvaluationJournal(journal.repo, journal.project)
-        if writing.run(UUID(run_id)):
-            export_run(journal.repo, journal.project, UUID(run_id), folder / "writing" / run_id)
+        summary = export_run(
+            journal.repo,
+            journal.project,
+            UUID(run_id),
+            folder / "writing" / run_id,
+            owner=files,
+            optional=True,
+        )
+        if run_id == progress.get("writing_run_id"):
+            selected = summary
     if row["status"] in ("assembled", "accepted"):
-        writing = EvaluationJournal(journal.repo, journal.project)
-        outcome = read_outcome(writing, UUID(progress["writing_run_id"]))
-        if outcome is None or outcome["status"] != "keep":
+        # A native keep in the export is emitted only by the validated reading
+        # outcome. Older episodes need not list that writing run as a child.
+        if selected is None or "review_status" not in selected:
+            from podgen.runtime.evaluation.journal import EvaluationJournal
+            from podgen.runtime.evaluation.reading_validation import read_descriptor
+
+            writing = EvaluationJournal(journal.repo, journal.project)
+            outcome = read_descriptor(writing, UUID(progress["writing_run_id"]))
+            if outcome is None or outcome.outcome["status"] != "keep":
+                raise ContractError("episode_export_requires_native_keep_outcome")
+            files.check(lambda: outcome.authorize(writing))
+        elif selected["review_status"] != "keep" or "writer_material_request" in selected:
             raise ContractError("episode_export_requires_native_keep_outcome")
         audio = AudioJournal(journal.repo, journal.project, render_id(config))
-        from podgen.runtime.evaluation.audio.assembly.contracts import prefix
-
         rounds = (progress.get("audio_verification") or {}).get("repair_rounds", 0)
         # A verified render that re-synthesized parts ends with its last repair assembly.
         assembly_id = uuid5(journal.run_id, "audio-assembly/1" + (f":repair:{rounds}" if rounds else ""))
-        manifest = audio.get(prefix(assembly_id) + ":manifest")
-        assembly = AssemblyConfig.model_validate(manifest["configuration"])
-        exported = export_assembly(audio, assembly, folder / "audio")
+        exported = export_assembly(audio, assembly_id, folder / "audio", owner=files)
         if exported["assembly_ref"] != progress["assembly_ref"]:
             raise ContractError("episode_export_assembly_mismatch")
     value = status(row)
-    write_json(folder / "status.json", value)
+    write_json(staged / "status.json", value)
     return value

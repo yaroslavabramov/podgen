@@ -1,35 +1,58 @@
 from pathlib import Path
 
 from podgen.domain.canonical import digest
+from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
+from podgen.persistence.export_files import export_files
 
 from ..export_directory import bind_directory, write_json
-from .contracts import prefix
+from .contracts import AssemblyConfig, AssemblyConfigV2, prefix
 
 
 def export(journal, config, folder):
-    key = prefix(config.assembly_id)
-    manifest, result = journal.get(key + ":manifest"), journal.get(key + ":result")
+    return export_saved(journal, config.assembly_id, folder)
+
+
+def export_saved(journal, assembly_id, folder, *, owner=None):
+    key = prefix(assembly_id)
+    folder = Path(folder)
+    with export_files(folder, journal.repo, owner=owner) as (staged, files):
+        keys = (key + ":manifest", key + ":result")
+        manifest, result = journal.get_many(keys)
+        refs = [journal.ref(name) for name in keys]
+        files.check(lambda: journal.repo.authorize_runtime_many(journal.project, refs))
+        return _write(journal, assembly_id, manifest, result, folder, staged)
+
+
+def _write(journal, assembly_id, manifest, result, target, folder):
+    key = prefix(assembly_id)
     if not manifest or not result:
         raise ContractError("assembly_not_built")
-    folder = Path(folder)
+    raw = manifest["configuration"]
+    schema = AssemblyConfigV2 if raw.get("contract") == "audio-evaluation-assembly/2" else AssemblyConfig
+    if schema.model_validate(raw).assembly_id != assembly_id:
+        raise ContractError("assembly_export_binding_mismatch")
+
+    def body(blob):
+        return journal.repo.read_runtime_blob(
+            journal.project, journal.ref(key + ":result"), BlobRef.model_validate(blob)
+        )
+
     binding = dict(
         contract="audio-assembly-export-binding/1",
         assembly_ref=journal.ref(key + ":result").model_dump(mode="json"),
         manifest_hash=digest(manifest),
     )
-    bind_directory(folder, "assembly-binding.json", binding, manifest)
+    bind_directory(target, "assembly-binding.json", binding, manifest)
     write_json(folder / "private/manifest.json", manifest)
     write_json(folder / "private/result.json", result)
     write_json(folder / "frame-map.json", result["frame_map"])
-    (folder / "private/assembly-pcm-before-gain.wav").write_bytes(
-        journal.bytes(key + ":result", result["assembly_pcm_blob"])
-    )
-    (folder / "master.wav").write_bytes(journal.bytes(key + ":result", result["playback_audio_blob"]))
+    (folder / "private/assembly-pcm-before-gain.wav").write_bytes(body(result["assembly_pcm_blob"]))
+    (folder / "master.wav").write_bytes(body(result["playback_audio_blob"]))
     rows = []
     for join in result["joins"]:
         filename = f"join-{join['join_index']}.wav"
-        (folder / filename).write_bytes(journal.bytes(key + ":result", join["audio_blob"]))
+        (folder / filename).write_bytes(body(join["audio_blob"]))
         rows.append(
             f'<p>Стык {join["join_index"]}</p><audio controls preload="none" src="{filename}"></audio>'
         )

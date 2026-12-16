@@ -1,21 +1,34 @@
 """Export the exact admitted report, retained source texts and provenance without rewriting."""
 
 import re
-from itertools import islice
+from itertools import batched, chain, islice
 
-from podgen.domain.contracts.common import BlobRef
+from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.editorial_inputs import generation_repo
 from podgen.runtime.evaluation.research_inputs import load_materials
 
 
-def export_materials(repo, project, manifest, ref, shared, *, write_json, write_bytes):
-    from podgen.writing.research_materials.pinning import validate
+def export_materials(repo, project, manifest, ref, shared, *, write_json, write_bytes, files):
+    from podgen.persistence.read_authorization import read_operation
 
     generation = generation_repo(repo)
+    with read_operation(generation):
+        return _write_materials(
+            repo, generation, project, manifest, ref, shared, write_json, write_bytes, files
+        )
+
+
+def _write_materials(repo, generation, project, manifest, ref, shared, write_json, write_bytes, files):
+    from podgen.writing.research_materials.pinning import validate
+
     materials = load_materials(generation, project, ref, case_id=manifest["command"]["case_id"])
     validate(materials, manifest)
     packet = materials.packet
+    files.check(lambda: generation.authorize_runtime(project, ref))
+    remember = files.ledger(
+        lambda rows: repo.authorize_runtime_many(project, [RuntimeRef.model_validate(row) for row in rows])
+    )
     documents = {spec.key: doc for spec, doc in zip(packet.documents, materials.documents, strict=True)}
     write_json("research/admission.json", shared)
     write_bytes(
@@ -28,14 +41,15 @@ def export_materials(repo, project, manifest, ref, shared, *, write_json, write_
     from podgen.persistence.read_authorization import read_operation
     from podgen.persistence.source_reading import read_sources
 
-    with read_operation(repo):
-        write_json("research/report-result.json", repo.get_runtime(project, packet.report_result_ref))
-    references = iter(enumerate(packet.source_result_refs, 1))
-    while group := list(islice(references, 64)):
+    references = enumerate(chain((packet.report_result_ref,), packet.source_result_refs))
+    for group in batched(references, 64):
+        refs = [ref for _, ref in group]
         with read_operation(repo):
-            records = repo.get_runtime_many(project, [ref for _, ref in group])
+            records = repo.get_runtime_many(project, refs)
+            remember(ref.model_dump(mode="json") for ref in refs)
             for (index, _), record in zip(group, records, strict=True):
-                write_json(f"research/acquisitions/{index}.json", record)
+                name = f"research/acquisitions/{index}.json" if index else "research/report-result.json"
+                write_json(name, record)
     sources = iter(source for source in packet.sources if source.document is not None)
     while group := list(islice(sources, 64)):
         with read_operation(generation), read_sources([documents[source.document] for source in group]):

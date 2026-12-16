@@ -49,6 +49,10 @@ def record(journal, command, records, candidate, candidate_ref, review, review_r
 
 
 def verify_clearance(journal, run_id):
+    return clearance_records(journal, run_id)[0]
+
+
+def clearance_records(journal, run_id):
     proof = journal.read(clearance_ref(run_id))
     candidate, review = journal.read_many(
         [
@@ -77,4 +81,4 @@ def verify_clearance(journal, run_id):
         or has_blocking_requests(review["output"])
     ):
         raise ContractError("invalid_planning_clearance")
-    return proof
+    return proof, candidate, review

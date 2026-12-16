@@ -46,38 +46,48 @@ class ExecutionArchiveAdapter:
             from .metadata_access import entries as read_entries
 
             entries = read_entries(self.repo, tx, self.project, pending, include_payload=include_payload)
-            if not entries:
-                return result
-            requested = {}
-            for ref in references:
-                if ref.record_id in requested and requested[ref.record_id] != ref.record_kind:
-                    raise AccessDenied()
-                requested[ref.record_id] = ref.record_kind
-            for row in entries:
-                if row["projection_version"] != 3:
-                    raise ContractError("unsupported_private_archive_projection")
-                payloads = row["archive_payloads"] if include_payload else [None] * len(row["archive_views"])
-                for view, payload in zip(row["archive_views"], payloads, strict=True):
-                    identity = UUID(view["record_id"])
-                    if identity in requested:
-                        if view["record_kind"] != requested[identity]:
-                            raise AccessDenied()
-                        if include_payload:
-                            from .projections import render
-
-                            payload = render(self, view, payload)
-                        result[identity] = ({"owned_objects": row.get("owned_objects", {})}, payload)
-                        cache.remember((identity, view["record_kind"], "authorized"), True)
-                        if include_payload:
-                            owned = {BlobRef.model_validate(value) for value in row["owned_objects"].values()}
-                            grants = [
-                                ref.model_dump(mode="json")
-                                for _, _, ref in walk_values(payload)
-                                if isinstance(ref, BlobRef) and ref in owned
-                            ]
-                            cache.remember((identity, view["record_kind"], "blob_bindings"), grants)
-                        bodies.remember((identity, view["record_kind"], include_payload), result[identity])
+            result.update(self._decode(tx, entries, references, include_payload=include_payload))
             return result
+
+    def _decode(self, tx, entries, references, *, include_payload, remember_bodies=True):
+        """Render only the requested aliases of the caller's authorized rows."""
+        cache, bodies = self._cache(tx), self._cache(tx, bodies=True)
+        result = {}
+        requested = {}
+        for ref in references:
+            if ref.record_id in requested and requested[ref.record_id] != ref.record_kind:
+                raise AccessDenied()
+            requested[ref.record_id] = ref.record_kind
+        for row in entries:
+            if row["projection_version"] != 3:
+                raise ContractError("unsupported_private_archive_projection")
+            payloads = row["archive_payloads"] if include_payload else [None] * len(row["archive_views"])
+            owned = (
+                {BlobRef.model_validate(value) for value in row["owned_objects"].values()}
+                if include_payload
+                else set()
+            )
+            for view, payload in zip(row["archive_views"], payloads, strict=True):
+                identity = UUID(view["record_id"])
+                if identity in requested:
+                    if view["record_kind"] != requested[identity]:
+                        raise AccessDenied()
+                    if include_payload:
+                        from .projections import render
+
+                        payload = render(self, view, payload)
+                    result[identity] = ({"owned_objects": row.get("owned_objects", {})}, payload)
+                    cache.remember((identity, view["record_kind"], "authorized"), True)
+                    if include_payload:
+                        grants = [
+                            ref.model_dump(mode="json")
+                            for _, _, ref in walk_values(payload)
+                            if isinstance(ref, BlobRef) and ref in owned
+                        ]
+                        cache.remember((identity, view["record_kind"], "blob_bindings"), grants)
+                    if remember_bodies:
+                        bodies.remember((identity, view["record_kind"], include_payload), result[identity])
+        return result
 
     def read_many(self, references):
         """Resolve private aliases and historical generic rows under one bounded owner."""

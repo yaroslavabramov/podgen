@@ -5,6 +5,7 @@ from uuid import uuid5
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import one
+from podgen.persistence.read_authorization import read_connection
 
 from .contracts import RunFailure
 
@@ -46,7 +47,7 @@ def finalize_keep(journal, command, outputs, records):
 
 def read_finalization(journal, run_id):
     ref = final_ref(run_id)
-    with journal.repo.database.read_transaction() as tx:
+    with read_connection(journal.repo) as tx:
         journal.authorize(tx)
         exists = one(
             tx,

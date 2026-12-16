@@ -1,6 +1,7 @@
 """Shared export source turn usage test inputs and helpers."""
 
 import json
+from contextlib import nullcontext
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -37,8 +38,16 @@ def export_saved(journal, directory, monkeypatch):
         "podgen.runtime.evaluation.editorial_input_export.export_inputs", lambda *args, **kwargs: None
     )
     monkeypatch.setattr("podgen.runtime.evaluation.finalization.read_finalization", lambda *args: None)
+    monkeypatch.setattr(
+        exporting,
+        "snapshot",
+        lambda j, run, roots, **kwargs: nullcontext({r["invocation_id"]: None for r in roots}),
+    )
+    monkeypatch.setattr("podgen.runtime.evaluation.export_selection.authorize_attempts", lambda *args: None)
     monkeypatch.setattr(export_archive, "event_pages", lambda j, root: iter([j.events(root)]))
-    monkeypatch.setattr(export_archive, "turn_pages", lambda j, root: iter([model_turns.rows(j, root)]))
+    monkeypatch.setattr(
+        export_archive, "turn_pages", lambda j, root, selection: iter([model_turns.rows(j, root)])
+    )
     result = export_run(journal.repo, journal.project, journal.root["run_id"], directory)
     assert json.loads((directory / "run.json").read_text()) == result
     assert (directory / "inputs.json").read_bytes() == b'{"exact":"saved material bytes"}'

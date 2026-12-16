@@ -7,6 +7,7 @@ from uuid import UUID, uuid4, uuid5
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.private_journal import state
+from podgen.persistence.repository import Repository
 from podgen.runtime.evaluation import model_turns
 from podgen.runtime.evaluation.publication import Publication
 
@@ -34,7 +35,7 @@ class MemoryJournal:
         )
         self.root["request_record_id"] = self.store_request(body, context=context)
         self.roots = {self.root["invocation_id"]: self.root}
-        self.repo = SimpleNamespace(actor_id=uuid4())
+        self.repo = Repository(None, None, uuid4(), purpose="evaluation")
         self.execution = SimpleNamespace(
             remember_physical=lambda *args: None,
             invocation=lambda _: None,

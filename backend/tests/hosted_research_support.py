@@ -2,11 +2,11 @@ import hashlib
 import json
 from contextlib import nullcontext
 from copy import deepcopy
-from types import SimpleNamespace
 from uuid import uuid4, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
+from podgen.persistence.repository import Repository
 from podgen.research.hosted.contracts import Approval, GeminiProfile, ResearchConfig
 from podgen.research.hosted.service import approve, prepare
 from podgen.research.hosted.transport import Response
@@ -16,7 +16,7 @@ class MemoryJournal:
     def __init__(self):
         self.run_id = uuid4()
         self.project = uuid4()
-        self.repo = SimpleNamespace(actor_id=uuid4())
+        self.repo = Repository(None, None, uuid4(), purpose="evaluation")
         self.records, self.blobs = {}, {}
         self.projection = None
 

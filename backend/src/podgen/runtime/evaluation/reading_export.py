@@ -4,8 +4,7 @@ from pathlib import Path
 
 from podgen.domain.contracts.common import RuntimeRef
 
-from .material_names import display_materials, frozen_names
-from .reading_outcome import read_outcome
+from .material_names import display_materials
 from .reading_workflow import base_stage
 
 
@@ -13,9 +12,7 @@ def spoken_text(script):
     return "\n\n".join(row["speaker"] + ": " + row["text"] for row in script["utterances"]) + "\n"
 
 
-def export_readings(journal, run_id, manifest, write_json, write_text):
-    outcome = read_outcome(journal, run_id)
-    names = frozen_names(journal, run_id, manifest)
+def export_readings(journal, run_id, manifest, write_json, write_text, *, names, outcome):
     ru = manifest["output_language"].lower().startswith("ru")
     status = outcome["status"] if outcome else "incomplete"
     messages = {
@@ -142,8 +139,8 @@ def export_readings(journal, run_id, manifest, write_json, write_text):
         lines.extend([review["duration_note"], ""])
     if outcome:
         write_json(Path("review-outcome.json"), outcome)
-        for index, ref in enumerate(outcome["rounds"]):
-            record = journal.read(RuntimeRef.model_validate(ref))
+        rounds = journal.read_many([RuntimeRef.model_validate(ref) for ref in outcome["rounds"]])
+        for index, record in enumerate(rounds):
             write_json(Path(f"reading-round-{index}.json"), record)
         name = "final" if status == "keep" else "candidate-final"
         write_json(Path(name + ".json"), outcome)

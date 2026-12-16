@@ -60,11 +60,36 @@ def _load_run(repo, tx, project, run_id):
 
 
 def entries(repo, tx, project, references, *, include_payload):
-    columns = (
-        "e.*"
-        if include_payload
-        else "e.entry_id,e.run_id,e.input_set_id,e.projection_version,e.archive_views"
+    return _entries(
+        repo,
+        tx,
+        project,
+        include_payload,
+        "e.archive_ids && CAST(:ids AS uuid[])",
+        ids=list({ref.record_id for ref in references}),
     )
+
+
+def attempt_entries(repo, tx, project, run_id, attempt, cursor, end, limit, *, include_payload):
+    return _entries(
+        repo,
+        tx,
+        project,
+        include_payload,
+        """e.run_id=:run AND e.attempt_id=:attempt AND e.revision>:cursor AND e.revision<=:end
+        AND jsonb_path_exists(e.archive_views, '$[*].event') ORDER BY e.revision LIMIT :batch""",
+        run=run_id,
+        attempt=attempt,
+        cursor=cursor,
+        end=end,
+        batch=limit,
+    )
+
+
+def _entries(repo, tx, project, include_payload, selector, **params):
+    columns = "e.entry_id,e.run_id,e.input_set_id,e.projection_version,e.archive_views,e.revision"
+    if include_payload:
+        columns += ",e.owned_objects,e.archive_payloads"
     rows = list(
         query(
             tx,
@@ -72,10 +97,10 @@ def entries(repo, tx, project, references, *, include_payload):
         m.role AS reader_role,({ENTRY_DENIED}) AS denied
         FROM execution_entries e JOIN evaluation_writing_runs w USING(project_id,run_id)
         LEFT JOIN project_members m ON m.project_id=e.project_id AND m.actor_id=:actor
-        WHERE e.project_id=:p AND e.archive_ids && CAST(:ids AS uuid[])""",
+        WHERE e.project_id=:p AND {selector}""",
             p=project,
             actor=repo.actor_id,
-            ids=list({ref.record_id for ref in references}),
+            **params,
         ).mappings()
     )
     if not rows:

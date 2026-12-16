@@ -69,7 +69,7 @@ def test_turn_selection_reads_only_target_bodies_and_enforces_projection_binding
     fetched = []
 
     def capture(conn, cursor, statement, parameters, context, many):
-        if "SELECT e.*,w.actor_id" in statement and "e.archive_ids &&" in statement:
+        if "e.archive_payloads" in statement and "e.archive_ids &&" in statement:
             fetched.append(parameters["ids"])
 
     event.listen(repo.database.engine, "before_cursor_execute", capture)
