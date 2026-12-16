@@ -11,6 +11,9 @@ from .lexical import words
 
 
 def excerpt(doc, start, end, query, width):
+    if not query:
+        stop = min(end, start + width)
+        return dict(preview=doc.text[start:stop], preview_start=start, preview_end=stop)
     original_start = start
     content = doc.text[start:end]
     for word in sorted(set(words(query)), key=lambda value: (-len(value), value)):
@@ -83,6 +86,8 @@ def _page(rows, documents, query, offset, profile, *, within=None, metadata=None
     for row in rows[offset : offset + profile["page_hits"]]:
         key = row["source_id"]
         doc = documents[key]
+        if not query and row["end"] is None:
+            row = dict(row, end=len(doc.text))
         hit = dict(
             source_id=key,
             start=row["start"],

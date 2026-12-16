@@ -23,15 +23,16 @@ def initialize(corpus, materials, source_type):
     corpus.research_texts = loaded
     corpus.research_sections = {f"M{i}": row for i, row in enumerate(materials.packet.sections, 1)}
     corpus.research_sources = {row.source_id: row for row in materials.packet.sources}
+    specs = {doc.key: doc for doc in materials.packet.documents}
     for source in materials.packet.sources:
         if source.document and source.status in ("available", "partial"):
-            spec = next(doc for doc in materials.packet.documents if doc.key == source.document)
+            spec = specs[source.document]
             corpus.documents[source.source_id] = source_type(
                 source.title, loaded[source.document], spec.sha256
             )
     for alias, section in corpus.research_sections.items():
         corpus.cards[alias] = [
-            (source, 0, len(corpus.documents[source].text))
+            (source, 0, None)
             for source in dict.fromkeys(item.source_id for item in section.occurrences)
             if source in corpus.documents
         ]

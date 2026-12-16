@@ -45,7 +45,9 @@ class SourceCorpus:
             raise ContractError("fact_source_only_requires_research_materials")
         loaded = {doc.path: doc for doc in materials.documents}
         self.documents = {}
-        self.cards = {}
+        # Excerpts have exact offsets. A whole source has an open end until
+        # the requested page needs its verified Unicode length.
+        self.cards: dict[str, list[tuple[str, int, int | None]]] = {}
         source_ids = {}
         self.research_materials = None
         self.material_resolver = None
@@ -137,7 +139,7 @@ class SourceCorpus:
                 if aliases & {item.source_id for item in section.occurrences} and admission.source_id not in {
                     key for key, _, _ in self.cards[alias]
                 }:
-                    self.cards[alias].append((admission.source_id, 0, len(admission.text)))
+                    self.cards[alias].append((admission.source_id, 0, None))
         if self.retrieval is not None:
             if admission.reference not in self.retrieval.index.access.admission_references:
                 self.retrieval.index.access.admission_references.append(admission.reference)
