@@ -258,6 +258,51 @@ def test_busy_grant_yields_to_other_workspaces_without_rejecting_the_job(contend
     assert calls == [next_job["audition_id"], first["audition_id"]]
 
 
+def test_blocked_settlement_frees_the_worker_for_another_workspace(contenders):
+    from podgen.persistence.database import Database
+    from podgen.web.worker import Worker
+
+    queue, owner, config, other, second = contenders
+    first = admit_preview(owner, prepare_preview(owner, config))
+    next_job = admit_preview(other, prepare_preview(other, second))
+    started, finish, advanced = Event(), Event(), Event()
+    calls = []
+
+    def execute(run, job, **kwargs):
+        calls.append(job)
+        if run.project == owner.project:
+            started.set()
+            assert finish.wait(8)
+        else:
+            advanced.set()
+        return {"master": {"record_id": "fixture"}}
+
+    service = Database.for_service(queue.database.engine.url, "worker", connections=6)
+    q = Queue(service, queue.objects, funding=queue.funding, previews=True)
+    try:
+        with running(Worker(q, command_slots=0, audition_executor=execute)):
+            try:
+                assert started.wait(4)
+                with queue.database.transaction() as tx:
+                    one(
+                        tx,
+                        "SELECT 1 FROM web_credit_accounts WHERE project_id=:p FOR UPDATE",
+                        p=owner.project,
+                    )
+                    finish.set()
+                    assert advanced.wait(5)
+                    assert saved(q, first)["status"] == "running"
+            finally:
+                finish.set()
+        assert [job["audition_id"] for job in calls] == [first["audition_id"], next_job["audition_id"]]
+        assert saved(q, next_job)["status"] == "completed"
+        expire(q, calls[0])
+        q.next_delay({AUDITIONS})
+        assert saved(q, first)["status"] == "interrupted" and q.claim(AUDITIONS) is None
+    finally:
+        service.engine.dispose()
+
+
 def test_busy_wallet_leaves_only_its_own_expired_job_for_the_next_pass(contenders):
     q, owner, config, other, second = contenders
     admit_preview(owner, prepare_preview(owner, config))

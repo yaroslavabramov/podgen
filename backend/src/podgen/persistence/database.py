@@ -2,6 +2,7 @@ import json
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.pool import QueuePool
 
@@ -37,6 +38,18 @@ class Database:
         if service not in ("api", "worker") or not 1 <= connections <= 66 or retained_connections < 1:
             raise ValueError("invalid_service_pool")
         retained = min(connections, retained_connections)
+        # Bound every service transaction, including settlement and native
+        # journal writes. Use startup options so a checkout requires no SET.
+        # The scheduler installs shorter local limits for lease renewal.
+        url = make_url(url)
+        statement_limit = "20s" if service == "api" else "90s"
+        options = " ".join(
+            (
+                *url.normalized_query.get("options", ()),
+                "-c lock_timeout=2s",
+                f"-c statement_timeout={statement_limit}",
+            )
+        )
         db = cls(
             url,
             poolclass=_ServicePool,
@@ -44,7 +57,7 @@ class Database:
             max_overflow=connections - retained,
             pool_timeout=2,
             hide_parameters=True,
-            connect_args=dict(application_name="podgen-" + service, connect_timeout=5),
+            connect_args=dict(application_name="podgen-" + service, connect_timeout=5, options=options),
         )
         db.connection_limit = connections
         return db
