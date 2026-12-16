@@ -72,23 +72,36 @@ def finish(tx, job, status, code=None, result=None):
     return dict(row)
 
 
-def interrupt_orphans(tx, lane, local):
-    """Settle a batch of started operations whose delivery disappeared or lost its worker."""
-    scope, params = scope_filter(local)
-    fields = (
-        "updated_at=now(),result=NULL,confirmation_version=confirmation_version+1"
-        if lane == AUDITIONS
-        else "finished_at=now()"
+def _interruption(lane):
+    if lane == AUDITIONS:
+        return "updated_at=now(),result=NULL,confirmation_version=confirmation_version+1"
+    return "finished_at=now()"
+
+
+def reject(tx, lane, delivery_id, worker_id):
+    query(
+        tx,
+        f"""UPDATE {lane.table} SET status='interrupted',error_code='job_admission_failed',{_interruption(lane)}
+            WHERE delivery_id=:delivery AND status='queued' AND {OWNER}""",
+        delivery=delivery_id,
+        worker=worker_id,
     )
+
+
+def interrupt_orphans(tx, lane, local):
+    """Recover a lost result or a failed admission whose acknowledgement already committed."""
+    scope, params = scope_filter(local)
     query(
         tx,
         f"""WITH lost AS (
-            SELECT q.delivery_id FROM {lane.table} q WHERE q.status='running' AND {scope}
+            SELECT q.delivery_id FROM {lane.table} q
+            WHERE q.status IN ('queued','running') AND {scope}
             AND NOT EXISTS (SELECT FROM procrastinate_jobs d WHERE d.id=q.delivery_id
-                            AND d.status='doing' AND d.worker_id IS NOT NULL)
+                AND (q.status='queued' AND d.status IN ('todo','doing')
+                     OR d.status='doing' AND d.worker_id IS NOT NULL))
             LIMIT 32 FOR UPDATE OF q SKIP LOCKED
         )
-        UPDATE {lane.table} SET status='interrupted',error_code='worker_interrupted',{fields}
+        UPDATE {lane.table} SET status='interrupted',error_code='worker_interrupted',{_interruption(lane)}
         WHERE delivery_id IN (SELECT delivery_id FROM lost)""",
         **params,
     )

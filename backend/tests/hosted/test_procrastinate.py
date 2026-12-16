@@ -136,7 +136,11 @@ def test_crash_redelivers_only_unstarted_work(database, repo, scope, started):
         assert not duplicate["id"]
         assert saved(jobs, job)["status"] == "interrupted"
     else:
-        assert duplicate["id"] == claimed["id"]
+        assert duplicate["id"] and duplicate["id"] != claimed["id"]
+        assert jobs.start(COMMANDS, claimed["id"], worker) is None
+        # Even if the old consumer finishes late, it cannot delete B's delivery.
+        with database.transaction() as tx:
+            assert not one(tx, "SELECT FROM procrastinate_jobs WHERE id=:id", id=claimed["id"])
         assert jobs.start(COMMANDS, duplicate["id"], worker) is None
         recovered = jobs.start(COMMANDS, duplicate["id"], replacement)
         assert recovered["command_id"] == row["command_id"]
@@ -178,7 +182,7 @@ def test_live_workers_serialize_one_project_even_with_two_slots(database, repo, 
     assert all(saved(jobs, job)["status"] == "succeeded" for job in (first, second))
 
 
-def test_control_and_production_never_execute_simultaneously_for_one_project(database, repo, scope):
+def test_acceptance_of_another_episode_does_not_wait_for_production(database, repo, scope):
     local = scope[0], repo.actor_id
     jobs = JobExecution(database, repo.objects, local=local, paid=True)
     entered, release, accepted = Event(), Event(), Event()
@@ -198,11 +202,10 @@ def test_control_and_production_never_execute_simultaneously_for_one_project(dat
             assert entered.wait(4)
             with database.transaction() as tx:
                 other = insert(tx, local, operation="accept")
-            assert not accepted.wait(0.4)
-            assert saved(jobs, other)["status"] == "queued"
+            assert accepted.wait(3)
+            assert saved(jobs, first)["status"] == "running"
         finally:
             release.set()
-        assert accepted.wait(6)
     assert all(saved(jobs, job)["status"] == "succeeded" for job in (first, other))
 
 
@@ -223,3 +226,66 @@ def test_failed_acknowledgement_never_reopens_started_work(database, repo, scope
     jobs.recover()
     assert saved(jobs, job)["status"] == "interrupted"
     assert jobs.claim() is None
+
+
+def test_accept_only_worker_skips_queued_paid_episode(database, repo, scope):
+    local = scope[0], repo.actor_id
+    jobs = JobExecution(database, repo.objects, local=local)
+    with database.transaction() as tx:
+        pending = insert(tx, local)
+        other = insert(tx, local, operation="accept")
+    done = Event()
+    with running(Worker(jobs, executor=lambda *a, **kw: {}, observe=lambda *a: done.set())):
+        assert done.wait(4)
+    assert saved(jobs, other)["status"] == "succeeded"
+    assert saved(jobs, pending)["status"] == "queued"
+
+
+def test_permanent_sql_error_settles_without_retry(database, repo, scope, monkeypatch):
+    from time import monotonic, sleep
+
+    local = scope[0], repo.actor_id
+    jobs = JobExecution(database, repo.objects, local=local, paid=True)
+    with database.transaction() as tx:
+        row = insert(tx, local)
+    calls = []
+
+    def broken(*args):
+        calls.append(args)
+        with database.transaction() as tx:
+            query(tx, "SELECT no_such_column FROM web_commands")
+
+    monkeypatch.setattr(jobs, "start", broken)
+    with running(Worker(jobs)):
+        deadline = monotonic() + 5
+        while saved(jobs, row)["status"] == "queued":
+            assert monotonic() < deadline
+            sleep(0.05)
+    assert len(calls) == 1
+    result = saved(jobs, row)
+    assert (result["status"], result["error_code"]) == ("interrupted", "job_admission_failed")
+
+
+def test_transient_admission_errors_have_a_retry_limit(database, repo, scope, monkeypatch):
+    from time import monotonic, sleep
+
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+
+    local = scope[0], repo.actor_id
+    jobs = JobExecution(database, repo.objects, local=local, paid=True)
+    with database.transaction() as tx:
+        row = insert(tx, local)
+    calls = []
+
+    def busy(*args):
+        calls.append(args)
+        raise PoolTimeout()
+
+    monkeypatch.setattr(jobs, "start", busy)
+    with running(Worker(jobs)):
+        deadline = monotonic() + 12
+        while saved(jobs, row)["status"] == "queued":
+            assert monotonic() < deadline
+            sleep(0.1)
+    assert len(calls) == 4
+    assert saved(jobs, row)["error_code"] == "job_admission_failed"

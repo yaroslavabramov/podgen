@@ -5,11 +5,34 @@ import asyncio
 import procrastinate
 from procrastinate.worker import Worker
 from psycopg.conninfo import make_conninfo
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from podgen.persistence.database import query
 
 from . import lanes
+
+
+def transient(error):
+    if isinstance(error, PoolTimeout):
+        return True
+    if not isinstance(error, DBAPIError):
+        return False
+    code = getattr(error.orig, "sqlstate", None) or ""
+    return (
+        error.connection_invalidated
+        or code.startswith("08")
+        or code
+        in {
+            "40001",
+            "40P01",
+            "55P03",
+            "53300",
+            "57P01",
+            "57P02",
+            "57P03",
+        }
+    )
 
 
 def consumers(service):
@@ -41,8 +64,10 @@ def consumers(service):
         try:
             job = await asyncio.to_thread(jobs.start, lane, context.job.id, context.job.worker_id)
         except SQLAlchemyError as error:
-            # Retry only admission. An ambiguous commit cannot pass the queued predicate twice.
-            raise lanes.Paused() from error
+            if transient(error) and context.job.attempts < 3:
+                raise lanes.Paused() from error
+            await asyncio.to_thread(jobs.reject, lane, context.job.id, context.job.worker_id)
+            raise
         if job:
             service.active[lane] += 1
             try:
@@ -82,12 +107,17 @@ def recover(tx, local):
             SELECT id FROM procrastinate_jobs WHERE status='doing' AND worker_id IS NULL
             AND queue_name=ANY(:names) AND task_name='podgen.deliver'
             LIMIT 32 FOR UPDATE SKIP LOCKED
+        ),
+        -- An old consumer can still acknowledge its ID after losing its worker.
+        -- Reschedule through web_deliver so the replacement has a different ID.
+        commands AS (
+            UPDATE web_commands SET available_at=clock_timestamp()
+            WHERE delivery_id IN (SELECT id FROM abandoned) AND status='queued'
+        ), previews AS (
+            UPDATE web_auditions SET available_at=clock_timestamp()
+            WHERE delivery_id IN (SELECT id FROM abandoned) AND status='queued'
         )
-        SELECT CASE WHEN EXISTS (SELECT FROM web_commands WHERE delivery_id=a.id AND status='queued')
-                      OR EXISTS (SELECT FROM web_auditions WHERE delivery_id=a.id AND status='queued')
-                    THEN procrastinate_retry_job_v2(a.id,now(),NULL,NULL,NULL)
-                    ELSE procrastinate_finish_job_v1(a.id,'aborted',true)
-               END FROM abandoned a
+        SELECT procrastinate_finish_job_v1(id,'aborted',true) FROM abandoned
     """,
         names=names,
     )

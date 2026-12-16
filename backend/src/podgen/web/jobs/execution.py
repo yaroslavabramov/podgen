@@ -80,6 +80,11 @@ class JobExecution:
             job = lanes.activate(tx, lane, self.local, delivery_id, worker_id)
             return self._check_claim(tx, job)
 
+    def reject(self, lane, delivery_id, worker_id):
+        """A failed start may only settle its own still-pending delivery."""
+        with lanes.transaction(self.database) as tx:
+            transitions.reject(tx, lane, delivery_id, worker_id)
+
     def recover(self):
         from .delivery import recover
 
