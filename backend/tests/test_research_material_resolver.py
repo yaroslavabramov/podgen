@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import ContractError
+from podgen.domain.errors import Conflict, ContractError
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.materials.catalog import AdmissionPrefix
 from podgen.research.materials.preparation import prepare_complete_materials
@@ -49,6 +49,14 @@ def test_complete_preparation_replay_and_runtime_source_survive_new_resolver(
         guard=lambda: None,
     )
     assert again.result["source_id"] == "S12"
+    with pytest.raises(Conflict, match="runtime_id_reused_with_different_input"):
+        restored.resolve(
+            "request_source",
+            dict(url="https://example.com/changed", reason="Verify the observed date."),
+            operation_id=operation,
+            run_id=run_id,
+            guard=lambda: None,
+        )
     assert len(fetcher.calls) == 2
     assert len(materials.packet.sources) == 1
     assert materials.documents[1].text[:] == ARTICLE

@@ -46,7 +46,9 @@ def restore(journal, run_id, materials, *, parent_run_ids=()):
             return AdmissionCatalog(store, materials, inherited).snapshot()
         store.repo.authorize_runtime(store.project, materials.shared_ref)
     with store.lock():
-        frozen = freeze(journal, store, materials, lambda: None, parent_run_ids)
+        frozen = store.get("material-inheritance")
+        if frozen is None:
+            frozen = freeze(journal, store, materials, lambda: None, parent_run_ids)
     return AdmissionCatalog(store, materials, frozen).snapshot()
 
 
@@ -59,12 +61,15 @@ class MaterialJournal(ResearchJournal):
         self._catalog = None
 
     @contextmanager
-    def checkout(self, *, guard=lambda: None):
+    def checkout(self, *, guard=lambda: None, keys=()):
         with super().lock():
-            frozen = freeze(self.journal, self, self.materials, guard, self.parents)
+            records = self.for_generation().get_many(("material-inheritance", *keys))
+            frozen = records.pop("material-inheritance", None)
+            if frozen is None:
+                frozen = freeze(self.journal, self, self.materials, guard, self.parents)
             self._catalog = AdmissionCatalog(self, self.materials, frozen)
             try:
-                yield
+                yield records
             finally:
                 self._catalog = None
 
@@ -123,14 +128,14 @@ class AdmissionCatalog:
         self._loaded = True
         return self
 
-    def load(self, refs):
+    def load(self, refs, *, dependencies=()):
         requested = tuple(dict.fromkeys(refs))
         with self.store.read_operation():
             missing = [ref for ref in requested if ref not in self._handles]
             for batch in batched(missing, BATCH):
                 items = load_batch(self.store, [self._rows[ref] for ref in batch])
                 self._handles.update(zip(batch, items, strict=True))
-            self.store.repo.authorize_runtime_many(self.store.project, requested)
+            self.store.repo.authorize_runtime_many(self.store.project, (*requested, *dependencies))
         return {ref: self._handles[ref] for ref in requested}
 
     def verified(self, refs):
@@ -153,8 +158,8 @@ class AdmissionCatalog:
             guard()
         with self.store.read_operation():
             self.open()
-            items = self.load(ref for ref, _ in self.sources.values())
-            self.store.repo.authorize_runtime_many(
-                self.store.project, (self.materials.shared_ref, self.store.ref("material-inheritance"))
+            items = self.load(
+                (ref for ref, _ in self.sources.values()),
+                dependencies=(self.materials.shared_ref, self.store.ref("material-inheritance")),
             )
             return tuple(items.values())

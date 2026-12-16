@@ -10,7 +10,7 @@ from .research_requests import resolve_research
 from .targeted_reparse import cached_result, resolve_saved, save_result
 
 
-def resolve(resolver, store, call_key, arguments, operation_id, guard):
+def resolve(resolver, store, call_key, arguments, operation_id, guard, saved):
     key = call_key
     order = commission(resolver, arguments, guard) if KEY in arguments else None
     if order:
@@ -23,7 +23,12 @@ def resolve(resolver, store, call_key, arguments, operation_id, guard):
 
     with store.read_operation():
         result_key, saved = cached_result(
-            store, key, "request_research", arguments, delivery=resolver.report_delivery
+            store,
+            key,
+            "request_research",
+            arguments,
+            delivery=resolver.report_delivery,
+            saved=store.get(key + ":result") if order else saved,
         )
     if saved is None:
         if result_key != key + ":result":

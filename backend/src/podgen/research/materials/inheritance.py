@@ -22,9 +22,6 @@ def verified_entries(store, materials, inherited, previous):
 
 def freeze(journal, store, materials, guard, parent_run_ids=()):
     """The caller holds the material lock for first enrollment and every subsequent append."""
-    frozen = store.get("material-inheritance")
-    if frozen is not None:
-        return frozen
     parents = list(parent_run_ids)
     fixed_parent = getattr(getattr(materials, "fixed", None), "source_run_id", None)
     if fixed_parent is not None and fixed_parent != store.run_id:

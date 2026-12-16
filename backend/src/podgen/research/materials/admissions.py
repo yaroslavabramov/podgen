@@ -86,7 +86,7 @@ def _publish(journal, materials, source, sha256, binding, url=None):
     return admission
 
 
-def admit_report(journal, materials, child, title, source_map, *, delivery_contract=None):
+def admit_report(journal, materials, child, title, source_map, *, delivery_contract=None, result=None):
     from .report_navigation import KEY, validate
 
     catalog = journal.catalog.open()
@@ -98,7 +98,7 @@ def admit_report(journal, materials, child, title, source_map, *, delivery_contr
         if value["report_ref"] == ref and value.get(KEY) == delivery_contract:
             return catalog.verified([saved])[saved]
         index = max(index, int(name[1:]) + 1)
-    binding = child.get("result")["report_text_blob"]
+    binding = (result if result is not None else child.get("result"))["report_text_blob"]
     source = dict(
         source_id=f"X{index}",
         title=title,

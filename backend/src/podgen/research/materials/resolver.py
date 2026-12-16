@@ -1,10 +1,12 @@
 """Durable, run-scoped document acquisition inside an unfinished editorial check."""
 
+from podgen.domain.errors import Conflict
 from podgen.research.hosted.corpus_acquisition import CorpusAcquisition
 from podgen.sources.acquisition.service import acquire_source
 from podgen.sources.material_requests import MaterialResolution
 
 from .catalog import MaterialJournal, restore
+from .orders import KEY
 
 
 class ResearchMaterialResolver:
@@ -45,23 +47,27 @@ class ResearchMaterialResolver:
         if self.config is None:
             return MaterialResolution(dict(error="source_acquisition_not_configured"))
         store = self.store(run_id)
-        with store.checkout(guard=guard):
-            key = "material-request:" + str(operation_id)
-            store.put(
-                key + ":request",
-                dict(
-                    name=name,
-                    arguments=arguments,
-                    shared_input_ref=self.materials.shared_ref.model_dump(mode="json"),
-                ),
-            )
+        key = "material-request:" + str(operation_id)
+        request = dict(
+            name=name,
+            arguments=arguments,
+            shared_input_ref=self.materials.shared_ref.model_dump(mode="json"),
+        )
+        keys = [key + ":request"]
+        if name != "request_research" or KEY not in arguments:
+            keys.append(key + ":result")
+        with store.checkout(guard=guard, keys=keys) as records:
+            if key + ":request" not in records:
+                store.put(key + ":request", request)
+            elif records[key + ":request"] != request:
+                raise Conflict("runtime_id_reused_with_different_input")
+            saved = records.get(key + ":result")
             if name == "request_research":
                 from .order_resolution import resolve
 
-                return resolve(self, store, key, arguments, operation_id, guard)
+                return resolve(self, store, key, arguments, operation_id, guard, saved)
             if name != "request_source":
                 return MaterialResolution(dict(error="unknown_material_request"))
-            saved = store.get(key + ":result")
             if saved:
                 return MaterialResolution(saved, store.catalog.snapshot(guard))
             source_id, url = arguments.get("source_id"), arguments.get("url")

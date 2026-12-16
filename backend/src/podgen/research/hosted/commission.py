@@ -30,17 +30,27 @@ def checked_request(value):
     return value
 
 
+def _read_manifest(journal, records):
+    value = checked_request(records.get("manifest"))
+    if journal.bytes("manifest", value["request_blob"]) != canonical_bytes(value["request"]):
+        raise ContractError("hosted_research_request_bytes_changed")
+    return value
+
+
 def manifest(journal):
     with journal.read_operation():
-        value = checked_request(journal.get("manifest"))
-        if journal.bytes("manifest", value["request_blob"]) != canonical_bytes(value["request"]):
-            raise ContractError("hosted_research_request_bytes_changed")
-        return value
+        return _read_manifest(journal, journal.get_many(("manifest",)))
 
 
 def _commission(journal):
     with journal.read_operation():
-        return manifest(journal), journal.get("approval")
+        records = journal.get_many(("manifest", "approval"))
+        value = _read_manifest(journal, records)
+        # Remote storage releases the original snapshot. Recheck the approval
+        # alongside the returned request before using or returning either.
+        if "approval" in records:
+            journal.authorize("approval")
+        return value, records.get("approval")
 
 
 def verify(value, approval):

@@ -13,12 +13,13 @@ REPARSE_ERRORS = {
 }
 
 
-def cached_result(store, key, name, arguments, *, delivery=None):
+def cached_result(store, key, name, arguments, *, delivery=None, saved=...):
     from .report_navigation import KEY, validate
 
     validate(delivery)
     result_key = key + ":result"
-    saved = store.get(result_key)
+    if saved is ...:
+        saved = store.get(result_key)
     targeted = (
         name == "request_research" and arguments.get("research_contract") == "targeted-script-context/1"
     )

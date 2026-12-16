@@ -71,7 +71,7 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
                 availability=known.status if known else row["acquisition"]["status"],
             )
         )
-    return _deliver(resolver, store, child, arguments, guard, source_map)
+    return _deliver(resolver, store, child, result, arguments, guard, source_map)
 
 
 def admit_line_result(resolver, store, child, result, arguments, guard):
@@ -99,11 +99,11 @@ def admit_line_result(resolver, store, child, result, arguments, guard):
             source_id=item["source_id"],
             availability="available" if item["source_id"] else "unavailable",
         )
-    return _deliver(resolver, store, child, arguments, guard, list(sources.values()), reason)
+    return _deliver(resolver, store, child, result, arguments, guard, list(sources.values()), reason)
 
 
-def _deliver(resolver, store, child, arguments, guard, source_map, reason=None):
-    report = admit_report(store, resolver.materials, child, arguments["question"], source_map)
+def _deliver(resolver, store, child, result, arguments, guard, source_map, reason=None):
+    report = admit_report(store, resolver.materials, child, arguments["question"], source_map, result=result)
     receipt = dict(
         status="unresolved" if reason else "resolved",
         report_id=report.source_id,
