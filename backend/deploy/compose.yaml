@@ -81,13 +81,15 @@ services:
         read_only: true
         bind:
           create_host_path: false
+    # Allow a lossless master and its decoded WAV to coexist. tmpfs counts
+    # against the same memory limit as the models and both execution lanes.
     tmpfs:
-      - /tmp:rw,nosuid,nodev,noexec,size=1536m,mode=1777
+      - /tmp:rw,nosuid,nodev,noexec,size=3072m,mode=1777
     ports:
       - "127.0.0.1:8102:8101"
     networks: [worker]
     stop_grace_period: 35m
-    mem_limit: 4g
+    mem_limit: 6g
     cpus: 2
 
   migrate:
