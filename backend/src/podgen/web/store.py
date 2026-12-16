@@ -2,11 +2,11 @@
 
 from uuid import uuid4
 
-from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query, read_only
 
 from . import library
+from .command_admission import Action, admit
 from .identity import access, audit
 
 
@@ -168,51 +168,8 @@ class WebStore:
                 raise Conflict("only_show_episodes_can_be_archived")
             audit.record(tx, self, "archive" if archived else "restore", identity)
 
-    def enqueue(self, command_id, run_id, operation, payload, *, tx=None):
-        if tx is None:
-            with self.repo.database.transaction() as connection:
-                return self.enqueue(command_id, run_id, operation, payload, tx=connection)
-        self.authorize(tx, write=True)
-        fingerprint = digest(dict(run_id=str(run_id), operation=operation, payload=payload))
-        # A transaction lock serializes competing submissions before the unique active-job constraint.
-        query(
-            tx,
-            "SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
-            key=f"web-command:{self.project}:{run_id}",
-        )
-        previous = one(
-            tx,
-            "SELECT * FROM web_commands WHERE project_id=:p AND command_id=:id",
-            p=self.project,
-            id=command_id,
-        )
-        if previous:
-            if previous["actor_id"] != self.repo.actor_id or previous["fingerprint"] != fingerprint:
-                raise Conflict("command_id_reused_with_different_input")
-            return dict(previous)
-        if one(
-            tx,
-            """SELECT 1 FROM web_commands WHERE project_id=:p AND run_id=:r
-            AND status IN ('queued','running')""",
-            p=self.project,
-            r=run_id,
-        ):
-            raise Conflict("episode_command_already_pending")
-        return dict(
-            one(
-                tx,
-                """INSERT INTO web_commands
-          (project_id,command_id,actor_id,run_id,operation,payload,fingerprint)
-          VALUES(:p,:id,:a,:r,:op,CAST(:payload AS jsonb),:hash) RETURNING *""",
-                p=self.project,
-                id=command_id,
-                a=self.repo.actor_id,
-                r=run_id,
-                op=operation,
-                payload=json_text(payload),
-                hash=fingerprint,
-            )
-        )
+    def enqueue(self, command_id, run_id, operation, payload, *, admission=None):
+        return admit(self, Action(command_id, run_id, operation, payload), admission)
 
     def history(self, identity, before=9223372036854775807):
         with self.repo.database.read_transaction() as tx:
