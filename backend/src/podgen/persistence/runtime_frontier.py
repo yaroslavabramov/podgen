@@ -4,12 +4,19 @@ from uuid import UUID
 
 from .blob_access import BLOB_COLUMNS
 from .database import query
-from .execution.entry_denials import ENTRY_DENIED
+from .execution.entry_denials import ENTRY_DENIED, HAS_DENIALS, LINKED_ENTRY
 
-SOURCES = f"""
-SELECT l.runtime_record_id,e.entry_id,e.input_set_id,({ENTRY_DENIED}) AS denied
-FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
-"""
+
+def sources(predicate):
+    """One live decision per producing input set, regardless of its receipt count."""
+    return f"""
+    SELECT l.runtime_record_id,e.input_set_id,
+        bool_or(CASE WHEN {HAS_DENIALS} THEN {ENTRY_DENIED} ELSE false END) AS denied
+    {LINKED_ENTRY}
+    WHERE l.project_id=:p AND {predicate}
+    GROUP BY l.runtime_record_id,e.input_set_id
+    """
+
 
 # UNION bounds cycles by identity. The caller still validates every typed edge,
 # principal, audience and active-path cycle through ScopeAccess before returning.
@@ -45,16 +52,19 @@ SELECT r.project_id,r.record_id,r.record_kind,r.audience,r.execution_run_id,r.ex
         '[]'::jsonb) AS blob_references,
     CASE WHEN r.reference_policy='acquisition-journal/2' THEN '[]'::jsonb ELSE
         COALESCE((SELECT jsonb_agg(to_jsonb(origin)) FROM (
-            {SOURCES} WHERE l.project_id=r.project_id AND l.runtime_record_id=r.record_id
+            {sources("l.runtime_record_id=r.record_id")}
         ) origin), '[]'::jsonb) END AS semantic_sources
-FROM runtime_records r JOIN runtime_reach n ON r.record_id=n.record_id
-WHERE r.project_id=:p AND NOT(r.record_id=ANY(CAST(:known AS uuid[])))
+FROM runtime_reach n CROSS JOIN LATERAL (
+    SELECT project_id,record_id,record_kind,audience,execution_run_id,execution_input_set_id,reference_policy
+    FROM runtime_records WHERE project_id=:p AND record_id=n.record_id LIMIT 1
+) r
+WHERE NOT(n.record_id=ANY(CAST(:known AS uuid[])))
 """
 
 
 def load(tx, project, identities, known):
     for row in query(tx, SQL, p=project, ids=list(identities), known=list(known)).mappings():
         for source in row["semantic_sources"]:
-            for field in ("runtime_record_id", "entry_id", "input_set_id"):
+            for field in ("runtime_record_id", "input_set_id"):
                 source[field] = UUID(source[field])
         yield row

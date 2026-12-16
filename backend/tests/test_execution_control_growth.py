@@ -7,7 +7,10 @@ from sqlalchemy import event
 
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
+from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.runtime_access import _SOURCES
 from tests.support.model_step_publication import create_run
+from tests.support.private_journal_core import private as private
 
 
 def nodes(plan):
@@ -61,3 +64,42 @@ def test_stage_lookup_uses_one_indexed_query_for_large_history(repo, scope, hist
     assert sum(n["Actual Rows"] for n in visits) == 1
     if history_size >= 4096:
         assert scanned == 1, visits
+
+
+def test_provenance_reads_only_the_linked_entries_with_unrelated_history(private):
+    from podgen.domain.contracts.common import RuntimeRef
+
+    repo, project, prepared = private
+    commit(repo, project, prepared)
+    result = RuntimeRef(record_id=uuid4(), record_kind="tool_execution")
+    repo.append_runtime(project, result, {"text": "synthetic"}, audience="evaluator")
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            "INSERT INTO semantic_execution_links(project_id,runtime_record_id,entry_id) VALUES(:p,:r,:e)",
+            p=project,
+            r=result.record_id,
+            e=prepared.entry_id,
+        )
+        query(
+            tx,
+            """INSERT INTO execution_entries(project_id,run_id,entry_id,revision,commit_key,content_hash,
+                   checkpoint_kind,operation_id,attempt_id,input_set_id,data)
+               SELECT :p,:r,gen_random_uuid(),n,'history-'||n,'synthetic',
+                   'observation',gen_random_uuid(),:attempt,:s,'{}'::json
+               FROM generate_series(2,4097) n""",
+            p=project,
+            r=prepared.run_id,
+            attempt=prepared.attempt_id,
+            s=prepared.input_set_id,
+        )
+        query(tx, "ANALYZE execution_entries")
+        params = dict(p=project, records=[result.record_id])
+        row = query(tx, _SOURCES, **params).mappings().one()
+        assert row["input_set_id"] == prepared.input_set_id and not row["denied"]
+        plan = query(tx, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + _SOURCES, **params).scalar_one()[0]
+        reads = [n for n in nodes(plan["Plan"]) if n.get("Relation Name") == "execution_entries"]
+        assert (
+            sum((n["Actual Rows"] + n.get("Rows Removed by Filter", 0)) * n["Actual Loops"] for n in reads)
+            == 1
+        ), reads

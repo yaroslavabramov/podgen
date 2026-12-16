@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from podgen.domain.canonical import canonical_bytes, digest
 from podgen.persistence.database import json_text, query
 
+from .entry_denials import LINKED_ENTRY
 from .live import decision
 from .resources import resource_key
 
@@ -58,8 +59,7 @@ def previous_resources(repo, tx, previous):
                    r.purpose,r.resource_kind,r.owner_project_id,r.identity,
                    r.binding,r.read_required,r.privacy_required,
                    CASE WHEN r.resource_kind='runtime' THEN EXISTS(
-                       SELECT 1 FROM semantic_execution_links l
-                       JOIN execution_entries e USING(project_id,entry_id)
+                       SELECT 1 {LINKED_ENTRY}
                        WHERE l.project_id=r.owner_project_id AND l.runtime_record_id=r.identity::uuid
                          AND (e.project_id<>:p OR e.run_id<>:r OR r.purpose<>'evaluation')
                        OFFSET 0

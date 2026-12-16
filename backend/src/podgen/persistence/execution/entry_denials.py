@@ -11,11 +11,28 @@ ENTRY_DENIED = """
 """
 
 
-def selected_entries_denied(selector):
-    """Avoid opening an attempt's history at all when no privacy facts exist."""
-    return f"""CASE WHEN
+# Each semantic link names an existing entry by its composite foreign key.
+# Seek in that order, then require equality. With sparse planner statistics a
+# flat join can scan an entire project's attempts once per link.
+LINKED_ENTRY = """
+FROM semantic_execution_links l
+JOIN LATERAL (
+    SELECT project_id,entry_id,run_id,input_set_id,owned_hashes FROM execution_entries
+    WHERE project_id=l.project_id AND entry_id>=l.entry_id
+    ORDER BY entry_id LIMIT 1
+) e ON e.entry_id=l.entry_id
+"""
+
+
+HAS_DENIALS = """
       (SELECT entry_id FROM execution_entry_denials WHERE project_id=:p ORDER BY entry_id LIMIT 1) IS NOT NULL
       OR (SELECT sha256 FROM blob_access_revocations WHERE project_id=:p ORDER BY sha256 LIMIT 1) IS NOT NULL
+"""
+
+
+def selected_entries_denied(selector):
+    """Avoid opening an attempt's history at all when no privacy facts exist."""
+    return f"""CASE WHEN {HAS_DENIALS}
       THEN EXISTS(SELECT 1 FROM execution_entries e
         WHERE e.project_id=:p AND ({selector}) AND ({ENTRY_DENIED}))
       ELSE false END"""

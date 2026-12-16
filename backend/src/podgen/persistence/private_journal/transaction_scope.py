@@ -25,12 +25,11 @@ _PARENT_COLUMNS = ",".join(f"e.{name} AS parent_{name}" for name in _PARENT_FIEL
 
 @dataclass(frozen=True)
 class Basis:
-    """The locked role and inputs for one checkpoint transaction."""
+    """Locked inputs and previous state for one checkpoint transaction."""
 
     head: dict | None
     parents: dict
     charges: dict
-    role: str
 
     @property
     def revision(self):
@@ -85,7 +84,7 @@ def selection(repo, project, command, operations):
 
 def verify(repo, tx, project, command, rows, refs, head):
     requests = [(command.input_set_id, command.action)]
-    if not rows or any(row["denied"] for row in rows):
+    if any(row["denied"] for row in rows):
         raise AccessDenied()
     row = rows[0]
     if not allows_evaluation(repo.purpose, row["member_role"]):
@@ -103,7 +102,7 @@ def verify(repo, tx, project, command, rows, refs, head):
     previous = {key: row[key] for key in head} if row["revision"] is not None else None
     external = tuple(bindings.external(refs, command, parent_rows))
     bindings.validate(tx, project, command, external, row["sources"])
-    result = Basis(previous, parent_rows, row["prior_charges"] or {}, row["member_role"])
+    result = Basis(previous, parent_rows, row["prior_charges"] or {})
     # Only references to an older input generation can require a second decision.
     extra = [pair for pair in result.sets(command) if pair[0] != command.input_set_id]
     if extra:

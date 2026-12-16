@@ -8,7 +8,7 @@ from podgen.persistence.database import one
 from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.execution.live import authorize_many
 
-from . import control, privacy, state
+from . import control, privacy, state, transaction_scope
 from .accounting import changes, verify_previous
 from .append import append
 from .contracts import PrivateObjectUse
@@ -68,11 +68,12 @@ def commit(repo, project, command, *, previous=None):
     row = entry_row(project, command, head, fingerprint, body, facts)
 
     def acquire(tx):
-        basis, result = append(tx, repo, project, command, head, row)
-        return dict(role=basis.role), (basis, result)
+        return append(tx, repo, project, command, head, row)
 
     def write(tx, acquired):
-        basis, result = acquired
+        rows, refs = acquired
+        basis = transaction_scope.verify(repo, tx, project, command, rows, refs, head)
+        result = rows[0]
         _validate(repo, tx, project, command, basis, fingerprint)
         if basis.head != ({key: previous[key] for key in head} if previous else None):
             raise Conflict("private_checkpoint_revision_conflict")

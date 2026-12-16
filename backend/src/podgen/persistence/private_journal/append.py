@@ -93,4 +93,6 @@ def append(tx, repo, project, command, head, row):
         .mappings()
         .all()
     )
-    return transaction_scope.verify(repo, tx, project, command, rows, refs, head), rows[0]
+    if not rows:
+        raise AccessDenied()
+    return dict(role=rows[0]["member_role"]), (rows, refs)

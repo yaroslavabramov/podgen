@@ -10,7 +10,6 @@ from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import one
 from podgen.persistence.execution import live
 from podgen.persistence.execution.entry_denials import ENTRY_DENIED
-from podgen.persistence.execution.live_query import authorization_for
 from podgen.persistence.read_authorization import invalidate_publication_facts
 from podgen.persistence.runtime_records import append_runtime
 
@@ -67,7 +66,6 @@ def _sources(repo, tx, project, command, sources, references):
     No alias confers access to its owner's bytes.
     """
     record = command.semantic_result.reference.record_id
-    decision = authorization_for("SELECT DISTINCT input_set_id AS set_id,false AS action FROM selected")
     owners = {command.run_id}
     aliases, existing = {}, set()
     for index, batch in enumerate(batched(sources, live.INPUT_BATCH)):
@@ -77,8 +75,7 @@ def _sources(repo, tx, project, command, sources, references):
               SELECT e.entry_id,e.run_id,e.input_set_id,({ENTRY_DENIED}) AS denied
               FROM execution_entries e WHERE e.project_id=:p AND e.entry_id=ANY(CAST(:ids AS uuid[]))
             )
-            SELECT a.*,
-              (SELECT count(*) FROM selected) AS found,
+            SELECT (SELECT count(*) FROM selected) AS found,
               (SELECT row_to_json(r) FROM runtime_records r
                WHERE :first AND r.project_id=:p AND r.record_id=:record) AS existing_record,
               ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
@@ -89,9 +86,8 @@ def _sources(repo, tx, project, command, sources, references):
               (SELECT jsonb_object_agg(v->>'record_id',jsonb_build_array(e.entry_id,v->>'record_kind'))
                FROM execution_entries e CROSS JOIN LATERAL jsonb_array_elements(e.archive_views) v
                WHERE e.project_id=:p AND e.archive_ids && CAST(:refs AS uuid[])
-                 AND (v->>'record_id')::uuid=ANY(CAST(:refs AS uuid[]))) AS aliases
-            FROM ({decision}) a""",
-            **live.principal(repo, project),
+                 AND (v->>'record_id')::uuid=ANY(CAST(:refs AS uuid[]))) AS aliases""",
+            p=project,
             ids=list(batch),
             record=record,
             first=index == 0,
@@ -105,7 +101,7 @@ def _sources(repo, tx, project, command, sources, references):
                 raise ContractError("semantic_execution_source_missing")
         if row["denied"]:
             raise AccessDenied()
-        live.verify_decision(repo, tx, project, [(item, False) for item in row["sets"]], row)
+        live.authorize_many(repo, tx, project, [(item, False) for item in row["sets"]])
         if index == 0:
             existing = set(row["linked"])
             prior = row["existing_record"]

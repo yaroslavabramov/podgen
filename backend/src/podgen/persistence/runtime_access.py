@@ -6,9 +6,9 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 
 from .blob_access import BLOB_FACTS
 from .database import query
-from .runtime_frontier import SOURCES
+from .runtime_frontier import sources
 
-_SOURCES = f"{SOURCES} WHERE l.project_id=:p AND l.runtime_record_id=ANY(CAST(:records AS uuid[]))"
+_SOURCES = sources("l.runtime_record_id=ANY(CAST(:records AS uuid[]))")
 
 # Runtime roots often introduce both blob and semantic references. Read those
 # independent frontiers together without multiplying their cardinalities.
@@ -17,7 +17,7 @@ SELECT s.*,NULL::uuid AS project_id,NULL::text AS storage_key,NULL::text AS sha2
        NULL::bigint AS byte_length,NULL::text AS media_type,
        NULL::boolean AS access_revoked,NULL::boolean AS evaluator_only
 FROM ({_SOURCES}) s
-UNION ALL SELECT NULL,NULL,NULL,NULL,b.* FROM ({BLOB_FACTS}) b
+UNION ALL SELECT NULL,NULL,NULL,b.* FROM ({BLOB_FACTS}) b
 """
 
 
@@ -182,10 +182,7 @@ class RuntimeFacts:
             ).mappings():
                 if row["runtime_record_id"] is not None:
                     self.semantic_sources[project, row["runtime_record_id"]].append(
-                        {
-                            field: row[field]
-                            for field in ("runtime_record_id", "entry_id", "input_set_id", "denied")
-                        }
+                        {field: row[field] for field in ("runtime_record_id", "input_set_id", "denied")}
                     )
                 else:
                     self.blobs.rows[project, row["storage_key"]] = row

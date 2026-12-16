@@ -145,6 +145,12 @@ archive owns the request bytes, keeps status `0`, and omits response byte slots.
 The archive preserves genuine zero-byte HTTP bodies under the same protection
 rules as other replies. Historical entries retain their byte slots.
 
+The result reader follows each provenance link to its exact entry. It checks
+withdrawals across all linked entries and their hashes, then returns one decision
+per result and input set. The first denial blocks the entire result. A writer may
+reuse the input decision of its checkpoint inside the same transaction until a
+privacy change invalidates it. Earlier or foreign sets still need their own check.
+
 A validated role result is published once as a complete semantic result, with an
 explicit execution provenance link. Draft import, accepted plan and finalization
 consume that result, not technical entry stubs. Publication is idempotent and can

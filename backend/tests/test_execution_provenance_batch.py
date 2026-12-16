@@ -61,10 +61,7 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
     checks, frontiers = [], []
 
     def observe(connection, cursor, sql, parameters, context, many):
-        if (
-            "FROM semantic_execution_links l JOIN execution_entries" in sql
-            or "FROM blobs b WHERE project_id=" in sql
-        ):
+        if "SELECT l.runtime_record_id,e.input_set_id" in sql or "FROM blobs b WHERE project_id=" in sql:
             frontiers.append(parameters)
         if "AS stale_set" in sql and "execution_input_expansions" in sql:
             checks.append(parameters)

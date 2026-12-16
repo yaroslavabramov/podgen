@@ -9,6 +9,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
+from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind
 from podgen.persistence.execution.live import authorize
 from podgen.persistence.private_journal import semantic
@@ -16,6 +17,7 @@ from podgen.persistence.private_journal.contracts import HeadChange, SemanticRes
 from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.runtime_graph import runtime_graph
+from tests.factories import Factory
 from tests.support.private_journal_core import private as _private_fixture
 
 private = _private_fixture
@@ -134,6 +136,28 @@ def test_semantic_link_failure_rolls_back_result_completion_and_entry(private, m
         )
     commit(repo, project, completed)
     assert semantic.restore_locators(repo.get_runtime(project, result)) == completed.semantic_result.payload
+
+
+def test_single_producing_set_checks_every_receipt_for_revocation(private, scope, producer):
+    repo, project, _, completed, result, obj = setup_result(private)
+    policy = Factory(repo, *scope, producer).make("Policy", dict(policy_kind="audio", rules={}))
+    reason = DependencyLedger(repo).invalidate(project, policy.ref, reason="revoked", category="quality")
+    commit(repo, project, completed)
+    with runtime_graph(repo):
+        assert repo.get_runtime(project, result)
+        with repo.database.transaction() as tx:
+            query(
+                tx,
+                "INSERT INTO blob_access_revocations(project_id,sha256,event_id,reason)"
+                " VALUES(:p,:sha,:event,'revoked')",
+                p=project,
+                sha=obj.reference.sha256,
+                event=reason,
+            )
+        with pytest.raises(AccessDenied):
+            repo.get_runtime(project, result)
+    with pytest.raises(AccessDenied):
+        repo.get_runtime(project, result)
 
 
 def test_semantic_denial_is_fresh_with_warm_graph_and_flat_input_generation(private):
