@@ -273,3 +273,40 @@ def test_new_dependency_between_multipart_ranges_is_checked_before_delivery(repo
         assert batches == [3, 1]
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", capture)
+
+
+def test_live_episode_revision_and_membership_share_one_read(database, repo, producer, monkeypatch):
+    from podgen.domain.errors import Conflict
+    from podgen.persistence.read_authorization import read_connection
+    from tests.episode_production_support import setup_episode
+
+    secret = sign_in(database)
+    web = workspace(database, repo.objects, secret)
+    other = workspace(database, repo.objects, sign_in(database))
+    config, runner, *_ = setup_episode(
+        web.repo, (web.project, None), producer, monkeypatch, enable_browser=False
+    )
+    saved = runner.journal.prepare(config)
+    statements = []
+
+    def capture(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(database.engine, "before_cursor_execute", capture)
+    try:
+        with read_connection(web.repo) as tx:
+            web.authorize_episode(tx, config.run_id, saved["revision"])
+            assert web.repo.authorize_project(tx, web.project) == "evaluator"
+            assert len(statements) == 1
+    finally:
+        event.remove(database.engine, "before_cursor_execute", capture)
+    with database.read_transaction() as tx:
+        with pytest.raises(AccessDenied):
+            other.authorize_episode(tx, config.run_id, saved["revision"])
+        with pytest.raises(Conflict, match="episode_master_changed"):
+            web.authorize_episode(tx, config.run_id, saved["revision"] + 1)
+    from podgen.web.identity import sessions
+
+    sessions.logout(database, secret)
+    with database.read_transaction() as tx, pytest.raises(AccessDenied):
+        web.authorize_episode(tx, config.run_id, saved["revision"])

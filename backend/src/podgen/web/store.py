@@ -21,22 +21,36 @@ class WebStore:
         self.initiator_id = grant.account_id if grant else None
         self.grant_revision = grant.revision if grant else None
 
-    def authorize(self, tx, *, write=False, spend=False, manage=False):
+    def authorize(self, tx, *, write=False, spend=False, manage=False, episode_id=None):
         if self.repo.purpose != "evaluation":
             raise AccessDenied()
         if self.hosted:
-            role = access.authorize(tx, self.grant, write=write, spend=spend, manage=manage)
-        else:
-            role = access.local_executor_role(
-                tx, self.project, self.repo.actor_id, lock=(write or spend) and not read_only(tx)
+            row = access.authorize(
+                tx, self.grant, write=write, spend=spend, manage=manage, episode_id=episode_id
             )
-            if manage or not role:
+        else:
+            row = access.local_executor(
+                tx,
+                self.project,
+                self.repo.actor_id,
+                lock=(write or spend) and not read_only(tx),
+                episode_id=episode_id,
+            )
+            if manage or not row:
                 raise AccessDenied()
         # The membership join already returned the internal actor's role. The
         # browser grant itself must still be checked at each delivery boundary.
         facts = access_facts(self.repo, tx, owned_read_only=True)
         if facts is not None:
-            facts.roles[self.project] = dict(role=role)
+            facts.roles[self.project] = dict(role=row["executor_role"])
+        return row.get("episode_revision")
+
+    def authorize_episode(self, tx, identity, revision):
+        current = self.authorize(tx, episode_id=identity)
+        if current is None:
+            raise AccessDenied()
+        if current != revision:
+            raise Conflict("episode_master_changed_reload_before_playback")
 
     def validate_installation(self):
         if self.hosted:

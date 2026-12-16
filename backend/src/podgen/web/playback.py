@@ -12,7 +12,7 @@ from podgen.runtime.evaluation.audio.assembly.subject import resolve
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 
 from . import content
-from .media_access import AudioSource, current_revision
+from .media_access import AudioSource
 from .media_http import prepare, serve
 
 
@@ -20,8 +20,7 @@ def episode(request, store, identity, revision, download):
     repo, project = store.repo, store.project
 
     def check(tx):
-        store.authorize(tx)
-        current_revision(tx, repo, project, identity, revision)
+        store.authorize_episode(tx, identity, revision)
 
     graph = RuntimeGraph()
     with graph.bind(repo), read_operation(repo):

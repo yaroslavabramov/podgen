@@ -112,16 +112,28 @@ def resolve(tx, token_hash, project_id, *, bundle_hash=None):
     return grant, row.get("body")
 
 
-def authorize(tx, grant, *, write=False, spend=False, manage=False):
+def _executor_fields(episode_id):
+    # Playback binds one published revision to exactly the actor and project
+    # proven in this snapshot. General workspace reads need no episode lookup.
+    fields = "x.role AS executor_role"
+    if episode_id is not None:
+        fields += """,(SELECT r.revision FROM episode_production_runs r
+            WHERE r.project_id=x.project_id AND r.actor_id=x.actor_id
+            AND r.run_id=:episode) AS episode_revision"""
+    return fields
+
+
+def authorize(tx, grant, *, write=False, spend=False, manage=False, episode_id=None):
     """Recheck the bound session and grant. A newer grant requires a new request."""
     locked = " FOR SHARE OF a,o,m,x,s" if (write or spend or manage) and not read_only(tx) else ""
     row = one(
         tx,
-        f"""SELECT m.role,m.can_spend,x.role AS executor_role {_MEMBERS}
+        f"""SELECT m.role,m.can_spend,{_executor_fields(episode_id)} {_MEMBERS}
         JOIN web_sessions s ON s.account_id=m.account_id
         WHERE {_SESSION} AND {_CURRENT} AND m.project_id=:p AND m.account_id=:account
         AND m.revision=:revision AND w.actor_id=:actor{locked}""",
         token=grant.token_hash,
+        episode=episode_id,
         p=grant.project_id,
         account=grant.account_id,
         revision=grant.revision,
@@ -131,22 +143,22 @@ def authorize(tx, grant, *, write=False, spend=False, manage=False):
     if row is None or (row["role"], row["can_spend"]) != (grant.role, grant.can_spend):
         raise AccessDenied()
     grant.require(write=write, spend=spend, manage=manage)
-    return row["executor_role"]
+    return row
 
 
-def local_executor_role(tx, project_id, actor_id, *, lock=False):
+def local_executor(tx, project_id, actor_id, *, lock=False, episode_id=None):
     """A local installation can never point at a hosted tenant, even with its actor ID."""
-    row = one(
+    return one(
         tx,
-        """SELECT x.role FROM project_members x
+        f"""SELECT {_executor_fields(episode_id)} FROM project_members x
         WHERE x.project_id=:p AND x.actor_id=:actor AND x.role=ANY(:roles)
         AND NOT EXISTS (SELECT FROM web_workspaces w WHERE w.project_id=x.project_id)"""
         + (" FOR SHARE OF x" if lock else ""),
         p=project_id,
+        episode=episode_id,
         actor=actor_id,
         roles=list(EVALUATION_ROLES),
     )
-    return row["role"] if row else None
 
 
 def authorize_job(tx, project_id, actor_id, initiator_id, operation, *, grant_revision, lock=False):
@@ -154,7 +166,7 @@ def authorize_job(tx, project_id, actor_id, initiator_id, operation, *, grant_re
     if operation != "accept" and operation not in PAID_OPERATIONS:
         raise PermissionError
     if initiator_id is None:
-        if grant_revision is not None or not local_executor_role(tx, project_id, actor_id, lock=lock):
+        if grant_revision is not None or not local_executor(tx, project_id, actor_id, lock=lock):
             raise PermissionError
         return
     row = one(
