@@ -9,7 +9,7 @@ from secrets import token_hex
 from starlette.responses import Response, StreamingResponse
 
 from podgen.domain.errors import ContractError
-from podgen.persistence.media_blocks import verified_range
+from podgen.persistence.media_blocks import verified_ranges
 from podgen.persistence.media_integrity import cached_hashes, restore_hashes
 from podgen.persistence.read_authorization import read_operation
 
@@ -49,15 +49,15 @@ def _verified(source, hashes, parts, ending):
 
 
 def _parts(source, hashes, parts, ending):
-    for prefix, start, stop in parts:
-        chunks = verified_range(source.repo.objects, source.project, source.blob, hashes, start, stop)
-        with closing(chunks):
-            for data in chunks:
-                source.authorize()
-                yield prefix + data
-                prefix = b""
-        if ending:
-            yield b"\r\n"
+    spans = [(start, stop) for _, start, stop in parts]
+    chunks = verified_ranges(source.repo.objects, source.project, source.blob, hashes, spans)
+    with closing(chunks):
+        for index, position, data in chunks:
+            prefix, start, stop = parts[index]
+            source.authorize()
+            yield (prefix if position == start else b"") + data
+            if ending and position + len(data) == stop:
+                yield b"\r\n"
     if ending:
         yield ending
 

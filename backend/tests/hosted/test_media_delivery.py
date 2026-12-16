@@ -125,9 +125,26 @@ def test_private_s3_seeks_use_one_aligned_get_without_a_database_checkout(repo, 
             Bucket=writer.bucket, Key=binding[1].storage_key, VersionId=corrupt["VersionId"]
         )
         assert body(serve(span, source(web, binding))) == b"b" * 7
+        calls.clear()
+        response = serve(request("bytes=0-1,8-9,20-22"), source(web, binding))
+        boundary = response.headers["content-type"].split("boundary=")[1]
+        expected = b"".join(
+            (
+                f"--{boundary}\r\nContent-Type: audio/wav\r\n"
+                f"Content-Range: bytes {first}-{last}/{len(raw)}\r\n\r\n"
+            ).encode()
+            + raw[first : last + 1]
+            + b"\r\n"
+            for first, last in ((0, 1), (8, 9), (20, 22))
+        )
+        assert body(response) == expected + f"--{boundary}--\r\n".encode()
+        assert calls == [(f"bytes=0-{BLOCK_BYTES - 1}", BLOCK_BYTES)]
 
 
-def test_two_streams_share_no_access_and_abort_after_revocation_or_disconnect(repo, monkeypatch):
+@pytest.mark.parametrize("viewer_range", [None, "bytes=0-3,8-11"])
+def test_two_streams_share_no_access_and_abort_after_revocation_or_disconnect(
+    repo, monkeypatch, viewer_range
+):
     db = repo.database
     owner = workspace(db, repo.objects, sign_in(db))
     binding = record(owner, b"s" * (BATCH_BYTES + 8))
@@ -148,7 +165,7 @@ def test_two_streams_share_no_access_and_abort_after_revocation_or_disconnect(re
 
     def read(web):
         grant = source(web, binding)
-        response = serve(request(), grant)
+        response = serve(request(viewer_range if web is viewer else None), grant)
         start.wait(10)
         if web is viewer:
             change(owner, guest.initiator_id, MemberChange(expected_revision=1, role=None))

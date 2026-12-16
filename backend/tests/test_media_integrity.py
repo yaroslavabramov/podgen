@@ -9,9 +9,9 @@ import pytest
 from sqlalchemy import event
 
 from podgen.domain.errors import AccessDenied, ContractError
-from podgen.persistence import blob_publication
+from podgen.persistence import blob_publication, media_blocks
 from podgen.persistence.database import one, query
-from podgen.persistence.media_blocks import BLOCK_BYTES, verified_range
+from podgen.persistence.media_blocks import BLOCK_BYTES, verified_range, verified_ranges
 from podgen.persistence.media_integrity import cached_hashes, restore_hashes
 
 
@@ -69,6 +69,29 @@ def test_mixed_publication_commits_audio_only_in_the_original_sql(repo, scope):
     repo.objects._path(p, a.storage_key).write_bytes(b"!" + raw[1:])
     with pytest.raises(ContractError, match="blob_integrity_error"):
         next(verified_range(repo.objects, p, a, hashes(raw), 1, 3))
+
+
+def test_overlapping_block_reads_preserve_disjoint_slices_across_batches(repo, scope, monkeypatch):
+    project = scope[0]
+    size = BLOCK_BYTES
+    monkeypatch.setattr(media_blocks, "BATCH_BYTES", 2 * size)
+    raw = b"".join(bytes([b]) * size for b in range(6))
+    ref = repo.save_blob(project, io.BytesIO(raw), "audio/wav")
+    calls, opened = [], repo.objects.open_range
+
+    def track(project, blob, start, stop):
+        calls.append((start, stop))
+        return opened(project, blob, start, stop)
+
+    monkeypatch.setattr(repo.objects, "open_range", track)
+    spans = [(1, 9), (17, 2 * size + 13), (2 * size + 21, 3 * size + 4), (5 * size, 6 * size)]
+    chunks = list(verified_ranges(repo.objects, project, ref, hashes(raw), spans))
+    assert calls == [(0, 4 * size), (5 * size, 6 * size)]
+    assert [part for part, _, _ in chunks] == [0, 1, 1, 2, 3]
+    for index, (start, stop) in enumerate(spans):
+        pieces = [(offset, data) for part, offset, data in chunks if part == index]
+        assert pieces[0][0] == start
+        assert b"".join(data for _, data in pieces) == raw[start:stop]
 
 
 def test_only_the_committed_audio_winner_publishes_checksums(repo, scope, monkeypatch):

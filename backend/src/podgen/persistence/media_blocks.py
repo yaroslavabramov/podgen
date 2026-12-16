@@ -1,6 +1,7 @@
 """Immutable audio block checksums, derived from the same verified bytes as BlobRef."""
 
 import hashlib
+from contextlib import closing
 
 from podgen.domain.errors import ContractError
 
@@ -66,3 +67,42 @@ def verified_range(store, project, ref, hashes, start, stop):
                 if hashlib.sha256(memoryview(body)[pos : pos + BLOCK_BYTES]).digest() != expected:
                     raise ContractError("blob_integrity_error")
             yield body[max(0, start - offset) : min(end, stop) - offset]
+
+
+def _groups(spans, size):
+    """Group adjacent parts only where their physical checksum blocks overlap."""
+    groups = []
+    previous = 0
+    for index, (start, stop) in enumerate(spans):
+        if not previous <= start < stop <= size:
+            raise ContractError("invalid_media_range")
+        if groups and (previous - 1) // BLOCK_BYTES == start // BLOCK_BYTES:
+            groups[-1] = (groups[-1][0], index)
+        else:
+            groups.append((index, index))
+        previous = stop
+    return groups
+
+
+def verified_ranges(store, project, ref, hashes, spans):
+    """Yield (part, offset, data) for sorted, disjoint half-open spans.
+
+    Split each verified batch back into the requested slices before reading
+    another. A view into the current batch avoids a copy for multipart framing.
+    """
+    for part, last in _groups(spans, ref.byte_length):
+        offset = spans[part][0]
+        with closing(verified_range(store, project, ref, hashes, offset, spans[last][1])) as chunks:
+            for chunk in chunks:
+                limit = offset + len(chunk)
+                while part <= last and spans[part][0] < limit:
+                    start, stop = spans[part]
+                    position = max(offset, start)
+                    if position == offset and stop >= limit:
+                        yield part, position, chunk
+                    else:
+                        yield part, position, memoryview(chunk)[position - offset : stop - offset]
+                    if stop > limit:
+                        break
+                    part += 1
+                offset = limit
