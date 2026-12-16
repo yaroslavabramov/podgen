@@ -10,11 +10,13 @@ from podgen.domain.dispatch import bind
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.episodes.production.journal import ProductionJournal
+from podgen.persistence.database import one
 from podgen.research.exa import pages
 from podgen.sources.acquisition import network, service
 from podgen.sources.acquisition.http import HttpSourceFetcher
-from podgen.sources.acquisition.profile import load_profile
-from podgen.web.funding import Funding
+from podgen.sources.acquisition.profile import load_profile, parse_profile
+from podgen.web import commands
+from podgen.web.funding import Funding, purchases
 from podgen.web.identity import memberships
 from podgen.web.jobs import Queue
 from podgen.web.worker import Worker
@@ -63,6 +65,36 @@ async def test_old_browser_profile_cannot_be_sold_or_started(database, repo, pro
     with bind(lambda *_: pytest.fail("Unsafe acquisition started"), hosted=True):
         with pytest.raises(ContractError, match="hosted_browser_acquisition_forbidden"):
             await service.acquire_source(store.repo, store.project, request)
+
+
+@pytest.mark.parametrize("operation", ["run", "resume"])
+def test_previously_queued_browser_profile_stops_before_spending(
+    database, repo, producer, monkeypatch, operation
+):
+    store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
+    config, production, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch)
+    config = verified(config, monkeypatch).model_copy(update=dict(target_seconds=840))
+    credit(database, store.project, 100)
+    offers = prepare_episode(store, config)
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
+    providers.credentials(store.repo, store.project, config.settings)  # Local execution is still valid.
+    monkeypatch.setattr(providers, "research_provider", lambda _: pytest.fail("Research must not start"))
+    if operation == "resume":
+        commands.pause(store, config.run_id)
+    queue = Queue(database, repo.objects, funding=store.funding, paid=True)
+    with isolate_queue(database):
+        # Reproduce a sale made before hosted profiles excluded the browser.
+        with monkeypatch.context() as previous:
+            previous.setattr(purchases, "parse_profile", lambda data, **_: parse_profile(data, hosted=False))
+            submit(store, offers, production.journal, operation)
+        job = queue.claim()
+        Worker(queue).execute(job)
+        after = saved(queue, job)
+    assert after["status"] == "failed" and after["error_code"] == "hosted_browser_acquisition_forbidden"
+    with database.read_transaction() as tx:
+        assert not one(tx, "SELECT 1 FROM web_provider_dispatches WHERE project_id=:p", p=store.project)
+        assert store.funding.balance(tx, store.project)["held_credits"] == 0
 
 
 def test_worker_revocation_blocks_redirect_before_dns(database, repo, producer, monkeypatch):

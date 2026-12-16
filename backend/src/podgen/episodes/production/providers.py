@@ -2,10 +2,12 @@
 
 import os
 
+from podgen.domain.dispatch import is_hosted
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import Repository
 from podgen.research.exa.client import KEY as EXA_KEY
-from podgen.runtime.evaluation.profiles import load_profiles
+from podgen.runtime.evaluation.profiles import load_profiles, role_profiles
+from podgen.sources.acquisition.profile import parse_profile
 
 
 def credentials(repo, project, settings, progress=None):
@@ -21,7 +23,15 @@ def credentials(repo, project, settings, progress=None):
         "plan": settings.planner_profile_ref,
         "plan-review": settings.plan_reviewer_profile_ref,
     }
-    for profile in load_profiles(generation, project, roles).values():
+    if is_hosted():
+        # An older queue entry may predate the sale-time source check.
+        refs = (*dict.fromkeys(roles.values()), settings.acquisition.profile_ref)
+        *models, source = generation.get_many(project, refs)
+        parse_profile(source.payload, hosted=True)
+        profiles = role_profiles(roles, models)
+    else:
+        profiles = load_profiles(generation, project, roles)
+    for profile in profiles.values():
         required.add({"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}[profile.provider])
     if any(not os.environ.get(key) for key in required):
         raise ContractError("episode_provider_credential_missing")

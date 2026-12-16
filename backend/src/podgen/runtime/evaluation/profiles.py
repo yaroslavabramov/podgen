@@ -112,10 +112,14 @@ def load_profiles(generation, project, roles):
     refs = tuple(dict.fromkeys(roles.values()))
     if any(ref.kind != "ModelProfile" for ref in refs):
         raise ContractError("expected_model_profile")
-    profiles = {
-        ref: ModelProfile.model_validate(revision.payload)
-        for ref, revision in zip(refs, generation.get_many(project, refs), strict=True)
-    }
+    return role_profiles(roles, generation.get_many(project, refs))
+
+
+def role_profiles(roles, revisions):
+    """Validate a verified batch that can be part of a larger configuration read."""
+    profiles = {row.ref: ModelProfile.model_validate(row.payload) for row in revisions}
     for stage, ref in roles.items():
+        if ref not in profiles:
+            raise ContractError("expected_model_profile")
         validate_profile(profiles[ref], stage)
     return profiles

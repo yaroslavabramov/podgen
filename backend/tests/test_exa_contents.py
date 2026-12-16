@@ -61,6 +61,9 @@ async def test_hosted_batch_excludes_disallowed_direct_and_redirected_targets(jo
     loader = Contents(journal, SimpleNamespace(contents=contents), lambda: None, source_key="result")
     with bind(lambda *_: None, hosted=True):
         await loader.acquire_batch(urls, process)
+    monkeypatch.setattr(pages, "_check_ssrf", lambda _: pytest.fail("Receipt replay attempted DNS"))
+    with bind(lambda *_: pytest.fail("Receipt replay dispatched work"), hosted=True):
+        await loader.acquire_batch(urls, process)
     assert gets == [urls[-1]]
     assert posts == [dict(urls=[public], text=True)]
 
