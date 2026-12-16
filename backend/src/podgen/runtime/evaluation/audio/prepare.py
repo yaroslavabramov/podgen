@@ -1,13 +1,29 @@
+from itertools import batched
 from uuid import uuid5
 
 from podgen.audio.media.processing import tools
 from podgen.audio.synthesis.contracts import SynthesisInput
 from podgen.audio.synthesis.registry import adapter
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 
-from .source import import_fragment
+from .source import approved_source, import_fragment, outcome_index
+
+
+def _sources(journal, fragments, outcomes):
+    inputs = {}
+    descriptors = outcome_index(outcomes)
+    for group in batched(fragments, journal.batch_size):
+        references = dict.fromkeys(fragment.outcome_ref for fragment in group)
+        approved = {ref: approved_source(journal, ref, descriptors) for ref in references}
+        entries = []
+        for fragment in group:
+            key = "source:" + fragment.fragment_id
+            value = import_fragment(fragment, approved[fragment.outcome_ref])
+            entries.append((key, value))
+            inputs[fragment.fragment_id] = dict(ref=journal.ref(key).model_dump(mode="json"), value=value)
+        journal.put_many(entries)
+    return inputs
 
 
 def prepare(journal, config, *, outcomes=()):
@@ -20,12 +36,7 @@ def prepare(journal, config, *, outcomes=()):
             raise Conflict("audio_run_configuration_changed")
         return saved
     versions = tools()
-    inputs = {}
-    cache = {RuntimeRef.model_validate(value.binding["records"][0]["ref"]): value for value in outcomes}
-    for fragment in config.fragments:
-        value = import_fragment(journal, fragment, cache)
-        ref = journal.put("source:" + fragment.fragment_id, value)
-        inputs[fragment.fragment_id] = dict(ref=ref.model_dump(mode="json"), value=value)
+    inputs = _sources(journal, config.fragments, outcomes)
     cells = []
     for profile in config.profiles:
         port = adapter(profile.synthesis.provider)

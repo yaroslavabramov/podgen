@@ -5,29 +5,39 @@ from uuid import UUID, uuid5
 from podgen.audio.synthesis.contracts import SynthesisInput, SynthesisUtterance
 from podgen.audio.synthesis.speech import spoken_text
 from podgen.domain.canonical import digest
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 
 from ..reading_validation import read_descriptor
 from ..reading_workflow import outcome_ref
 
 
-def import_fragment(journal, fragment, cache):
-    descriptor = cache.get(fragment.outcome_ref)
-    outcome = descriptor.outcome if descriptor is not None else journal.base.read(fragment.outcome_ref)
+def outcome_index(outcomes):
+    return {RuntimeRef.model_validate(value.binding["records"][0]["ref"]): value for value in outcomes}
+
+
+def approved_source(journal, reference, descriptors):
+    """Authorize a single approved script for one bounded group of selections."""
+    descriptor = descriptors.get(reference)
+    outcome = descriptor.outcome if descriptor is not None else journal.base.read(reference)
     if outcome.get("contract") != "independent-reading-outcome/1":
         raise ContractError("audio_source_is_not_native_outcome")
     run_id = UUID(outcome["run_id"])
-    if fragment.outcome_ref != outcome_ref(run_id):
+    if reference != outcome_ref(run_id):
         raise ContractError("audio_source_is_not_native_outcome")
     if descriptor is None:
         descriptor = read_descriptor(journal.base, run_id, outcome=outcome)
-        cache[fragment.outcome_ref] = descriptor
     if descriptor is None or descriptor.outcome != outcome or outcome["status"] != "keep":
         raise ContractError("audio_source_not_evaluation_approved")
     descriptor.authorize(journal.base)
-    script = outcome["output"]
-    if digest(script) != outcome["script_hash"]:
+    if digest(outcome["output"]) != outcome["script_hash"]:
         raise ContractError("audio_source_script_hash_mismatch")
+    return descriptor
+
+
+def import_fragment(fragment, descriptor):
+    outcome = descriptor.outcome
+    script = outcome["output"]
     utterances, selectors = [], []
     previous = (-1, -1)
     script_id = UUID(outcome["script_ref"]["record_id"])

@@ -1,5 +1,6 @@
 import json
 from copy import deepcopy
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -78,7 +79,10 @@ def test_source_coverage_and_identity_are_checked_before_assembly(monkeypatch, p
     full = deepcopy(source)
     full["source"]["utterances"] = [u for p in parts for u in p["source"]["source"]["utterances"]]
     full["selectors"] = [s for p in parts for s in p["source"]["selectors"]]
-    journal.put("outcome", dict(output=dict(utterances=full["source"]["utterances"])))
+    descriptor = SimpleNamespace(outcome=dict(output=dict(utterances=full["source"]["utterances"])))
+    monkeypatch.setattr(
+        "podgen.runtime.evaluation.audio.assembly.source.approved_source", lambda *a: descriptor
+    )
     if problem == "reverse":
         parts.reverse()
     elif problem == "gap":

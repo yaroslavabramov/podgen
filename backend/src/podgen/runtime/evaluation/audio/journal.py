@@ -5,7 +5,9 @@ from uuid import uuid5
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import query
+from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.read_authorization import read_connection, read_operation
+from podgen.persistence.runtime_publication import MAX_RECORDS, append_evaluation_batch
 
 from ..journal import EvaluationJournal
 
@@ -15,6 +17,8 @@ def record_id(run_id, key):
 
 
 class AudioJournal:
+    batch_size = MAX_RECORDS
+
     def __init__(self, repo, project, run_id):
         self.base = EvaluationJournal(repo, project)
         self.repo, self.project, self.run_id = repo, project, run_id
@@ -42,6 +46,15 @@ class AudioJournal:
     def put(self, key, value):
         # The immutable append already compares an existing record atomically.
         return self.base.record(value, record_id=self.ref(key).record_id)
+
+    def put_many(self, entries):
+        """Commit one ordered set of related, replayable records under a fresh project lock."""
+        records = [(self.ref(key), value, True) for key, value in entries]
+
+        def write(tx):
+            append_evaluation_batch(self.repo, tx, self.project, records)
+
+        publish_with_refresh(self.repo, self.project, write)
 
     def attempt_keys(self, cells):
         from .attempts import prefix

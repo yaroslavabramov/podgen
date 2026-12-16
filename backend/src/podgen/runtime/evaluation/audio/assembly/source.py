@@ -5,7 +5,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 
 from ..contracts import Fragment, UtteranceSelection
-from ..source import import_fragment
+from ..source import approved_source, import_fragment, outcome_index
 from ..subjects import comparison_results, synthesis_part
 from .subject import merged_voices
 
@@ -35,22 +35,21 @@ def prepare_sources(journal, config, *, samples=None, outcomes=()):
     if any(digest(identity(p)) != digest(identity(first)) for p in parts[1:]):
         raise ContractError("assembly_parts_profile_style_or_script_mismatch")
     outcome_ref = RuntimeRef.model_validate(first["source"]["outcome_ref"])
-    outcome = journal.base.read(outcome_ref)
+    descriptor = approved_source(journal, outcome_ref, outcome_index(outcomes))
     projection = first["source"].get(speech.KEY)
     full = import_fragment(
-        journal,
         Fragment(
             fragment_id="assembly-full-source",
             outcome_ref=outcome_ref,
             speech_projection=projection,
             selections=[
                 UtteranceSelection(utterance_index=i)
-                for i, _ in speech.spoken_rows(outcome["output"], projection)
+                for i, _ in speech.spoken_rows(descriptor.outcome["output"], projection)
             ],
             direction=SparseDirection.model_validate(first["source"]["source"]["direction"]),
             speaker_voices=merged_voices(p["source"]["source"] for p in parts),
         ),
-        {RuntimeRef.model_validate(value.binding["records"][0]["ref"]): value for value in outcomes},
+        descriptor,
     )
     selectors = [s for p in parts for s in p["source"]["selectors"]]
     utterances = [u for p in parts for u in p["source"]["source"]["utterances"]]

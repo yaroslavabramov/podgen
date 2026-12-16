@@ -7,11 +7,14 @@ from uuid import uuid4
 import pytest
 
 from podgen import audio_evaluation_cli, writing_cli
-from podgen.domain.errors import Conflict
+from podgen.domain.errors import AccessDenied, Conflict
+from podgen.episodes.production.audio import FullRenderConfig
+from podgen.persistence.database import query
 from podgen.runtime.evaluation.audio.contracts import ComparisonConfig
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.prepare import prepare
 from podgen.runtime.evaluation.reading_cycle import outcome_ref
+from podgen.runtime.evaluation.reading_validation import ValidatedOutcome, read_descriptor
 from tests.audio_cases import config, profile, response, signal
 from tests.support.editorial_independence import invoke
 from tests.support.independent_readings import ReadingProvider, setup_review
@@ -25,6 +28,68 @@ class FakeAudioTransport:
     def submit(self, request, credential):
         self.calls.append(request)
         return response(request.provider, signal())
+
+
+def test_fragment_groups_reauthorize_before_publish_and_resume_partial_preparation(
+    own_dataset, tmp_path, monkeypatch
+):
+    repo, project, *_ = own_dataset
+    prefix, options, _ = setup_review(own_dataset, tmp_path, monkeypatch)
+    provider = ReadingProvider()
+    monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
+    assert invoke(prefix, "run", **options) == 0
+    raw = config().model_dump(mode="json")
+    journal = AudioJournal(repo, project, uuid4())
+    ref = outcome_ref(options["run_id"])
+    descriptor = read_descriptor(journal.base, options["run_id"])
+    fragments = [
+        dict(raw["fragments"][i % 2], fragment_id=str(i), outcome_ref=ref.model_dump(mode="json"))
+        for i in range(journal.batch_size + 1)
+    ]
+    settings = FullRenderConfig.model_validate(
+        dict(
+            raw,
+            contract="episode-audio-render/1",
+            run_id=journal.run_id,
+            expected_voices_per_provider={"elevenlabs": 1},
+            fragments=fragments,
+        )
+    )
+    checks, groups = [], []
+    authorize, publish = ValidatedOutcome.authorize, journal.put_many
+
+    def checked(value, base):
+        checks.append(value.run_id)
+        authorize(value, base)
+
+    def withdraw_before_second_group(entries):
+        groups.append(len(entries))
+        if len(groups) != 2:
+            return publish(entries)
+        with repo.database.transaction() as tx:
+            query(
+                tx,
+                "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a",
+                p=project,
+                a=repo.actor_id,
+            )
+        try:
+            publish(entries)
+        finally:
+            with repo.database.transaction() as tx:
+                query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=repo.actor_id)
+
+    monkeypatch.setattr(ValidatedOutcome, "authorize", checked)
+    monkeypatch.setattr(journal, "put_many", withdraw_before_second_group)
+    with pytest.raises(AccessDenied):
+        prepare(journal, settings, outcomes=[descriptor])
+    first = journal.get("source:0")
+    assert first and journal.get(f"source:{journal.batch_size}") is None
+    assert journal.get("manifest") is None
+    manifest = prepare(journal, settings, outcomes=[descriptor])
+    assert len(manifest["cells"]) == len(fragments) and journal.get("source:0") == first
+    assert groups == [journal.batch_size, 1] * 2
+    assert checks == [descriptor.run_id] * 4
 
 
 def test_native_approved_runtime_input_cli_lossless_blind_export_and_resume(
