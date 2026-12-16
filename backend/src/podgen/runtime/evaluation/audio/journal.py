@@ -36,19 +36,8 @@ class AudioJournal:
         with read_operation(self.repo):
             with read_connection(self.repo) as tx:
                 self.base.authorize(tx)
-                present = set(
-                    query(
-                        tx,
-                        """SELECT record_id FROM runtime_records
-                    WHERE project_id=:p AND record_id=ANY(CAST(:ids AS uuid[]))""",
-                        p=self.project,
-                        ids=[ref.record_id for ref in references],
-                    ).scalars()
-                )
-            found = [ref for ref in dict.fromkeys(references) if ref.record_id in present]
-            values = self.repo.get_runtime_many(self.project, found) if found else []
-            by_id = {ref.record_id: value for ref, value in zip(found, values, strict=True)}
-            return [by_id.get(ref.record_id) for ref in references]
+            found = self.repo.get_existing_runtimes(self.project, references)
+            return [found.get(ref) for ref in references]
 
     def put(self, key, value):
         # The immutable append already compares an existing record atomically.

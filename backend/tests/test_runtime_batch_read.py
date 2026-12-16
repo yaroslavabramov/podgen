@@ -9,6 +9,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.repository import Repository
 from podgen.research.hosted.journal import ResearchJournal
+from podgen.runtime.evaluation.audio.journal import AudioJournal
 from tests.authorization_helpers import withdraw_blob
 from tests.support.read_authorization import diamond
 
@@ -106,6 +107,32 @@ def test_optional_checkpoints_use_the_authorization_graph_for_presence(repo, sco
             with pytest.raises(AccessDenied):
                 journal.get_many(["present", *map(str, range(63)), inaccessible])
         assert not any("record_id,payload FROM runtime_records" in sql for sql in statements)
+    finally:
+        event.remove(repo.database.engine, "before_cursor_execute", capture)
+
+
+def test_audio_checkpoints_retain_order_and_fail_closed_on_mistyped_ids(repo, scope):
+    journal = AudioJournal(repo, scope[0], uuid4())
+    journal.put("sample", {"label": "test"})
+    wrong = RuntimeRef(record_kind="user_input", record_id=journal.ref("other").record_id)
+    repo.append_runtime(scope[0], wrong, {"label": "private"})
+    sql = []
+
+    def capture(conn, cursor, statement, parameters, context, many):
+        sql.append(statement)
+
+    event.listen(repo.database.engine, "before_cursor_execute", capture)
+    try:
+        value = {"label": "test"}
+        assert journal.get_many(["sample", "missing", "sample"]) == [value, None, value]
+        assert not any("SELECT record_id FROM runtime_records" in s for s in sql)
+        assert sum("record_id,payload FROM runtime_records" in s for s in sql) == 1
+        sql.clear()
+        with pytest.raises(AccessDenied):
+            journal.get_many(["sample", "other"])
+        with pytest.raises(AccessDenied):
+            AudioJournal(repo.for_purpose("generation"), scope[0], journal.run_id).get("missing")
+        assert not any("record_id,payload FROM runtime_records" in s for s in sql)
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", capture)
 
