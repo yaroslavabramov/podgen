@@ -6,10 +6,8 @@ from pydantic import ValidationError
 from podgen.domain.errors import ContractError
 from podgen.writing.source_arguments import METHODS, Read
 
+from .reading import MAX_EXPLICIT_CHARS, PAGE_CHARS, read_source
 from .search import search
-
-PAGE_CHARS = 2400
-MAX_EXPLICIT_CHARS = 9600
 
 
 @dataclass(frozen=True)
@@ -158,27 +156,25 @@ class SourceCorpus:
         if self.research_materials is not None and self.research_materials.authorize is not None:
             return self.research_materials.authorize()
 
-    def execute(self, name, arguments, *, read_id, max_read_chars=PAGE_CHARS, default_read_chars=PAGE_CHARS):
+    def _tool_scope(self, name):
+        from contextlib import nullcontext
         from itertools import chain
 
+        from podgen.persistence.read_authorization import read_operation
         from podgen.persistence.source_reading import read_sources
 
-        # Indexed search owns its own metadata/text phases. Its model inference
-        # must not inherit a corpus-wide read snapshot from a local page read.
         if name == "search_sources" and self.retrieval is not None:
-            result = self._execute(
-                name,
-                arguments,
-                read_id=read_id,
-                max_read_chars=max_read_chars,
-                default_read_chars=default_read_chars,
-            )
-            self._authorize_materials()
-            return result
-        # Local retained-source tools share one bounded operation. Acquisition
-        # and provider calls have separate guards outside these snapshots.
-        sources = chain(self.documents.values(), getattr(self._materials, "documents", ()))
-        with read_sources(sources):
+            # Inference must run outside any read snapshot.
+            return nullcontext()
+        if self._execution is not None and name in ("read_source", "read_material"):
+            # Check the run as a whole first. The requested text resolves its
+            # own binding within that read, including after remote object I/O.
+            store, _ = self._execution
+            return read_operation(store.repo)
+        return read_sources(chain(self.documents.values(), getattr(self._materials, "documents", ())))
+
+    def execute(self, name, arguments, *, read_id, max_read_chars=PAGE_CHARS, default_read_chars=PAGE_CHARS):
+        with self._tool_scope(name):
             result = self._execute(
                 name,
                 arguments,
@@ -234,27 +230,7 @@ class SourceCorpus:
                         status=self.research_sources[args.source_id].status,
                     )
                 return {"error": "unknown_source_id"}
-            stop = len(doc.text) if args.end is None else args.end
-            if not 0 <= args.start < stop <= len(doc.text):
-                return {"error": "invalid_source_range", "source_length": len(doc.text)}
-            if type(max_read_chars) is not int or not PAGE_CHARS <= max_read_chars <= MAX_EXPLICIT_CHARS:
-                raise ContractError("invalid_source_tool_read_budget")
-            if type(default_read_chars) is not int or not PAGE_CHARS <= default_read_chars <= max_read_chars:
-                raise ContractError("invalid_source_tool_default_read_budget")
-            page_size = default_read_chars if args.end is None else max_read_chars
-            end = min(stop, args.start + page_size)
-            return dict(
-                passage=dict(
-                    read_id=read_id,
-                    source_id=args.source_id,
-                    source=doc.title,
-                    start=args.start,
-                    end=end,
-                    text=doc.text[args.start : end],
-                ),
-                source_length=len(doc.text),
-                next_start=end if end < stop else None,
-            )
+            return read_source(doc, args, read_id, max_read_chars, default_read_chars)
         if self.retrieval is not None:
             from podgen.retrieval import QueryRejected
 
