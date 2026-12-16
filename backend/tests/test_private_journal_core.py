@@ -36,7 +36,7 @@ def test_checkpoint_retry_is_exact_and_has_no_generic_projection(private):
 
     before = counts()
     first = commit(repo, project, command)
-    assert commit(repo, project, command) == dict(first, created=False)
+    assert commit(repo, project, command) == dict(first, created=False, head=None)
     assert counts() == before
     with pytest.raises(Conflict, match="different_content"):
         commit(repo, project, replace(command, data=dict(stage="other")))

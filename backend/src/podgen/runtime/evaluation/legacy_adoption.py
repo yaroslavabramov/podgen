@@ -6,7 +6,6 @@ from uuid import uuid5
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.persistence.database import one, query
 from podgen.persistence.private_journal.contracts import ChargeChange, Checkpoint, HeadChange, operation_id
-from podgen.persistence.private_journal.head import next_head
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.read_authorization import read_connection
 
@@ -60,8 +59,8 @@ def before_prepare(journal, run_id, stage, attempt_id, parent):
         data=dict(legacy_binding=dict(manifest_only=True)),
         head=HeadChange(phase="prepared"),
     )
-    commit(journal.repo, journal.project, command)
-    journal.execution.committed(run_id, next_head(None, command))
+    result = commit(journal.repo, journal.project, command)
+    journal.execution.committed(run_id, result["head"])
 
 
 def adopt(journal, root, invocation):
@@ -151,6 +150,6 @@ def adopt(journal, root, invocation):
         if charges
         else (),
     )
-    commit(journal.repo, journal.project, command)
-    journal.execution.committed(run_id, next_head(None, command))
+    result = commit(journal.repo, journal.project, command)
+    journal.execution.committed(run_id, result["head"])
     return journal.execution.current_head(run_id)

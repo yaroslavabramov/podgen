@@ -1,5 +1,7 @@
 """Fresh access checks over already frozen inputs, without reconstructing the corpus."""
 
+from copy import deepcopy
+
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
@@ -11,30 +13,26 @@ class OperationGuard:
         self.generation, self.journal = generation, journal
         self.command, self.manifest, self.materials = command, manifest, materials
         self.loader, self.checkpoint = loader, checkpoint
-        self.frozen_identity = self._identity()
+        self.frozen_identity = deepcopy(self._descriptors()) if self.supports_publication_snapshot else None
         self.prepared_admissions = None
         self.prepare_inputs()
 
-    def _identity(self):
-        if not isinstance(self.materials, ResearchMaterials):
-            return digest(self.materials.as_payload())
-        # Bind immutable descriptors, not corpus text. Content bytes are verified
-        # by their own read boundary; packet mutation must not change this run.
-        return digest(
-            dict(
-                packet=self.materials.packet.model_dump(mode="json"),
-                shared_ref=self.materials.shared_ref.model_dump(mode="json"),
-                fixed_ref=self.materials.fixed_ref.model_dump(mode="json")
-                if self.materials.fixed_ref
-                else None,
-                bindings=self.materials.document_bindings,
-                preparation=self.materials.preparation,
-                documents=[
-                    dict(path=doc.path, sha256=doc.sha256, ref=doc.ref.model_dump(mode="json"))
-                    for doc in self.materials.documents
-                ],
-            )
+    def _descriptors(self):
+        # Only the small, mutable descriptors need a snapshot. Document
+        # bodies are authenticated by the reader and may be several GB.
+        materials = self.materials
+        return (
+            materials.packet,
+            materials.shared_ref,
+            materials.fixed_ref,
+            materials.document_bindings,
+            materials.preparation,
+            tuple((doc.path, doc.sha256, doc.ref) for doc in materials.documents),
         )
+
+    def _verify_materials(self):
+        if self._descriptors() != self.frozen_identity:
+            raise Conflict("frozen_materials_changed")
 
     def admission_refs(self):
         references = []
@@ -73,7 +71,9 @@ class OperationGuard:
     def prepare_publication(self):
         """Validate in-memory ownership; the typed writer owns fresh SQL authorization."""
         self.checkpoint()
-        if self._identity() != self.frozen_identity:
+        if self.supports_publication_snapshot:
+            self._verify_materials()
+        elif digest(self.materials.as_payload()) != self.manifest["materials_hash"]:
             raise Conflict("frozen_materials_changed")
         if tuple(self.admission_refs()) != self.prepared_admissions:
             raise Conflict("execution_admissions_not_prepared")
@@ -92,8 +92,7 @@ class OperationGuard:
             if digest(self.loader(self.command).as_payload()) != self.manifest["materials_hash"]:
                 raise Conflict("frozen_materials_changed")
             return False
-        if self._identity() != self.frozen_identity:
-            raise Conflict("frozen_materials_changed")
+        self._verify_materials()
         self.prepare_inputs()
         return True
 
@@ -107,10 +106,5 @@ class OperationGuard:
     def __call__(self):
         if not self._prepare_action():
             return
-        from podgen.persistence.execution.live import authorize
-
-        row = self.journal.execution.sets[self.command.run_id]
-        self.journal.execution.publish(
-            lambda tx: authorize(self.journal.repo, tx, self.command.project_id, row["set_id"], action=True)
-        )
+        self.journal.execution.authorize_inputs(self.command.run_id, action=True)
         self.checkpoint()

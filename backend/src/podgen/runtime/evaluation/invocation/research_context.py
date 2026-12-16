@@ -10,11 +10,9 @@ from podgen.runtime.models import research_window
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.count_receipts import (
     CONTRACT,
+    CountRequest,
     ExactCount,
     PendingExactCount,
-    identity,
-    native_count,
-    provider_configuration,
 )
 from podgen.runtime.models.count_request import count_request
 from podgen.runtime.models.web_search import context_limit
@@ -72,8 +70,9 @@ class ResearchContext:
 
     def measured(self, body, index, label):
         key = digest(body)
-        count_identity = identity(body, self.profile)
-        saved = self.receipt(body)
+        request = CountRequest.build(body, self.profile)
+        count_identity = request.identity
+        saved = self._receipt(body, count_identity)
         if saved is not None:
             return saved.input_tokens
         phase = self.publication()
@@ -89,7 +88,7 @@ class ResearchContext:
         count_operation, recovery = candidate(self, phase, body, index, count_identity, admission_refs)
         native_blob = phase.blob(
             json.dumps(
-                native_count(body, self.profile.provider),
+                request.native,
                 ensure_ascii=False,
                 allow_nan=False,
                 separators=(",", ":"),
@@ -99,7 +98,7 @@ class ResearchContext:
             count_identity=count_identity,
             count_contract=CONTRACT,
             native_request_blob=native_blob.model_dump(mode="json"),
-            provider_configuration=provider_configuration(self.profile),
+            provider_configuration=request.configuration,
             turn_index=index,
             label=label,
             **recovery,
@@ -155,7 +154,7 @@ class ResearchContext:
                 count_contract=CONTRACT,
                 count_intent_ref=intent.model_dump(mode="json"),
                 native_request_blob=native_blob.model_dump(mode="json"),
-                provider_configuration=provider_configuration(self.profile),
+                provider_configuration=request.configuration,
                 **({"count_operation_id": str(count_operation)} if recovery else {}),
             ),
             reply=reply,
@@ -167,8 +166,8 @@ class ResearchContext:
             count_identity,
             count,
             receipt_phase,
-            native_count(body, self.profile.provider),
-            deepcopy(provider_configuration(self.profile)),
+            request.native,
+            request.configuration,
             reply,
         )
         # After durability, keep only the normal history reference. The pending
@@ -177,10 +176,13 @@ class ResearchContext:
         return count
 
     def receipt(self, body):
-        pending = self.pending_counts.get(identity(body, self.profile))
+        return self._receipt(body, CountRequest.build(body, self.profile).identity)
+
+    def _receipt(self, body, count_identity):
+        pending = self.pending_counts.get(count_identity)
         if pending is not None and not pending.phase.finished:
             return pending
-        saved = self.history.exact_count(identity(body, self.profile))
+        saved = self.history.exact_count(count_identity)
         if saved:
             return ExactCount(saved.reference, saved.data["count_identity"], saved.data["input_tokens"])
         from podgen.runtime.models.legacy_count_receipts import receipt
@@ -190,6 +192,7 @@ class ResearchContext:
 
     def request(self, body, index, segment_start, *, policy=None, prior_input_items=None):
         self.pending_events = []
+        count = None
         saved = self.history.context_plan(index)
         if saved:
             if saved.data["conversation_hash"] != digest(body):
@@ -209,9 +212,9 @@ class ResearchContext:
         result = (
             research_window.checkpoint_request(body, instructions=self.runtime_texts) if checkpoint else body
         )
-        required = (
-            self.measured(result, index, "checkpoint" if checkpoint else "normal") + self.profile.output_limit
-        )
+        if checkpoint or count is None:
+            count = self.measured(result, index, "checkpoint" if checkpoint else "normal")
+        required = count + self.profile.output_limit
         if (
             required > context_limit(result, self.profile)
             and checkpoint

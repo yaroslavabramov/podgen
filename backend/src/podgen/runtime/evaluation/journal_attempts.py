@@ -9,7 +9,6 @@ from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
 from podgen.persistence.private_journal.contracts import Checkpoint, HeadChange, operation_id
 from podgen.persistence.private_journal.encoding import archive_value
-from podgen.persistence.private_journal.head import next_head
 from podgen.persistence.private_journal.objects import prepare as prepare_bytes
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.read_authorization import read_connection
@@ -162,7 +161,7 @@ def prepare(
         ),
     )
     result = commit(journal.repo, journal.project, command)
-    journal.execution.committed(run_id, next_head(previous, command))
+    journal.execution.committed(run_id, result["head"])
     journal.execution.remember_checkpoint(command)
     if result["created"]:
         journal.execution.issued(invocation, raw, request)

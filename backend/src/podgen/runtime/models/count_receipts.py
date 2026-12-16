@@ -1,5 +1,6 @@
 """Exact native count identity and small handles to durable provider receipts."""
 
+from copy import deepcopy
 from dataclasses import dataclass
 
 from podgen.domain.canonical import digest
@@ -51,14 +52,24 @@ def provider_configuration(profile):
     }
 
 
+@dataclass(frozen=True)
+class CountRequest:
+    """The wire projection, configuration and fingerprint of a single input."""
+
+    native: dict
+    configuration: dict
+    identity: str
+
+    @classmethod
+    def build(cls, body, profile):
+        native = native_count(body, profile.provider)
+        configuration = deepcopy(provider_configuration(profile))
+        fingerprint = digest(dict(contract=CONTRACT, native_request=native, provider=configuration))
+        return cls(native, configuration, fingerprint)
+
+
 def identity(body, profile):
-    return digest(
-        dict(
-            contract=CONTRACT,
-            native_request=native_count(body, profile.provider),
-            provider=provider_configuration(profile),
-        )
-    )
+    return CountRequest.build(body, profile).identity
 
 
 @dataclass(frozen=True)
@@ -70,7 +81,8 @@ class ExactCount:
     def validate(self, journal, body, profile):
         from podgen.domain.canonical import load_unique_json
 
-        if self.identity != identity(body, profile):
+        request = CountRequest.build(body, profile)
+        if self.identity != request.identity:
             raise Conflict("count_receipt_request_changed")
         record = journal.read(self.reference)
         data = record["data"]
@@ -87,9 +99,7 @@ class ExactCount:
         native = load_unique_json(
             journal.read_blob(self.reference, BlobRef.model_validate(data["native_request_blob"]))
         )
-        if native != native_count(body, profile.provider) or data.get(
-            "provider_configuration"
-        ) != provider_configuration(profile):
+        if native != request.native or data.get("provider_configuration") != request.configuration:
             raise Conflict("count_receipt_native_request_changed")
         intent = journal.read(RuntimeRef.model_validate(data["count_intent_ref"]))
         if (
@@ -133,11 +143,10 @@ class PendingExactCount(ExactCount):
     def validate(self, journal, body, profile):
         from podgen.domain.canonical import load_unique_json
 
-        if self.identity != identity(body, profile) or not 0 <= self.input_tokens <= 2**63 - 1:
+        request = CountRequest.build(body, profile)
+        if self.identity != request.identity or not 0 <= self.input_tokens <= 2**63 - 1:
             raise Conflict("count_receipt_request_changed")
-        if self.native_request != native_count(
-            body, profile.provider
-        ) or self.configuration != provider_configuration(profile):
+        if self.native_request != request.native or self.configuration != request.configuration:
             raise Conflict("count_receipt_native_request_changed")
         if not 200 <= self.reply.status_code < 300:
             raise Conflict("count_receipt_binding_changed")

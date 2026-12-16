@@ -9,6 +9,7 @@ from podgen.runtime.models.count_request import count_request
 
 from .count_receipts import (
     CONTRACT,
+    CountRequest,
     ExactCount,
     PendingExactCount,
     identity,
@@ -19,14 +20,14 @@ from .count_receipts import (
 
 def prepare(phase, body, profile, admission_refs):
     request = count_request(body)
-    native = native_count(body, profile.provider)
-    native_blob = phase.blob(_bytes(native))
+    projection = CountRequest.build(body, profile)
+    native_blob = phase.blob(_bytes(projection.native))
     data = dict(
         request_blob=phase.blob(_bytes(request)).model_dump(mode="json"),
         count_contract=CONTRACT,
-        count_identity=identity(body, profile),
+        count_identity=projection.identity,
         native_request_blob=native_blob.model_dump(mode="json"),
-        provider_configuration=provider_configuration(profile),
+        provider_configuration=projection.configuration,
     )
     if admission_refs:
         data["runtime_admission_refs"] = [ref.model_dump(mode="json") for ref in admission_refs]

@@ -8,7 +8,6 @@ from podgen.domain.errors import Conflict
 from podgen.persistence.database import one
 from podgen.persistence.private_journal import access
 from podgen.persistence.private_journal.contracts import Checkpoint, HeadChange, operation_id
-from podgen.persistence.private_journal.head import next_head
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.read_authorization import read_connection
 
@@ -66,5 +65,5 @@ def adopt(journal, root, ref, record, raw, calls):
     )
     result = commit(journal.repo, journal.project, command)
     if result["created"]:
-        journal.execution.committed(root["run_id"], next_head(previous, command))
+        journal.execution.committed(root["run_id"], result["head"])
     return command.entry_id

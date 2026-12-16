@@ -97,7 +97,9 @@ class ExecutionSession:
         return self._head
 
     def committed(self, run_id, head):
-        self._head_run, self._head = run_id, head
+        # A replay acknowledges an old entry, never a new projection. Force
+        # the next read to observe the current database head in that case.
+        self._head_run, self._head = (run_id if head is not None else None), head
         self._issued = None
 
     def issued(self, row, body, record):

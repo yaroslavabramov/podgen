@@ -35,7 +35,7 @@ class _Replayed(Exception):
     """Stop the write transaction without acknowledging a new dispatch."""
 
     def __init__(self, row):
-        self.result = dict(row, created=False)
+        self.result = dict(row, created=False, head=None)
 
 
 def _resolve(tx, project, command, fingerprint):
@@ -130,6 +130,7 @@ def _publish(repo, project, command, body, fingerprint):
             entry_id=command.entry_id,
             content_hash=fingerprint,
             revision=publication.head["revision"],
+            head=publication.head,
             created=True,
         )
 

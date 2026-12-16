@@ -6,7 +6,6 @@ from uuid import uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.persistence.private_journal.head import next_head
 from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.writer import commit
 
@@ -166,7 +165,7 @@ class Publication:
                 run_id=self.run_id,
                 invocation_id=self.invocation["invocation_id"],
             )
-        self.journal.execution.committed(self.run_id, next_head(self.previous, command))
+        self.journal.execution.committed(self.run_id, result["head"])
         self.journal.execution.charges_committed(command)
         self.journal.execution.remember_checkpoint(command)
         row = dict(self.invocation)
