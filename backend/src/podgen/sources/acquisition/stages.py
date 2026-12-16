@@ -1,15 +1,18 @@
 """Durable per-document fetch and extraction stages."""
 
+import asyncio
 from contextlib import nullcontext
 
 import httpx
 
 from podgen.domain.acquisition import AcquiredSource
 from podgen.domain.contracts.common import BlobRef
+from podgen.domain.dispatch import before_external, is_hosted
 from podgen.domain.errors import ContractError
 from podgen.persistence.artifact_preparation import verified_bytes
 from podgen.sources.extraction.contracts import ExtractedDocument
 
+from .network import _check_ssrf
 from .persistence import load_original, save_original
 from .receipt_publication import RestrictedSourceBytes
 from .representation import save_representation
@@ -27,11 +30,12 @@ async def acquire_document(
         return AcquiredSource.model_validate(saved["source"]) if saved["source"] else None
     original = load_original(store, role, records[role + ":original"])
     if original is None:
-        from podgen.domain.dispatch import before_external
-
         async with local_slot if local_slot is not None and role == "browser" else nullcontext():
             before_external("source_fetch", f"{request.operation_id}:{role}")
             try:
+                if role == "jina" and is_hosted():
+                    # The reader receives the original URL inside its own request path.
+                    await asyncio.to_thread(_check_ssrf, request.url)
                 document = await fetcher.fetch(url, profile, headers=headers)
             except (ValueError, RuntimeError, OSError, TimeoutError, ImportError, httpx.HTTPError) as error:
                 return unavailable_document(store, role, error)
@@ -87,8 +91,6 @@ async def extract_document(
         return AcquiredSource.model_validate(saved["source"])
     extracted_record = records[role + ":extracted"]
     if extracted_record is None:
-        from podgen.domain.dispatch import before_external
-
         async with local_slot if local_slot is not None else nullcontext():
             before_external("source_extract", f"{request.operation_id}:{role}")
             try:

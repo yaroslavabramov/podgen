@@ -1,10 +1,12 @@
 import gzip
 import socket
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
 
 from podgen.domain.acquisition import AcquisitionProfile, FetchedDocument
+from podgen.domain.dispatch import bind, inherit
 from podgen.sources.acquisition import network
 from podgen.sources.acquisition.http import HttpSourceFetcher
 from podgen.sources.body import ByteLimitExceeded, decoded_body
@@ -61,6 +63,59 @@ def test_nonpublic_dns_is_rejected(monkeypatch, address):
 def test_disallowed_url_shape(public_dns, url):
     with pytest.raises(ValueError):
         network._check_ssrf(url)
+
+
+def test_hosted_source_policy_survives_nested_guards_and_stays_within_the_job(monkeypatch):
+    names = []
+
+    def resolve(host, *args):
+        names.append(host)
+        return [(None, None, None, None, ("93.184.216.34", 0))]
+
+    monkeypatch.setattr(network.socket, "getaddrinfo", resolve)
+    url = "https://example.org:8443/"
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with bind(lambda *_: None, hosted=True), bind(lambda *_: None):
+            with pytest.raises(ValueError, match="standard_port"):
+                pool.submit(inherit(network._check_ssrf), url).result()
+            with pytest.raises(ValueError, match="public_host"):
+                network._check_ssrf("https://service/")
+            for valid in ("https://example.org:443/", "http://example.org:80/"):
+                network._check_ssrf(valid)
+        pool.submit(network._check_ssrf, url).result()
+    assert names == ["example.org.", "example.org.", "example.org"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("forbidden", ["10.0.0.1", "169.254.169.254", "224.0.0.1", "fec0::1", "ff02::1"])
+async def test_hosted_connection_rejects_the_whole_mixed_dns_response(monkeypatch, forbidden):
+    monkeypatch.setattr(
+        network,
+        "_resolve_host_infos",
+        lambda host: [(None, None, None, None, (ip, 0)) for ip in ("93.184.216.34", forbidden)],
+    )
+
+    class Backend:
+        async def connect_tcp(self, *args, **kwargs):
+            pytest.fail("Mixed DNS response reached the socket")
+
+    with bind(lambda *_: None, hosted=True), pytest.raises(ValueError, match="SSRF blocked"):
+        await network._SSRFGuardedNetworkBackend(Backend()).connect_tcp("example.org", 443)
+
+
+@pytest.mark.asyncio
+async def test_hosted_redirect_cannot_change_to_a_nonstandard_port(public_dns):
+    calls = []
+
+    def respond(request):
+        calls.append(request.url)
+        return httpx.Response(302, headers={"location": "https://example.org:80/next"})
+
+    with bind(lambda *_: None, hosted=True), pytest.raises(ValueError, match="standard_port"):
+        await HttpSourceFetcher(transport=httpx.MockTransport(respond)).fetch(
+            "https://example.org/", AcquisitionProfile(enable_browser=False)
+        )
+    assert len(calls) == 1
 
 
 def test_dns_retries_keep_validated_addresses(monkeypatch):

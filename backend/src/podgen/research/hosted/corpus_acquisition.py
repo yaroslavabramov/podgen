@@ -7,7 +7,9 @@ from pydantic import Field
 
 from podgen.domain.contracts.common import ArtifactRef, Contract
 from podgen.domain.contracts.evidence import SourceRights
+from podgen.domain.dispatch import is_hosted
 from podgen.domain.errors import ContractError
+from podgen.sources.acquisition.network import validate_destination
 from podgen.sources.acquisition.service import acquire_source
 
 from .corpus_documents import acquire_documents
@@ -21,6 +23,8 @@ class CorpusAcquisition(Contract):
 
 def document_url(url):
     """Only normalize transport-equivalent parts; preserve path, query and their case."""
+    if is_hosted():
+        validate_destination(url)
     parsed = urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
         raise ContractError("research_invalid_source_url")

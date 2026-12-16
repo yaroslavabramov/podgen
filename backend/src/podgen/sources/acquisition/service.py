@@ -1,12 +1,13 @@
 """Acquire saved versions of research URLs without rerunning successful fetches."""
 
 from podgen.domain.acquisition import LEGACY_REQUEST, AcquisitionRequest, AcquisitionResult
+from podgen.domain.dispatch import is_hosted
 from podgen.sources.extraction.extract import DocumentExtractors
 
 from .browser import BrowserSourceFetcher
 from .flow import AcquisitionFlow, FetchStep
 from .http import HttpSourceFetcher
-from .network import _check_ssrf
+from .network import _check_ssrf, validate_destination
 from .stages import acquire_document, saved_extracted_text
 from .store import AcquisitionStore
 
@@ -23,7 +24,12 @@ async def acquire_source(
         if store.initial["request"] is not None:
             request = AcquisitionRequest.model_validate(store.initial["request"])
         try:
-            _check_ssrf(request.url)
+            # Hosted DNS belongs to the authorized fetch. Recovery from saved
+            # bytes and a provider's already captured page need no live lookup.
+            if is_hosted():
+                validate_destination(request.url)
+            else:
+                _check_ssrf(request.url)
         except ValueError as error:
             result = AcquisitionResult(
                 acquisition_record_ref=store.ref("request"),

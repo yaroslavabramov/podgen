@@ -6,7 +6,7 @@ import os
 from collections import defaultdict
 from decimal import Decimal
 
-from podgen.domain.dispatch import publishing
+from podgen.domain.dispatch import is_hosted, publishing
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import now
 from podgen.research.hosted.receipt import exchanges, metadata, read_body
@@ -14,7 +14,7 @@ from podgen.sources.acquisition.batch import run_batch
 from podgen.sources.acquisition.service import acquire_source
 
 from .client import KEY, charge
-from .pages import Page, targets, usable_pages
+from .pages import Page, allowed_targets, targets, usable_pages
 
 VERSION = "exa-contents/1"
 PLAN = "contents:plan"
@@ -71,7 +71,7 @@ class Contents:
         self.journal.put(PLAN, plan)
         return plan
 
-    async def _load(self, key, urls):
+    async def _load(self, key, urls, *, recovered):
         body = dict(urls=urls, text=True)
         journal = self.journal
         intent, receipt = key + ":intent", key + ":receipt"
@@ -87,6 +87,9 @@ class Contents:
                 record = saved[receipt]
                 data = _parse(read_body(self.sources, key, record))
         if intent not in saved:
+            if recovered and is_hosted() and set(urls) != await allowed_targets(urls, self._check):
+                # Never edit a pinned batch. Fall back to guarded native acquisition.
+                return {}, None
             if not os.getenv(KEY):
                 raise ContractError("exa_credential_missing")
             with publishing("exa_contents", f"{journal.run_id}:{key}"):
@@ -106,6 +109,7 @@ class Contents:
 
     async def acquire_batch(self, items, process):
         plan = self.sources.get(PLAN)
+        recovered = plan is not None
         if plan is None:
             plan = await self._plan(items)
         if plan["contract"] != VERSION:
@@ -126,7 +130,7 @@ class Contents:
             group = [u for target in urls for u in originals[target]]
             if not group:
                 continue
-            pages, stamp = await self._load(f"contents:{i}", urls)
+            pages, stamp = await self._load(f"contents:{i}", urls, recovered=recovered)
 
             async def acquire(repo, project, request, *, pages=pages, stamp=stamp):
                 link = plan["links"][request.url]

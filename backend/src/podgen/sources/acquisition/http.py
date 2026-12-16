@@ -6,6 +6,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 
 from podgen.domain.acquisition import FetchedDocument
+from podgen.domain.dispatch import before_external, is_hosted
 from podgen.persistence.repository import timestamp
 
 from .network import GuardedTransport, _check_ssrf
@@ -40,7 +41,14 @@ class HttpSourceFetcher:
             ) as client:
                 current, redirects = url, []
                 for hop in range(profile.max_redirects + 1):
-                    _check_ssrf(current)
+                    if is_hosted():
+                        # The initial request is authorized by acquire_document. A redirect
+                        # starts a new network action, even when it stays on the same host.
+                        if hop:
+                            before_external("source_fetch", self.identity)
+                        await asyncio.to_thread(_check_ssrf, current)
+                    else:
+                        _check_ssrf(current)
                     async with client.stream("GET", current, headers=request_headers) as response:
                         response_headers = {
                             k.lower(): v for k, v in response.headers.items() if k.lower() != "set-cookie"
@@ -52,7 +60,8 @@ class HttpSourceFetcher:
                             if not location:
                                 raise ValueError("source_redirect_without_location")
                             target = urljoin(str(response.url), location)
-                            _check_ssrf(target)
+                            if not is_hosted():
+                                _check_ssrf(target)
                             redirects.append(
                                 dict(
                                     url=str(response.url),

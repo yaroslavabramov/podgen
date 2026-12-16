@@ -6,10 +6,12 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+from podgen.domain.dispatch import DispatchStopped, bind
 from podgen.research.exa import pages
 from podgen.research.exa.client import Client
-from podgen.research.exa.contents import Contents, costs
+from podgen.research.exa.contents import PLAN, Contents, costs
 from podgen.research.hosted.transport import Response
+from podgen.sources.acquisition import network
 from tests.hosted_research_support import MemoryJournal
 from tests.source_acquisition_support import ARTICLE
 
@@ -25,6 +27,102 @@ def journal():
     journal = MemoryJournal()
     journal.put("result", dict(status="completed"))
     return journal
+
+
+@pytest.mark.asyncio
+async def test_hosted_batch_excludes_disallowed_direct_and_redirected_targets(journal, monkeypatch):
+    public = "https://example.org/story"
+    urls = [
+        public,
+        "https://other.example.org:8443/",
+        "http://private.example.org/",
+        pages.GEMINI_REDIRECT + "k",
+    ]
+    gets, posts = [], []
+
+    def resolve(host):
+        address = "10.0.0.1" if host == "private.example.org" else "93.184.216.34"
+        return [(None, None, None, None, (address, 0))]
+
+    def hop(request):
+        gets.append(str(request.url))
+        return httpx.Response(302, headers={"location": "http://example.org:8080/next"})
+
+    def contents(body):
+        posts.append(body)
+        return Response(200, {}, b'{"results":[]}')
+
+    async def process(url, acquire):
+        pass  # Observe connector planning independently of native acquisition.
+
+    monkeypatch.setattr(pages, "GuardedTransport", lambda: httpx.MockTransport(hop))
+    monkeypatch.setattr(pages, "_check_ssrf", network._check_ssrf)
+    monkeypatch.setattr(network, "_resolve_host_infos", resolve)
+    loader = Contents(journal, SimpleNamespace(contents=contents), lambda: None, source_key="result")
+    with bind(lambda *_: None, hosted=True):
+        await loader.acquire_batch(urls, process)
+    assert gets == [urls[-1]]
+    assert posts == [dict(urls=[public], text=True)]
+
+
+@pytest.mark.asyncio
+async def test_hosted_dns_groups_check_the_live_grant_and_coalesce_only_safe_aliases(monkeypatch):
+    allowed = ["https://example.org/" + str(i) for i in range(5)]
+    others = [f"https://s{i}.example.org/" for i in range(5)]
+    lookups = []
+    monkeypatch.setattr(pages, "_check_ssrf", lookups.append)
+
+    def authorize(*_):
+        if lookups:
+            raise DispatchStopped("revoked")
+
+    with bind(authorize, hosted=True), pytest.raises(DispatchStopped, match="revoked"):
+        await pages.allowed_targets([*allowed, "https://example.org:8443/", *others], lambda: None)
+    assert set(lookups) == {allowed[0], *others[:4]}
+
+
+@pytest.mark.asyncio
+async def test_hosted_google_revocation_stops_target_dns(monkeypatch):
+    lookups, requests = [], []
+    link = pages.GEMINI_REDIRECT + "k"
+    monkeypatch.setattr(pages, "_check_ssrf", lookups.append)
+
+    def redirect(request):
+        requests.append(str(request.url))
+        return httpx.Response(302, headers={"location": "https://example.org/next"})
+
+    def authorize(*_):
+        if requests:
+            raise DispatchStopped("revoked")
+
+    monkeypatch.setattr(pages, "GuardedTransport", lambda: httpx.MockTransport(redirect))
+    with bind(authorize, hosted=True), pytest.raises(DispatchStopped, match="revoked"):
+        await pages.targets([link], lambda: None, batch_size=10)
+    assert requests == lookups == [link]
+
+
+@pytest.mark.asyncio
+async def test_hosted_resume_cannot_forward_a_now_private_target(journal, monkeypatch):
+    urls = ["https://example.org/story"]
+    fallbacks = []
+
+    async def fallback(repo, project, request):
+        fallbacks.append(request.url)
+
+    async def process(url, acquire):
+        await acquire(None, None, SimpleNamespace(url=url))
+
+    client = SimpleNamespace(contents=lambda _: pytest.fail("Previously approved URL became private"))
+    loader = Contents(journal, client, lambda: None, fallback, source_key="result")
+    with bind(lambda *_: None, hosted=True):
+        plan = await loader._plan(urls)
+        monkeypatch.setattr(pages, "_check_ssrf", network._check_ssrf)
+        monkeypatch.setattr(
+            network, "_resolve_host_infos", lambda _: [(None, None, None, None, ("10.0.0.1", 0))]
+        )
+        await loader.acquire_batch(urls, process)
+    assert fallbacks == urls
+    assert journal.get(PLAN) == plan and journal.get("contents:0:intent") is None
 
 
 @pytest.mark.asyncio
