@@ -253,6 +253,27 @@ def test_compiled_resources_include_only_requested_roots_after_unrelated_warm_re
     archive_write(repo, project, write)
 
 
+def test_metadata_only_evaluator_record_protects_existing_forward_consumer(repo, scope):
+    project = scope[0]
+    root, consumer = reference(), reference()
+    derived = blob(repo, project, b"SYNTHETIC existing consumer bytes")
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            "INSERT INTO runtime_records VALUES(:p,:r,:k,CAST(:body AS json),'project')",
+            p=project,
+            r=consumer.record_id,
+            k=consumer.record_kind,
+            body=json_text(dict(parent=root.model_dump(mode="json"), blob=derived.model_dump(mode="json"))),
+        )
+    public = generation(repo)
+    with repo.database.read_transaction() as tx:
+        public._check_blob(tx, project, derived)
+    repo.append_runtime(project, root, {"text": "private"}, audience="evaluator")
+    with repo.database.read_transaction() as tx, pytest.raises(AccessDenied):
+        public._check_blob(tx, project, derived)
+
+
 def test_late_import_alias_reclassification_updates_both_views_without_primary_input_taint(repo, scope):
     project, public = scope[0], generation(repo)
     protected = blob(repo, project, b"SYNTHETIC protected shared SHA")

@@ -11,6 +11,7 @@ from podgen.domain.references import walk_values
 from podgen.persistence.project_access import EVALUATION_ROLES, LOCK_MEMBER, WRITE_ROLES, require_evaluation
 
 from .database import json_text, one, query
+from .privacy_graph import HAS_RUNTIME_CONSUMERS
 
 
 def publish_runtime(repo, project, ref, payload, audience, *, replay):
@@ -65,11 +66,17 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
         # Replaying it must pass the same audience checks as a new publication.
         validate_runtime_inputs(repo, tx, project, (ref,), audience)
         return ref
-    validate_runtime_inputs(repo, tx, project, (linked for _, _, linked in walk_values(payload)), audience)
-    query(
+    links = tuple(linked for _, _, linked in walk_values(payload))
+    validate_runtime_inputs(repo, tx, project, links, audience)
+    # INSERT sees pre-existing forward references under the project write fence.
+    # An isolated metadata record has no bytes to classify or aliases to update.
+    check_links = audience == "evaluator" and not any(isinstance(link, BlobRef) for link in links)
+    result = query(
         tx,
-        "INSERT INTO runtime_records VALUES(:p,:r,:k,CAST(:body AS json),:a)",
-        p=project,
+        "INSERT INTO runtime_records VALUES(:project,:r,:k,CAST(:body AS json),:a)"
+        + (f" RETURNING {HAS_RUNTIME_CONSUMERS}" if check_links else ""),
+        project=project,
+        runtimes=[ref.record_id],
         r=ref.record_id,
         k=ref.record_kind,
         body=json_text(payload),
@@ -81,10 +88,10 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
     from .read_authorization import invalidate_publication_facts
 
     invalidate_publication_facts(repo, tx, effect=Append(runtimes=((project, ref.record_id),)))
-    if audience == "evaluator":
-        from .classification import classify_evaluator
+    if audience == "evaluator" and (not check_links or result.scalar_one()):
+        from .classification import classify_evaluator_batch
 
-        classify_evaluator(tx, project, runtime_id=ref.record_id)
+        classify_evaluator_batch(tx, project, [ref.record_id])
     record_intent_insert(tx)
     return ref
 

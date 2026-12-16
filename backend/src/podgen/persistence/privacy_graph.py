@@ -21,6 +21,10 @@ SELECT 'input_set',set_id::text,'runtime',identity FROM execution_input_resource
 WHERE project_id=:project AND owner_project_id=:project AND privacy_required
  AND resource_kind='runtime' AND identity=ANY(CAST(CAST(:runtimes AS uuid[]) AS text[]))
 """
+# A new record without byte references can only affect privacy through
+# consumers that already point to it. Check the same edges as the full walk.
+HAS_RUNTIME_CONSUMERS = f"EXISTS({_RUNTIME_EDGES})"
+
 _RUNTIME_BYTES = "project_id=:project AND record_id=ANY(CAST(:runtimes AS uuid[])) AND is_owned"
 _BLOB_EDGES = """
 SELECT 'runtime', record_id::text, 'blob', sha256 FROM runtime_blob_refs
