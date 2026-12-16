@@ -22,7 +22,10 @@ class Metrics:
         )
         pool = database.engine.pool
         self.gauge("database_connections", "Checked-out pooled connections.").set_function(pool.checkedout)
-        self.gauge("database_pool_limit", "Configured pooled connections.").set_function(pool.size)
+        if database.connection_limit is not None:
+            self.gauge("database_pool_limit", "Maximum pooled connections including bursts.").set(
+                database.connection_limit
+            )
         self.statements = Counter(
             "podgen_database_statements", "Application statements sent to PostgreSQL.", registry=self.registry
         )

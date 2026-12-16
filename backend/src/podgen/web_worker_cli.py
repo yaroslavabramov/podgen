@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 
 from podgen.persistence.database import Database
 from podgen.persistence.repository import Repository
+from podgen.sources.acquisition.batch import DOCUMENT_WORKERS
 from podgen.web.config import WebConfig
 from podgen.web.funding import Funding
 from podgen.web.jobs import Queue
@@ -17,6 +18,20 @@ from podgen.web.service.metrics import WorkerMetrics
 from podgen.web.storage import open_store
 from podgen.web.store import WebStore
 from podgen.web.worker import Worker
+
+
+def worker_database(config, *, command_slots, preview_slots):
+    if not config.hosted:
+        return Database(config.database_url)
+    # A writing tool can open a child corpus while the episode, writing run
+    # and material request each hold an advisory lock. Each concurrent fetch
+    # holds another lock. One short transaction must still be able to progress.
+    command = 4 + DOCUMENT_WORKERS + 1
+    # Preview writing and recording run serially, with one lock and one write.
+    preview = 2 if config.enable_paid_previews else 0
+    # Keep room for the scheduler and a probe. LISTEN owns a separate session.
+    limit = command_slots * command + preview_slots * preview + 2
+    return Database.for_service(config.database_url, "worker", connections=limit)
 
 
 def build_worker(config, database, objects, *, command_slots, preview_slots):
@@ -59,10 +74,9 @@ def run(args):
     )
     if config.hosted:
         runtime.configure_logging()
-        database = Database.for_service(config.database_url, "worker", connections=8)
     else:
         logging.basicConfig(level=logging.INFO)
-        database = Database(config.database_url)
+    database = worker_database(config, command_slots=args.command_slots, preview_slots=args.preview_slots)
     with ExitStack() as stack:
         stack.callback(database.engine.dispose)
         objects = open_store(config.objects)
