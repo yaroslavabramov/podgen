@@ -55,11 +55,15 @@ def replace_expansion(repo, tx, row, *, batch=None):
     resources, versions = compile_resources(repo, tx, row["project_id"], normalize(row["roots"]), batch=batch)
     query(
         tx,
-        "DELETE FROM execution_input_resources WHERE project_id=:p AND set_id=:s",
+        "UPDATE execution_input_points SET active=false WHERE project_id=:p AND set_id=:s AND active",
         p=row["project_id"],
         s=row["set_id"],
     )
-    store(tx, row, resources, versions)
+    # Repairs own a new series. They can share only with earlier repairs of
+    # the same run from this very snapshot, never with an untouched successor.
+    saved = store(tx, row, resources, versions, previous=batch.stored if batch else None)
+    if batch:
+        batch.stored = saved
 
 
 def _extend(repo, tx, row, previous, additions):

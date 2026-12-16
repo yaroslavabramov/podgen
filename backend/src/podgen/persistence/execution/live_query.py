@@ -3,26 +3,32 @@
 from .entry_denials import ENTRY_DENIED
 
 _TOPOLOGY = """
-WITH requested AS NOT MATERIALIZED (
- {requested}
+WITH requested AS MATERIALIZED (
+ SELECT q.*,p.run_id,p.series_id,p.ordinal
+ FROM ({requested}) q LEFT JOIN execution_input_points p
+ ON p.project_id=:p AND p.set_id=q.set_id AND p.active
 ), owners AS MATERIALIZED (
  -- Seek the next distinct owner in the resource index. Reading every resource
  -- here would make an evaluator's role check proportional to document count.
- WITH RECURSIVE next_owner(set_id,owner_id) AS (
-   SELECT q.set_id,o.owner_project_id FROM requested q CROSS JOIN LATERAL (
-     SELECT owner_project_id FROM execution_input_resources
-     WHERE project_id=:p AND set_id=q.set_id ORDER BY owner_project_id LIMIT 1
+ WITH RECURSIVE next_owner(set_id,run_id,series_id,ordinal,owner_id) AS (
+   SELECT q.set_id,q.run_id,q.series_id,q.ordinal,o.owner_project_id
+   FROM requested q CROSS JOIN LATERAL (
+     SELECT owner_project_id FROM execution_series_resources
+     WHERE project_id=:p AND run_id=q.run_id AND series_id=q.series_id AND ordinal<=q.ordinal
+     ORDER BY owner_project_id LIMIT 1
    ) o
    UNION ALL
-   SELECT n.set_id,o.owner_project_id FROM next_owner n CROSS JOIN LATERAL (
-     SELECT owner_project_id FROM execution_input_resources WHERE project_id=:p AND set_id=n.set_id
-     AND owner_project_id>n.owner_id ORDER BY owner_project_id LIMIT 1
+   SELECT n.set_id,n.run_id,n.series_id,n.ordinal,o.owner_project_id
+   FROM next_owner n CROSS JOIN LATERAL (
+     SELECT owner_project_id FROM execution_series_resources
+     WHERE project_id=:p AND run_id=n.run_id AND series_id=n.series_id AND ordinal<=n.ordinal
+       AND owner_project_id>n.owner_id ORDER BY owner_project_id LIMIT 1
    ) o
  )
  SELECT set_id,owner_id FROM next_owner
 ), tracked AS MATERIALIZED (
  -- A malformed or incomplete legacy map is never evidence of freshness.
- SELECT q.set_id,o.owner_id,x.owner_versions,
+ SELECT q.*,o.owner_id,x.owner_versions,
    CASE WHEN jsonb_typeof(x.owner_versions -> o.owner_id::text)='number'
      AND (x.owner_versions ->> o.owner_id::text) ~ '^[0-9]+$'
      AND (x.owner_versions -> o.owner_id::text) <= to_jsonb(p.validity_version)
@@ -43,9 +49,9 @@ WITH requested AS NOT MATERIALIZED (
    SELECT changed_at FROM execution_dependency_changes WHERE project_id=t.owner_id
    ORDER BY changed_at DESC LIMIT 1
  ) THEN EXISTS (
-   SELECT 1 FROM execution_input_resources r
-   WHERE r.project_id=:p AND r.set_id=t.set_id AND r.owner_project_id=t.owner_id
-    AND r.resource_kind='artifact'
+   SELECT 1 FROM execution_series_resources r
+   WHERE r.project_id=:p AND r.run_id=t.run_id AND r.series_id=t.series_id AND r.ordinal<=t.ordinal
+    AND r.owner_project_id=t.owner_id AND r.resource_kind='artifact'
     AND EXISTS (
       SELECT 1 FROM execution_dependency_changes c WHERE c.project_id=t.owner_id
        AND c.subject_id=r.identity::uuid AND c.changed_at>t.version
@@ -70,9 +76,12 @@ _DECISION = f"""
  FROM (SELECT DISTINCT owner_id FROM owners) o LEFT JOIN project_members m
  ON m.project_id=o.owner_id AND m.actor_id=:actor
 ), scopes AS MATERIALIZED (
- SELECT t.set_id,q.action,o.*,o.entries OR o.blobs AS check_entries,
+ -- The longest requested prefix covers the shorter ones for this action.
+ -- Never extend a generation check to a later evaluation-only request.
+ SELECT t.run_id,t.series_id,t.ordinal,t.action,o.*,o.entries OR o.blobs AS check_entries,
    o.role IS NULL OR o.role <> ALL(:evaluation_roles) AS restricted
- FROM tracked t JOIN requested q USING(set_id) JOIN owners_live o USING(owner_id)
+ FROM (SELECT run_id,series_id,owner_id,action,max(ordinal) AS ordinal FROM tracked
+       GROUP BY run_id,series_id,owner_id,action) t JOIN owners_live o USING(owner_id)
 ), candidates AS MATERIALIZED (
  -- Resolve identities only for live checks and merge shared inputs once.
  SELECT s.owner_id,k.kind,r.subject,r.sha,s.check_entries,s.blobs,bool_or(r.guarded) AS guarded
@@ -86,9 +95,10 @@ _DECISION = f"""
    SELECT CASE WHEN k.kind<>'blob' THEN r.identity::uuid END AS subject,
      CASE WHEN k.kind='blob' THEN r.binding->>'sha256' END AS sha,
      r.read_required AND (r.purpose<>'evaluation' OR s.restricted) AS guarded
-   FROM execution_input_resources r
-   WHERE k.needed AND r.project_id=:p AND r.set_id=s.set_id AND r.owner_project_id=s.owner_id
-     AND r.resource_kind=k.kind AND (s.action OR r.purpose=:reader) OFFSET 0
+   FROM execution_series_resources r
+   WHERE k.needed AND r.project_id=:p AND r.run_id=s.run_id AND r.series_id=s.series_id
+     AND r.ordinal<=s.ordinal AND r.owner_project_id=s.owner_id AND r.resource_kind=k.kind
+     AND (s.action OR r.purpose=:reader) OFFSET 0
  ) r WHERE k.kind<>'blob' OR s.blobs OR r.guarded
  GROUP BY s.owner_id,k.kind,r.subject,r.sha,s.check_entries,s.blobs
 ), linked AS (
@@ -101,13 +111,19 @@ _DECISION = f"""
  WHERE c.kind='artifact' AND c.check_entries
 )
 SELECT ARRAY(SELECT set_id FROM stale ORDER BY set_id) AS stale_sets, NOT (
- EXISTS(SELECT 1 FROM execution_binding_exceptions e
-    JOIN execution_unmatched_bindings b USING(project_id,run_id,set_id,purpose,resource_kind,owner_project_id,identity)
-    JOIN requested q ON e.set_id=q.set_id
-    WHERE e.project_id=:p AND (q.action OR e.purpose=:reader))
+ -- Resolve only pending exceptions. Letting the planner pull this lookup up
+ -- can recheck every immutable target in an otherwise fully verified series.
+ EXISTS(SELECT 1 FROM execution_series_exceptions e
+    JOIN requested q ON e.run_id=q.run_id AND e.series_id=q.series_id AND e.ordinal<=q.ordinal
+    WHERE e.project_id=:p AND (q.action OR e.purpose=:reader) AND EXISTS (
+      SELECT 1 FROM execution_unmatched_series_bindings b
+      WHERE (b.project_id,b.run_id,b.series_id,b.purpose,b.resource_kind,b.owner_project_id,b.identity)
+          = (e.project_id,e.run_id,e.series_id,e.purpose,e.resource_kind,e.owner_project_id,e.identity)
+      OFFSET 0))
  OR EXISTS(SELECT 1 FROM scopes s CROSS JOIN LATERAL (
-   SELECT 1 FROM execution_input_resources r
-   WHERE r.project_id=:p AND r.set_id=s.set_id AND r.owner_project_id=s.owner_id
+   SELECT 1 FROM execution_series_resources r
+   WHERE r.project_id=:p AND r.run_id=s.run_id AND r.series_id=s.series_id AND r.ordinal<=s.ordinal
+     AND r.owner_project_id=s.owner_id
      AND r.resource_kind='membership' AND (s.action OR r.purpose=:reader)
      AND (s.role IS NULL OR (r.identity='evaluator' AND (r.purpose<>'evaluation' OR s.restricted)))
    LIMIT 1

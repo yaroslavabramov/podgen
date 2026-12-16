@@ -4,9 +4,25 @@ import io
 from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.execution.inputs import bind
+from podgen.persistence.database import query
+from podgen.persistence.execution.inputs import bind, refresh
 from podgen.persistence.execution.store import append
 from tests.support.model_step_publication import setup
+
+
+def isolated_series(repo, project, set_id):
+    """Isolate one projection before deliberately damaging its physical rows."""
+    refresh(repo, project, set_id)
+    with repo.database.read_transaction() as tx:
+        return query(
+            tx,
+            """SELECT series_id FROM execution_input_points p
+               WHERE project_id=:p AND set_id=:s AND active AND ordinal=0 AND NOT EXISTS (
+                 SELECT 1 FROM execution_input_points q
+                 WHERE q.project_id=p.project_id AND q.series_id=p.series_id AND q.ordinal>0)""",
+            p=project,
+            s=set_id,
+        ).scalar_one()
 
 
 def source(repo, project, value=b"SYNTHETIC full source"):

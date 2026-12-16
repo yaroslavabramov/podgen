@@ -183,6 +183,12 @@ def test_api_rebuilds_stale_dependencies_but_cannot_change_the_inputs(restricted
             str(project) in one(tx, "SELECT owner_versions FROM execution_input_expansions")["owner_versions"]
         )
         _denied(tx, "UPDATE execution_input_sets SET roots='[]'")
+        _denied(tx, "UPDATE execution_input_points SET series_id=gen_random_uuid()")
+        _denied(tx, "DELETE FROM execution_series_resources")
+        _denied(tx, "UPDATE execution_series_resources SET read_required=true")
+        with pytest.raises(IntegrityError) as in_use, tx.begin_nested():
+            tx.exec_driver_sql("DELETE FROM execution_input_points WHERE active")
+        assert in_use.value.orig.sqlstate == "23503"
         _denied(tx, "INSERT INTO execution_entries DEFAULT VALUES")
         _denied(tx, "DELETE FROM execution_record_withdrawals")
     with roles.owner.transaction() as tx:

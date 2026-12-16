@@ -13,6 +13,7 @@ from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind, refresh
 from podgen.persistence.private_journal.writer import commit
 from podgen.runtime.evaluation.audio.journal import AudioJournal
+from tests.support.execution_input_sets import isolated_series
 from tests.support.private_journal_core import private as private_fixture
 
 private = private_fixture
@@ -103,13 +104,14 @@ def test_stale_bindings_rebuild_and_privacy_only_resources_never_grant_a_read(pr
             s=set_id,
         )
     assert journal.get("source") == payload
+    series = isolated_series(repo, project, set_id)
     with repo.database.transaction() as tx:
         query(
             tx,
-            """UPDATE execution_input_resources SET read_required=false
-            WHERE project_id=:p AND set_id=:s AND resource_kind='artifact'""",
+            """UPDATE execution_series_resources SET read_required=false
+            WHERE project_id=:p AND series_id=:s AND resource_kind='artifact'""",
             p=project,
-            s=set_id,
+            s=series,
         )
     seen = []
 

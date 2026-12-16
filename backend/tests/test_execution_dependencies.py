@@ -21,7 +21,7 @@ from podgen.persistence.repository import timestamp
 from tests.factories import Factory
 from tests.support.catalog import catalog as catalog
 from tests.support.dependencies import accepted, event_for, report
-from tests.support.execution_input_sets import inputs, publish
+from tests.support.execution_input_sets import inputs, isolated_series, publish
 from tests.support.execution_input_sets import source as input_source
 from tests.support.migrations import migration_database as migration_database
 
@@ -111,13 +111,14 @@ def test_extension_preserves_purpose_and_rebuilds_incomplete_predecessor(repo, s
     promoted = extend(repo, project, root, original)
     compare_rebuild(repo, project, promoted)
     assert prior["set_id"] != promoted["set_id"]
+    series = isolated_series(repo, project, promoted["set_id"])
     with repo.database.transaction() as tx:
         query(
             tx,
-            """DELETE FROM execution_input_resources WHERE project_id=:p AND set_id=:s
+            """DELETE FROM execution_series_resources WHERE project_id=:p AND series_id=:s
                AND resource_kind='blob' AND identity=:key""",
             p=project,
-            s=promoted["set_id"],
+            s=series,
             key=blob.storage_key,
         )
     fresh, _ = input_source(repo, project, b"new generation")
@@ -133,7 +134,10 @@ def test_extension_includes_semantic_provenance_attached_after_initial_binding(r
     from tests.support.private_journal_core import prepare_private
 
     project = scope[0]
-    _, root, _, original, _ = inputs(repo, scope)
+    _, root, prior, original, _ = inputs(repo, scope)
+    existing, _ = input_source(repo, project, b"untouched successor")
+    successor = extend(repo, project, root, existing, "evaluation")
+    before = conditions(repo, project, successor)
     producer = prepare_private(repo, project)
     commit(repo, project, producer)
     with repo.database.transaction() as tx:
@@ -145,6 +149,8 @@ def test_extension_includes_semantic_provenance_attached_after_initial_binding(r
             r=original.record_id,
             entry=producer.entry_id,
         )
+    refresh(repo, project, prior["set_id"])
+    assert conditions(repo, project, successor) == before
     fresh, _ = input_source(repo, project, b"late semantic attachment")
     compare_rebuild(repo, project, extend(repo, project, root, fresh, "evaluation"))
 
@@ -167,6 +173,16 @@ def test_concurrent_extensions_keep_both_admissions_when_retried(repo, scope):
     assert len(final["roots"]) == len(prior["roots"]) + 2
     for ref in refs:
         assert dict(purpose="evaluation", ref=ref.model_dump(mode="json")) in final["roots"]
+    with repo.database.read_transaction() as tx:
+        points = query(
+            tx,
+            """SELECT series_id,ordinal,set_id FROM execution_input_points
+               WHERE project_id=:p AND run_id=:r AND active ORDER BY ordinal""",
+            p=project,
+            r=root["run_id"],
+        ).all()
+    assert len({point.series_id for point in points}) == 1
+    assert [point.set_id for point in points[-3:]] == [item["set_id"] for item in (prior, first, final)]
     compare_rebuild(repo, project, final)
 
 
@@ -374,8 +390,10 @@ def test_racing_repairs_touch_only_the_stale_generations_once(repo, scope, produ
 
 
 def test_upgrade_rechecks_a_revoked_legacy_replacement(migration_database, tmp_path, producer):
+    from podgen.persistence.batch_insert import insert_rows
     from podgen.persistence.database import json_text
     from podgen.persistence.execution.inputs import normalize
+    from podgen.persistence.execution.resources import compile_resources
     from podgen.persistence.objects import FileObjectStore
     from podgen.persistence.repository import Repository
     from tests.support.model_step_publication import create_run
@@ -406,7 +424,24 @@ def test_upgrade_rechecks_a_revoked_legacy_replacement(migration_database, tmp_p
             identity=digest(roots),
             roots=json_text(roots),
         )
-    refresh(repo, project, bound["set_id"])
+        # Seed the original flat 0043 projection before revoking its authority.
+        resources, versions = compile_resources(repo, tx, project, roots)
+        keys = dict(project_id=project, run_id=run.run_id, set_id=bound["set_id"])
+        insert_rows(
+            tx,
+            "execution_input_resources",
+            [dict(row, **keys, binding=json_text(row["binding"])) for row in resources],
+            json_columns=("binding",),
+        )
+        resource_hash = digest(
+            [dict(row, owner_project_id=str(row["owner_project_id"])) for row in resources]
+        )
+        insert_rows(
+            tx,
+            "execution_input_expansions",
+            [dict(keys, owner_versions=json_text(versions), resource_hash=resource_hash)],
+            json_columns=("owner_versions",),
+        )
     assert any(
         row["read_required"] and row["identity"] == str(replacement.ref.revision_id)
         for row in conditions(repo, project, bound)
@@ -416,6 +451,17 @@ def test_upgrade_rechecks_a_revoked_legacy_replacement(migration_database, tmp_p
 
     migrate("0044_execution_dependencies")
     assert DependencyLedger(repo).validity_version(project) == version
+    with db.read_transaction() as tx:
+        assert (
+            query(
+                tx,
+                "SELECT changed_at FROM execution_dependency_changes WHERE project_id=:p AND subject_id=:a",
+                p=project,
+                a=script.ref.revision_id,
+            ).scalar_one()
+            == version
+        )
+    migrate("0056_execution_input_series")
     with db.read_transaction() as tx, pytest.raises(StaleInputs):
         authorize(repo, tx, project, bound["set_id"], action=True)
     assert check_action(repo, project, bound)

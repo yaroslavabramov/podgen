@@ -109,13 +109,16 @@ def test_stale_replay_cannot_reset_completed_attempt_or_its_step(private):
 
 def test_projection_upgrade_and_rollback_preserve_in_flight_turn(migration_database, tmp_path):
     db, migrate = migration_database
-    migrate("0054_repair_batches")
+    # The current binder uses series. Restore the pre-0055 input layout
+    # before creating the in-flight 0054 journal entries.
+    migrate("0056_execution_input_series")
     project, actor = uuid4(), uuid4()
     with db.transaction() as tx:
         query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=actor)
     repo = Repository(db, FileObjectStore(tmp_path / "objects"), actor, purpose="evaluation")
     keys = _keys(project, prepare_private(repo, project))
+    migrate("0054_repair_batches", downgrade=True)
     with db.transaction() as tx:
         _append(tx, keys, 1, root=True, attempt=dict(stage="draft", status="prepared"))
         _append(tx, keys, 2, physical=dict(status="submitting", input_tokens=8))

@@ -25,6 +25,8 @@ GRANT SELECT ON
   evaluation_model_turns, evaluation_invocation_events, writing_outcome_validations,
   execution_entries, execution_heads, execution_attempt_states, execution_step_states,
   execution_provider_calls, execution_input_sets, execution_input_resources, execution_input_expansions,
+  execution_input_points, execution_series_resources, execution_series_exceptions,
+  execution_unmatched_series_bindings,
   execution_objects, execution_tool_results, execution_record_withdrawals, execution_entry_denials,
   execution_binding_exceptions, execution_unmatched_bindings, execution_dependency_changes,
   execution_state_inputs, web_workspaces, web_memberships, web_episodes, web_commands, web_auditions,
@@ -76,7 +78,9 @@ GRANT INSERT ON web_security_events TO podgen_api, podgen_operator;
 -- A reader can be first to encounter a stale dependency list after revalidation.
 -- Rebuild only the derived projection and its trigger-maintained exceptions.
 -- The API cannot write the immutable manifests, entries, or withdrawals.
-GRANT INSERT, DELETE ON execution_input_resources, execution_binding_exceptions TO podgen_api, podgen_worker;
+GRANT INSERT ON execution_series_resources TO podgen_api, podgen_worker;
+GRANT INSERT, DELETE ON execution_series_exceptions TO podgen_api, podgen_worker;
+GRANT INSERT, DELETE, UPDATE (active) ON execution_input_points TO podgen_api, podgen_worker;
 GRANT INSERT, UPDATE (owner_versions,resource_hash) ON execution_input_expansions TO podgen_api, podgen_worker;
 -- A committed outcome may predate validation or survive an interrupted certification.
 GRANT INSERT ON writing_outcome_validations TO podgen_api, podgen_worker;

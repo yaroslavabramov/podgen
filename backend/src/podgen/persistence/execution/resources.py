@@ -122,9 +122,14 @@ class Resources:
         for offset in range(0, len(identities), 64):
             rows = query(
                 tx,
-                """SELECT DISTINCT resource_kind,owner_project_id,identity,binding,read_required,privacy_required
-                FROM execution_input_resources
-                WHERE project_id=:p AND set_id=ANY(CAST(:sets AS uuid[])) AND purpose='evaluation'""",
+                """WITH parents AS (
+                    SELECT run_id,series_id,max(ordinal) AS ordinal FROM execution_input_points
+                    WHERE project_id=:p AND set_id=ANY(CAST(:sets AS uuid[])) AND active
+                    GROUP BY run_id,series_id
+                )
+                SELECT DISTINCT resource_kind,owner_project_id,identity,binding,read_required,privacy_required
+                FROM parents p JOIN execution_series_resources r USING(run_id,series_id)
+                WHERE r.project_id=:p AND r.ordinal<=p.ordinal AND r.purpose='evaluation'""",
                 p=owner,
                 sets=identities[offset : offset + 64],
             )
@@ -147,6 +152,7 @@ class GenerationBatch(ExitStack):
         super().__init__()
         self.repo, self.tx = repo, tx
         self.readers, self.previous, self.versions = {}, {}, {}
+        self.stored = None
 
     def reader(self, group, selected):
         # Collect walks every completed node. A narrower selection must never

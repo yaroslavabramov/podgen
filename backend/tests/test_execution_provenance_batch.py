@@ -14,6 +14,7 @@ from podgen.persistence.execution.inputs import bind
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.read_authorization import read_operation
 from tests.support.catalog import catalog as catalog_fixture
+from tests.support.execution_input_sets import isolated_series
 from tests.support.private_journal_core import private as private_fixture
 
 private = private_fixture
@@ -132,16 +133,17 @@ def test_unverified_binding_can_resolve_when_immutable_target_arrives(private):
 
     repo, project, command = private
     ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
+    series = isolated_series(repo, project, command.input_set_id)
     with repo.database.transaction() as tx:
         query(
             tx,
-            """INSERT INTO execution_input_resources
-            (project_id,run_id,set_id,purpose,resource_kind,owner_project_id,identity,binding,read_required,
+            """INSERT INTO execution_series_resources
+            (project_id,run_id,series_id,purpose,resource_kind,owner_project_id,identity,binding,read_required,
              privacy_required)
             VALUES(:p,:r,:s,'evaluation','runtime',:p,:id,'{"record_kind":"user_input"}',true,true)""",
             p=project,
             r=command.run_id,
-            s=command.input_set_id,
+            s=series,
             id=str(ref.record_id),
         )
         assert query(
@@ -158,14 +160,14 @@ def test_unverified_binding_can_resolve_when_immutable_target_arrives(private):
     # Repairing the row removes the exception; a rolled-back edit must restore
     # both the resource and its projected exception together.
     with repo.database.transaction() as tx:
-        scope = dict(p=project, s=command.input_set_id, id=str(ref.record_id))
+        scope = dict(p=project, s=command.input_set_id, series=series, id=str(ref.record_id))
         pending = """SELECT count(*) FROM execution_binding_exceptions
                      WHERE project_id=:p AND set_id=:s AND identity=:id"""
         with tx.begin_nested() as savepoint:
             query(
                 tx,
-                """UPDATE execution_input_resources SET binding=binding
-                         WHERE project_id=:p AND set_id=:s AND identity=:id""",
+                """UPDATE execution_series_resources SET binding=binding
+                         WHERE project_id=:p AND series_id=:series AND identity=:id""",
                 **scope,
             )
             assert query(tx, pending, **scope).scalar_one() == 0
@@ -173,8 +175,8 @@ def test_unverified_binding_can_resolve_when_immutable_target_arrives(private):
         assert query(tx, pending, **scope).scalar_one() == 1
         query(
             tx,
-            """DELETE FROM execution_input_resources
-                     WHERE project_id=:p AND set_id=:s AND identity=:id""",
+            """DELETE FROM execution_series_resources
+                     WHERE project_id=:p AND series_id=:series AND identity=:id""",
             **scope,
         )
         assert query(tx, pending, **scope).scalar_one() == 0

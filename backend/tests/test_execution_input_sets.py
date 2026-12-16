@@ -12,7 +12,7 @@ from podgen.persistence.execution.inputs import bind, normalize
 from podgen.persistence.execution.live import authorize
 from podgen.persistence.execution.objects import OwnedBlob
 from podgen.persistence.read_authorization import authorized_read
-from tests.support.execution_input_sets import inputs, publish, source
+from tests.support.execution_input_sets import inputs, isolated_series, publish, source
 
 
 @pytest.mark.parametrize(
@@ -235,10 +235,12 @@ def test_authorization_union_keeps_purposes_and_complete_bindings(repo, scope):
         audience="evaluator",
     )
     with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], False)])
+        # A later evaluation-only slice cannot extend the earlier action scope.
+        authorize_many(repo, tx, scope[0], [(first["set_id"], True), (second["set_id"], False)])
         with pytest.raises(AccessDenied):
             authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], True)])
     # The same artifact identity with a different binding must not be deduplicated.
+    series = isolated_series(repo, scope[0], second["set_id"])
     with repo.database.transaction() as tx:
         row = (
             query(
@@ -252,9 +254,11 @@ def test_authorization_union_keeps_purposes_and_complete_bindings(repo, scope):
         )
         query(
             tx,
-            "UPDATE execution_input_resources SET binding=jsonb_set(binding,'{artifact_id}',to_jsonb(CAST(:wrong AS text))) WHERE project_id=:p AND set_id=:s AND identity=:i AND resource_kind='artifact'",
+            """UPDATE execution_series_resources
+               SET binding=jsonb_set(binding,'{artifact_id}',to_jsonb(CAST(:wrong AS text)))
+               WHERE project_id=:p AND series_id=:s AND identity=:i AND resource_kind='artifact'""",
             p=scope[0],
-            s=second["set_id"],
+            s=series,
             i=row["identity"],
             wrong=str(uuid4()),
         )
