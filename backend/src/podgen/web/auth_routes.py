@@ -24,13 +24,13 @@ def _clear(response, cookie):
     response.delete_cookie(cookie, path="/", secure=True, httponly=True, samesite="lax")
 
 
-def accounts(database, objects, config, client):
+def accounts():
     router = APIRouter(prefix="/api", tags=["Accounts"])
-    install = Installer(database, objects, config.bundle, config.bundle_hash)
 
     @router.get("/auth/login", status_code=303, response_class=RedirectResponse)
-    def login():
-        url, cookie = client.begin(database)
+    def login(request: Request):
+        services = request.app.state
+        url, cookie = services.identity.begin(services.database)
         return _redirect(url, LOGIN_COOKIE, cookie, sessions.ATTEMPT_SECONDS)
 
     @router.get("/auth/callback", status_code=303, response_class=RedirectResponse)
@@ -38,8 +38,10 @@ def accounts(database, objects, config, client):
         params = request.query_params
         if any(len(params.getlist(key)) > 1 for key in ("code", "state", "iss")):
             raise LoginRequired()
-        identity = client.finish(
-            database,
+        services = request.app.state
+        config = services.config
+        identity = services.identity.finish(
+            services.database,
             request.cookies.get(LOGIN_COOKIE),
             state,
             code if "error" not in params else None,
@@ -49,20 +51,25 @@ def accounts(database, objects, config, client):
         def provision(tx, project, actor):
             if config.registration != "open" and identity.subject not in config.approved_subjects:
                 raise PermissionError
+            install = Installer(services.database, services.objects, config.bundle, config.bundle_hash)
             install(tx, project, actor)
 
-        secret = sessions.sign_in(database, identity, provision, previous=request.cookies.get(SESSION_COOKIE))
+        secret = sessions.sign_in(
+            services.database, identity, provision, previous=request.cookies.get(SESSION_COOKIE)
+        )
         response = _redirect("/", SESSION_COOKIE, secret, sessions.SESSION_SECONDS)
         _clear(response, LOGIN_COOKIE)
         return response
 
     @router.get("/session", response_model=views.Session)
     def session(request: Request):
-        return sessions.describe(database, request.cookies.get(SESSION_COOKIE))
+        return sessions.describe(request.app.state.database, request.cookies.get(SESSION_COOKIE))
 
     @router.post("/auth/logout", status_code=204, response_class=Response)
     def logout(request: Request, everywhere: bool = False):
-        sessions.logout(database, request.cookies.get(SESSION_COOKIE), everywhere=everywhere)
+        sessions.logout(
+            request.app.state.database, request.cookies.get(SESSION_COOKIE), everywhere=everywhere
+        )
         response = Response(status_code=204)
         _clear(response, SESSION_COOKIE)
         _clear(response, LOGIN_COOKIE)

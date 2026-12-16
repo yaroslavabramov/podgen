@@ -68,6 +68,7 @@ def build_worker(config, database, objects, *, command_slots, preview_slots):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", required=True)
     runtime.service_arguments(parser)
     parser.add_argument("--command-slots", type=int, default=1)
     parser.add_argument("--preview-slots", type=int, default=1)

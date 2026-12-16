@@ -227,8 +227,16 @@ def test_frontend_schema_describes_permissions_and_safe_public_data(platform, is
                     assert params["project_id"]["in"] == "path"
                 if path.endswith("/start"):
                     assert params["X-Podgen-Quote"]["required"]
-                if path.endswith("/audio"):
-                    assert {"206", "416"} <= op["responses"].keys()
+                if path.endswith(("/audio", "/sample")):
+                    assert {"Range", "If-Range"} <= params.keys()
+                    responses = op["responses"]
+                    assert {"206", "416"} <= responses.keys()
+                    assert "ETag" in responses["200"]["headers"]
+                    assert "Content-Range" in responses["206"]["headers"]
+                    if method == "get":
+                        assert {"audio/wav", "multipart/byteranges"} <= responses["206"]["content"].keys()
+                    else:
+                        assert "content" not in responses["206"]
                 if (
                     "200" in op["responses"]
                     and method == "get"

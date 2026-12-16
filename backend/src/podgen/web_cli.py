@@ -1,23 +1,30 @@
 """Serve one API process. Hosted installations require a trusted TLS terminator."""
 
 import argparse
+import json
 from contextlib import ExitStack
 
 import uvicorn
 from dotenv import load_dotenv
 
-from podgen.web.app import create_app
+from podgen.web.app import create_app, hosted_openapi
 from podgen.web.config import WebConfig
 from podgen.web.service import runtime, status
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--config")
+    mode.add_argument("--hosted-openapi", action="store_true", help="Print the hosted API schema and exit")
     runtime.service_arguments(parser)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8100)
     parser.add_argument("--trusted-proxy", help="Comma-separated proxy IP addresses or CIDRs for hosted mode")
     args = parser.parse_args()
+    if args.hosted_openapi:
+        print(json.dumps(hosted_openapi(), indent=2))
+        return
     with runtime.command_guard("service startup"):
         if args.env_file:
             load_dotenv(args.env_file, override=False)

@@ -18,7 +18,7 @@ from .contracts import ArchiveInput, CommandInput, EpisodeInput, HostedCommandIn
 from .funding import Quote, continuation
 from .input_types import Input
 from .jobs.notifications import episode_lanes
-from .route_types import AUDIO, QuoteHash
+from .route_types import QuoteHash, audio_response
 
 
 class PauseInput(Input):
@@ -207,8 +207,8 @@ def routes(*, hosted):
             ctx.store, ctx.config, identity, body, quote_hash=quote_hash, available=ctx.available
         )
 
-    @router.get("/{identity}/audio", response_class=Response, responses=AUDIO)
-    @router.head("/{identity}/audio", response_class=Response, responses=AUDIO)
+    @router.get("/{identity}/audio", **audio_response())
+    @router.head("/{identity}/audio", **audio_response(head=True))
     def audio(request: Request, ctx: Scope, identity: UUID, revision: int, download: bool = False):
         return playback.episode(request, ctx.store, identity, revision, download)
 

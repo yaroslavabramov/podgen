@@ -52,6 +52,37 @@ def _local(app, repo, config, voices, csrf):
     return router
 
 
+def _routes(app, api, *, hosted):
+    api.include_router(show_routes.routes(hosted=hosted))
+    api.include_router(casting_routes.routes(hosted=hosted))
+    api.include_router(episode_routes.routes(hosted=hosted))
+    app.include_router(api)
+    describe_browser(app, hosted=hosted)
+
+
+def _application(*, hosted, lifespan=None):
+    app = FastAPI(
+        title="Podgen",
+        version="2",
+        lifespan=lifespan,
+        responses=ERRORS,
+        docs_url=None if hosted else "/docs",
+        redoc_url=None if hosted else "/redoc",
+    )
+    handlers(app)
+    if hosted:
+        app.include_router(auth_routes.accounts())
+        api = APIRouter(prefix="/api/workspaces/{project_id}", dependencies=[Depends(workspace_path)])
+        api.include_router(auth_routes.workspaces())
+        _routes(app, api, hosted=True)
+    return app
+
+
+def hosted_openapi():
+    """Export the deployed route definitions without constructing service clients."""
+    return _application(hosted=True).openapi()
+
+
 def create_app(config, *, repository=None, voice_library=None, available=None, identity_transport=None):
     if config.hosted and (repository is not None or voice_library is not None):
         raise ValueError("hosted_api_has_no_installation_actor")
@@ -88,36 +119,23 @@ def create_app(config, *, repository=None, voice_library=None, available=None, i
                 objects.close()
                 database.engine.dispose()
 
-    app = FastAPI(
-        title="Podgen",
-        version="2",
-        lifespan=lifespan,
-        responses=ERRORS,
-        docs_url=None if config.hosted else "/docs",
-        redoc_url=None if config.hosted else "/redoc",
-    )
+    app = _application(hosted=config.hosted, lifespan=lifespan)
     app.state.database, app.state.objects, app.state.config = database, objects, config
     app.state.funding = Funding(config.funding)
     app.state.available = available or worker_available
-    handlers(app)
     if config.hosted:
-        client = AuthorizationCode(config.provider, config.client_secret, transport=identity_transport)
+        app.state.identity = AuthorizationCode(
+            config.provider, config.client_secret, transport=identity_transport
+        )
         app.state.loop = None
         app.state.traffic = Traffic(config.traffic)
         app.state.metrics = HTTPMetrics(database, app.state.traffic)
         app.add_middleware(BrowserBoundary, origin=config.provider.public_origin)
         app.add_middleware(RequestGate, traffic=app.state.traffic, metrics=app.state.metrics)
-        app.include_router(auth_routes.accounts(database, objects, config, client))
-        api = APIRouter(prefix="/api/workspaces/{project_id}", dependencies=[Depends(workspace_path)])
-        api.include_router(auth_routes.workspaces())
     else:
         repo = repository or Repository(database, objects, config.actor, purpose="evaluation")
         api = _local(app, repo, config, voice_library, secrets.token_urlsafe(32))
-    api.include_router(show_routes.routes(hosted=config.hosted))
-    api.include_router(casting_routes.routes(hosted=config.hosted))
-    api.include_router(episode_routes.routes(hosted=config.hosted))
-    app.include_router(api)
-    if not config.hosted and config.frontend.is_dir():
-        app.mount("/", StaticFiles(directory=config.frontend, html=True), name="frontend")
-    describe_browser(app, hosted=config.hosted)
+        _routes(app, api, hosted=False)
+        if config.frontend.is_dir():
+            app.mount("/", StaticFiles(directory=config.frontend, html=True), name="frontend")
     return app

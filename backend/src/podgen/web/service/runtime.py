@@ -19,7 +19,6 @@ def configure_logging():
 
 
 def service_arguments(parser):
-    parser.add_argument("--config", required=True)
     parser.add_argument("--env-file")
     parser.add_argument("--enable-paid-actions", action="store_true")
     parser.add_argument("--enable-paid-previews", action="store_true")

@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Request
 from pydantic import Field
 
 from podgen.domain.errors import Conflict, ContractError
@@ -16,7 +16,7 @@ from .casting.samples import VoiceSamples
 from .context import Configured, Scope
 from .funding import Quote
 from .input_types import Input, Nonempty
-from .route_types import AUDIO, QuoteHash
+from .route_types import QuoteHash, audio_response
 
 
 class AuditionInput(Input):
@@ -64,8 +64,8 @@ def routes(*, hosted):
         result = ctx.voices.public(ctx.voices.get(profile, identity))
         return VoiceSamples(ctx.store).attach(profile, [result])[0]
 
-    @router.get("/voices/{identity}/sample", response_class=Response, responses=AUDIO)
-    @router.head("/voices/{identity}/sample", response_class=Response, responses=AUDIO)
+    @router.get("/voices/{identity}/sample", **audio_response())
+    @router.head("/voices/{identity}/sample", **audio_response(head=True))
     def voice_sample(request: Request, ctx: Configured, identity: str, preset: str):
         return playback.sample(request, ctx.store, VoiceSamples(ctx.store), _profile(ctx, preset), identity)
 
@@ -126,8 +126,8 @@ def routes(*, hosted):
         def cancel(ctx: Scope, identity: UUID):
             return public(ctx.auditions.cancel(identity))
 
-    @router.get("/auditions/{identity}/audio", response_class=Response, responses=AUDIO)
-    @router.head("/auditions/{identity}/audio", response_class=Response, responses=AUDIO)
+    @router.get("/auditions/{identity}/audio", **audio_response())
+    @router.head("/auditions/{identity}/audio", **audio_response(head=True))
     def audio(request: Request, ctx: Scope, identity: UUID):
         return playback.audition(request, ctx.store, ctx.auditions, identity)
 

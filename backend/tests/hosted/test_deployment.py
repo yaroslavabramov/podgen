@@ -19,6 +19,18 @@ from .funding_support import policy
 BACKEND = Path(__file__).resolve().parents[2]
 
 
+def test_browser_schema_exports_offline_from_the_same_routes_as_the_hosted_api(platform, tmp_path):
+    exported = subprocess.run(
+        [sys.executable, "-B", "-m", "podgen.web_cli", "--hosted-openapi"],
+        cwd=tmp_path,
+        env={"PYTHONPATH": str(BACKEND / "src")},
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
+    assert json.loads(exported.stdout) == platform.openapi()
+
+
 def test_compose_keeps_browser_identity_out_of_generation():
     compose = yaml.safe_load((BACKEND / "deploy/compose.yaml").read_text())
     services = compose["services"]
