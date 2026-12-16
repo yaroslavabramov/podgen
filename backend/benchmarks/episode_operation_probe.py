@@ -4,7 +4,7 @@ From backend/, with PODGEN_TEST_DATABASE_URL pointing at an isolated migrated da
 PYTHONPATH=benchmarks:. python -m pytest 'benchmarks/test_episode_handoffs.py::test_handoffs[4]' \
   -p episode_operation_probe --episode-probe-output=../tmp/four
 Use --episode-server-sql when pg_stat_statements.track=all. Add --episode-check-budgets
-for handoff and audio cases. For the speech comparison use the test ID
+for document, handoff and audio cases. For the speech comparison use the test ID
 benchmarks/test_episode_operation_scaling.py::test_complete_episode_audio_growth[256-31]
 or select [610-8] or [6000-3]. Use one fresh output directory per case.
 The whole measurement
@@ -43,7 +43,13 @@ def check_budgets(summary):
         return
     invocations = [key for key in phases if key.startswith("run_")]
     if not invocations:
-        raise ValueError("Select a handoff or audio scaling case to check the release budgets")
+        # Document scaling keeps the writing and recording turns fixed.
+        [calls] = summary["provider_calls"]
+        documents = calls["fetch"]
+        total = phases["complete_episode_with_export_and_resume"]
+        assert total["sql_calls"] <= 940 + 39 * documents
+        assert sum(phase["transactions"] for phase in metrics.values()) <= 310 + 13 * documents
+        return
     # Include setup, export, completed resume and the unrelated policy control.
     returns = len(invocations) - 1
     total = phases["complete_episode_with_export_and_resume"]

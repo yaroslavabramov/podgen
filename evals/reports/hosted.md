@@ -12,6 +12,30 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Publication with multiple sources
+
+Compared with `5809d3c7`, the [editor order](../../backend/tests/hosted/test_order_lifecycle.py) went from 1,281 to 1,173 application statements and 409 to 389 transactions. Production accounted for 915 of the remaining statements. With the same 20 HTTP calls and provider counts the final WAV hash matched. The store read 3,289,148 → 3,281,875 bytes and published 1,691,963 in both runs. Two worker processes also finished two orders with 7.25 seconds of overlap, at most 10 sampled database sessions including the API, two active queries and no observed lock waits.
+
+The hosted pair on fresh databases recorded 2,364 → 2,124 PostgreSQL top-level calls, 1,988 → 1,987 nested calls, 177,802 → 71,309 shared block hits, 2,177,471 → 2,175,158 WAL bytes and 321 → 243 ms of top-level execution. Test time was 9.00 → 8.18 s and peak RSS rose from 991 to 1,122 MiB. The preceding pairs below were slower. No consistent latency or memory improvement is established.
+
+[Document scaling](../../backend/benchmarks/test_episode_operation_scaling.py) used two databases cloned from one empty migrated database, each running 32, 1 and 8 documents in that order. [Research returns](../../backend/benchmarks/test_episode_handoffs.py) used separate databases and included HTTP preparation and the unrelated history control. All cases include export and completed resume. The WAV hashes, provider and search counts matched within each pair. Each document case made one fetch per source, 17 counts, 17 model submissions, 10 tool calls, one research request and one synthesis. The document tests omit the hosted queue and browser flow.
+
+| Case | Client SQL | Transactions | PostgreSQL calls | Buffer hits | SQL ms | Peak MiB | Bytes read | Bytes published | Elapsed s | WAL bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 document | 991 → 943 | 311 | 1,760 → 1,643 | 80,053 → 70,734 | 282 → 273 | 1,234 → 1,192 | 2,395,685 | 1,361,842 | 5.8 → 6.18 | 2,086,385 → 2,078,646 |
+| 8 documents | 1,299 → 1,188 | 388 | 2,208 → 2,028 | 113,633 → 98,991 | 312 → 326 | 967 → 1,035 | 2,476,031 | 1,396,135 | 6.49 → 7.07 | 2,624,065 → 2,762,319 |
+| 32 documents | 2,472 → 2,142 | 687 | 3,943 → 3,530 | 235,331 → 182,096 | 517 → 440 | 1,224 → 995 | 2,752,425 | 1,513,975 | 10.04 → 8.52 | 4,518,547 → 4,519,339 |
+| 0 returns | 1,040 → 990 | 333 | 1,867 → 1,748 | 107,936 → 71,154 | 848 → 256 | 960 → 1,088 | 2,397,897 | 1,361,576 | 17.24 → 8.17 | 2,172,852 → 2,174,793 |
+| 1 return | 1,497 → 1,435 | 480 | 2,606 → 2,475 | 97,086 → 91,352 | 924 → 297 | 1,044 → 1,240 | 2,420,487 | 1,367,205 | 18.52 → 8.29 | 2,462,689 → 2,541,359 |
+| 2 returns | 1,937 → 1,862 | 625 | 3,440 → 3,177 | 158,330 → 121,918 | 1,399 → 416 | 912 → 941 | 2,443,198 | 1,372,834 | 25.18 → 10.09 | 2,680,801 → 2,770,458 |
+| 4 returns | 2,810 → 2,708 | 907 | 5,030 → 4,756 | 273,318 → 167,133 | 2,292 → 550 | 994 → 1,044 | 2,488,378 | 1,384,092 | 29.68 → 12.11 | 3,213,824 → 3,207,845 |
+
+Publication loads the receipt and its parents together. Byte checks use the locked registration rows in the same transaction. Each page writes independent relations and outbox events together after their parents. The project version advances once by the number of inserted revisions. Replay leaves both the version and events unchanged. Original and extracted bytes keep separate recovery points.
+
+An exploratory run on a reused database gave 2,450 → 2,143 statements for 32 documents, with buffer hits rising from 276,435 to 453,172. The largest increase was in project-locking statements. The table uses matched initial database states. Plans and buffer costs on a long-lived deployment remain unqualified.
+
+Across 1 to 32 documents, the average extra cost fell from 47.8 to 38.7 statements per source. The [probe](../../backend/benchmarks/episode_operation_probe.py) checks document budgets with `--episode-check-budgets`. Completed handoff resume still costs four statements. The cost per additional research return remains about 430 statements. The 53-document retained replay lacks the admission dump in this checkout. These fixture tests do not establish production throughput.
+
 ## Runtime dependencies, worker claims and audio receipts
 
 Two consecutive [editor orders](../../backend/tests/hosted/test_order_lifecycle.py) used separate fresh PostgreSQL 17 databases, Procrastinate and local files. Both served 20 HTTP requests, submitted and polled research once, counted and submitted 17 model requests and ran speech synthesis and recognition once. Both published 22 objects totalling 1,691,963 bytes and produced the same 432,102-byte WAV.
