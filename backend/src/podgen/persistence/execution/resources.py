@@ -13,26 +13,35 @@ from podgen.persistence.read_authorization import authorization_state, authorize
 from podgen.persistence.scope import ScopeAccess
 
 
+def resource_key(row):
+    return row["purpose"], row["resource_kind"], row["owner_project_id"], row["identity"]
+
+
 class Resources:
-    def __init__(self, project):
-        self.project, self.rows = project, {}
+    def __init__(self, project, previous=None):
+        self.project, self.previous = project, previous
+        self.rows = previous.rows.copy() if previous else {}
 
     def add(self, purpose, kind, owner, identity, binding, *, read=True, privacy=True):
         key = purpose, kind, owner, str(identity)
-        row = self.rows.setdefault(
-            key,
-            dict(
+        row = self.rows.get(key)
+        if row is None:
+            self.rows[key] = dict(
                 purpose=purpose,
                 resource_kind=kind,
                 owner_project_id=owner,
                 identity=str(identity),
                 binding=binding,
-                read_required=False,
-                privacy_required=False,
-            ),
-        )
-        row["read_required"] |= read
-        row["privacy_required"] |= privacy
+                read_required=read,
+                privacy_required=privacy,
+            )
+        elif (read and not row["read_required"]) or (privacy and not row["privacy_required"]):
+            # Preserve the immutable predecessor and its canonical encoding.
+            self.rows[key] = dict(
+                row,
+                read_required=row["read_required"] or read,
+                privacy_required=row["privacy_required"] or privacy,
+            )
 
     def member(self, purpose, owner, evaluator=False):
         requirement = "evaluator" if evaluator else "member"
@@ -105,6 +114,10 @@ class Resources:
             self.inherit(tx, purpose, owner, sorted(identities))
 
     def inherit(self, tx, purpose, owner, identities):
+        # The immediate predecessor already supplies its evaluation rows. A
+        # generation root still has to import them with the stricter purpose.
+        if self.previous and owner == self.project and purpose == "evaluation":
+            identities = [identity for identity in identities if identity != self.previous.set_id]
         # Generations overlap. Import each distinct condition once per bounded page.
         for offset in range(0, len(identities), 64):
             rows = query(
@@ -149,17 +162,18 @@ class GenerationBatch(ExitStack):
         return self.readers[group]
 
 
-def compile_resources(repo, tx, project, roots, *, batch=None):
+def compile_resources(repo, tx, project, roots, *, batch=None, previous=None):
+    collected = Resources(project, previous)
     if batch is not None:
-        return _compile(batch, project, roots, shared=False)
+        return _compile(batch, collected, roots, shared=False)
     # For one generation, the writer's roots are a subset of the evaluator's.
     # Across generations, a later writer must never inherit evaluator-only facts.
     with GenerationBatch(repo, tx) as current:
-        return _compile(current, project, roots, shared=True)
+        return _compile(current, collected, roots, shared=True)
 
 
-def _compile(batch, project, roots, *, shared):
-    collected = Resources(project)
+def _compile(batch, collected, roots, *, shared):
+    project = collected.project
     tx = batch.tx
     for purpose in ("generation", "evaluation"):
         selected = [root["ref"] for root in roots if purpose == "evaluation" or root["purpose"] == purpose]

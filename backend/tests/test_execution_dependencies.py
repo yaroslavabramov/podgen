@@ -1,11 +1,13 @@
 """A retained execution has the same access conditions as a freshly bound graph."""
 
 from concurrent.futures import ThreadPoolExecutor
+from operator import itemgetter
 from threading import Barrier
 from uuid import uuid4
 
 import pytest
 
+from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.contracts.runtime import RevocationRecord
 from podgen.domain.errors import AccessDenied, ContractError
@@ -20,6 +22,7 @@ from tests.factories import Factory
 from tests.support.catalog import catalog as catalog
 from tests.support.dependencies import accepted, event_for, report
 from tests.support.execution_input_sets import inputs, publish
+from tests.support.execution_input_sets import source as input_source
 from tests.support.migrations import migration_database as migration_database
 
 
@@ -49,8 +52,122 @@ def conditions(repo, project, bound):
 
 def compare_rebuild(repo, project, bound):
     before = conditions(repo, project, bound)
+    # The persisted digest is the original canonical array of the complete
+    # generation in purpose, kind, owner and identity order.
+    order = itemgetter("purpose", "resource_kind", "owner_project_id", "identity")
+    fields = ("purpose", "resource_kind", "identity", "binding", "read_required", "privacy_required")
+    expected = digest(
+        [
+            {**{key: row[key] for key in fields}, "owner_project_id": str(row["owner_project_id"])}
+            for row in sorted(before, key=order)
+        ]
+    )
+    assert {row["resource_hash"] for row in before} == {expected}
     refresh(repo, project, bound["set_id"])
     assert conditions(repo, project, bound) == before
+
+
+def test_extension_walks_only_new_roots_and_rechecks_prior_generation_access(repo, scope, monkeypatch):
+    from podgen.persistence import artifact_frontier, runtime_frontier
+
+    project = scope[0]
+    journal, root, prior, _, blob = inputs(repo, scope, generation=True)
+    added = publish(repo, project, root, prior, dict(result="new role output"))
+    fresh, _ = input_source(repo, project, b"next input")
+    loaded, load = [], runtime_frontier.load
+
+    def observe(tx, owner, identities, known):
+        loaded.extend(identities)
+        return load(tx, owner, identities, known)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runtime_frontier, "load", observe)
+        patch.setattr(artifact_frontier, "load", lambda *_: pytest.fail("old artifact tree revisited"))
+        current = extend(repo, project, root, added, "evaluation")
+    assert loaded == [added.record_id]
+    compare_rebuild(repo, project, current)
+    journal.record(dict(private=blob.model_dump(mode="json")))
+    assert journal.read(added) == dict(result="new role output")
+    with pytest.raises(AccessDenied):
+        extend(repo, project, root, fresh, "evaluation")
+    with repo.database.read_transaction() as tx:
+        assert (
+            query(
+                tx,
+                "SELECT max(generation) FROM execution_input_sets WHERE project_id=:p AND run_id=:r",
+                p=project,
+                r=root["run_id"],
+            ).scalar_one()
+            == current["generation"]
+        )
+
+
+def test_extension_preserves_purpose_and_rebuilds_incomplete_predecessor(repo, scope, monkeypatch):
+    from podgen.persistence.execution import expansions
+
+    project = scope[0]
+    _, root, prior, original, blob = inputs(repo, scope)
+    monkeypatch.setattr(expansions, "PAGE_SIZE", 2)
+    promoted = extend(repo, project, root, original)
+    compare_rebuild(repo, project, promoted)
+    assert prior["set_id"] != promoted["set_id"]
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            """DELETE FROM execution_input_resources WHERE project_id=:p AND set_id=:s
+               AND resource_kind='blob' AND identity=:key""",
+            p=project,
+            s=promoted["set_id"],
+            key=blob.storage_key,
+        )
+    fresh, _ = input_source(repo, project, b"new generation")
+    current = extend(repo, project, root, fresh, "evaluation")
+    compare_rebuild(repo, project, current)
+    assert {
+        row["purpose"] for row in conditions(repo, project, current) if row["identity"] == blob.storage_key
+    } == {"evaluation", "generation"}
+
+
+def test_extension_includes_semantic_provenance_attached_after_initial_binding(repo, scope):
+    from podgen.persistence.private_journal.writer import commit
+    from tests.support.private_journal_core import prepare_private
+
+    project = scope[0]
+    _, root, _, original, _ = inputs(repo, scope)
+    producer = prepare_private(repo, project)
+    commit(repo, project, producer)
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            """INSERT INTO semantic_execution_links(project_id,runtime_record_id,entry_id)
+               VALUES(:p,:r,:entry)""",
+            p=project,
+            r=original.record_id,
+            entry=producer.entry_id,
+        )
+    fresh, _ = input_source(repo, project, b"late semantic attachment")
+    compare_rebuild(repo, project, extend(repo, project, root, fresh, "evaluation"))
+
+
+def test_concurrent_extensions_keep_both_admissions_when_retried(repo, scope):
+    project = scope[0]
+    _, root, prior, *_ = inputs(repo, scope)
+    refs = [input_source(repo, project, value)[0] for value in (b"first", b"second")]
+    barrier = Barrier(2)
+
+    def admit(ref):
+        requested = dict(purpose="evaluation", ref=ref.model_dump(mode="json"))
+        barrier.wait(10)
+        return bind(repo, project, root["run_id"], iter([requested]))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, final = sorted(pool.map(admit, refs), key=itemgetter("generation"))
+    assert first["generation"] == prior["generation"] + 1
+    assert final["generation"] == first["generation"] + 1
+    assert len(final["roots"]) == len(prior["roots"]) + 2
+    for ref in refs:
+        assert dict(purpose="evaluation", ref=ref.model_dump(mode="json")) in final["roots"]
+    compare_rebuild(repo, project, final)
 
 
 def replace_source(f, script, original, replacement):
@@ -186,6 +303,9 @@ def test_revalidation_reaches_inherited_inputs_and_preserves_privacy_after_revoc
     saved = publish(repo, f.project, second_run, child, dict(result="child"))
 
     record = replace_source(f, script, original, replacement)
+    # The first action after changing the graph can be a new admission.
+    successor = extend(repo, f.project, first_run, f.note().ref, "evaluation")
+    compare_rebuild(repo, f.project, successor)
     for active in (True, False):
         if not active:
             revoke(f, record)
@@ -198,6 +318,17 @@ def test_revalidation_reaches_inherited_inputs_and_preserves_privacy_after_revoc
             ]
             assert edges and all(row["read_required"] is active and row["privacy_required"] for row in edges)
             compare_rebuild(repo, f.project, bound)
+
+    # A new direct root can promote an inherited privacy-only condition.
+    # Only the successor gains a read edge for that identity.
+    promoted = extend(repo, f.project, second_run, replacement.ref, "evaluation")
+    compare_rebuild(repo, f.project, promoted)
+    for bound, required in ((child, False), (promoted, True)):
+        assert [
+            row["read_required"]
+            for row in conditions(repo, f.project, bound)
+            if row["identity"] == str(replacement.ref.revision_id)
+        ] == [required]
 
     DependencyLedger(repo).invalidate(f.project, replacement.ref, category="access", reason="withdrawn")
     with pytest.raises(AccessDenied):
@@ -243,7 +374,6 @@ def test_racing_repairs_touch_only_the_stale_generations_once(repo, scope, produ
 
 
 def test_upgrade_rechecks_a_revoked_legacy_replacement(migration_database, tmp_path, producer):
-    from podgen.domain.canonical import digest
     from podgen.persistence.database import json_text
     from podgen.persistence.execution.inputs import normalize
     from podgen.persistence.objects import FileObjectStore

@@ -15,6 +15,7 @@ from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, one, query
 
+from .expansions import previous_resources, store
 from .live import INPUT_BATCH, StaleInputs, authorize
 from .live_query import STALE_ROOTS_SQL
 from .resources import GenerationBatch, compile_resources
@@ -25,15 +26,22 @@ class InputRoot(Contract):
     ref: ArtifactRef | RuntimeRef | BlobRef
 
 
-def normalize(roots):
+def _indexed(roots):
     try:
         values = [InputRoot.model_validate(root).model_dump(mode="json") for root in roots]
     except ValidationError as error:
         raise ContractError("invalid_execution_input_root") from error
-    if not values:
+    return {digest(root): root for root in values}
+
+
+def _ordered(found):
+    if not found:
         raise ContractError("empty_execution_input_roots")
-    found = {digest(root): root for root in values}
     return [found[key] for key in sorted(found)]
+
+
+def normalize(roots):
+    return _ordered(_indexed(roots))
 
 
 def get(tx, project, set_id):
@@ -51,58 +59,40 @@ def replace_expansion(repo, tx, row, *, batch=None):
         p=row["project_id"],
         s=row["set_id"],
     )
-    for offset in range(0, len(resources), 128):
-        insert_rows(
-            tx,
-            "execution_input_resources",
-            [
-                dict(
-                    resource,
-                    project_id=row["project_id"],
-                    run_id=row["run_id"],
-                    set_id=row["set_id"],
-                    binding=json_text(resource["binding"]),
-                )
-                for resource in resources[offset : offset + 128]
-            ],
-            json_columns=("binding",),
-        )
-    query(
-        tx,
-        """INSERT INTO execution_input_expansions VALUES(:p,:r,:s,CAST(:versions AS jsonb),:hash)
-          ON CONFLICT(project_id,run_id,set_id) DO UPDATE
-          SET owner_versions=EXCLUDED.owner_versions,resource_hash=EXCLUDED.resource_hash""",
-        p=row["project_id"],
-        r=row["run_id"],
-        s=row["set_id"],
-        versions=json_text(versions),
-        hash=digest(
-            [{**resource, "owner_project_id": str(resource["owner_project_id"])} for resource in resources]
-        ),
-    )
+    store(tx, row, resources, versions)
+
+
+def _extend(repo, tx, row, previous, additions):
+    base = previous_resources(repo, tx, previous)
+    roots = additions if base is not None else row["roots"]
+    resources, versions = compile_resources(repo, tx, row["project_id"], roots, previous=base)
+    store(tx, row, resources, versions, previous=base)
 
 
 def bind(repo, project, run_id, roots):
     """Only input/admission owners call this; publication never adds unknown refs."""
+    roots = tuple(roots)
 
     def write(tx):
         repo.authorize_project(tx, project, write=True)
-        run = one(
+        current = one(
             tx,
-            "SELECT actor_id FROM evaluation_writing_runs WHERE project_id=:p AND run_id=:r",
+            """SELECT w.actor_id,latest.* FROM evaluation_writing_runs w
+            LEFT JOIN LATERAL (
+                SELECT * FROM execution_input_sets WHERE project_id=w.project_id AND run_id=w.run_id
+                ORDER BY generation DESC LIMIT 1
+            ) latest ON true WHERE w.project_id=:p AND w.run_id=:r""",
             p=project,
             r=run_id,
         )
-        if run is None or run["actor_id"] != repo.actor_id or repo.purpose != "evaluation":
+        if current is None or current["actor_id"] != repo.actor_id or repo.purpose != "evaluation":
             raise AccessDenied()
-        previous = one(
-            tx,
-            """SELECT * FROM execution_input_sets WHERE project_id=:p AND run_id=:r
-                    ORDER BY generation DESC LIMIT 1""",
-            p=project,
-            r=run_id,
-        )
-        combined = normalize([*(previous["roots"] if previous else []), *roots])
+        previous = {k: v for k, v in current.items() if k != "actor_id"} if current["set_id"] else None
+        # Purpose is part of the root identity. Promotion to generation must
+        # perform its own walk even for an existing evaluation reference.
+        known = _indexed(previous["roots"]) if previous else {}
+        requested = _indexed(roots)
+        combined = _ordered(known | requested)
         identity = digest(combined)
         if previous and previous["identity"] == identity:
             row = dict(previous)
@@ -123,7 +113,8 @@ def bind(repo, project, run_id, roots):
         insert_rows(
             tx, "execution_input_sets", [dict(row, roots=json_text(combined))], json_columns=("roots",)
         )
-        replace_expansion(repo, tx, row)
+        additions = [requested[key] for key in sorted(requested.keys() - known.keys())]
+        _extend(repo, tx, row, previous, additions)
         authorize(repo, tx, project, row["set_id"], action=True)
         return row
 
