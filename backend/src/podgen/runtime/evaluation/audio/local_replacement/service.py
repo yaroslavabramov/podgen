@@ -1,4 +1,3 @@
-import hashlib
 import os
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -6,16 +5,14 @@ from decimal import Decimal
 from podgen.audio.media.processing import tools
 from podgen.audio.synthesis.contracts import PreparedRequest
 from podgen.audio.synthesis.transport import encode_request
-from podgen.domain.contracts.common import BlobRef
 from podgen.domain.dispatch import publishing
 from podgen.domain.errors import ContractError
 
 from ..exchange_history import attempts
-from ..subject_contracts import AudioSubject
-from ..subjects import audio_subject
 from .approval import authorized
 from .attempts import ledger, state
 from .contracts import contextual, prefix
+from .master import checked_parent
 from .processing import process
 
 
@@ -45,14 +42,7 @@ def synthesize(journal, proposal_id, transport, *, retry_reason=None):
             if not credential:
                 return "credential_missing"
             request = PreparedRequest.model_validate(payload["request"])
-            parent_binding = AudioSubject.model_validate(payload["parent_subject"])
-            parent = audio_subject(journal, parent_binding)
-            audio = journal.base.read_blob(parent_binding.ref, BlobRef.model_validate(parent["audio_blob"]))
-            if (
-                parent["audio_blob"]["sha256"] != payload["parent_audio_sha256"]
-                or hashlib.sha256(audio).hexdigest() != payload["parent_audio_sha256"]
-            ):
-                raise ContractError("local_replacement_parent_audio_changed_before_submit")
+            checked_parent(journal, payload, mismatch="local_replacement_parent_audio_changed_before_submit")
             if encode_request(request) != journal.bytes(root + ":proposal", payload["wire_blob"]):
                 raise ContractError("local_replacement_frozen_wire_mismatch")
             if journal.get(key + ":prepared") is None:

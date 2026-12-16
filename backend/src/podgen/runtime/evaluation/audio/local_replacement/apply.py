@@ -1,23 +1,20 @@
-import hashlib
 import json
 from uuid import uuid5
 
-from podgen.audio.assembly.pcm import read
+from podgen.audio.assembly.pcm import layout
 from podgen.audio.editing.splice import render, splice
 from podgen.audio.editing.timeline import replace
-from podgen.audio.media.processing import decode, tools
-from podgen.audio.synthesis.contracts import SynthesizedAudio
+from podgen.audio.media.processing import inspect_master, tools
 from podgen.domain.canonical import canonical_bytes, digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 
 from ..exchange_history import attempts
-from ..subject_contracts import AudioSubject
-from ..subjects import audio_subject
 from .approval import authorized
 from .attempts import state
 from .contracts import contextual, prefix
 from .localization import binding, current
+from .master import checked_parent
 from .previews import excerpts
 
 
@@ -67,68 +64,28 @@ def apply(journal, proposal_ids, *, parent_subject=None):
         key = "local-master:" + str(version_id) + ":result"
         if journal.get(key):
             return journal.ref(key).model_dump(mode="json")
-        parent = AudioSubject.model_validate(original["parent_subject"])
-        subject = audio_subject(journal, parent)
-        if subject["audio_blob"]["sha256"] != original["parent_audio_sha256"]:
-            raise ContractError("local_replacement_parent_audio_changed")
-        audio = journal.base.read_blob(parent.ref, BlobRef.model_validate(subject["audio_blob"]))
-        if hashlib.sha256(audio).hexdigest() != original["parent_audio_sha256"]:
-            raise ContractError("local_replacement_parent_audio_changed")
-        params, _, _ = read(audio)
+        parent, audio = checked_parent(journal, original, mismatch="local_replacement_parent_audio_changed")
+        params, _ = layout(audio)
         timeline = json.loads(journal.bytes(prefix(proposals[0][0]) + ":proposal", original["timeline_blob"]))
-        replacements = []
-        for (proposal_id, payload, proposal_hash), (take_ref, take) in zip(proposals, takes, strict=True):
-            if payload["tool_versions"] != tools():
-                raise ContractError("local_replacement_render_tools_changed")
-            decoded = journal.base.read_blob(
-                take_ref,
-                BlobRef.model_validate(
-                    take["extracted_audio_blob"] if contextual(payload) else take["decoded_pcm_blob"]
-                ),
-            )
-            rendered, transform = render(decoded, params, payload["parent_normalization"])
-            rendered_key = f"local-master:{version_id}:insert:{proposal_id}"
-            rendered_blob = journal.blob(rendered, "audio/wav")
-            rendered_ref = journal.put(
-                rendered_key,
-                dict(
-                    contract="audio-local-rendered-insert/1",
-                    audio_blob=rendered_blob,
-                    sample_rate_hz=params[2],
-                    sample_width_bytes=params[1],
-                    sample_frames=read(rendered)[1],
-                    provenance_ref=take_ref.model_dump(mode="json"),
-                    transform=transform,
-                ),
-            )
-            replacements.append(
-                dict(
-                    payload["frame_range"],
-                    audio=rendered,
-                    proposal_id=str(proposal_id),
-                    proposal_hash=proposal_hash,
-                    take_ref=take_ref.model_dump(mode="json"),
-                    transform=transform,
-                    rendered_insert_ref=rendered_ref.model_dump(mode="json"),
-                    context_seconds=payload["configuration"]["context_seconds"],
-                    script_ranges=payload["script_ranges"],
-                    approval_ref=journal.ref(prefix(proposal_id) + ":approval").model_dump(mode="json"),
-                )
-            )
+        replacements = [
+            _render_insert(journal, version_id, params, proposal, take)
+            for proposal, take in zip(proposals, takes, strict=True)
+        ]
         replacements.sort(key=lambda row: row["start_frame"])
         master, mapping, proof = splice(audio, replacements)
+        del audio
         edits, delta, joins, auditions = [], 0, [], []
         for row in replacements:
-            inserted_frames = read(row["audio"])[1]
+            inserted_frames = row.pop("inserted_frames")
+            del row["audio"]
             start = row["start_frame"] + delta
             end = start + inserted_frames
             difference = inserted_frames - (row["end_frame"] - row["start_frame"])
-            edit = dict((k, v) for k, v in row.items() if k != "audio")
-            edit.update(
+            edit = dict(
+                row,
                 new_start_frame=start,
                 new_end_frame=end,
                 delta_frames=difference,
-                inserted_audio_blob=journal.blob(row["audio"], "audio/wav"),
             )
             edits.append(edit)
             delta += difference
@@ -155,7 +112,7 @@ def apply(journal, proposal_ids, *, parent_subject=None):
             row["sample_rate_hz"] = params[2]
             row["sample_width_bytes"] = params[1]
         updated = replace(timeline, edits)
-        _, metrics = decode(SynthesizedAudio(master, "audio/wav", params[2], "wav", None, {}, "local_splice"))
+        metrics = inspect_master(master, params[2])
         if metrics["sample_frames"] != proof["sample_frames"]:
             raise ContractError("local_replacement_full_decode_frame_mismatch")
         final_blob = journal.blob(master, "audio/wav")
@@ -186,3 +143,41 @@ def apply(journal, proposal_ids, *, parent_subject=None):
         )
         journal.put(key, result)
         return journal.ref(key).model_dump(mode="json")
+
+
+def _render_insert(journal, version_id, params, proposal, take):
+    proposal_id, payload, proposal_hash = proposal
+    take_ref, result = take
+    if payload["tool_versions"] != tools():
+        raise ContractError("local_replacement_render_tools_changed")
+    blob = result["extracted_audio_blob"] if contextual(payload) else result["decoded_pcm_blob"]
+    decoded = journal.base.read_blob(take_ref, BlobRef.model_validate(blob))
+    rendered, transform = render(decoded, params, payload["parent_normalization"])
+    frames = layout(rendered)[1]
+    rendered_blob = journal.blob(rendered, "audio/wav")
+    rendered_ref = journal.put(
+        f"local-master:{version_id}:insert:{proposal_id}",
+        dict(
+            contract="audio-local-rendered-insert/1",
+            audio_blob=rendered_blob,
+            sample_rate_hz=params[2],
+            sample_width_bytes=params[1],
+            sample_frames=frames,
+            provenance_ref=take_ref.model_dump(mode="json"),
+            transform=transform,
+        ),
+    )
+    return dict(
+        payload["frame_range"],
+        audio=rendered,
+        inserted_frames=frames,
+        inserted_audio_blob=rendered_blob,
+        proposal_id=str(proposal_id),
+        proposal_hash=proposal_hash,
+        take_ref=take_ref.model_dump(mode="json"),
+        transform=transform,
+        rendered_insert_ref=rendered_ref.model_dump(mode="json"),
+        context_seconds=payload["configuration"]["context_seconds"],
+        script_ranges=payload["script_ranges"],
+        approval_ref=journal.ref(prefix(proposal_id) + ":approval").model_dump(mode="json"),
+    )

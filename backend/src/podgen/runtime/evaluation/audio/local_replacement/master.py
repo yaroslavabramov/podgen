@@ -1,9 +1,10 @@
 """Resolve one exact original master, recognition revision and sentence timeline."""
 
+import hashlib
 import json
 from dataclasses import dataclass
 
-from podgen.audio.assembly.pcm import read
+from podgen.audio.assembly.pcm import view
 from podgen.audio.editing.timeline import build
 from podgen.audio.recognition.contracts import Recognition
 from podgen.domain.contracts.common import BlobRef
@@ -11,6 +12,7 @@ from podgen.domain.errors import ContractError
 
 from ..fidelity.contracts import prefix
 from ..fidelity.processing import revisions
+from ..subject_contracts import AudioSubject
 from ..subjects import audio_subject
 from .contracts import ProposalConfigV3
 
@@ -31,6 +33,19 @@ class Master:
         if config.approximate_seconds * self.params[2] >= self.frames:
             raise ContractError("local_replacement_time_outside_master")
         return None, time_units(config, self.timeline, self.params)
+
+
+def checked_parent(journal, payload, *, mismatch):
+    """Recheck the approved recording for one operation without retaining it across provider calls."""
+    binding = AudioSubject.model_validate(payload["parent_subject"])
+    subject = audio_subject(journal, binding)
+    blob = BlobRef.model_validate(subject["audio_blob"])
+    if blob.sha256 != payload["parent_audio_sha256"]:
+        raise ContractError(mismatch)
+    audio = journal.base.read_blob(binding.ref, blob)
+    if hashlib.sha256(audio).hexdigest() != payload["parent_audio_sha256"]:
+        raise ContractError(mismatch)
+    return binding, audio
 
 
 def _recognition(journal, config, parent):
@@ -67,7 +82,7 @@ def load(journal, config):
             raise ContractError("local_replacement_requires_saved_master_recognition")
     ref = config.parent_subject.ref
     audio = journal.base.read_blob(ref, BlobRef.model_validate(parent["audio_blob"]))
-    params, frames, pcm = read(audio)
+    params, frames, pcm = view(audio)
     if config.recognition_audit_id is None:
         timeline = json.loads(
             journal.base.read_blob(ref, BlobRef.model_validate(parent["result"]["timeline_blob"]))

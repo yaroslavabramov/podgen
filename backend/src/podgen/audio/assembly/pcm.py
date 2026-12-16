@@ -1,4 +1,4 @@
-"""Concatenate one complete source at a time and verify the resulting PCM stream."""
+"""Read exact mono PCM spans and concatenate complete sources in bounded blocks."""
 
 import hashlib
 import io
@@ -9,9 +9,9 @@ from podgen.domain.errors import ContractError
 
 
 @contextmanager
-def _open(audio):
+def _open(source):
     try:
-        with wave.open(io.BytesIO(audio), "rb") as stream:
+        with wave.open(source, "rb") as stream:
             params = (stream.getnchannels(), stream.getsampwidth(), stream.getframerate())
             frames = stream.getnframes()
             if params[0] != 1 or params[1] not in (2, 3, 4) or not frames:
@@ -29,15 +29,31 @@ def _read_frames(stream, count):
 
 
 def read(audio):
-    with _open(audio) as (stream, params, frames):
+    with _open(io.BytesIO(audio)) as (stream, params, frames):
         return params, frames, _read_frames(stream, frames)
 
 
-def layout(audio):
-    with _open(audio) as (stream, params, frames):
+def view(audio):
+    """Borrow the PCM payload from an immutable WAV, excluding RIFF metadata and padding."""
+    with io.BytesIO(audio) as source, _open(source) as (stream, params, frames):
+        # The WAV reader has consumed the data chunk header. Ask it to
+        # validate the last complete frame before exposing a zero-copy span.
+        start = source.tell()
+        end = start + frames * params[1]
+        if end > len(audio):
+            raise ContractError("assembly_invalid_pcm_frames")
         stream.setpos(frames - 1)
         _read_frames(stream, 1)
-        return params, frames
+        return params, frames, memoryview(audio)[start:end]
+
+
+def layout(audio):
+    return view(audio)[:2]
+
+
+def matches(audio, params, frames, checksum):
+    actual_params, actual_frames, pcm = view(audio)
+    return actual_params == params and actual_frames == frames and hashlib.sha256(pcm).digest() == checksum
 
 
 def _blocks(stream, frames):
@@ -53,7 +69,7 @@ def concatenate(inputs):
     offset = 0
     with ExitStack() as stack:
         for audio in inputs:
-            with _open(audio) as (stream, params, frames):
+            with _open(io.BytesIO(audio)) as (stream, params, frames):
                 if not mapping:
                     first = params
                     output = stack.enter_context(wave.open(target, "wb"))
@@ -78,19 +94,16 @@ def concatenate(inputs):
                 offset += frames
     if not mapping:
         raise ContractError("assembly_requires_audio_parts")
-    data, actual = target.getvalue(), hashlib.sha256()
-    with _open(data) as (stream, params, frames):
-        for block in _blocks(stream, frames):
-            actual.update(block)
-        if params != first or frames != offset or actual.digest() != expected.digest():
-            raise ContractError("assembly_pcm_not_bit_identical")
+    data = target.getvalue()
+    if not matches(data, first, offset, expected.digest()):
+        raise ContractError("assembly_pcm_not_bit_identical")
     return data, dict(
         contract="exact-concatenated-pcm/1",
         sample_rate_hz=first[2],
         channels=first[0],
         sample_width_bytes=first[1],
         sample_frames=offset,
-        pcm_sha256=actual.hexdigest(),
+        pcm_sha256=expected.hexdigest(),
         parts=mapping,
         operations=["concatenate_full_parts"],
         cuts=False,

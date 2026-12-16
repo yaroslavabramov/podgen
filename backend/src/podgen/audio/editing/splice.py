@@ -7,7 +7,7 @@ import tempfile
 import wave
 from pathlib import Path
 
-from podgen.audio.assembly.pcm import read
+from podgen.audio.assembly.pcm import layout, matches, view
 from podgen.audio.media.processing import measure, run
 from podgen.domain.errors import ContractError
 
@@ -71,7 +71,7 @@ def render(audio, parent_params, normalization):
         if (
             not math.isfinite(float(final["input_tp"]))
             or float(final["input_tp"]) > ceiling + 0.05
-            or read(result)[0] != parent_params
+            or layout(result)[0] != parent_params
         ):
             raise ContractError("local_replacement_render_format_or_peak_mismatch")
     return result, dict(
@@ -88,13 +88,28 @@ def render(audio, parent_params, normalization):
     )
 
 
+def _assemble(params, spans):
+    """Copy each borrowed span directly into the output WAV and verify the complete result."""
+    target, expected = io.BytesIO(), hashlib.sha256()
+    frames = sum(len(span) for span in spans) // params[1]
+    with wave.open(target, "wb") as stream:
+        stream.setparams((*params, frames, "NONE", "not compressed"))
+        for span in spans:
+            expected.update(span)
+            stream.writeframesraw(span)
+    result = target.getvalue()
+    if not matches(result, params, frames, expected.digest()):
+        raise ContractError("local_replacement_pcm_splice_verification_failed")
+    return result, frames, expected.hexdigest()
+
+
 def splice(parent, replacements):
-    params, frames, pcm = read(parent)
+    params, frames, pcm = view(parent)
     stride = params[0] * params[1]
     cursor, output, mapping, new_cursor = 0, [], [], 0
     for item in replacements:
         first, last = item["start_frame"], item["end_frame"]
-        inserted_params, inserted_frames, inserted_pcm = read(item["audio"])
+        inserted_params, inserted_frames, inserted_pcm = view(item["audio"])
         if inserted_params != params or not cursor <= first < last <= frames:
             raise ContractError("local_replacement_splice_overlap_or_format_mismatch")
         prefix = pcm[cursor * stride : first * stride]
@@ -134,23 +149,16 @@ def splice(parent, replacements):
                 master_end_frame=new_cursor + frames - cursor,
             )
         )
-    raw = b"".join(output)
-    target = io.BytesIO()
-    with wave.open(target, "wb") as stream:
-        stream.setparams((*params, 0, "NONE", "not compressed"))
-        stream.writeframes(raw)
-    result = target.getvalue()
-    if read(result)[2] != raw:
-        raise ContractError("local_replacement_pcm_splice_verification_failed")
+    result, count, checksum = _assemble(params, output)
     return (
         result,
         mapping,
         dict(
             contract="exact-approved-range-splice/1",
             parent_pcm_sha256=hashlib.sha256(pcm).hexdigest(),
-            master_pcm_sha256=hashlib.sha256(raw).hexdigest(),
+            master_pcm_sha256=checksum,
             unmodified_ranges_bit_identical=True,
-            sample_frames=len(raw) // stride,
+            sample_frames=count,
             sample_rate_hz=params[2],
             fades=False,
             global_normalization=False,

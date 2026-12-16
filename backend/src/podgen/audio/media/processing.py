@@ -107,16 +107,19 @@ def normalize(decoded, target_lufs, true_peak):
         )
 
 
-def verify_assembly(master, proof):
+def inspect_master(master, rate, *, expected_pcm=None):
+    """Fully inspect a WAV without loading the decoded 32-bit recording into memory."""
     with tempfile.TemporaryDirectory(prefix="podgen-assembly-") as folder:
         source = Path(folder) / "assembly.wav"
         source.write_bytes(master)
-        metrics = inspect_decode(
-            source, Path(folder) / "decoded.wav", proof["sample_rate_hz"], expected_pcm=proof["pcm_sha256"]
-        )
-        if metrics["sample_frames"] != proof["sample_frames"]:
-            raise ContractError("assembly_full_decode_changed_pcm")
-        return metrics
+        return inspect_decode(source, Path(folder) / "decoded.wav", rate, expected_pcm=expected_pcm)
+
+
+def verify_assembly(master, proof):
+    metrics = inspect_master(master, proof["sample_rate_hz"], expected_pcm=proof["pcm_sha256"])
+    if metrics["sample_frames"] != proof["sample_frames"]:
+        raise ContractError("assembly_full_decode_changed_pcm")
+    return metrics
 
 
 def master_playback(decoded, preferred_lufs, true_peak, headroom):

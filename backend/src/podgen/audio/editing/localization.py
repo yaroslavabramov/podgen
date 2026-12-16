@@ -1,6 +1,6 @@
 """Locate approved source boundaries; ASR is a timing hypothesis, not a text gate."""
 
-from podgen.audio.assembly.pcm import read
+from podgen.audio.assembly.pcm import view
 from podgen.audio.fidelity.timing import map_timing
 from podgen.audio.fidelity.tokens import expected_tokens, tokens
 from podgen.domain.errors import ContractError
@@ -34,7 +34,7 @@ def unique_cuts(expected, actual, boundaries):
 
 
 def locate(utterances, target_range, recognition, audio):
-    params, frames, pcm = read(audio)
+    params, frames, pcm = view(audio)
     _, width, rate = params
     source, actual = expected_tokens(utterances), tokens(recognition.text)
 

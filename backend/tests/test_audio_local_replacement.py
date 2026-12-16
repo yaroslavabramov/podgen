@@ -1,5 +1,7 @@
 import json
+from collections import Counter
 from copy import deepcopy
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -212,9 +214,30 @@ def test_batch_apply_two_approved_ranges_and_reversed_replay_are_one_version(mon
         allow(j, config)
         assert synthesize(j, config.proposal_id, Synthesis(seconds=1)) == "synthesized"
         assert localize(j, config, monkeypatch, seconds=1)[0] == "extraction_ready"
+    writes, blob, read_bytes = [], j.blob, Path.read_bytes
+
+    def store(body, media):
+        ref = blob(body, media)
+        writes.append(ref["storage_key"])
+        return ref
+
+    def read_small_files(path):
+        assert path.name != "decoded.wav", "Master verification must stream the decoded recording"
+        return read_bytes(path)
+
+    monkeypatch.setattr(j, "blob", store)
+    monkeypatch.setattr(Path, "read_bytes", read_small_files)
     ref = apply(j, [last.proposal_id, first.proposal_id])
     assert apply(j, [first.proposal_id, last.proposal_id]) == ref
     result = j.base.read(RuntimeRef.model_validate(ref))
+    published = [
+        result["master_pcm_blob"],
+        result["timeline_blob"],
+        *(e["inserted_audio_blob"] for e in result["edits"]),
+        *(e["audio_blob"] for e in result["auditions"] + result["joins"]),
+    ]
+    assert Counter(writes) == Counter(item["storage_key"] for item in published)
+    assert result["metrics"]["full_decode"]
     master = j.base.read_blob(
         RuntimeRef.model_validate(ref), BlobRef.model_validate(result["master_pcm_blob"])
     )
