@@ -175,3 +175,32 @@ def test_fresh_database_and_upgrade_preserve_canonical_history(migration_databas
     assert repo.get(project, after.ref).payload["rules"]["full_unicode"] == "\0🛰️"
     migrate("head")
     assert repo.get(project, before.ref).content_hash == before.content_hash
+
+
+def test_document_index_upgrade_keeps_only_complete_fingerprints(migration_database):
+    db, migrate = migration_database
+    migrate("0064_master_waveform")
+    project = uuid4()
+    with db.transaction() as tx:
+        query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
+        query(
+            tx,
+            """INSERT INTO source_search_documents
+                 SELECT :p,k,repeat('b',64),1,repeat('c',64),'{}','en',1,true,1
+                 FROM (VALUES ('ready'), ('missing')) AS docs(k)""",
+            p=project,
+        )
+        query(
+            tx,
+            """INSERT INTO source_search_document_chunks
+                 SELECT :p,document_key,0,1,'en','','{}','',array_fill(0,ARRAY[384])::vector,
+                        CASE WHEN document_key='ready' THEN repeat('a',64) END
+                 FROM source_search_documents WHERE project_id=:p""",
+            p=project,
+        )
+    migrate("head")
+    with db.read_transaction() as tx:
+        for table in ("source_search_documents", "source_search_document_chunks"):
+            assert query(
+                tx, f"SELECT document_key FROM {table} WHERE project_id=:p", p=project
+            ).scalars().all() == ["ready"]

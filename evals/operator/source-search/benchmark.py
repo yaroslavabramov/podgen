@@ -14,7 +14,6 @@ from podgen.retrieval.config import PROFILE, streaming_profile
 from podgen.retrieval.hybrid import HybridSearch
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.source_search_index import PostgresSearchIndex
 from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_arguments import Search
 from podgen.writing.source_tools.corpus import PAGE_CHARS, Source
@@ -86,13 +85,9 @@ def measure(engine, check, question):
 
 def evaluate(journal, case, docs, version):
     ref = journal.record(dict(contract="search-evaluation/1", sources=case["sources"]))
-    if version == "v1":
-        index = PostgresSearchIndex(journal, ref, PROFILE)
-        engine = HybridSearch(docs, {}, PROFILE, index=index)
-    else:
-        profile = streaming_profile()
-        index = StreamingSearchIndex(journal, ref, profile, run_id=uuid4())
-        engine = StreamingSearch(docs, {}, profile, index=index)
+    search, profile = (HybridSearch, PROFILE) if version == "v1" else (StreamingSearch, streaming_profile())
+    index = StreamingSearchIndex(journal, ref, profile, run_id=uuid4())
+    engine = search(docs, {}, profile, index=index)
     return [measure(engine, check, question) for check in case["checks"] for question in check["queries"]]
 
 

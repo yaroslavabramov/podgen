@@ -2,7 +2,6 @@
 
 import json
 
-from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.chunks import Chunk
 from podgen.retrieval.lexical import TOKEN, words
 
@@ -38,14 +37,13 @@ def _selection(name, group_exact):
     order = """max(score) DESC,min(source_id) FILTER (WHERE score IS NOT NULL),
                min(start_offset) FILTER (WHERE score IS NOT NULL),passage_sha256"""
     # A boolean subquery avoids repeated corpus scans with stale statistics.
-    # The empty sentinel keeps missing fingerprints visible to validation.
     return f"""SELECT '{name}' AS branch,row_number() OVER (ORDER BY {order}) AS position,
                passage_sha256,max(score) AS score,
                jsonb_agg(jsonb_build_object('source_id',source_id,'start',start_offset,'end',end_offset)
                          ORDER BY source_id,start_offset,end_offset) AS aliases
         FROM {values} members
-        WHERE (COALESCE(passage_sha256,'') IN (
-            SELECT COALESCE(passage_sha256,'') FROM {values} matching WHERE score IS NOT NULL
+        WHERE (passage_sha256 IN (
+            SELECT passage_sha256 FROM {values} matching WHERE score IS NOT NULL
             GROUP BY passage_sha256 ORDER BY {order} LIMIT :limit
         )) IS TRUE
         GROUP BY passage_sha256"""
@@ -71,8 +69,6 @@ def _statement(index, group_exact):
 
 
 def _grouped_candidate(row):
-    if row["passage_sha256"] is None:
-        raise RetrievalUnavailable("source_search_passage_fingerprint_missing")
     aliases = tuple(Chunk(**alias) for alias in row["aliases"])
     return aliases[0], float(row["score"]), aliases
 
