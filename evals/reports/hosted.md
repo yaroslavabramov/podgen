@@ -12,6 +12,44 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Cost of one hosted order
+
+At `090cf797` the earlier queue comparison already showed 64 statements for a
+single pending poll. Testing only its growth missed the absolute cost. The
+retained episode starts after initial research. Neither result qualifies the
+uninterrupted hosted path on its own.
+
+The full comparison starts with browser login and includes one preview, a
+60-minute request with short fixture audio, an identical retry, two unchanged
+polls, four additional research jobs, review, acceptance and delivery. Each
+worker row starts before claim and ends after release or settlement. The
+fixture advances the queue clock between claims. The file adapter releases
+authorization snapshots as remote storage would. This exercises the real
+HTTP application and SQL, without measuring provider or S3 latency.
+
+| Action | Client statements | Transactions |
+| --- | ---: | ---: |
+| Login including session | 19 | 4 |
+| Workspace session | 2 | 1 |
+| Preview worker, four generations and one synthesis | 378 | 119 |
+| Quote / start / replay | 23 / 33 / 10 | 6 / 7 / 4 |
+| Claim through research submission and release | 93 | 26 |
+| Unchanged GET and release, each | 65 | 17 |
+| Initial completion through first follow-up | 610 | 172 |
+| Following three handoffs | 757 / 776 / 776 | 199 / 200 / 200 |
+| Last answer through writing, speech and settlement | 2,227 | 603 |
+| Episode detail / library / history | 2 / 2 / 2 | 1 / 1 / 1 |
+| Acceptance request / worker | 8 / 26 | 2 / 8 |
+| Waveform / first range / script download | 31 / 19 / 10 | 7 / 3 / 4 |
+
+The entire fixture used 6,071 statements, including the four for the operator
+credit and seven inside the synthetic recognizer. Local file snapshots kept open
+over object reads gave 62 statements and 16 transactions for the same unchanged
+poll. The comparison tracks the actual operations, including repeated charges,
+authorization and server work. The polling interval stays at 15 seconds.
+Use the [operation boundaries](../../docs/podcast-production/full-operation-persistence.md)
+to assess what work belongs on each path.
+
 ## Account and library
 
 The [browser tests](../../backend/tests/hosted/test_browser.py) use the

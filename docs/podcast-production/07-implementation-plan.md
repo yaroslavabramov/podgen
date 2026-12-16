@@ -14,17 +14,25 @@ or [hosted qualification](../../evals/reports/hosted.md). Keep private traces
 and replays out of Git. The [launch checklist](#launch-decisions-and-live-verification)
 tracks external decisions and checks that require a real deployment.
 
+The [hosted journey](../../evals/reports/hosted.md#cost-of-one-hosted-order)
+is the outer measurement boundary. The retained recording starts after research.
+The two fixtures answer different questions. A constant cost as history grows can
+still be excessive. Qualify both the work per action and its growth. Treat an
+unchanged provider response, a request for more evidence and a restart as
+different operations, even when they wake the same worker.
+
 ### A. Storage, authorization and SQL
 
-- [x] **A1. Reproduce and attribute the whole operation.** Extend the existing
+- [ ] **A1. Reproduce and attribute the whole operation.** Extend the existing
   [probe](../../backend/benchmarks/episode_operation_probe.py) with repeatable
   zero, one, two and four follow-up cases using shared fixtures. Separate test
   setup, real HTTP preparation, each return to writing, assembly, completed
   resume and export. Count model and tool turns separately. Add a control that
   appends an unrelated revision between identical reads without another model
   turn. Compare a fresh database with a populated one. Freeze the measurement
-  boundaries and query budgets before changing code.
-- [x] **A2. Define what can change.** Trace admission, research, retrieval,
+  boundaries and query budgets before changing code. Include the API and worker
+  from sign-in to accepted download, with actual command claims and settlement.
+- [ ] **A2. Define what can change.** Trace admission, research, retrieval,
   writing, recording, playback and recovery through [persistence](full-operation-persistence.md).
   For each stored fact identify its writer, readers, lifetime, transaction,
   lock and recovery source. Separate immutable bytes and references, rebuildable
@@ -62,7 +70,7 @@ tracks external decisions and checks that require a real deployment.
   two writers, interrupt uploads and crash before and after each commit.
   Retry rolled-back database work only. Preserve uncertain submissions for
   reconciliation and never resubmit completed work.
-- [x] **A7. Qualify the complete change.** Run the comparisons below against the
+- [ ] **A7. Qualify the complete change.** Run the comparisons below against the
   original revision and the combined candidate. Exercise migrations on populated
   copies, rebuild derived data from retained facts and rehearse rollback with
   in-flight episodes. Retire superseded paths once compatibility is verified.
@@ -118,11 +126,13 @@ account, storage, queue and spending checks work together.
   with authorized range reads. Verify checksums and revision binding. Define
   retention for temporary files, failed uploads, shared objects, archives and
   backups. Test interruption, deletion and restore across separate hosts.
-- [x] **B4. Separate execution from HTTP.** Move the [consumer](../../backend/src/podgen/web/worker.py)
+- [ ] **B4. Separate execution from HTTP.** Move the [consumer](../../backend/src/podgen/web/worker.py)
   out of API startup. Claim jobs across projects with bounded concurrency,
   per-project fairness and separate capacity for previews. Use renewable claims
   and reject stale completions. Persist the next poll time and release the worker
-  while research is pending. Recheck permission, pause state and budget before
+  while research is pending. A pending status check must not enter episode
+  production, build a writing context, or advance the episode revision.
+  Recheck permission, pause state and budget before
   dispatch. Test worker death, duplicate delivery, graceful shutdown, queued
   cancellation and recovery without racing another active worker.
 - [x] **B5. Control spend.** Enforce server limits on research, writing,
