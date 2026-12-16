@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from podgen.persistence.database import query
 
 from . import lanes
+from .notifications import WorkerConnector
 
 
 class AdmissionBusy(Exception):
@@ -30,14 +31,10 @@ def consumers(service):
     engine = jobs.database.engine
     args, options = engine.dialect.create_connect_args(engine.url)
     options.setdefault("connect_timeout", 5)
+    # A blocked transport statement must not stall all lanes and their heartbeats.
+    options["options"] = f"{options.get('options', '')} -c lock_timeout=2s -c statement_timeout=5s".strip()
     options.pop("context", None)  # Procrastinate installs its own JSON codecs.
-    app = procrastinate.App(
-        connector=procrastinate.PsycopgConnector(
-            conninfo=make_conninfo(*args, **options),
-            min_size=1,
-            max_size=len(service.slots) + 1,
-        )
-    )
+    app = procrastinate.App(connector=WorkerConnector(make_conninfo(*args, **options), service.availability))
     routes = {lane: lanes.queues(jobs.local, lane, jobs.paid) for lane in service.slots}
     by_queue = {name: lane for lane, names in routes.items() for name in names}
 

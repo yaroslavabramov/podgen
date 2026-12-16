@@ -11,7 +11,7 @@ from podgen.audio.http import exchange
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.audio import render
 from podgen.persistence.database import one
-from podgen.persistence.session_locks import session_locks
+from podgen.persistence.session_locks import operation_locks, session_locks
 from podgen.runtime.evaluation.reading_workflow import outcome_ref
 
 
@@ -40,6 +40,33 @@ def test_database_errors_do_not_leave_a_pooled_lock(database, failure):
         finally:
             event.remove(database.engine, "before_cursor_execute", fail)
         assert one(other, "SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0)) AS ok", key=key)["ok"]
+
+
+def test_nested_sessions_keep_outer_exclusion_after_partial_conflict(database):
+    parent, blocked, child = (str(uuid4()) for _ in range(3))
+    attempt = "SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0)) AS ok"
+    with database.transaction() as other, operation_locks(database):
+        assert one(other, attempt, key=blocked)["ok"]
+        with session_locks(database, [parent], busy=RuntimeError()) as owner:
+            with (
+                pytest.raises(RuntimeError, match="busy"),
+                session_locks(database, [child, blocked], busy=RuntimeError("busy")),
+            ):
+                pytest.fail("The second key belongs to a different session")
+            assert one(other, attempt, key=child)["ok"]
+            with session_locks(database, [str(uuid4())], busy=RuntimeError()) as nested:
+                assert nested is owner
+            assert not one(other, attempt, key=parent)["ok"]
+        assert one(other, attempt, key=parent)["ok"]
+
+
+def test_lost_lock_session_cannot_silently_continue_on_another_connection(database):
+    with pytest.raises(RuntimeError, match="session_lock_lost"), operation_locks(database):
+        with session_locks(database, [str(uuid4())], busy=RuntimeError()) as tx:
+            tx.invalidate()
+            with pytest.raises(RuntimeError, match="session_lock_lost"):
+                with session_locks(database, [str(uuid4())], busy=RuntimeError()):
+                    pytest.fail("The parent lock was lost")
 
 
 @pytest.mark.parametrize("encoding,code", [("gzip", "DecodingError"), ("identity", "ResponseTooLarge")])

@@ -102,13 +102,15 @@ class Worker:
             running = [tasks.create_task(consumer.run()) for consumer in self.consumers]
             drained = asyncio.Event()
             tasks.create_task(self._maintain(drained))
-            self.availability.start()
             try:
+                # All lanes share one subscription. If a consumer exits,
+                # stop advertising and drain its siblings with leases intact.
+                await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+                self.stop()
                 await asyncio.gather(*running)
             finally:
                 drained.set()
                 self.stop()
-                self.availability.join()
 
     def run(self):
         asyncio.run(self._run())

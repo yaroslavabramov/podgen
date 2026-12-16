@@ -10,7 +10,6 @@ from dotenv import load_dotenv
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
 from podgen.persistence.repository import Repository
-from podgen.sources.acquisition.batch import DOCUMENT_WORKERS
 from podgen.web.config import WebConfig
 from podgen.web.jobs import JobExecution
 from podgen.web.service import runtime, status
@@ -35,17 +34,14 @@ def prepare_search():
 def worker_database(config, *, command_slots, preview_slots):
     if not config.hosted:
         return Database(config.database_url)
-    # A writing tool can open a child corpus while the episode, writing run
-    # and material request each hold an advisory lock. Each concurrent fetch
-    # holds another lock. One short transaction must still be able to progress.
-    command = 4 + DOCUMENT_WORKERS + 1
-    # Preview writing and recording run serially, with one lock and one write.
-    preview = 2 if config.enable_paid_previews else 0
-    # A single observation can own an advisory lock and commit its receipt.
-    control = 2 if command_slots else 0
-    # Allow for lease maintenance and a probe. Procrastinate has its own bounded pool.
-    limit = command_slots * command + preview_slots * preview + control + 2
-    return Database.for_service(config.database_url, "worker", connections=limit)
+    # One autocommit lock session and one short transaction per execution.
+    # Maintenance and a probe must progress even when every slot is occupied.
+    episodes = command_slots if config.enable_paid_actions else 0
+    previews = preview_slots if config.enable_paid_previews else 0
+    slots = episodes + previews + int(command_slots > 0)
+    return Database.for_service(
+        config.database_url, "worker", connections=2 * slots + 2, retained_connections=2
+    )
 
 
 def build_worker(config, database, objects, *, command_slots, preview_slots):

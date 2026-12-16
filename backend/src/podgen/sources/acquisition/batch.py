@@ -5,7 +5,7 @@ from functools import partial
 
 from .service import acquire_source
 
-# Each active acquisition holds a database lock connection and may retain a full body.
+# Each active acquisition may retain a full body.
 DOCUMENT_WORKERS = 3
 
 

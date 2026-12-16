@@ -8,6 +8,7 @@ from uuid import UUID
 from podgen.domain.dispatch import DispatchStopped, bind
 from podgen.domain.errors import ContractError, RunFailure
 from podgen.persistence.repository import Repository
+from podgen.persistence.session_locks import operation_locks
 from podgen.persistence.text_source import text_projections
 
 from ..diagnostics import Diagnostic
@@ -34,6 +35,7 @@ def _produce(queue, job, repo, preview, command, audition):
     with queue.database.transaction() as tx:
         queue.fence(tx, job)
     with (
+        operation_locks(queue.database),
         text_projections(),
         bind(
             lambda kind, identity: queue.dispatch(None, job, kind, identity),

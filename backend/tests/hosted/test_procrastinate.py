@@ -141,14 +141,17 @@ def test_crash_redelivers_only_unstarted_work(database, repo, scope, started):
 
 
 def test_live_workers_serialize_one_project_even_without_notifications(database, repo, scope, monkeypatch):
-    import asyncio
+    from podgen.web.jobs.notifications import WorkerConnector
 
-    from procrastinate import PsycopgConnector
+    listen = WorkerConnector.listen_notify
 
-    async def disconnected(*args, **kwargs):
-        await asyncio.Event().wait()
+    async def drop_messages(self, on_notification, channels):
+        async def ignore(**kwargs):
+            pass
 
-    monkeypatch.setattr(PsycopgConnector, "listen_notify", disconnected)
+        await listen(self, ignore, channels)
+
+    monkeypatch.setattr(WorkerConnector, "listen_notify", drop_messages)
     local = scope[0], repo.actor_id
     jobs = JobExecution(database, repo.objects, local=local, paid=True)
     started, release, finished = Event(), Event(), Event()

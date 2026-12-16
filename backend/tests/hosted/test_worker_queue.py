@@ -215,56 +215,38 @@ def test_separate_local_process_advertises_only_enabled_commands(store, tmp_path
 
 
 def test_admission_reopens_after_availability_session_recovers(store, operator, monkeypatch):
-    from types import SimpleNamespace
+    from time import monotonic, sleep
 
+    from podgen.persistence.database import one
     from podgen.web.jobs import notifications
 
     q = local_queue(store, previews=False)
     journal = prepare(store, operator)
-    client = notifications.psycopg
-    disconnect, reconnecting, release, received = Event(), Event(), Event(), Event()
-    attempts, calls = [], []
+    advertise = notifications.Availability._advertise
+    sessions, calls = set(), []
+    received = Event()
 
-    class BrokenFirstSession:
-        def __init__(self, connection):
-            self.session = connection
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            self.session.close()
-
-        def execute(self, *args):
-            return self.session.execute(*args)
-
-        def notifies(self, *, timeout):
-            if disconnect.wait(timeout):
-                raise client.OperationalError("simulated lost availability session")
-            return ()
-
-    def connect(*args, **kwargs):
-        attempts.append(True)
-        if len(attempts) == 1:
-            return BrokenFirstSession(client.connect(*args, **kwargs))
-        reconnecting.set()
-        assert release.wait(6)
-        return client.connect(*args, **kwargs)
+    async def capture(self, session):
+        sessions.add(session.info.backend_pid)
+        await advertise(self, session)
 
     def consume(_, __, job, **kwargs):
         calls.append(job["command_id"])
         received.set()
         return dict(status="assembled")
 
-    monkeypatch.setattr(notifications, "psycopg", SimpleNamespace(connect=connect, Error=client.Error))
+    monkeypatch.setattr(notifications.Availability, "_advertise", capture)
     with running(Worker(q, executor=consume)) as worker:
-        disconnect.set()
-        try:
-            assert reconnecting.wait(4)
-            assert not worker.ready.is_set() and not available(store)
-        finally:
-            release.set()
+        assert len(sessions) == 1
+        with q.database.transaction() as tx:
+            assert one(tx, "SELECT pg_terminate_backend(:pid) AS closed", pid=next(iter(sessions)))["closed"]
+        deadline = monotonic() + 3
+        while worker.ready.is_set():
+            assert monotonic() < deadline
+            sleep(0.01)
+        assert not available(store)
         assert worker.ready.wait(4)
+        assert len(sessions) == 2
         job = enqueue(store, journal)
         assert received.wait(4)
     assert calls == [job["command_id"]]

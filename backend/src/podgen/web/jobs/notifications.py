@@ -1,9 +1,12 @@
 """Advertise capability for HTTP admission for the lifetime of a healthy worker."""
 
+import asyncio
 import logging
-from threading import Event, Thread
+from threading import Event
 
+import procrastinate
 import psycopg
+from psycopg import sql
 
 from podgen.persistence.database import one
 
@@ -49,12 +52,31 @@ def worker_available(tx, *, local=None, preview=False, paid=True):
     )
 
 
-class Availability(Thread):
+class WorkerConnector(procrastinate.PsycopgConnector):
+    """One short-query connection and one LISTEN session for all lanes."""
+
+    def __init__(self, conninfo, availability):
+        super().__init__(conninfo=conninfo, min_size=1, max_size=1)
+        self.availability = availability
+        self.conninfo = conninfo
+        self.callbacks = {}
+        self.subscribed = asyncio.Barrier(len(availability.keys))
+        self.listener = None
+
+    async def listen_notify(self, on_notification, channels):
+        # Each consumer registers its own disjoint set of channels. They
+        # share one socket, its reconnection and its cancellation lifetime.
+        self.callbacks.update(dict.fromkeys(channels, on_notification))
+        await self.subscribed.wait()
+        if self.listener is None:
+            self.listener = asyncio.create_task(self.availability.run(self.conninfo, self.callbacks))
+        await self.listener
+
+
+class Availability:
     def __init__(self, queue, lanes, stopping, progressing):
-        super().__init__(name="podgen-availability", daemon=True)
         self.stopping, self.progressing = stopping, progressing
         self.connected, self.ready = Event(), Event()
-        self.engine = queue.database.engine
         self.keys = []
         if CONTROL in lanes:
             self.keys.append(_key(queue.local, "command"))
@@ -63,39 +85,35 @@ class Availability(Thread):
         if AUDITIONS in lanes:
             self.keys.append(_key(queue.local, "preview"))
 
-    def _advertise(self, session):
-        # Only this disposable connection owns the worker's availability locks.
+    async def _advertise(self, session):
         if self.progressing():
             if not self.ready.is_set():
-                session.execute(
+                await session.execute(
                     "SELECT pg_advisory_lock_shared(hashtextextended(k,0)) FROM unnest(%s::text[]) k",
                     (self.keys,),
                 )
                 self.ready.set()
         elif self.ready.is_set():
             self.ready.clear()
-            session.execute("SELECT pg_advisory_unlock_all()")
+            await session.execute("SELECT pg_advisory_unlock_all()")
 
-    def run(self):
-        args, options = self.engine.dialect.create_connect_args(self.engine.url)
-        options.setdefault("connect_timeout", 5)
+    async def run(self, conninfo, callbacks):
         backoff = 1
         while not self.stopping.is_set():
             try:
-                # Never put a session holding availability locks back in the pool.
-                with psycopg.connect(*args, **options, autocommit=True) as session:
+                async with await psycopg.AsyncConnection.connect(conninfo, autocommit=True) as session:
+                    for channel in callbacks:
+                        await session.execute(sql.SQL("LISTEN {}").format(sql.Identifier(channel)))
                     self.connected.set()
                     backoff = 1
                     while not self.stopping.is_set():
-                        self._advertise(session)
-                        # Detect a closed socket without polling PostgreSQL. Procrastinate
-                        # owns the actual LISTEN connections.
-                        for _ in session.notifies(timeout=0.5):
-                            pass
+                        await self._advertise(session)
+                        async for message in session.notifies(timeout=0.5):
+                            await callbacks[message.channel](channel=message.channel, payload=message.payload)
             except psycopg.Error as error:
                 log.warning(Diagnostic.AVAILABILITY_DISCONNECTED, type(error).__name__)
             finally:
                 self.connected.clear()
                 self.ready.clear()
-            self.stopping.wait(backoff)
+            await asyncio.sleep(backoff)
             backoff = min(backoff * 2, 30)
