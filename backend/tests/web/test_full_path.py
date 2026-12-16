@@ -75,13 +75,12 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
         for endpoint in ("plan", "script"):
             response = client.get(base + "/" + endpoint)
             assert response.status_code == 200 and response.json()
-        from podgen.web import waveform_cache
 
         def cold_read(*args):
             pytest.fail("a new master must include the waveform before the first player request")
 
         with monkeypatch.context() as check:
-            check.setattr(waveform_cache, "load", cold_read)
+            check.setattr("podgen.audio.media.waveform.waveform", cold_read)
             media_response = client.get(base + f"/media?revision={episode['revision']}")
             assert media_response.status_code == 200, media_response.text
             descriptor = media_response.json()

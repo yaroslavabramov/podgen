@@ -5,6 +5,7 @@ import wave
 import numpy as np
 import pytest
 
+from podgen.audio.media.waveform import metadata, waveform
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.episodes.production.prepare import prepare
 from podgen.web import media
@@ -59,7 +60,7 @@ def test_waveform_decodes_real_signed_pcm_with_bounded_reads(tmp_path, width):
     with wave.open(str(path), "wb") as output:
         output.setparams((1, width, 256, 0, "NONE", "not compressed"))
         output.writeframes(raw)
-    result = media.waveform(path)
+    result = waveform(path)
     assert result["duration"] == 4
     assert len(result["peaks"]) == 256
     assert result["peaks"][0] == 0
@@ -70,12 +71,11 @@ def test_waveform_decodes_real_signed_pcm_with_bounded_reads(tmp_path, width):
 def test_concurrent_waveform_is_reused_but_never_caches_access(web, repo, scope, monkeypatch):
     import io
     from concurrent.futures import ThreadPoolExecutor
-    from threading import Lock
     from types import SimpleNamespace
     from uuid import uuid4
 
     from podgen.domain.contracts.common import RuntimeRef
-    from podgen.domain.errors import AccessDenied
+    from podgen.domain.errors import AccessDenied, ContractError
     from podgen.persistence.database import query
 
     body = io.BytesIO()
@@ -86,12 +86,18 @@ def test_concurrent_waveform_is_reused_but_never_caches_access(web, repo, scope,
     ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
     repo.append_runtime(scope[0], ref, dict(audio=blob.model_dump(mode="json")))
 
+    published = {}
+
     def master(reader, project, row):
         reader.get_runtime(project, ref)
         return (
             None,
             SimpleNamespace(ref=ref),
-            dict(audio_blob=blob.model_dump(mode="json"), source=dict(source=dict(utterances=[])), result={}),
+            dict(
+                audio_blob=blob.model_dump(mode="json"),
+                source=dict(source=dict(utterances=[])),
+                result=published,
+            ),
         )
 
     from podgen.web import content
@@ -99,17 +105,17 @@ def test_concurrent_waveform_is_reused_but_never_caches_access(web, repo, scope,
     _, store, _, config = web
     row = ProductionJournal(repo, store.project, config.run_id).prepare(config)
     monkeypatch.setattr(content, "master", master)
-    original, calls, lock = media.waveform, [], Lock()
 
-    def count(path):
-        with lock:
-            calls.append(1)
-        return original(path)
+    def forbid(*args, **kwargs):
+        pytest.fail("HTTP metadata must not read audio bytes")
 
-    monkeypatch.setattr(media, "waveform", count)
+    monkeypatch.setattr(repo.objects, "iter_read", forbid)
+    with pytest.raises(ContractError, match="master_waveform_unavailable"):
+        media.describe(store, config.run_id, row["revision"])
+    published["waveform"] = metadata(body.getvalue())
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(lambda _: media.describe(store, config.run_id, row["revision"]), range(4)))
-    assert len(calls) == 1
+    assert results[0]["peaks"] == published["waveform"]["peaks"]
     assert all(result == results[0] for result in results)
     with repo.database.transaction() as tx:
         query(

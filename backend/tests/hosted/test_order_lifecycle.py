@@ -80,7 +80,7 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
             monkeypatch.setattr(delivery, "submit", forbid)
         monkeypatch.setattr(models, "count", forbid)
         monkeypatch.setattr(research, "get", forbid)
-        monkeypatch.setattr("podgen.web.waveform_cache.load", forbid)
+        monkeypatch.setattr("podgen.audio.media.waveform.waveform", forbid)
         revision = episode["revision"]
         media = editor.get(base + f"/media?revision={revision}").json()
         assert len(media["peaks"]) == 256

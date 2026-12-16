@@ -60,7 +60,7 @@ GRANT INSERT ON episode_production_events, episode_milestones TO podgen_api, pod
 
 -- Browser sessions, show settings and command admission. The API cannot write provider replies.
 GRANT SELECT, INSERT ON web_accounts, web_login_attempts, web_sessions, web_shows,
-  web_show_revisions, web_audition_contexts, web_audio_waveforms TO podgen_api;
+  web_show_revisions, web_audition_contexts TO podgen_api;
 GRANT SELECT ON web_voice_catalog, web_voice_catalog_revocations, web_voice_samples TO podgen_api;
 GRANT DELETE ON web_login_attempts TO podgen_api;
 GRANT UPDATE (revoked_at) ON web_sessions TO podgen_api, podgen_operator;

@@ -88,7 +88,7 @@ def create_app(config, *, repository=None, voice_library=None, available=None, i
     if repository:
         database = repository.database
     elif config.hosted:
-        # A cold waveform or integrity index holds a session lock while a
+        # A cold integrity index holds a session lock while a
         # separate connection rechecks access. Reserve capacity for both.
         extra = min(config.traffic.concurrent_media, CONCURRENT_MEDIA_DERIVATIONS)
         database = Database.for_service(

@@ -1,16 +1,12 @@
-"""Bounded PCM waveform derivation and saved script timing for the exact master.
-
-Only RMS values are reused, by audio content and versioned algorithm. Public
-reads resolve and authorize the current master first. No model/provider calls,
-permission cache, estimated speech timings or whole-recording PCM allocation.
-"""
+"""Read the waveform and script timings published with the exact master."""
 
 import json
 
-from podgen.audio.media.waveform import ALGORITHM, waveform
+from podgen.audio.media.waveform import ALGORITHM
 from podgen.domain.contracts.common import BlobRef
+from podgen.domain.errors import ContractError
+from podgen.persistence.read_authorization import object_io
 
-from . import waveform_cache
 from .media_access import episode_recording
 
 
@@ -19,11 +15,10 @@ def describe(store, identity, revision):
         source, subject = recording.source, recording.subject
         source.authorize()
     result = subject["result"].get("waveform")
-    if result and result["algorithm"] == ALGORITHM:
-        waveform_cache.check_available(source)
-    else:
-        # Only archived masters predating indexed assembly need a cold read.
-        result = waveform_cache.load(source, ALGORITHM, waveform)
+    if not result or result["algorithm"] != ALGORITHM:
+        raise ContractError("master_waveform_unavailable")
+    with object_io(source.repo):
+        source.repo.objects.check_available(source.project, source.blob)
     utterances = subject["source"]["source"]["utterances"]
     starts = {}
     timeline_ref = subject["result"].get("timeline_blob")

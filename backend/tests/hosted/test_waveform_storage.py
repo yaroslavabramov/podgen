@@ -1,4 +1,4 @@
-"""Only a fully verified, still authorized cold read may publish a reusable waveform."""
+"""The player reads only saved peaks and rechecks access after storage I/O."""
 
 import io
 import wave
@@ -6,10 +6,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from podgen.audio.media.waveform import metadata
 from podgen.domain.errors import AccessDenied, ContractError
-from podgen.persistence.database import one
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.web import media, waveform_cache
+from podgen.web import media
 from podgen.web.identity.memberships import MemberChange, change
 from podgen.web.media_access import AudioSource
 from tests.support.web_storage import separate_stores
@@ -17,7 +17,7 @@ from tests.support.web_storage import separate_stores
 from .support import sign_in, workspace
 
 
-def test_verified_stream_ignores_no_trailing_data_and_reopens_after_a_restore(database, monkeypatch):
+def test_metadata_never_downloads_the_wav_and_rechecks_access_after_head(database, monkeypatch):
     output = io.BytesIO()
     with wave.open(output, "wb") as wav:
         wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
@@ -43,35 +43,39 @@ def test_verified_stream_ignores_no_trailing_data_and_reopens_after_a_restore(da
 
         monkeypatch.setattr(reader.client, "get_object", capture)
 
-        def load(web):
+        from contextlib import contextmanager
+        from types import SimpleNamespace
+
+        result = dict(waveform=metadata(raw))
+
+        @contextmanager
+        def recording(web, *_):
             source = AudioSource(web.repo, project, ref, blob, web.authorize)
             source.authorize()
-            return waveform_cache.load(source, media.ALGORITHM, media.waveform)
+            yield SimpleNamespace(
+                source=source,
+                subject=dict(result=result, source=dict(source=dict(utterances=[]))),
+                configuration={},
+            )
 
-        # A decoder that stops at the data chunk cannot catch this corruption.
-        corrupt = writer.client.put_object(**target, Body=raw[:-1] + b"?", ContentType="audio/wav")
-        with pytest.raises(ContractError, match="blob_integrity_error"):
-            load(owner)
-        writer.client.delete_object(**target, VersionId=corrupt["VersionId"])
+        monkeypatch.setattr(media, "episode_recording", recording)
+        check = reader.check_available
 
-        def revoke(**kwargs):
-            response = get(**kwargs)
+        def revoke(*args):
+            check(*args)
             change(owner, guest.initiator_id, MemberChange(expected_revision=1, role=None))
-            return response
 
-        monkeypatch.setattr(reader.client, "get_object", revoke)
-        with pytest.raises(AccessDenied):
-            load(viewer)
-        with database.read_transaction() as tx:
-            assert not one(tx, "SELECT 1 FROM web_audio_waveforms WHERE project_id=:p", p=project)
-        monkeypatch.setattr(reader.client, "get_object", capture)
-        reads.clear()
+        with monkeypatch.context() as patch:
+            patch.setattr(reader, "check_available", revoke)
+            with pytest.raises(AccessDenied):
+                media.describe(viewer, None, None)
+
         with ThreadPoolExecutor(max_workers=3) as pool:
-            waveforms = list(pool.map(load, [owner] * 3))
+            waveforms = list(pool.map(lambda web: media.describe(web, None, None), [owner] * 3))
         assert all(v["duration"] == 2 and v["peaks"] == [1] * 256 for v in waveforms)
-        assert len(reads) == 1 and "Range" not in reads[0]
         marker = writer.client.delete_object(**target)
         with pytest.raises(ContractError, match="blob_integrity_error"):
-            load(owner)
+            media.describe(owner, None, None)
         writer.client.delete_object(**target, VersionId=marker["VersionId"])
-        assert load(owner) == waveforms[0] and len(reads) == 1
+        assert media.describe(owner, None, None) == waveforms[0]
+        assert not reads
