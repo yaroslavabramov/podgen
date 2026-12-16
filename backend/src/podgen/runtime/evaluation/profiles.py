@@ -107,6 +107,20 @@ def load_profile(generation, project, ref, stage):
     return profile
 
 
+def stage_assignment(journal, generation, command, profile_ref, stage, prompt_ref):
+    """Read attempt history and configuration together, before request construction."""
+    with journal.read_operation(generation):
+        invocation = journal.invocation(command.run_id, stage)
+        profile, prompts = load_assignment(
+            generation,
+            command.project_id,
+            profile_ref,
+            stage,
+            {} if invocation is not None else {stage: prompt_ref},
+        )
+    return invocation, profile, prompts
+
+
 def load_assignment(generation, project, profile_ref, stage, prompts):
     """Read the model and exactly the prompts needed for this commission in one snapshot."""
     if profile_ref.kind != "ModelProfile":

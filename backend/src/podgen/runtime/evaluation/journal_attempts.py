@@ -23,13 +23,13 @@ def prepare(
     body,
     context,
     *,
+    rows,
     attempt_index=0,
     parent_invocation_id=None,
     attempt_kind=None,
     operation_kind=None,
     authorization=None,
 ):
-    rows = journal.attempts(run_id, stage)
     existing = next((row for row in rows if row["attempt_index"] == attempt_index), None)
     if existing:
         return existing

@@ -19,7 +19,7 @@ from .contracts import RunFailure
 from .plan_editing import stage as editing
 from .plan_target_recovery import apply_plan_target_repair
 from .planning_response import interpret_response, validate_planning
-from .profiles import load_assignment
+from .profiles import stage_assignment
 from .stage import StageResult
 from .usage import prior_attempt_usage
 from .validation import load_unique_json
@@ -107,13 +107,8 @@ def execute_planning_stage(
             context["role_projection_version"] = manifest["role_projection_version"]
     if references is not None:
         context[CATALOG_KEY] = references.as_payload()
-    invocation = journal.invocation(command.run_id, stage)
-    profile, prompts = load_assignment(
-        generation,
-        command.project_id,
-        profile_ref,
-        stage,
-        {stage: context["prompt_ref"]} if invocation is None else {},
+    invocation, profile, prompts = stage_assignment(
+        journal, generation, command, profile_ref, stage, context["prompt_ref"]
     )
     if invocation is None:
         schema = manifest["response_schemas"][stage]
@@ -165,10 +160,8 @@ def execute_planning_stage(
                 schema,
                 messages_tool_policy=tool_policy(manifest, stage),
             )
-        invocation = journal.prepare(command.run_id, stage, body, context)
-    saved_request = journal.read(
-        RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
-    )
+        invocation = journal.prepare_initial(command.run_id, stage, body, context)
+    saved_request = journal.request_record(invocation)
     if saved_request["context"] != context:
         raise ContractError("planning_request_binding_mismatch")
     prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)

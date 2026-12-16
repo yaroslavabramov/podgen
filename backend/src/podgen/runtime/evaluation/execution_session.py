@@ -112,13 +112,20 @@ class ExecutionSession:
         if not row["attempt_index"] and row["attempt_kind"] == "role":
             self._issued = dict(row), body, record
 
-    def issued_request(self, row):
-        """Inspect exactly what the first dispatch will send, without consuming it."""
+    def issued_record(self, row):
+        """Return only the frozen request envelope when validating context."""
         if self._issued is None or self._issued[0] != row:
             return None
         from copy import deepcopy
 
-        return json.loads(self._issued[1]), deepcopy(self._issued[2])
+        return deepcopy(self._issued[2])
+
+    def issued_request(self, row):
+        """Inspect exactly what the first dispatch will send, without consuming it."""
+        record = self.issued_record(row)
+        if record is not None:
+            return json.loads(self._issued[1]), record
+        return None
 
     def take_first_start(self, row):
         """Consume once. Resume, retries and subsequent commits read the archive.

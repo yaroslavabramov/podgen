@@ -139,11 +139,9 @@ def execute_stage(
         context["accepted_plan_hash"] = digest(selected) if selected is not None else None
     invocation = journal.invocation(command.run_id, stage)
     if invocation is None:
-        invocation = journal.prepare(command.run_id, stage, body, context)
+        invocation = journal.prepare_initial(command.run_id, stage, body, context)
     if command.input_contract == "editorial-role-packets/1" and script_handoff(manifest_version(manifest)):
-        saved = journal.read(
-            RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
-        )
+        saved = journal.request_record(invocation)
         if any(saved["context"].get(key) != value for key, value in context.items()):
             raise ContractError("writing_request_binding_mismatch")
     if (

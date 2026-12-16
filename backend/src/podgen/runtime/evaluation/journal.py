@@ -34,10 +34,10 @@ class EvaluationJournal:
 
         return runtime_graph(self.repo)
 
-    def read_operation(self):
+    def read_operation(self, *participants):
         from podgen.persistence.read_authorization import read_operation
 
-        return read_operation(self.repo)
+        return read_operation(self.repo, *participants)
 
     def authorize(self, tx):
         require_evaluation(self.repo, tx, self.project)
@@ -192,7 +192,20 @@ class EvaluationJournal:
     def prepare(self, run_id, stage, body, context, **options):
         from .journal_attempts import prepare
 
-        return prepare(self, run_id, stage, body, context, **options)
+        return prepare(self, run_id, stage, body, context, rows=self.attempts(run_id, stage), **options)
+
+    def prepare_initial(self, run_id, stage, body, context):
+        """The stage lookup found no attempts under the run lease. Commit still fences the head."""
+        from .journal_attempts import prepare
+
+        return prepare(self, run_id, stage, body, context, rows=())
+
+    def request_record(self, invocation):
+        """Use the frozen envelope for a first dispatch. Resume reads the archive."""
+        record = self.execution.issued_record(invocation)
+        if record is not None:
+            return record
+        return self.read(RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"]))
 
     def request(self, invocation):
         return self.request_snapshot(invocation)[0]

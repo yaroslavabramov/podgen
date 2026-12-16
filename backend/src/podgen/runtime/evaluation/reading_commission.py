@@ -22,7 +22,7 @@ from podgen.writing.research_materials.fact_source_mode import (
 from podgen.writing.revision import verification
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
-from .profiles import load_assignment
+from .profiles import stage_assignment
 from .reading_audit.source import AuditContext
 from .reading_audit.source import prepare as prepare_audit
 from .reading_history import ReviewedScript, Revision
@@ -134,13 +134,8 @@ def prepare(journal, generation, command, manifest, materials, source):
         base == "revise" or base == "fact-review" and is_scene_plan(selected)
     ):
         context["approved_plan_hash"] = digest(selected) if selected is not None else None
-    invocation = journal.invocation(command.run_id, stage)
-    profile, prompts = load_assignment(
-        generation,
-        command.project_id,
-        profile_ref,
-        stage,
-        {stage: context["prompt_ref"]} if invocation is None else {},
+    invocation, profile, prompts = stage_assignment(
+        journal, generation, command, profile_ref, stage, context["prompt_ref"]
     )
 
     if invocation is None:
@@ -157,7 +152,7 @@ def prepare(journal, generation, command, manifest, materials, source):
             recheck,
             audit,
         )
-        invocation = journal.prepare(command.run_id, stage, body, context)
+        invocation = journal.prepare_initial(command.run_id, stage, body, context)
     issued = journal.execution.issued_request(invocation)
     saved = (
         issued[1]

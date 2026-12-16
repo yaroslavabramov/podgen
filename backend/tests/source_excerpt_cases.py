@@ -83,10 +83,15 @@ class Journal:
         self.records[row["request_record_id"]] = dict(body=body, context=context)
         return row
 
+    prepare_initial = prepare
+
+    def request_record(self, row):
+        return self.records[row["request_record_id"]]
+
     def request(self, row):
         return self.records[row["request_record_id"]]["body"]
 
-    def read_operation(self):
+    def read_operation(self, *participants):
         return nullcontext()
 
     def read_many(self, references):
