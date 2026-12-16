@@ -9,7 +9,7 @@ from podgen.persistence.database import json_text, one, query
 from podgen.persistence.project_access import EVALUATION_ROLES, require_evaluation
 from podgen.persistence.text_source import text_projections
 
-from .control import ProductionPaused, ProductionSuperseded
+from .control import ProductionPaused, ProductionSuperseded, verify
 from .progress import initial_checkpoint
 
 # Automated work is over; only review steps may change an assembled or accepted run.
@@ -159,10 +159,7 @@ class ProductionJournal:
     def check_dispatch(self, epoch):
         with self.repo.database.read_transaction() as tx:
             row = self._row(tx, control_only=True)
-        if row["epoch"] != epoch:
-            raise ProductionSuperseded()
-        if row["desired_state"] == "paused":
-            raise ProductionPaused()
+        verify(epoch, row["epoch"], row["desired_state"])
 
     def transition(self, epoch, progress, phase, status):
         with self.repo.database.transaction() as tx:

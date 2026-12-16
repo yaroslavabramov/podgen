@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 
-from podgen.domain.dispatch import DispatchStopped
+from podgen.domain.dispatch import DispatchStopped, EpisodeFence
 from podgen.domain.dispatch import bind as bind_dispatch
 
 
@@ -16,5 +16,19 @@ class ProductionSuperseded(DispatchStopped):
 
 @contextmanager
 def bind(journal, epoch):
-    with bind_dispatch(lambda kind, identity: journal.check_dispatch(epoch)):
+    fence = EpisodeFence(
+        journal.project,
+        journal.repo.actor_id,
+        journal.run_id,
+        lambda current, desired: verify(epoch, current, desired),
+        leased=journal.lease_guard is not None,
+    )
+    with bind_dispatch(lambda kind, identity: journal.check_dispatch(epoch), episode=fence):
         yield
+
+
+def verify(expected, current, desired):
+    if current != expected:
+        raise ProductionSuperseded()
+    if desired == "paused":
+        raise ProductionPaused()

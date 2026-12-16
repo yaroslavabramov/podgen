@@ -1,5 +1,6 @@
 """Atomic append of an execution entry, its bytes and the next coordinator revision."""
 
+from podgen.domain.dispatch import is_hosted, pending_episode
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import json_text, one
 from podgen.persistence.execution import live
@@ -69,11 +70,33 @@ def _access(repo, project, command, basis, uploaded):
     )
 
 
+def _episode(repo, project, params):
+    fence = pending_episode()
+    if fence is None:
+        return "", ""
+    if (project, repo.actor_id) != (fence.project_id, fence.actor_id):
+        raise AccessDenied()
+    params["episode_id"] = fence.run_id
+    # The hosted dispatcher locks grant, lease and episode in that order in
+    # this very transaction. A concurrent change forces a serialization retry.
+    lock = "" if fence.leased and is_hosted() else "FOR SHARE OF ep"
+    return (
+        "ep.epoch AS episode_epoch, ep.desired_state,",
+        f"""
+        JOIN LATERAL (
+            SELECT ep.epoch, ep.desired_state FROM episode_production_runs ep
+            WHERE ep.project_id=:p AND ep.run_id=:episode_id AND ep.actor_id=:actor
+            {lock}
+        ) ep ON true""",
+    )
+
+
 def append(tx, repo, project, publication, *, uploaded):
     """The fence serializes grants and privacy. The head fences all charge and parent facts."""
     command = publication.command
     row = publication.row
     access, params = _access(repo, project, command, publication.basis, uploaded)
+    status, episode = _episode(repo, project, params)
     entry, values = _entry(row)
     advance, fields = _advance(publication.head, command.expected_revision == 0)
     tables, catalog_result, objects = catalog(
@@ -86,9 +109,10 @@ def append(tx, repo, project, publication, *, uploaded):
         WITH {LOCK_MEMBER},
         access_check AS MATERIALIZED ({access}),
         checked AS MATERIALIZED (
-            SELECT m.role,COALESCE(h.revision,0) AS current_revision,a.*,({collision}) AS collision
+            SELECT {status}m.role,COALESCE(h.revision,0) AS current_revision,a.*,({collision}) AS collision
             FROM member m JOIN evaluation_writing_runs r ON r.project_id=:p
             LEFT JOIN execution_heads h ON h.project_id=r.project_id AND h.run_id=r.run_id
+            {episode}
             CROSS JOIN access_check a
             WHERE r.run_id=:r AND r.actor_id=:actor AND m.role=ANY(:evaluation_roles)
               AND (r.execution_storage='private/3' OR (:adopting AND r.execution_storage='legacy'))

@@ -97,10 +97,11 @@ def _publish(repo, project, command, body, fingerprint):
             bindings.validate(tx, project, command, publication.basis.parents)
         if result["current_revision"] != command.expected_revision:
             _resolve(tx, project, command, fingerprint)
-        return dict(role=result["role"]), (publication, result["aliases"])
+        state = (result["episode_epoch"], result["desired_state"]) if "episode_epoch" in result else None
+        return dict(role=result["role"]), (publication, result["aliases"], state)
 
     def finish(tx, acquired):
-        publication, aliases = acquired
+        publication, aliases, state = acquired
         if aliases:
             privacy.protect_private_owned(tx, project, command.entry_id, aliases)
             # The SQL decision includes direct owners. A generic alias can
@@ -124,7 +125,7 @@ def _publish(repo, project, command, body, fingerprint):
             "count_receipt_submit_intent",
             "submit_intent",
         }:
-            record_intent_insert(tx)
+            record_intent_insert(tx, episode_state=state)
         return dict(
             entry_id=command.entry_id,
             content_hash=fingerprint,

@@ -165,7 +165,7 @@ class ModelStep:
                 count_body, intent, native_blob, count_data = prepare(
                     step.phase, body, profile, admission_refs
                 )
-                with publishing("model_count", str(invocation["invocation_id"])):
+                with publishing("model_count", str(invocation["invocation_id"]), checkpoint=True):
                     invocation = step.publish(guard=guard)
                 try:
                     reply = provider.count(count_body)
@@ -222,7 +222,7 @@ class ModelStep:
                     step.fail(invocation, "run_cost_budget_exceeded", status="validation_failed")
                 step.phase.cost_reserved_microusd = reserved
             try:
-                with publishing("model_submit", str(invocation["invocation_id"])):
+                with publishing("model_submit", str(invocation["invocation_id"]), checkpoint=True):
                     step.phase.event(
                         "submit_intent",
                         data=dict(

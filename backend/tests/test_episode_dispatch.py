@@ -161,3 +161,48 @@ def test_unrecorded_intent_never_permits_dispatch():
     with bind(reject, commit=reject), pytest.raises(DispatchStopped, match="intent_not_inserted"):
         with publishing("model_submit", "missing"):
             pass
+
+
+@pytest.mark.parametrize("superseded", [False, True])
+def test_episode_change_during_upload_stops_intent_in_same_commit(
+    repo, scope, producer, monkeypatch, superseded
+):
+    from podgen.episodes.production import control
+    from podgen.persistence.private_journal import writer
+    from tests.episode_production_support import setup_episode
+
+    config, runner, *_ = setup_episode(repo, scope, producer, monkeypatch)
+    owner = runner.journal
+    owner.prepare(config)
+    epoch = owner.claim()["epoch"]
+    journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
+    upload = writer.upload
+    stopped = []
+
+    def interrupt(*args):
+        upload(*args)
+        if not stopped:
+            stopped.append(owner.claim() if superseded else owner.request("paused"))
+
+    def unexpected(*args):
+        pytest.fail("a stale owner made an external request")
+
+    monkeypatch.setattr(writer, "upload", interrupt)
+    provider = SimpleNamespace(count=unexpected, submit=unexpected)
+    # The commit itself must check the episode, even after upload.
+    monkeypatch.setattr(owner, "check_dispatch", lambda *_: pytest.fail("detached guard"))
+    with (
+        control.bind(owner, epoch),
+        pytest.raises(control.ProductionSuperseded if superseded else ProductionPaused),
+    ):
+        run(
+            ModelGateway(tj, lambda _: provider),
+            turn,
+            profile,
+            limits,
+            prepared_phase=phase,
+            request_snapshot=snapshot,
+            manifest_snapshot=manifest,
+        )
+    assert stopped
+    assert all(event["event_kind"] != "count_intent" for event in journal.events(root))

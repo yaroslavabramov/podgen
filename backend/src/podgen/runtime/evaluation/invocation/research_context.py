@@ -94,7 +94,9 @@ class ResearchContext:
             intent_data["runtime_admission_refs"] = [ref.model_dump(mode="json") for ref in admission_refs]
         intent = phase.event("source_context_count_intent", data=intent_data, history=self.history)
         try:
-            with publishing("research_count", f"{self.root['invocation_id']}:{index}:{count_identity}"):
+            with publishing(
+                "research_count", f"{self.root['invocation_id']}:{index}:{count_identity}", checkpoint=True
+            ):
                 phase.commit(guard=self.guard)
         except DispatchStopped:
             if pending is not None:
