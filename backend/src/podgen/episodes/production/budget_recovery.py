@@ -14,6 +14,7 @@ from podgen.runtime.evaluation.total_input_recovery import (
     authorize_total_input_retry,
     effective_cost_limit,
 )
+from podgen.runtime.evaluation.turn_evidence import evidence_target
 
 SUMMARY = "writing_budget_stop"
 
@@ -61,7 +62,23 @@ def _refusal(journal, run_id, head):
     return manifest, attempts, target
 
 
-def summary(episode, row):
+def _retry_cost(journal, target, budget, spent_before, spent):
+    # Tool-assisted roles may have completed earlier turns. Only the last
+    # physical request, with its own exact input count, will be sent on retry.
+    physical = evidence_target(journal, target)
+    refused = physical[1] if physical else target
+    body = journal.request(refused)
+    reserve = cost_budget.request_reservation(
+        budget, body, refused["input_tokens"], body["max_output_tokens"]
+    )
+    stage = body["metadata"].get("podgen_stage", target["stage"])
+    return dict(
+        minimum_total_microusd=spent_before + cost_budget.minimum_limit(budget, stage, spent + reserve),
+        reservation_microusd=reserve,
+    )
+
+
+def summary(episode, row, *, include_retry_cost=True):
     run_id = _writing_run(row)
     if run_id is None:
         return None
@@ -72,7 +89,11 @@ def summary(episode, row):
             return None
         entry = str(head["last_entry_id"])
         existing = row["progress"].get(SUMMARY)
-        if existing is not None and existing["entry_id"] == entry:
+        if (
+            existing is not None
+            and existing["entry_id"] == entry
+            and (not include_retry_cost or "retry_cost" in existing)
+        ):
             return existing
         refusal = _refusal(journal, run_id, head)
         if refusal is None:
@@ -81,21 +102,30 @@ def summary(episode, row):
         budget = cost_budget.active(manifest)
         limit = effective_cost_limit(journal, run_id, manifest=manifest, attempts=attempts)
         spent_before = budget["spent_before_microusd"] if EPISODE_POLICY in manifest["command"] else 0
-        return dict(
+        spent = head["accounting"].get(cost_budget.FIELD, 0)
+        snapshot = dict(
             entry_id=entry,
             details=dict(
                 stage=target["stage"],
-                recorded_microusd=spent_before + head["accounting"].get(cost_budget.FIELD, 0),
+                recorded_microusd=spent_before + spent,
                 limit_microusd=spent_before + limit,
                 stage_limit_microusd=spent_before + cost_budget.stage_ceiling(budget, target["stage"], limit),
             ),
         )
+        if include_retry_cost:
+            snapshot["retry_cost"] = _retry_cost(journal, target, budget, spent_before, spent)
+        return snapshot
 
 
-def describe(episode, row):
+def describe(episode, row, *, include_retry_cost=False):
     """Expose only pricing and stage metadata from the stopped writing run."""
-    snapshot = summary(episode, row)
-    return dict(snapshot["details"], stop_id=snapshot["entry_id"]) if snapshot is not None else None
+    snapshot = summary(episode, row, include_retry_cost=include_retry_cost)
+    if snapshot is None:
+        return None
+    details = dict(snapshot["details"], stop_id=snapshot["entry_id"])
+    if include_retry_cost:
+        details["retry_cost"] = snapshot["retry_cost"]
+    return details
 
 
 def authorize(episode, row, extension: Extension):

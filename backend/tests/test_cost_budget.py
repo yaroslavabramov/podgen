@@ -111,3 +111,12 @@ def test_material_continuation_receives_only_the_unspent_limit():
     assert budget(spent_before_microusd=1_250_000)["limit_microusd"] == 3_750_000
     with pytest.raises(ContractError, match="run_cost_budget_exhausted_by_parent"):
         budget(spent_before_microusd=5_000_000)
+
+
+@pytest.mark.parametrize("stage", ["plan-review", "draft", "reader-review", "revise"])
+def test_minimum_total_exactly_covers_rounded_stage_cost(stage):
+    budget = cost_budget.policy(["gpt-6.1-terra"])
+    for amount in (1, 3, 17, 280000, 467501, 999999999999):
+        total = cost_budget.minimum_limit(budget, stage, amount)
+        assert cost_budget.stage_ceiling(budget, stage, total) >= amount
+        assert cost_budget.stage_ceiling(budget, stage, total - 1) < amount

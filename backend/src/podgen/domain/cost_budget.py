@@ -188,6 +188,16 @@ def reservation(value, model, input_tokens, output_limit, *, web_search=False):
     return int(amount.to_integral_value(rounding=ROUND_CEILING))
 
 
+def request_reservation(value, body, input_tokens, output_limit):
+    return reservation(
+        value,
+        body["model"],
+        input_tokens,
+        output_limit,
+        web_search=any(tool.get("type") == "web_search" for tool in body.get("tools") or ()),
+    )
+
+
 def group(stage):
     if stage.startswith("plan"):
         return "planning"
@@ -198,7 +208,17 @@ def group(stage):
     return "revision"
 
 
+def _stage_share(value, stage):
+    return Decimal(
+        next(row["cumulative_share"] for row in value["stage_groups"] if row["group"] == group(stage))
+    )
+
+
+def minimum_limit(value, stage, required_microusd):
+    """Smallest total whose rounded-up stage ceiling covers this unsent request."""
+    return int((required_microusd - 1) // _stage_share(value, stage)) + 1
+
+
 def stage_ceiling(value, stage, limit_microusd=None):
     limit = value["limit_microusd"] if limit_microusd is None else limit_microusd
-    share = next(row["cumulative_share"] for row in value["stage_groups"] if row["group"] == group(stage))
-    return int((Decimal(limit) * Decimal(share)).to_integral_value(rounding=ROUND_CEILING))
+    return int((limit * _stage_share(value, stage)).to_integral_value(rounding=ROUND_CEILING))

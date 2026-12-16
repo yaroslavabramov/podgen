@@ -209,12 +209,8 @@ class ModelStep:
                 step.fail(invocation, "run_token_budget_exceeded", status="validation_failed")
             if budget is not None:
                 # The USD budget replaces the run-wide token ceilings; context and output limits remain.
-                reserved = cost_budget.reservation(
-                    budget,
-                    body["model"],
-                    invocation["input_tokens"],
-                    profile.output_limit,
-                    web_search=any(tool.get("type") == "web_search" for tool in body.get("tools") or ()),
+                reserved = cost_budget.request_reservation(
+                    budget, body, invocation["input_tokens"], profile.output_limit
                 )
                 spent = (j.execution.current_head(invocation["run_id"]) or {}).get("accounting", {})
                 ceiling = cost_budget.stage_ceiling(
