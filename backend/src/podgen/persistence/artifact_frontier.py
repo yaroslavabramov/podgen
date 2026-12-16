@@ -33,9 +33,19 @@ SELECT r.project_id,r.revision_id,r.artifact_id,r.kind,r.input_refs,r.audience,
             'record_id',l.record_id,'record_kind',l.record_kind)) FROM runtime_links l
             WHERE l.project_id=r.project_id AND l.revision_id=r.revision_id AND l.read_required),'[]'::jsonb)
     ) AS access_graph
-FROM artifact_revisions r WHERE r.revision_id=ANY(:ids)
+FROM artifact_revisions r WHERE r.revision_id=ANY({ids})
 """
 
 
-def load(tx, identities):
-    return query(tx, SQL, ids=list(identities)).mappings()
+# Only immutable local input links are a prefetch hint. Revalidation,
+# cross-project inputs and any overflow still follow the complete access graph.
+_WITH_INPUTS = """CAST(:ids AS uuid[]) || ARRAY(
+    SELECT l.input_id FROM artifact_revisions root
+    JOIN revision_links l ON l.project_id=root.project_id AND l.consumer_id=root.revision_id
+    WHERE root.revision_id=ANY(:ids) LIMIT :remaining
+)"""
+
+
+def load(tx, identities, *, remaining=0):
+    ids = _WITH_INPUTS if remaining else ":ids"
+    return query(tx, SQL.format(ids=ids), ids=list(identities), remaining=remaining).mappings()

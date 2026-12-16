@@ -141,9 +141,11 @@ def test_index_metadata_retains_artifact_runtime_blob_and_input_dependency_hashe
     root = RuntimeRef(record_kind="user_input", record_id=uuid4())
     repo.append_runtime(project, root, dict(policy=parent.ref.model_dump(mode="json")))
     access = IndexAccess(EvaluationJournal(repo, project), root)
-    full_reads = []
+    full_reads, frontiers = [], []
 
     def capture(conn, cursor, sql, parameters, context, many):
+        if "AS access_graph" in sql:
+            frontiers.append(sql)
         if "SELECT * FROM artifact_revisions" in sql:
             full_reads.append(sql)
 
@@ -154,6 +156,7 @@ def test_index_metadata_retains_artifact_runtime_blob_and_input_dependency_hashe
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", capture)
     assert full_reads == []
+    assert len(frontiers) == 1
     withdraw_blob(repo, project, blobs[0])
     with pytest.raises(AccessDenied), access.transaction():
         pytest.fail("withdrawn input dependency must deny index access")

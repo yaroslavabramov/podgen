@@ -184,9 +184,10 @@ def test_freezing_source_reads_each_local_dependency_once_and_rechecks_remote_by
     selection = dict(sources=[dict(reported_url=url, acquisition=acquired.model_dump(mode="json"))])
     loads, load = Counter(), artifact_frontier.load
 
-    def track(tx, identities):
-        loads.update(identities)
-        return load(tx, identities)
+    def track(tx, identities, **options):
+        for row in load(tx, identities, **options):
+            loads[row["revision_id"]] += 1
+            yield row
 
     def freeze():
         return freeze_sources(

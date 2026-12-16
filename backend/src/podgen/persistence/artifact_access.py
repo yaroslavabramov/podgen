@@ -46,7 +46,9 @@ class ArtifactFacts:
     def _load_frontier(self, identities):
         from .artifact_frontier import load
 
-        loaded = list(load(self.tx, identities))
+        # A warm snapshot may already own some of the inputs. Never fetch them twice.
+        remaining = 0 if self.rows or self.missing else FRONTIER - len(identities)
+        loaded = list(load(self.tx, identities, remaining=remaining))
         missing = set(identities) - {row["revision_id"] for row in loaded}
         self.missing.update(missing)
         self._block(missing)
