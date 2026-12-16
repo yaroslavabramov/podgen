@@ -25,6 +25,9 @@ class Funding:
     def enabled(self):
         return self.policy is not None
 
+    def repair_limit(self, config):
+        return admission.repair_limit(self.policy, config)
+
     def quote(self, tx, purchase):
         control.require_enabled(tx, lock=False)
         return admission.prepare(tx, self.policy, purchase)[0]

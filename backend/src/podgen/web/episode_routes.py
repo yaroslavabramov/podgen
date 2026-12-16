@@ -160,13 +160,17 @@ def routes(*, hosted):
 
         @router.get("/{identity}/findings", response_model=views.Findings)
         def findings(ctx: Scope, identity: UUID, revision: int | None = Query(default=None, ge=0)):
-            """Match revision to the playing master and use it as expected_revision for repairs."""
+            """Match revision to the playing master and use it as expected_revision for repairs.
+
+            Confirm all selected findings together. Once a replacement is published,
+            only the latest batch of new takes can be repaired again.
+            """
             store = ctx.store
             with read_operation(store.repo):
                 row = _content_head(store, identity)
                 if revision is not None and row["revision"] != revision:
                     raise Conflict("episode_master_changed_reload_before_playback")
-                result = content.findings(store.repo, store.project, row)
+                result = content.findings(store.repo, store.project, row, funding=store.funding)
             # A retry can reuse every candidate ID while replacing its audio and timing.
             with store.repo.database.read_transaction() as tx:
                 store.authorize_episode(tx, identity, row["revision"])

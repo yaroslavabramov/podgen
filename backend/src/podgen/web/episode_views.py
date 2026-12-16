@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, Field, JsonValue
 
 from .issues import Issue
 from .views import Line
@@ -178,6 +178,14 @@ class ListeningReview(BaseModel):
 
 class Findings(ListeningReview):
     revision: int
+    max_repair_candidates: int = Field(
+        ge=0,
+        le=50,
+        description=(
+            "Policy limit per repair on this recording. Zero means no batch fits. "
+            "Check permissions, master state and the current quote separately."
+        ),
+    )
 
 
 class LocalFindings(ListeningReview):

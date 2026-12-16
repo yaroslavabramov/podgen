@@ -103,9 +103,15 @@ def _repair(config, payload, progress):
             raise Conflict("episode_repair_requires_current_replacement")
     binding = dict(master=digest(master), audit=audit["final_audit_id"], candidates=candidates)
     units = len(candidates)
+    terms = dict(repair=binding, **repair_terms(config, units))
+    return units, terms, digest(binding)
+
+
+def repair_terms(config, units):
+    """Both the listening view and the quote use the recording's pinned reservations."""
+    verify = config.settings.audio_verification
     audio = config.settings.audio_profile.reservation_usd
-    terms = dict(
-        repair=binding,
+    return dict(
         asr_rate=verify.price.usd_per_audio_minute,
         costs=dict(
             max_repair_candidates=units,
@@ -114,7 +120,6 @@ def _repair(config, payload, progress):
         actions=dict(audio_replacement=units, audio_localization=units),
         reservations=dict(audio_replacement=audio, audio_localization=verify.reservation_usd),
     )
-    return units, terms, digest(binding)
 
 
 def _minutes(config):

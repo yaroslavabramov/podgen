@@ -1,5 +1,6 @@
 """The immutable customer offer and its queue admission share the caller's transaction."""
 
+from bisect import bisect_left
 from decimal import Decimal
 from uuid import uuid4
 
@@ -9,6 +10,7 @@ from podgen.persistence.database import json_text, one, query
 
 from . import continuation, ledger
 from .policy import Quote
+from .purchases import repair_terms
 
 
 def validate_terms(policy, terms):
@@ -25,6 +27,25 @@ def validate_terms(policy, terms):
             raise ContractError("provider_risk_allowance_exceeded")
         if required and required > policy.limits.max_dispatches[action]:
             raise ContractError("provider_allowance_exceeded")
+
+
+def repair_limit(policy, config):
+    """Monotone per-purchase limits. Reuse quote validation without looking up a wallet."""
+    if not policy or not config.settings.audio_verification:
+        return 0
+
+    def exceeds_limit(units):
+        try:
+            validate_terms(policy, repair_terms(config, units))
+        except ContractError:
+            return True
+        return False
+
+    maximum = policy.limits.max_repair_candidates
+    if not exceeds_limit(maximum):
+        return maximum
+    # Count the valid prefix. The configured ceiling is at most 50 findings.
+    return bisect_left(range(1, maximum), True, key=exceeds_limit)
 
 
 def _terms(policy, purchase, prior):
