@@ -1,7 +1,7 @@
 """One disposable LISTEN session per consumer. Only committed rows carry work."""
 
 import logging
-from threading import Thread
+from threading import Event, Thread
 
 import psycopg
 
@@ -50,9 +50,10 @@ def worker_available(tx, *, local=None, preview=False, paid=True):
 
 
 class Listener(Thread):
-    def __init__(self, queue, lanes, stopping, ready, changed):
+    def __init__(self, queue, lanes, stopping, changed, progressing):
         super().__init__(name="podgen-listener", daemon=True)
-        self.stopping, self.ready, self.changed = stopping, ready, changed
+        self.stopping, self.changed, self.progressing = stopping, changed, progressing
+        self.connected, self.ready = Event(), Event()
         self.engine = queue.database.engine
         self.keys = []
         if COMMANDS in lanes:
@@ -61,6 +62,20 @@ class Listener(Thread):
                 self.keys.append(_key(queue.local, "paid"))
         if AUDITIONS in lanes:
             self.keys.append(_key(queue.local, "preview"))
+
+    def _advertise(self, session):
+        # Keep receiving notifications while a stalled scheduler recovers.
+        # Only this disposable connection owns the worker's availability locks.
+        if self.progressing():
+            if not self.ready.is_set():
+                session.execute(
+                    "SELECT pg_advisory_lock_shared(hashtextextended(k,0)) FROM unnest(%s::text[]) k",
+                    (self.keys,),
+                )
+                self.ready.set()
+        elif self.ready.is_set():
+            self.ready.clear()
+            session.execute("SELECT pg_advisory_unlock_all()")
 
     def run(self):
         args, options = self.engine.dialect.create_connect_args(self.engine.url)
@@ -71,14 +86,11 @@ class Listener(Thread):
                 # No pooled connection may inherit LISTEN state or liveness locks.
                 with psycopg.connect(*args, **options, autocommit=True) as session:
                     session.execute("LISTEN podgen_web_jobs")
-                    session.execute(
-                        "SELECT pg_advisory_lock_shared(hashtextextended(k,0)) FROM unnest(%s::text[]) k",
-                        (self.keys,),
-                    )
-                    self.ready.set()
+                    self.connected.set()
                     self.changed.set()  # Read the durable queue after every reconnect.
                     backoff = 1
                     while not self.stopping.is_set():
+                        self._advertise(session)
                         for _ in session.notifies(timeout=0.5):
                             self.changed.set()
                             if self.stopping.is_set():
@@ -86,6 +98,7 @@ class Listener(Thread):
             except psycopg.Error as error:
                 log.warning(Diagnostic.LISTENER_DISCONNECTED, type(error).__name__)
             finally:
+                self.connected.clear()
                 self.ready.clear()
                 self.changed.set()
             self.stopping.wait(backoff)

@@ -1,6 +1,6 @@
 """Lease ownership, current grants and durable handoff of waiting jobs."""
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError
 
 from podgen.domain.errors import AccessDenied
 from podgen.episodes.production.control import ProductionPaused
@@ -12,7 +12,7 @@ from ..funding import FundingDenied
 from ..identity.access import authorize_job
 from . import scheduling, transitions
 from .scheduling import AUDITIONS, COMMANDS, lane_for
-from .transitions import JobStopped, LeaseLost, active, binding
+from .transitions import JobStopped, LeaseLost, binding
 
 
 class Queue:
@@ -61,31 +61,50 @@ class Queue:
             except FundingDenied as error:
                 raise JobStopped(error.code) from None
 
+    def _check_claim(self, tx, job):
+        if not job:
+            return None
+        try:
+            self._authorize(tx, job)
+            self._fund(tx, job)
+        except JobStopped as error:
+            transitions.finish(tx, job, self.funding, "interrupted", error.code)
+            return None
+        return job
+
     def claim(self, lane=COMMANDS):
         if lane == AUDITIONS and not self.previews:
             return None
-        try:
-            with self.database.transaction() as tx:
-                job = scheduling.claim(
-                    tx, lane, self.local, self.paid or lane == AUDITIONS, self.lease_seconds
-                )
-                if not job:
+        # SKIP LOCKED covers queue rows. A grant change or settlement can
+        # still block after selection. Roll back that claim and give another
+        # workspace a turn before returning to the other lane and heartbeats.
+        blocked = []
+        while len(blocked) < 8:
+            job = None
+            try:
+                with scheduling.transaction(self.database, self.lease_seconds) as tx:
+                    job = scheduling.claim(
+                        tx,
+                        lane,
+                        self.local,
+                        self.paid or lane == AUDITIONS,
+                        self.lease_seconds,
+                        blocked=blocked,
+                    )
+                    return self._check_claim(tx, job)
+            except DBAPIError as error:
+                if getattr(error.orig, "sqlstate", None) == "55P03" and job:
+                    blocked.append(job["project_id"])
+                    continue
+                # Two snapshots can disagree on which job just became due.
+                diag = getattr(error.orig, "diag", None)
+                if getattr(diag, "constraint_name", None) == lane.table + "_running":
                     return None
-                try:
-                    self._authorize(tx, job)
-                    self._fund(tx, job)
-                except JobStopped as error:
-                    transitions.finish(tx, job, self.funding, "interrupted", error.code)
-                    return None
-                return job
-        except IntegrityError as error:
-            # Two snapshots can disagree on which job just became due.
-            if getattr(getattr(error.orig, "diag", None), "constraint_name", None) != lane.table + "_running":
                 raise
-            return None
+        return None
 
     def renew(self, jobs):
-        with self.database.transaction() as tx:
+        with scheduling.transaction(self.database, self.lease_seconds) as tx:
             return [job for job in jobs if not transitions.renew(tx, job, self.lease_seconds)]
 
     def next_delay(self, available):
@@ -93,36 +112,44 @@ class Queue:
             (COMMANDS, self.paid, COMMANDS in available),
             (AUDITIONS, self.previews, self.previews and AUDITIONS in available),
         )
-        with self.database.transaction() as tx:
+        with scheduling.transaction(self.database, self.lease_seconds) as tx:
             delay, expired = scheduling.wakeup(tx, self.local, capacity)
             if expired:
-                expired_jobs = scheduling.expired(tx, COMMANDS, self.local) + scheduling.expired(
-                    tx, AUDITIONS, self.local
-                )
-                # Multiple reapers may settle different lanes of the same
-                # workspaces. Acquire credit account locks in a stable order.
-                for job in sorted(expired_jobs, key=lambda j: j["project_id"]):
+                self._reap(tx)
+        return delay
+
+    def _reap(self, tx):
+        expired = scheduling.expired(tx, COMMANDS, self.local) + scheduling.expired(tx, AUDITIONS, self.local)
+        # Reapers may settle different lanes of the same workspaces. Acquire
+        # wallets in a stable order and defer only the busy ones.
+        for job in sorted(expired, key=lambda j: j["project_id"]):
+            try:
+                with tx.begin_nested():
                     transitions.finish(
                         tx, job, self.funding, "interrupted", "worker_interrupted", expired=True
                     )
-        return delay
+            except DBAPIError as error:
+                if getattr(error.orig, "sqlstate", None) != "55P03":
+                    raise
 
-    def fence(self, tx, job, *, dispatch=False):
+    def fence(self, tx, job, *, dispatch=False, production=False):
         """Lock in admission order: grant, original lease, episode control."""
         self._authorize(tx, job)
         lane = lane_for(job)
-        episode = dispatch and lane == COMMANDS
-        check = (
-            """SELECT j.lease_until,r.desired_state FROM web_commands j
-            JOIN episode_production_runs r USING(project_id,run_id,actor_id)"""
-            if episode
-            else f"SELECT j.lease_until FROM {lane.table} j"
+        episode = (dispatch or production) and lane == COMMANDS
+        row = one(
+            tx,
+            transitions.lease(lane, episode=episode, write=production),
+            **binding(job),
         )
-        lock = "FOR SHARE OF j,r" if episode else "FOR SHARE OF j"
-        row = one(tx, f"{check} WHERE {active(lane)} {lock}", **binding(job))
         if not row:
             raise LeaseLost()
-        if episode and row["desired_state"] == "paused" and job["operation"] not in ("accept", "repair"):
+        if (
+            dispatch
+            and episode
+            and row["desired_state"] == "paused"
+            and job["operation"] not in ("accept", "repair")
+        ):
             raise ProductionPaused()
         return row["lease_until"]
 
@@ -147,7 +174,7 @@ class Queue:
             if not one(
                 tx,
                 f"""UPDATE web_auditions j SET result=CAST(:result AS jsonb),updated_at=now()
-                    WHERE {active(AUDITIONS)} RETURNING 1""",
+                    WHERE {transitions.writable(AUDITIONS)} RETURNING 1""",
                 result=json_text(dict(phase=phase)),
                 **binding(job),
             ):
@@ -170,13 +197,7 @@ class Queue:
             return transitions.finish(tx, job, self.funding, status, code, result)
 
     def _handoff(self, tx, job, result):
-        row = one(
-            tx,
-            f"""SELECT r.status,r.revision,r.desired_state FROM web_commands j
-                JOIN episode_production_runs r USING(project_id,run_id,actor_id)
-                WHERE {active(COMMANDS)} FOR UPDATE OF j,r""",
-            **binding(job),
-        )
+        row = one(tx, transitions.lease(COMMANDS, episode=True, write=True), **binding(job))
         if not row:
             raise LeaseLost()
         if row["desired_state"] == "paused":

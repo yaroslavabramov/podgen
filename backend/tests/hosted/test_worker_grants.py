@@ -1,5 +1,6 @@
 """Hosted jobs retain an initiating grant, never an HTTP session or an owner bypass."""
 
+from threading import Event
 from uuid import uuid4
 
 import pytest
@@ -15,7 +16,7 @@ from podgen.web.identity import memberships, sessions
 from podgen.web.identity.memberships import MemberChange
 from podgen.web.jobs import AUDITIONS, JobStopped, Queue
 from tests.episode_production_support import setup_episode
-from tests.support.web_worker import saved
+from tests.support.web_worker import expire, running, saved
 
 from .funding_support import credit, policy, verified
 from .queue_support import isolate_queue
@@ -206,13 +207,19 @@ def test_post_dispatch_revocation_retains_receipt_for_owner_without_second_submi
     assert saved(q, resumed)["status"] == "cancelled"
 
 
-def test_recently_served_workspace_waits_behind_other_ready_projects(team, producer, monkeypatch):
+@pytest.fixture
+def contenders(team, producer, monkeypatch):
     owner, _, _, q, config = team
     other = workspace(q.database, q.objects, sign_in(q.database), funding=q.funding)
     credit(q.database, other.project, 100)
     second_config, *_ = setup_episode(
         other.repo, (other.project, None), producer, monkeypatch, enable_browser=False
     )
+    return q, owner, config, other, second_config
+
+
+def test_recently_served_workspace_waits_behind_other_ready_projects(contenders):
+    q, owner, config, other, second_config = contenders
     first = admit_preview(owner, prepare_preview(owner, config))
     second = admit_preview(owner, prepare_preview(owner, config))
     contender = admit_preview(other, prepare_preview(other, second_config))
@@ -222,6 +229,50 @@ def test_recently_served_workspace_waits_behind_other_ready_projects(team, produ
     assert q.claim(AUDITIONS)["audition_id"] == contender["audition_id"]
     assert q.claim(AUDITIONS)["audition_id"] == second["audition_id"]
     assert q.claim(AUDITIONS) is None
+
+
+def test_busy_grant_yields_to_other_workspaces_without_rejecting_the_job(contenders):
+    from podgen.web.worker import Worker
+
+    q, owner, config, other, second = contenders
+    first = admit_preview(owner, prepare_preview(owner, config))
+    next_job = admit_preview(other, prepare_preview(other, second))
+    started = {owner.project: Event(), other.project: Event()}
+    calls = []
+
+    def execute(store, job, **kwargs):
+        calls.append(job["audition_id"])
+        started[store.project].set()
+        return {"master": {"record_id": "fixture"}}
+
+    with q.database.engine.connect() as tx:
+        one(tx, "SELECT 1 FROM web_memberships WHERE project_id=:p FOR UPDATE", p=owner.project)
+        with running(Worker(q, command_slots=0, audition_executor=execute)):
+            try:
+                assert started[other.project].wait(3)
+                assert not started[owner.project].is_set()
+                assert saved(q, first)["status"] == "queued"
+            finally:
+                tx.rollback()
+            assert started[owner.project].wait(3)
+    assert calls == [next_job["audition_id"], first["audition_id"]]
+
+
+def test_busy_wallet_leaves_only_its_own_expired_job_for_the_next_pass(contenders):
+    q, owner, config, other, second = contenders
+    admit_preview(owner, prepare_preview(owner, config))
+    admit_preview(other, prepare_preview(other, second))
+    jobs = sorted([q.claim(AUDITIONS), q.claim(AUDITIONS)], key=lambda job: job["project_id"])
+    for job in jobs:
+        expire(q, job)
+    blocked, free = jobs
+    with q.database.transaction() as tx:
+        one(tx, "SELECT 1 FROM web_credit_accounts WHERE project_id=:p FOR UPDATE", p=blocked["project_id"])
+        q.next_delay({AUDITIONS})
+        assert saved(q, blocked)["status"] == "running"
+        assert saved(q, free)["status"] == "interrupted"
+    q.next_delay({AUDITIONS})
+    assert saved(q, blocked)["status"] == "interrupted"
 
 
 def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):

@@ -38,8 +38,13 @@ class Worker:
             self.slots[AUDITIONS] = preview_slots
         if min(command_slots, preview_slots) < 0 or not 1 <= sum(self.slots.values()) <= 3:
             raise ValueError("worker_requires_one_to_three_active_slots")
-        self.stopping, self.ready, self.changed = Event(), Event(), Event()
+        self.stopping, self.changed = Event(), Event()
         self.active = {}
+        self._ready_until = 0
+        self.listener = Listener(
+            queue, self.slots, self.stopping, self.changed, lambda: monotonic() < self._ready_until
+        )
+        self.ready = self.listener.ready
 
     def stop(self):
         """Stop claiming. Keep renewing current jobs while providers return."""
@@ -79,7 +84,7 @@ class Worker:
         for lane, slots in self.slots.items():
             occupied = self.occupied(lane)
             for _ in range(slots - occupied):
-                if self.stopping.is_set() or not self.ready.is_set():
+                if self.stopping.is_set() or not self.listener.connected.is_set():
                     return 0
                 job = self.queue.claim(lane)
                 if not job:
@@ -105,20 +110,24 @@ class Worker:
                     if lost:
                         log.warning(Diagnostic.LEASE_LOST, len(lost))
                     heartbeat = monotonic() + interval
-                if self.ready.is_set() and not self.stopping.is_set():
+                if self.listener.connected.is_set() and not self.stopping.is_set():
                     if not self.active:
                         heartbeat = monotonic() + interval
                     timeout = self._admit(pools)
+                    self._ready_until = monotonic() + 2 * interval
+                else:
+                    self._ready_until = 0
                 if self.active:
                     until_renewal = max(0, heartbeat - monotonic())
                     timeout = until_renewal if timeout is None else min(timeout, until_renewal)
             except SQLAlchemyError as error:
+                self._ready_until = 0
                 log.warning(Diagnostic.WORKER_DATABASE_UNAVAILABLE, type(error).__name__)
                 timeout = min(1, interval)
-            self.changed.wait(timeout)
+            # Rescan durable rows periodically even if a notification is lost.
+            self.changed.wait(interval if timeout is None else min(interval, timeout))
 
     def run(self):
-        listener = Listener(self.queue, self.slots, self.stopping, self.ready, self.changed)
         with ExitStack() as stack:
             pools = {
                 lane: stack.enter_context(
@@ -126,9 +135,9 @@ class Worker:
                 )
                 for lane, size in self.slots.items()
             }
-            listener.start()
+            self.listener.start()
             try:
                 self._serve(pools)
             finally:
                 self.stop()
-                listener.join()
+                self.listener.join()

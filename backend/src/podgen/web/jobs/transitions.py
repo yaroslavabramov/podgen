@@ -28,17 +28,40 @@ def active(lane, *, expired=False):
         AND j.lease_until {"<=" if expired else ">"} clock_timestamp()"""
 
 
+def lease(lane, *, episode=False, write=False, skip_locked=False):
+    # PostgreSQL may evaluate WHERE before waiting on a tuple lock. If the
+    # blocker releases an unchanged row there is no predicate recheck. Test
+    # the deadline explicitly *after* locking the job and any episode head.
+    fields = ",r.status,r.revision,r.desired_state" if episode else ""
+    join = "JOIN episode_production_runs r USING(project_id,run_id,actor_id)" if episode else ""
+    lock = "UPDATE" if write else "SHARE"
+    return f"""WITH locked AS MATERIALIZED (
+            SELECT j.lease_until{fields} FROM {lane.table} j {join}
+            WHERE {active(lane)} FOR {lock} {"SKIP LOCKED" if skip_locked else ""}
+        ) SELECT * FROM locked WHERE lease_until > clock_timestamp()"""
+
+
+def writable(lane, *, skip_locked=False):
+    return f"""{active(lane)}
+        AND EXISTS ({lease(lane, write=True, skip_locked=skip_locked)})"""
+
+
 def renew(tx, job, ttl):
     lane = lane_for(job)
-    return bool(
-        one(
-            tx,
-            f"""UPDATE {lane.table} j SET lease_until=clock_timestamp()+:ttl*interval '1 second'
-                WHERE {active(lane)} RETURNING 1""",
-            ttl=ttl,
-            **binding(job),
-        )
+    # A settling job can hold its row while reconciling receipts. Skip it
+    # without blocking the other leases or reporting a still-live token lost.
+    row = one(
+        tx,
+        f"""WITH renewed AS (
+                UPDATE {lane.table} j SET lease_until=clock_timestamp()+:ttl*interval '1 second'
+                WHERE {writable(lane, skip_locked=True)} RETURNING 1
+            )
+            SELECT EXISTS(SELECT FROM renewed)
+                OR EXISTS(SELECT FROM {lane.table} j WHERE {active(lane)}) AS live""",
+        ttl=ttl,
+        **binding(job),
     )
+    return row["live"]
 
 
 def defer(tx, job, revision, delay):
@@ -58,8 +81,10 @@ def finish(tx, job, funding, status, code=None, result=None, *, expired=False):
     lane = lane_for(job)
     if status == "cancelled":
         predicate = f"j.project_id=:p AND j.actor_id=:a AND j.{lane.key}=:id AND j.status='queued'"
+    elif expired:
+        predicate = active(lane, expired=True)
     else:
-        predicate = active(lane, expired=expired)
+        predicate = writable(lane)
     fields = "finished_at=now()"
     if lane == AUDITIONS:
         fields = """updated_at=now(),result=CAST(:result AS jsonb),

@@ -49,7 +49,11 @@ def execute(queue, job, command, audition):
                 result = audition(AuditionRun(repo, job["project_id"], queue), job, paid=queue.previews)
             else:
                 result = command(
-                    repo, job["project_id"], job, paid=queue.paid, lease_guard=partial(queue.fence, job=job)
+                    repo,
+                    job["project_id"],
+                    job,
+                    paid=queue.paid,
+                    lease_guard=partial(queue.fence, job=job, production=True),
                 )
     except LeaseLost:
         return

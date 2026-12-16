@@ -1,9 +1,27 @@
 """Choose one due row per project without scanning completed history."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from uuid import uuid4
 
 from podgen.persistence.database import one, query
+
+
+@contextmanager
+def transaction(database, lease_seconds):
+    """Only the scheduler shares a thread with lease renewal. Keep its waits short."""
+    # A scan can encounter several busy tenants. Budget 1% of the lease for a
+    # lock wait, 10% for a statement, capped at 200 ms and 5 s respectively.
+    lease_ms = lease_seconds * 1000
+    with database.transaction() as tx:
+        query(
+            tx,
+            """SELECT set_config('lock_timeout',:lock_wait,true),
+                      set_config('statement_timeout',:statement_wait,true)""",
+            lock_wait=f"{max(1, min(200, int(lease_ms / 100)))}ms",
+            statement_wait=f"{max(1, min(5000, int(lease_ms / 10)))}ms",
+        )
+        yield tx
 
 
 @dataclass(frozen=True)
@@ -56,8 +74,11 @@ def _pending(lane, scope, paid, *, hosted):
             WHERE a.project_id=q.project_id AND a.status='running')"""
 
 
-def claim(tx, lane, local, paid, ttl):
+def claim(tx, lane, local, paid, ttl, *, blocked=()):
     scope, params = _scope(local)
+    if blocked:
+        scope += " AND q.project_id <> ALL(CAST(:blocked AS uuid[]))"
+        params["blocked"] = list(blocked)
     table, key = lane.table, lane.key
     # If another consumer owns the first row it also owns this project's
     # turn. A recently served project rejoins behind projects already waiting,
