@@ -20,8 +20,15 @@ def offline(monkeypatch):
     monkeypatch.setenv("EXA_API_KEY", "fixture")
 
 
+@pytest.fixture
+def journal():
+    journal = MemoryJournal()
+    journal.put("result", dict(status="completed"))
+    return journal
+
+
 @pytest.mark.asyncio
-async def test_google_redirects_resolved_once_and_opaque_token_kept_local(monkeypatch):
+async def test_google_redirects_resolved_once_and_opaque_token_kept_local(journal, monkeypatch):
     direct = "https://example.org/story"
     redirect = pages.GEMINI_REDIRECT + "token"
     gets, posts = [], []
@@ -35,8 +42,7 @@ async def test_google_redirects_resolved_once_and_opaque_token_kept_local(monkey
         return Response(200, {}, b'{"results":[]}')
 
     monkeypatch.setattr(pages, "GuardedTransport", lambda: httpx.MockTransport(hop))
-    journal = MemoryJournal()
-    loader = Contents(journal, SimpleNamespace(contents=contents), lambda: None)
+    loader = Contents(journal, SimpleNamespace(contents=contents), lambda: None, source_key="result")
     called = []
 
     async def process(url, acquire):
@@ -50,7 +56,7 @@ async def test_google_redirects_resolved_once_and_opaque_token_kept_local(monkey
 
 
 @pytest.mark.asyncio
-async def test_batched_pages_bind_by_url_and_resume_from_partial_results(monkeypatch):
+async def test_batched_pages_bind_by_url_and_resume_from_partial_results(journal, monkeypatch):
     urls = [f"https://example.org/{n}" for n in range(12)]
     posts, fallback, saved = [], [], {}
 
@@ -71,8 +77,7 @@ async def test_batched_pages_bind_by_url_and_resume_from_partial_results(monkeyp
         return doc.body.decode()
 
     monkeypatch.setattr("podgen.research.exa.contents.acquire_source", persist)
-    journal = MemoryJournal()
-    loader = Contents(journal, SimpleNamespace(contents=contents), lambda: None, native)
+    loader = Contents(journal, SimpleNamespace(contents=contents), lambda: None, native, source_key="result")
 
     async def process(url, acquire):
         saved[url] = await acquire(None, None, SimpleNamespace(url=url))
@@ -86,7 +91,7 @@ async def test_batched_pages_bind_by_url_and_resume_from_partial_results(monkeyp
 
 
 @pytest.mark.asyncio
-async def test_uncertain_post_falls_back_without_rebilling():
+async def test_uncertain_post_falls_back_without_rebilling(journal):
     attempts, native_calls = [], []
 
     def interrupted(body):
@@ -100,8 +105,9 @@ async def test_uncertain_post_falls_back_without_rebilling():
         await acquire(None, None, SimpleNamespace(url=url))
 
     urls = ["https://example.org/page"]
-    journal = MemoryJournal()
-    loader = Contents(journal, SimpleNamespace(contents=interrupted), lambda: None, native)
+    loader = Contents(
+        journal, SimpleNamespace(contents=interrupted), lambda: None, native, source_key="result"
+    )
     with pytest.raises(RuntimeError, match="interrupted"):
         await loader.acquire_batch(urls, process)
     await loader.acquire_batch(urls, process)
@@ -129,8 +135,12 @@ def test_agent_and_contents_http_requests(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_pause_before_google_redirect_preserves_original_error():
+    checks = []
+
     def pause():
-        raise RuntimeError("episode paused")
+        checks.append(True)
+        if len(checks) == 2:
+            raise RuntimeError("episode paused")
 
     with pytest.raises(RuntimeError, match="episode paused"):
-        await pages.targets([pages.GEMINI_REDIRECT + "opaque"], pause)
+        await pages.targets([pages.GEMINI_REDIRECT + "opaque"], pause, batch_size=1)

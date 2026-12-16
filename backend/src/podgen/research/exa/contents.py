@@ -56,26 +56,40 @@ def cost_summary(records):
 class Contents:
     """Runs under the owning research job's lock. Only unresolved URLs enter this loader."""
 
-    def __init__(self, journal, client, guard, fallback=acquire_source):
+    def __init__(self, journal, client, guard, fallback=acquire_source, *, source_key):
         self.journal, self.client, self.guard, self.fallback = journal, client, guard, fallback
+        self.sources, self.source_key = journal.for_generation(), source_key
+
+    def _check(self):
+        self.guard()
+        self.sources.authorize(self.source_key)
+
+    async def _plan(self, items):
+        links = await targets(items, self._check, batch_size=BATCH_SIZE)
+        ordered = {url: links[url] for url in items if url in links}
+        plan = dict(contract=VERSION, links=ordered, batches=_batches(ordered))
+        self.journal.put(PLAN, plan)
+        return plan
 
     async def _load(self, key, urls):
         body = dict(urls=urls, text=True)
         journal = self.journal
         intent, receipt = key + ":intent", key + ":receipt"
-        saved = journal.get_many([intent, receipt])
-        if intent in saved:
-            if saved[intent]["body"] != body:
-                raise ContractError("exa_contents_binding_changed")
-            if receipt not in saved:
-                return {}, None  # Unknown paid outcome. Use native acquisition, never another POST.
-            record = saved[receipt]
-            data = _parse(read_body(journal, key, record))
-        else:
+        self.guard()
+        with self.sources.read_operation():
+            self.sources.authorize(self.source_key)
+            saved = self.sources.get_many([intent, receipt])
+            if intent in saved:
+                if saved[intent]["body"] != body:
+                    raise ContractError("exa_contents_binding_changed")
+                if receipt not in saved:
+                    return {}, None  # Unknown paid outcome. Use native acquisition, never another POST.
+                record = saved[receipt]
+                data = _parse(read_body(self.sources, key, record))
+        if intent not in saved:
             if not os.getenv(KEY):
                 raise ContractError("exa_credential_missing")
-            self.guard()
-            before_external("exa_contents", str(journal.run_id))
+            before_external("exa_contents", f"{journal.run_id}:{key}")
             journal.put(intent, dict(body=body, created_at=now(), contract=VERSION))
             response = await asyncio.to_thread(self.client.contents, body)
             record = metadata(journal, key, response)
@@ -83,17 +97,17 @@ class Contents:
             amount = charge(data) if response.complete and not response.error else None
             record["cost_usd"] = float(amount) if amount is not None else None
             journal.exchange(receipt, record, body=response.body)
+        # Capture the charge first, including late responses. Only then may the
+        # extracted pages leave this batch, after checking both inputs afresh.
+        self.sources.authorize(self.source_key, receipt)
         if not record["complete"] or record["error"] or record["status_code"] != 200:
             return {}, None
         return usable_pages(data, set(urls)), record["received_at"].replace("+00:00", "Z")
 
     async def acquire_batch(self, items, process):
-        plan = self.journal.get(PLAN)
+        plan = self.sources.get(PLAN)
         if plan is None:
-            links = await targets(items, self.guard)
-            ordered = {url: links[url] for url in items if url in links}
-            plan = dict(contract=VERSION, links=ordered, batches=_batches(ordered))
-            self.journal.put(PLAN, plan)
+            plan = await self._plan(items)
         if plan["contract"] != VERSION:
             raise ContractError("unsupported_contents_plan")
         originals = defaultdict(list)
@@ -101,6 +115,13 @@ class Contents:
             link = plan["links"].get(url)
             originals[link["target"] if link else None].append(url)
         local_slot = asyncio.Lock()
+
+        async def fallback(repo, project, request):
+            self._check()
+            if self.fallback is acquire_source:
+                return await acquire_source(repo, project, request, local_slot=local_slot)
+            return await self.fallback(repo, project, request)
+
         for i, urls in enumerate(plan["batches"]):
             group = [u for target in urls for u in originals[target]]
             if not group:
@@ -111,9 +132,7 @@ class Contents:
                 link = plan["links"][request.url]
                 row = pages.get(link["target"])
                 if not row:
-                    if self.fallback is acquire_source:
-                        return await acquire_source(repo, project, request, local_slot=local_slot)
-                    return await self.fallback(repo, project, request)
+                    return await fallback(repo, project, request)
                 page = Page(request.url, link, row, stamp)
                 return await acquire_source(
                     repo, project, request, fetcher=page, extractors=page, local_slot=local_slot
@@ -121,4 +140,4 @@ class Contents:
 
             await run_batch(group, acquire, process)
         if originals[None]:
-            await run_batch(originals[None], self.fallback, process)
+            await run_batch(originals[None], fallback, process)

@@ -1,6 +1,7 @@
 """Resolve Gemini citation URLs and pass Exa extracts through the normal acquisition pipeline."""
 
 import asyncio
+from itertools import batched
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -17,7 +18,7 @@ from podgen.sources.extraction.quality import assess_web_fetch_health
 GEMINI_REDIRECT = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/"
 
 
-async def targets(urls, guard):
+async def targets(urls, guard, *, batch_size):
     """Resolve only Google's public citation hop. Never forward opaque redirect tokens to Exa."""
     links = {}
     slots = asyncio.Semaphore(5)
@@ -58,14 +59,17 @@ async def targets(urls, guard):
                 return  # The native acquisition still owns this URL.
 
     async with httpx.AsyncClient(transport=GuardedTransport(), timeout=15, trust_env=False) as client:
-        tasks = [asyncio.create_task(resolve(url)) for url in urls]
-        try:
-            await asyncio.gather(*tasks)
-        finally:
-            # Keep the original dispatch/pause exception at the episode boundary.
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+        for group in batched(urls, batch_size):
+            # DNS resolution can precede any paid request or citation redirect.
+            guard()
+            tasks = [asyncio.create_task(resolve(url)) for url in group]
+            try:
+                await asyncio.gather(*tasks)
+            finally:
+                # Keep the original dispatch/pause exception at the episode boundary.
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
     return links
 
 

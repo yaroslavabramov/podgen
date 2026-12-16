@@ -51,7 +51,7 @@ def process(journal, current, *, projection=None):
     key, value = current
     if value["status"] != "completed":
         return status(journal, projection=projection)
-    records = journal.get_many(("result", key + ":receipt"))
+    records = journal.for_generation().get_many(("result", key + ":receipt"))
     if "result" in records:
         return status(journal, projection=projection)
     material = report(value)
@@ -79,7 +79,10 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
     if operation not in ("resume", "cancel", "reprocess"):
         raise ValueError("invalid_research_operation")
     with journal.lock():
-        value = authorized(journal, approval_if_missing, hosted_only=True)
+        # The job ID and every report input must still be usable for generation.
+        # Preserve the original archive writer for receipts arriving after dispatch.
+        inputs = journal.for_generation()
+        value = authorized(inputs, approval_if_missing, hosted_only=True)
         finish = process
         if value["request"].get("kind") == EXA_AGENT:
             if exa_factory is None:
@@ -88,11 +91,11 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
                 raise ContractError("exa_agent_cancel_unsupported")
             agent = exa_factory(journal, ResearchConfig.model_validate(value["config"]).profile)
             provider, finish = agent.client, agent.finish
-        with journal.read_operation():
-            saved = journal.ensure_job(head(journal, locked=True))
-            if journal.get("result") and operation != "reprocess":
-                return status(journal, projection=saved)
-            current = latest(journal, projection=saved)
+        with inputs.read_operation():
+            saved = journal.ensure_job(head(inputs, locked=True))
+            if inputs.get("result") and operation != "reprocess":
+                return status(inputs, projection=saved)
+            current = latest(inputs, projection=saved)
         if operation == "reprocess":
             if not current or current[1]["status"] != "completed":
                 raise ContractError("hosted_research_no_completed_receipt")
@@ -133,7 +136,7 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
         receipt = metadata(journal, key, response)
         captured, decoded = apply_receipt(submitting, key, receipt, response.body)
         journal.exchange(key + ":receipt", receipt, submitting, captured, response.body)
-        updated = decoded or latest(journal, projection=captured)
+        updated = decoded or latest(inputs, projection=captured)
         if updated:
             result = finish(journal, updated, projection=captured)
         else:

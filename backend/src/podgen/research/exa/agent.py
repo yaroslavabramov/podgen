@@ -22,9 +22,15 @@ class Agent:
         key, value = current
         if value["status"] != "completed":
             return status(journal, projection=projection)
-        records = journal.get_many(("result", "manifest"))
+        # A freshly decoded response may have been withdrawn at receipt commit.
+        # Its links are not authorized by the caller's access to the technical archive.
+        sources = journal.for_generation()
+        receipt_key = key + ":receipt"
+        records = sources.get_many(("result", "manifest", receipt_key))
         if "result" in records:
             return status(journal, projection=projection)
+        if receipt_key not in records:
+            raise ContractError("exa_agent_receipt_missing")
         manifest = records["manifest"]
         config = ResearchConfig.model_validate(manifest["config"])
         expected = manifest["request"]["body"]
@@ -35,7 +41,7 @@ class Agent:
         parsed = output.get("structured") if isinstance(output, dict) else None
         if not isinstance(parsed, dict) or not isinstance(parsed.get("findings"), list):
             raise ContractError("invalid_exa_structured_output")
-        reader, indexer = self.sources()
+        reader, indexer = self.sources(receipt_key)
         report = Findings(LINE_SYNTHESIS)
         accepted, rejected = report.add(parsed, {}, reader, 1)
         if rejected and not accepted:
@@ -47,9 +53,9 @@ class Agent:
                 indexer.add(admission)
             indexer.drain()
         text = render(config, report.items, report.leads)
-        with journal.read_operation():
-            receipt = journal.get(key + ":receipt")
-            pages = costs(journal)
+        with sources.read_operation():
+            sources.authorize(receipt_key)
+            pages = costs(sources)
         fee = charge(value)
         total = (
             None
@@ -62,8 +68,8 @@ class Agent:
                 contract="hosted-research-result/1",
                 provider_job_id=value["id"],
                 manifest_ref=journal.ref("manifest").model_dump(mode="json"),
-                receipt_ref=journal.ref(key + ":receipt").model_dump(mode="json"),
-                raw_response_blob=receipt["raw_response_blob"],
+                receipt_ref=journal.ref(receipt_key).model_dump(mode="json"),
+                raw_response_blob=records[receipt_key]["raw_response_blob"],
                 report_text_blob=journal.blob(text.encode(), "text/markdown"),
                 material=material(LINE_SYNTHESIS, report.items),
                 usage=dict(

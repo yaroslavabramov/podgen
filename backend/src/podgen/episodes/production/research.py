@@ -103,10 +103,10 @@ def source_loader(parent, version, research_id, client, guard, fallback):
     if version != VERSION:
         raise ContractError("unsupported_source_loader")
     journal = ResearchJournal(parent.repo, parent.project, research_id)
-    return Contents(journal, client or Client(), guard, fallback or acquire_source)
+    return Contents(journal, client or Client(), guard, fallback or acquire_source, source_key="result")
 
 
-def _sources(child, writing_runner, progress, guard, *, contents_client=None):
+def _sources(child, writing_runner, progress, guard, *, contents=None):
     """Only open the writing corpus when an agent has pages to admit or reads them directly."""
     from podgen.research.materials.line_reader import RunSourceReader
     from podgen.runtime.evaluation.journal import EvaluationJournal
@@ -119,10 +119,11 @@ def _sources(child, writing_runner, progress, guard, *, contents_client=None):
     manifest = EvaluationJournal(child.repo, child.project).manifest(run_id)
     materials = writing_runner.materials.load(command)
     resolver = writing_runner.materials.resolver(command, materials, manifest=manifest)
-    if contents_client is not None:
+    if contents is not None:
         from podgen.research.exa.contents import Contents
 
-        resolver.acquire = Contents(child, contents_client, guard, resolver.acquire)
+        client, source_key = contents
+        resolver.acquire = Contents(child, client, guard, resolver.acquire, source_key=source_key)
     indexer = RunIndexer.for_run(EvaluationJournal(child.repo, child.project), materials, manifest, run_id)
     reader = RunSourceReader(
         resolver, resolver.store(run_id), guard, admitted=indexer.add if indexer is not None else None
@@ -135,9 +136,11 @@ def exa_agent(child, profile, writing_runner, progress, guard, client):
     from podgen.research.exa.client import Client
 
     transport = client or Client(profile.request_timeout_seconds)
-    return Agent(
-        transport, lambda: _sources(child, writing_runner, progress, guard, contents_client=transport)
-    )
+
+    def sources(receipt_key):
+        return _sources(child, writing_runner, progress, guard, contents=(transport, receipt_key))
+
+    return Agent(transport, sources)
 
 
 def run_line(child, writing_runner, progress, approval, guard=lambda: None, *, client=None, sleep=None):

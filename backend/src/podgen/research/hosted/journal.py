@@ -21,6 +21,16 @@ class ResearchJournal:
 
         return read_operation(self.repo)
 
+    def for_generation(self):
+        """Use only shareable inputs even when an evaluator owns the technical archive."""
+        if self.repo.purpose == "generation":
+            return self
+        return ResearchJournal(self.repo.for_purpose("generation"), self.project, self.run_id)
+
+    def authorize(self, *keys):
+        """Check complete runtime dependencies without loading reports or HTTP bodies."""
+        self.repo.authorize_runtime_many(self.project, [self.ref(key) for key in keys])
+
     def ref(self, key):
         return RuntimeRef(
             record_kind="tool_execution", record_id=uuid5(self.run_id, "hosted-research:" + key)
@@ -95,7 +105,7 @@ class ResearchJournal:
                 last = value["last_exchange"]
                 keys.add(last["key"] + (":receipt" if last["receipt"] else ":intent"))
             # Fresh, bounded closures, without fetching any previous HTTP body.
-            self.repo.authorize_runtime_many(self.project, [self.ref(key) for key in sorted(keys)])
+            self.authorize(*sorted(keys))
             return value
 
     def adopt_head(self, value):

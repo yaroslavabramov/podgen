@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from uuid import uuid4, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import Conflict
+from podgen.domain.errors import AccessDenied, Conflict
 from podgen.research.hosted.contracts import Approval, GeminiProfile, ResearchConfig
 from podgen.research.hosted.service import approve, prepare
 from podgen.research.hosted.transport import Response
@@ -22,6 +22,13 @@ class MemoryJournal:
 
     def read_operation(self):
         return nullcontext()
+
+    def for_generation(self):
+        return self
+
+    def authorize(self, *keys):
+        if any(key not in self.records for key in keys):
+            raise AccessDenied()
 
     def head(self):
         return self.projection
