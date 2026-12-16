@@ -80,8 +80,8 @@ execution of two commands for one project.
 
 All six masters matched, as did the provider calls and 3,393,419 published
 bytes. The repository read 5,164,741 / 5,104,785 bytes in the first pair.
-Procrastinate takes over scheduling at a small additional SQL cost. A fully
-enabled default worker now needs a connection budget of 22, up from 15.
+Procrastinate takes over scheduling at a small additional SQL cost. The first
+Procrastinate worker increased the connection ceiling from 15 to 22.
 The timing ranges overlap. This short fixture cannot establish a throughput
 or memory improvement under sustained load.
 
@@ -91,6 +91,47 @@ poll hands the original command back to a production slot. Publication still
 requires the current lease. The new and repaired masters include 256 RMS
 bins. Opening an older unindexed master with an empty cache can still require
 one complete authorized read.
+
+### Worker connections
+
+Three fresh processes per version ran the same [hosted order](../../backend/tests/hosted/test_order_lifecycle.py)
+on PostgreSQL 17. The worker used its own service pool with all three lanes
+enabled. A separate observer sampled worker sessions in `pg_stat_activity`
+with a 5 ms sampling delay, excluding the API, observer and test harness. Idle measurements
+used a fresh worker without queued jobs. An active pool can retain a second
+application connection after the order ends.
+
+| Median | First Procrastinate worker (`4f808ba9`) | Shared sessions (`42eaacf4`) |
+| --- | ---: | ---: |
+| Configured ceiling | 22 | 10 |
+| Idle sessions | 8 | 3 |
+| Peak sessions during the order | 11 | 4 |
+| Order duration, seconds | 8.40 | 8.14 |
+| SQLAlchemy statements | 1,722 | 1,719 |
+| PostgreSQL top-level calls | 3,161 | 3,149 |
+| Nested calls | 2,011 | 2,011 |
+| Bytes read | 5,164,741 | 5,164,741 |
+| Peak test process RSS, MiB | 1,069 | 1,047 |
+
+The first shared-session run logged 3,503 server calls. The extra 354
+calls came from a document normalization query. Application statement
+counts were identical across all three runs. The origin of those extra
+calls was not established.
+
+One connection handles short Procrastinate queries. A second handles
+notifications and advertises availability. Application locks share a
+session within one execution. The [pool test](../../backend/tests/hosted/test_worker_pool.py)
+overlaps one or two episodes, three downloads per episode, a preview,
+acceptance, maintenance and a health probe. The [reconnect test](../../backend/tests/hosted/test_worker_queue.py)
+terminates the listener session and verifies recovery.
+
+All six orders returned the same 432,102-byte master, published 3,393,419
+bytes and made 20 HTTP requests. Fixture providers recorded one research
+submission and one poll, 17 counts, 17 model submissions, one synthesis
+and one recognition each. The sample measures connection demand for one
+order. It cannot establish fleet throughput, production latency or memory
+improvements. A slow transport statement can delay all lanes until its
+timeout. Each lane retains Procrastinate polling if a notification is lost.
 
 ## Cost of one hosted order
 

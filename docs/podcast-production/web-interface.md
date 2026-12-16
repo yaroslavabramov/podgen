@@ -119,9 +119,19 @@ need a separate paginated catalog workflow.
 
 Run `podgen.web_worker_cli` separately from the HTTP process. Each worker
 advertises its enabled capabilities through shared advisory locks on a direct
-PostgreSQL session. Session pooling is compatible. Transaction pooling cannot
-preserve these locks or `LISTEN`. New admissions check the appropriate worker
+PostgreSQL session. This session also listens for notifications for all
+active lanes. A disconnect releases the availability locks. The connector
+subscribes again before restoring readiness. Polling continues independently.
+Session pooling is compatible. Transaction pooling cannot preserve these
+locks or `LISTEN`. New admissions check the appropriate worker
 capability. Exact retries return the existing job even when workers are offline.
+
+Nested journals and concurrent document downloads in one command share an
+autocommit lock session. A duplicate key within the command still conflicts.
+Other commands have separate sessions. Short reads and writes use the
+application pool. Writing admission shares a read-only snapshot across
+evaluation and generation with independent authorization facts. Remote
+object I/O releases the snapshot and clears both sets of facts.
 
 Procrastinate 3.12.0 owns delivery, scheduling, worker heartbeats, notifications
 and concurrency on the same PostgreSQL database. `web_commands` and

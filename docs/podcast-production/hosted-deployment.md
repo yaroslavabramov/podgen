@@ -247,13 +247,19 @@ It deletes at most 1,000 expired records from each table per invocation.
   and research polling. A completed poll returns its original command to the
   production pool, including after a restart. Allow 12 requests and at most four
   simultaneous media responses per API process. Reserve 14 pooled connections
-  per default API. A fully enabled default worker needs up to 22 connections.
-  Allow 14 for application work, four in the shared Procrastinate pool, three
-  notification sessions and one session advertising availability. Reserve
-  headroom for migrations, monitoring and overlapping replicas.
+  per default API. A fully enabled default worker has a ceiling of **10**
+  PostgreSQL sessions. The application pool permits two per active slot
+  (one for advisory locks, one for short transactions), plus two for lease
+  maintenance and health checks. It retains at most two idle sessions.
+  Procrastinate uses one connection for short statements and one for
+  notifications shared with availability. Count the control slot once
+  whenever commands are enabled. Each additional execution slot adds two
+  connections. Reserve headroom for migrations, monitoring and overlapping
+  replicas. See the [worker measurements](../../evals/reports/hosted.md#worker-connections).
   The service connections require PostgreSQL startup options. They limit a
   lock wait to two seconds and individual statements to 20 seconds in the API
-  and 90 seconds in the worker. Scheduling has shorter transaction-local limits.
+  and 90 seconds in the worker. Transport statements have a five-second limit.
+  Lease maintenance uses shorter transaction-local limits.
   Expired leases transition to interrupted. Resume only after inspecting
   the provider receipts and the saved stage.
   Give additional replicas distinct private ports or use service networking.
