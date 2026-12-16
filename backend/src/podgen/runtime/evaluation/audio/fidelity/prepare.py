@@ -53,7 +53,10 @@ def prepare(journal, config):
         transport_blob=journal.blob(transport, "audio/flac"),
         transport_proof=proof,
         request=request,
-        wire_blob=journal.blob(wire, "multipart/form-data"),
+        # Archive the serialized body as opaque bytes, as in local repairs.
+        # The form type and boundary belong to the recognizer request. On a
+        # signed S3 multipart POST the form type would signal a browser upload.
+        wire_blob=journal.blob(wire, "application/octet-stream"),
         prompt_snapshot=None,
         expected_text_sent_to_recognizer=False,
         config_schema_blob=schema_blob(journal, type(config)),

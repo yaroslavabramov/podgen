@@ -55,6 +55,10 @@ def test_success_resume_and_reprocess_archive_exact_bytes_without_second_payment
     assert frozen["audio_variant"] == "decoded_pcm_before_playback_gain"
     assert frozen["playback_audio_blob"]
     assert frozen["transport_proof"]["pcm_bit_identical"] and not frozen["expected_text_sent_to_recognizer"]
+    assert frozen["wire_blob"]["media_type"] == "application/octet-stream"
+    content = transport.calls[0][0]["headers"]["content-type"]
+    assert content.startswith("multipart/form-data; boundary=")
+    assert transport.calls[0][1].startswith(b"--" + content.partition("boundary=")[2].encode() + b"\r\n")
     assert transport.calls[0][1] == j.bytes(prefix(c.audit_id) + ":manifest", frozen["wire_blob"])
     monkeypatch.delenv("FISH_API_KEY")
     assert run(j, c, transport) == "candidates_generated" and len(transport.calls) == 1
