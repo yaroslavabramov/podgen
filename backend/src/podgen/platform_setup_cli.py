@@ -7,7 +7,7 @@ from uuid import UUID
 
 from podgen.domain.canonical import load_unique_json
 from podgen.domain.errors import ContractError
-from podgen.persistence.database import Database, query
+from podgen.persistence.database import Database, one, query
 from podgen.persistence.repository import Repository
 from podgen.persistence.storage_inventory import verify_restore
 from podgen.runtime_config import runtime_value
@@ -67,6 +67,25 @@ def install(database, bundle, expected):
         cursor = batch[-1]["project_id"]
 
 
+def isolate_restore(database, *, database_name, expected_revision, operator, reason):
+    """Only on a disconnected restore. Fence old commands even if the backup was paused."""
+    with database.transaction() as tx:
+        if one(tx, "SELECT current_database() AS name")["name"] != database_name:
+            raise ContractError("restore_database_mismatch")
+        state = control.change(
+            tx,
+            enabled=False,
+            expected_revision=expected_revision,
+            operator=operator,
+            reason=reason,
+            renew_pause=True,
+        )
+        counts = sessions.invalidate_restored(
+            tx, operator=operator, reason=reason, revision=state["revision"]
+        )
+        return {**state, **counts}
+
+
 @runtime.command_guard("platform setup")
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -83,9 +102,11 @@ def main(argv=None):
     )
     verify.add_argument("--config", type=Path, required=True)
     sub.add_parser("spending-status")
-    for name in ("suspend", "reinstate", "pause-spending", "resume-spending"):
+    for name in ("suspend", "reinstate", "pause-spending", "resume-spending", "isolate-restore"):
         command = sub.add_parser(name)
-        if name.endswith("-spending"):
+        if name == "isolate-restore":
+            command.add_argument("--database-name", required=True, help="Exact name of the isolated restore")
+        if name.endswith("-spending") or name == "isolate-restore":
             command.add_argument("--expected-revision", type=int, required=True)
         else:
             command.add_argument("account_id", type=UUID)
@@ -112,6 +133,16 @@ def main(argv=None):
         elif args.action == "spending-status":
             with database.read_transaction() as tx:
                 print(control.current(tx))
+        elif args.action == "isolate-restore":
+            print(
+                isolate_restore(
+                    database,
+                    database_name=args.database_name,
+                    expected_revision=args.expected_revision,
+                    operator=args.operator,
+                    reason=args.reason,
+                )
+            )
         elif args.action.endswith("-spending"):
             with database.transaction() as tx:
                 result = control.change(

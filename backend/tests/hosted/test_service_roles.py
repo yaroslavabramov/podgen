@@ -6,14 +6,14 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import IntegrityError, ProgrammingError
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied
+from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import one, query
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.repository import Repository
-from podgen.platform_setup_cli import install
+from podgen.platform_setup_cli import install, isolate_restore
 from podgen.web import editorial
 from podgen.web.bundles import Installer
 from podgen.web.casting import catalog
@@ -80,6 +80,57 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
             tx.exec_driver_sql(f"SELECT status FROM {table} FOR UPDATE")
             _denied(tx, f"UPDATE {table} SET status='queued'")
             _denied(tx, f"UPDATE {table} SET claim_token=NULL")
+
+
+def test_isolated_restore_rejects_stale_commands_and_invalidates_only_old_credentials(restricted_roles):
+    roles = restricted_roles
+    subject = str(uuid4())
+    secret = sign_in(roles.api, subject=subject)
+    original = sessions.describe(roles.api, secret)
+    state, browser = sessions.new_secret(), sessions.new_secret()
+    issuer = bytes(32)
+    sessions.start_attempt(roles.api, state, browser, issuer)
+    name = roles.owner.engine.url.database
+    audit = dict(operator="recovery", reason="isolated backup")
+
+    def isolate(revision, target=name):
+        return isolate_restore(roles.operator, database_name=target, expected_revision=revision, **audit)
+
+    with pytest.raises(ContractError, match="restore_database_mismatch"):
+        isolate(0, "another_database")
+    # Fail at the final audit insert. Neither the pause nor either deletion may survive.
+    with roles.owner.transaction() as tx:
+        tx.exec_driver_sql(
+            "ALTER TABLE web_security_events ADD CONSTRAINT block_restore "
+            "CHECK (event_type <> 'restore_logins_invalidated')"
+        )
+    with pytest.raises(IntegrityError):
+        isolate(0)
+    assert sessions.describe(roles.api, secret) == original
+    with roles.owner.transaction() as tx:
+        assert control.current(tx) == dict(enabled=True, revision=0)
+        tx.exec_driver_sql("ALTER TABLE web_security_events DROP CONSTRAINT block_restore")
+    assert isolate(0) == dict(enabled=False, revision=1, sessions=1, attempts=1)
+    with pytest.raises(access.LoginRequired):
+        sessions.describe(roles.api, secret)
+    with pytest.raises(access.LoginRequired):
+        sessions.consume_attempt(roles.api, state, browser, issuer)
+
+    # Even a backup taken while paused must fence a previously authorized reopen.
+    assert isolate(1) == dict(enabled=False, revision=2, sessions=0, attempts=0)
+    fresh = sign_in(roles.api, subject=subject)
+    with pytest.raises(Conflict, match="spending_control_changed"):
+        isolate(1)
+    with roles.operator.transaction() as tx:
+        with pytest.raises(Conflict, match="spending_control_changed"):
+            control.change(tx, enabled=True, expected_revision=1, **audit)
+        entry = one(
+            tx,
+            """SELECT details FROM web_security_events
+                         WHERE event_type='restore_logins_invalidated' AND details->>'revision'='1'""",
+        )
+        assert entry["details"] == dict(reason=audit["reason"], revision=1, sessions=1, attempts=1)
+    assert sessions.describe(roles.api, fresh)["workspaces"] == original["workspaces"]
 
 
 def test_api_rebuilds_stale_dependencies_but_cannot_change_the_inputs(restricted_roles):

@@ -1,15 +1,15 @@
 """An owner may grant an existing account access without changing its internal project role."""
 
 from typing import Literal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from pydantic import Field, model_validator
 
 from podgen.domain.errors import AccessDenied, Conflict
-from podgen.persistence.database import json_text, one, query
+from podgen.persistence.database import one, query
 
 from ..input_types import Input
-from .audit import check_operator, record
+from .audit import check_operator, record, record_operator
 
 
 class MemberChange(Input):
@@ -160,14 +160,7 @@ def suspend(database, account_id, *, suspended: bool, operator: str, reason: str
                 WHERE (m.project_id,m.account_id)=(affected.project_id,affected.account_id)""",
                 a=account_id,
             )
-        query(
-            tx,
-            """INSERT INTO web_security_events(event_id,operator_name,event_type,subject_id,details)
-              VALUES(:id,:operator,:event,:subject,CAST(:details AS jsonb))""",
-            id=uuid4(),
-            operator=operator,
-            event="suspend" if suspended else "reinstate",
-            subject=account_id,
-            details=json_text(dict(reason=reason)),
+        record_operator(
+            tx, "suspend" if suspended else "reinstate", operator=operator, reason=reason, subject=account_id
         )
         return True

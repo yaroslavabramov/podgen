@@ -10,6 +10,7 @@ from uuid import uuid4
 from podgen.persistence.database import one, query
 
 from .access import LoginRequired, list_workspaces
+from .audit import record_operator
 
 SESSION_SECONDS = 12 * 60 * 60
 ATTEMPT_SECONDS = 10 * 60
@@ -155,6 +156,18 @@ def logout(database, secret, *, everywhere=False):
                 "UPDATE web_sessions SET revoked_at=now() WHERE token_hash=:token AND revoked_at IS NULL",
                 token=token,
             )
+
+
+def invalidate_restored(tx, *, operator, reason, revision):
+    """A restored snapshot may contain credentials revoked after the backup."""
+    counts = dict(
+        attempts=query(tx, "DELETE FROM web_login_attempts").rowcount,
+        sessions=query(tx, "DELETE FROM web_sessions").rowcount,
+    )
+    record_operator(
+        tx, "restore_logins_invalidated", operator=operator, reason=reason, revision=revision, **counts
+    )
+    return counts
 
 
 def purge_expired(database, *, limit=1000):
