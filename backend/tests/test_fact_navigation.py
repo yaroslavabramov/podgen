@@ -253,7 +253,6 @@ def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
 
 
 def test_saved_preview_keeps_initial_catalog_after_later_admissions(monkeypatch):
-    from podgen.research.materials.resolver import ResearchMaterialResolver
     from podgen.runtime.evaluation.compiler import materials_hash
     from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
 
@@ -280,7 +279,7 @@ def test_saved_preview_keeps_initial_catalog_after_later_admissions(monkeypatch)
     materials = NS(as_payload=lambda: {}, runtime_admissions=[], shared_ref=None)
     journal.repo.get_runtime = lambda *a: dict(preparation={})
     later = NS(source_id="X2", title="Later question")
-    monkeypatch.setattr(ResearchMaterialResolver, "restore", lambda *a, **kw: [later])
+    monkeypatch.setattr("podgen.research.materials.inheritance.restore", lambda *_: (later,))
     monkeypatch.setattr("podgen.runtime.evaluation.research_annex.restore", lambda *a: None)
     snapshot = load_preview_snapshot(journal, None, journal.root["run_id"], "fact-review", materials)
     assert snapshot.fact_navigation_view == frozen
