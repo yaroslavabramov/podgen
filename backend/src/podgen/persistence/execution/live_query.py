@@ -159,7 +159,7 @@ def authorization_for(requested, *, owning=False):
     Writes in a sibling CTE cannot see each other's inserts. Include hashes
     becoming private in that same publication in the guarded-read decision.
     """
-    owned = "(b.owner_id=:p AND b.sha=ANY(CAST(:owned AS text[]))) OR" if owning else ""
+    owned = "(b.owner_id=:p AND b.sha=ANY(CAST(:hashes AS text[]))) OR" if owning else ""
     return _TOPOLOGY.format(requested=requested) + _DECISION.format(pending_ownership=owned)
 
 

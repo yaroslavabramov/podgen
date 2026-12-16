@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.execution import live
+from podgen.persistence.execution.live_query import authorization_for
 from podgen.persistence.project_access import LOCK_MEMBER, allows_evaluation
 
 from . import accounting, bindings
@@ -45,20 +46,29 @@ def selection(repo, project, command, operations):
     """A single snapshot defines both the next revision and the charges it may correct."""
     prior = accounting.PRIOR_CHARGES if operations else "NULL"
     columns = _PARENT_COLUMNS + "," if command.parents else ""
-    parents = (
-        """LEFT JOIN execution_entries e ON e.project_id=r.project_id AND e.run_id=r.run_id
-           AND e.entry_id=ANY(CAST(:parents AS uuid[]))"""
-        if command.parents
-        else ""
-    )
-    parent_hashes = " || e.owned_hashes" if command.parents else ""
-    requests = [(command.input_set_id, command.action)]
-    decision, params = live.decision(repo, project, requests)
+    if type(command.action) is not bool:
+        raise TypeError("execution authorization action must be a boolean")
+    # The bounded parent set supplies both the exact owners and any earlier
+    # input generations. Only the current generation can authorize dispatch.
+    requested = "SELECT CAST(:set_id AS uuid) AS set_id, CAST(:action AS boolean) AS action"
+    selected = parents = parent_hashes = ""
+    if command.parents:
+        selected = f"""parent_entries AS MATERIALIZED (
+            SELECT {",".join(_PARENT_FIELDS)} FROM execution_entries
+            WHERE project_id=:p AND run_id=:r AND entry_id=ANY(CAST(:parents AS uuid[]))
+        ),"""
+        parents = "LEFT JOIN parent_entries e ON true"
+        parent_hashes = " || e.owned_hashes"
+        requested += (
+            " UNION ALL SELECT DISTINCT input_set_id,false FROM parent_entries WHERE input_set_id<>:set_id"
+        )
+    decision = authorization_for(requested, owning=bool(command.objects))
+    params = live.principal(repo, project)
     refs = bindings.collect(command)
     # Resolve parent-owned references first. Joining their bindings here would
     # repeat the same result for every parent, even on purely private transitions.
     sources = "NULL" if command.parents else bindings.selection(refs, command, params)
-    sql = f"""{LOCK_MEMBER}, access_check AS MATERIALIZED ({decision}), basis AS MATERIALIZED (
+    sql = f"""{LOCK_MEMBER}, {selected} access_check AS MATERIALIZED ({decision}), basis AS MATERIALIZED (
         SELECT {columns}m.role AS member_role,a.*,({prior}) AS prior_charges,{sources} AS sources,
         EXISTS(SELECT 1 FROM execution_entry_denials
           WHERE project_id=:p AND entry_id=ANY(CAST(:parents AS uuid[]))) OR
@@ -75,6 +85,7 @@ def selection(repo, project, command, operations):
     params.update(
         r=command.run_id,
         set_id=command.input_set_id,
+        action=command.action,
         parents=list(command.parents),
         operations=operations,
         hashes=sorted({obj.reference.sha256 for obj in command.objects.values()}),
@@ -83,13 +94,11 @@ def selection(repo, project, command, operations):
 
 
 def verify(repo, tx, project, command, rows, refs, head):
-    requests = [(command.input_set_id, command.action)]
     if any(row["denied"] for row in rows):
         raise AccessDenied()
     row = rows[0]
     if not allows_evaluation(repo.purpose, row["member_role"]):
         raise AccessDenied()
-    live.verify_decision(repo, tx, project, requests, row)
     parent_rows = {}
     if command.parents:
         parent_rows = {
@@ -100,11 +109,8 @@ def verify(repo, tx, project, command, rows, refs, head):
     if set(parent_rows) != set(command.parents):
         raise ContractError("private_control_owner_mismatch")
     previous = {key: row[key] for key in head} if row["revision"] is not None else None
+    result = Basis(previous, parent_rows, row["prior_charges"] or {})
+    live.verify_decision(repo, tx, project, result.sets(command), row)
     external = tuple(bindings.external(refs, command, parent_rows))
     bindings.validate(tx, project, command, external, row["sources"])
-    result = Basis(previous, parent_rows, row["prior_charges"] or {})
-    # Only references to an older input generation can require a second decision.
-    extra = [pair for pair in result.sets(command) if pair[0] != command.input_set_id]
-    if extra:
-        live.authorize_many(repo, tx, project, extra)
     return result

@@ -33,8 +33,12 @@ def _advance(head, first):
 
 def _entry(row):
     values = [f"CAST(:e_{key} AS json)" if key in JSON_COLUMNS else f":e_{key}" for key in row]
+    # Re-entering an unresolved intent can propose the same entry under
+    # today's head. Keep the head unchanged and let locked transition
+    # validation report the unknown outcome before the revision check.
     sql = f"""INSERT INTO execution_entries ({",".join(row)})
-              SELECT {",".join(values)} FROM admitted RETURNING entry_id"""
+              SELECT {",".join(values)} FROM admitted
+              ON CONFLICT (project_id,entry_id) DO NOTHING RETURNING entry_id"""
     return sql, {"e_" + key: value for key, value in row.items()}
 
 
