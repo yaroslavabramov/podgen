@@ -44,7 +44,7 @@ def credit(database, project_id, amount):
 
 def offer_for(database, repo, producer, monkeypatch):
     store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
-    config, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch)
+    config, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch, enable_browser=False)
     return store, config.model_copy(update=dict(target_seconds=840))
 
 

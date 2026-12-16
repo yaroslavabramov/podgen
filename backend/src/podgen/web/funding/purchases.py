@@ -11,6 +11,7 @@ from podgen.episodes.production.contracts import ProductionConfig
 from podgen.persistence.database import one, query
 from podgen.research.hosted.contracts import LineResearchProfile
 from podgen.runtime.evaluation.episode_editorial_policy import INITIAL_COST_KEY
+from podgen.sources.acquisition.profile import parse_profile
 
 from .policy import Operation
 
@@ -52,27 +53,31 @@ class Purchase:
         return _key(self.service, self.target_id, self.replacement)
 
     def check_profiles(self, tx):
-        """Check all role models before selling a run. The native journal pins actual rates."""
+        """Validate rates and source policy together before a quote or a credit hold."""
         if not self.profiles:
             return
-        ids = {ref.revision_id for ref in self.profiles}
-        prices = list(
-            query(
-                tx,
-                """
-            SELECT payload->>'model_revision_or_alias' AS model,payload->>'provider' AS provider
-            FROM artifact_revisions WHERE project_id=:p AND kind='ModelProfile'
+        profiles = query(
+            tx,
+            """
+            SELECT revision_id,artifact_id,kind,payload->>'model_revision_or_alias' AS model,
+                   payload->>'provider' AS provider,
+                   CASE WHEN kind='ProcessingProfile' THEN payload END AS acquisition
+            FROM artifact_revisions WHERE project_id=:p AND kind IN ('ModelProfile','ProcessingProfile')
             AND revision_id=ANY(CAST(:ids AS uuid[]))""",
-                p=self.project_id,
-                ids=list(ids),
-            ).mappings()
-        )
-        if len(prices) != len(ids) or any(
-            row["model"] not in cost_budget.RATES
-            or cost_budget.RATES[row["model"]]["provider"] != row["provider"]
-            for row in prices
-        ):
-            raise ContractError("writing_price_unavailable")
+            p=self.project_id,
+            ids=[ref.revision_id for ref in self.profiles],
+        ).mappings()
+        by_id = {row["revision_id"]: row for row in profiles}
+        for ref in self.profiles:
+            row = by_id.get(ref.revision_id)
+            if not row or row["kind"] != ref.kind or row["artifact_id"] != ref.artifact_id:
+                raise ContractError("purchase_profile_unavailable")
+            if ref.kind == "ProcessingProfile":
+                parse_profile(row["acquisition"], hosted=True)
+            elif row["model"] not in cost_budget.RATES or (
+                cost_budget.RATES[row["model"]]["provider"] != row["provider"]
+            ):
+                raise ContractError("writing_price_unavailable")
 
 
 def _profiles(settings):
@@ -183,7 +188,7 @@ def episode_purchase(store, command_id, operation, payload, row, *, request_hash
         service = "repair"
     elif operation in ("run", "resume", "continue_budget"):
         service = "episode"
-        profiles = _profiles(config.settings)
+        profiles = (*_profiles(config.settings), config.settings.acquisition.profile_ref)
         units, terms = _production(config, progress, operation, payload, preset)
     else:
         raise ContractError("unsupported_paid_operation")

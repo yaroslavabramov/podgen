@@ -6,6 +6,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import Field, JsonValue
 
+from podgen.domain.acquisition import VERSION as ACQUISITION
 from podgen.domain.canonical import digest
 from podgen.domain.contracts import validate_payload
 from podgen.domain.contracts.common import ArtifactRef, CodeProducer
@@ -16,6 +17,7 @@ from podgen.persistence.artifact_batch import publish
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.publication_plan import ArtifactNode, PublicationBatch
 from podgen.persistence.repository import Repository
+from podgen.sources.acquisition.profile import parse_profile
 
 from .input_types import Input, Title
 from .profiles import LongEpisodeLimits, parse_presets
@@ -83,6 +85,8 @@ class Bundle(Input):
                 raise ContractError("workspace_profile_order")
             payload = substitute(node.payload, refs, {}, {})
             validate_payload(node.kind, payload)
+            if node.kind == "ProcessingProfile" and payload["implementation"] == ACQUISITION:
+                parse_profile(payload, hosted=True)
             refs[node.key] = ArtifactRef(kind=node.kind, artifact_id=UUID(int=i), revision_id=UUID(int=i))
         self.materialize(refs, NAMESPACE_URL, "2000-01-01")
         return self
@@ -130,9 +134,13 @@ def _export_profiles(repo, project, initial):
         level = {}
         for ref in ready:
             row, _ = pending.pop(ref)
+            payload = _bind(row.payload, keys)
+            if ref.kind == "ProcessingProfile" and payload["implementation"] == ACQUISITION:
+                # Account for the hosted execution policy before computing keys for dependents.
+                payload["configuration"]["enable_browser"] = False
             node = Profile(
                 kind=ref.kind,
-                payload=_bind(row.payload, keys),
+                payload=payload,
                 inputs=sorted({keys[r] for r in row.input_refs}),
             )
             keys[ref] = node.key

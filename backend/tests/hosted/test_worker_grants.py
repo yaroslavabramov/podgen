@@ -31,7 +31,7 @@ def team(database, repo, producer, monkeypatch):
     memberships.change(owner, account, MemberChange(role="editor", can_spend=True, expected_revision=0))
     editor = workspace(database, repo.objects, secret, owner.project, funding=funding)
     credit(database, owner.project, 100)
-    config, *_ = setup_episode(owner.repo, (owner.project, None), producer, monkeypatch)
+    config, *_ = setup_episode(owner.repo, (owner.project, None), producer, monkeypatch, enable_browser=False)
     q = Queue(database, repo.objects, funding=funding, paid=True, previews=True)
     with isolate_queue(database):
         yield owner, editor, secret, q, config.model_copy(update=dict(target_seconds=840))
@@ -202,7 +202,9 @@ def test_recently_served_workspace_waits_behind_other_ready_projects(team, produ
     owner, _, _, q, config = team
     other = workspace(q.database, q.objects, sign_in(q.database), funding=q.funding)
     credit(q.database, other.project, 100)
-    second_config, *_ = setup_episode(other.repo, (other.project, None), producer, monkeypatch)
+    second_config, *_ = setup_episode(
+        other.repo, (other.project, None), producer, monkeypatch, enable_browser=False
+    )
     first = admit_preview(owner, prepare_preview(owner, config))
     second = admit_preview(owner, prepare_preview(owner, config))
     contender = admit_preview(other, prepare_preview(other, second_config))

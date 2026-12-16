@@ -41,6 +41,7 @@ def execute(queue, job, command, audition):
             bind(
                 lambda kind, identity: queue.dispatch(None, job, kind, identity),
                 commit=lambda tx, kind, identity: queue.dispatch(tx, job, kind, identity),
+                hosted=queue.local is None,
             ),
         ):
             if preview:

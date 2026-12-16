@@ -26,7 +26,9 @@ def test_offline_production_and_local_repair_charge_their_own_receipts(database,
     store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
     repo, project = store.repo, store.project
     credit(database, project, 100)
-    config, runner, hosted, _, speech, _ = setup_episode(repo, (project, None), producer, monkeypatch)
+    config, runner, hosted, _, speech, _ = setup_episode(
+        repo, (project, None), producer, monkeypatch, enable_browser=False
+    )
     verification = AudioVerification(
         price=dict(
             usd_per_audio_minute="0.006", source_url="https://example.com/fixture", checked_at="2026-12-01"

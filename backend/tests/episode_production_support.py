@@ -49,8 +49,8 @@ class Speech:
         return audio_response(request.provider, signal(seconds=3))
 
 
-def setup_episode(repo, scope, producer, monkeypatch, *, hosts=None, models=None):
-    request, _ = setup(repo, scope, producer)
+def setup_episode(repo, scope, producer, monkeypatch, *, hosts=None, models=None, enable_browser=True):
+    request, _ = setup(repo, scope, producer, enable_browser=enable_browser)
     monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
     from podgen.research.exa.client import Client
     from podgen.research.hosted.transport import Response

@@ -26,18 +26,30 @@ class _Intent:
 
 
 @contextmanager
-def bind(callback, *, commit=None):
+def bind(callback, *, commit=None, hosted=False):
     """Check inner scopes first. A durable intent can use a transaction-aware check."""
-    token = _CURRENT.set(((callback, commit), *_CURRENT.get()))
+    token = _CURRENT.set(((callback, commit, hosted), *_CURRENT.get()))
     try:
         yield
     finally:
         _CURRENT.reset(token)
 
 
+def is_hosted():
+    """A nested production scope or inherited provider thread cannot relax worker policy."""
+    return any(hosted for _, _, hosted in _CURRENT.get())
+
+
+def check_hosted_grant(kind, identity):
+    """Pair a caller's own episode and source checks with the hosted job's live grant."""
+    for callback, _, hosted in _CURRENT.get():
+        if hosted:
+            callback(kind, identity)
+
+
 def before_external(kind, identity):
     """An action without a durable intent (e.g. retrieving a known response)."""
-    for callback, _ in _CURRENT.get():
+    for callback, _, _ in _CURRENT.get():
         callback(kind, identity)
 
 
@@ -45,7 +57,7 @@ def before_external(kind, identity):
 def publishing(kind, identity):
     """Bracket only the intent write, never provider I/O or receipt capture."""
     checks = []
-    for callback, commit in _CURRENT.get():
+    for callback, commit, _ in _CURRENT.get():
         if commit is None:
             callback(kind, identity)
         else:

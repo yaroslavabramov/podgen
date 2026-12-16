@@ -30,6 +30,7 @@ def export_pack(args):
         )
         with os.fdopen(os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as output:
             output.write(bundle.model_dump_json(indent=2))
+        print("Browser fallback is disabled in exported source profiles. Local profiles are unchanged.")
         print("Review the private preset pack before deployment. SHA-256:", bundle.fingerprint)
     finally:
         objects.close()

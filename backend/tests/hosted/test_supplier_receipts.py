@@ -124,7 +124,9 @@ def test_unpriced_completed_research_does_not_hold_failed_customer_delivery(
             )
 
     store = workspace(database, repo.objects, sign_in(database), funding=Funding(policy()))
-    config, runner, research, *_ = setup_episode(store.repo, (store.project, None), producer, monkeypatch)
+    config, runner, research, *_ = setup_episode(
+        store.repo, (store.project, None), producer, monkeypatch, enable_browser=False
+    )
     settings = prepare_episode(store, config)
     credit(database, store.project, 28)
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
