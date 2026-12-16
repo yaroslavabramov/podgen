@@ -260,6 +260,7 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
     preview = admit_preview(owner, prepare_preview(owner, config))
     command = uuid4()
     with q.database.engine.connect() as tx:
+        worker = one(tx, "SELECT procrastinate_register_worker_v1() AS id")["id"]
         # This transaction rolls back all changes to global policy and the
         # synthetic polling row. Other tests retain their configured switch.
         query(tx, "UPDATE web_spend_control SET enabled=false WHERE singleton")
@@ -279,10 +280,11 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
             with pytest.raises(lanes.Paused), tx.begin_nested():
                 row = one(
                     tx,
-                    "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]), NULL)",
+                    "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]), :worker)",
+                    worker=worker,
                     names=lanes.queues(None, lane, True),
                 )
-                lanes.activate(tx, lane, None, row["id"], 120)
+                lanes.activate(tx, lane, None, row["id"], worker)
         query(
             tx,
             "UPDATE web_commands SET resume_revision=3,available_at=now()-interval '1 second' WHERE command_id=:id",
@@ -290,19 +292,19 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
         )
         row = one(
             tx,
-            "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]), NULL)",
+            "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]), :worker)",
+            worker=worker,
             names=lanes.queues(None, CONTROL, True),
         )
-        assert lanes.activate(tx, CONTROL, None, row["id"], 120)["command_id"] == command
+        assert lanes.activate(tx, CONTROL, None, row["id"], worker)["command_id"] == command
     assert q.claim(AUDITIONS)["audition_id"] == preview["audition_id"]
 
 
-def test_lease_expiry_during_dispatch_rolls_back_request_and_intent(team, monkeypatch):
+def test_lost_delivery_rolls_back_request_and_intent(team):
     from podgen.domain.dispatch import bind, publishing
-    from podgen.persistence.database import query
     from podgen.runtime.evaluation.audio.attempts import prefix
     from podgen.runtime.evaluation.audio.journal import AudioJournal
-    from podgen.web.jobs import LeaseLost
+    from podgen.web.jobs import DeliveryLost
 
     owner, _, _, q, config = team
     admit_preview(owner, prepare_preview(owner, config))
@@ -310,30 +312,14 @@ def test_lease_expiry_during_dispatch_rolls_back_request_and_intent(team, monkey
     journal = AudioJournal(owner.repo, owner.project, uuid4())
     key = prefix("sample", 1) + ":submit"
     action = f"{journal.run_id}:sample:1"
-    from podgen.web.jobs import dispatch
-
-    authorize = dispatch.authorize
-    reserved = []
-
-    def blocked(tx, *args):
-        reserved.append(True)
-        query(tx, "SELECT pg_sleep(0.6)")
-        authorize(tx, *args)
 
     def commit(tx, kind, identity):
         q.dispatch(tx, claimed, kind, identity)
 
-    monkeypatch.setattr(dispatch, "authorize", blocked)
-    with q.database.transaction() as tx:
-        query(
-            tx,
-            """UPDATE web_auditions SET lease_until=clock_timestamp()+interval '0.4 seconds'
-             WHERE claim_token=:token""",
-            token=claimed["claim_token"],
-        )
-    with bind(lambda *_: None, commit=commit), pytest.raises(LeaseLost):
+    expire(q, claimed)
+    with bind(lambda *_: None, commit=commit), pytest.raises(DeliveryLost):
         with publishing("audio_submit", action):
             journal.put(key, {"contract": "audio-submit-intent/1"})
-    assert reserved and journal.get(key) is None
+    assert journal.get(key) is None
     with q.database.read_transaction() as tx:
         assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=owner.project)

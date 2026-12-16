@@ -2,7 +2,7 @@
 
 from podgen.persistence.database import one
 
-from .transitions import JobStopped, LeaseLost
+from .transitions import JobStopped
 
 OBSERVATIONS = frozenset(
     {
@@ -35,7 +35,7 @@ _ALLOWED = {
 }
 
 
-def authorize(tx, job, kind, identity, limits, deadline):
+def authorize(tx, job, kind, identity, limits):
     operation = job["operation"]
     if operation not in _ALLOWED:
         raise JobStopped("external_action_not_permitted")
@@ -67,8 +67,7 @@ def authorize(tx, job, kind, identity, limits, deadline):
                 WHERE project_id=:p AND target_id=:target AND action=:kind) < :maximum
             ON CONFLICT DO NOTHING RETURNING 1
         )
-        SELECT (SELECT enabled FROM gate) AS enabled, EXISTS(SELECT FROM issued) AS issued,
-               clock_timestamp() < :deadline AS live
+        SELECT (SELECT enabled FROM gate) AS enabled, EXISTS(SELECT FROM issued) AS issued
     """,
         p=job["project_id"],
         target=job.get("run_id") or job.get("audition_id"),
@@ -76,10 +75,7 @@ def authorize(tx, job, kind, identity, limits, deadline):
         kind=kind,
         identity=identity,
         maximum=maximum,
-        deadline=deadline,
     )
-    if not row["live"]:
-        raise LeaseLost()
     if not row["enabled"]:
         raise JobStopped("new_spending_paused")
     if not row["issued"]:

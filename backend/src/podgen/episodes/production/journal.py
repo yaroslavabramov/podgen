@@ -19,13 +19,13 @@ FINISHED = ("assembled", "accepted")
 
 
 class ProductionJournal:
-    def __init__(self, repo, project, run_id, *, lease_guard=None):
-        self.lease_guard = lease_guard
+    def __init__(self, repo, project, run_id, *, delivery_guard=None):
+        self.delivery_guard = delivery_guard
         self.repo, self.project, self.run_id = repo, project, run_id
 
     def _row(self, tx, *, lock=False, control_only=False):
-        if lock and self.lease_guard is not None:
-            self.lease_guard(tx)
+        if lock and self.delivery_guard is not None:
+            self.delivery_guard(tx)
         fields = "r.epoch,r.desired_state,r.revision" if control_only else "r.*"
         # Only an owned read snapshot can reuse the exact role joined below.
         facts = access_facts(self.repo, tx, owned_read_only=True)

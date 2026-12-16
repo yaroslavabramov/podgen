@@ -40,9 +40,9 @@ class EpisodeProduction:
         recognition_transport=None,
         line_client=None,
         exa_client=None,
-        lease_guard=None,
+        delivery_guard=None,
     ):
-        self.journal = ProductionJournal(repo, project, run_id, lease_guard=lease_guard)
+        self.journal = ProductionJournal(repo, project, run_id, delivery_guard=delivery_guard)
         self.research_provider, self.audio_transport = research_provider, audio_transport
         self.recognition_transport = recognition_transport
         self.writer = WritingEvaluation(repo, model_provider, material_acquirer=acquire)

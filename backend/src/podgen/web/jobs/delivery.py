@@ -10,20 +10,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from podgen.persistence.database import query
 
 from . import lanes
-from .notifications import WorkerConnector
-
-
-class AdmissionBusy(Exception):
-    """A short lock conflict before any execution started."""
-
-
-class AdmissionRetry(procrastinate.BaseRetryStrategy):
-    def get_retry_decision(self, *, exception, job):
-        if isinstance(exception, lanes.Paused):
-            return procrastinate.RetryDecision(retry_in={"seconds": 15})
-        if isinstance(exception, AdmissionBusy):
-            return procrastinate.RetryDecision(retry_in={"seconds": min(1 + job.attempts, 30)})
-        return None
 
 
 def consumers(service):
@@ -34,25 +20,35 @@ def consumers(service):
     # A blocked transport statement must not stall all lanes and their heartbeats.
     options["options"] = f"{options.get('options', '')} -c lock_timeout=2s -c statement_timeout=5s".strip()
     options.pop("context", None)  # Procrastinate installs its own JSON codecs.
-    app = procrastinate.App(connector=WorkerConnector(make_conninfo(*args, **options), service.availability))
+    conninfo = make_conninfo(*args, **options)
+    # Each connector call is one atomic SQL function. Admission and provider intents
+    # use separate, explicit application transactions.
+    app = procrastinate.App(
+        connector=procrastinate.PsycopgConnector(
+            conninfo=conninfo, min_size=1, max_size=1, kwargs={"autocommit": True}
+        )
+    )
     routes = {lane: lanes.queues(jobs.local, lane, jobs.paid) for lane in service.slots}
     by_queue = {name: lane for lane, names in routes.items() for name in names}
 
-    @app.task(name="podgen.deliver", pass_context=True, retry=AdmissionRetry())
+    @app.task(
+        name="podgen.deliver",
+        pass_context=True,
+        retry=procrastinate.RetryStrategy(wait=2, retry_exceptions=(lanes.Paused,)),
+    )
     async def deliver(context):
         lane = by_queue[context.job.queue]
         try:
-            job = await asyncio.to_thread(jobs.start, lane, context.job.id)
-        except SQLAlchemyError:
-            # The domain transition is conditional on the exact, still queued delivery.
-            # Even an ambiguous commit cannot cause a second start.
-            raise AdmissionBusy() from None
+            job = await asyncio.to_thread(jobs.start, lane, context.job.id, context.job.worker_id)
+        except SQLAlchemyError as error:
+            # Retry only admission. An ambiguous commit cannot pass the queued predicate twice.
+            raise lanes.Paused() from error
         if job:
-            service.active[context.job.id] = (lane, job)
+            service.active[lane] += 1
             try:
                 await asyncio.to_thread(service.execute, job)
             finally:
-                del service.active[context.job.id]
+                service.active[lane] -= 1
 
     workers = [
         Worker(
@@ -62,12 +58,13 @@ def consumers(service):
             name=lane.kind,
             install_signal_handlers=False,
             delete_jobs="always",
-            fetch_job_polling_interval=1 if lane == lanes.CONTROL else 2,
+            listen_notify=False,
+            fetch_job_polling_interval=1,
             abort_job_polling_interval=30,
         )
         for lane, names in routes.items()
     ]
-    return app, workers
+    return app, workers, conninfo
 
 
 def recover(tx, local):
@@ -86,7 +83,11 @@ def recover(tx, local):
             AND queue_name=ANY(:names) AND task_name='podgen.deliver'
             LIMIT 32 FOR UPDATE SKIP LOCKED
         )
-        SELECT procrastinate_retry_job_v2(id,now(),NULL,NULL,NULL) FROM abandoned
+        SELECT CASE WHEN EXISTS (SELECT FROM web_commands WHERE delivery_id=a.id AND status='queued')
+                      OR EXISTS (SELECT FROM web_auditions WHERE delivery_id=a.id AND status='queued')
+                    THEN procrastinate_retry_job_v2(a.id,now(),NULL,NULL,NULL)
+                    ELSE procrastinate_finish_job_v1(a.id,'aborted',true)
+               END FROM abandoned a
     """,
         names=names,
     )

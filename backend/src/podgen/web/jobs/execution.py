@@ -1,4 +1,4 @@
-"""Lease ownership, current grants and durable handoff of waiting jobs."""
+"""Delivery ownership, current grants and durable handoff of waiting jobs."""
 
 from podgen.domain.errors import AccessDenied
 from podgen.episodes.production.journal import ProductionJournal
@@ -9,7 +9,7 @@ from ..identity.access import authorize_job
 from . import dispatch as provider_dispatch
 from . import lanes, ownership, transitions
 from .lanes import AUDITIONS, COMMANDS, CONTROL, lane_for
-from .transitions import JobStopped, LeaseLost, binding
+from .transitions import DeliveryLost, JobStopped, binding
 
 
 class JobExecution:
@@ -22,17 +22,16 @@ class JobExecution:
         limits=None,
         paid=False,
         previews=False,
-        lease_seconds=120,
         poll_seconds=15,
     ):
         if local is None and (paid or previews) and limits is None:
             raise ValueError("generation_limits_required")
-        if lease_seconds <= 0 or poll_seconds <= 0:
+        if poll_seconds <= 0:
             raise ValueError("invalid_worker_intervals")
         self.database, self.objects = database, objects
         self.local, self.limits = local, limits
         self.paid, self.previews = paid, previews
-        self.lease_seconds, self.poll_seconds = lease_seconds, poll_seconds
+        self.poll_seconds = poll_seconds
 
     def repository(self, job):
         return Repository(self.database, self.objects, job["actor_id"], purpose="evaluation")
@@ -76,35 +75,30 @@ class JobExecution:
             return None
         return job
 
-    def start(self, lane, delivery_id):
-        with lanes.transaction(self.database, self.lease_seconds) as tx:
-            job = lanes.activate(tx, lane, self.local, delivery_id, self.lease_seconds)
+    def start(self, lane, delivery_id, worker_id):
+        with lanes.transaction(self.database) as tx:
+            job = lanes.activate(tx, lane, self.local, delivery_id, worker_id)
             return self._check_claim(tx, job)
-
-    def renew(self, jobs):
-        with lanes.transaction(self.database, self.lease_seconds) as tx:
-            return [job for job in jobs if not transitions.renew(tx, job, self.lease_seconds)]
 
     def recover(self):
         from .delivery import recover
 
-        with lanes.transaction(self.database, self.lease_seconds) as tx:
+        with lanes.transaction(self.database) as tx:
             recover(tx, self.local)
             for lane in (COMMANDS, AUDITIONS):
-                for job in lanes.expired(tx, lane, self.local):
-                    transitions.finish(tx, job, "interrupted", "worker_interrupted", expired=True)
+                transitions.interrupt_orphans(tx, lane, self.local)
 
     def fence(self, tx, job, *, dispatch=False, production=False):
-        return ownership.acquire(tx, job, dispatch=dispatch, production=production)["lease_until"]
+        ownership.acquire(tx, job, dispatch=dispatch, production=production)
 
     def dispatch(self, tx, job, kind, identity):
         if tx is None:
             with self.database.transaction() as connection:
                 self.dispatch(connection, job, kind, identity)
             return
-        deadline = self.fence(tx, job, dispatch=True)
+        self.fence(tx, job, dispatch=True)
         if self.local is None:
-            provider_dispatch.authorize(tx, job, kind, identity, self.limits, deadline)
+            provider_dispatch.authorize(tx, job, kind, identity, self.limits)
 
     def progress(self, job, phase):
         if phase not in ("writing", "recording"):
@@ -114,11 +108,11 @@ class JobExecution:
             if not one(
                 tx,
                 f"""UPDATE web_auditions j SET result=CAST(:result AS jsonb),updated_at=now()
-                    WHERE {transitions.writable(AUDITIONS)} RETURNING 1""",
+                    WHERE {transitions.active(AUDITIONS)} AND {lanes.OWNER} RETURNING 1""",
                 result=json_text(dict(phase=phase)),
                 **binding(job),
             ):
-                raise LeaseLost()
+                raise DeliveryLost()
 
     def finish(self, job, status, code=None, result=None):
         with self.database.transaction() as tx:
@@ -131,7 +125,7 @@ class JobExecution:
                     ):
                         return self._handoff(tx, job, result)
                     self._authorize(tx, job)
-                except LeaseLost:
+                except DeliveryLost:
                     raise
                 except JobStopped as error:
                     return transitions.finish(tx, job, "interrupted", error.code)

@@ -37,7 +37,7 @@ scheduler installation remain deployment responsibilities.
 ## Hosted execution after migration 0058
 
 Owners and editors can start work. [Membership changes](../../backend/tests/hosted/test_worker_grants.py)
-invalidate queued consent. The worker checks the current grant and lease as
+invalidate queued consent. The worker checks the current grant and delivery as
 it records each physical submission with the native intent. The installation
 stop switch and provider ceilings still apply. A replay or an uncertain response
 cannot authorize a second submission. A [repair retry](../../backend/tests/hosted/test_repair_recovery.py)
@@ -74,13 +74,49 @@ runs, particularly during ONNX initialization. The 19 storage integration
 and related checks used a disposable local MinIO server. All eight legacy
 journal recovery cases passed after migrating copies of both fixture databases.
 
+### Worker ownership after migration 0062
+
+Procrastinate owns the project mutex, worker heartbeat, retry delay and
+delivery ID. Podgen checks the initiating grant and records the outcome.
+[Crash tests](../../backend/tests/hosted/test_procrastinate.py) run two
+recovery transactions against one stalled worker. Only a queued request
+can restart. A lost worker cannot publish a result or a provider intent.
+
+Three fresh processes per version ran the [editor order](../../backend/tests/hosted/test_order_lifecycle.py)
+against PostgreSQL 17 with fixture providers. Medians include worker startup,
+a delayed poll, production handoff, playback and acceptance.
+
+| Measure | Before (`ba14253c`) | Native ownership |
+| --- | ---: | ---: |
+| Test duration, seconds | 8.16 | 8.88 |
+| PostgreSQL top-level calls | 2,984 | 2,932 |
+| Nested calls | 2,003 | 2,002 |
+| SQLAlchemy statements | 1,599 | 1,599 |
+| Peak process RSS, MiB | 1,169 | 1,125 |
+
+All six orders returned identical 432,102-byte audio. Each read 5,104,785
+bytes, published 3,393,419 bytes and issued 20 HTTP requests. Provider
+fixtures recorded one research submission and one poll, 17 counts,
+17 model submissions, one synthesis and one recognition. One new run
+reached 3,108 top-level calls, including 178 extra document normalization
+calls. The cause of this variation remains unknown. The timing and memory
+samples do not establish production throughput or memory savings.
+
+A separate 43-second hold in the episode slot with all three consumers
+enabled used three PostgreSQL sessions per worker. Top-level calls went
+from 242 to 127, including transaction control. Fetches increased from
+64 to 86. The stock connector polls every second, so a handoff can wait
+one polling interval. Autocommit removes transaction round trips around
+single queue functions. Enqueueing and provider intents still commit
+atomically with application state. Both versions finished the held command.
+
 ### Delivery after migration 0059
 
 Use Procrastinate 3.12.0 on the existing PostgreSQL server. The original
 A1, B1, A2 test assumed a round-robin policy. Equal-priority eligible jobs
 now use FIFO, giving A1, A2, B1 with one consumer. A large backlog in A may
 delay B. [Delivery checks](../../backend/tests/hosted/test_procrastinate.py)
-cover rollback, cancellation, restricted roles, a missed notification,
+cover rollback, cancellation, restricted roles, concurrent recovery,
 worker loss before and after execution starts, and project exclusion.
 
 The [editor order](../../backend/tests/hosted/test_order_lifecycle.py)
@@ -88,7 +124,7 @@ now uses live consumers through submission, a delayed poll, handoff and
 acceptance. The previous deployment (`44bb870c`) ran the same test with
 the same 150 ms fixture delay. Three fresh processes ran each version.
 A shared transport lock initially delayed the handoff until the next poll,
-raising median test time to 11.91 s. Separate route mutexes let consumers
+raising median test time to 11.91 s. In 0059 separate route mutexes let consumers
 act on the original notification. The database still prevents concurrent
 execution of two commands for one project.
 
@@ -110,7 +146,7 @@ or memory improvement under sustained load.
 The [contention test](../../backend/tests/hosted/test_worker_contention.py)
 holds a production slot and finishes another project's acceptance. A completed
 poll hands the original command back to a production slot. Publication still
-requires the current lease. The new and repaired masters include 256 RMS
+requires the current delivery. The new and repaired masters include 256 RMS
 bins. Opening an older unindexed master with an empty cache can still require
 one complete authorized read.
 
@@ -140,12 +176,12 @@ calls came from a document normalization query. Application statement
 counts were identical across all three runs. The origin of those extra
 calls was not established.
 
-One connection handles short Procrastinate queries. A second handles
-notifications and advertises availability. Application locks share a
+In the shared-session build, one connection handled short Procrastinate queries. A second handled
+notifications and advertised availability. Application locks share a
 session within one execution. The [pool test](../../backend/tests/hosted/test_worker_pool.py)
 overlaps one or two episodes, three downloads per episode, a preview,
 acceptance, maintenance and a health probe. The [reconnect test](../../backend/tests/hosted/test_worker_queue.py)
-terminates the listener session and verifies recovery.
+terminates the availability session and verifies recovery.
 
 All six orders returned the same 432,102-byte master, published 3,393,419
 bytes and made 20 HTTP requests. Fixture providers recorded one research
@@ -153,7 +189,7 @@ submission and one poll, 17 counts, 17 model submissions, one synthesis
 and one recognition each. The sample measures connection demand for one
 order. It cannot establish fleet throughput, production latency or memory
 improvements. A slow transport statement can delay all lanes until its
-timeout. Each lane retains Procrastinate polling if a notification is lost.
+timeout. The original build polled after a missed notification.
 
 ## Cost of one hosted order
 

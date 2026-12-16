@@ -11,7 +11,7 @@ from podgen.persistence.database import query
 from podgen.runtime.evaluation.audio.fidelity import service
 from podgen.runtime.evaluation.audio.fidelity.contracts import prefix as audit_prefix
 from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.web.jobs import LeaseLost
+from podgen.web.jobs import DeliveryLost
 from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
 from tests.hosted_research_support import Provider, response
@@ -93,12 +93,12 @@ def _consent(browser, url, revision):
 
 
 def _recover_saved_response(monkeypatch, browser, base, queue, retry, worker, consent):
-    def lose_lease(*args):
-        raise LeaseLost()
+    def lose_delivery(*args):
+        raise DeliveryLost()
 
     url = base + "/commands"
     with monkeypatch.context() as lost:
-        lost.setattr(service, "process", lose_lease)
+        lost.setattr(service, "process", lose_delivery)
         assert worker.execute(retry) is None
     expire(queue, retry)
     queue.recover()

@@ -1,4 +1,4 @@
-"""Real PostgreSQL lock waits across worker slots and lease boundaries."""
+"""Real PostgreSQL lock waits across worker slots and delivery boundaries."""
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
@@ -9,9 +9,9 @@ import pytest
 
 from podgen.persistence.database import one
 from podgen.web.auditions.store import Auditions
-from podgen.web.jobs import AUDITIONS, COMMANDS, LeaseLost
+from podgen.web.jobs import AUDITIONS, COMMANDS, DeliveryLost
 from podgen.web.store import WebStore
-from podgen.web.worker import Worker, available
+from podgen.web.worker import Worker
 from tests.support.web_worker import local_queue, running, saved
 
 
@@ -26,39 +26,9 @@ def preview(store):
     return auditions.enqueue(row["audition_id"], "m", True, available=lambda tx: True)
 
 
-def test_readiness_and_admission_require_lease_maintenance_progress(store, monkeypatch):
-    from podgen.web import worker as consumer
-
-    q = local_queue(store)
-    q.lease_seconds = 1.5
-    scan = q.recover
-    entered, release = Event(), Event()
-
-    def blocked():
-        entered.set()
-        assert release.wait(6)
-        return scan()
-
-    with running(Worker(q)) as worker:
-        assert available(store) and available(store, preview=True)
-        monkeypatch.setattr(q, "recover", blocked)
-        try:
-            assert entered.wait(2)
-            monkeypatch.setattr(consumer, "monotonic", lambda: monotonic() + q.lease_seconds)
-            deadline = monotonic() + 3
-            while available(store) or available(store, preview=True):
-                assert monotonic() < deadline
-                sleep(0.02)
-            assert worker.availability.connected.is_set() and not worker.ready.is_set()
-        finally:
-            release.set()
-        assert worker.ready.wait(3)
-        assert available(store) and available(store, preview=True)
-
-
-def test_locked_command_cannot_block_preview_renewal_or_revive_a_dead_lease(store):
+def test_locked_command_does_not_block_preview_completion(store):
     entered, recording, release = Event(), Event(), Event()
-    q = local_queue(store, lease_seconds=1)
+    q = local_queue(store)
     command = store.enqueue(uuid4(), uuid4(), "run", {"expected_revision": 0})
     short = preview(store)
 
@@ -69,7 +39,6 @@ def test_locked_command_cannot_block_preview_renewal_or_revive_a_dead_lease(stor
 
     def audition(*args, **kwargs):
         recording.set()
-        assert release.wait(6)
         return {"master": "test"}
 
     with running(Worker(q, executor=execute, audition_executor=audition)):
@@ -82,24 +51,19 @@ def test_locked_command_cannot_block_preview_renewal_or_revive_a_dead_lease(stor
                     p=store.project,
                     id=command["command_id"],
                 )
-                assert not release.wait(1.4)
-                assert one(
-                    tx,
-                    """SELECT 1 FROM web_auditions WHERE project_id=:p AND audition_id=:id
-                        AND lease_until > clock_timestamp()""",
-                    p=store.project,
-                    id=short["audition_id"],
-                )
+                deadline = monotonic() + 3
+                while saved(q, short)["status"] != "completed":
+                    assert monotonic() < deadline
+                    sleep(0.01)
         finally:
             release.set()
-    q.recover()
-    assert saved(q, command)["status"] == "interrupted"
+    assert saved(q, command)["status"] == "succeeded"
     assert saved(q, short)["status"] == "completed"
 
 
 @pytest.mark.parametrize("operation", ["progress", "completion", "fence"])
-def test_row_locked_until_after_expiry_rejects_the_old_owner(store, operation):
-    q = local_queue(store, lease_seconds=0.6)
+def test_owner_cannot_publish_after_delivery_is_taken_away(store, operation):
+    q = local_queue(store)
     preview(store)
     job = q.claim(AUDITIONS)
 
@@ -115,12 +79,11 @@ def test_row_locked_until_after_expiry_rejects_the_old_owner(store, operation):
         with q.database.transaction() as tx:
             one(
                 tx,
-                "SELECT 1 FROM web_auditions WHERE claim_token=:token FOR UPDATE",
-                token=job["claim_token"],
+                "SELECT 1 FROM procrastinate_jobs WHERE id=:id FOR UPDATE",
+                id=job["delivery_id"],
             )
             pending = pool.submit(apply)
-            # Wait until the statement has actually reached our row. Releasing
-            # the lock without a row change does not force PostgreSQL to recheck WHERE.
+            # Withdraw the native worker while the writer waits for the delivery row.
             deadline = monotonic() + 2
             while not one(
                 tx,
@@ -129,12 +92,8 @@ def test_row_locked_until_after_expiry_rejects_the_old_owner(store, operation):
             ):
                 assert monotonic() < deadline
                 sleep(0.01)
-            one(
-                tx,
-                "SELECT pg_sleep(extract(epoch FROM :until-clock_timestamp()) + 0.05)",
-                until=job["lease_until"],
-            )
-        with pytest.raises(LeaseLost):
+            one(tx, "SELECT procrastinate_unregister_worker_v1(:worker)", worker=job["worker_id"])
+        with pytest.raises(DeliveryLost):
             pending.result(2)
     unchanged = saved(q, job)
     assert unchanged["status"] == "running" and unchanged["result"] is None

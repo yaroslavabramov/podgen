@@ -81,7 +81,9 @@ def _pending(lane):
     return f"""SELECT '{lane.kind}' AS lane, COUNT(*) AS due,
         COALESCE(EXTRACT(EPOCH FROM now()-MIN(available_at)),0) AS age,
         (SELECT count(*) FROM {lane.table}
-          WHERE status='running' AND lease_until<=now() AND initiator_id IS NOT NULL AND {lane.predicate}) AS expired
+          WHERE status='running' AND initiator_id IS NOT NULL AND {lane.predicate}
+          AND NOT EXISTS (SELECT FROM procrastinate_jobs WHERE id=delivery_id
+                          AND status='doing' AND worker_id IS NOT NULL)) AS orphaned
       FROM {lane.table}
       WHERE status='queued' AND available_at<=now() AND initiator_id IS NOT NULL AND {lane.predicate}"""
 
@@ -91,7 +93,7 @@ class WorkerMetrics(Metrics):
         super().__init__(worker.queue.database)
         self.terminal = Counter(
             "podgen_worker_results",
-            "Claim attempts including handoffs and lost leases.",
+            "Claim attempts including handoffs and lost deliveries.",
             ("lane", "outcome"),
             registry=self.registry,
         )
@@ -109,7 +111,7 @@ class WorkerMetrics(Metrics):
             buckets=(1, 5, 15, 60, 300, 900, 1800, 3600, 7200),
             registry=self.registry,
         )
-        self.gauge("worker_ready", "Consumers registered and execution leases maintained.").set_function(
+        self.gauge("worker_ready", "Registered consumers available.").set_function(
             lambda: int(worker.ready.is_set() and not worker.stopping.is_set())
         )
         active = self.gauge("worker_active", "Occupied worker slots.", ("lane",))
@@ -118,7 +120,7 @@ class WorkerMetrics(Metrics):
             capacity.labels(lane.kind).set(slots)
             active.labels(lane.kind).set_function(lambda lane=lane: worker.occupied(lane))
         self.pending = self.gauge("queue_due", "Hosted jobs due now.", ("lane",))
-        self.expired = self.gauge("queue_expired", "Hosted jobs awaiting lease recovery.", ("lane",))
+        self.orphaned = self.gauge("queue_orphaned", "Hosted jobs awaiting interruption handling.", ("lane",))
         self.age = self.gauge("queue_oldest_seconds", "Age of the oldest due job.", ("lane",))
         self.paused = self.gauge("spending_paused", "New hosted spending is paused.")
 
@@ -136,7 +138,7 @@ class WorkerMetrics(Metrics):
                 tx, " UNION ALL ".join(_pending(lane) for lane in (CONTROL, COMMANDS, AUDITIONS))
             ).mappings():
                 self.pending.labels(row["lane"]).set(row["due"])
-                self.expired.labels(row["lane"]).set(row["expired"])
+                self.orphaned.labels(row["lane"]).set(row["orphaned"])
                 self.age.labels(row["lane"]).set(row["age"])
             gate = one(tx, "SELECT enabled FROM web_spend_control WHERE singleton")
         self.paused.set(int(not gate["enabled"]))

@@ -15,7 +15,7 @@ from ..diagnostics import Diagnostic
 from .execution import JobExecution
 from .lanes import AUDITIONS, lane_for
 from .research import poll
-from .transitions import JobStopped, LeaseLost
+from .transitions import DeliveryLost, JobStopped
 
 log = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ def _produce(queue, job, repo, preview, command, audition):
             job["project_id"],
             job,
             paid=queue.paid,
-            lease_guard=partial(queue.fence, job=job, production=True),
+            delivery_guard=partial(queue.fence, job=job, production=True),
         )
 
 
@@ -64,7 +64,7 @@ def execute(queue, job, command, audition):
             result = poll(queue, job, repo)
         else:
             result = _produce(queue, job, repo, preview, command, audition)
-    except LeaseLost:
+    except DeliveryLost:
         return
     except JobStopped as error:
         status, code = "interrupted", error.code
@@ -77,5 +77,5 @@ def execute(queue, job, command, audition):
         status, code = "interrupted", "worker_interrupted"
     try:
         return queue.finish(job, status, code, result)
-    except LeaseLost:
+    except DeliveryLost:
         return

@@ -1,9 +1,13 @@
-"""Single-step driver for tests that stop between a delivery and execution."""
-
-from sqlalchemy.exc import IntegrityError
+"""Step a native delivery manually when a test needs to interrupt execution."""
 
 from podgen.persistence.database import one, query
 from podgen.web.jobs import COMMANDS, JobExecution, lanes
+
+
+def acknowledge(tx, worker, delivery):
+    if delivery:
+        query(tx, "SELECT procrastinate_finish_job_v1(:id,'succeeded',true)", id=delivery)
+    query(tx, "SELECT procrastinate_unregister_worker_v1(:worker)", worker=worker)
 
 
 class DeliveryDriver(JobExecution):
@@ -12,23 +16,25 @@ class DeliveryDriver(JobExecution):
             return None
         try:
             with self.database.transaction() as tx:
-                names = lanes.queues(self.local, lane, self.paid)
-                row = one(
+                worker = one(tx, "SELECT procrastinate_register_worker_v1() AS id")["id"]
+                delivery = one(
                     tx,
-                    "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]),NULL)",
-                    names=names,
-                )
-                if not row["id"]:
-                    return None
-                job = lanes.activate(tx, lane, self.local, row["id"], self.lease_seconds)
-                result = self._check_claim(tx, job)
-                # Only the real worker owns a Procrastinate session. In manual tests
-                # step over the transport acknowledgement and retain the execution lease.
-                query(tx, "SELECT procrastinate_finish_job_v1(:id,'succeeded',true)", id=row["id"])
-                return result
+                    "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]),:worker)",
+                    names=lanes.queues(self.local, lane, self.paid),
+                    worker=worker,
+                )["id"]
+                if delivery:
+                    job = lanes.activate(tx, lane, self.local, delivery, worker)
+                    if result := self._check_claim(tx, job):
+                        result["manual"] = True
+                        return result
+                acknowledge(tx, worker, delivery)
         except lanes.Paused:
             return None
-        except IntegrityError as error:
-            if error.orig.diag.constraint_name != lane.table + "_running":
-                raise
-            return None
+
+    def finish(self, job, *args, **kwargs):
+        result = super().finish(job, *args, **kwargs)
+        if job.get("manual"):
+            with self.database.transaction() as tx:
+                acknowledge(tx, job["worker_id"], job["delivery_id"])
+        return result

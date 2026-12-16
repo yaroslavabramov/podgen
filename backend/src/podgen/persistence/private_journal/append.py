@@ -78,9 +78,9 @@ def _episode(repo, project, params):
     if (project, repo.actor_id) != (fence.project_id, fence.actor_id):
         raise AccessDenied()
     params["episode_id"] = fence.run_id
-    # The hosted dispatcher locks grant, lease and episode in that order in
+    # The hosted dispatcher locks grant, delivery and episode in that order in
     # this very transaction. A concurrent change forces a serialization retry.
-    lock = "" if fence.leased and is_hosted() else "FOR SHARE OF ep"
+    lock = "" if fence.delivery_guarded and is_hosted() else "FOR SHARE OF ep"
     return (
         "ep.epoch AS episode_epoch, ep.desired_state,",
         f"""

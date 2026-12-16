@@ -46,7 +46,7 @@ def test_private_probe_sees_api_loop_without_disclosing_credentials(platform, is
     assert not status.responsive(platform)
 
 
-def test_worker_renewal_and_readiness_have_separate_states(database):
+def test_worker_liveness_and_readiness_have_separate_states(database):
     q = DeliveryDriver(database, None)
     worker = Worker(q)
     metrics = WorkerMetrics(worker)

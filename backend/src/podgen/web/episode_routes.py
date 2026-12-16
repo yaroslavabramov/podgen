@@ -16,7 +16,7 @@ from . import episode_views as views
 from .context import Configured, Scope, workspace_read
 from .contracts import ArchiveInput, CommandInput, EpisodeInput, HostedCommandInput, HostedEpisodeInput
 from .input_types import Input
-from .jobs.notifications import episode_lanes
+from .jobs.availability import episode_lanes
 from .route_types import audio_response
 
 

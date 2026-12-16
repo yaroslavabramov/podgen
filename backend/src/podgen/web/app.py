@@ -17,7 +17,7 @@ from .context import WebContext, workspace_path
 from .contracts import DEFERRED
 from .http_security import ERRORS, BrowserBoundary, handlers
 from .identity.oidc import AuthorizationCode
-from .jobs.notifications import available as worker_available
+from .jobs.availability import available as worker_available
 from .schema import describe_browser
 from .service.metrics import HTTPMetrics
 from .service.requests import RequestGate

@@ -52,16 +52,8 @@ def saved(queue, job):
 
 
 def expire(queue, job):
-    lane = lane_for(job)
     with queue.database.transaction() as tx:
-        query(
-            tx,
-            f"""UPDATE {lane.table} SET lease_until=clock_timestamp()-interval '1 second'
-            WHERE project_id=:p AND {lane.key}=:id AND claim_token=:token""",
-            p=job["project_id"],
-            id=job[lane.key],
-            token=job["claim_token"],
-        )
+        query(tx, "SELECT procrastinate_unregister_worker_v1(:worker)", worker=job["worker_id"])
 
 
 @contextmanager

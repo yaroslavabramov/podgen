@@ -23,7 +23,7 @@ class EpisodeFence:
     actor_id: UUID
     run_id: UUID
     validate: Callable[[int, str], None]
-    leased: bool
+    delivery_guarded: bool
 
 
 @dataclass(frozen=True)

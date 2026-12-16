@@ -115,7 +115,7 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
         for table in ("web_commands", "web_auditions"):
             _denied(tx, f"SELECT status FROM {table} FOR UPDATE")
             _denied(tx, f"UPDATE {table} SET status='queued'")
-            _denied(tx, f"UPDATE {table} SET claim_token=NULL")
+            _denied(tx, f"UPDATE {table} SET delivery_id=NULL")
 
 
 def test_isolated_restore_rejects_stale_commands_and_invalidates_only_old_credentials(restricted_roles):

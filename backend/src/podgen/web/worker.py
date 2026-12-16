@@ -2,16 +2,15 @@
 
 import asyncio
 import logging
+from collections import Counter
 from threading import Event
 from time import monotonic
-
-from sqlalchemy.exc import SQLAlchemyError
 
 from .auditions import execution
 from .diagnostics import Diagnostic
 from .jobs import AUDITIONS, COMMANDS, CONTROL, delivery, production, runner
-from .jobs.notifications import Availability
-from .jobs.notifications import available as available
+from .jobs.availability import advertise
+from .jobs.availability import available as available
 
 log = logging.getLogger(__name__)
 
@@ -43,17 +42,12 @@ class Worker:
         ):
             raise ValueError("worker_requires_one_to_three_active_slots")
         self.stopping = Event()
-        self.active = {}
+        self.active = Counter()
         self.consumers = []
-        self._ready_until = 0
-        self.availability = Availability(queue, self.slots, self.stopping, self._accepting)
-        self.ready = self.availability.ready
-
-    def _accepting(self):
-        return monotonic() < self._ready_until and all(c.worker_id is not None for c in self.consumers)
+        self.ready = Event()
 
     def stop(self):
-        """Stop new deliveries. Let Procrastinate drain tasks while we maintain their leases."""
+        """Stop new deliveries. Let Procrastinate drain active tasks."""
         self.stopping.set()
         for consumer in self.consumers:
             consumer.stop()
@@ -72,45 +66,20 @@ class Worker:
                     log.warning(Diagnostic.METRICS_UNAVAILABLE, type(error).__name__)
 
     def occupied(self, lane):
-        # Metrics may sample while a worker claims or settles a job.
-        return sum(owner == lane for owner, _ in tuple(self.active.values()))
-
-    async def _maintain(self, drained):
-        interval = self.queue.lease_seconds / 3
-        while not drained.is_set():
-            try:
-                jobs = [job for _, job in self.active.values()]
-                if jobs:
-                    lost = await asyncio.to_thread(self.queue.renew, jobs)
-                    if lost:
-                        log.warning(Diagnostic.LEASE_LOST, len(lost))
-                await asyncio.to_thread(self.queue.recover)
-                self._ready_until = monotonic() + 2 * interval
-            except SQLAlchemyError as error:
-                self._ready_until = 0
-                log.warning(Diagnostic.WORKER_DATABASE_UNAVAILABLE, type(error).__name__)
-            try:
-                await asyncio.wait_for(drained.wait(), interval if self._ready_until else min(interval, 1))
-            except TimeoutError:
-                pass
+        return self.active[lane]
 
     async def _run(self):
-        app, self.consumers = delivery.consumers(self)
+        app, self.consumers, conninfo = delivery.consumers(self)
         async with app.open_async(), asyncio.TaskGroup() as tasks:
             if self.stopping.is_set():
                 return
             running = [tasks.create_task(consumer.run()) for consumer in self.consumers]
-            drained = asyncio.Event()
-            tasks.create_task(self._maintain(drained))
+            availability = tasks.create_task(advertise(self, conninfo))
             try:
-                # All lanes share one subscription. If a consumer exits,
-                # stop advertising and drain its siblings with leases intact.
                 await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
-                self.stop()
-                await asyncio.gather(*running)
             finally:
-                drained.set()
                 self.stop()
+                availability.cancel()
 
     def run(self):
         asyncio.run(self._run())

@@ -1,5 +1,6 @@
 """The transport owns delivery. The application alone can authorize execution."""
 
+from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ from podgen.web.jobs import COMMANDS, JobExecution, lanes
 from podgen.web.worker import Worker
 from tests.support.service_roles import migration_database as migration_database
 from tests.support.service_roles import restricted_roles as restricted_roles
-from tests.support.web_worker import expire, running, saved
+from tests.support.web_worker import running, saved
 
 
 def insert(tx, local, *, status="queued", delay=0, operation="run"):
@@ -54,6 +55,7 @@ def test_upgrade_preserves_due_time_and_only_enqueues_pending_work(migration_dat
         job = rows[0]
         assert job["command_id"] == pending["command_id"]
         assert job["scheduled_at"] == pending["available_at"]
+        assert job["lock"] == f"web_commands:{local[0]}" and job["lock_mode"] == "mutex"
         assert job["args"] == {} and job["queue_name"] in lanes.queues(local, COMMANDS, True)
         query(tx, "UPDATE web_commands SET status='cancelled' WHERE command_id=:id", id=pending["command_id"])
         assert not one(tx, "SELECT 1 FROM procrastinate_jobs")
@@ -113,45 +115,40 @@ def test_crash_redelivers_only_unstarted_work(database, repo, scope, started):
         )
         assert claimed["id"] == row["delivery_id"]
     if started:
-        job = jobs.start(COMMANDS, claimed["id"])
-        expire(jobs, job)
+        job = jobs.start(COMMANDS, claimed["id"], worker)
     with database.transaction() as tx:
         query(
             tx,
             "UPDATE procrastinate_workers SET last_heartbeat=now()-interval '5 min' WHERE id=:id",
             id=worker,
         )
-    jobs.recover()
+    with ThreadPoolExecutor(max_workers=2) as threads:
+        list(threads.map(lambda _: jobs.recover(), range(2)))
     with database.transaction() as tx:
+        replacement = one(tx, "SELECT procrastinate_register_worker_v1() AS id")["id"]
         duplicate = one(
             tx,
-            "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]),NULL)",
+            "SELECT id FROM procrastinate_fetch_job_v2(CAST(:names AS varchar[]),:worker)",
             names=lanes.queues(local, COMMANDS, True),
+            worker=replacement,
         )
-        assert duplicate["id"] == claimed["id"]
-    recovered = jobs.start(COMMANDS, duplicate["id"])
     if started:
-        assert recovered is None and saved(jobs, job)["status"] == "interrupted"
+        assert not duplicate["id"]
+        assert saved(jobs, job)["status"] == "interrupted"
     else:
+        assert duplicate["id"] == claimed["id"]
+        assert jobs.start(COMMANDS, duplicate["id"], worker) is None
+        recovered = jobs.start(COMMANDS, duplicate["id"], replacement)
         assert recovered["command_id"] == row["command_id"]
         jobs.finish(recovered, "succeeded")
-    assert jobs.start(COMMANDS, duplicate["id"]) is None
+        assert jobs.start(COMMANDS, duplicate["id"], replacement) is None
+        with database.transaction() as tx:
+            query(tx, "SELECT procrastinate_finish_job_v1(:id,'succeeded',true)", id=duplicate["id"])
     with database.transaction() as tx:
-        query(tx, "SELECT procrastinate_finish_job_v1(:id,'succeeded',true)", id=duplicate["id"])
+        query(tx, "SELECT procrastinate_unregister_worker_v1(:id)", id=replacement)
 
 
-def test_live_workers_serialize_one_project_even_without_notifications(database, repo, scope, monkeypatch):
-    from podgen.web.jobs.notifications import WorkerConnector
-
-    listen = WorkerConnector.listen_notify
-
-    async def drop_messages(self, on_notification, channels):
-        async def ignore(**kwargs):
-            pass
-
-        await listen(self, ignore, channels)
-
-    monkeypatch.setattr(WorkerConnector, "listen_notify", drop_messages)
+def test_live_workers_serialize_one_project_even_with_two_slots(database, repo, scope):
     local = scope[0], repo.actor_id
     jobs = JobExecution(database, repo.objects, local=local, paid=True)
     started, release, finished = Event(), Event(), Event()
@@ -207,3 +204,22 @@ def test_control_and_production_never_execute_simultaneously_for_one_project(dat
             release.set()
         assert accepted.wait(6)
     assert all(saved(jobs, job)["status"] == "succeeded" for job in (first, other))
+
+
+def test_failed_acknowledgement_never_reopens_started_work(database, repo, scope):
+    from podgen.web.jobs import DeliveryLost
+    from tests.support.delivery import DeliveryDriver, acknowledge
+
+    local = scope[0], repo.actor_id
+    jobs = DeliveryDriver(database, repo.objects, local=local, paid=True)
+    with database.transaction() as tx:
+        insert(tx, local)
+    job = jobs.claim()
+    # The library removed the delivery, but the application failed to commit its result.
+    with database.transaction() as tx:
+        acknowledge(tx, job["worker_id"], job["delivery_id"])
+    with pytest.raises(DeliveryLost):
+        jobs.finish(job, "succeeded")
+    jobs.recover()
+    assert saved(jobs, job)["status"] == "interrupted"
+    assert jobs.claim() is None

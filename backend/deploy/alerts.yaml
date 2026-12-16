@@ -42,11 +42,11 @@ groups:
         expr: |
           max by (lane) (podgen_queue_oldest_seconds{lane="audition"}) > 120
           or max by (lane) (podgen_queue_oldest_seconds{lane="command"}) > 900
-          or max by (lane) (podgen_queue_expired) > 0
+          or max by (lane) (podgen_queue_orphaned) > 0
         for: 2m
         labels: {severity: warning}
         annotations:
-          summary: "The {{ $labels.lane }} queue is delayed. Check spending state, leases and worker capacity."
+          summary: "The {{ $labels.lane }} queue is delayed. Check spending state, abandoned jobs and worker capacity."
       - alert: PodgenScratchLow
         expr: podgen_scratch_free_bytes < 67108864
         for: 1m

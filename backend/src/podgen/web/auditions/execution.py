@@ -20,7 +20,7 @@ def execute(store, job, *, paid, model_provider=None, audio_transport=None):
     if not paid:
         raise ContractError("paid_previews_disabled")
     row = job
-    if row["status"] != "running" or row["claim_token"] is None:
+    if row["status"] != "running" or row["delivery_id"] is None:
         raise Conflict("audition_not_claimed")
     if row["prepared"].get("version") in SUPPORTED:
         from .preview_execution import execute as preview_execute

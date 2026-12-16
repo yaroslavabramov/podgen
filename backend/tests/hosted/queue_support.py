@@ -9,7 +9,9 @@ from podgen.persistence.database import query
 def isolate_queue(database):
     """Enter before enqueueing jobs for this test. Workers skip these locks."""
     with database.transaction() as tx:
-        query(tx, "SELECT id FROM procrastinate_jobs WHERE status IN ('todo','doing') FOR UPDATE")
+        # A doing job cannot be fetched. Locking it would prevent Procrastinate
+        # from clearing its worker_id when pruning an old test worker.
+        query(tx, "SELECT id FROM procrastinate_jobs WHERE status='todo' FOR UPDATE")
         for table in ("web_commands", "web_auditions"):
             query(
                 tx,

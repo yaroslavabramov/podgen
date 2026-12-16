@@ -21,7 +21,7 @@ def bind(journal, epoch):
         journal.repo.actor_id,
         journal.run_id,
         lambda current, desired: verify(epoch, current, desired),
-        leased=journal.lease_guard is not None,
+        delivery_guarded=journal.delivery_guard is not None,
     )
     with bind_dispatch(lambda kind, identity: journal.check_dispatch(epoch), episode=fence):
         yield

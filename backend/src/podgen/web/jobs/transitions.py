@@ -2,9 +2,9 @@
 
 from podgen.domain.dispatch import DispatchStopped
 from podgen.domain.errors import Conflict
-from podgen.persistence.database import json_text, one
+from podgen.persistence.database import json_text, one, query
 
-from .lanes import AUDITIONS, lane_for
+from .lanes import AUDITIONS, OWNER, lane_for, scope_filter
 
 
 class JobStopped(DispatchStopped):
@@ -13,25 +13,27 @@ class JobStopped(DispatchStopped):
         super().__init__(code)
 
 
-class LeaseLost(JobStopped):
+class DeliveryLost(JobStopped):
     def __init__(self):
-        super().__init__("worker_lease_lost")
+        super().__init__("delivery_lost")
 
 
 def binding(job):
-    return dict(p=job["project_id"], a=job["actor_id"], id=job[lane_for(job).key], token=job["claim_token"])
+    return dict(
+        p=job["project_id"],
+        a=job["actor_id"],
+        id=job[lane_for(job).key],
+        delivery=job["delivery_id"],
+        worker=job.get("worker_id"),
+    )
 
 
-def active(lane, *, expired=False):
+def active(lane):
     return f"""j.project_id=:p AND j.actor_id=:a AND j.{lane.key}=:id
-        AND j.status='running' AND j.claim_token=:token
-        AND j.lease_until {"<=" if expired else ">"} clock_timestamp()"""
+        AND j.status='running' AND j.delivery_id=:delivery"""
 
 
-def lease(lane, *, episode=False, write=False, skip_locked=False, authorized=False, waiting=False):
-    # PostgreSQL may evaluate WHERE before waiting on a tuple lock. If the
-    # blocker releases an unchanged row there is no predicate recheck. Test
-    # the deadline explicitly *after* locking the job and any episode head.
+def owned(lane, *, episode=False, write=False, waiting=False):
     fields = ",r.status,r.revision,r.desired_state" if episode else ""
     if waiting:
         fields += """,r.progress->'research_status' AS research,
@@ -40,44 +42,16 @@ def lease(lane, *, episode=False, write=False, skip_locked=False, authorized=Fal
              AND h.run_id=CAST(r.progress #>> '{research_status,run_id}' AS uuid)) AS cursor"""
     join = "JOIN episode_production_runs r USING(project_id,run_id,actor_id)" if episode else ""
     lock = "UPDATE" if write else "SHARE"
-    permission = "AND EXISTS (SELECT FROM permitted)" if authorized else ""
-    return f"""WITH locked AS MATERIALIZED (
-            SELECT j.lease_until{fields} FROM {lane.table} j {join}
-            WHERE {active(lane)} {permission} FOR {lock} {"SKIP LOCKED" if skip_locked else ""}
-        ) SELECT * FROM locked WHERE lease_until > clock_timestamp()"""
+    return f"""SELECT true AS live{fields} FROM {lane.table} j {join}
+        WHERE {active(lane)} AND EXISTS (SELECT FROM permitted) AND {OWNER} FOR {lock}"""
 
 
-def writable(lane, *, skip_locked=False):
-    return f"""{active(lane)}
-        AND EXISTS ({lease(lane, write=True, skip_locked=skip_locked)})"""
-
-
-def renew(tx, job, ttl):
-    lane = lane_for(job)
-    # Completion may already hold this row. Skip it
-    # without blocking the other leases or reporting a still-live token lost.
-    row = one(
-        tx,
-        f"""WITH renewed AS (
-                UPDATE {lane.table} j SET lease_until=clock_timestamp()+:ttl*interval '1 second'
-                WHERE {writable(lane, skip_locked=True)} RETURNING 1
-            )
-            SELECT EXISTS(SELECT FROM renewed)
-                OR EXISTS(SELECT FROM {lane.table} j WHERE {active(lane)}) AS live""",
-        ttl=ttl,
-        **binding(job),
-    )
-    return row["live"]
-
-
-def finish(tx, job, status, code=None, result=None, *, expired=False):
+def finish(tx, job, status, code=None, result=None):
     lane = lane_for(job)
     if status == "cancelled":
         predicate = f"j.project_id=:p AND j.actor_id=:a AND j.{lane.key}=:id AND j.status='queued'"
-    elif expired:
-        predicate = active(lane, expired=True)
     else:
-        predicate = writable(lane)
+        predicate = f"{active(lane)} AND {OWNER}"
     fields = "finished_at=now()"
     if lane == AUDITIONS:
         fields = """updated_at=now(),result=CAST(:result AS jsonb),
@@ -85,8 +59,7 @@ def finish(tx, job, status, code=None, result=None, *, expired=False):
             THEN 1 ELSE 0 END"""
     row = one(
         tx,
-        f"""UPDATE {lane.table} j SET status=:status,error_code=:code,claim_token=NULL,
-            lease_until=NULL,{fields} WHERE {predicate} RETURNING j.*""",
+        f"""UPDATE {lane.table} j SET status=:status,error_code=:code,{fields} WHERE {predicate} RETURNING j.*""",
         status=status,
         code=code,
         result=json_text(result) if lane == AUDITIONS and result is not None else None,
@@ -95,5 +68,27 @@ def finish(tx, job, status, code=None, result=None, *, expired=False):
     if not row:
         if status == "cancelled":
             raise Conflict("job_not_queued")
-        raise LeaseLost()
+        raise DeliveryLost()
     return dict(row)
+
+
+def interrupt_orphans(tx, lane, local):
+    """Settle a batch of started operations whose delivery disappeared or lost its worker."""
+    scope, params = scope_filter(local)
+    fields = (
+        "updated_at=now(),result=NULL,confirmation_version=confirmation_version+1"
+        if lane == AUDITIONS
+        else "finished_at=now()"
+    )
+    query(
+        tx,
+        f"""WITH lost AS (
+            SELECT q.delivery_id FROM {lane.table} q WHERE q.status='running' AND {scope}
+            AND NOT EXISTS (SELECT FROM procrastinate_jobs d WHERE d.id=q.delivery_id
+                            AND d.status='doing' AND d.worker_id IS NOT NULL)
+            LIMIT 32 FOR UPDATE OF q SKIP LOCKED
+        )
+        UPDATE {lane.table} SET status='interrupted',error_code='worker_interrupted',{fields}
+        WHERE delivery_id IN (SELECT delivery_id FROM lost)""",
+        **params,
+    )

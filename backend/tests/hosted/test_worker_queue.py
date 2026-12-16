@@ -10,7 +10,7 @@ from podgen.domain.errors import Conflict
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.web.auditions.store import Auditions, confirmation
 from podgen.web.commands import pause
-from podgen.web.jobs import AUDITIONS, LeaseLost
+from podgen.web.jobs import AUDITIONS, DeliveryLost
 from podgen.web.store import WebStore
 from podgen.web.worker import Worker, available
 from tests.support.web_worker import enqueue, expire, local_queue, prepare, running, saved
@@ -27,7 +27,7 @@ def preview(store):
     return auditions, auditions.enqueue(job["audition_id"], "m", True, available=lambda tx: True)
 
 
-def test_dual_consumers_claim_once_and_only_reap_expired_leases(store, operator):
+def test_dual_consumers_claim_once_and_only_reap_abandoned_deliveries(store, operator):
     job = enqueue(store, prepare(store, operator))
     second = enqueue(store, prepare(store, operator))
     queues = [local_queue(store), local_queue(store)]
@@ -38,17 +38,15 @@ def test_dual_consumers_claim_once_and_only_reap_expired_leases(store, operator)
     assert first["command_id"] == job["command_id"]
     q, other = queues
     assert other.claim() is None
-    assert q.renew([first]) == []
     other.recover()
     assert saved(q, first)["status"] == "running"
     expire(q, first)
-    assert q.renew([first]) == [first]
-    with pytest.raises(LeaseLost):
+    with pytest.raises(DeliveryLost):
         q.finish(first, "succeeded")
     other.recover()
     assert saved(q, first)["status"] == "interrupted"
     assert other.claim()["command_id"] == second["command_id"]
-    with pytest.raises(LeaseLost):
+    with pytest.raises(DeliveryLost):
         q.finish(first, "failed")
 
 
@@ -74,10 +72,10 @@ def test_renewed_preview_requires_new_confirmation_and_rejects_old_owner(store):
         auditions.enqueue(identity, approval, True, available=lambda tx: True)
     auditions.enqueue(identity, confirmation(interrupted), True, available=lambda tx: True)
     current = q.claim(AUDITIONS)
-    assert stale["claim_token"] != current["claim_token"]
-    with pytest.raises(LeaseLost):
+    assert stale["delivery_id"] != current["delivery_id"]
+    with pytest.raises(DeliveryLost):
         q.progress(stale, "recording")
-    with pytest.raises(LeaseLost):
+    with pytest.raises(DeliveryLost):
         q.finish(stale, "completed", result={"late": True})
     q.progress(current, "writing")
     assert auditions.get(identity)["result"] == dict(phase="writing")
@@ -103,24 +101,24 @@ def test_delayed_poll_yields_capacity_and_pause_cancels_wakeup(store, operator):
     assert saved(q, job)["status"] == "cancelled"
 
 
-def test_old_lease_cannot_publish_even_if_episode_epoch_is_unchanged(store, operator):
+def test_old_delivery_cannot_publish_even_if_episode_epoch_is_unchanged(store, operator):
     q = local_queue(store)
     journal = prepare(store, operator)
     enqueue(store, journal)
     job = q.claim()
     worker = ProductionJournal(
-        store.repo, store.project, journal.run_id, lease_guard=lambda tx: q.fence(tx, job)
+        store.repo, store.project, journal.run_id, delivery_guard=lambda tx: q.fence(tx, job)
     )
     row = worker.claim()
     expire(q, job)
-    with pytest.raises(LeaseLost):
+    with pytest.raises(DeliveryLost):
         worker.transition(row["epoch"], row["progress"], "writing", "running")
     assert journal.read()["revision"] == row["revision"]
 
 
 def test_worker_advertises_enabled_lanes_and_drains_in_flight_calls(store, operator):
     entered, pending, release = Event(), Event(), Event()
-    q = local_queue(store, lease_seconds=1)
+    q = local_queue(store)
 
     def execute(*args, **kwargs):
         entered.set()
@@ -140,7 +138,7 @@ def test_worker_advertises_enabled_lanes_and_drains_in_flight_calls(store, opera
             _, short = preview(store)
             assert pending.wait(3)
             worker.stop()
-            # The worker must keep renewing an active lease during graceful shutdown.
+            # Procrastinate retains the active delivery during graceful shutdown.
             assert not release.wait(1.2)
             assert saved(q, job)["status"] == "running"
         finally:
@@ -214,46 +212,45 @@ def test_separate_local_process_advertises_only_enabled_commands(store, tmp_path
     assert process.returncode == 0 and not available(store, paid=False)
 
 
-def test_admission_reopens_after_availability_session_recovers(store, operator, monkeypatch):
+def test_admission_reopens_after_availability_session_recovers(store, operator):
     from time import monotonic, sleep
 
     from podgen.persistence.database import one
-    from podgen.web.jobs import notifications
+    from podgen.web.jobs.availability import _key
 
     q = local_queue(store, previews=False)
     journal = prepare(store, operator)
-    advertise = notifications.Availability._advertise
-    sessions, calls = set(), []
+    calls = []
     received = Event()
-
-    async def capture(self, session):
-        sessions.add(session.info.backend_pid)
-        await advertise(self, session)
 
     def consume(_, __, job, **kwargs):
         calls.append(job["command_id"])
         received.set()
         return dict(status="assembled")
 
-    monkeypatch.setattr(notifications.Availability, "_advertise", capture)
     with running(Worker(q, executor=consume)) as worker:
-        assert len(sessions) == 1
         with q.database.transaction() as tx:
-            assert one(tx, "SELECT pg_terminate_backend(:pid) AS closed", pid=next(iter(sessions)))["closed"]
+            assert one(
+                tx,
+                """SELECT pg_terminate_backend(pid) AS closed FROM pg_locks
+                  WHERE locktype='advisory' AND mode='ShareLock' AND granted AND objsubid=1
+                  AND (classid::bigint << 32) | objid::bigint = hashtextextended(:key,0)""",
+                key=_key(q.local, "paid"),
+            )["closed"]
         deadline = monotonic() + 3
         while worker.ready.is_set():
             assert monotonic() < deadline
             sleep(0.01)
         assert not available(store)
         assert worker.ready.wait(4)
-        assert len(sessions) == 2
+        assert available(store)
         job = enqueue(store, journal)
         assert received.wait(4)
     assert calls == [job["command_id"]]
     assert saved(q, job)["status"] == "succeeded"
 
 
-def test_locked_expired_lease_is_recoverable_but_never_a_timer(store, operator):
+def test_locked_abandoned_delivery_is_recoverable_but_never_a_timer(store, operator):
     from podgen.persistence.database import query
 
     queue = local_queue(store)

@@ -12,8 +12,8 @@ from podgen.episodes.production.service import EpisodeProduction
 from ..commands import PRODUCTION_COMMANDS, validate
 
 
-def execute(repo, project, job, *, paid, lease_guard):
-    journal = ProductionJournal(repo, project, job["run_id"], lease_guard=lease_guard)
+def execute(repo, project, job, *, paid, delivery_guard):
+    journal = ProductionJournal(repo, project, job["run_id"], delivery_guard=delivery_guard)
     operation, payload = job["operation"], job["payload"]
     if operation in PRODUCTION_COMMANDS:
         row = journal.read()
@@ -43,7 +43,7 @@ def execute(repo, project, job, *, paid, lease_guard):
             repo,
             project,
             job["run_id"],
-            lease_guard=lease_guard,
+            delivery_guard=delivery_guard,
             research_provider=providers.research_provider(settings.research_profile),
             model_provider=providers.model_provider,
             audio_transport=providers.audio_transport(),

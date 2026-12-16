@@ -35,7 +35,7 @@ def test_repair_retry_requires_explicit_consent_for_this_operation():
 @pytest.mark.parametrize("result", ["retry", "unknown", "exhausted"])
 def test_repair_retry_only_reissues_a_known_refusal(database, reviewed_episode, monkeypatch, stage, result):
     from podgen.web import episodes, library
-    from podgen.web.jobs.notifications import episode_lanes
+    from podgen.web.jobs.availability import episode_lanes
 
     order = reviewed_episode
     store, queue, journal = order.store, order.queue, order.journal

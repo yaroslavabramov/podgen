@@ -6,7 +6,7 @@ from podgen.persistence.database import one
 from ..identity.access import job_grant
 from . import transitions
 from .lanes import COMMANDS, lane_for
-from .transitions import JobStopped, LeaseLost, binding
+from .transitions import DeliveryLost, JobStopped, binding
 
 
 def permission(job):
@@ -24,23 +24,22 @@ def permission(job):
 
 
 def acquire(tx, job, *, dispatch=False, production=False, waiting=False):
-    """Lock the grant before the original lease and any production row."""
+    """Lock the grant before the delivery and any production row."""
     grant, params = permission(job)
     lane = lane_for(job)
     episode = (dispatch or production or waiting) and lane == COMMANDS
-    lease = transitions.lease(lane, episode=episode, write=production, authorized=True, waiting=waiting)
+    gate = transitions.owned(lane, episode=episode, write=production, waiting=waiting)
     row = one(
         tx,
-        f"""WITH permitted AS MATERIALIZED ({grant}), owned AS MATERIALIZED ({lease})
-        SELECT EXISTS (SELECT FROM permitted) AS granted,owned.*,
-               clock_timestamp() < owned.lease_until AS live
+        f"""WITH permitted AS MATERIALIZED ({grant}), owned AS MATERIALIZED ({gate})
+        SELECT EXISTS (SELECT FROM permitted) AS granted,owned.*
         FROM (VALUES(1)) seed(n) LEFT JOIN owned ON true""",
         **(params | binding(job)),
     )
     if not row["granted"]:
         raise JobStopped("job_grant_revoked")
     if not row["live"]:
-        raise LeaseLost()
+        raise DeliveryLost()
     if (
         dispatch
         and episode
@@ -54,12 +53,12 @@ def acquire(tx, job, *, dispatch=False, production=False, waiting=False):
 def defer(tx, job, revision, delay, *, ready):
     """Only an unchanged, authorized episode can yield its original command."""
     grant, params = permission(job)
-    gate = transitions.lease(COMMANDS, episode=True, write=True, authorized=True)
+    gate = transitions.owned(COMMANDS, episode=True, write=True)
     row = one(
         tx,
         f"""WITH permitted AS MATERIALIZED ({grant}), owned AS MATERIALIZED ({gate}),
             deferred AS (
-                UPDATE web_commands j SET status='queued',claim_token=NULL,lease_until=NULL,
+                UPDATE web_commands j SET status='queued',
                     resume_revision=:revision,research_ready=:ready,available_at=clock_timestamp()+:delay*interval '1 second'
                 FROM owned
                 WHERE {transitions.active(COMMANDS)} AND owned.revision=:revision
@@ -76,5 +75,5 @@ def defer(tx, job, revision, delay, *, ready):
     if not row["granted"]:
         raise JobStopped("job_grant_revoked")
     if row["desired_state"] is None:
-        raise LeaseLost()
+        raise DeliveryLost()
     return row

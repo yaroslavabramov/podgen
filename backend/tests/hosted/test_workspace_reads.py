@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import event
 
 from podgen.persistence.database import query
-from podgen.web.jobs.notifications import _key
+from podgen.web.jobs.availability import _key
 
 from .browser import client, create_show, episode_body, login, prefix
 

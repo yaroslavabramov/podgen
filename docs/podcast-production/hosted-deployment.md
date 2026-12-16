@@ -280,21 +280,22 @@ and crash recovery.
   simultaneous media responses per API process. Reserve 14 pooled connections
   per default API. A fully enabled default worker has a ceiling of **10**
   PostgreSQL sessions. The application pool permits two per active slot
-  (one for advisory locks, one for short transactions), plus two for lease
-  maintenance and health checks. It retains at most two idle sessions.
+  (one for advisory locks, one for short transactions), plus two for recovery
+  and health checks. It retains at most two idle sessions.
   Procrastinate uses one connection for short statements and one for
-  notifications shared with availability. Count the control slot once
+  advertising the enabled queues to the API. Count the control slot once
   whenever commands are enabled. Each additional execution slot adds two
   connections. Reserve headroom for migrations, monitoring and overlapping
   replicas. See the [worker measurements](../../evals/reports/hosted.md#worker-connections).
   The service connections require PostgreSQL startup options. They limit a
   lock wait to two seconds and individual statements to 20 seconds in the API
   and 90 seconds in the worker. Transport statements have a five-second limit.
-  Lease maintenance uses shorter transaction-local limits.
-  Expired leases transition to interrupted. Resume only after inspecting
+  Admission and recovery use shorter transaction-local limits.
+  Drain workers before applying migration `0062_native_jobs`. A started
+  operation whose delivery lost its worker becomes interrupted. Resume only after inspecting
   the provider receipts and the saved stage.
   Give additional replicas distinct private ports or use service networking.
-  Drain by SIGTERM. Avoid killing live submissions. Recover expired attempts
+  Drain by SIGTERM. Avoid killing live submissions. Recover interrupted attempts
   according to [worker lifecycle](web-interface.md#worker-lifecycle).
 - Scrape private ports 8101 and 8102 at `/metrics`, with jobs `podgen-api`
   and `podgen-worker`. Use the [alert rules](../../backend/deploy/alerts.yaml)

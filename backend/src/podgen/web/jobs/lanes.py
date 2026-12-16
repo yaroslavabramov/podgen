@@ -1,25 +1,17 @@
-"""Map Procrastinate deliveries to authorized, leased application operations."""
+"""Map Procrastinate deliveries to authorized application operations."""
 
 import hashlib
 from contextlib import contextmanager
 from dataclasses import dataclass
-from uuid import uuid4
 
 from podgen.persistence.database import one, query
 
 
 @contextmanager
-def transaction(database, lease_seconds):
-    """A busy grant must yield the slot before other projects miss their deadlines."""
-    lease_ms = lease_seconds * 1000
+def transaction(database):
+    """Yield a busy admission slot before it can delay another project."""
     with database.transaction() as tx:
-        query(
-            tx,
-            """SELECT set_config('lock_timeout',:lock_wait,true),
-                      set_config('statement_timeout',:statement_wait,true)""",
-            lock_wait=f"{max(1, min(200, int(lease_ms / 100)))}ms",
-            statement_wait=f"{max(1, min(5000, int(lease_ms / 10)))}ms",
-        )
+        query(tx, "SELECT set_config('lock_timeout','200ms',true),set_config('statement_timeout','5s',true)")
         yield tx
 
 
@@ -48,7 +40,7 @@ def lane_for(job):
 
 
 def queues(local, lane, paid):
-    # Match web_deliver. Short queue names also fit Procrastinate LISTEN channels.
+    # Match the queue names in web_deliver.
     prefix = "pod_"
     if local:
         scope = f"{local[0]}:{local[1]}".encode()
@@ -58,7 +50,7 @@ def queues(local, lane, paid):
     return [prefix + ("preview" if lane == AUDITIONS else "episode")]
 
 
-def _scope(local):
+def scope_filter(local):
     if local is None:
         return (
             """EXISTS (SELECT FROM web_workspaces w
@@ -72,34 +64,25 @@ def _scope(local):
     )
 
 
-def expired(tx, lane, local):
-    scope, params = _scope(local)
-    rows = query(
-        tx,
-        f"""SELECT * FROM {lane.table} q WHERE q.status='running' AND {scope}
-            AND q.lease_until<=statement_timestamp() ORDER BY q.lease_until
-            LIMIT 8 FOR UPDATE OF q SKIP LOCKED""",
-        **params,
-    )
-    return [lane.job(row) for row in rows.mappings()]
+# Lock only through the current database write, never through a provider call.
+OWNER = """EXISTS (SELECT FROM procrastinate_jobs WHERE id=:delivery
+                   AND status='doing' AND worker_id=:worker FOR SHARE)"""
 
 
 class Paused(Exception):
-    """Keep an unstarted delivery pending while provider work is disabled."""
+    """Retry admission after a lock conflict or a pause in spending."""
 
 
-def activate(tx, lane, local, delivery_id, ttl):
-    scope, params = _scope(local)
+def activate(tx, lane, local, delivery_id, worker_id):
+    scope, params = scope_filter(local)
     row = one(
         tx,
         f"""
-        UPDATE {lane.table} q SET status='running',claim_token=:token,claimed_at=clock_timestamp(),
-            lease_until=clock_timestamp()+:ttl*interval '1 second'
+        UPDATE {lane.table} q SET status='running',claimed_at=clock_timestamp()
             {",updated_at=now()" if lane == AUDITIONS else ""}
-        WHERE q.delivery_id=:delivery AND q.status='queued' AND {lane.predicate} AND {scope}
+        WHERE q.delivery_id=:delivery AND q.status='queued' AND {lane.predicate} AND {scope} AND {OWNER}
         RETURNING q.*""",
-        token=uuid4(),
-        ttl=ttl,
+        worker=worker_id,
         delivery=delivery_id,
         **params,
     )
@@ -111,4 +94,4 @@ def activate(tx, lane, local, delivery_id, ttl):
         and not one(tx, "SELECT 1 FROM web_spend_control WHERE singleton AND enabled FOR SHARE")
     ):
         raise Paused()
-    return lane.job(row)
+    return dict(lane.job(row), worker_id=worker_id)

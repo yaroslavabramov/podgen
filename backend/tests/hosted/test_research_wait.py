@@ -174,5 +174,5 @@ def test_completed_observation_hands_original_command_back_to_production(waiting
     resumed = new_worker.queue.claim(COMMANDS)
     assert resumed["command_id"] == current["command_id"] and "poll" not in resumed
     assert resumed["resume_revision"] == current["resume_revision"]
-    assert resumed["claim_token"] != current["claim_token"]
+    assert resumed["delivery_id"] != current["delivery_id"]
     assert [kind for kind, _ in waiting.provider.calls] == ["submit", "get"]

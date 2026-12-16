@@ -119,11 +119,10 @@ need a separate paginated catalog workflow.
 
 Run `podgen.web_worker_cli` separately from the HTTP process. Each worker
 advertises its enabled capabilities through shared advisory locks on a direct
-PostgreSQL session. This session also listens for notifications for all
-active lanes. A disconnect releases the availability locks. The connector
-subscribes again before restoring readiness. Polling continues independently.
-Session pooling is compatible. Transaction pooling cannot preserve these
-locks or `LISTEN`. New admissions check the appropriate worker
+PostgreSQL session. Procrastinate registers worker IDs and heartbeats. The
+advisory locks identify which project and capabilities the worker serves.
+A disconnect releases the locks. Session pooling is compatible. Transaction
+pooling cannot preserve these locks. New admissions check the appropriate worker
 capability. Exact retries return the existing job even when workers are offline.
 
 Nested journals and concurrent document downloads in one command share an
@@ -133,48 +132,47 @@ application pool. Writing admission shares a read-only snapshot across
 evaluation and generation with independent authorization facts. Remote
 object I/O releases the snapshot and clears both sets of facts.
 
-Procrastinate 3.12.0 owns delivery, scheduling, worker heartbeats, notifications
+Procrastinate 3.12.0 owns delivery, scheduling, worker heartbeats
 and concurrency on the same PostgreSQL database. `web_commands` and
 `web_auditions` retain the authorized request, progress and outcome. A
-[trigger](../../backend/migrations/versions/0059_procrastinate.py) binds a new
+[trigger](../../backend/migrations/versions/0062_native_jobs.py) binds a new
 delivery ID in the transaction that admits or defers work. No request text,
 credentials or customer identity travels in task arguments. Cancellation
 removes a pending delivery. A stale ID cannot activate a later confirmation.
 
 [Workers](../../backend/src/podgen/web/jobs/delivery.py) consume the oldest
 eligible delivery at equal priority. Busy projects can have consecutive turns.
-Each route has a per-project mutex. Delayed jobs yield until due.
-A partial unique index allows only one running command across routes,
-and one independent preview. Polls can hand work to production as soon
-as the application commits, even if the transport still has to acknowledge
-the previous task. A reserved slot handles acceptance and polling.
-Up to three generation slots are split between episodes and previews.
+All commands for one project share a Procrastinate mutex across routes.
+Previews have a separate project mutex. Delayed jobs yield until due.
+A reserved slot handles acceptance and polling. Up to three generation
+slots are split between episodes and previews. Each consumer polls once
+per second through the stock Psycopg connector. Each handoff waits for
+the previous task to release its mutex and the next consumer to poll.
 
-Abandoned transport deliveries are retried after worker heartbeat expiry.
-Only an exact match on a queued operation can start execution. On a busy
-grant the library delays delivery. A paused installation defers generation
-for 15 seconds at a time. Worker shutdown drains running work.
+Only a queued operation matching the current delivery can start work.
+Procrastinate retries admission after two seconds if the grant is busy
+or spending is paused. Progress, dispatch, production writes and settlement
+lock the native delivery and verify its worker ID in the writing transaction.
+Graceful shutdown lets Procrastinate drain the tasks and maintain its heartbeat.
 
-The database clock controls a 120-second lease renewed every 40 seconds.
-The original token must still be live when updating progress, the production
-head, a delayed handoff or a result. A graceful stop drains work with renewal.
-After hard termination, a consumer marks expired claims interrupted. It never
-sweeps valid claims at startup. New ownership requires explicit user action.
-A fresh confirmation binds the next attempt of a cancelled or interrupted
-preview. An uncertain provider charge may additionally require reconciliation.
+Every 30 seconds a worker asks Procrastinate to prune workers silent for
+30 seconds. Recovery retries abandoned deliveries only for queued operations.
+A started operation without a live delivery becomes interrupted. Restart
+requires explicit user action. A preview needs fresh confirmation. Reconcile
+uncertain provider submissions before any retry.
 
 A pending research response returns the same command to the queue after a
 15-second delay. The next attempt checks the new episode revision, keeps the
 admitted payload and reopens the existing research job. No slot waits on the
 poll interval. A terminal observation marks the original command ready in the
-same lease transition. Only a production slot can consume it. Pause atomically cancels queued work or requests a stop at the
+same transaction. Only a production slot can consume it. Pause atomically cancels queued work or requests a stop at the
 next dispatch boundary. A later pause also invalidates a claimed resume that
 has yet to enter the production coordinator.
 
 The worker checks its initiating grant on claim, before each provider action and
 at publication of mutable results. A durable dispatch intent and its unique
 request identity share a transaction. Provider I/O starts after commit. An arriving
-receipt remains recordable even if the original lease or grant has ended.
+receipt remains recordable even if the original delivery or grant has ended.
 
 ## Verification
 

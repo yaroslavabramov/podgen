@@ -41,7 +41,7 @@ class Database:
         retained = min(connections, retained_connections)
         # Bound every service transaction, including settlement and native
         # journal writes. Use startup options so a checkout requires no SET.
-        # The scheduler installs shorter local limits for lease renewal.
+        # Admission and recovery use shorter transaction-local limits.
         url = make_url(url)
         statement_limit = "20s" if service == "api" else "90s"
         options = " ".join(
