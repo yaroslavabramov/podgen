@@ -18,7 +18,11 @@ class _Intent:
     kind: str
     identity: str
     checks: tuple
-    checked: bool = False
+    writer: object | None = None
+    committed: bool = False
+
+    def confirm(self):
+        self.committed = True
 
 
 @contextmanager
@@ -53,7 +57,7 @@ def publishing(kind, identity):
     token = _PENDING.set(intent)
     try:
         yield
-        if not intent.checked:
+        if not intent.committed:
             # A replayed intent or an implementation missing the commit hook
             # cannot grant permission to send a billable request.
             raise DispatchStopped("dispatch_intent_not_inserted")
@@ -61,13 +65,21 @@ def publishing(kind, identity):
         _PENDING.reset(token)
 
 
-def commit_intent(tx):
-    """Check the current lease and reserve the action in the intent transaction."""
+def record_intent_insert(tx):
+    """Bind only a fresh insert to the current dispatch, never a replay."""
     intent = _PENDING.get()
     if intent is not None:
-        for check in intent.checks:
-            check(tx, intent.kind, intent.identity)
-        intent.checked = True
+        intent.writer = tx
+
+
+def authorize_intent(tx):
+    """Authorize after all archive work and acknowledge only a successful commit."""
+    intent = _PENDING.get()
+    if intent is None or intent.writer is not tx:
+        return None
+    for check in intent.checks:
+        check(tx, intent.kind, intent.identity)
+    return intent.confirm
 
 
 def inherit(call):

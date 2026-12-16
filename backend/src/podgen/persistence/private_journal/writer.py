@@ -4,7 +4,7 @@ from copy import deepcopy
 
 from sqlalchemy.exc import IntegrityError
 
-from podgen.domain.dispatch import commit_intent
+from podgen.domain.dispatch import record_intent_insert
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, one, query
@@ -106,7 +106,7 @@ def commit(repo, project, command):
             "count_receipt_submit_intent",
             "submit_intent",
         }:
-            commit_intent(tx)
+            record_intent_insert(tx)
         return dict(
             entry_id=command.entry_id, content_hash=fingerprint, revision=head["revision"], created=True
         )

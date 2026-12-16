@@ -113,10 +113,10 @@ class Queue:
         lane = lane_for(job)
         episode = dispatch and lane == COMMANDS
         check = (
-            """SELECT r.desired_state FROM web_commands j
+            """SELECT j.lease_until,r.desired_state FROM web_commands j
             JOIN episode_production_runs r USING(project_id,run_id,actor_id)"""
             if episode
-            else f"SELECT 1 FROM {lane.table} j"
+            else f"SELECT j.lease_until FROM {lane.table} j"
         )
         lock = "FOR SHARE OF j,r" if episode else "FOR SHARE OF j"
         row = one(tx, f"{check} WHERE {active(lane)} {lock}", **binding(job))
@@ -124,14 +124,20 @@ class Queue:
             raise LeaseLost()
         if episode and row["desired_state"] == "paused" and job["operation"] not in ("accept", "repair"):
             raise ProductionPaused()
+        return row["lease_until"]
 
     def dispatch(self, tx, job, kind, identity):
         if tx is None:
             with self.database.transaction() as connection:
                 self.dispatch(connection, job, kind, identity)
             return
-        self.fence(tx, job, dispatch=True)
-        self._fund(tx, job, kind, identity)
+        deadline = self.fence(tx, job, dispatch=True)
+        if self.funding is not None:
+            self._fund(tx, job, kind, identity)
+            # The row is still locked, but a wait on the global spending gate
+            # or the purchase can outlast the lease. Roll back both inserts.
+            if not one(tx, "SELECT 1 WHERE clock_timestamp() < :deadline", deadline=deadline):
+                raise LeaseLost()
 
     def progress(self, job, phase):
         if phase not in ("writing", "recording"):

@@ -5,6 +5,8 @@ from time import monotonic, sleep
 
 from sqlalchemy.exc import DBAPIError
 
+from podgen.domain.dispatch import authorize_intent
+
 from .project_access import lock_project
 from .publication_scope import publication_scope
 from .read_authorization import authorized_read, before_publication
@@ -36,8 +38,11 @@ def archive_write(repo, project, write):
                     writes += 1
                     result = write(tx)
                     publication.sync()
+                confirm = authorize_intent(tx)
                 # Never replay a callback once COMMIT may have succeeded.
                 committing = True
+            if confirm is not None:
+                confirm()
             return result
         except DBAPIError as error:
             remaining = deadline - monotonic()

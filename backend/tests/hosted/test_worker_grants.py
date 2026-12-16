@@ -241,3 +241,43 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
         query(tx, "UPDATE web_commands SET resume_revision=3 WHERE command_id=:id", id=command)
         assert scheduling.claim(tx, COMMANDS, None, True, 120)["command_id"] == command
     assert q.claim(AUDITIONS)["audition_id"] == preview["audition_id"]
+
+
+def test_lease_expiry_while_reserving_rolls_back_charge_and_intent(team, monkeypatch):
+    from podgen.domain.dispatch import bind, publishing
+    from podgen.persistence.database import query
+    from podgen.runtime.evaluation.audio.attempts import prefix
+    from podgen.runtime.evaluation.audio.journal import AudioJournal
+    from podgen.web.jobs import LeaseLost
+
+    owner, _, _, q, config = team
+    admit_preview(owner, prepare_preview(owner, config))
+    claimed = q.claim(AUDITIONS)
+    journal = AudioJournal(owner.repo, owner.project, uuid4())
+    key = prefix("sample", 1) + ":submit"
+    action = f"{journal.run_id}:sample:1"
+    verify = q.funding.verify
+    reserved = []
+
+    def blocked(tx, job, **args):
+        verify(tx, job, **args)
+        reserved.append(True)
+        query(tx, "SELECT pg_sleep(0.6)")
+
+    def commit(tx, kind, identity):
+        q.dispatch(tx, claimed, kind, identity)
+
+    monkeypatch.setattr(q.funding, "verify", blocked)
+    with q.database.transaction() as tx:
+        query(
+            tx,
+            """UPDATE web_auditions SET lease_until=clock_timestamp()+interval '0.4 seconds'
+             WHERE claim_token=:token""",
+            token=claimed["claim_token"],
+        )
+    with bind(lambda *_: None, commit=commit), pytest.raises(LeaseLost):
+        with publishing("audio_submit", action):
+            journal.put(key, {"contract": "audio-submit-intent/1"})
+    assert reserved and journal.get(key) is None
+    with q.database.read_transaction() as tx:
+        assert not one(tx, "SELECT 1 FROM web_provider_dispatches WHERE project_id=:p", p=owner.project)
