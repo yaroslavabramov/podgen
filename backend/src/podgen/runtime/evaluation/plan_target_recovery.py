@@ -136,6 +136,9 @@ def authorize_plan_target_repair(journal, run_id, target_id, *, guard, allow_cre
     guard()
     new_id = uuid5(target_id, "plan-target-repair:1")
     prompt_ref, suffix, version = pin_repair_prompt(journal, run_id, new_id)
+    # This prompt is created by the authorized repair, after the run manifest
+    # was frozen. Only its owner can add it to the run's inputs.
+    journal.execution.prepare(run_id, evaluation=(prompt_ref,))
     body = deepcopy(request)
     index = original["attempt_index"] + 1
     body["metadata"].update(
