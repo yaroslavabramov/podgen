@@ -175,8 +175,7 @@ class ModelGateway:
                     invocation_id=invocation["invocation_id"],
                 )
             self.sleep(self.poll_seconds)
-            if background:
-                before_external("model_retrieve", str(invocation["invocation_id"]))
+            before_external("model_retrieve", str(invocation["invocation_id"]))
             guard()
             try:
                 if provider is None:

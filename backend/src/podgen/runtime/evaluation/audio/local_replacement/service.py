@@ -7,6 +7,7 @@ from podgen.audio.media.processing import tools
 from podgen.audio.synthesis.contracts import PreparedRequest
 from podgen.audio.synthesis.transport import encode_request
 from podgen.domain.contracts.common import BlobRef
+from podgen.domain.dispatch import publishing
 from podgen.domain.errors import ContractError
 
 from ..exchange_history import attempts
@@ -67,17 +68,18 @@ def synthesize(journal, proposal_id, transport, *, retry_reason=None):
                         else None,
                     ),
                 )
-            journal.put(
-                key + ":submit",
-                dict(
-                    contract="audio-local-replacement-submit-intent/1",
-                    approval_ref=journal.ref(root + ":approval").model_dump(mode="json"),
-                    prepared_ref=journal.ref(key + ":prepared").model_dump(mode="json"),
-                    submitted_at=datetime.now(timezone.utc).isoformat(),
-                    reservation_usd=approval.reservation_per_request_usd,
-                    delivery_semantics="local_at_most_once_no_provider_idempotency_guarantee",
-                ),
-            )
+            with publishing("audio_replacement", f"{journal.run_id}:{key}"):
+                journal.put(
+                    key + ":submit",
+                    dict(
+                        contract="audio-local-replacement-submit-intent/1",
+                        approval_ref=journal.ref(root + ":approval").model_dump(mode="json"),
+                        prepared_ref=journal.ref(key + ":prepared").model_dump(mode="json"),
+                        submitted_at=datetime.now(timezone.utc).isoformat(),
+                        reservation_usd=approval.reservation_per_request_usd,
+                        delivery_semantics="local_at_most_once_no_provider_idempotency_guarantee",
+                    ),
+                )
             response = transport.submit(request, credential)
             journal.put(
                 key + ":receipt",

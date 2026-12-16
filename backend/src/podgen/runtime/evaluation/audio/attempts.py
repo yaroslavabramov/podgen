@@ -159,15 +159,15 @@ def _execute(journal, manifest, cell, config, transport, operation, retake_reaso
                 journal.put(key + ":budget", budget)
                 row["budget"] = budget
             return "budget_exhausted"
-        from podgen.domain.dispatch import before_external
+        from podgen.domain.dispatch import publishing
 
-        before_external("audio_submit", f"{journal.run_id}:{cell['cell_id']}:{row['take']}")
         intent = dict(
             contract="audio-submit-intent/1",
             prepared_ref=journal.ref(key + ":prepared").model_dump(mode="json"),
             submitted_at=stamp(),
         )
-        journal.put(key + ":submit", intent)
+        with publishing("audio_submit", f"{journal.run_id}:{cell['cell_id']}:{row['take']}"):
+            journal.put(key + ":submit", intent)
         row["intent"] = intent
         response = transport.submit(request, credential)
         receipt = dict(

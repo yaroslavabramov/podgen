@@ -28,7 +28,7 @@ class Publication:
         self.state, self.physical, self.request_snapshot = None, None, None
         self.finished = False
 
-    def absorb(self, phase, *, prepend=False):
+    def absorb(self, phase, *, prepend=False, defer=False):
         if phase.finished or phase.run_id != self.run_id:
             raise RuntimeError("invalid_publication_merge")
         self.views = phase.views + self.views if prepend else self.views + phase.views
@@ -40,7 +40,15 @@ class Publication:
         if phase.physical is not None:
             self.physical = phase.physical
             self.request_snapshot = phase.request_snapshot
-        phase.finished = True
+        if defer:
+            # A received count stays independently publishable until a new
+            # combined intent has passed its final dispatch check.
+            self.committed.append(phase._finish)
+        else:
+            phase._finish()
+
+    def _finish(self):
+        self.finished = True
 
     def blob(self, data, media="application/json"):
         key = data, media
@@ -147,7 +155,7 @@ class Publication:
         except Conflict:
             self.journal.execution.invalidate()
             raise
-        self.finished = True
+        self._finish()
         self.entry_id = command.entry_id
         if not result["created"] and "intent" in command.kind:
             self.journal.execution.invalidate()

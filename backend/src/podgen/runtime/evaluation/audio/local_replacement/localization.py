@@ -7,6 +7,7 @@ from decimal import Decimal
 from podgen.audio.media.recognition import lossless_flac
 from podgen.audio.recognition.contracts import RecognitionProfile
 from podgen.audio.recognition.fish import prepare
+from podgen.domain.dispatch import publishing
 from podgen.domain.errors import ContractError
 
 from ..exchange_history import attempts
@@ -79,19 +80,19 @@ def run(journal, proposal_id, transport, *, retry_reason=None, reprocess_reason=
                     manifest_ref=journal.ref(root + ":manifest").model_dump(mode="json"),
                 ),
             )
-            journal.put(
-                key + ":submit",
-                dict(
-                    contract="audio-local-asr-submit/1",
-                    approval_ref=journal.ref(prefix(proposal_id) + ":approval").model_dump(mode="json"),
-                    reservation_usd=str(reservation),
-                    submitted_at=datetime.now(timezone.utc).isoformat(),
-                    delivery_semantics="local_at_most_once_no_provider_idempotency_guarantee",
-                ),
-            )
-            response = transport.submit(
-                manifest["request"], journal.bytes(root + ":manifest", manifest["wire_blob"]), credential
-            )
+            wire = journal.bytes(root + ":manifest", manifest["wire_blob"])
+            with publishing("audio_localization", f"{journal.run_id}:{key}"):
+                journal.put(
+                    key + ":submit",
+                    dict(
+                        contract="audio-local-asr-submit/1",
+                        approval_ref=journal.ref(prefix(proposal_id) + ":approval").model_dump(mode="json"),
+                        reservation_usd=str(reservation),
+                        submitted_at=datetime.now(timezone.utc).isoformat(),
+                        delivery_semantics="local_at_most_once_no_provider_idempotency_guarantee",
+                    ),
+                )
+            response = transport.submit(manifest["request"], wire, credential)
             journal.put(
                 key + ":receipt",
                 dict(

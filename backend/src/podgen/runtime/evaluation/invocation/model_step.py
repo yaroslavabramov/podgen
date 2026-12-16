@@ -2,6 +2,7 @@
 
 import json
 
+from podgen.domain.dispatch import publishing
 from podgen.domain.errors import RunFailure
 from podgen.runtime.models.contracts import ProviderFault
 
@@ -158,15 +159,14 @@ class ModelStep:
                     ),
                 )
             else:
-                from podgen.domain.dispatch import before_external
                 from podgen.runtime.models.direct_count import capture, prepare
 
-                before_external("model_count", str(invocation["invocation_id"]))
                 admission_refs = getattr(guard, "admission_refs", lambda: [])()
                 count_body, intent, native_blob, count_data = prepare(
                     step.phase, body, profile, admission_refs
                 )
-                invocation = step.publish(guard=guard)
+                with publishing("model_count", str(invocation["invocation_id"])):
+                    invocation = step.publish(guard=guard)
                 try:
                     reply = provider.count(count_body)
                 except ProviderFault as fault:
@@ -225,25 +225,17 @@ class ModelStep:
                 if spent.get(cost_budget.FIELD, 0) + reserved > ceiling:
                     step.fail(invocation, "run_cost_budget_exceeded", status="validation_failed")
                 step.phase.cost_reserved_microusd = reserved
-            from podgen.domain.dispatch import DispatchStopped, before_external
-
             try:
-                before_external("model_submit", str(invocation["invocation_id"]))
-            except DispatchStopped:
-                if step.phase.views or step.phase.state is not None:
-                    # Pause cannot erase a paid count. The normal path retains
-                    # its existing combined receipt/submit publication.
-                    step.publish()
-                raise
-            step.phase.event(
-                "submit_intent",
-                data=dict(
-                    client_request_id=str(invocation["invocation_id"]), output_reserved=profile.output_limit
-                ),
-            )
-            step.phase.transition("submitting", input_tokens=invocation["input_tokens"])
-            try:
-                invocation = step.publish(guard=guard)
+                with publishing("model_submit", str(invocation["invocation_id"])):
+                    step.phase.event(
+                        "submit_intent",
+                        data=dict(
+                            client_request_id=str(invocation["invocation_id"]),
+                            output_reserved=profile.output_limit,
+                        ),
+                    )
+                    step.phase.transition("submitting", input_tokens=invocation["input_tokens"])
+                    invocation = step.publish(guard=guard)
             except Exception:
                 # A received count remains replayable when dispatch authorization
                 # fails. Capturing it still performs current evaluator read checks.

@@ -39,9 +39,8 @@ def retrieve(gateway, invocation, profile, *, guard, full_response=False):
     if reply is None and identity:
         provider = gateway.provider_factory(profile)
         try:
-            if background:
-                before_external("model_retrieve", str(invocation["invocation_id"]))
-                guard()
+            before_external("model_retrieve", str(invocation["invocation_id"]))
+            guard()
             reply = provider.retrieve(identity)
         except ProviderFault as fault:
             journal.event(invocation, "reconciliation_error", reply=fault.reply, data=dict(code=fault.code))

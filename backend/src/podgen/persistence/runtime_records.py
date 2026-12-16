@@ -5,6 +5,7 @@ from contextlib import ExitStack
 
 from podgen.domain.canonical import canonical_bytes
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
+from podgen.domain.dispatch import commit_intent
 from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.project_access import require_evaluation
@@ -55,6 +56,7 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
         from .classification import classify_evaluator
 
         classify_evaluator(tx, project, runtime_id=ref.record_id)
+    commit_intent(tx)
     return ref
 
 

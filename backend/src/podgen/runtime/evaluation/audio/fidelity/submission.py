@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from podgen.domain.dispatch import publishing
 from podgen.domain.errors import Conflict
 
 from .budget import INTENT
@@ -28,10 +29,10 @@ def submit(journal, config, manifest, delivery, submitted, policy, reservation, 
     )
     if isinstance(config, FidelityConfigV3):
         intent["delivery_budget_ref"] = config.delivery_budget_ref.model_dump(mode="json")
-    journal.put(key + ":submit", intent)
-    response = transport.submit(
-        manifest["request"], journal.bytes(root + ":manifest", manifest["wire_blob"]), credential
-    )
+    wire = journal.bytes(root + ":manifest", manifest["wire_blob"])
+    with publishing("audio_recognition", f"{journal.run_id}:{key}"):
+        journal.put(key + ":submit", intent)
+    response = transport.submit(manifest["request"], wire, credential)
     journal.put(
         key + ":receipt",
         dict(

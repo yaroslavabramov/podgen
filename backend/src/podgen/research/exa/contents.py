@@ -6,7 +6,7 @@ import os
 from collections import defaultdict
 from decimal import Decimal
 
-from podgen.domain.dispatch import before_external
+from podgen.domain.dispatch import publishing
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import now
 from podgen.research.hosted.receipt import exchanges, metadata, read_body
@@ -89,8 +89,8 @@ class Contents:
         if intent not in saved:
             if not os.getenv(KEY):
                 raise ContractError("exa_credential_missing")
-            before_external("exa_contents", f"{journal.run_id}:{key}")
-            journal.put(intent, dict(body=body, created_at=now(), contract=VERSION))
+            with publishing("exa_contents", f"{journal.run_id}:{key}"):
+                journal.put(intent, dict(body=body, created_at=now(), contract=VERSION))
             response = await asyncio.to_thread(self.client.contents, body)
             record = metadata(journal, key, response)
             data = _parse(response.body)

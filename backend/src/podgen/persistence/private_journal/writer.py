@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from sqlalchemy.exc import IntegrityError
 
+from podgen.domain.dispatch import commit_intent
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, one, query
@@ -99,6 +100,13 @@ def commit(repo, project, command):
             ).scalar()
             if updated is None:
                 raise Conflict("private_checkpoint_revision_conflict")
+        if command.kind in {
+            "count_intent",
+            "count_receipt_count_intent",
+            "count_receipt_submit_intent",
+            "submit_intent",
+        }:
+            commit_intent(tx)
         return dict(
             entry_id=command.entry_id, content_hash=fingerprint, revision=head["revision"], created=True
         )

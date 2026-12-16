@@ -2,9 +2,9 @@
 
 Each attempt of a paid turn is journalled before submission and its outcome after, so a
 resume replays saved work for free. A provider rejection is retried at no charge. An
-attempt without an answer may have been charged: it is counted at its largest possible
-price and replaced by a new attempt, because one lost turn costs cents and a line that
-can never continue costs the episode. Repeated failures stop this invocation and leave
+attempt without an answer may have been charged. It is reserved at the largest possible
+price. The execution owner must allow a replacement before a new attempt starts.
+Repeated failures stop this invocation and leave
 the line resumable. The pinned commission determines how the report is assembled.
 """
 
@@ -12,6 +12,7 @@ import json
 import time
 
 from podgen.domain import cost_budget
+from podgen.domain.dispatch import before_external, inherit, publishing
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import authorized, now
 from podgen.research.hosted.contracts import ResearchConfig
@@ -90,7 +91,7 @@ def wait(client, body, indexer):
     from concurrent.futures import ThreadPoolExecutor
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(client.create, body)
+        future = pool.submit(inherit(client.create), body)
         try:
             while not future.done() and indexer.step():
                 pass
@@ -128,7 +129,7 @@ class Pass:
 
     def exchange(self, turn, items, previous):
         """The completed response of this turn, or None when the provider keeps failing."""
-        attempt = 0
+        attempt, uncertain = 0, []
         while True:
             keys = [_key(self.index, turn, part, attempt) for part in ("request", "response", "failure")]
             saved = self.journal.get_many(keys)
@@ -139,7 +140,11 @@ class Pass:
                     return None
                 body, final = self.body(turn, items, previous)
                 self.guard()
-                self.journal.put(keys[0], dict(body=body, final=final, created_at=now()))
+                for key in uncertain:
+                    before_external("line_research_unknown", f"{self.journal.run_id}:{key}")
+                uncertain.clear()
+                with publishing("line_research_submit", f"{self.journal.run_id}:{keys[0]}"):
+                    self.journal.put(keys[0], dict(body=body, final=final, created_at=now()))
                 request = dict(body=body, final=final)
                 try:
                     value = wait(self.client, body, self.indexer)
@@ -165,6 +170,7 @@ class Pass:
                     self.health.rejected += 1
                 else:
                     # Unanswered, or interrupted before any outcome was saved.
+                    uncertain.append(keys[0])
                     self.health.uncertain += 1
                     self.spent += self.largest_charge(request["body"])
                 if fresh:

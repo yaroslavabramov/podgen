@@ -536,3 +536,39 @@ def test_a_shared_order_resumed_by_another_run_binds_its_reads_to_that_runs_sour
     # The quote was checked in the second run's own copy of the page, under that run's name.
     assert [(f["source_id"], f["start"]) for f in findings] == [("S13", 0)]
     assert child.get("result")["usage"]["passes"][0]["rejected"] == 0
+
+
+def test_dispatch_denial_rolls_back_intent_and_unknown_charge_blocks_replacement(line):
+    from podgen.domain.dispatch import DispatchStopped, bind
+    from podgen.persistence.database import one
+
+    client = Client([reading(["https://example.org/a"], 1)], fail_at=1)
+    reader = Reader()
+    key = "line:1:0:request"
+    calls = []
+
+    def deny(tx, kind, identity):
+        assert (kind, identity) == ("line_research_submit", f"{line.run_id}:{key}")
+        assert one(
+            tx,
+            "SELECT 1 FROM runtime_records WHERE project_id=:p AND record_id=:r",
+            p=line.project,
+            r=line.ref(key).record_id,
+        )
+        raise DispatchStopped("revoked")
+
+    def authorize(kind, identity):
+        calls.append((kind, identity))
+        if kind == "line_research_unknown":
+            raise DispatchStopped("reconcile")
+
+    with bind(authorize, commit=deny), pytest.raises(DispatchStopped, match="revoked"):
+        advance(line, client, reader)
+    assert line.get(key) is None and not client.bodies
+    with pytest.raises(RuntimeError):
+        advance(line, client, reader)
+    later = Client([])
+    with bind(authorize), pytest.raises(DispatchStopped, match="reconcile"):
+        advance(line, later, reader)
+    assert calls == [("line_research_unknown", f"{line.run_id}:{key}")]
+    assert not later.bodies and line.get(key + ":1") is None

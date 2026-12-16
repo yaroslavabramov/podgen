@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from podgen.domain.dispatch import before_external, bind
+from podgen.domain.dispatch import DispatchStopped, before_external, bind, publishing
 from podgen.episodes.production.control import ProductionPaused
 from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.invocation.research_context import ResearchContext
@@ -17,8 +17,9 @@ from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 
 
+@pytest.mark.parametrize("at_commit", [True, False])
 @pytest.mark.parametrize("stop_at", ["model_count", "model_submit", "after_submit"])
-def test_pause_keeps_received_count_and_response_and_never_repeats_paid_work(repo, scope, stop_at):
+def test_pause_keeps_received_count_and_response_and_never_repeats_paid_work(repo, scope, stop_at, at_commit):
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     calls = dict(count=0, submit=0)
     paused = False
@@ -52,7 +53,7 @@ def test_pause_keeps_received_count_and_response_and_never_repeats_paid_work(rep
 
     provider = SimpleNamespace(count=count, submit=submit)
     gateway = ModelGateway(tj, lambda _: provider)
-    with bind(check):
+    with bind(check, commit=(lambda tx, kind, identity: check(kind, identity)) if at_commit else None):
         if stop_at == "after_submit":
             assert (
                 run(
@@ -106,7 +107,8 @@ def test_pause_keeps_received_count_and_response_and_never_repeats_paid_work(rep
         assert kinds.count("provider_response") == 1
 
 
-def test_context_rotation_captures_pending_count_before_pausing_next_count(repo, scope):
+@pytest.mark.parametrize("at_commit", [True, False])
+def test_context_rotation_captures_pending_count_before_pausing_next_count(repo, scope, at_commit):
     journal, root, _, _, _, snapshot, _, profile, _, _ = setup(repo, scope)
     calls = 0
 
@@ -130,7 +132,9 @@ def test_context_rotation_captures_pending_count_before_pausing_next_count(repo,
     )
     second = deepcopy(snapshot[0])
     second["input"] = [dict(role="user", content="A different candidate")]
-    with bind(pause_second):
+    with bind(
+        pause_second, commit=(lambda tx, kind, identity: pause_second(kind, identity)) if at_commit else None
+    ):
         assert context.measured(snapshot[0], 0, "normal") == 100
         with pytest.raises(ProductionPaused):
             context.measured(second, 0, "checkpoint")
@@ -148,3 +152,12 @@ def test_context_rotation_captures_pending_count_before_pausing_next_count(repo,
         lambda: None,
     )
     assert restored.measured(snapshot[0], 0, "normal") == 100 and calls == 1
+
+
+def test_unrecorded_intent_never_permits_dispatch():
+    def reject(*args):
+        pytest.fail("no SQL write expected")
+
+    with bind(reject, commit=reject), pytest.raises(DispatchStopped, match="intent_not_inserted"):
+        with publishing("model_submit", "missing"):
+            pass

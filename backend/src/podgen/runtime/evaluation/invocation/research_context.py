@@ -63,16 +63,14 @@ class ResearchContext:
         if saved is not None:
             return saved.input_tokens
         phase = self.publication()
-        from podgen.domain.dispatch import DispatchStopped, before_external
+        from podgen.domain.dispatch import DispatchStopped, publishing
         from podgen.runtime.evaluation.invocation.research_count_recovery import candidate, failure_data
 
-        try:
-            before_external("research_count", f"{self.root['invocation_id']}:{index}:{count_identity}")
-        except DispatchStopped:
-            if any(view["payload"].get("event_kind") == "source_context_count" for view in phase.views):
-                phase.commit()
-            raise
-
+        pending = None
+        if any(view["payload"].get("event_kind") == "source_context_count" for view in phase.views):
+            pending = phase
+            phase = self.journal.publication(self.root)
+            phase.absorb(pending, defer=True)
         admission_refs = getattr(self.guard, "admission_refs", lambda: [])()
         count_operation, recovery = candidate(self, phase, body, index, count_identity, admission_refs)
         native_blob = phase.blob(
@@ -95,7 +93,13 @@ class ResearchContext:
         if admission_refs:
             intent_data["runtime_admission_refs"] = [ref.model_dump(mode="json") for ref in admission_refs]
         intent = phase.event("source_context_count_intent", data=intent_data, history=self.history)
-        phase.commit(guard=self.guard)
+        try:
+            with publishing("research_count", f"{self.root['invocation_id']}:{index}:{count_identity}"):
+                phase.commit(guard=self.guard)
+        except DispatchStopped:
+            if pending is not None:
+                pending.commit()
+            raise
         try:
             reply = self.gateway.provider_factory(self.profile).count(count_request(body))
         except ProviderFault as error:
