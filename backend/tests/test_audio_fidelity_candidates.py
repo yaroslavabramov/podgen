@@ -1,3 +1,4 @@
+import hashlib
 import io
 import wave
 from uuid import uuid4
@@ -67,11 +68,17 @@ def test_bad_segment_timeline_and_duration_are_not_silently_accepted():
 
 
 def test_lossless_flac_and_exact_frame_clip_preserve_payload():
-    original = signal(extremes=True)
+    original = signal(seconds=12, extremes=True)
     flac, proof = lossless_flac(original)
     assert flac.startswith(b"fLaC") and proof["pcm_bit_identical"]
     assert proof["original_pcm_sha256"] == proof["transport_decoded_pcm_sha256"]
-    assert proof["submitted_range"] == dict(start_frame=0, end_frame=120000)
+    assert proof["submitted_range"] == dict(start_frame=0, end_frame=288000)
+    with wave.open(io.BytesIO(original), "rb") as stream:
+        import numpy as np
+
+        pcm = np.frombuffer(stream.readframes(stream.getnframes()), dtype="<i2").astype("<i4") << 16
+    assert proof["original_pcm_sha256"] == hashlib.sha256(pcm).hexdigest()
+    assert proof["transport_sha256"] == hashlib.sha256(flac).hexdigest()
     body, extraction = clip(original, 100, 1000)
     with wave.open(io.BytesIO(original), "rb") as source:
         source.setpos(100)
@@ -84,6 +91,8 @@ def test_lossless_flac_and_exact_frame_clip_preserve_payload():
 def test_fish_request_is_exact_unprompted_multipart_with_model_header_and_raw_parse():
     request, body = prepare(RecognitionProfile(), b"fLaC-fixture")
     assert request["headers"]["model"] == "transcribe-1-pro"
+    assert request["wire_sha256"] == hashlib.sha256(body).hexdigest()
+    assert request["wire_sha256"] == "6a2098b0a7dd76e879cbe62e37bb53589dad564b62870b27a4afc19b7d3bbcd8"
     assert request["fields"] == dict(
         language="ru", ignore_timestamps="false", diarize="false", tag_audio_events="false"
     )

@@ -11,17 +11,22 @@ def prepare(profile, audio):
     fields = dict(
         language=profile.language, ignore_timestamps="false", diarize="false", tag_audio_events="false"
     )
-    boundary = "podgen-asr-" + hashlib.sha256(audio + canonical_bytes(fields)).hexdigest()
+    audio_hash = hashlib.sha256(audio)
+    boundary_hash = audio_hash.copy()
+    boundary_hash.update(canonical_bytes(fields))
+    boundary = "podgen-asr-" + boundary_hash.hexdigest()
     if boundary.encode() in audio:
         raise ContractError("recognition_multipart_boundary_collision")
     parts = [
         f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
         for key, value in fields.items()
     ]
-    parts.append(
-        f'--{boundary}\r\nContent-Disposition: form-data; name="audio"; filename="audio.flac"\r\nContent-Type: audio/flac\r\n\r\n'.encode()
-        + audio
-        + f"\r\n--{boundary}--\r\n".encode()
+    parts.extend(
+        (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="audio"; filename="audio.flac"\r\nContent-Type: audio/flac\r\n\r\n'.encode(),
+            audio,
+            f"\r\n--{boundary}--\r\n".encode(),
+        )
     )
     wire = b"".join(parts)
     return dict(
@@ -35,7 +40,7 @@ def prepare(profile, audio):
             "accept-encoding": "identity",
         },
         fields=fields,
-        audio_sha256=hashlib.sha256(audio).hexdigest(),
+        audio_sha256=audio_hash.hexdigest(),
         wire_sha256=hashlib.sha256(wire).hexdigest(),
         unprompted=True,
     ), wire

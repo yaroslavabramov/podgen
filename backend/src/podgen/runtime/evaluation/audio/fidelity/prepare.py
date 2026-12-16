@@ -26,8 +26,9 @@ def prepare(journal, config):
             raise Conflict("fidelity_configuration_changed")
         return saved
     subject = resolve(journal, config.subject_ref, kind=config.subject_kind)
-    audio = journal.base.read_blob(config.subject_ref, BlobRef.model_validate(subject["audio_blob"]))
-    transport, proof = lossless_flac(audio)
+    transport, proof = lossless_flac(
+        journal.base.read_blob(config.subject_ref, BlobRef.model_validate(subject["audio_blob"]))
+    )
     duration = Decimal(proof["sample_frames"]) / Decimal(proof["sample_rate_hz"])
     estimated = duration / 60 * Decimal(config.price.usd_per_audio_minute)
     if not isinstance(config, FidelityConfigV3) and estimated > Decimal(config.reservation_usd):

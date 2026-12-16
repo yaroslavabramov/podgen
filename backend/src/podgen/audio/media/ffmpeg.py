@@ -7,8 +7,8 @@ from podgen.domain.errors import ContractError
 VERSION = "ffmpeg-lossless-comparison/1"
 
 
-def run(args):
-    result = subprocess.run(args, capture_output=True, timeout=180)
+def run(args, *, stdout=subprocess.PIPE):
+    result = subprocess.run(args, stdout=stdout, stderr=subprocess.PIPE, timeout=180)
     if result.returncode:
         raise ContractError("audio_processing_failed", result.stderr.decode(errors="replace")[-3000:])
     return result
