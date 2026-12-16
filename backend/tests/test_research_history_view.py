@@ -232,13 +232,23 @@ def test_persisted_history_pages_stream_once_and_reauthorize_cached_content(repo
             "read_work_history", dict(kind="conversation", index=0, start=start, end=None), read_id="E2"
         )
 
-    assert page(0)["text"] == text[:9600]
-    assert page(9600)["text"] == text[9600:19200]
-    assert streamed == [blob]
-    with repo.database.transaction() as tx:
-        query(
-            tx, "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a", p=scope[0], a=repo.actor_id
-        )
-    with pytest.raises(AccessDenied):
-        page(0)
-    assert streamed == [blob]
+    # Each invocation of the writing service holds the journal lock. A resume
+    # must build a fresh file even when it reuses the same process and run ID.
+    run_id = uuid4()
+    with journal.lock(run_id):
+        assert page(0)["text"] == text[:9600]
+        assert page(9600)["text"] == text[9600:19200]
+        assert streamed == [blob]
+    with journal.lock(run_id):
+        assert page(9600)["text"] == text[9600:19200]
+        assert streamed == [blob, blob]
+        with repo.database.transaction() as tx:
+            query(
+                tx,
+                "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a",
+                p=scope[0],
+                a=repo.actor_id,
+            )
+        with pytest.raises(AccessDenied):
+            page(0)
+        assert streamed == [blob, blob]

@@ -1,10 +1,13 @@
 import json
+from collections import Counter
 
 from sqlalchemy import event
 
 from podgen import episode_cli
 from podgen.episodes.production import providers
 from podgen.episodes.production.prepare import prepare
+from podgen.persistence.text_projections import active_files
+from podgen.persistence.text_source import VerifiedText
 from tests.episode_production_support import setup_episode
 
 
@@ -12,6 +15,14 @@ def test_cli_start_uses_real_service_and_exports_master_then_status_controls_are
     repo, scope, producer, monkeypatch, tmp_path, capsys
 ):
     config, _, hosted, models, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
+    projections = Counter()
+    build = VerifiedText._write_projection
+
+    def observe_read(text, owner, output):
+        projections[text.sha256] += 1
+        return build(text, owner, output)
+
+    monkeypatch.setattr(VerifiedText, "_write_projection", observe_read)
     # CLI source retrieval uses the existing transport; the source double is the
     # same free local fetcher used by the production service integration.
     from podgen.sources.acquisition.http import HttpSourceFetcher
@@ -60,6 +71,12 @@ def test_cli_start_uses_real_service_and_exports_master_then_status_controls_are
         == 0
     )
     assert (tmp_path / "episode/audio/master.wav").exists()
+    documents = json.loads(next((tmp_path / "episode/writing").glob("*/inputs.json")).read_text())[
+        "documents"
+    ]
+    sources = {item["sha256"] for item in documents}
+    assert sources and {key: projections[key] for key in sources} == dict.fromkeys(sources, 1)
+    assert active_files() is None
     sent = (len(hosted.calls), len(models.requests), len(speech.calls))
 
     def forbidden(*args, **kwargs):
@@ -69,6 +86,9 @@ def test_cli_start_uses_real_service_and_exports_master_then_status_controls_are
         monkeypatch.setattr(providers, name, forbidden)
     for operation in ("status", "pause", "resume", "run"):
         assert episode_cli.main([*common, operation]) == 0
+    assert episode_cli.main([*common, "export", "--export-dir", str(tmp_path / "fresh")]) == 0
+    assert {key: projections[key] for key in sources} == dict.fromkeys(sources, 2)
+    assert active_files() is None
     assert sent == (len(hosted.calls), len(models.requests), len(speech.calls))
     captured = capsys.readouterr().out
     assert "database_url" not in captured and "postgresql" not in captured

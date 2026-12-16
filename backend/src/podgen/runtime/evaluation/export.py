@@ -5,6 +5,7 @@ from pathlib import Path
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict
+from podgen.persistence.text_projections import text_projections
 
 from . import author_material
 from .contracts import STAGES
@@ -40,6 +41,7 @@ def _claim_directory(directory, project, run_id):
         raise Conflict("unsafe_export_symlink")
 
 
+@text_projections()
 def export_run(repo, project, run_id, directory):
     journal = EvaluationJournal(repo, project)
     row = journal.run(run_id)

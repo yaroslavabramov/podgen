@@ -26,6 +26,7 @@ from podgen.episodes.production.settings import from_references
 from podgen.persistence.database import Database
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
+from podgen.persistence.text_projections import text_projections
 
 DEFAULT_AUDIO_VERIFICATION = dict(
     price=dict(
@@ -192,7 +193,9 @@ def reviewing(args, repo, project, journal):
     )
 
 
+@text_projections()
 def operate(args, repo, project):
+    """Share verified source files across generation and its immediate export."""
     journal = ProductionJournal(repo, project, args.run_id)
     if args.operation in ("prepare", "start"):
         prepare(repo, project, configuration(args, repo, project))

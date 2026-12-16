@@ -12,6 +12,7 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
+from podgen.persistence.text_projections import text_projections
 from podgen.runtime.evaluation.contracts import RunFailure, RunLimits, WritingRunCommand
 from podgen.runtime.evaluation.credit_recovery import recovery_hint
 from podgen.runtime.evaluation.export import export_run
@@ -191,6 +192,7 @@ def parser(*, research=False):
     return root
 
 
+@text_projections()
 def main(argv=None, *, research=False):
     args = parser(research=research).parse_args(argv)
     if args.env_file:
