@@ -101,6 +101,12 @@ class ResearchMaterialResolver:
                 (row["url"] for row in entries(store) if row["source"]["source_id"] == source_id), None
             )
 
+    def retain_links(self, store, urls, guard):
+        """Admit reported links without opening the writer, ranking text or claiming a read."""
+        with store.lock():
+            results = self.documents(store, urls, guard)
+            return {url: row.result.get("source_id") for url, row in zip(urls, results, strict=True)}
+
     def document(self, store, url, guard):
         return self.documents(store, [url], guard)[0]
 

@@ -27,8 +27,8 @@ def _matches(request, value):
 
 
 class Agent:
-    def __init__(self, client, sources):
-        self.client, self.sources = client, sources
+    def __init__(self, client, retain_links):
+        self.client, self.retain_links = client, retain_links
 
     @staticmethod
     def bind_fee(journal, key, request, value):
@@ -72,17 +72,12 @@ class Agent:
         parsed = output.get("structured") if isinstance(output, dict) else None
         if not isinstance(parsed, dict) or not isinstance(parsed.get("findings"), list):
             raise ContractError("invalid_exa_structured_output")
-        reader, indexer = self.sources(receipt_key)
         report = Findings(LINE_SYNTHESIS)
-        accepted, rejected = report.add(parsed, {}, reader, 1)
+        accepted, rejected = report.add(parsed, {}, None, 1)
         if rejected and not accepted:
             raise ContractError("invalid_exa_findings")
         step = dict(index=1, findings=accepted, rejected=rejected)
-        report.bind_sources(reader)
-        if indexer is not None:
-            for admission in reader.admissions():
-                indexer.add(admission)
-            indexer.drain()
+        report.bind_sources(lambda urls: self.retain_links(receipt_key, urls))
         text = render(config, report.items, report.leads)
         with sources.read_operation():
             sources.authorize(receipt_key)
@@ -117,7 +112,7 @@ class Agent:
                     findings=report.items,
                     rejected=report.rejected,
                     leads=report.leads,
-                    indexing=dict(diagnostics=indexer.diagnostics) if indexer else None,
+                    indexing=None,
                 ),
             ),
         )

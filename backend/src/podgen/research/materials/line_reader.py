@@ -64,10 +64,7 @@ class RunSourceReader:
         return self.read(url, 0, 1).get("source_id")
 
     def retain_links(self, urls):
-        """Admit cited documents without generating read windows or implying a model read."""
-        with self.store.lock():
-            results = self.resolver.documents(self.store, urls, self.guard)
-            return {url: row.result.get("source_id") for url, row in zip(urls, results, strict=True)}
+        return self.resolver.retain_links(self.store, urls, self.guard)
 
     def read_many(self, requests, window):
         from podgen.research.line.pinning import BATCH_READS, EXA, SYNTHESIS

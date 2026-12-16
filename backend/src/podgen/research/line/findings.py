@@ -60,7 +60,7 @@ class Findings:
                 new.append(item)
         return new, wrong
 
-    def bind_sources(self, reader):
+    def bind_sources(self, retain_links):
         """Acquire reported links once, including those supplied without a read_url turn."""
         if not self.synthesis:
             return
@@ -70,6 +70,6 @@ class Findings:
             if key not in self._pages:
                 missing.setdefault(key, item["url"])
         if missing:
-            self._remember(reader.retain_links(list(missing.values())))
+            self._remember(retain_links(list(missing.values())))
         for item in self.items:
             item["source_id"] = self._pages[canonical_url(item["url"])]

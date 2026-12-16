@@ -5,12 +5,12 @@ from hashlib import sha256
 from itertools import batched
 from typing import Callable
 
-from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_source_reader import SOURCE_REF
-from podgen.research.materials.contracts import PERSISTED, VERSION, ResearchPacket
-from podgen.research.materials.sections import SECTIONING, partition, source_mapping
+from podgen.research.materials.contracts import ResearchPacket
+from podgen.research.materials.directory import open_directory
+from podgen.research.materials.sections import partition, source_mapping
 from podgen.writing.materials import AuthorDocument
 
 
@@ -103,29 +103,12 @@ def load_materials(repo, project, ref, *, case_id, fixed_ref=None):
 
 
 def _load_materials(repo, project, ref, *, case_id, fixed_ref=None):
-    from uuid import uuid5
-
-    payload = repo.get_runtime(project, ref)
-    if (
-        payload.get("contract") != PERSISTED
-        or payload.get("version") != VERSION
-        or payload.get("sectioning") != SECTIONING
-    ):
-        raise ContractError("unsupported_research_material_contract")
-    if ref.record_kind != "user_input" or ref.record_id != uuid5(
-        project, "research-editorial-input:" + digest(payload)
-    ):
-        raise ContractError("research_material_admission_binding_mismatch")
-    packet = ResearchPacket.model_validate(payload["content"])
-    if packet.assignment.key != case_id:
-        raise ContractError("editorial_assignment_mismatch")
-    if set(payload["bindings"]) != {doc.key for doc in packet.documents}:
-        raise ContractError("research_material_document_bindings_mismatch")
-    lazy = payload.get("preparation", {}).get("contract") == "research-material-preparation/2"
+    directory = open_directory(repo, project, ref, case_id)
+    packet = directory.packet
+    lazy = (directory.preparation or {}).get("contract") == "research-material-preparation/2"
     documents = []
     origins = {
-        spec.key: SOURCE_REF.validate_python(payload["bindings"][spec.key]["ref"])
-        for spec in packet.documents
+        spec.key: SOURCE_REF.validate_python(directory.bindings[spec.key]["ref"]) for spec in packet.documents
     }
     representations = {}
     refs = dict.fromkeys(origin for origin in origins.values() if isinstance(origin, ArtifactRef))
@@ -133,7 +116,7 @@ def _load_materials(repo, project, ref, *, case_id, fixed_ref=None):
         rows = repo.get_many(project, batch)
         representations.update((origin, row.payload) for origin, row in zip(batch, rows, strict=True))
     for spec in packet.documents:
-        row = payload["bindings"][spec.key]
+        row = directory.bindings[spec.key]
         origin = origins[spec.key]
         blob = BlobRef.model_validate(row["blob"])
         if isinstance(origin, ArtifactRef):
@@ -177,18 +160,9 @@ def _load_materials(repo, project, ref, *, case_id, fixed_ref=None):
     )
     if packet.sections != expected:
         raise ContractError("research_section_partition_mismatch")
-    if len({s.source_id for s in packet.sources}) != len(packet.sources):
-        raise ContractError("research_duplicate_source_id")
     for source in packet.sources:
         if source.document is None:
-            if source.status in ("available", "partial"):
-                raise ContractError("research_readable_source_missing_document")
             continue
-        if source.status not in ("available", "partial") or source.document not in loaded:
-            raise ContractError("research_unavailable_source_document")
-        binding = payload["bindings"][source.document]
-        if binding["ref"] != source.representation_ref.model_dump(mode="json"):
-            raise ContractError("research_source_document_binding_mismatch")
         representation = representations[source.representation_ref]
         if representation["source_revision_ref"] != source.source_revision_ref.model_dump(mode="json"):
             raise ContractError("research_source_representation_mismatch")
@@ -201,8 +175,8 @@ def _load_materials(repo, project, ref, *, case_id, fixed_ref=None):
         ref,
         tuple(documents),
         authorize=authorize,
-        document_bindings=payload["bindings"] if lazy else None,
-        preparation=payload.get("preparation"),
+        document_bindings=directory.bindings if lazy else None,
+        preparation=directory.preparation,
     )
     if fixed_ref is not None:
         from podgen.runtime.evaluation.reusable_plan import load_approved_plan

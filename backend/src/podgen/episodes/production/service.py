@@ -71,7 +71,7 @@ class EpisodeProduction:
             exa_factory=lambda child, profile: research.exa_agent(
                 child,
                 profile,
-                self.writer,
+                self.writer.materials,
                 self.progress,
                 lambda: self.journal.check_dispatch(self.epoch),
                 self.exa_client,

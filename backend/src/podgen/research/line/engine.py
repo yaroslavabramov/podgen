@@ -335,7 +335,7 @@ def advance(
             passes.append(dict(index=index, turns=outcome["turns"], findings=new, rejected=wrong))
             if new < profile.min_new_findings or spent >= cost_budget.microusd(profile.max_usd):
                 break
-        report.bind_sources(reader)
+        report.bind_sources(lambda urls: reader.retain_links(urls))
         if indexer is not None:
             # Pages read before an interruption were admitted earlier; completed ones are skipped.
             for admission in reader.admissions():

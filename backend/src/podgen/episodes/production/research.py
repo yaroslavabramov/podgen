@@ -110,8 +110,8 @@ def source_loader(parent, version, research_id, client, guard, fallback):
     return Contents(journal, client or Client(), guard, fallback or acquire_source, source_key="result")
 
 
-def _sources(child, writing_runner, progress, guard, *, contents=None):
-    """Only open the writing corpus when an agent has pages to admit or reads them directly."""
+def _line_sources(child, writing_runner, progress, guard):
+    """A line researcher can read text and pre-index pages during its model waits."""
     from podgen.research.materials.line_reader import RunSourceReader
     from podgen.runtime.evaluation.contracts import WritingRunCommand
     from podgen.runtime.evaluation.journal import EvaluationJournal
@@ -124,11 +124,6 @@ def _sources(child, writing_runner, progress, guard, *, contents=None):
         command = WritingRunCommand.model_validate(manifest["command"])
         materials = writing_runner.materials.load(command)
     resolver = writing_runner.materials.resolver(command, materials, manifest=manifest)
-    if contents is not None:
-        from podgen.research.exa.contents import Contents
-
-        client, source_key = contents
-        resolver.acquire = Contents(child, client, guard, resolver.acquire, source_key=source_key)
     indexer = RunIndexer.for_run(journal, materials, manifest, run_id)
     reader = RunSourceReader(
         resolver, resolver.store(run_id), guard, admitted=indexer.add if indexer is not None else None
@@ -136,16 +131,32 @@ def _sources(child, writing_runner, progress, guard, *, contents=None):
     return reader, indexer
 
 
-def exa_agent(child, profile, writing_runner, progress, guard, client):
+def exa_agent(child, profile, inputs, progress, guard, client):
     from podgen.research.exa.agent import Agent
     from podgen.research.exa.client import Client
+    from podgen.research.exa.contents import Contents
+    from podgen.research.materials.directory import open_directory
+    from podgen.runtime.evaluation.contracts import WritingRunCommand
+    from podgen.runtime.evaluation.journal import EvaluationJournal
 
     transport = client or Client(profile.request_timeout_seconds)
 
-    def sources(receipt_key):
-        return _sources(child, writing_runner, progress, guard, contents=(transport, receipt_key))
+    def retain_links(receipt_key, urls):
+        # The provider has finished. Only its cited pages need intake.
+        # The resuming writer owns text verification, search preparation and tool delivery.
+        run_id = UUID(progress["writing_run_id"])
+        journal = EvaluationJournal(child.repo, child.project)
+        with journal.read_operation():
+            manifest = journal.manifest(run_id)
+            command = WritingRunCommand.model_validate(manifest["command"])
+            if command.fixed_plan_input_ref is not None:
+                child.repo.authorize_runtime(child.project, command.fixed_plan_input_ref)
+        directory = open_directory(inputs.generation, child.project, command.author_ref, command.case_id)
+        resolver = inputs.resolver(command, directory, manifest=manifest)
+        resolver.acquire = Contents(child, transport, guard, resolver.acquire, source_key=receipt_key)
+        return resolver.retain_links(resolver.store(run_id), urls, guard)
 
-    return Agent(transport, sources)
+    return Agent(transport, retain_links)
 
 
 def run_line(child, writing_runner, progress, approval, guard=lambda: None, *, client=None, sleep=None):
@@ -153,7 +164,7 @@ def run_line(child, writing_runner, progress, approval, guard=lambda: None, *, c
     from podgen.research.line.client import OpenAIResponses
     from podgen.research.line.engine import advance as advance_line
 
-    reader, indexer = _sources(child, writing_runner, progress, guard)
+    reader, indexer = _line_sources(child, writing_runner, progress, guard)
     profile = ResearchConfig.model_validate(child.get("manifest")["config"]).profile
     return advance_line(
         child,

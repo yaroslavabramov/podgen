@@ -36,8 +36,8 @@ def commission(monkeypatch):
     manifest = prepare(journal, config)
 
     def run(client):
-        def unexpected():
-            pytest.fail("A poll or broken response should not read episode materials")
+        def unexpected(*_):
+            pytest.fail("Only accepted citations can require source intake")
 
         return advance(
             journal,
@@ -144,3 +144,18 @@ def test_invalid_job_cannot_price_a_dispatch(commission, poll):
         run(Provider(reply))
     assert journal.get(f"exchange:{2 if poll else 1}:receipt")
     assert journal.get("agent-fee") is None
+
+
+def test_completed_answer_without_links_never_opens_writing_inputs(commission):
+    journal, request, run = commission
+    provider = Provider(
+        response(
+            "completed",
+            request=request,
+            output=dict(structured=dict(findings=[], leads=[])),
+            costDollars=dict(total=0.01),
+        )
+    )
+    assert run(provider)["state"] == "completed"
+    assert journal.get("result")["cost_usd"] == 0.01
+    assert len(provider.calls) == 1
