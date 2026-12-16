@@ -5,6 +5,7 @@ from podgen.audio.assembly.pcm import layout
 from podgen.audio.editing.splice import render, splice
 from podgen.audio.editing.timeline import replace
 from podgen.audio.media.processing import inspect_master, tools
+from podgen.audio.media.waveform import metadata as waveform_metadata
 from podgen.domain.canonical import canonical_bytes, digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
@@ -128,6 +129,7 @@ def apply(journal, proposal_ids, *, parent_subject=None):
             profile=original["profile"],
             master_pcm_blob=final_blob,
             playback_audio_blob=final_blob,
+            waveform=waveform_metadata(master),
             metrics=metrics,
             timeline_blob=journal.blob(canonical_bytes(updated), "application/json"),
             edits=edits,

@@ -30,6 +30,12 @@ def verified_render_id(run_id):
     return uuid5(run_id, "audio-render/2")
 
 
+def render_id(config):
+    if config.settings.audio_verification:
+        return verified_render_id(config.run_id)
+    return uuid5(config.run_id, "audio-render/1")
+
+
 def _retry_policy(settings, audit, reason):
     limit = (
         settings.max_cost_usd

@@ -71,6 +71,10 @@ def load(source, algorithm, derive):
                     body=json_text(result),
                 )
                 return result
-    with object_io(repo):
-        repo.objects.check_available(source.project, blob)
+    check_available(source)
     return saved["payload"]
+
+
+def check_available(source):
+    with object_io(source.repo):
+        source.repo.objects.check_available(source.project, source.blob)

@@ -83,7 +83,7 @@ def test_configured_http_timeout_reaches_httpx_and_timeout_does_not_retry(monkey
         settings.append(kwargs)
         return real_client(timeout=kwargs["timeout"], transport=httpx.MockTransport(handler))
 
-    monkeypatch.setattr("podgen.audio.synthesis.transport.httpx.Client", factory)
+    monkeypatch.setattr("podgen.audio.http.httpx.Client", factory)
     receipt = HttpSynthesisTransport(timeout_seconds=600).submit(
         adapter("gemini").prepare(profile("gemini"), source()), "test-secret"
     )

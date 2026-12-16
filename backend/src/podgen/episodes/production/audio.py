@@ -1,7 +1,7 @@
 """Full ordered rendering using the existing synthesis, attempt and assembly owners."""
 
 from typing import Literal
-from uuid import uuid5
+from uuid import UUID, uuid5
 
 from pydantic import Field
 
@@ -15,9 +15,11 @@ from podgen.runtime.evaluation.audio.contracts import Fragment, TargetedComparis
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.prepare import prepare
 from podgen.runtime.evaluation.audio.results import ASSEMBLY_INPUT
+from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.reading_validation import read_descriptor
+from podgen.runtime.evaluation.reading_workflow import outcome_ref
 
-from .recognition import audit_config, verified_render_id, verify
+from .recognition import audit_config, render_id, verify
 from .recognition import retry_recognition as retry_recognition
 from .speech_parts import KEY as PARTITION_KEY
 from .speech_parts import limits_for, partition
@@ -34,12 +36,6 @@ class FullRenderConfig(TargetedComparisonConfig):
     @property
     def processing_contract(self):
         return ASSEMBLY_INPUT
-
-
-def render_id(config):
-    if config.settings.audio_verification:
-        return verified_render_id(config.run_id)
-    return uuid5(config.run_id, "audio-render/1")
 
 
 def configuration(config, outcome, script, *, speech_projection=None, partition_version=None):
@@ -70,16 +66,14 @@ def configuration(config, outcome, script, *, speech_projection=None, partition_
 
 
 def render(parent, config, progress, transport, recognition_transport=None, *, recognition_retry=None):
-    writing_run = progress["writing_run_id"]
-    from uuid import UUID
-
-    from podgen.runtime.evaluation.journal import EvaluationJournal
-
-    validated = read_descriptor(EvaluationJournal(parent.repo, parent.project), UUID(writing_run))
+    writing_run = UUID(progress["writing_run_id"])
+    outcome = outcome_ref(writing_run)
+    if outcome != RuntimeRef.model_validate(progress["outcome_ref"]):
+        raise ContractError("episode_audio_outcome_mismatch")
+    validated = read_descriptor(EvaluationJournal(parent.repo, parent.project), writing_run)
     checked = validated.outcome if validated else None
     if checked is None or checked["status"] != "keep":
         raise ContractError("episode_audio_requires_native_keep_outcome")
-    outcome = RuntimeRef.model_validate(progress["outcome_ref"])
     render_config = configuration(
         config,
         outcome,

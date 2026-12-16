@@ -4,6 +4,7 @@ from itertools import batched
 from podgen.audio.assembly.maps import final_master_map
 from podgen.audio.assembly.pcm import concatenate, layout
 from podgen.audio.media.processing import master_playback, tools, verify_assembly
+from podgen.audio.media.waveform import metadata as waveform_metadata
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 
@@ -64,6 +65,7 @@ def build(journal, config, *, samples=None, outcomes=()):
             pcm_assembly=proof,
             assembly_metrics=metrics,
             metrics=final_metrics,
+            waveform=waveform_metadata(playback),
             frame_map=mapping,
             normalization=dict(
                 normalization,

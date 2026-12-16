@@ -8,8 +8,8 @@ from uuid import UUID
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 
-from .audio import audit_config, render_id
 from .contracts import ProductionConfig
+from .recognition import audit_config, render_id
 
 ACCEPTANCE = "episode-audio-acceptance/1"
 

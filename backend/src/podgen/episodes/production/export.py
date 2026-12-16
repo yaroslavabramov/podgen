@@ -13,9 +13,9 @@ from podgen.runtime.evaluation.audio.export_directory import bind_directory, wri
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.export import export_run
 
-from .audio import render_id
 from .contracts import ProductionConfig
 from .editorial_recovery import revision_allowance
+from .recognition import render_id
 
 
 def status(row):
