@@ -32,3 +32,22 @@ On 15 December the [accepted plan](research.md#research-breadth) led to 138 turn
 * In the 15 December run the listener spoke at all 68 pauses. A marked laugh first appeared in the listener's response at turn seven of the conversation, then became part of the history. There were 20 in the draft and 18 after editing. Ten prior drafts totalling 812 turns contained none in that notation. The same instruction had already been used in Pisa. The first occurrence has no established cause. The [audio rule](operations.md#listening) addresses delivery only.
 
 Open issues include the listener paraphrasing the previous turn, redundant explanations by both hosts, and the gap between approved plan duration and actual audio. Keep the complete exchange when judging a possible repetition.
+
+## Sonnet and Opus 5.5, 17 December
+
+Keep the current writer pending a comparison on the same recent research and plan.
+The opening, teller and listener instructions matched the 15 December recording
+exactly. The older Apollo, Wright and Snow cases used cards and two source tools.
+The December episode exposed twelve tools for revision and thirteen for the fact
+check. The Wright plan itself made a ground distance sound like altitude.
+
+The interrupted comparison cost $8.42 across sixteen attempts, including $4.36
+for drafts. Only one of the five pairs with two complete drafts was a dialogue.
+It ran to 2,219 words on Sonnet and 1,439 on Opus for the same 44 turns.
+Sonnet cut it to 1,096 words on revision but left a reply referring to a deleted
+measurement. These cases cannot establish quality on a current long episode.
+
+Repricing the 15 December writing and revisions at [Sonnet rates](https://platform.claude.com/docs/en/about-claude/pricing) gives $3.06
+versus $5.02 for writing and both readings together. The 39% saving assumes
+identical usage, cache hits and editorial work. It excludes planning, research
+and audio. No Sonnet recording of that episode was generated.
