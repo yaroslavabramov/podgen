@@ -51,7 +51,7 @@ def from_record(reference, record):
     return project(reference, record["event_kind"], record["invocation_id"], record["data"])
 
 
-def stream(journal, roots):
+def stream(journal, roots, *, resume=None):
     """Restore authorized control indexes in bounded pages, not native/tool bodies.
 
     Private rows project only the fields needed by the indexes. Legacy records
@@ -62,7 +62,8 @@ def stream(journal, roots):
 
     fields = {field for values in FIELDS.values() for field in values}
     for root in roots:
-        for reference, kind, record in records(journal, root, fields):
+        restore = journal.execution.restore_bindings if root["invocation_id"] == resume else None
+        for reference, kind, record in records(journal, root, fields, restore=restore):
             if (
                 record["event_kind"] != kind
                 or record["invocation_id"] != str(root["invocation_id"])

@@ -95,10 +95,10 @@ class EvaluationJournal:
     def read_many(self, references):
         return self.archive.read_many(references)
 
-    def event_metadata(self, roots):
+    def event_metadata(self, roots, *, resume=None):
         from .history_metadata import stream
 
-        return stream(self, roots)
+        return stream(self, roots, resume=resume)
 
     def read_blob(self, ref, blob):
         return self.archive.read_blob(ref, blob)

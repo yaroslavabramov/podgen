@@ -2,9 +2,8 @@
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.persistence.database import query
 from podgen.persistence.execution.reads import current_inputs
-from podgen.persistence.private_journal import access
+from podgen.persistence.private_journal import access, metadata_access
 from podgen.persistence.read_authorization import read_connection
 
 BATCH = 64
@@ -32,23 +31,14 @@ def _private_projection(fields):
         WHERE p.payload->>'event_kind' IS NOT NULL) AS events"""
 
 
-def records(journal, root, fields):
+def records(journal, root, fields, *, restore=None):
     projection = _private_projection(fields)
-    with read_connection(journal.repo) as tx:
-        access.run_access(journal.repo, tx, journal.project, root["run_id"])
-        end = query(
-            tx,
-            """SELECT COALESCE(max(revision),0) FROM execution_entries
-            WHERE project_id=:p AND run_id=:r AND attempt_id=:a""",
-            p=journal.project,
-            r=root["run_id"],
-            a=root["invocation_id"],
-        ).scalar_one()
-    cursor = 0
-    while cursor < end:
+    cursor, end = 0, None
+    while end is None or cursor < end:
         rows = _private_page(journal.repo, journal.project, root, projection, cursor, end)
         if not rows:
             break
+        end = rows[0]["last_revision"]
         for row in rows:
             if row["projection_version"] != 3 or not row["balanced"]:
                 raise ContractError("unsupported_private_archive_projection")
@@ -57,6 +47,8 @@ def records(journal, root, fields):
                 if record["event_kind"] != item["declared_kind"]:
                     raise Conflict("research_history_event_binding_changed")
                 yield RuntimeRef.model_validate(item["reference"]), item["declared_kind"], record
+            if restore is not None:
+                restore(root, row)
         cursor = rows[-1]["revision"]
 
 
@@ -64,29 +56,23 @@ def records(journal, root, fields):
 def _private_page(repo, project, root, projection, cursor, end):
     """Refresh stale input membership before releasing any of this page to the iterator."""
     with read_connection(repo) as tx:
-        access.run_access(repo, tx, project, root["run_id"])
-        rows = list(
-            query(
-                tx,
-                f"""SELECT e.entry_id,e.input_set_id,e.revision,e.projection_version,
-                json_array_length(e.archive_payloads)=jsonb_array_length(e.archive_views) AS balanced,
-                {projection}
-            FROM execution_entries e WHERE project_id=:p AND run_id=:r AND attempt_id=:a
-            AND revision>:cursor AND revision<=:end ORDER BY revision LIMIT :batch""",
-                p=project,
-                r=root["run_id"],
-                a=root["invocation_id"],
-                cursor=cursor,
-                end=end,
-                batch=BATCH,
-            ).mappings()
-        )
-        access.input_sets(
+        rows = metadata_access.read_entries(
             repo,
             tx,
             project,
-            root["run_id"],
-            [(s, False) for s in {row["input_set_id"] for row in rows}],
+            f"""e.entry_id,e.run_id,e.input_set_id,e.revision,e.projection_version,e.archive_views,
+                json_array_length(e.archive_payloads)=jsonb_array_length(e.archive_views) AS balanced,
+                COALESCE(CAST(:end AS bigint), (SELECT max(revision) FROM execution_entries
+                    WHERE project_id=:p AND run_id=:r AND attempt_id=:a)) AS last_revision,
+                {projection}""",
+            """e.run_id=:r AND e.attempt_id=:a AND e.revision>:cursor AND (CAST(:end AS bigint) IS NULL OR e.revision<=:end)
+            ORDER BY e.revision LIMIT :batch""",
+            r=root["run_id"],
+            a=root["invocation_id"],
+            cursor=cursor,
+            end=end,
+            batch=BATCH,
         )
-        access.entry_privacy(tx, project, [row["entry_id"] for row in rows])
-    return rows
+        if not rows:
+            access.run_access(repo, tx, project, root["run_id"])
+        return rows

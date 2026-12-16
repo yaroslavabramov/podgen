@@ -80,26 +80,33 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
     # restore from the journal. The intent CAS still precedes provider dispatch.
     fresh = journal.execution.take_first_start(root)
     first = fresh is not None
-    history = ResearchHistory(journal, root, first=first)
-    start_turn, prefix_receipts = resume_lineage(
-        journal, history.ancestors, receipt_metadata=history.result_metadata
-    )
-    manifest_snapshot = (
-        manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
-    )
-    input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot, ancestors=history.ancestors)
-    from podgen.runtime.evaluation.turn_ledger import TurnLedger
+    with journal.read_operation():
+        history = ResearchHistory(journal, root, first=first)
+        start_turn, prefix_receipts = resume_lineage(
+            journal, history.ancestors, receipt_metadata=history.result_metadata
+        )
+        manifest_snapshot = (
+            manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
+        )
+        input_policy = turn_input_policy(
+            journal, root, manifest=manifest_snapshot, ancestors=history.ancestors
+        )
+        from podgen.runtime.evaluation.turn_ledger import TurnLedger
 
-    ledger = TurnLedger(journal, root, profile.output_limit, history, first=first)
-    search_enabled = quick_search(contract, root["stage"], profile.provider)
-    search_version = contract.get(web_search.KEY, web_search.LEGACY)
-    final = history.latest("source_tools_final_response")
+        ledger = TurnLedger(journal, root, profile.output_limit, history, first=first)
+        search_enabled = quick_search(contract, root["stage"], profile.provider)
+        search_version = contract.get(web_search.KEY, web_search.LEGACY)
+        final = history.latest("source_tools_final_response")
+        if final:
+            from podgen.domain.contracts.common import BlobRef
+
+            ref = RuntimeRef(record_kind="tool_execution", record_id=final["_record_id"])
+            response = json.loads(journal.read_blob(ref, BlobRef.model_validate(final["response_blob"])))
+            usage = ledger.usage()
+        else:
+            original, original_record = fresh if first else journal.request_snapshot(root)
+            task = original if len(history.ancestors) == 1 else journal.request(history.ancestors[0])
     if final:
-        from podgen.domain.contracts.common import BlobRef
-
-        ref = RuntimeRef(record_kind="tool_execution", record_id=final["_record_id"])
-        response = json.loads(journal.read_blob(ref, BlobRef.model_validate(final["response_blob"])))
-        usage = ledger.usage()
         journal.transition(
             root,
             "response_completed",
@@ -108,8 +115,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             output_tokens=None if usage["unknown"] else usage["known_output"],
         )
         return gateway._output_text(root, response, web_search=search_enabled)
-    original, original_record = fresh if first else journal.request_snapshot(root)
-    task = original if len(history.ancestors) == 1 else journal.request(history.ancestors[0])
     execution_contract = dict(
         contract, definitions=role_definitions(contract, root["stage"], profile.provider)
     )
@@ -189,7 +194,9 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             pending_events=context.pending_events,
         )
         context.pending_events = []
-        pending_count = context.receipt(body)
+        # A completed response already has its own charged usage. Only an
+        # unsubmitted request can consume an exact count for dispatch.
+        pending_count = None if restoring else context.receipt(body)
         prior = ledger.before(index)
         physical = type(gateway)(
             turn_journal,
@@ -296,8 +303,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             )
         append_response(conversation, continuation_response, profile.provider)
         for call in calls:
-            existing = history.for_call("source_tool_call", call_index)
-            if call["call_id"] in history.call_ids and not existing:
+            if call["call_id"] in history.call_ids and ("source_tool_call", call_index) not in history.calls:
                 raise ContractError("duplicate_provider_tool_call_id")
             result = execute_tool(
                 journal, root, proxy, execution_contract, call, call_index, index, guard, history

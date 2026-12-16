@@ -2,53 +2,66 @@
 
 from uuid import UUID, uuid5
 
-from podgen.persistence.database import one, query
+from podgen.domain.errors import AccessDenied
+from podgen.persistence.database import one
+from podgen.persistence.execution import live
+from podgen.persistence.execution.entry_denials import ENTRY_DENIED
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import read_connection
 
-from . import access
+from . import access, metadata_access
 from .current_state import identity_row as identity_row
 
 
 @current_inputs
 def head(repo, project, run_id):
     with read_connection(repo) as tx:
-        access.run_access(repo, tx, project, run_id)
-        row = one(tx, "SELECT * FROM execution_heads WHERE project_id=:p AND run_id=:r", p=project, r=run_id)
-        if row:
-            access.inputs(repo, tx, project, run_id, row["input_set_id"])
-            access.entry_privacy(tx, project, [row["last_entry_id"]])
-        return dict(row) if row else None
+        # Both the last entry and the input set have exact project/run FKs.
+        # Keep the run membership check even when no checkpoint exists yet.
+        row = one(
+            tx,
+            f"""SELECT h.*,m.role AS reader_role,({ENTRY_DENIED}) AS denied
+            FROM evaluation_writing_runs w
+            JOIN project_members m ON m.project_id=w.project_id AND m.actor_id=:actor
+            LEFT JOIN execution_heads h ON h.project_id=w.project_id AND h.run_id=w.run_id
+            LEFT JOIN execution_entries e ON e.project_id=h.project_id AND e.entry_id=h.last_entry_id
+            WHERE w.project_id=:p AND w.run_id=:r""",
+            p=project,
+            r=run_id,
+            actor=repo.actor_id,
+        )
+        if row is None or row["denied"]:
+            raise AccessDenied()
+        metadata_access.remember_role(repo, tx, project, row["reader_role"])
+        if row["last_entry_id"] is None:
+            return None
+        live.authorize(repo, tx, project, row["input_set_id"])
+        return {key: value for key, value in row.items() if key not in ("reader_role", "denied")}
 
 
 @current_inputs
 def facts(repo, project, run_id, *, attempt_id=None, step_id=None, include_data=True):
     with read_connection(repo) as tx:
-        access.run_access(repo, tx, project, run_id)
-        restriction = " AND step_id=CAST(:step AS uuid)" if step_id is not None else ""
-        columns = "entry_id,revision,checkpoint_kind,attempt_id,step_id,step_index,input_set_id,archive_views"
-        if include_data:
-            columns += ",data"
-        rows = [
-            dict(row)
-            for row in query(
-                tx,
-                f"""SELECT {columns} FROM execution_entries
-            WHERE project_id=:p AND run_id=:r AND (CAST(:attempt AS uuid) IS NULL OR attempt_id=CAST(:attempt AS uuid))
-            """
-                + restriction
-                + " ORDER BY revision",
-                p=project,
-                r=run_id,
-                attempt=attempt_id,
-                step=step_id,
-            ).mappings()
-        ]
-        access.input_sets(
-            repo, tx, project, run_id, [(s, False) for s in {row["input_set_id"] for row in rows}]
+        restriction = " AND e.step_id=:step" if step_id is not None else ""
+        columns = "e.entry_id,e.run_id,e.revision,e.checkpoint_kind,e.attempt_id,e.step_id,e.step_index,e.input_set_id,e.archive_views"
+        rows = metadata_access.read_entries(
+            repo,
+            tx,
+            project,
+            columns + (",e.data" if include_data else ""),
+            """e.run_id=:r AND (CAST(:attempt AS uuid) IS NULL OR e.attempt_id=:attempt)"""
+            + restriction
+            + " ORDER BY e.revision",
+            r=run_id,
+            attempt=attempt_id,
+            step=step_id,
         )
-        access.entry_privacy(tx, project, [row["entry_id"] for row in rows])
-        return rows
+        if not rows:
+            access.run_access(repo, tx, project, run_id)
+        return [
+            {k: v for k, v in row.items() if k not in ("run_id", "reader_role", "run_actor", "denied")}
+            for row in rows
+        ]
 
 
 def turns(journal, root):

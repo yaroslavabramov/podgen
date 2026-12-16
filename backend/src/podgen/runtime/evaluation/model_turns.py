@@ -48,6 +48,23 @@ class EventHistory:
             if record["event_kind"] == "submit_intent" and "source_turn_index" in record["data"]
         }
 
+    def provider_response(self, turn_index):
+        return next(
+            (
+                row
+                for row in reversed(self.records)
+                if row["event_kind"] == "provider_response"
+                and row["data"].get("source_turn_index") == turn_index
+            ),
+            None,
+        )
+
+    def response_ref(self, turn_index):
+        row = self.provider_response(turn_index)
+        if row:
+            return RuntimeRef(record_kind="tool_execution", record_id=row["_record_id"])
+        return None
+
     def of_kind(self, kind):
         return [record for record in self.records if record["event_kind"] == kind]
 
@@ -129,22 +146,18 @@ class TurnJournal:
         return ref
 
     def last_response(self, invocation):
-        if self.history is not None and hasattr(self.history, "provider_response"):
-            record = self.history.provider_response(self.index)
+        with self.journal.read_operation():
+            if self.history is not None:
+                record = self.history.provider_response(self.index)
+            else:
+                records = events(self.journal, self.root, kinds={"provider_response"})
+                record = next(
+                    (r for r in reversed(records) if r["data"].get("source_turn_index") == self.index), None
+                )
             if record is None:
                 return None
             ref = RuntimeRef(record_kind="tool_execution", record_id=record["_record_id"])
             return self.journal.read_blob(ref, BlobRef.model_validate(record["response_blob"]))
-        records = (
-            self.history.of_kind("provider_response")
-            if self.history is not None
-            else events(self.journal, self.root, kinds={"provider_response"})
-        )
-        for record in reversed(records):
-            if record["data"].get("source_turn_index") == self.index:
-                ref = RuntimeRef(record_kind="tool_execution", record_id=record["_record_id"])
-                return self.journal.read_blob(ref, BlobRef.model_validate(record["response_blob"]))
-        return None
 
 
 def _submitted(journal, root, history):

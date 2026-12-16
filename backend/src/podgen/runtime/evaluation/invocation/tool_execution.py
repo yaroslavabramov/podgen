@@ -7,7 +7,6 @@ from functools import partial
 from jsonschema import Draft202012Validator, ValidationError
 
 from podgen.domain.canonical import load_unique_json
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
 from podgen.runtime.evaluation import model_turns
 from podgen.runtime.evaluation.material_handoff import MaterialPending
@@ -99,18 +98,11 @@ def execute_tool(journal, root, corpus, contract, call, index, turn, guard, hist
         raw_arguments=call["arguments"],
         arguments=arguments,
     )
-    provider_event = journal.execution.provider_receipt(root["run_id"], root["invocation_id"], turn)
-    if provider_event is None:
-        provider_events = history.of_kind("provider_response")
-        provider_event = next(
-            (row for row in reversed(provider_events) if row["data"].get("source_turn_index") == turn), None
-        )
-    if provider_event is None:
+    provider_ref = history.response_ref(turn)
+    if provider_ref is None:
         raise ContractError("source_tool_provider_response_missing")
     data.update(
-        provider_response_ref=RuntimeRef(
-            record_kind="tool_execution", record_id=provider_event["_record_id"]
-        ).model_dump(mode="json"),
+        provider_response_ref=provider_ref.model_dump(mode="json"),
         arguments_hash=hashlib.sha256(call["arguments"].encode()).hexdigest(),
     )
     if call.get("decision_entry_id"):

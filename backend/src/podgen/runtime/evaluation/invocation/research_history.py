@@ -53,7 +53,7 @@ class ResearchHistory:
             return
         loader = getattr(journal, "event_metadata", None)
         metadata = (
-            loader(self.ancestors)
+            loader(self.ancestors, resume=root["invocation_id"])
             if loader is not None
             else (
                 from_record(
@@ -147,8 +147,11 @@ class ResearchHistory:
     def submitted_turns(self):
         return frozenset(self.submitted)
 
+    def response_ref(self, turn_index):
+        return self.responses.get(turn_index)
+
     def provider_response(self, turn_index):
-        ref = self.responses.get(turn_index)
+        ref = self.response_ref(turn_index)
         return self.read(ref) if ref is not None else None
 
     def read(self, ref):

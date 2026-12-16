@@ -104,6 +104,11 @@ def _entries(repo, tx, project, include_payload, selector, *, prefetch_bytes, **
                       AND o.byte_length=CAST(b.value->>'byte_length' AS bigint))
             FROM jsonb_each(e.owned_objects) b ORDER BY b.key COLLATE "C"
         ) END AS wire_bytes"""
+    return read_entries(repo, tx, project, columns, selector, **params)
+
+
+def read_entries(repo, tx, project, columns, selector, **params):
+    """Read a private projection together with its run, input and privacy facts."""
     rows = list(
         query(
             tx,

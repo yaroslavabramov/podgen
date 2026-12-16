@@ -40,7 +40,6 @@ class MemoryJournal:
             remember_physical=lambda *args: None,
             take_first_start=lambda _: None,
             invocation=lambda _: None,
-            provider_receipt=lambda *args: None,
             prepare=lambda *args, **kwargs: None,
             current_head=lambda _: dict(revision=self.revision),
         )

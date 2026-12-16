@@ -1,17 +1,24 @@
 """One run's prepared inputs and expected coordinator revision; no permission cache."""
 
 import json
-from collections import defaultdict
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.references import walk_values
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 from podgen.persistence.execution.inputs import bind, publish_with_refresh
-from podgen.persistence.private_journal import access, state
+from podgen.persistence.private_journal import metadata_access, state
 from podgen.persistence.private_journal.lineage import lineage
 from podgen.persistence.read_authorization import read_connection
 from podgen.runtime.evaluation.contracts import run_manifest_ref
+
+_EVENT_SLOTS = {
+    "count_intent": "count_intent",
+    "source_context_count_intent": "count_intent",
+    "count_response": "count_receipt",
+    "source_context_count": "count_receipt",
+    "provider_response": "provider_receipt",
+}
 
 
 class ExecutionSession:
@@ -20,7 +27,6 @@ class ExecutionSession:
         self.sets = {}
         self._physical = None
         self._issued = None
-        self._receipt = None
         self._continuation = None
         self._bindings = {}
         self._generic_inputs = {}
@@ -41,27 +47,20 @@ class ExecutionSession:
                     technical.append(ref.record_id)
         if technical:
             with read_connection(self.repo) as tx:
-                rows = list(
-                    query(
-                        tx,
-                        """SELECT run_id,input_set_id,archive_ids FROM execution_entries
-                    WHERE project_id=:p AND archive_ids && CAST(:ids AS uuid[])""",
-                        p=self.project,
-                        ids=technical,
-                    ).mappings()
+                rows = metadata_access.read_entries(
+                    self.repo,
+                    tx,
+                    self.project,
+                    "e.run_id,e.input_set_id,e.archive_ids",
+                    "e.archive_ids && CAST(:ids AS uuid[])",
+                    ids=technical,
                 )
                 private = {str(identity) for row in rows for identity in row["archive_ids"]}
-                # One continuation can retain many entries from the same
-                # input set. Resolve its ancestry once and authorize by owner.
-                owners = defaultdict(set)
-                for row in rows:
-                    owners[row["run_id"]].add(row["input_set_id"])
-                if owners.keys() - {run_id} and not owners.keys() <= set(lineage(tx, self.project, run_id)):
+                owners = {row["run_id"] for row in rows}
+                if owners - {run_id} and not owners <= set(lineage(tx, self.project, run_id)):
                     from podgen.domain.errors import AccessDenied
 
                     raise AccessDenied()
-                for owner, inputs in owners.items():
-                    access.input_sets(self.repo, tx, self.project, owner, [(key, False) for key in inputs])
             roots = [root for root in roots if root["ref"].get("record_id") not in private]
         if known and not roots:
             return known
@@ -207,30 +206,31 @@ class ExecutionSession:
                 return entry
         return None
 
+    def restore_bindings(self, root, row):
+        """Rebuild the same fixed set of immutable locators as a live append.
+
+        These IDs only propose parents. Each write still locks and authorizes
+        the exact owners in its own snapshot.
+        """
+        for view in row["archive_views"]:
+            alias = view["record_id"]
+            slot = _EVENT_SLOTS.get(view.get("event", {}).get("kind"))
+            if alias == str(root["request_record_id"]):
+                slot = "root_request"
+            elif view.get("projection") == "physical-request/3":
+                slot = "physical_request"
+            if slot:
+                self._bindings[slot] = alias, row["entry_id"]
+
     def remember_checkpoint(self, command):
         if command.kind != "accounting_correction":
             self._continuation = command.run_id, command.attempt_id, command.entry_id
         for view in command.views:
             payload = view["payload"]
             kind = payload.get("event_kind")
-            slot = {
-                "count_intent": "count_intent",
-                "source_context_count_intent": "count_intent",
-                "count_response": "count_receipt",
-                "source_context_count": "count_receipt",
-                "provider_response": "provider_receipt",
-            }.get(kind)
+            slot = _EVENT_SLOTS.get(kind)
             if payload.get("contract") == "model-request-v1":
                 slot = "root_request" if command.step_index is None else "physical_request"
-            if slot == "provider_receipt":
-                from uuid import UUID
-
-                self._receipt = (
-                    command.run_id,
-                    command.attempt_id,
-                    command.step_index,
-                    dict(payload, _record_id=UUID(view["record_id"])),
-                )
             if slot:
                 self._bindings[slot] = (view["record_id"], command.entry_id)
 
@@ -257,8 +257,3 @@ class ExecutionSession:
                 attempt=attempt_id,
             )
         return row["entry_id"] if row else None
-
-    def provider_receipt(self, run_id, attempt_id, index):
-        if self._receipt and self._receipt[:3] == (run_id, attempt_id, index):
-            return self._receipt[3]
-        return None
