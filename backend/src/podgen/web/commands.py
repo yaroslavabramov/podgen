@@ -56,7 +56,7 @@ def validate(row, operation, payload, *, paid):
         raise ContractError("findings_only_valid_for_repair")
 
 
-def pause(store, run_id):
+def pause(store, run_id, *, expected_command_id=None):
     """Cancel a pending command or stop at the next safe boundary, atomically."""
     journal = ProductionJournal(store.repo, store.project, run_id)
     with store.repo.database.transaction() as tx:
@@ -65,11 +65,15 @@ def pause(store, run_id):
         row = one(
             tx,
             """SELECT * FROM web_commands WHERE project_id=:p AND actor_id=:a AND run_id=:r
-                AND status IN ('queued','running') FOR UPDATE""",
+                ORDER BY created_at DESC,command_id DESC LIMIT 1 FOR UPDATE""",
             p=store.project,
             a=store.repo.actor_id,
             r=run_id,
         )
+        if store.hosted and (row["command_id"] if row else None) != expected_command_id:
+            raise Conflict("episode_command_changed")
+        if row and row["status"] not in ("queued", "running"):
+            row = None
         if row and row["operation"] not in PRODUCTION_COMMANDS:
             raise Conflict("episode_not_pausable")
         if row and row["status"] == "queued":

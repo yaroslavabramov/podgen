@@ -212,12 +212,14 @@ class Auditions:
             audit.record(tx, self.web, "preview", identity)
             return dict(queued)
 
-    def cancel(self, identity):
+    def cancel(self, identity, *, expected_confirmation=None):
         with self.repo.database.transaction() as tx:
             self.web.authorize(tx, write=True)
             row = self._row(tx, identity, lock=True)
             if row["status"] == "cancelled":
                 return row
+            if self.web.hosted and confirmation(row) != expected_confirmation:
+                raise Conflict("audition_quote_changed")
             cancelled = transitions.finish(tx, AUDITIONS.job(row), self.web.funding, "cancelled")
             audit.record(tx, self.web, "cancel_preview", identity)
             return cancelled

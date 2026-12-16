@@ -113,13 +113,16 @@ def admit(store, action, admission):
                 admission_id = store.funding.reserve(tx, purchase, admission.quote_hash)
             elif admission.quote_only:
                 raise Conflict("quote_not_applicable")
+        # The latest command for the player and pause guard must follow
+        # admission order, even when this transaction waited on another writer.
         return dict(
             one(
                 tx,
                 """INSERT INTO web_commands
             (project_id,command_id,actor_id,run_id,operation,payload,fingerprint,initiator_id,grant_revision,
-             request_hash,admission_id)
-            VALUES (:p,:id,:actor,:run,:operation,CAST(:payload AS jsonb),:hash,:user,:grant,:request,:admission)
+             request_hash,admission_id,created_at)
+            VALUES (:p,:id,:actor,:run,:operation,CAST(:payload AS jsonb),:hash,:user,:grant,:request,
+                    :admission,clock_timestamp())
             RETURNING *""",
                 p=store.project,
                 id=action.command_id,

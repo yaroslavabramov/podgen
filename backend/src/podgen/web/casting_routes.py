@@ -114,9 +114,17 @@ def routes(*, hosted):
             )
         )
 
-    @router.post("/auditions/{identity}/cancel", response_model=preview)
-    def cancel(ctx: Scope, identity: UUID):
-        return public(ctx.auditions.cancel(identity))
+    if hosted:
+
+        @router.post("/auditions/{identity}/cancel", response_model=preview)
+        def cancel_preview(ctx: Scope, identity: UUID, body: Consent):
+            return public(ctx.auditions.cancel(identity, expected_confirmation=body.confirmation))
+
+    else:
+
+        @router.post("/auditions/{identity}/cancel", response_model=preview)
+        def cancel(ctx: Scope, identity: UUID):
+            return public(ctx.auditions.cancel(identity))
 
     @router.get("/auditions/{identity}/audio", response_class=Response, responses=AUDIO)
     @router.head("/auditions/{identity}/audio", response_class=Response, responses=AUDIO)

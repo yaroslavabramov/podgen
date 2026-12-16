@@ -17,7 +17,7 @@ from podgen.web.jobs import AUDITIONS, JobStopped, Queue
 from tests.episode_production_support import setup_episode
 from tests.support.web_worker import saved
 
-from .funding_support import credit, policy
+from .funding_support import credit, policy, verified
 from .queue_support import isolate_queue
 from .support import sign_in, workspace
 
@@ -34,7 +34,13 @@ def team(database, repo, producer, monkeypatch):
     config, *_ = setup_episode(owner.repo, (owner.project, None), producer, monkeypatch, enable_browser=False)
     q = Queue(database, repo.objects, funding=funding, paid=True, previews=True)
     with isolate_queue(database):
-        yield owner, editor, secret, q, config.model_copy(update=dict(target_seconds=840))
+        yield (
+            owner,
+            editor,
+            secret,
+            q,
+            verified(config, monkeypatch).model_copy(update=dict(target_seconds=840)),
+        )
 
 
 def revoke(owner, editor):
@@ -80,7 +86,7 @@ def test_preview_quote_replay_cancel_and_fresh_confirmation(team):
         assert owner.funding.balance(tx, owner.project)["held_credits"] == 3
     revoke(owner, editor)
     audition = Auditions(owner)
-    cancelled = audition.cancel(job["audition_id"])
+    cancelled = audition.cancel(job["audition_id"], expected_confirmation=confirmation(initial))
     assert cancelled["status"] == "cancelled"
     with q.database.read_transaction() as tx:
         assert owner.funding.balance(tx, owner.project)["held_credits"] == 0
@@ -186,7 +192,9 @@ def test_post_dispatch_revocation_retains_receipt_for_owner_without_second_submi
     interrupted = saved(q, initial)
     assert interrupted["status"] == "interrupted" and interrupted["error_code"] == "job_grant_revoked"
     assert child.get("exchange:1:receipt") and not child.get("exchange:2:intent")
-    assert commands.pause(owner, config.run_id)["status"] == "paused"
+    assert (
+        commands.pause(owner, config.run_id, expected_command_id=initial["command_id"])["status"] == "paused"
+    )
     assert admit(owner, "resume")["additional_hold_credits"] == 0
     resumed = q.claim()
     assert resumed["initiator_id"] == owner.initiator_id
@@ -194,7 +202,7 @@ def test_post_dispatch_revocation_retains_receipt_for_owner_without_second_submi
     assert saved(q, resumed)["status"] == "queued"
     assert child.get("exchange:2:receipt")
     assert [action for action, _ in provider.calls] == ["submit", "get"]
-    commands.pause(owner, config.run_id)
+    commands.pause(owner, config.run_id, expected_command_id=resumed["command_id"])
     assert saved(q, resumed)["status"] == "cancelled"
 
 

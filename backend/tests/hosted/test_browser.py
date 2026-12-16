@@ -65,7 +65,7 @@ def test_project_scope_works_with_shared_shows_and_direct_ids(platform, issuer):
         assert visitor.get(root + "/shows").json() == [show]
         assert visitor.get(root + base).status_code == 200
         assert visitor.get(root + base + "/editorial").status_code == 404
-        assert visitor.post(root + base + "/pause").status_code == 403
+        assert visitor.post(root + base + "/pause", json=dict(expected_command_id=None)).status_code == 403
         assert visitor.get(root + "/funding").status_code == 403
         assert visitor.get(root + "/members").status_code == 403
         assert owner.put(member, json=dict(role="editor", expected_revision=1)).status_code == 200
@@ -118,7 +118,13 @@ def test_last_credit_and_exact_http_replay(platform, issuer, database):
         with database.read_transaction() as tx:
             for table in ("web_commands", "web_episodes", "episode_production_runs", "web_spend_admissions"):
                 assert one(tx, f"SELECT count(*) n FROM {table} WHERE project_id=:p", p=project)["n"] == 1
-        assert browser.post(root + "/episodes/" + original["run_id"] + "/pause").status_code == 200
+        assert (
+            browser.post(
+                root + "/episodes/" + original["run_id"] + "/pause",
+                json=dict(expected_command_id=original["command_id"]),
+            ).status_code
+            == 200
+        )
         assert browser.get(root + "/funding").json()["held_credits"] == 0
         assert start(index).json()["command_status"] == "cancelled"
 
@@ -155,7 +161,13 @@ def test_no_start_or_resume_above_server_offer_or_without_worker(platform, issue
         assert result.status_code == 202, result.text
         assert browser.post(url, json=command, headers=headers).json() == result.json()
         assert browser.get(root + "/funding").json()["held_credits"] == 30
-        assert browser.post(root + "/episodes/" + body["run_id"] + "/pause").status_code == 200
+        assert (
+            browser.post(
+                root + "/episodes/" + body["run_id"] + "/pause",
+                json=dict(expected_command_id=command["command_id"]),
+            ).status_code
+            == 200
+        )
 
 
 def test_approved_preview_scoped_consent_and_lost_reply(platform, issuer, database):
@@ -185,7 +197,7 @@ def test_approved_preview_scoped_consent_and_lost_reply(platform, issuer, databa
         assert browser.post(base + "/start", json=consent, headers=headers).json() == result.json()
         assert browser.get(root + "/funding").json()["held_credits"] == 3
         assert browser.get(base + "/audio").status_code == 409
-        cancel = browser.post(base + "/cancel")
+        cancel = browser.post(base + "/cancel", json=consent)
         assert cancel.status_code == 200, cancel.text
         assert browser.get(root + "/funding").json()["held_credits"] == 0
         assert browser.post(base + "/start", json=consent, headers=headers).status_code == 409
@@ -241,7 +253,7 @@ def test_hosted_preparation_replay_and_quote_use_current_state(platform, issuer,
         assert original.status_code == 201
         assert browser.post(create, json=body).json() == original.json()
         assert browser.post(create, json=dict(body, minutes=30)).status_code == 409
-        paused = browser.post(create + "/" + body["run_id"] + "/pause")
+        paused = browser.post(create + "/" + body["run_id"] + "/pause", json=dict(expected_command_id=None))
         assert paused.status_code == 200
         assert browser.post(create + "/start/quote", json=body).status_code == 409
         assert browser.get(root + "/funding").json()["held_credits"] == 0

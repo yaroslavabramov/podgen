@@ -16,8 +16,15 @@ from . import episode_views as views
 from .context import Configured, Scope, workspace_read
 from .contracts import ArchiveInput, CommandInput, EpisodeInput
 from .funding import Quote
+from .input_types import Input
 from .jobs.notifications import episode_lanes
 from .route_types import AUDIO, QuoteHash
+
+
+class PauseInput(Input):
+    """Send the most recent command ID, or null if the episode has never been queued."""
+
+    expected_command_id: UUID | None
 
 
 def _journal(store, identity):
@@ -145,10 +152,19 @@ def routes(*, hosted):
         ctx.store.archive(identity, body.archived)
         return body
 
-    @router.post("/{identity}/pause", response_model=episode_model)
-    def pause(ctx: Scope, identity: UUID):
-        commands.pause(ctx.store, identity)
-        return ctx.store.episode_rows(identity=identity)[0]
+    if hosted:
+
+        @router.post("/{identity}/pause", response_model=episode_model)
+        def pause_episode(ctx: Scope, identity: UUID, body: PauseInput):
+            commands.pause(ctx.store, identity, expected_command_id=body.expected_command_id)
+            return ctx.store.episode_rows(identity=identity)[0]
+
+    else:
+
+        @router.post("/{identity}/pause", response_model=episode_model)
+        def pause(ctx: Scope, identity: UUID):
+            commands.pause(ctx.store, identity)
+            return ctx.store.episode_rows(identity=identity)[0]
 
     @router.post("/{identity}/commands", status_code=202, response_model=views.Command)
     def command(ctx: Configured, identity: UUID, body: CommandInput, quote_hash: QuoteHash = None):
