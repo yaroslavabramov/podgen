@@ -1,5 +1,7 @@
 """Verify final decisions against both readings of the exact saved version; render human results."""
 
+from dataclasses import dataclass
+
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
@@ -10,6 +12,18 @@ from podgen.writing.revision import verification
 
 from .episode_editorial_policy import may_rewrite, repair_round
 from .reading_workflow import VERSION, combine, outcome_ref, round_stage
+
+
+@dataclass(frozen=True)
+class AuditedRecords:
+    """The five immutable records actually checked by the complete replay."""
+
+    outcome: dict
+    manifest_ref: RuntimeRef
+    manifest: dict
+    script: dict
+    reader: dict
+    fact: dict
 
 
 def _load_round(journal, run_id, index, round_ref, previous):
@@ -35,7 +49,7 @@ def _load_round(journal, run_id, index, round_ref, previous):
         commissions.append(
             (role, stage, attempts[stage][-1], payloads[role, "output"], payloads[role, "request"])
         )
-    return record, script["output"], commissions
+    return record, script, commissions
 
 
 def audit_outcome(journal, run_id, read_parent):
@@ -50,8 +64,10 @@ def audit_outcome(journal, run_id, read_parent):
                 r=ref.record_id,
             ):
                 return None
-        outcome = journal.read(ref)
-        manifest = journal.manifest(run_id)
+        manifest_ref = RuntimeRef(
+            record_kind="context_assembly", record_id=journal.run(run_id)["manifest_id"]
+        )
+        outcome, manifest = journal.read_many([ref, manifest_ref])
     if (
         outcome.get("contract") != "independent-reading-outcome/1"
         or outcome.get("review_workflow") != VERSION
@@ -79,65 +95,71 @@ def audit_outcome(journal, run_id, read_parent):
         original, previous, readings, refs = load_seed(journal, manifest, read_parent)
         previous = verify_rewrite(journal, run_id, 1, previous, original, readings, refs, manifest)
     for index, round_ref in enumerate(outcome["rounds"], start=start):
-        record, script, commissions = _load_round(journal, run_id, index, round_ref, previous)
-        script_hash = digest(script)
-        if (
-            record["run_id"] != str(run_id)
-            or record["index"] != index
-            or record["script_ref"] != previous
-            or record["script_hash"] != script_hash
-            or start
-            and record.get("global_revision_index") != offset(manifest) + index
-        ):
-            raise Conflict("independent_round_script_mismatch")
-        readings = {}
-        for origin, stage, invocation, output, request in commissions:
+        # One version is the unit of local work. Object I/O releases this
+        # snapshot and all grants before waiting for remote bytes.
+        with journal.read_operation():
+            record, script_record, commissions = _load_round(journal, run_id, index, round_ref, previous)
+            script = script_record["output"]
+            script_hash = digest(script)
             if (
-                output["script_ref"] != previous
-                or output["script_hash"] != script_hash
-                or request["context"]["script_ref"] != previous
-                or request["context"]["script_hash"] != script_hash
+                record["run_id"] != str(run_id)
+                or record["index"] != index
+                or record["script_ref"] != previous
+                or record["script_hash"] != script_hash
+                or start
+                and record.get("global_revision_index") != offset(manifest) + index
             ):
-                raise Conflict("independent_round_reading_mismatch")
-            if manifest.get("reading_audit_contract") is not None:
-                from .reading_audit.replay import verify_outcome_reading
+                raise Conflict("independent_round_script_mismatch")
+            readings = {}
+            for origin, stage, invocation, output, request in commissions:
+                if (
+                    output["script_ref"] != previous
+                    or output["script_hash"] != script_hash
+                    or request["context"]["script_ref"] != previous
+                    or request["context"]["script_hash"] != script_hash
+                ):
+                    raise Conflict("independent_round_reading_mismatch")
+                if manifest.get("reading_audit_contract") is not None:
+                    from .reading_audit.replay import verify_outcome_reading
 
-                verify_outcome_reading(
-                    journal,
-                    run_id,
-                    stage,
-                    manifest,
-                    script,
-                    previous,
-                    invocation,
-                    request["context"],
-                    output,
-                    audit_materials,
-                )
-            elif verification.applies(stage, manifest.get(verification.KEY)):
-                from .recheck_source import verify_saved
+                    verify_outcome_reading(
+                        journal,
+                        run_id,
+                        stage,
+                        manifest,
+                        script,
+                        previous,
+                        invocation,
+                        request["context"],
+                        output,
+                        audit_materials,
+                    )
+                elif verification.applies(stage, manifest.get(verification.KEY)):
+                    from .recheck_source import verify_saved
 
-                verify_saved(
-                    journal,
-                    run_id,
-                    stage,
-                    previous,
-                    script,
-                    invocation,
-                    request["context"],
-                    output["output"],
-                    version=manifest[verification.KEY],
+                    verify_saved(
+                        journal,
+                        run_id,
+                        stage,
+                        previous,
+                        script,
+                        invocation,
+                        request["context"],
+                        output["output"],
+                        version=manifest[verification.KEY],
+                    )
+                readings[origin] = output["output"]
+            if record["decision"] != combine(
+                readings, consistency_contract=consistency_from_manifest(manifest)
+            ):
+                raise Conflict("independent_round_decision_mismatch")
+            can_rewrite = may_rewrite(manifest["command"], index, readings)
+            if index < last:
+                if not can_rewrite:
+                    raise Conflict("independent_round_limit_mismatch")
+                previous = verify_rewrite(
+                    journal, run_id, index + 1, previous, script, readings, record["reading_refs"], manifest
                 )
-            readings[origin] = output["output"]
-        if record["decision"] != combine(readings, consistency_contract=consistency_from_manifest(manifest)):
-            raise Conflict("independent_round_decision_mismatch")
-        can_rewrite = may_rewrite(manifest["command"], index, readings)
-        if index < last:
-            if not can_rewrite:
-                raise Conflict("independent_round_limit_mismatch")
-            previous = verify_rewrite(
-                journal, run_id, index + 1, previous, script, readings, record["reading_refs"], manifest
-            )
     expected_status = record["decision"]["recommendation"]
     if expected_status == "revise":
         if can_rewrite:
@@ -160,4 +182,5 @@ def audit_outcome(journal, run_id, read_parent):
             or outcome.get("usage_ledger") != split_usage(manifest, outcome["token_usage_or_reservation"])
         ):
             raise Conflict("editorial_continuation_outcome_mismatch")
-    return outcome
+    reports = {role: output for role, _, _, output, _ in commissions}
+    return AuditedRecords(outcome, manifest_ref, manifest, script_record, reports["reader"], reports["fact"])

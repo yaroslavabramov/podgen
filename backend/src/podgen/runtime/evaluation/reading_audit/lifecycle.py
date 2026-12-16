@@ -153,6 +153,8 @@ def _verify_saved(
     parsed = model(stage, consistency_contract=audit.consistency_contract).model_validate(
         references.translate(raw, inbound=True) if references else raw
     )
-    output, proof = finalize(journal, invocation, parsed, audit, materials, script)
+    # verify_saved already owns the source read. A replay must not admit
+    # another generation of inputs into the run it is verifying.
+    output, proof = _finalize(journal, invocation, parsed, audit, materials, script)
     if record["output"] != output or record.get("reading_audit") != proof:
         raise Conflict("audit_saved_report_mismatch")
