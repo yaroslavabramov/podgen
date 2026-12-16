@@ -107,17 +107,12 @@ def execute_tool(journal, root, corpus, contract, call, index, turn, guard, hist
         )
     if provider_event is None:
         raise ContractError("source_tool_provider_response_missing")
-    from podgen.runtime.evaluation.provider_evidence import adopt_response
-
-    adopted_provider = adopt_response(journal, root, provider_event)
     data.update(
         provider_response_ref=RuntimeRef(
             record_kind="tool_execution", record_id=provider_event["_record_id"]
         ).model_dump(mode="json"),
         arguments_hash=hashlib.sha256(call["arguments"].encode()).hexdigest(),
     )
-    if adopted_provider is not None:
-        data["provider_entry_id"] = str(adopted_provider)
     if call.get("decision_entry_id"):
         data["decision_entry_id"] = call["decision_entry_id"]
     intents = history.for_call("source_tool_call", index)

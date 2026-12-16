@@ -4,10 +4,8 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import event
-from sqlalchemy.exc import IntegrityError
 
 from podgen.domain.errors import AccessDenied
-from podgen.persistence.database import query
 from podgen.persistence.read_authorization import object_io, read_connection, read_operation
 from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
 from podgen.runtime.evaluation.journal import EvaluationJournal
@@ -104,48 +102,5 @@ def test_turn_selection_reads_only_target_bodies_and_enforces_projection_binding
     assert len(fetched) == 1
     assert set(fetched[0]) == {ref.record_id for ref in selected_refs}
     assert set(fetched[0]).isdisjoint(ref.record_id for ref in other_refs)
-    # Only a legacy invocation can own a legacy event. A private request alias
-    # is not a runtime record referenced by that table's foreign key.
-    request_ref = journal.record(dict(body="historical request"))
-    malformed_ref = journal.record(dict(data=dict(source_turn_index=62)))
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            """INSERT INTO evaluation_model_invocations
-               (project_id,run_id,invocation_id,stage,status,request_record_id)
-               VALUES(:p,:r,:i,'draft','prepared',:request)""",
-            p=project,
-            r=command.run_id,
-            i=root["invocation_id"],
-            request=request_ref.record_id,
-        )
-    with (
-        pytest.raises(IntegrityError, match="evaluation_event_turn_mismatch"),
-        repo.database.transaction() as tx,
-    ):
-        query(
-            tx,
-            """INSERT INTO evaluation_invocation_events
-            (project_id,invocation_id,event_id,record_id,event_kind,source_turn_index)
-            VALUES(:p,:i,:e,:r,'probe',63)""",
-            p=project,
-            i=root["invocation_id"],
-            e=uuid4(),
-            r=malformed_ref.record_id,
-        )
-    # Historical writers omit the new projection; the database derives it from
-    # the same immutable payload, so their events remain selectable after upgrade.
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            """INSERT INTO evaluation_invocation_events
-            (project_id,invocation_id,event_id,record_id,event_kind)
-            VALUES(:p,:i,:e,:r,'probe')""",
-            p=project,
-            i=root["invocation_id"],
-            e=uuid4(),
-            r=malformed_ref.record_id,
-        )
-    assert len(journal.events_for_turn(root, 62)) == 4
-    view = TurnEvidence(journal, root, target)
-    assert len(view.events(view.turn)) == 3
+    assert len(journal.events_for_turn(root, 62)) == 3
+    assert len(TurnEvidence(journal, root, target).events(target)) == 3

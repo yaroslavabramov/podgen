@@ -21,9 +21,6 @@ def test_checkpoint_retry_is_exact_and_has_no_generic_projection(private):
         "runtime_records",
         "runtime_runtime_refs",
         "runtime_blob_refs",
-        "evaluation_invocation_events",
-        "evaluation_model_invocations",
-        "evaluation_model_turns",
         "evaluator_blob_classifications",
     )
 

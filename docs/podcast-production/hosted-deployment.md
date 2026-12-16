@@ -182,7 +182,9 @@ and image. Keep future library schema upgrades in Alembic.
    Restrict API egress to the pinned identity, storage and database services.
    The worker image omits Chromium and the separate OCR environment.
 3. Back up the database and object versions. Stop incompatible writers.
-   Run migrations once as the owner. Apply the
+   Run migrations once as the owner. [Migration 0061](private-execution-journal-v3.md#writing-journal-ownership)
+   stops if pre-release writing history is present. Preserve that database
+   and its objects offline and use a separate database and bucket. Apply the
    [service grants](../../backend/deploy/privileges.sql) as the schema owner
    after each migration. `PGSERVICE` below names a private libpq service for
    that owner on the same database. The SQL file resets the group grants

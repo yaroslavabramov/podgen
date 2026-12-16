@@ -144,3 +144,9 @@ def test_projection_upgrade_and_rollback_preserve_in_flight_turn(migration_datab
             ).scalar_one()
             == 4
         )
+    migrate("head")
+    with db.transaction() as tx:
+        assert _state(tx, keys) == completed
+        assert query(tx, "SELECT to_regprocedure('bind_evaluation_event_turn()')").scalar_one() is None
+        _append(tx, keys, 5, root=True, state=dict(output_tokens=13))
+        assert _state(tx, keys)["attempt"] == dict(completed["attempt"], output_tokens=13)

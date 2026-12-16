@@ -25,11 +25,9 @@ KINDS = frozenset(
         "authorized_replacement",
         "nested_begin",
         "nested_return",
-        "legacy_adopted",
         "observation",
         "semantic_published",
         "structured_decision",
-        "legacy_receipt",
         "attempt_response",
     }
 )
@@ -113,7 +111,6 @@ def validate(command):
         command.kind
         not in (
             "accounting_correction",
-            "legacy_receipt",
             "attempt_response",
             "provider_receipt",
             "observation",

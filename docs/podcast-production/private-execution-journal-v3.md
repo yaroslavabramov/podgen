@@ -1,6 +1,6 @@
 # Private execution journal v3 — implementation contract
 
-Version 3 implements typed execution checkpoints and retains version 1 and 2 histories for archive reads. A historical offline test of commit `6e7d1508` replayed 43 model turns and 42 executed tools against a 51-document corpus. First-pass client SQL fell from 6,508 to 5,730, while completed-run read and export rose from 1,165 to 1,474. First-pass elapsed time increased from 161.37 to 168.70 seconds. Ordinary steps still took 67 client statements, and the first pass executed 24,004 server statements including triggers and functions. These measurements leave efficiency qualification open.
+Version 3 is the only active writing journal. Keep earlier experiments with their original database, objects and code. A historical offline test of commit `6e7d1508` replayed 43 model turns and 42 executed tools against a 51-document corpus. First-pass client SQL fell from 6,508 to 5,730, while completed-run read and export rose from 1,165 to 1,474. First-pass elapsed time increased from 161.37 to 168.70 seconds. Ordinary steps still took 67 client statements, and the first pass executed 24,004 server statements including triggers and functions. These measurements leave efficiency qualification open.
 
 ## Ownership and stored entities
 
@@ -144,34 +144,26 @@ consume that result, not technical entry stubs. Publication is idempotent and ca
 retry without repeating provider work. A failed semantic publication leaves the
 captured private result recoverable and does not mark it published/accepted.
 
-## Concrete replacement sites and compatibility
+## Writing journal ownership
 
-- `journal.prepare` / `turn_preparation.stage_prepare`: typed attempt/count/submit
-  checkpoints replace generic blob save + runtime payload + invocation/turn writes.
-- `Publication.commit`: replaced by the atomic typed writer. Remove new-path writes
-  to `runtime_records`, `runtime_runtime_refs`, `runtime_blob_refs`,
-  `evaluation_invocation_events`, `execution_provider_calls`,
-  `execution_tool_results` and per-receipt `evaluator_blob_classifications`.
-- `TurnJournal.write_transition` / `TurnLedger`: one head mutation replaces physical
-  state plus root usage/status updates and cross-checkpoint descriptor warming.
-- `ResearchContext.measured` / `ModelStep.invoke`: count intent, exact receipt reuse,
-  cancellation capture and submit use the same writer and private byte slots.
-- `gateway._archive_reply` / `tool_gateway._execute`: capture full receipt/result
-  once; exact call proof is owned by the captured receipt, not a separate table.
-- One `ExecutionArchiveAdapter` implements request/output/history/recovery/export
-  views over v3 and read-only legacy archives. v3 transport/storage behavior is
-  explicitly versioned; old previews/native requests are not silently rewritten.
-- Remove `finalization.py`'s direct `runtime_records` existence query.
-  `script_import.py`'s direct Repository read and accepted-plan/audit consumers go
-  through the semantic-result/archive boundary. Legacy request/output FKs remain
-  archival; new entries do not manufacture runtime rows to satisfy them.
+`execution_entries` owns immutable attempt headers, physical requests, events,
+provider receipts and tool decisions. The same transaction advances the run
+head and projects current attempts and steps. Reads use these projections
+directly. Export pages stop at a captured revision and use the same event
+ordering as recovery. An event's sequence is the entry revision times 128
+plus the position of its archive view.
 
-Qualification must use the actual v2 `completed.dump` and objects, plus a genuinely
-old-writer interrupted fixture. Test exact raw/native/export content, count cancel
-and uncertain-submit recovery, CAS/lost-ack concurrency, remote-I/O ACL changes,
-SHA aliases/descendants/borrowed bytes, historical generations and every semantic
-publication consumer. Measure complete representative operations and real nested
-SQL/bytes/memory growth; do not promise a numerical SQL minimum before measurement.
+`evaluation_writing_runs` owns run identity, the pinned manifest and status.
+Generic runtime records still hold semantic inputs and results. The archive
+adapter resolves their references and rechecks access after object reads.
+Changes to the journal leave model prompts, native request bytes and
+provider receipt identities unchanged.
+
+Migration `0061_single_journal` removes the old attempt, turn, event, provider
+call and tool result tables. A database containing those experiments must
+stay with its matching code and objects. Migration fails before dropping
+populated history. Use a separate empty database for the current service.
+Databases containing only current checkpoints upgrade in place.
 
 ## Approved implementation invariants
 

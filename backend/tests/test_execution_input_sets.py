@@ -111,9 +111,8 @@ def owned_request(repo, scope, root, bound, producer):
     with repo.database.transaction() as tx:
         query(
             tx,
-            """INSERT INTO evaluation_model_invocations
-            (project_id,run_id,invocation_id,stage,status,request_record_id)
-            VALUES(:p,:r,:i,'review','submitting',:request)""",
+            """INSERT INTO execution_attempt_states VALUES (:p,:r,:i,'review',
+            jsonb_build_object('request_record_id',CAST(:request AS uuid)),1)""",
             p=scope[0],
             r=root["run_id"],
             i=invocation,

@@ -55,7 +55,7 @@ uv run --directory backend pytest -q
 uv run --directory backend ruff check src tests benchmarks migrations ocr/tests
 ```
 
-The [OCR worker](ocr/pyproject.toml) runs in its own Python environment. Run its compatibility tests with `uv run --project backend/ocr --python 3.13 pytest backend/ocr/tests`. The [legacy journal tests](tests/test_private_journal_legacy.py) need separate databases prepared with the matching historical writers.
+The [OCR worker](ocr/pyproject.toml) runs in its own Python environment. Run its compatibility tests with `uv run --project backend/ocr --python 3.13 pytest backend/ocr/tests`.
 
 ## Interfaces
 

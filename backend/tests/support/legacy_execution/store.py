@@ -182,29 +182,6 @@ def append(repo, tx, project, run_id, set_id, records, owned_blobs, *, metadata=
         ],
         on_conflict=True,
     )
-    results = []
-    for ref, payload, _ in records:
-        if ref.record_id in existing or payload.get("event_kind") != "source_tool_result":
-            continue
-        data = payload.get("data", {})
-        response = data.get("provider_response_ref")
-        if response is None:
-            continue
-        from uuid import UUID
-
-        proof = controls.calls[UUID(response["record_id"]), data["call_id"]]
-        results.append(
-            dict(
-                project_id=project,
-                run_id=run_id,
-                physical_invocation_id=proof["physical_invocation_id"],
-                call_id=data["call_id"],
-                arguments_hash=data["arguments_hash"],
-                response_record_id=UUID(response["record_id"]),
-                record_id=ref.record_id,
-            )
-        )
-    insert_rows(tx, "execution_tool_results", results)
     from podgen.persistence.publication_scope import AccessChange
 
     changed_refs = tuple(

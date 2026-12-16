@@ -7,7 +7,6 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
-from podgen.persistence.database import query
 from podgen.runtime.evaluation.contracts import RunFailure, RunLimits
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.evaluation.journal import EvaluationJournal
@@ -110,7 +109,7 @@ def test_anchor_repair_submission_crash_never_resends(repo, setup_writer):
 
 
 def test_repair_parent_must_be_original_review_in_same_run(repo, setup_writer):
-    from sqlalchemy.exc import IntegrityError
+    from podgen.domain.errors import Conflict
 
     command, loader, _ = setup_writer
     provider = FakeProvider(fault="anchor")
@@ -118,19 +117,11 @@ def test_repair_parent_must_be_original_review_in_same_run(repo, setup_writer):
         run(repo, command, loader, provider)
     journal = EvaluationJournal(repo, command.project_id)
     draft = journal.invocation(command.run_id, "draft")
-    with pytest.raises(IntegrityError):
-        with repo.database.transaction() as tx:
-            query(
-                tx,
-                """INSERT INTO evaluation_model_invocations
-              (project_id,run_id,invocation_id,stage,request_record_id,status,attempt_index,parent_invocation_id)
-              VALUES(:p,:r,:i,'review',:q,'prepared',1,:parent)""",
-                p=command.project_id,
-                r=command.run_id,
-                i=uuid4(),
-                q=draft["request_record_id"],
-                parent=draft["invocation_id"],
-            )
+    with pytest.raises(Conflict, match="invalid_attempt_parent"):
+        journal.prepare(
+            command.run_id, "review", {}, {}, attempt_index=1, parent_invocation_id=draft["invocation_id"]
+        )
+    assert len(journal.attempts(command.run_id, "review")) == 1
 
 
 @pytest.mark.parametrize("fault", ["invalid-json", "incomplete", "refusal"])

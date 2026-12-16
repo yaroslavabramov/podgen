@@ -144,8 +144,8 @@ class EvaluationJournal:
             append_runtime(self.repo, tx, self.project, ref, manifest, "evaluator", replay=True)
             query(
                 tx,
-                """INSERT INTO evaluation_writing_runs(project_id,run_id,actor_id,input_fingerprint,manifest_id,status,execution_storage)
-                        VALUES(:p,:r,:a,:fp,:m,'prepared','private/3')""",
+                """INSERT INTO evaluation_writing_runs(project_id,run_id,actor_id,input_fingerprint,manifest_id,status)
+                        VALUES(:p,:r,:a,:fp,:m,'prepared')""",
                 p=self.project,
                 r=command.run_id,
                 a=self.repo.actor_id,

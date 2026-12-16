@@ -1,4 +1,4 @@
-"""Bounded legacy reads and compact private event indexes; no historical bodies."""
+"""Compact private event indexes; no historical bodies."""
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
@@ -33,32 +33,6 @@ def _private_projection(fields):
 
 
 def records(journal, root, fields):
-    # Retain the legacy prefix of an adopted run, with ordinary batch authorization.
-    cursor = -1
-    while True:
-        with read_connection(journal.repo) as tx:
-            journal.authorize(tx)
-            rows = list(
-                query(
-                    tx,
-                    """SELECT record_id,sequence,event_kind
-                FROM evaluation_invocation_events WHERE project_id=:p AND invocation_id=:a
-                AND sequence>:cursor ORDER BY sequence LIMIT :batch""",
-                    p=journal.project,
-                    a=root["invocation_id"],
-                    cursor=cursor,
-                    batch=BATCH,
-                ).mappings()
-            )
-        if not rows:
-            break
-        references = [RuntimeRef(record_kind="tool_execution", record_id=row["record_id"]) for row in rows]
-        with journal.read_operation():
-            values = journal.read_many(references)
-        for row, reference, record in zip(rows, references, values, strict=True):
-            yield reference, row["event_kind"], record
-        cursor = rows[-1]["sequence"]
-
     projection = _private_projection(fields)
     with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, root["run_id"])

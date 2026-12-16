@@ -1,26 +1,8 @@
-"""Authenticate saved provider decisions for legacy continuation and structured research."""
+"""Authenticate saved provider decisions for structured research."""
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.persistence.execution.provider_calls import project_calls
-
-
-def adopt_response(journal, root, event):
-    if event.get("journal_version") == "execution-journal/3":
-        return
-    ref = RuntimeRef(record_kind="tool_execution", record_id=event["_record_id"])
-    with journal.read_operation():
-        record = journal.read(ref)
-        if record.get("event_kind") != "provider_response" or record.get("invocation_id") != str(
-            root["invocation_id"]
-        ):
-            raise Conflict("legacy_provider_response_binding_mismatch")
-        raw = journal.read_blob(ref, BlobRef.model_validate(record["response_blob"]))
-    from .legacy_receipts import adopt
-
-    rows = project_calls(journal.project, root["run_id"], ref, record, raw)
-    return adopt(journal, root, ref, record, raw, rows)
 
 
 def register_structured(journal, root, event, requests, calls, turn, history):
@@ -52,7 +34,6 @@ def register_structured(journal, root, event, requests, calls, turn, history):
         != digest(calls)
     ):
         raise Conflict("structured_research_decision_binding_mismatch")
-    adopted = adopt_response(journal, root, event)
     rows = project_call_rows(journal.project, root["run_id"], ref, record, calls)
     from uuid import UUID
 
@@ -69,11 +50,7 @@ def register_structured(journal, root, event, requests, calls, turn, history):
             id=ref.record_id,
         )
     if parent is None:
-        if adopted is None:
-            raise Conflict("legacy_structured_receipt_requires_adoption")
-        parent = dict(
-            entry_id=adopted, step_id=UUID(record["data"].get("source_turn_id", record["invocation_id"]))
-        )
+        raise Conflict("structured_provider_receipt_missing")
     normalized = [
         {key: str(value) if isinstance(value, UUID) else value for key, value in row.items()} for row in rows
     ]

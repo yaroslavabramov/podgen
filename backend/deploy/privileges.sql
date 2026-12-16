@@ -21,13 +21,12 @@ GRANT SELECT ON
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   operational_records, task_input_heads, evaluator_blob_classifications, evaluator_protected_hashes,
   protected_byte_hashes, semantic_execution_links, episode_production_runs, episode_production_events,
-  episode_milestones, hosted_research_heads, evaluation_writing_runs, evaluation_model_invocations,
-  evaluation_model_turns, evaluation_invocation_events, writing_outcome_validations,
+  episode_milestones, hosted_research_heads, evaluation_writing_runs, writing_outcome_validations,
   execution_entries, execution_heads, execution_attempt_states, execution_step_states,
-  execution_provider_calls, execution_input_sets, execution_input_resources, execution_input_expansions,
+  execution_input_sets, execution_input_resources, execution_input_expansions,
   execution_input_points, execution_series_resources, execution_series_exceptions,
   execution_unmatched_series_bindings,
-  execution_objects, execution_tool_results, execution_record_withdrawals, execution_entry_denials,
+  execution_objects, execution_record_withdrawals, execution_entry_denials,
   execution_binding_exceptions, execution_unmatched_bindings, execution_dependency_changes,
   execution_state_inputs, web_workspaces, web_memberships, web_episodes, web_commands, web_auditions,
   web_spend_control, web_generation_requests, alembic_version
@@ -86,12 +85,9 @@ GRANT INSERT ON writing_outcome_validations TO podgen_api, podgen_worker;
 GRANT INSERT ON evaluator_blob_classifications, evaluator_protected_hashes,
   blobs, artifact_blobs, media_block_hashes, runtime_records, runtime_links,
   runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, semantic_execution_links,
-  hosted_research_heads, evaluation_writing_runs, evaluation_model_invocations, evaluation_model_turns,
-  evaluation_invocation_events, execution_entries, execution_heads,
-  execution_objects, execution_attempt_states, execution_step_states, execution_provider_calls,
-  execution_input_sets, execution_state_inputs,
-  execution_tool_results TO podgen_worker;
-GRANT USAGE ON SEQUENCE evaluation_invocation_events_sequence_seq TO podgen_worker;
+  hosted_research_heads, evaluation_writing_runs, execution_entries, execution_heads,
+  execution_objects, execution_attempt_states, execution_step_states,
+  execution_input_sets, execution_state_inputs TO podgen_worker;
 GRANT UPDATE ON hosted_research_heads, evaluation_writing_runs, execution_heads, execution_attempt_states,
   execution_step_states TO podgen_worker;
 GRANT SELECT, INSERT ON source_search_indexes, source_search_documents, source_search_dependencies,
@@ -116,7 +112,7 @@ GRANT SELECT ON web_voice_samples TO podgen_operator;
 -- Optional offline sample preparation uses its own trusted credential. No browser,
 -- queue, customer account, credit or provider billing privileges are required.
 GRANT SELECT (project_id) ON web_workspaces TO podgen_catalog;
-GRANT SELECT (project_id,run_id,actor_id,execution_storage) ON evaluation_writing_runs TO podgen_catalog;
+GRANT SELECT (project_id,run_id,actor_id) ON evaluation_writing_runs TO podgen_catalog;
 GRANT SELECT ON projects, project_members, blobs, blob_access_revocations, media_block_hashes,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   semantic_execution_links, evaluator_blob_classifications, evaluator_protected_hashes,

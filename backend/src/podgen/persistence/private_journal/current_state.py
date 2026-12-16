@@ -95,19 +95,13 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
 
 
 def attempts_many(repo, tx, project, run_id, stages):
-    # Use the adopted descriptor if both storage generations still exist.
     rows = _descriptors(
         repo,
         tx,
         project,
         run_id,
-        """SELECT coalesce(current.attempt_id,legacy.invocation_id) AS id,
-                  coalesce(current.descriptor,to_jsonb(legacy)) AS descriptor
-           FROM (SELECT * FROM evaluation_model_invocations
-                 WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))) legacy
-           FULL JOIN (SELECT attempt_id,descriptor FROM execution_attempt_states
-                 WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))) current
-           ON current.attempt_id=legacy.invocation_id""",
+        """SELECT attempt_id AS id,descriptor FROM execution_attempt_states
+           WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))""",
         "ANY(ARRAY(SELECT id FROM selected))",
         owned=True,
         stages=list(stages),
@@ -119,21 +113,15 @@ def attempts_many(repo, tx, project, run_id, stages):
 
 
 def turns(journal, tx, root, *, index=None):
-    old_filter = " AND turn_index=:n" if index is not None else ""
     step_filter = " AND step_index=:n" if index is not None else ""
     rows = _descriptors(
         journal.repo,
         tx,
         journal.project,
         root["run_id"],
-        f"""SELECT coalesce(current.step_id,legacy.invocation_id) AS id,
-                  coalesce(current.descriptor,to_jsonb(legacy)) AS descriptor
-           FROM (SELECT * FROM evaluation_model_turns
-                 WHERE project_id=:p AND root_invocation_id=:a{old_filter}) legacy
-           FULL JOIN (SELECT DISTINCT ON (step_index) step_id,step_index,descriptor FROM execution_step_states
-                 WHERE project_id=:p AND run_id=:r AND attempt_id=:a{step_filter}
-                 ORDER BY step_index,revision DESC) current
-           ON current.step_index=legacy.turn_index""",
+        f"""SELECT DISTINCT ON (step_index) step_id AS id,descriptor FROM execution_step_states
+           WHERE project_id=:p AND run_id=:r AND attempt_id=:a{step_filter}
+           ORDER BY step_index,revision DESC""",
         ":a",
         step="COALESCE((SELECT id FROM selected),:missing)" if index is not None else "",
         missing=uuid5(root["invocation_id"], f"source-turn:{index}") if index is not None else None,

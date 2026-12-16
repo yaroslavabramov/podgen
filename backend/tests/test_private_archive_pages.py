@@ -1,4 +1,4 @@
-"""Mixed archive pagination preserves identities without unbounded metadata reads."""
+"""Journal pagination preserves identities without unbounded metadata reads."""
 
 from uuid import UUID, uuid4, uuid5
 
@@ -31,7 +31,7 @@ def _fact(case, index, revision, *, physical=False, event_views=()):
             output_tokens=None if physical else index + 1,
         )
     )
-    if physical and index >= 64:
+    if physical:
         data["physical"] = row
     return dict(
         project_id=case.project,
@@ -56,76 +56,12 @@ def _fact(case, index, revision, *, physical=False, event_views=()):
 
 
 @pytest.fixture
-def mixed_archive(private_scope):
+def archive_case(private_scope):
     case = private_scope
     case.root = dict(run_id=case.run_id, invocation_id=uuid4())
     case.request = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
     case.repo.append_runtime(case.project, case.request, dict(synthetic=True), audience="evaluator")
     with case.repo.database.transaction() as tx:
-        query(
-            tx,
-            """INSERT INTO evaluation_model_invocations
-            (project_id,run_id,invocation_id,stage,status,request_record_id)
-            VALUES(:p,:r,:a,'draft','prepared',:request)""",
-            p=case.project,
-            r=case.run_id,
-            a=case.root["invocation_id"],
-            request=case.request.record_id,
-        )
-        insert_rows(
-            tx,
-            "evaluation_model_turns",
-            [
-                dict(
-                    project_id=case.project,
-                    root_invocation_id=case.root["invocation_id"],
-                    turn_index=index,
-                    invocation_id=uuid5(case.root["invocation_id"], f"source-turn:{index}"),
-                    status="prepared",
-                    request_record_id=case.request.record_id,
-                )
-                for index in range(64)
-            ],
-        )
-        old_records, old_events = [], []
-        for index in range(65):
-            identity = uuid4()
-            old_records.append(
-                dict(
-                    project_id=case.project,
-                    record_id=identity,
-                    record_kind="tool_execution",
-                    payload=json_text(
-                        dict(
-                            contract="model-invocation-event-v1",
-                            event_kind="legacy_probe",
-                            invocation_id=str(case.root["invocation_id"]),
-                            request_ref=case.request.model_dump(mode="json"),
-                            data=dict(
-                                source_turn_index=index % 64,
-                                source_turn_id=str(
-                                    uuid5(case.root["invocation_id"], f"source-turn:{index % 64}")
-                                ),
-                                turn_request_ref=case.request.model_dump(mode="json"),
-                            ),
-                        )
-                    ),
-                    audience="evaluator",
-                )
-            )
-            old_events.append(
-                dict(
-                    project_id=case.project,
-                    invocation_id=case.root["invocation_id"],
-                    event_id=uuid4(),
-                    record_id=identity,
-                    event_kind="legacy_probe",
-                    sequence=1000 + index,
-                    source_turn_index=index % 64,
-                )
-            )
-        insert_rows(tx, "runtime_records", old_records, json_columns=("payload",))
-        insert_rows(tx, "evaluation_invocation_events", old_events)
         rows = []
         for index in reversed(range(130)):
             views = [dict(record_id=str(uuid4()), record_kind="tool_execution")]
@@ -155,10 +91,10 @@ def mixed_archive(private_scope):
     return case
 
 
-def test_keyset_pages_match_complete_legacy_private_projection_without_payload_or_per_turn_queries(
-    mixed_archive,
+def test_keyset_pages_match_complete_projection_without_payload_or_per_turn_queries(
+    archive_case,
 ):
-    case = mixed_archive
+    case = archive_case
     expected_events = state.events(case.journal, case.root)
     expected_turns = state.turns(case.journal, case.root)
     statements = []
@@ -176,6 +112,10 @@ def test_keyset_pages_match_complete_legacy_private_projection_without_payload_o
     assert [row for page in events for row in page] == expected_events
     assert [row for page in turns for row in page] == expected_turns
     assert len(expected_turns) == 130
+    assert len(expected_events) == 260
+    assert [event["sequence"] for event in expected_events] == [
+        revision * 128 + index for revision in range(1, 131) for index in (1, 2)
+    ]
     assert not any(
         "archive_payloads" in sql or "SELECT * FROM execution_entries" in sql for sql in statements
     )
@@ -186,8 +126,8 @@ def test_keyset_pages_match_complete_legacy_private_projection_without_payload_o
     assert case.repo._read_authorization.get() is None
 
 
-def test_event_prefix_is_frozen_before_later_legacy_and_private_appends(mixed_archive):
-    case = mixed_archive
+def test_event_prefix_is_frozen_before_later_appends(archive_case):
+    case = archive_case
     expected = state.events(case.journal, case.root)
     pages = archive_pages.event_pages(case.journal, case.root)
     first = next(pages)
@@ -198,21 +138,11 @@ def test_event_prefix_is_frozen_before_later_legacy_and_private_appends(mixed_ar
         insert_rows(
             tx, "execution_entries", [late], json_columns=("data", "archive_views", "archive_payloads")
         )
-        query(
-            tx,
-            """INSERT INTO evaluation_invocation_events
-            (project_id,invocation_id,event_id,record_id,event_kind,sequence)
-            VALUES(:p,:a,:event,:record,'too_late',999999)""",
-            p=case.project,
-            a=case.root["invocation_id"],
-            event=uuid4(),
-            record=case.request.record_id,
-        )
     assert [*first, *(row for page in pages for row in page)] == expected
 
 
-def test_current_turns_read_descriptors_without_replaying_history(mixed_archive):
-    case = mixed_archive
+def test_current_turns_read_descriptors_without_replaying_history(archive_case):
+    case = archive_case
     expected = [row for page in archive_pages.turn_pages(case.journal, case.root) for row in page]
     statements = []
 
@@ -230,10 +160,10 @@ def test_current_turns_read_descriptors_without_replaying_history(mixed_archive)
     assert not any("archive_views" in sql or "data->'physical'" in sql for sql in statements)
 
 
-def test_current_turn_uses_addressed_index_with_thousands_of_other_steps(mixed_archive, monkeypatch):
+def test_current_turn_uses_addressed_index_with_thousands_of_other_steps(archive_case, monkeypatch):
     from podgen.persistence.private_journal import current_state
 
-    case = mixed_archive
+    case = archive_case
     with case.repo.database.transaction() as tx:
         for offset in range(0, 4096, 64):
             rows = [_fact(case, 131 + i, 262 + i, physical=True) for i in range(offset, offset + 64)]

@@ -9,7 +9,7 @@ from podgen.persistence.database import one, query
 from tests.support.migrations import migration_database as migration_database
 
 
-def test_legacy_invocation_upgrade_and_repair_parent_constraint(migration_database):
+def test_legacy_invocation_upgrade_and_repair_parent_constraint(migration_database, capfd):
     db, migrate = migration_database
     project, actor, record, run, other_run, original, other_review, draft = [uuid4() for _ in range(8)]
     migrate("0010_writing_evaluation")
@@ -75,7 +75,7 @@ def test_legacy_invocation_upgrade_and_repair_parent_constraint(migration_databa
             row["invocation_id"]: dict(row)
             for row in query(tx, "SELECT * FROM evaluation_model_invocations").mappings()
         }
-    migrate("head")
+    migrate("0060_object_retirement")
     with db.transaction() as tx:
         for row in query(tx, "SELECT * FROM evaluation_model_invocations").mappings():
             assert {key: row[key] for key in old[row["invocation_id"]]} == old[row["invocation_id"]]
@@ -91,3 +91,34 @@ def test_legacy_invocation_upgrade_and_repair_parent_constraint(migration_databa
             q=record,
             parent=repaired,
         )
+
+    from subprocess import CalledProcessError
+
+    with pytest.raises(CalledProcessError):
+        migrate("head")
+    assert "Pre-release model history present" in capfd.readouterr().err
+    with db.read_transaction() as tx:
+        assert query(tx, "SELECT count(*) FROM evaluation_model_invocations").scalar_one() == len(old) + 1
+
+
+def test_single_journal_has_no_previous_storage_or_trigger_fallback(database):
+    with database.read_transaction() as tx:
+        for table in (
+            "evaluation_model_invocations",
+            "evaluation_model_turns",
+            "evaluation_invocation_events",
+            "execution_tool_results",
+            "execution_provider_calls",
+        ):
+            assert query(tx, "SELECT to_regclass(:name)", name=table).scalar_one() is None
+        assert not query(
+            tx,
+            """SELECT 1 FROM information_schema.columns
+            WHERE table_schema='public' AND table_name='evaluation_writing_runs'
+              AND column_name='execution_storage'""",
+        ).first()
+        assert not query(
+            tx,
+            """SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace
+            AND prosrc ~ 'evaluation_(invocation_events|model_turns|model_invocations)'""",
+        ).first()

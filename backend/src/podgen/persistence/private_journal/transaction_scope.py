@@ -73,12 +73,10 @@ def load(repo, tx, project, command):
         JOIN project_members m ON m.project_id=r.project_id AND m.actor_id=:actor
         {parents}
         CROSS JOIN access_check a
-        WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor
-        AND (r.execution_storage='private/3' OR (:adopting AND r.execution_storage='legacy'))""",
+        WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor""",
             **params,
             r=command.run_id,
             set_id=command.input_set_id,
-            adopting=command.kind == "legacy_adopted",
             parents=list(command.parents),
             operations=operations,
             hashes=sorted({obj.reference.sha256 for obj in command.objects.values()}),

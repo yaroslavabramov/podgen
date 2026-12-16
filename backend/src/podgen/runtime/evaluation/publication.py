@@ -17,10 +17,6 @@ class Publication:
         self.root = getattr(journal, "root", invocation)
         self.run_id = self.root["run_id"]
         self.previous = self.journal.execution.current_head(self.run_id)
-        if self.previous is None and self.journal.run(self.run_id)["execution_storage"] == "legacy":
-            from .legacy_adoption import adopt
-
-            self.previous = adopt(self.journal, self.root, invocation)
         self.views, self.blobs, self.committed = [], {}, []
         self.private_uses = []
         self.event_callbacks, self.legacy_counts = {}, []

@@ -66,11 +66,7 @@ def load(journal, run_id, stage, invocation_id, call_id):
     )
     manifest = journal.manifest(run_id)
     contract = from_manifest(manifest)
-    require(
-        journal.run(run_id)["execution_storage"] == "private/3"
-        and contract is not None
-        and contract["version"] in DURABLE_VERSIONS
-    )
+    require(contract is not None and contract["version"] in DURABLE_VERSIONS)
     head = journal.execution.current_head(run_id)
     require(head is not None and head["active_attempt_id"] == invocation_id)
     physical = turn(journal, root, head["step_index"])

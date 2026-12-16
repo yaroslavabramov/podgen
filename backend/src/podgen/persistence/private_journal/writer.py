@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from podgen.domain.dispatch import record_intent_insert
 from podgen.domain.errors import Conflict, ContractError
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.execution.live import authorize_many
 from podgen.persistence.execution.reads import current_inputs
@@ -112,14 +112,6 @@ def _publish(repo, project, command, body, fingerprint):
             from .semantic import publish
 
             publish(repo, tx, project, command)
-        if command.kind == "legacy_adopted":
-            query(
-                tx,
-                """UPDATE evaluation_writing_runs SET execution_storage='private/3'
-                WHERE project_id=:p AND run_id=:r AND execution_storage='legacy'""",
-                p=project,
-                r=command.run_id,
-            )
         if command.kind in {
             "count_intent",
             "count_receipt_count_intent",

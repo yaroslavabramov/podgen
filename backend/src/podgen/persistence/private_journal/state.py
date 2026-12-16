@@ -57,49 +57,41 @@ def turns(journal, root):
     return read_turns(journal.repo, journal, root)
 
 
+def event_rows(project, root, entries):
+    """Use the checkpoint revision and view position as stable event order."""
+    for fact in entries:
+        for index, view in enumerate(fact["archive_views"]):
+            if (event := view.get("event")) is None:
+                continue
+            record_id = UUID(view["record_id"])
+            yield (
+                dict(
+                    project_id=project,
+                    invocation_id=root["invocation_id"],
+                    event_id=uuid5(record_id, "event/3"),
+                    record_id=record_id,
+                    event_kind=event["kind"],
+                    source_turn_index=event.get("source_turn_index"),
+                    sequence=fact["revision"] * 128 + index,
+                ),
+                fact,
+            )
+
+
 def events(journal, root, *, turn_index=None):
-    restriction = " AND source_turn_index=:turn" if turn_index is not None else ""
-    with read_connection(journal.repo) as tx:
-        journal.authorize(tx)
-        old = [
-            dict(row)
-            for row in query(
-                tx,
-                """SELECT * FROM evaluation_invocation_events
-            WHERE project_id=:p AND invocation_id=:i"""
-                + restriction
-                + " ORDER BY sequence",
-                p=journal.project,
-                i=root["invocation_id"],
-                turn=turn_index,
-            ).mappings()
-        ]
-    result = list(old)
-    base = max((row["sequence"] for row in old), default=0)
-    for fact in facts(
+    entries = facts(
         journal.repo,
         journal.project,
         root["run_id"],
         attempt_id=root["invocation_id"],
         step_id=uuid5(root["invocation_id"], f"source-turn:{turn_index}") if turn_index is not None else None,
         include_data=False,
-    ):
-        for index, view in enumerate(fact["archive_views"]):
-            event = view.get("event")
-            if event is not None:
-                record_id = UUID(view["record_id"])
-                result.append(
-                    dict(
-                        project_id=journal.project,
-                        invocation_id=root["invocation_id"],
-                        event_id=uuid5(record_id, "event/3"),
-                        record_id=record_id,
-                        event_kind=event["kind"],
-                        source_turn_index=event.get("source_turn_index"),
-                        sequence=base + fact["revision"] * 128 + index,
-                    )
-                )
-    return [row for row in result if turn_index is None or row.get("source_turn_index") == turn_index]
+    )
+    return [
+        event
+        for event, _ in event_rows(journal.project, root, entries)
+        if turn_index is None or event["source_turn_index"] == turn_index
+    ]
 
 
 def turn(journal, root, index):

@@ -7,7 +7,7 @@ from uuid import uuid5
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 from podgen.runtime.evaluation.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.invocation.tool_execution import execute_tool
 from podgen.runtime.evaluation.journal import EvaluationJournal
@@ -109,16 +109,6 @@ def test_full_private_count_submit_tool_cold_resume_and_semantic_completion(repo
     assert saved["status"] == "completed" and fresh.output(saved) == payload
     assert fresh.transition(restored, "completed", output_ref=reference)["status"] == "completed"
     with repo.database.read_transaction() as tx:
-        for table in (
-            "evaluation_model_invocations",
-            "evaluation_model_turns",
-            "evaluation_invocation_events",
-            "execution_provider_calls",
-            "execution_tool_results",
-        ):
-            assert (
-                query(tx, f"SELECT count(*) FROM {table} WHERE project_id=:p", p=scope[0]).scalar_one() == 0
-            )
         head = one(
             tx,
             "SELECT * FROM execution_heads WHERE project_id=:p AND run_id=:r",

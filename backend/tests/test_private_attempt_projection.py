@@ -86,7 +86,7 @@ def attempts_case(private_scope):
     rows = [
         _fact(case, selected["invocation_id"], dict(attempt=_wire(selected))),
         _fact(case, irrelevant["invocation_id"], dict(attempt=_wire(irrelevant)), bound=late),
-        _fact(case, old["invocation_id"], dict(state=dict(input_tokens=9))),
+        _fact(case, old["invocation_id"], dict(attempt=_wire(old), state=dict(input_tokens=9))),
         _fact(case, selected["invocation_id"], dict(state=dict(status="counted", input_tokens=11))),
         _fact(case, selected["invocation_id"], dict(state=dict(status="failed", input_tokens=999)), step=0),
         _fact(case, selected["invocation_id"], {}, step=0),
@@ -130,7 +130,6 @@ def attempts_case(private_scope):
             )
         )
     with case.repo.database.transaction() as tx:
-        insert_rows(tx, "evaluation_model_invocations", [old])
         for offset in range(0, len(rows), 64):
             insert_rows(
                 tx,
@@ -147,7 +146,7 @@ def attempts_case(private_scope):
     return case
 
 
-def test_selected_stage_keeps_mixed_legacy_private_status_usage_and_reads_compact_pages(
+def test_selected_stage_keeps_multiple_attempts_status_usage_and_reads_compact_pages(
     attempts_case, monkeypatch
 ):
     case = attempts_case
@@ -179,7 +178,7 @@ def test_selected_stage_keeps_mixed_legacy_private_status_usage_and_reads_compac
     assert any("execution_attempt_states" in sql for sql, _ in calls)
     calls.clear()
     assert case.journal.attempts(case.run_id, "draft") == rows
-    assert len(calls) == 1  # Both storage generations in the same descriptor read.
+    assert len(calls) == 1
     assert not any("archive_views" in sql or "archive_payloads" in sql for sql, _ in calls)
     assert case.repo._read_authorization.get() is None
     assert attempt_usage(case.journal, rows[-1], 1000) == dict(input=17, output=5)
@@ -273,7 +272,7 @@ def test_rebuild_from_history_preserves_descriptors(attempts_case):
             p=case.project,
             r=case.run_id,
         )
-        # Same revision order as the migration, including mixed legacy/private state.
+        # Same revision order as the migration.
         for row in (
             query(
                 tx,
@@ -396,3 +395,11 @@ def test_writing_handoff_shares_one_current_read_with_budgets_and_skips_unrelate
             run_gateway.bind(case.journal, run, None, None, None, RecoveryRequest(), None, {})
     finally:
         event.remove(case.repo.database.engine, "before_cursor_execute", capture)
+
+
+def test_stage_lookup_uses_the_committed_attempt_header(attempts_case):
+    from podgen.persistence.private_journal.attempt_projection import stage_for_attempt
+
+    case = attempts_case
+    assert stage_for_attempt(case.journal, case.run_id, case.selected["invocation_id"]) == "draft"
+    assert stage_for_attempt(case.journal, case.run_id, uuid4()) is None

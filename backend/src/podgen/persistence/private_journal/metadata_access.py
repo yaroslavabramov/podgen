@@ -18,12 +18,12 @@ def _role(repo, tx, project, role):
         facts.roles[project] = dict(role=role)
 
 
-def _run(repo, tx, project, run_id, actor, storage):
+def _run(repo, tx, project, run_id, actor):
     checked_node(
         repo,
         tx,
         ("private_run_owner", project, run_id),
-        lambda: dict(actor_id=actor, execution_storage=storage),
+        lambda: dict(actor_id=actor),
     )
 
 
@@ -55,7 +55,7 @@ def _load_run(repo, tx, project, run_id):
         return None
     if row["actor_id"] != repo.actor_id:
         raise AccessDenied()
-    _run(repo, tx, project, run_id, row["actor_id"], row["execution_storage"])
+    _run(repo, tx, project, run_id, row["actor_id"])
     return {key: value for key, value in row.items() if key != "reader_role"}
 
 
@@ -93,7 +93,7 @@ def _entries(repo, tx, project, include_payload, selector, **params):
     rows = list(
         query(
             tx,
-            f"""SELECT {columns},w.actor_id AS run_actor,w.execution_storage AS run_storage,
+            f"""SELECT {columns},w.actor_id AS run_actor,
         m.role AS reader_role,({ENTRY_DENIED}) AS denied
         FROM execution_entries e JOIN evaluation_writing_runs w USING(project_id,run_id)
         LEFT JOIN project_members m ON m.project_id=e.project_id AND m.actor_id=:actor
@@ -111,7 +111,7 @@ def _entries(repo, tx, project, include_payload, selector, **params):
     runs = {}
     for row in rows:
         run_id, set_id = row["run_id"], row["input_set_id"]
-        _run(repo, tx, project, run_id, row["run_actor"], row["run_storage"])
+        _run(repo, tx, project, run_id, row["run_actor"])
         # execution_entries has a non-deferrable exact (project,run,input) FK.
         checked_node(repo, tx, ("private_input_owner", project, run_id, set_id), lambda: True)
         runs.setdefault(run_id, set()).add(set_id)

@@ -12,15 +12,13 @@ from . import access
 
 
 def stage_for_attempt(journal, run_id, attempt_id):
-    """Find a stage by its actual attempt header in either storage generation."""
+    """Find a stage by its actual attempt header in the journal."""
     with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, run_id)
         rows = (
             query(
                 tx,
-                """SELECT stage,NULL::uuid AS entry_id,NULL::uuid AS input_set_id FROM evaluation_model_invocations
-               WHERE project_id=:p AND run_id=:r AND invocation_id=:a
-               UNION ALL SELECT data->'attempt'->>'stage',entry_id,input_set_id FROM execution_entries
+                """SELECT data->'attempt'->>'stage' AS stage,entry_id,input_set_id FROM execution_entries
                WHERE project_id=:p AND run_id=:r AND attempt_id=:a AND data->'attempt' IS NOT NULL""",
                 p=journal.project,
                 r=run_id,
@@ -29,7 +27,7 @@ def stage_for_attempt(journal, run_id, attempt_id):
             .mappings()
             .all()
         )
-        _authorize(journal.repo, tx, journal.project, run_id, [r for r in rows if r["entry_id"]])
+        _authorize(journal.repo, tx, journal.project, run_id, rows)
         stages = {r["stage"] for r in rows}
         if len(stages) > 1:
             raise Conflict("attempt_stage_binding_mismatch")

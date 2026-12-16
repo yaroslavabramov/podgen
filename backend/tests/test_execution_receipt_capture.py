@@ -59,7 +59,7 @@ def test_full_raw_response_survives_unsupported_call_projection(repo, scope, mal
     with repo.database.read_transaction() as tx:
         proof = query(
             tx,
-            "SELECT 1 FROM execution_provider_calls WHERE project_id=:p AND response_record_id=:id",
+            "SELECT 1 FROM execution_entries WHERE project_id=:p AND archive_ids @> ARRAY[CAST(:id AS uuid)]              AND json_array_length(COALESCE(data->'provider_calls','[]'::json)) > 0",
             p=scope[0],
             id=ref.record_id,
         ).first()

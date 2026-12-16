@@ -8,7 +8,7 @@ from podgen.persistence.project_access import allows_evaluation
 from podgen.persistence.read_authorization import authorization_state, checked_node
 
 
-def run_access(repo, tx, project, run_id, *, write=False, adopt=False):
+def run_access(repo, tx, project, run_id, *, write=False):
     role = repo.authorize_project(tx, project, write=write)
     row = checked_node(
         repo,
@@ -16,28 +16,25 @@ def run_access(repo, tx, project, run_id, *, write=False, adopt=False):
         ("private_run_owner", project, run_id),
         lambda: one(
             tx,
-            "SELECT actor_id,execution_storage FROM evaluation_writing_runs WHERE project_id=:p AND run_id=:r",
+            "SELECT actor_id FROM evaluation_writing_runs WHERE project_id=:p AND run_id=:r",
             p=project,
             r=run_id,
         ),
     )
     if row is None or not allows_evaluation(repo.purpose, role):
         raise AccessDenied()
-    if write and (
-        row["actor_id"] != repo.actor_id
-        or (row["execution_storage"] != "private/3" and not (adopt and row["execution_storage"] == "legacy"))
-    ):
+    if write and row["actor_id"] != repo.actor_id:
         raise AccessDenied()
     return row
 
 
-def inputs(repo, tx, project, run_id, set_id, *, action=False, write=False, adopt=False):
-    return input_sets(repo, tx, project, run_id, [(set_id, action)], write=write, adopt=adopt)
+def inputs(repo, tx, project, run_id, set_id, *, action=False, write=False):
+    return input_sets(repo, tx, project, run_id, [(set_id, action)], write=write)
 
 
-def input_sets(repo, tx, project, run_id, requests, *, write=False, adopt=False):
+def input_sets(repo, tx, project, run_id, requests, *, write=False):
     requests = tuple(requests)
-    run_access(repo, tx, project, run_id, write=write, adopt=adopt)
+    run_access(repo, tx, project, run_id, write=write)
     state = authorization_state(repo, tx)
     active = (
         state is not None

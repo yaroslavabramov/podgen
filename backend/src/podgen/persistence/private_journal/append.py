@@ -117,7 +117,6 @@ def append(tx, repo, project, publication, *, uploaded, versions):
             {episode}
             CROSS JOIN access_check a
             WHERE r.run_id=:r AND r.actor_id=:actor AND m.role=ANY(:evaluation_roles)
-              AND (r.execution_storage='private/3' OR (:adopting AND r.execution_storage='legacy'))
             FOR UPDATE OF r
         ), admitted AS (
             SELECT 1 FROM checked WHERE current_revision=:expected AND NOT collision
@@ -133,7 +132,6 @@ def append(tx, repo, project, publication, *, uploaded, versions):
         **bindings,
         r=command.run_id,
         expected=command.expected_revision,
-        adopting=command.kind == "legacy_adopted",
         owned=row["owned_hashes"],
     )
     if result is None or result["denied"] or not allows_evaluation(repo.purpose, result["role"]):

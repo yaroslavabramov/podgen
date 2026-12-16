@@ -79,7 +79,9 @@ def test_structured_decision_proof_is_derived_from_full_saved_response(repo, sco
     with repo.database.read_transaction() as tx:
         assert (
             query(
-                tx, "SELECT count(*) FROM execution_provider_calls WHERE project_id=:p", p=scope[0]
+                tx,
+                "SELECT count(*) FROM execution_entries WHERE project_id=:p AND checkpoint_kind='structured_decision'",
+                p=scope[0],
             ).scalar_one()
-            == 0
+            == 1
         )

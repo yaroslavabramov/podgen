@@ -89,18 +89,31 @@ def test_publication_descriptor_rollback_and_warm_checkpoint_query_bound(repo, s
         tj.event(turn, "failure", data=dict(code="must deny"))
 
 
-def test_cached_physical_parent_still_checks_withdrawal(exchange):
+def test_cached_physical_parent_still_checks_withdrawal(repo, scope, producer):
+    from io import BytesIO
+
+    from podgen.persistence.database import json_text
+    from podgen.persistence.dependencies import DependencyLedger
     from podgen.runtime.evaluation.model_turns import TurnJournal
 
-    journal = exchange.journal
-    root = journal.invocation(exchange.run_id, "draft")
+    journal, root, *_ = setup(repo, scope)
     tj = TurnJournal(journal, root, 0)
-    with journal.repo.database.transaction() as tx:
-        turn = tj._row(tx)
+    body = dict(input=[dict(text="synthetic physical request")])
+    alias = repo.save_blob(scope[0], BytesIO(json_text(body).encode()), "application/json")
+    owner = repo.create(
+        scope[0],
+        "Policy",
+        dict(policy_kind="data", rules=dict(blob=alias.model_dump(mode="json"))),
+        producer=producer,
+        operation_id=uuid4(),
+    )
+    turn = tj.prepare(body)
     ref = tj.event(turn, "failure", data=dict(code="synthetic warmup"))
     assert journal.read(ref)["data"]["code"] == "synthetic warmup"
-    assert journal.execution.current_head(exchange.run_id)
-    exchange.withdraw_request_alias()
+    assert journal.execution.current_head(root["run_id"])
+    DependencyLedger(repo).invalidate(
+        scope[0], owner.ref, category="access", reason="synthetic request withdrawal"
+    )
     with pytest.raises(AccessDenied):
         tj.event(turn, "failure", data=dict(code="must deny"))
 

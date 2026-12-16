@@ -5,7 +5,7 @@ from podgen.domain.errors import Conflict, ContractError
 from .contracts import ACCOUNTING_FIELDS
 
 UNKNOWN = {"submitting", "waiting", "outcome_unknown"}
-RECOVERY_KINDS = {"authorized_replacement", "nested_begin", "nested_return", "legacy_adopted"}
+RECOVERY_KINDS = {"authorized_replacement", "nested_begin", "nested_return"}
 
 
 def next_head(previous, command):

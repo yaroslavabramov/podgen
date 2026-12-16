@@ -82,14 +82,7 @@ def load(tx, project, run_id, set_id, generation, records, pending, metadata=Non
                 'source_turn_index',rr.payload->'data'->'source_turn_index','source_turn_id',rr.payload->'data'->'source_turn_id',
                 'name',rr.payload->'data'->'name','call_index',rr.payload->'data'->'call_index',
                 'turn_request_ref',rr.payload->'data'->'turn_request_ref')) AS payload,
-          rr.execution_run_id=:r OR EXISTS(SELECT 1 FROM evaluation_invocation_events e
-             JOIN evaluation_model_invocations i USING(project_id,invocation_id)
-             WHERE e.project_id=rr.project_id AND e.record_id=rr.record_id AND i.run_id=:r)
-          OR EXISTS(SELECT 1 FROM evaluation_model_invocations i WHERE i.project_id=rr.project_id
-             AND i.run_id=:r AND i.request_record_id=rr.record_id)
-          OR EXISTS(SELECT 1 FROM evaluation_model_turns t JOIN evaluation_model_invocations i
-             ON i.project_id=t.project_id AND i.invocation_id=t.root_invocation_id
-             WHERE t.project_id=rr.project_id AND i.run_id=:r AND t.request_record_id=rr.record_id) AS owned,
+          rr.execution_run_id=:r AS owned,
           EXISTS(SELECT 1 FROM execution_input_resources z WHERE z.project_id=:p AND z.run_id=:r AND z.set_id=:s
              AND z.purpose='evaluation' AND z.resource_kind='runtime' AND z.owner_project_id=:p
              AND z.identity=rr.record_id::text AND z.read_required
@@ -129,9 +122,9 @@ def load(tx, project, run_id, set_id, generation, records, pending, metadata=Non
             row["invocation_id"]: row
             for row in query(
                 tx,
-                """SELECT invocation_id,request_record_id
-            FROM evaluation_model_invocations WHERE project_id=:p AND run_id=:r
-             AND invocation_id=ANY(CAST(:ids AS uuid[]))""",
+                """SELECT attempt_id AS invocation_id, (descriptor->>'request_record_id')::uuid AS request_record_id
+            FROM execution_attempt_states WHERE project_id=:p AND run_id=:r
+             AND attempt_id=ANY(CAST(:ids AS uuid[]))""",
                 p=project,
                 r=run_id,
                 ids=list(missing),
@@ -151,12 +144,13 @@ def load(tx, project, run_id, set_id, generation, records, pending, metadata=Non
             (row["root_invocation_id"], row["turn_index"]): row
             for row in query(
                 tx,
-                """SELECT t.root_invocation_id,
-            t.turn_index,t.invocation_id,t.request_record_id FROM evaluation_model_turns t
-            JOIN jsonb_to_recordset(CAST(:pairs AS jsonb)) AS wanted(root text,n integer)
-              ON t.root_invocation_id=wanted.root::uuid AND t.turn_index=wanted.n
-            WHERE t.project_id=:p""",
+                """SELECT t.attempt_id AS root_invocation_id, t.step_index AS turn_index,
+            t.step_id AS invocation_id, (descriptor->>'request_record_id')::uuid AS request_record_id
+            FROM execution_step_states t JOIN jsonb_to_recordset(CAST(:pairs AS jsonb)) AS wanted(root text,n integer)
+              ON t.attempt_id=wanted.root::uuid AND t.step_index=wanted.n
+            WHERE t.project_id=:p AND t.run_id=:r""",
                 p=project,
+                r=run_id,
                 pairs=json_text([dict(root=str(root), n=n) for root, n in missing]),
             ).mappings()
         }
@@ -176,10 +170,12 @@ def load(tx, project, run_id, set_id, generation, records, pending, metadata=Non
             (row["response_record_id"], row["call_id"]): row
             for row in query(
                 tx,
-                """SELECT c.* FROM execution_provider_calls c
-                JOIN jsonb_to_recordset(CAST(:pairs AS jsonb)) AS wanted(response uuid, call text)
-                  ON c.response_record_id=wanted.response AND c.call_id=wanted.call
-                WHERE c.project_id=:p AND c.run_id=:r""",
+                """SELECT c.record_id AS response_record_id, wanted.call AS call_id,
+                   c.payload->'data'->>'arguments_hash' AS arguments_hash,
+                   c.payload->'data'->>'tool_name' AS tool_name
+                FROM runtime_records c JOIN jsonb_to_recordset(CAST(:pairs AS jsonb)) AS wanted(response uuid, call text)
+                  ON c.record_id=wanted.response AND c.payload->'data'->>'call_id'=wanted.call
+                WHERE c.project_id=:p AND c.execution_run_id=:r""",
                 p=project,
                 r=run_id,
                 pairs=json_text([dict(response=str(response), call=call) for response, call in missing]),

@@ -6,20 +6,18 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import query
 
 POINTERS = {
-    "submit_entry_id": {"submit_intent", "count_receipt_submit_intent", "legacy_adopted"},
+    "submit_entry_id": {"submit_intent", "count_receipt_submit_intent"},
     "request_entry_id": {
         "attempt_prepared",
         "authorized_replacement",
         "count_intent",
         "count_receipt_count_intent",
-        "legacy_adopted",
     },
-    "provider_entry_id": {"provider_receipt", "legacy_adopted"},
+    "provider_entry_id": {"provider_receipt"},
     "count_entry_id": {
         "count_receipt",
         "count_receipt_submit_intent",
         "count_receipt_count_intent",
-        "legacy_adopted",
     },
 }
 
@@ -79,7 +77,6 @@ def validate(repo, tx, project, command, previous, rows):
         if identity["checkpoint_kind"] not in (
             "submit_intent",
             "count_receipt_submit_intent",
-            "legacy_adopted",
         ):
             raise ContractError("private_provider_receipt_without_submit")
         if identity["step_id"] != command.step_id or identity["operation_id"] != command.operation_id:
@@ -87,7 +84,7 @@ def validate(repo, tx, project, command, previous, rows):
     if command.kind in ("tool_intent", "tool_result"):
         receipt = _parent(command, rows, "provider_entry_id")
         if (
-            receipt["checkpoint_kind"] not in ("provider_receipt", "legacy_receipt")
+            receipt["checkpoint_kind"] != "provider_receipt"
             or receipt["step_id"] != command.step_id
             or receipt["data"].get("state", {}).get("status") != "response_completed"
         ):
@@ -113,10 +110,7 @@ def validate(repo, tx, project, command, previous, rows):
             raise ContractError("private_tool_call_proof_mismatch")
     if command.kind == "structured_decision":
         receipt = _parent(command, rows, "provider_entry_id")
-        if (
-            receipt["checkpoint_kind"] not in ("provider_receipt", "legacy_receipt")
-            or receipt["step_id"] != command.step_id
-        ):
+        if receipt["checkpoint_kind"] != "provider_receipt" or receipt["step_id"] != command.step_id:
             raise ContractError("private_structured_receipt_mismatch")
     if command.kind == "nested_return":
         returned = _parent(command, rows, "return_entry_id")

@@ -79,7 +79,6 @@ def captured(monkeypatch):
         repo=SimpleNamespace(get_runtime=lambda *a: receipt),
         invocation=lambda *a: root,
         manifest=lambda *a: dict(command=dict(author_ref=shared)),
-        run=lambda *a: dict(execution_storage="private/3"),
         execution=SimpleNamespace(
             current_head=lambda *a: dict(
                 active_attempt_id=invocation, active_step_id=physical["invocation_id"], step_index=0

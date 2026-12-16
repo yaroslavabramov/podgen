@@ -29,8 +29,8 @@ def private_scope(repo, scope, producer):
         query(
             tx,
             """INSERT INTO evaluation_writing_runs
-            (project_id,run_id,actor_id,input_fingerprint,manifest_id,status,execution_storage)
-            VALUES(:p,:r,:actor,'synthetic',:manifest,'prepared','private/3')""",
+            (project_id,run_id,actor_id,input_fingerprint,manifest_id,status)
+            VALUES(:p,:r,:actor,'synthetic',:manifest,'prepared')""",
             p=project,
             r=run_id,
             actor=repo.actor_id,

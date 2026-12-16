@@ -43,19 +43,6 @@ class SavedExchange:
                 [(ref, payload, False)],
                 owned,
             )
-            if payload.get("contract") == "model-invocation-event-v1":
-                query(
-                    tx,
-                    """INSERT INTO evaluation_invocation_events
-                    (project_id,invocation_id,event_id,record_id,event_kind,source_turn_index)
-                    VALUES(:p,:i,:event,:record,:kind,:turn)""",
-                    p=self.project,
-                    i=self.invocation_id,
-                    event=uuid4(),
-                    record=ref.record_id,
-                    kind=payload["event_kind"],
-                    turn=payload.get("data", {}).get("source_turn_index"),
-                )
 
         archive_write(self.repo, self.project, write)
         return ref
@@ -102,25 +89,17 @@ class SavedExchange:
                     )
                 ).encode()
             )
-        response = self.event("provider_response", owned=owned, record_id=record_id)
-        # Project the actual saved provider call, rather than inventing a pending parent.
         saved_call = json.loads(owned.body)["output"][0]
-        with self.repo.database.transaction() as tx:
-            query(
-                tx,
-                """INSERT INTO execution_provider_calls
-                (project_id,run_id,response_record_id,physical_invocation_id,request_record_id,
-                 call_id,arguments_hash,tool_name)
-                VALUES(:p,:r,:response,:physical,:request,:call,:hash,:name)""",
-                p=self.project,
-                r=self.run_id,
-                response=response.record_id,
-                physical=self.physical_id,
-                request=self.request.record_id,
-                call=saved_call["call_id"],
-                hash=hashlib.sha256(saved_call["arguments"].encode()).hexdigest(),
-                name=saved_call["name"],
-            )
+        response = self.event(
+            "provider_response",
+            dict(
+                call_id=saved_call["call_id"],
+                arguments_hash=hashlib.sha256(saved_call["arguments"].encode()).hexdigest(),
+                tool_name=saved_call["name"],
+            ),
+            owned=owned,
+            record_id=record_id,
+        )
         return (
             response,
             owned.reference,
@@ -218,9 +197,8 @@ def exchange(repo, scope, producer):
     with repo.database.transaction() as tx:
         query(
             tx,
-            """INSERT INTO evaluation_model_invocations
-            (project_id,run_id,invocation_id,stage,status,request_record_id)
-            VALUES(:p,:r,:i,'draft','tool_running',:request)""",
+            """INSERT INTO execution_attempt_states VALUES (:p,:r,:i,'draft',
+            jsonb_build_object('request_record_id',CAST(:request AS uuid)),1)""",
             p=project,
             r=run_id,
             i=invocation,
@@ -245,9 +223,9 @@ def exchange(repo, scope, producer):
     with repo.database.transaction() as tx:
         query(
             tx,
-            """INSERT INTO evaluation_model_turns
-            (project_id,root_invocation_id,turn_index,invocation_id,status,request_record_id)
-            VALUES(:p,:root,0,:physical,'submitting',:request)""",
+            """INSERT INTO execution_step_states VALUES (:p,:r,:root,:physical,0,
+                jsonb_build_object('request_record_id',CAST(:request AS uuid)),1)""",
+            r=run_id,
             p=project,
             root=invocation,
             physical=saved.physical_id,

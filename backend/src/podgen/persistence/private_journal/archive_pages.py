@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from itertools import batched
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from uuid import UUID, uuid5
+from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import query
@@ -22,7 +22,6 @@ BATCH = 64
 
 @dataclass(frozen=True)
 class Attempt:
-    legacy_sequence: int
     revision: int
     turns: Path
     owners: tuple[UUID, ...]
@@ -42,15 +41,11 @@ def authorize_attempts(repo, project, run_id, ids):
 
 
 def _limits(tx, project, run_id, ids, directory):
-    # Two indexed end lookups per selected attempt. The legacy prefix can be
-    # empty even on adopted runs. Don't probe the legacy event table per page.
     return {
-        row["id"]: Attempt(row["legacy_sequence"], row["revision"], directory / str(row["id"]), ids)
+        row["id"]: Attempt(row["revision"], directory / str(row["id"]), ids)
         for row in query(
             tx,
             """SELECT a.id,
-            COALESCE((SELECT max(sequence) FROM evaluation_invocation_events
-              WHERE project_id=:p AND invocation_id=a.id),0) AS legacy_sequence,
             COALESCE((SELECT max(revision) FROM execution_entries
               WHERE project_id=:p AND run_id=:r AND attempt_id=a.id),0) AS revision
             FROM unnest(CAST(:ids AS uuid[])) AS a(id)""",
@@ -62,28 +57,16 @@ def _limits(tx, project, run_id, ids, directory):
 
 
 def _turn_rows(tx, project, run_id, ids):
-    """Merge two indexed streams. An adopted turn's current descriptor wins."""
     cursor, index = UUID(int=0), -1
     while True:
         rows = list(
             query(
                 tx,
-                """WITH old AS (
-              SELECT * FROM evaluation_model_turns
-              WHERE project_id=:p AND root_invocation_id=ANY(CAST(:ids AS uuid[]))
-                AND (root_invocation_id,turn_index)>(:cursor,:index)
-              ORDER BY root_invocation_id,turn_index LIMIT :batch
-            ), current AS (
-              SELECT attempt_id,step_index,descriptor FROM execution_step_states
-              WHERE project_id=:p AND run_id=:r AND attempt_id=ANY(CAST(:ids AS uuid[]))
-                AND (attempt_id,step_index)>(:cursor,:index)
-              ORDER BY attempt_id,step_index LIMIT :batch
-            )
-            SELECT old.*,current.descriptor AS private_descriptor,
-                COALESCE(current.attempt_id,old.root_invocation_id) AS owner,
-                COALESCE(current.step_index,old.turn_index) AS ordinal
-            FROM old FULL JOIN current ON old.root_invocation_id=current.attempt_id
-                AND old.turn_index=current.step_index ORDER BY owner,ordinal LIMIT :batch""",
+                """SELECT DISTINCT ON (attempt_id,step_index) attempt_id,step_index,descriptor
+                FROM execution_step_states
+                WHERE project_id=:p AND run_id=:r AND attempt_id=ANY(CAST(:ids AS uuid[]))
+                  AND (attempt_id,step_index)>(:cursor,:index)
+                ORDER BY attempt_id,step_index,revision DESC LIMIT :batch""",
                 p=project,
                 r=run_id,
                 ids=list(ids),
@@ -93,10 +76,8 @@ def _turn_rows(tx, project, run_id, ids):
             ).mappings()
         )
         for row in rows:
-            row = dict(row)
-            cursor, index = row.pop("owner"), row.pop("ordinal")
-            descriptor = row.pop("private_descriptor")
-            yield cursor, descriptor if descriptor is not None else row
+            cursor, index = row["attempt_id"], row["step_index"]
+            yield cursor, row["descriptor"]
         if len(rows) < BATCH:
             return
 
@@ -128,46 +109,6 @@ def snapshot(journal, run_id, roots, *, turns=()):
                 )
             )
         yield result
-
-
-@current_inputs
-def _old_events(repo, project, root, cursor, end):
-    with read_connection(repo) as tx:
-        access.run_access(repo, tx, project, root["run_id"])
-        return [
-            dict(row)
-            for row in query(
-                tx,
-                """SELECT * FROM evaluation_invocation_events
-            WHERE project_id=:p AND invocation_id=:a AND sequence>:cursor AND sequence<=:end
-            ORDER BY sequence LIMIT :batch""",
-                p=project,
-                a=root["invocation_id"],
-                cursor=cursor,
-                end=end,
-                batch=BATCH,
-            ).mappings()
-        ]
-
-
-def _events(project, root, rows, base):
-    for row in rows:
-        for index, view in enumerate(row["archive_views"]):
-            event = view.get("event")
-            if event is not None:
-                record_id = UUID(view["record_id"])
-                yield (
-                    dict(
-                        project_id=project,
-                        invocation_id=root["invocation_id"],
-                        event_id=uuid5(record_id, "event/3"),
-                        record_id=record_id,
-                        event_kind=event["kind"],
-                        source_turn_index=event.get("source_turn_index"),
-                        sequence=base + row["revision"] * 128 + index,
-                    ),
-                    row,
-                )
 
 
 def _refs(events):
@@ -205,18 +146,13 @@ def _project_events(repo, project, run_id, selected, group, rows):
 
 
 def event_batches(journal, root, limits, *, bodies=True):
-    """Return at most 64 events at a time, keeping legacy and private order."""
-    cursor = -1
-    while limits.legacy_sequence and cursor < limits.legacy_sequence:
-        rows = _old_events(journal.repo, journal.project, root, cursor, limits.legacy_sequence)
-        if not rows:
-            break
-        cursor = rows[-1]["sequence"]
-        yield rows, journal.read_many(_refs(rows)) if bodies else None
+    """Page immutable events up to the captured journal revision."""
     cursor = 0
     while cursor < limits.revision:
         cursor, rows = _event_entries(journal.repo, journal.project, root, cursor, limits, bodies)
-        events = _events(journal.project, root, rows, limits.legacy_sequence)
+        from .state import event_rows
+
+        events = event_rows(journal.project, root, rows)
         for group in batched(events, BATCH):
             page = [event for event, row in group]
             if bodies:

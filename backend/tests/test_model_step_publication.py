@@ -275,9 +275,16 @@ def test_ordinary_counted_turn_uses_prepared_inputs_without_graph_or_history_rer
         assert not many
         statement = sql.lstrip()
         counters["statements"] += 1
-        if "SELECT * FROM evaluation_model_turns" in sql:
-            assert "turn_index=" in sql
-            counters["history"] += 1
+        assert not any(
+            name in sql
+            for name in (
+                "evaluation_model_turns",
+                "evaluation_model_invocations",
+                "evaluation_invocation_events",
+                "execution_provider_calls",
+                "execution_tool_results",
+            )
+        )
         if "data,archive_views FROM execution_entries" in sql:
             assert "step_id=" in sql
         if "INSERT INTO execution_entries " in statement:
@@ -285,10 +292,6 @@ def test_ordinary_counted_turn_uses_prepared_inputs_without_graph_or_history_rer
         if any(
             insert in statement
             for insert in (
-                "INSERT INTO evaluation_model_",
-                "INSERT INTO evaluation_invocation_",
-                "INSERT INTO execution_provider_calls ",
-                "INSERT INTO execution_tool_results ",
                 "INSERT INTO runtime_records ",
                 "INSERT INTO runtime_runtime_refs ",
                 "INSERT INTO runtime_blob_refs ",
@@ -339,7 +342,6 @@ def test_ordinary_counted_turn_uses_prepared_inputs_without_graph_or_history_rer
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", capture)
     assert len(validations) == 0
-    assert counters["history"] == 0  # Count preparation already owns the current physical descriptor.
     assert counters["checkpoints"] == 5
     assert calls == dict(count=history_length + 1, submit=history_length + 1)
     # A single read and a fenced append per durable boundary, including

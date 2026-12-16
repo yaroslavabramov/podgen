@@ -190,7 +190,7 @@ class ExecutionSession:
         return None
 
     def remember_checkpoint(self, command):
-        if command.kind not in ("accounting_correction", "legacy_receipt"):
+        if command.kind != "accounting_correction":
             self._continuation = command.run_id, command.attempt_id, command.entry_id
         for view in command.views:
             payload = view["payload"]
@@ -232,7 +232,7 @@ class ExecutionSession:
                 tx,
                 """SELECT entry_id FROM execution_entries
                 WHERE project_id=:p AND run_id=:r AND attempt_id=:attempt
-                  AND checkpoint_kind NOT IN ('accounting_correction','legacy_receipt')
+                  AND checkpoint_kind <> 'accounting_correction'
                 ORDER BY revision DESC LIMIT 1""",
                 p=self.project,
                 r=run_id,
