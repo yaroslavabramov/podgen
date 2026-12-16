@@ -46,21 +46,6 @@ def entries(journal, *, inherited=None, previous=()):
     yield from own_entries(journal)
 
 
-def load_admission(journal, row):
-    with journal.read_operation():
-        reference = (
-            RuntimeRef.model_validate(row["_admission_ref"])
-            if "_admission_ref" in row
-            else journal.ref(row["record_key"])
-        )
-        journal.repo.authorize_runtime(journal.project, reference)
-        admission = load_batch(journal, [row])[0]
-        admission.text.verify()
-        # Remote verification ends the earlier metadata snapshot.
-        journal.repo.authorize_runtime(journal.project, reference)
-        return admission
-
-
 def load_batch(journal, rows):
     """Load the immutable bindings together. Text ranges verify bytes on first use."""
     refs = [
@@ -81,20 +66,33 @@ def load_batch(journal, rows):
 
 
 def _admission(journal, row, ref, payload):
+    if isinstance(ref, RuntimeRef):
+        binding = payload["report_text_blob"]
+    else:
+        if payload["source_revision_ref"] != row["source"]["source_revision_ref"]:
+            raise ContractError("research_added_source_revision_mismatch")
+        binding = payload["canonical_text_blob"] or payload["content_blob"]
+    admission = from_binding(journal, row, binding)
+    admission.text.authorize()
+    return admission
+
+
+def from_binding(journal, row, binding):
+    """Use the same typed source for a newly admitted value and a recovered row."""
     source = dict(
         row["source"],
         admission_ref=row.get("_admission_ref") or journal.ref(row["record_key"]).model_dump(mode="json"),
     )
-    if isinstance(ref, RuntimeRef):
-        blob = BlobRef.model_validate(payload["report_text_blob"])
-        if blob.sha256 != row["sha256"]:
-            raise ContractError("research_added_report_hash_mismatch")
-    else:
-        if payload["source_revision_ref"] != source["source_revision_ref"]:
-            raise ContractError("research_added_source_revision_mismatch")
-        blob = BlobRef.model_validate(payload["canonical_text_blob"] or payload["content_blob"])
-        if blob.sha256 != row["sha256"]:
-            raise ContractError("research_added_source_hash_mismatch")
+    report = source.get("kind") == "research_report"
+    ref = (
+        RuntimeRef.model_validate(source["report_ref"])
+        if report
+        else ArtifactRef.model_validate(source["representation_ref"])
+    )
+    blob = BlobRef.model_validate(binding)
+    if blob.sha256 != row["sha256"]:
+        raise ContractError(
+            "research_added_report_hash_mismatch" if report else "research_added_source_hash_mismatch"
+        )
     text = verified_text(journal.repo, journal.project, ref, blob)
-    text.authorize()
     return SourceAdmission(source["source_id"], source["title"], text, blob.sha256, ref, source)

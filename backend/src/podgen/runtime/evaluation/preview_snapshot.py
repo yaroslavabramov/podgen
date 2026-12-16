@@ -34,7 +34,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
         "frozen-corpus-tools/7",
         "frozen-corpus-tools/8",
     ):
-        from podgen.research.materials.inheritance import restore
+        from podgen.research.materials.catalog import restore
 
         materials.runtime_admissions[:] = restore(journal, run_id, materials)
         from .research_annex import restore as restore_annex

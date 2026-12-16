@@ -101,15 +101,7 @@ class SourceCorpus:
             self.retrieval = search_type(self.documents, self.cards, retrieval, index=index)
 
     def admit(self, admission):
-        from podgen.persistence.text_source import VerifiedText
-
-        actual = (
-            admission.text.sha256
-            if isinstance(admission.text, VerifiedText)
-            else sha256(admission.text.encode()).hexdigest()
-        )
-        if actual != admission.sha256:
-            raise ContractError("source_admission_hash_mismatch")
+        admission.check_identity()
         report = admission.catalog.get("kind") == "research_report"
         if report and self.fact_input_mode is not None:
             return

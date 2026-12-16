@@ -12,6 +12,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.research.materials import targeted_resolution
 from podgen.research.materials.admissions import admit_report
+from podgen.research.materials.catalog import AdmissionCatalog
 from podgen.research.materials.report_navigation import KEY, VERSION, reported_links, source_links
 from podgen.research.materials.targeted_reparse import cached_result, save_result
 from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
@@ -23,7 +24,10 @@ from tests.support.research_runtime import research_setup
 
 class Store:
     def __init__(self):
+        self.project = uuid4()
         self.run_id = uuid4()
+        self.repo = NS(authorize_runtime_many=lambda *_: None)
+        self.catalog = AdmissionCatalog(self, materials(), {})
         self.records = {}
 
     def read_operation(self):
@@ -63,10 +67,14 @@ def materials():
         status="available",
         document="doc",
     )
-    return NS(shared_ref=Store().ref("shared"), packet=NS(sources=[original]), runtime_admissions=[])
+    return NS(
+        shared_ref=RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
+        packet=NS(sources=[original]),
+        runtime_admissions=[],
+    )
 
 
-def load_fake(store, row):
+def load_fake(store, row, binding):
     source = row["source"]
     return SourceAdmission(
         source["source_id"],
@@ -95,13 +103,8 @@ def test_any_text_delivered_exactly_without_source_acquisition(monkeypatch, text
     store = Store()
     store.text = text
     original = materials()
-    monkeypatch.setattr("podgen.research.materials.admissions.load_admission", load_fake)
+    monkeypatch.setattr("podgen.research.materials.admissions.from_binding", load_fake)
     resolver = NS(materials=original, report_delivery=VERSION)
-    resolver.restore = lambda **kw: tuple(
-        load_fake(store, value)
-        for key, value in store.records.items()
-        if key.startswith("material-admission:")
-    )
     resolver.document = lambda *a: pytest.fail("report delivery fetched a document")
     frozen = deepcopy(saved.records)
     args = dict(question="An important comparison")
@@ -218,7 +221,7 @@ def test_changed_delivery_uses_new_admission_without_replacing_old(monkeypatch):
     saved = child("Preserved report")
     store = Store()
     store.text = saved.text
-    monkeypatch.setattr("podgen.research.materials.admissions.load_admission", load_fake)
+    monkeypatch.setattr("podgen.research.materials.admissions.from_binding", load_fake)
     original = admit_report(store, materials(), saved, "Original question", [])
     new = admit_report(store, materials(), saved, "Original question", [], delivery_contract=VERSION)
     assert original.source_id == "X1" and new.source_id == "X2"
@@ -267,18 +270,11 @@ def test_structured_answer_preserves_literal_locations_and_rejects_fabrication(m
         original_text,
         sha256(original_text.encode()).hexdigest(),
         store.ref("source"),
-        dict(reported_url="https://example.com/original", status="available"),
+        dict(source_id="S11", reported_url="https://example.com/original", status="available"),
     )
-    monkeypatch.setattr("podgen.research.materials.admissions.load_admission", load_fake)
+    monkeypatch.setattr("podgen.research.materials.admissions.from_binding", load_fake)
     resolver = NS(materials=current, report_delivery=VERSION)
-    resolver.restore = lambda **kw: (
-        source,
-        *(
-            load_fake(store, value)
-            for key, value in store.records.items()
-            if key.startswith("material-admission:")
-        ),
-    )
+    store.catalog.open().appended(store.ref("material-admission:0"), source)
     requested = []
 
     def document(*args):
@@ -350,11 +346,11 @@ def test_concurrent_local_recovery_interprets_saved_child_once(monkeypatch):
     mutex = Lock()
 
     @contextmanager
-    def locked():
+    def locked(*, guard):
         with mutex:
             yield
 
-    store.lock = locked
+    store.checkout = locked
     store.put("request:result", dict(status="unresolved", error="targeted_research_invalid_answer"))
     store.put("request:handoff", dict(question="Frozen question"))
     result = MaterialResolution(dict(status="resolved", report_id="X2", **{KEY: VERSION}), ())
@@ -365,7 +361,7 @@ def test_concurrent_local_recovery_interprets_saved_child_once(monkeypatch):
         return result
 
     monkeypatch.setattr("podgen.research.materials.targeted_reparse.resolve_saved", interpret)
-    resolver = NS(report_delivery=VERSION, store=lambda _: store, restore=lambda **kw: ())
+    resolver = NS(report_delivery=VERSION, store=lambda _: store)
     with ThreadPoolExecutor(max_workers=2) as pool:
         answers = list(
             pool.map(lambda _: recover_saved(resolver, store.run_id, "request", lambda: None), range(2))

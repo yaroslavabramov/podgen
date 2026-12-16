@@ -1,6 +1,6 @@
 """Bind one writing command to its admitted documents, including restored follow-ups."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 from podgen.domain.errors import ContractError
@@ -69,11 +69,14 @@ class RunMaterials:
                 fixed_ref=command.fixed_plan_input_ref,
             )
             if getattr(materials.packet, "contract", None) == "research-editorial-input/1":
-                from podgen.research.materials.inheritance import restore
+                from podgen.research.materials.catalog import AdmissionPrefix, restore
 
                 journal = EvaluationJournal(self.repo, command.project_id)
-                materials.runtime_admissions[:] = restore(
-                    journal, command.run_id, materials, parent_run_ids=_parents(command)
+                restored = restore(journal, command.run_id, materials, parent_run_ids=_parents(command))
+                materials = replace(
+                    materials,
+                    runtime_admissions=list(restored),
+                    admission_prefix=AdmissionPrefix(command.run_id, materials.shared_ref, restored),
                 )
             return materials
         loader = load_own_plan_materials if command.plan_mode == "own-plan" else self.materials_loader

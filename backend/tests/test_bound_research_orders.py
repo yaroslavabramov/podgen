@@ -131,7 +131,9 @@ def test_one_local_result_is_reused_without_report_parse_or_document_read(
     resolver.restore(run_id=other, guard=guard)
     unrelated = ResearchJournal(repo, scope[0], uuid4())
     save_report(unrelated, "# Unrelated saved synthesis")
-    assert admit_report(resolver.store(other), materials, unrelated, "Other", []).source_id == "X1"
+    local_store = resolver.store(other)
+    with local_store.checkout():
+        assert admit_report(local_store, materials, unrelated, "Other", []).source_id == "X1"
     local = resolver.resolve("request_research", repeated, operation_id=uuid4(), run_id=other, guard=guard)
     assert local.result["research_order_id"] == identity
     assert counts["parse"] == counts["report_read"] == 2

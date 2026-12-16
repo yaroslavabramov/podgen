@@ -279,7 +279,7 @@ def test_saved_preview_keeps_initial_catalog_after_later_admissions(monkeypatch)
     materials = NS(as_payload=lambda: {}, runtime_admissions=[], shared_ref=None)
     journal.repo.get_runtime = lambda *a: dict(preparation={})
     later = NS(source_id="X2", title="Later question")
-    monkeypatch.setattr("podgen.research.materials.inheritance.restore", lambda *_: (later,))
+    monkeypatch.setattr("podgen.research.materials.catalog.restore", lambda *_: (later,))
     monkeypatch.setattr("podgen.runtime.evaluation.research_annex.restore", lambda *a: None)
     snapshot = load_preview_snapshot(journal, None, journal.root["run_id"], "fact-review", materials)
     assert snapshot.fact_navigation_view == frozen

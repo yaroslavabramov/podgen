@@ -1,11 +1,10 @@
 """Durable, run-scoped document acquisition inside an unfinished editorial check."""
 
 from podgen.research.hosted.corpus_acquisition import CorpusAcquisition
-from podgen.research.hosted.journal import ResearchJournal
 from podgen.sources.acquisition.service import acquire_source
 from podgen.sources.material_requests import MaterialResolution
 
-from .admission_reads import entries
+from .catalog import MaterialJournal, restore
 
 
 class ResearchMaterialResolver:
@@ -34,30 +33,19 @@ class ResearchMaterialResolver:
         self.config = CorpusAcquisition.model_validate(config) if config else None
 
     def store(self, run_id):
-        return ResearchJournal(self.journal.repo, self.journal.project, run_id)
+        return MaterialJournal(self.journal, run_id, self.materials, self.parent_run_ids)
 
     def restore(self, *, run_id, guard):
-        return self.additions(run_id=run_id, previous=(), guard=guard)
-
-    def additions(self, *, run_id, previous, guard):
-        """Read only records after an authorized, gapless prefix of admission references."""
-        from .inheritance import restore
-
         guard()
-        return restore(
-            self.journal, run_id, self.materials, parent_run_ids=self.parent_run_ids, previous=previous
-        )
+        return restore(self.journal, run_id, self.materials, parent_run_ids=self.parent_run_ids)
 
     def resolve(self, name, arguments, *, operation_id, run_id, guard):
-        """Completed research returns the whole catalog. A source request can return one page."""
+        """A resolved request hands the complete ordered catalog to the active writer."""
         guard()
         if self.config is None:
             return MaterialResolution(dict(error="source_acquisition_not_configured"))
         store = self.store(run_id)
-        from .inheritance import freeze
-
-        freeze(self.journal, store, self.materials, guard, self.parent_run_ids)
-        with store.lock():
+        with store.checkout(guard=guard):
             key = "material-request:" + str(operation_id)
             store.put(
                 key + ":request",
@@ -75,7 +63,7 @@ class ResearchMaterialResolver:
                 return MaterialResolution(dict(error="unknown_material_request"))
             saved = store.get(key + ":result")
             if saved:
-                return MaterialResolution(saved, self.restore(run_id=run_id, guard=guard))
+                return MaterialResolution(saved, store.catalog.snapshot(guard))
             source_id, url = arguments.get("source_id"), arguments.get("url")
             if bool(source_id) == bool(url):
                 return MaterialResolution(dict(error="provide_exactly_one_source_id_or_url"))
@@ -90,20 +78,20 @@ class ResearchMaterialResolver:
                 )
             if resolution.result.get("status") != "pending":
                 store.put(key + ":result", resolution.result)
+            if resolution.result.get("status") == "resolved":
+                return MaterialResolution(resolution.result, store.catalog.snapshot(guard))
             return resolution
 
     def _url(self, store, source_id):
         for source in self.materials.packet.sources:
             if source.source_id == source_id:
                 return source.reported_url
-        with store.read_operation():
-            return next(
-                (row["url"] for row in entries(store) if row["source"]["source_id"] == source_id), None
-            )
+        found = store.catalog.open().sources.get(source_id)
+        return found[1].get("reported_url") if found else None
 
     def retain_links(self, store, urls, guard):
         """Admit reported links without opening the writer, ranking text or claiming a read."""
-        with store.lock():
+        with store.checkout(guard=guard):
             results = self.documents(store, urls, guard)
             return {url: row.result.get("source_id") for url, row in zip(urls, results, strict=True)}
 

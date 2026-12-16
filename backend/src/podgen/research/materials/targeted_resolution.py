@@ -78,11 +78,9 @@ def resolve(resolver, store, key, child, arguments, guard):
             title=admitted_report.title,
             **summary,
         ),
-        resolver.restore(run_id=store.run_id, guard=guard),
+        store.catalog.snapshot(guard),
     )
 
 
 def _unfinished(resolver, store, guard, result):
-    return MaterialResolution(
-        dict(result, validation_contract=VERSION), resolver.restore(run_id=store.run_id, guard=guard)
-    )
+    return MaterialResolution(dict(result, validation_contract=VERSION), store.catalog.snapshot(guard))

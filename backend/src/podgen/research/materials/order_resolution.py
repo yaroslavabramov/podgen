@@ -38,7 +38,7 @@ def resolve(resolver, store, call_key, arguments, operation_id, guard):
         save_result(store, key, result_key, saved)
         admissions = resolution.admissions
     else:
-        admissions = resolver.restore(run_id=store.run_id, guard=guard)
+        admissions = store.catalog.snapshot(guard)
     if order:
         guard()
         # Parsing upgrades are append-only. A receipt retains its exact delivery.

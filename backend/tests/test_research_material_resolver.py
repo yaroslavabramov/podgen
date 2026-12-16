@@ -7,6 +7,7 @@ import pytest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.journal import ResearchJournal
+from podgen.research.materials.catalog import AdmissionPrefix
 from podgen.research.materials.preparation import prepare_complete_materials
 from podgen.research.materials.resolver import ResearchMaterialResolver
 from podgen.runtime.evaluation.journal import EvaluationJournal
@@ -138,7 +139,9 @@ def test_reused_plan_freezes_original_admissions_and_reserves_ids(
     ).admissions[0]
     report = ResearchJournal(repo, scope[0], uuid4())
     save_report(report, "# Supplemental\n\nAn exact retained result.")
-    original_report = admit_report(resolver.store(parent_id), materials, report, "Question", [])
+    parent = resolver.store(parent_id)
+    with parent.checkout():
+        original_report = admit_report(parent, materials, report, "Question", [])
     reused = ResearchMaterialResolver(
         journal,
         replace(materials, fixed=SimpleNamespace(source_run_id=parent_id))
@@ -152,9 +155,12 @@ def test_reused_plan_freezes_original_admissions_and_reserves_ids(
     assert inherited[0].catalog["admission_ref"] == first.catalog["admission_ref"]
     later = ResearchJournal(repo, scope[0], uuid4())
     save_report(later, "# Later\n\nThis appeared after child admission.")
-    admit_report(resolver.store(parent_id), materials, later, "Later", [])
+    with parent.checkout():
+        admit_report(parent, materials, later, "Later", [])
     assert reused.restore(run_id=child_id, guard=lambda: None) == inherited
-    own_report = admit_report(reused.store(child_id), materials, later, "Child question", [])
+    child = reused.store(child_id)
+    with child.checkout():
+        own_report = admit_report(child, materials, later, "Child question", [])
     assert own_report.source_id == "X2"
     fetcher.documents["https://example.com/third"] = document(
         "Third source " * 100, url="https://example.com/third"
@@ -173,13 +179,14 @@ def test_reused_plan_freezes_original_admissions_and_reserves_ids(
         "X2",
         "S13",
     ]
-    previous = [RuntimeRef.model_validate(row.catalog["admission_ref"]) for row in inherited]
-    assert reused.additions(run_id=child_id, previous=previous, guard=lambda: None) == (
-        own_report,
-        added.admissions[0],
-    )
+
+    def resume(prior):
+        current = replace(materials, admission_prefix=AdmissionPrefix(child_id, materials.shared_ref, prior))
+        return ResearchMaterialResolver(journal, current).restore(run_id=child_id, guard=lambda: None)
+
+    assert resume(inherited) == added.admissions == (*inherited, own_report, added.admissions[-1])
     with pytest.raises(ContractError, match="research_admission_prefix_mismatch"):
-        reused.additions(run_id=child_id, previous=previous[::-1], guard=lambda: None)
+        resume(inherited[::-1])
     assert len(fetcher.calls) == 3
 
 
@@ -200,11 +207,15 @@ def test_resume_reads_only_new_admissions_and_detects_withdrawn_prefix(repo, sco
         run_id=run,
         guard=lambda: None,
     ).admissions[0]
-    previous = [RuntimeRef.model_validate(first.catalog["admission_ref"])]
+    from dataclasses import replace
+
+    first_ref = RuntimeRef.model_validate(first.catalog["admission_ref"])
+    current = replace(materials, admission_prefix=AdmissionPrefix(run, materials.shared_ref, (first,)))
+    resolver = ResearchMaterialResolver(journal, current)
     original = repo.get_runtime_many
 
     def no_old_rows(project, refs):
-        assert previous[0] not in refs
+        assert first_ref not in refs
         return original(project, refs)
 
     monkeypatch.setattr(repo, "get_runtime_many", no_old_rows)
@@ -213,13 +224,13 @@ def test_resume_reads_only_new_admissions_and_detects_withdrawn_prefix(repo, sco
     started = snapshots.append
     event.listen(repo.database.engine, "begin", started)
     try:
-        assert resolver.additions(run_id=run, previous=previous, guard=lambda: None) == ()
+        assert resolver.restore(run_id=run, guard=lambda: None) == (first,)
     finally:
         event.remove(repo.database.engine, "begin", started)
     assert len(snapshots) == 1
     withdraw_blob(repo, scope[0], first.text.blob)
     with pytest.raises(AccessDenied):
-        resolver.additions(run_id=run, previous=previous, guard=lambda: None)
+        resolver.restore(run_id=run, guard=lambda: None)
 
 
 def test_anchored_targeted_research_uses_special_task_and_validates_retained_excerpt(

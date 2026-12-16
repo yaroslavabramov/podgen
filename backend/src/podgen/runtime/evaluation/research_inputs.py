@@ -8,6 +8,7 @@ from typing import Callable
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_source_reader import SOURCE_REF
+from podgen.research.materials.catalog import AdmissionPrefix
 from podgen.research.materials.contracts import ResearchPacket
 from podgen.research.materials.directory import open_directory
 from podgen.research.materials.sections import partition, source_mapping
@@ -31,6 +32,7 @@ class ResearchMaterials:
     # The immutable input already carries the acquisition contract. Keep it
     # out of model-facing payloads and do not reopen the report to recover it.
     preparation: dict | None = field(default=None, compare=False, repr=False)
+    admission_prefix: AdmissionPrefix | None = field(default=None, compare=False, repr=False)
 
     def for_execution(self, store, run_id):
         """An execution-owned view; its callable checks current rights on every use.

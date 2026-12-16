@@ -88,7 +88,7 @@ def admit_line_result(resolver, store, child, result, arguments, guard):
             )
             return MaterialResolution(
                 dict(status="unresolved", reason=reason, title=arguments["question"]),
-                resolver.restore(run_id=store.run_id, guard=guard),
+                store.catalog.snapshot(guard),
             )
         reason = "open_leads_only"
     sources = {}
@@ -113,4 +113,4 @@ def _deliver(resolver, store, child, arguments, guard, source_map, reason=None):
     )
     if reason:
         receipt["reason"] = reason
-    return MaterialResolution(receipt, resolver.restore(run_id=store.run_id, guard=guard))
+    return MaterialResolution(receipt, store.catalog.snapshot(guard))

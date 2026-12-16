@@ -71,7 +71,7 @@ class RunSourceReader:
 
         if self.resolver.research_backend not in (BATCH_READS, SYNTHESIS, EXA):
             return [self.read(url, start, window) for url, start in requests]
-        with self.store.lock():
+        with self.store.checkout(guard=self.guard):
             resolutions = self.resolver.documents(self.store, [url for url, _ in requests], self.guard)
             return [
                 self._window(url, start, window, resolution)
@@ -79,7 +79,7 @@ class RunSourceReader:
             ]
 
     def read(self, url, start, window):
-        with self.store.lock():
+        with self.store.checkout(guard=self.guard):
             return self._window(url, start, window, self.resolver.document(self.store, url, self.guard))
 
     def _window(self, url, start, window, resolution):

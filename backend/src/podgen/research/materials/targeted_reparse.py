@@ -117,7 +117,7 @@ def recover_saved(resolver, run_id, key, guard):
         raise ContractError("research_report_delivery_opt_in_required")
     guard()
     store = resolver.store(run_id)
-    with store.lock():
+    with store.checkout(guard=guard):
         handoff = store.get(key + ":handoff")
         if not handoff or store.get(key + ":result") is None:
             raise ContractError("research_report_delivery_saved_result_missing")
@@ -127,7 +127,7 @@ def recover_saved(resolver, run_id, key, guard):
         )
         if saved is not None:
             guard()
-            return MaterialResolution(saved, resolver.restore(run_id=run_id, guard=guard))
+            return MaterialResolution(saved, store.catalog.snapshot(guard))
         resolution = resolve_saved(resolver, store, key, arguments, guard)
         guard()
         save_result(store, key, result_key, resolution.result)

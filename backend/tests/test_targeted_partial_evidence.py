@@ -76,7 +76,7 @@ def test_partial_evidence_is_retained_without_admitting_answer_or_repeating_rese
     if cached:
         store.put(key + ":result", old)
         monkeypatch.setattr(
-            "podgen.research.materials.research_requests.prepare",
+            "podgen.research.materials.followup.prepare",
             lambda *a, **kw: pytest.fail("saved request reconstructed"),
         )
     frozen = child.get("manifest"), child.get("result")

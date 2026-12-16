@@ -20,7 +20,7 @@ def originals(resolver, store, answer, guard):
                 ),
             )
         )
-    admissions = {a.source_id: a for a in resolver.restore(run_id=store.run_id, guard=guard)}
+    admissions = {a.source_id: a for a in store.catalog.snapshot(guard)}
     by_path = {d.path: d for d in resolver.materials.documents}
     if len(by_path) != len(resolver.materials.documents):
         raise ContractError("targeted_research_document_binding_mismatch")

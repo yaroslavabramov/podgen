@@ -2,10 +2,12 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from hashlib import sha256
 from typing import Protocol
 from uuid import UUID
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.domain.errors import ContractError
 from podgen.persistence.text_source import VerifiedText
 
 
@@ -18,6 +20,19 @@ class SourceAdmission:
     reference: ArtifactRef | RuntimeRef
     catalog: dict = field(default_factory=dict)
 
+    def check_identity(self):
+        if isinstance(self.text, VerifiedText):
+            actual = self.text.sha256
+        else:
+            actual = sha256(self.text.encode()).hexdigest()
+        if self.sha256 != actual:
+            raise ContractError("source_admission_hash_mismatch")
+
+    def verify(self):
+        self.check_identity()
+        if isinstance(self.text, VerifiedText):
+            self.text.verify()
+
 
 @dataclass(frozen=True)
 class MaterialResolution:
@@ -27,11 +42,13 @@ class MaterialResolution:
 
 
 class MaterialResolver(Protocol):
-    def restore(self, *, run_id: UUID, guard: Callable[[], None]) -> tuple[SourceAdmission, ...]: ...
+    """resolve supplies a complete ordered catalog on update, or no admissions on no change.
 
-    def additions(
-        self, *, run_id: UUID, previous: list[RuntimeRef], guard: Callable[[], None]
-    ) -> tuple[SourceAdmission, ...]: ...
+    The internal single-document acquisition result carries that document only.
+    The writer receives a catalog after the complete request has been resolved.
+    """
+
+    def restore(self, *, run_id: UUID, guard: Callable[[], None]) -> tuple[SourceAdmission, ...]: ...
 
     def resolve(
         self,

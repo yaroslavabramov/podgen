@@ -34,7 +34,7 @@ def resolve(resolver, store, child, arguments, guard):
         delivery_contract=resolver.report_delivery,
     )
     structured = _structured(resolver, store, text, guard)
-    admissions = resolver.restore(run_id=store.run_id, guard=guard)
+    admissions = store.catalog.snapshot(guard)
     start, end = excerpt_range(text, arguments["question"])
     # The receipt owns this exact delivery. Later admissions may improve source navigation,
     # but cannot replace the report bytes, question or delivered excerpt.
