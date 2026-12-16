@@ -5,8 +5,7 @@ from uuid import UUID
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import json_text, query
-
-from .descriptors import DescriptorCache
+from podgen.persistence.execution.descriptors import DescriptorCache
 
 OUTPUTS = {"writing-evaluation-output-v1", "independent-reading-output/1"}
 

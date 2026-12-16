@@ -10,9 +10,9 @@ from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import bind, normalize
 from podgen.persistence.execution.live import authorize
-from podgen.persistence.execution.objects import OwnedBlob
 from podgen.persistence.read_authorization import authorized_read
 from tests.support.execution_input_sets import inputs, isolated_series, publish, source
+from tests.support.legacy_execution.objects import OwnedBlob
 
 
 @pytest.mark.parametrize(

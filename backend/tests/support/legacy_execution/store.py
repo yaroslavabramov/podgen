@@ -8,15 +8,15 @@ from podgen.persistence.access_facts import access_facts
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.classification import protect_owned
 from podgen.persistence.database import json_text, one, query
+from podgen.persistence.execution.descriptors import DescriptorCache
+from podgen.persistence.execution.live import authorize
+from podgen.persistence.execution.parents import authorize_parents
 from podgen.persistence.project_access import require_evaluation
 from podgen.persistence.read_authorization import invalidate_publication_facts
 
 from .control import Controls
 from .control_bundle import narrow
-from .descriptors import DescriptorCache
-from .live import authorize
 from .objects import OwnedBlob
-from .parents import authorize_parents
 
 
 def append(repo, tx, project, run_id, set_id, records, owned_blobs, *, metadata=None):

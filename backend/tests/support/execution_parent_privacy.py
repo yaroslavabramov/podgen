@@ -14,11 +14,11 @@ from podgen.persistence.database import one, query
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind, refresh
 from podgen.persistence.execution.live import authorize
-from podgen.persistence.execution.objects import OwnedBlob
-from podgen.persistence.execution.store import append
 from podgen.persistence.read_authorization import authorized_read
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.factories import Factory
+from tests.support.legacy_execution.objects import OwnedBlob
+from tests.support.legacy_execution.store import append
 
 
 class SavedExchange:

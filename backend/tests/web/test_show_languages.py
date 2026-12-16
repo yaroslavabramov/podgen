@@ -9,7 +9,6 @@ from podgen.audio.recognition.fish import prepare as recognition_request
 from podgen.audio.synthesis.contracts import MODELS, SynthesisInput
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.runtime.models.contracts import WireReply
-from podgen.web.auditions.preparation import prepare
 from podgen.web.casting.compilation import default_cast
 from podgen.web.casting.samples import specification
 from podgen.web.casting_routes import AuditionInput
@@ -20,6 +19,7 @@ from podgen.writing.recording import TELLER
 from tests.episode_production_support import Speech, setup_episode
 from tests.support.casting import ConversationProvider, Voices
 from tests.support.dialogue_recording import HOSTS
+from tests.support.legacy_audition import prepare
 from tests.support.web_worker import claim_preview, run_preview
 
 

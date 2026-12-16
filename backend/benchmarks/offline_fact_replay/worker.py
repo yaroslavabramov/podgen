@@ -15,7 +15,6 @@ from podgen.domain.canonical import digest
 from podgen.persistence import classification, privacy_graph, runtime_publication
 from podgen.persistence.database import Database, query
 from podgen.persistence.execution import inputs as execution_inputs
-from podgen.persistence.execution import store as execution_store
 from podgen.persistence.private_journal import transaction_scope
 from podgen.persistence.private_journal import writer as private_writer
 from podgen.persistence.repository import Repository
@@ -121,7 +120,6 @@ def instrument_function(module, name, tag):
 instrument_function(runtime_publication, "validate_runtime_inputs", "legacy_input_union")
 instrument_function(execution_inputs, "replace_expansion", "prepare_input_expansion")
 instrument_function(execution_inputs, "compile_resources", "compile_input_resources")
-instrument_function(execution_store, "append", "legacy_execution_append")
 instrument_function(private_writer, "preflight", "private_upload_preflight")
 instrument_function(private_writer, "authorize_command", "private_checkpoint_authorization")
 instrument_function(private_writer, "register", "private_object_registration")

@@ -9,7 +9,6 @@ from pydantic import ValidationError
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production.journal import ProductionJournal
-from podgen.web.auditions.preparation import prepare
 from podgen.web.auditions.voice import prepare as prepare_voice
 from podgen.web.casting.compilation import compile_production, default_cast, normalize
 from podgen.web.casting.contracts import CastInput
@@ -20,6 +19,7 @@ from podgen.writing.hosts import ShowHosts
 from tests.episode_production_support import Speech, setup_episode
 from tests.support.casting import ConversationProvider, Voices
 from tests.support.dialogue_recording import HOSTS
+from tests.support.legacy_audition import prepare
 from tests.support.web_worker import claim_preview, run_preview
 
 

@@ -5,7 +5,7 @@ from hashlib import sha256
 import numpy as np
 
 from podgen.retrieval.chunks import Chunk
-from podgen.retrieval.lexical import rank
+from tests.support.lexical import rank
 
 
 class MemoryIndex:

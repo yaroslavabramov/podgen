@@ -1,4 +1,4 @@
-"""Provider-free admission and exact native request preparation before consent."""
+"""Build archived show-audition/1 entries to exercise replay compatibility."""
 
 from decimal import Decimal
 from uuid import uuid5
@@ -10,11 +10,10 @@ from podgen.domain.errors import ContractError
 from podgen.episodes.production.providers import model_provider
 from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
 from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.web.auditions import story
+from podgen.web.casting.compilation import compile_production, normalize, semantics
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.prompts.snapshot import instruction_snapshot
-
-from ..casting.compilation import compile_production, normalize, semantics
-from . import story
 
 VERSION = "show-audition/1"
 

@@ -75,11 +75,11 @@ def test_publication_descriptor_rollback_and_warm_checkpoint_query_bound(repo, s
     assert journal.read(ref)["data"]["code"] == "synthetic"
     assert journal.execution.current_head(root["run_id"])["revision"] == before["revision"] + 1
 
-    def forbidden(*args, **kwargs):
-        pytest.fail("private checkpoint used the legacy execution writer or control graph")
+    # The legacy writer is deliberately available to migration fixtures only.
+    from importlib.util import find_spec
 
-    monkeypatch.setattr("podgen.persistence.execution.control_bundle.query", forbidden)
-    monkeypatch.setattr("podgen.persistence.execution.store.append", forbidden)
+    assert find_spec("podgen.persistence.execution.store") is None
+    assert find_spec("podgen.persistence.execution.control_bundle") is None
     tj.event(turn, "failure", data=dict(code="still synthetic"))
     with repo.database.transaction() as tx:
         query(

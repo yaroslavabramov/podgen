@@ -1386,7 +1386,6 @@ dependencies = [
     { name = "pypdfium2" },
     { name = "python-dotenv" },
     { name = "rfc8785" },
-    { name = "snowballstemmer" },
     { name = "sqlalchemy" },
     { name = "tokenizers" },
     { name = "trafilatura" },
@@ -1404,6 +1403,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "ruff" },
+    { name = "snowballstemmer" },
 ]
 
 [package.metadata]
@@ -1432,7 +1432,6 @@ requires-dist = [
     { name = "pypdfium2", specifier = ">=5.15.2,<6" },
     { name = "python-dotenv", specifier = ">=1,<2" },
     { name = "rfc8785", specifier = ">=0.1.4,<1" },
-    { name = "snowballstemmer", specifier = ">=3,<4" },
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
     { name = "tokenizers", specifier = ">=0.22,<1" },
     { name = "trafilatura", specifier = ">=2,<3" },
@@ -1446,6 +1445,7 @@ dev = [
     { name = "pytest", specifier = ">=8,<9" },
     { name = "pytest-asyncio", specifier = ">=0.24,<2" },
     { name = "ruff", specifier = ">=0.9,<1" },
+    { name = "snowballstemmer", specifier = ">=3,<4" },
 ]
 
 [[package]]

@@ -344,7 +344,8 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
 
 
 def test_runtime_controls_added_after_insert_invalidate_incomplete_parent_privacy(exchange, monkeypatch):
-    from podgen.persistence.execution import parents, store
+    from podgen.persistence.execution import parents
+    from tests.support.legacy_execution import store
 
     saved = exchange
     ref = reference()

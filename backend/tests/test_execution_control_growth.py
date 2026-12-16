@@ -8,8 +8,8 @@ import pytest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
-from podgen.persistence.execution import control_bundle
 from podgen.persistence.execution.inputs import bind
+from tests.support.legacy_execution import control_bundle
 from tests.support.model_step_publication import create_run
 
 

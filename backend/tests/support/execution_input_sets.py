@@ -6,7 +6,7 @@ from uuid import uuid4
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import bind, refresh
-from podgen.persistence.execution.store import append
+from tests.support.legacy_execution.store import append
 from tests.support.model_step_publication import setup
 
 
