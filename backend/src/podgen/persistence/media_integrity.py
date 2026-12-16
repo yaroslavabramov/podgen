@@ -34,24 +34,28 @@ def media_derivation(repo, key):
                 raise
 
 
-def register_media(tx, project, rows, checksums):
-    # Only rows we actually won get a derivative. A concurrent winner owns its
-    # own checksums. Nothing is published before the original blob commits.
-    result = query(
-        tx,
-        """WITH batch AS MATERIALIZED (
-            SELECT * FROM unnest(CAST(:keys AS text[]), CAST(:sha AS text[]), CAST(:sizes AS bigint[]),
-                                 CAST(:types AS text[]), CAST(:blocks AS bytea[]))
-            AS b(storage_key,sha256,byte_length,media_type,hashes)
-        ), added AS (
+MEDIA_BATCH = """
+batch AS MATERIALIZED (
+    SELECT * FROM unnest(CAST(:keys AS text[]), CAST(:sha AS text[]), CAST(:sizes AS bigint[]),
+                         CAST(:types AS text[]), CAST(:blocks AS bytea[]))
+    AS b(storage_key,sha256,byte_length,media_type,hashes)
+)
+"""
+
+
+def media_registration(project, rows, checksums, *, source="batch"):
+    """Only the actual INSERT winner publishes its immutable block index."""
+    sql = f"""
+        added AS (
             INSERT INTO blobs(project_id,storage_key,sha256,byte_length,media_type)
-            SELECT :p,storage_key,sha256,byte_length,media_type FROM batch
+            SELECT :p,storage_key,sha256,byte_length,media_type FROM {source}
             ON CONFLICT DO NOTHING RETURNING *
         ), derived AS (
             INSERT INTO media_block_hashes(project_id,storage_key,block_bytes,hashes)
             SELECT project_id,storage_key,:size,hashes FROM added JOIN batch USING(storage_key)
             WHERE hashes IS NOT NULL
-        ) SELECT * FROM added""",
+        )"""
+    return sql, dict(
         p=project,
         size=BLOCK_BYTES,
         keys=[r["storage_key"] for r in rows],
@@ -60,7 +64,11 @@ def register_media(tx, project, rows, checksums):
         types=[r["media_type"] for r in rows],
         blocks=checksums,
     )
-    return list(result.mappings())
+
+
+def register_media(tx, project, rows, checksums):
+    sql, params = media_registration(project, rows, checksums)
+    return list(query(tx, f"WITH {MEDIA_BATCH},{sql} SELECT * FROM added", **params).mappings())
 
 
 def _lookup(tx, project, ref):

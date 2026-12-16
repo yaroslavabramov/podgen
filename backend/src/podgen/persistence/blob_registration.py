@@ -1,0 +1,86 @@
+"""One identity and access policy before storage and at the publication fence."""
+
+from podgen.domain.contracts.common import BlobRef
+
+from .blob_access import validate_identity
+from .database import json_text, query
+from .media_integrity import MEDIA_BATCH, media_registration
+from .project_access import LOCK_MEMBER, WRITE_ROLES
+
+_INSPECT = """
+SELECT wanted.sha256,wanted.media_type,m.role,b.storage_key,b.byte_length,
+    EXISTS(SELECT 1 FROM protected_byte_hashes c WHERE c.project_id=:p AND c.sha256=wanted.sha256) AS evaluator_only,
+    EXISTS(SELECT 1 FROM blob_access_revocations v WHERE v.project_id=:p AND v.sha256=wanted.sha256) AS access_revoked
+FROM {batch} AS wanted
+LEFT JOIN {member} m ON true
+LEFT JOIN blobs b ON b.project_id=:p AND b.sha256=wanted.sha256 AND b.media_type=wanted.media_type
+"""
+
+
+def _checked(repo, rows):
+    found = {}
+    for row in rows:
+        role = repo._require_role(row["role"], write=True)
+        validate_identity(
+            evaluator_only=row["evaluator_only"],
+            access_revoked=row["access_revoked"],
+            purpose=repo.purpose,
+            role=role,
+        )
+        if row["storage_key"] is not None:
+            found[row["sha256"], row["media_type"]] = BlobRef(
+                **{key: row[key] for key in ("storage_key", "sha256", "byte_length", "media_type")}
+            )
+    return found
+
+
+def inspect_batch(repo, tx, project, staged):
+    identities = {(item.sha256, item.media_type) for item in staged}
+    sql = _INSPECT.format(
+        batch="(SELECT * FROM jsonb_to_recordset(CAST(:identities AS jsonb)) AS t(sha256 text,media_type text))",
+        member="(SELECT role FROM project_members WHERE project_id=:p AND actor_id=:actor)",
+    )
+    rows = query(
+        tx,
+        sql,
+        p=project,
+        actor=repo.actor_id,
+        identities=json_text([dict(sha256=sha, media_type=media) for sha, media in identities]),
+    ).mappings()
+    return _checked(repo, rows)
+
+
+def acquire_bindings(repo, tx, project, published, staged):
+    """Lock the member, inspect winners and register new bytes in one snapshot.
+
+    The transaction rolls back on any failed identity check. A competing
+    legacy key must still be verified outside SQL before the receipt commits.
+    """
+    blocks = {(x.sha256, x.media_type): x.block_hashes for x in staged}
+    registration, params = media_registration(
+        project,
+        [ref.model_dump() for ref in published.values()],
+        [blocks[key] for key in published],
+        source="candidates",
+    )
+    inspection = _INSPECT.format(batch="batch", member="member")
+    rows = (
+        query(
+            tx,
+            f"""WITH {LOCK_MEMBER}, {MEDIA_BATCH}, inspected AS MATERIALIZED ({inspection}),
+        candidates AS (
+            SELECT b.* FROM batch b JOIN inspected i USING(sha256,media_type)
+            WHERE i.storage_key IS NULL AND i.role=ANY(:writers)
+        ), {registration}
+        SELECT i.sha256,i.media_type,i.role,i.evaluator_only,i.access_revoked,
+            COALESCE(i.storage_key,a.storage_key) AS storage_key,
+            COALESCE(i.byte_length,a.byte_length) AS byte_length
+        FROM inspected i LEFT JOIN added a USING(sha256,media_type)""",
+            actor=repo.actor_id,
+            writers=list(WRITE_ROLES),
+            **params,
+        )
+        .mappings()
+        .all()
+    )
+    return dict(role=rows[0]["role"]), _checked(repo, rows)
