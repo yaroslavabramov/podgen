@@ -6,6 +6,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.project_access import EVALUATION_ROLES, require_evaluation
+from podgen.persistence.text_source import text_projections
 
 from .control import ProductionPaused, ProductionSuperseded
 from .progress import initial_checkpoint
@@ -15,10 +16,13 @@ FINISHED = ("assembled", "accepted")
 
 
 class ProductionJournal:
-    def __init__(self, repo, project, run_id):
+    def __init__(self, repo, project, run_id, *, lease_guard=None):
+        self.lease_guard = lease_guard
         self.repo, self.project, self.run_id = repo, project, run_id
 
     def _row(self, tx, *, lock=False, control_only=False):
+        if lock and self.lease_guard is not None:
+            self.lease_guard(tx)
         fields = "r.epoch,r.desired_state" if control_only else "r.*"
         row = one(
             tx,
@@ -106,17 +110,26 @@ class ProductionJournal:
         )
         return dict(updated)
 
-    def request(self, desired):
+    def request(self, desired, *, tx=None, settled=False, cancel_revision=None):
         if desired not in ("running", "paused"):
             raise ContractError("episode_invalid_desired_state")
-        with self.repo.database.transaction() as tx:
-            row = self._row(tx, lock=True)
-            if row["status"] in FINISHED:
-                return row
-            status = row["status"]
-            if desired == "paused" and status not in (*FINISHED, "paused"):
+        if tx is None:
+            with self.repo.database.transaction() as connection:
+                return self.request(desired, tx=connection, settled=settled, cancel_revision=cancel_revision)
+        row = self._row(tx, lock=True)
+        if row["status"] in FINISHED:
+            return row
+        status, epoch = row["status"], row["epoch"]
+        if desired == "paused":
+            if settled:
+                status = "paused"
+            elif status != "paused":
                 status = "pause_requested"
-            return self._write(tx, row, desired_state=desired, status=status)
+            if cancel_revision == row["revision"] and row["desired_state"] == "paused":
+                # A consumer has picked up a resume but hasn't entered claim().
+                # Even a repeated pause must invalidate that pending authorization.
+                epoch += 1
+        return self._write(tx, row, desired_state=desired, status=status, epoch=epoch)
 
     def claim(self, *, resume_revision=None):
         with self.repo.database.transaction() as tx:
@@ -174,6 +187,7 @@ class ProductionJournal:
             if not one(tx, "SELECT pg_try_advisory_lock(hashtextextended(:key,0)) held", key=key)["held"]:
                 raise Conflict("episode_production_busy")
             try:
-                yield
+                with text_projections():
+                    yield
             finally:
                 query(tx, "SELECT pg_advisory_unlock(hashtextextended(:key,0))", key=key)

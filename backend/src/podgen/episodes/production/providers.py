@@ -5,7 +5,7 @@ import os
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import Repository
 from podgen.research.exa.client import KEY as EXA_KEY
-from podgen.runtime.evaluation.profiles import load_profile
+from podgen.runtime.evaluation.profiles import load_profiles
 
 
 def credentials(repo, project, settings, progress=None):
@@ -15,13 +15,13 @@ def credentials(repo, project, settings, progress=None):
         required.add(EXA_KEY)
     if settings.audio_verification is not None:
         required.add(settings.audio_verification.credential_env)
-    for ref, stage in (
-        (settings.writer_profile_ref, "draft"),
-        (settings.reviewer_profile_ref, "fact-review"),
-        (settings.planner_profile_ref, "plan"),
-        (settings.plan_reviewer_profile_ref, "plan-review"),
-    ):
-        profile = load_profile(generation, project, ref, stage)
+    roles = {
+        "draft": settings.writer_profile_ref,
+        "fact-review": settings.reviewer_profile_ref,
+        "plan": settings.planner_profile_ref,
+        "plan-review": settings.plan_reviewer_profile_ref,
+    }
+    for profile in load_profiles(generation, project, roles).values():
         required.add({"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}[profile.provider])
     if any(not os.environ.get(key) for key in required):
         raise ContractError("episode_provider_credential_missing")

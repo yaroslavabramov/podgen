@@ -36,7 +36,6 @@ def execute(store, job, model_provider=None, audio_transport=None):
     started = time.monotonic()
 
     def guard():
-        store.get(job["audition_id"])
         if time.monotonic() - started > command.limits.max_elapsed_seconds:
             raise ContractError("audition_time_limit_exceeded")
 
@@ -103,25 +102,21 @@ def execute(store, job, model_provider=None, audio_transport=None):
             raise ContractError("audition_audio_" + rendered.status)
         saved = audio.base.read(RuntimeRef.model_validate(rendered.result_ref))
         names = {h.speaker_id: h.display_name for h in production.hosts.hosts} if production.hosts else {}
-        store.finish(
-            job,
-            "completed",
-            result=dict(
-                kind="preview",
-                preview_version=VERSION,
-                master=rendered.result_ref,
-                script_ref=result.ref.model_dump(mode="json"),
-                audio_run_id=str(audio.run_id),
-                audio_sha256=saved["blind_audio_blob"]["sha256"],
-                utterances=[
-                    dict(speaker=names.get(u["speaker"], u["speaker"]), text=u["text"])
-                    for u in output["utterances"]
-                ],
-                cost=dict(
-                    text_usd=str(Decimal(text_cost) / 1000000) if text_cost is not None else None,
-                    audio_usd=str(rendered.committed_usd),
-                    invoice_verified=False,
-                ),
+        return dict(
+            kind="preview",
+            preview_version=VERSION,
+            master=rendered.result_ref,
+            script_ref=result.ref.model_dump(mode="json"),
+            audio_run_id=str(audio.run_id),
+            audio_sha256=saved["blind_audio_blob"]["sha256"],
+            utterances=[
+                dict(speaker=names.get(u["speaker"], u["speaker"]), text=u["text"])
+                for u in output["utterances"]
+            ],
+            cost=dict(
+                text_usd=str(Decimal(text_cost) / 1000000) if text_cost is not None else None,
+                audio_usd=str(rendered.committed_usd),
+                invoice_verified=False,
             ),
         )
     except RunFailure as error:

@@ -15,20 +15,10 @@ from podgen.runtime.evaluation.service import WritingEvaluation
 
 
 def execute(store, job, *, paid, model_provider=None, audio_transport=None):
-    from podgen.domain.dispatch import bind
-
-    with bind(lambda *_: store.get(job["audition_id"])):
-        return _execute(store, job, paid=paid, model_provider=model_provider, audio_transport=audio_transport)
-
-
-def _execute(store, job, *, paid, model_provider=None, audio_transport=None):
     if not paid:
         raise ContractError("paid_previews_disabled")
-    # Reauthorize the saved owner at execution time, not from the enqueue snapshot.
-    row = store.get(job["audition_id"])
-    if row["status"] == "completed":
-        return
-    if row["status"] != "running":
+    row = job
+    if row["status"] != "running" or row["claim_token"] is None:
         raise Conflict("audition_not_claimed")
     if row["prepared"].get("kind") == "voice":
         from .voice import execute as execute_voice
@@ -81,6 +71,6 @@ def _execute(store, job, *, paid, model_provider=None, audio_transport=None):
             ),
             audio_sha256=saved["master_pcm_blob"]["sha256"],
         )
-        store.finish(job, "completed", result=value)
+        return value
     except RunFailure as error:
         raise ContractError(error.code) from error

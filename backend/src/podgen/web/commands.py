@@ -5,8 +5,14 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production import budget_recovery, providers, review
 from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.journal import ProductionJournal
+from podgen.episodes.production.prepare import prepare_research_child
 from podgen.episodes.production.service import EpisodeProduction
+from podgen.persistence.database import one
 from podgen.runtime.evaluation.total_input_recovery import COST_FAILURE
+
+from .command_admission import lock_run
+from .identity import audit
+from .jobs import COMMANDS, transitions
 
 PRODUCTION_COMMANDS = ("run", "resume", "continue_budget")
 
@@ -53,43 +59,83 @@ def validate(row, operation, payload, *, paid):
         raise ContractError("findings_only_valid_for_repair")
 
 
-def execute(repo, project, job, *, paid):
+def pause(store, run_id):
+    """Cancel a pending command or stop at the next safe boundary, atomically."""
+    journal = ProductionJournal(store.repo, store.project, run_id)
+    with store.repo.database.transaction() as tx:
+        store.authorize(tx, write=True)
+        lock_run(tx, store.project, run_id)
+        row = one(
+            tx,
+            """SELECT * FROM web_commands WHERE project_id=:p AND actor_id=:a AND run_id=:r
+                AND status IN ('queued','running') FOR UPDATE""",
+            p=store.project,
+            a=store.repo.actor_id,
+            r=run_id,
+        )
+        if row and row["operation"] not in PRODUCTION_COMMANDS:
+            raise Conflict("episode_not_pausable")
+        if row and row["status"] == "queued":
+            transitions.finish(tx, COMMANDS.job(row), store.funding, "cancelled")
+        current = journal.request(
+            "paused",
+            tx=tx,
+            settled=not row or row["status"] == "queued",
+            cancel_revision=row["payload"]["expected_revision"]
+            if row and row["status"] == "running"
+            else None,
+        )
+        audit.record(tx, store, "pause", run_id, revision=current["revision"])
+        return current
+
+
+def execute(repo, project, job, *, paid, lease_guard):
     from uuid import UUID
 
-    journal = ProductionJournal(repo, project, job["run_id"])
+    journal = ProductionJournal(repo, project, job["run_id"], lease_guard=lease_guard)
     operation, payload = job["operation"], job["payload"]
     if operation in PRODUCTION_COMMANDS:
-        # The production service owns its own lock, journals, dispatch guards and uncertain outcomes.
         row = journal.read()
-        # A pause submitted after queueing vetoes dispatch. Complete the control
-        # operation without treating the user's deliberate pause as a failure.
-        if (
-            row["status"] not in ("assembled", "accepted")
-            and row["desired_state"] == "paused"
-            and (operation == "run" or row["revision"] != payload["expected_revision"])
-        ):
-            return journal.transition(row["epoch"], row["progress"], row["phase"], "paused")
-        validate(row, operation, payload, paid=paid)
+        delayed = job["resume_revision"] is not None
+        revision = job["resume_revision"] if delayed else payload["expected_revision"]
+        if row["desired_state"] == "paused" and (operation == "run" or row["revision"] != revision):
+            return row
+        if delayed:
+            if row["status"] != "waiting" or row["revision"] != revision:
+                raise Conflict("episode_changed_reload_before_action")
+        else:
+            validate(row, operation, payload, paid=paid)
         settings = ProductionConfig.model_validate(row["configuration"]).settings
         providers.credentials(repo, project, settings, row["progress"])
-        if operation == "resume":
-            journal.request("running")
-        options = {}
-        if operation == "continue_budget":
+        if row["phase"] == "research" and not delayed and not row["progress"].get("research_status"):
+            prepare_research_child(journal, row)
+        options = dict(wait=False, resume_revision=revision)
+        if operation == "continue_budget" and not delayed:
             options["budget_extension"] = budget_recovery.Extension(
-                expected_revision=payload["expected_revision"],
+                expected_revision=revision,
                 stop_id=payload["budget_stop_id"],
                 max_total_usd=payload["max_total_usd"],
             )
-        return EpisodeProduction(
+        production = EpisodeProduction(
             repo,
             project,
             job["run_id"],
+            lease_guard=lease_guard,
             research_provider=providers.research_provider(settings),
             model_provider=providers.model_provider,
             audio_transport=providers.audio_transport(),
             recognition_transport=providers.recognition_transport(settings),
-        ).run(**options)
+        )
+        try:
+            return production.run(**options)
+        except Conflict as error:
+            if error.code == "episode_changed_reload_before_action":
+                # Pause can win during profile checks or research preparation,
+                # after the first read but before the native coordinator claim.
+                current = journal.read()
+                if current["desired_state"] == "paused":
+                    return current
+            raise
     with journal.lock():
         row = journal.read()
         validate(row, operation, payload, paid=paid)

@@ -1,0 +1,66 @@
+"""Own the execution context of exactly one claim, including all dispatch checks."""
+
+import logging
+from dataclasses import dataclass
+from functools import partial
+from uuid import UUID
+
+from podgen.domain.dispatch import DispatchStopped, bind
+from podgen.domain.errors import ContractError, RunFailure
+from podgen.persistence.repository import Repository
+from podgen.persistence.text_source import text_projections
+
+from .queue import Queue
+from .scheduling import AUDITIONS, lane_for
+from .transitions import JobStopped, LeaseLost
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class AuditionRun:
+    repo: Repository
+    project: UUID
+    queue: Queue
+
+    def progress(self, job, phase):
+        self.queue.progress(job, phase)
+
+
+def execute(queue, job, command, audition):
+    repo = queue.repository(job)
+    preview = lane_for(job) == AUDITIONS
+    code, result = None, None
+    status = "completed" if preview else "succeeded"
+    try:
+        # A delayed task or duplicate delivery must not even start native work.
+        with queue.database.transaction() as tx:
+            queue.fence(tx, job)
+        with (
+            text_projections(),
+            bind(
+                lambda kind, identity: queue.dispatch(None, job, kind, identity),
+                commit=lambda tx, kind, identity: queue.dispatch(tx, job, kind, identity),
+            ),
+        ):
+            if preview:
+                result = audition(AuditionRun(repo, job["project_id"], queue), job, paid=queue.previews)
+            else:
+                result = command(
+                    repo, job["project_id"], job, paid=queue.paid, lease_guard=partial(queue.fence, job=job)
+                )
+    except LeaseLost:
+        return
+    except JobStopped as error:
+        status, code = "interrupted", error.code
+    except DispatchStopped:
+        status, code = "interrupted", "job_dispatch_stopped"
+    except (ContractError, RunFailure) as error:
+        status, code = "failed", error.code
+    except Exception as error:
+        log.error("Job execution failed (%s)", type(error).__name__)
+        status, code = "interrupted", "worker_interrupted"
+    try:
+        return queue.finish(job, status, code, result)
+    except LeaseLost:
+        return

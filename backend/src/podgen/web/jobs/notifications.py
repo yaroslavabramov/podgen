@@ -1,0 +1,80 @@
+"""One disposable LISTEN session per consumer. Only committed rows carry work."""
+
+import logging
+from threading import Thread
+
+import psycopg
+
+from podgen.persistence.database import one
+
+from .scheduling import AUDITIONS, COMMANDS
+
+log = logging.getLogger(__name__)
+
+
+def _key(local, capability):
+    scope = "hosted" if local is None else f"local:{local[0]}:{local[1]}"
+    return f"podgen:worker:{scope}:{capability}"
+
+
+def available(store, *, preview=False, paid=True, tx=None):
+    """Admission hint. Multiple workers can advertise the same lane concurrently."""
+    if tx is None:
+        with store.repo.database.read_transaction() as connection:
+            return available(store, preview=preview, paid=paid, tx=connection)
+    local = None if store.hosted else (store.project, store.repo.actor_id)
+    key = _key(local, "preview" if preview else "paid" if paid else "command")
+    return bool(
+        one(
+            tx,
+            """SELECT 1 FROM pg_locks WHERE locktype='advisory' AND mode='ShareLock' AND granted
+              AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
+              AND classid=CAST((hashtextextended(:key,0)>>32) & 4294967295 AS oid)
+              AND objid=CAST(hashtextextended(:key,0) & 4294967295 AS oid)
+              AND objsubid=1 LIMIT 1""",
+            key=key,
+        )
+    )
+
+
+class Listener(Thread):
+    def __init__(self, queue, lanes, stopping, ready, changed):
+        super().__init__(name="podgen-listener", daemon=True)
+        self.stopping, self.ready, self.changed = stopping, ready, changed
+        self.engine = queue.database.engine
+        self.keys = []
+        if COMMANDS in lanes:
+            self.keys.append(_key(queue.local, "command"))
+            if queue.paid:
+                self.keys.append(_key(queue.local, "paid"))
+        if AUDITIONS in lanes:
+            self.keys.append(_key(queue.local, "preview"))
+
+    def run(self):
+        args, options = self.engine.dialect.create_connect_args(self.engine.url)
+        options.setdefault("connect_timeout", 5)
+        backoff = 1
+        while not self.stopping.is_set():
+            try:
+                # No pooled connection may inherit LISTEN state or liveness locks.
+                with psycopg.connect(*args, **options, autocommit=True) as session:
+                    session.execute("LISTEN podgen_web_jobs")
+                    session.execute(
+                        "SELECT pg_advisory_lock_shared(hashtextextended(k,0)) FROM unnest(%s::text[]) k",
+                        (self.keys,),
+                    )
+                    self.ready.set()
+                    self.changed.set()  # Read the durable queue after every reconnect.
+                    backoff = 1
+                    while not self.stopping.is_set():
+                        for _ in session.notifies(timeout=0.5):
+                            self.changed.set()
+                            if self.stopping.is_set():
+                                break
+            except psycopg.Error as error:
+                log.warning("Queue listener disconnected (%s)", type(error).__name__)
+            finally:
+                self.ready.clear()
+                self.changed.set()
+            self.stopping.wait(backoff)
+            backoff = min(backoff * 2, 30)

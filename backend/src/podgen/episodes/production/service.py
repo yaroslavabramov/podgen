@@ -4,6 +4,7 @@ import asyncio
 import time
 from uuid import UUID, uuid5
 
+from podgen.domain.dispatch import DispatchStopped
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research.materials.preparation import CompleteResearchPreparation, prepare_complete_materials
 from podgen.runtime.evaluation import episode_editorial_policy
@@ -38,8 +39,9 @@ class EpisodeProduction:
         recognition_transport=None,
         line_client=None,
         exa_client=None,
+        lease_guard=None,
     ):
-        self.journal = ProductionJournal(repo, project, run_id)
+        self.journal = ProductionJournal(repo, project, run_id, lease_guard=lease_guard)
         self.research_provider, self.audio_transport = research_provider, audio_transport
         self.recognition_transport = recognition_transport
         self.writer = WritingEvaluation(repo, model_provider, material_acquirer=acquire)
@@ -241,10 +243,16 @@ class EpisodeProduction:
         self._save("terminal_materials")
         return True
 
-    def run(self, *, wait=True, poll_seconds=15, budget_extension: budget_recovery.Extension | None = None):
+    def run(
+        self,
+        *,
+        wait=True,
+        poll_seconds=15,
+        resume_revision=None,
+        budget_extension: budget_recovery.Extension | None = None,
+    ):
         with self.journal.lock():
             row = self.journal.read()
-            resume_revision = None
             if budget_extension is not None:
                 resume_revision = budget_extension.expected_revision
                 if row["revision"] != resume_revision:
@@ -303,6 +311,9 @@ class EpisodeProduction:
                     return self._save(self.phase, "paused")
                 except ProductionSuperseded:
                     return self.journal.read()
+                except DispatchStopped:
+                    # The queue owns this interruption. Do not advance an obsolete head.
+                    raise
                 except Exception as error:
                     self.progress["error_code"] = getattr(error, "code", type(error).__name__)
                     try:

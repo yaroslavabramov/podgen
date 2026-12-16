@@ -55,15 +55,11 @@ def execute(store, job, transport=None):
     if result.result_ref is None:
         raise ContractError("voice_sample_" + result.status)
     value = audio.base.read(RuntimeRef.model_validate(result.result_ref))
-    store.finish(
-        job,
-        "completed",
-        result=dict(
-            kind="voice",
-            master=result.result_ref,
-            audio_run_id=str(audio.run_id),
-            audio_sha256=value["blind_audio_blob"]["sha256"],
-            utterances=[dict(speaker="Host", text=TEXT)],
-            cost=dict(audio_usd=str(result.committed_usd), text_usd="0", invoice_verified=False),
-        ),
+    return dict(
+        kind="voice",
+        master=result.result_ref,
+        audio_run_id=str(audio.run_id),
+        audio_sha256=value["blind_audio_blob"]["sha256"],
+        utterances=[dict(speaker="Host", text=TEXT)],
+        cost=dict(audio_usd=str(result.committed_usd), text_usd="0", invoice_verified=False),
     )

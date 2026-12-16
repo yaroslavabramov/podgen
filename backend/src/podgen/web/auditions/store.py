@@ -1,14 +1,19 @@
 """Durable audition admission, queue transitions and bounded owner-scoped reads."""
 
-from podgen.domain.errors import AccessDenied, Conflict
+from podgen.domain.canonical import digest
+from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
+
+from ..funding import preview_purchase
+from ..identity import audit
+from ..jobs import AUDITIONS, transitions
+from .preview_preparation import VERSION
 
 
 class Auditions:
-    def __init__(self, web_store, executor):
+    def __init__(self, web_store):
         self.web = web_store
         self.repo, self.project = web_store.repo, web_store.project
-        self.executor = executor
 
     def by_fingerprint(self, fingerprint):
         with self.repo.database.read_transaction() as tx:
@@ -25,24 +30,15 @@ class Auditions:
     def get(self, identity):
         with self.repo.database.read_transaction() as tx:
             self.web.authorize(tx)
-            row = one(
-                tx,
-                "SELECT * FROM web_auditions WHERE project_id=:p AND actor_id=:a AND audition_id=:id",
-                p=self.project,
-                a=self.repo.actor_id,
-                id=identity,
-            )
-            if row is None:
-                raise AccessDenied()
-            return dict(row)
+            return self._row(tx, identity, lock=False)
 
     def insert(self, identity, fingerprint, settings_hash, request, prepared):
         with self.repo.database.transaction() as tx:
             self.web.authorize(tx, write=True)
             query(
                 tx,
-                """INSERT INTO web_auditions(project_id,actor_id,audition_id,fingerprint,settings_hash,request,prepared)
-              VALUES(:p,:a,:id,:f,:s,CAST(:r AS jsonb),CAST(:b AS jsonb)) ON CONFLICT DO NOTHING""",
+                """INSERT INTO web_auditions(project_id,actor_id,audition_id,fingerprint,settings_hash,request,prepared,prepared_by)
+              VALUES(:p,:a,:id,:f,:s,CAST(:r AS jsonb),CAST(:b AS jsonb),:by) ON CONFLICT DO NOTHING""",
                 p=self.project,
                 a=self.repo.actor_id,
                 id=identity,
@@ -50,6 +46,7 @@ class Auditions:
                 s=settings_hash,
                 r=json_text(request),
                 b=json_text(prepared),
+                by=self.web.initiator_id,
             )
         return self.get(identity)
 
@@ -117,85 +114,93 @@ class Auditions:
                 ).mappings()
             ]
 
-    def enqueue(self, identity, confirmation, paid):
-        with self.repo.database.transaction() as tx:
-            self.web.authorize(tx, write=True)
-            row = one(
-                tx,
-                "SELECT * FROM web_auditions WHERE project_id=:p AND actor_id=:a AND audition_id=:id FOR UPDATE",
-                p=self.project,
-                a=self.repo.actor_id,
-                id=identity,
-            )
-            if row is None:
-                raise AccessDenied()
-            if confirmation != row["prepared"]["manifest_hash"]:
-                raise Conflict("audition_quote_changed")
-            if row["status"] in ("completed", "queued", "running"):
-                return dict(row)
-            if not paid:
-                raise Conflict("paid_previews_disabled")
-            if row["status"] not in ("prepared", "interrupted"):
-                raise Conflict("audition_failed_requires_inspection")
-            query(
-                tx,
-                "UPDATE web_auditions SET status='queued',error_code=NULL,updated_at=now() WHERE project_id=:p AND audition_id=:id",
-                p=self.project,
-                id=identity,
-            )
-        return self.get(identity)
-
-    def recover(self, tx):
-        query(
+    def _row(self, tx, identity, *, lock):
+        row = one(
             tx,
-            "UPDATE web_auditions SET status='interrupted',error_code='worker_interrupted',updated_at=now() WHERE project_id=:p AND actor_id=:a AND status='running'",
+            "SELECT * FROM web_auditions WHERE project_id=:p AND actor_id=:a AND audition_id=:id"
+            + (" FOR UPDATE" if lock else ""),
             p=self.project,
             a=self.repo.actor_id,
+            id=identity,
         )
+        if row is None:
+            raise AccessDenied()
+        return dict(row)
 
-    def claim(self):
+    def _purchase(self, row, approval):
+        if approval != confirmation(row):
+            raise Conflict("audition_quote_changed")
+        if self.web.hosted:
+            if row["prepared"].get("version") != VERSION:
+                raise ContractError("unsupported_paid_preview")
+            return preview_purchase(
+                row,
+                initiator_id=self.web.initiator_id,
+                grant_revision=self.web.grant_revision,
+                request_hash=digest(dict(audition_id=str(row["audition_id"]), confirmation=approval)),
+            )
+
+    def quote(self, identity, confirmation):
+        if not self.web.hosted:
+            raise AccessDenied()
+        with self.repo.database.read_transaction() as tx:
+            self.web.authorize(tx, spend=True)
+            row = self._row(tx, identity, lock=False)
+            return self.web.funding.quote(tx, self._purchase(row, confirmation))
+
+    def enqueue(self, identity, confirmation, paid, *, quote_hash=None, available):
+        with self.repo.database.transaction() as tx:
+            self.web.authorize(tx, write=True, spend=True)
+            row = self._row(tx, identity, lock=True)
+            purchase = self._purchase(row, confirmation)
+            if row["status"] in ("completed", "queued", "running"):
+                if purchase:
+                    self.web.funding.replay(
+                        tx,
+                        row,
+                        initiator_id=self.web.initiator_id,
+                        grant_revision=self.web.grant_revision,
+                        request_hash=purchase.request_hash,
+                        quote_hash=quote_hash,
+                    )
+                return row
+            if not paid:
+                raise Conflict("paid_previews_disabled")
+            if row["status"] not in ("prepared", "interrupted", "cancelled"):
+                raise Conflict("audition_failed_requires_inspection")
+            if not available(tx):
+                raise Conflict("worker_unavailable")
+            admission = self.web.funding.reserve(tx, purchase, quote_hash) if purchase else None
+            queued = one(
+                tx,
+                """UPDATE web_auditions SET status='queued',error_code=NULL,result=NULL,
+                    updated_at=now(),available_at=clock_timestamp(),initiator_id=:initiator,
+                    grant_revision=:revision,admission_id=:admission
+                    WHERE project_id=:p AND audition_id=:id RETURNING *""",
+                p=self.project,
+                id=identity,
+                initiator=self.web.initiator_id,
+                revision=self.web.grant_revision,
+                admission=admission,
+            )
+            audit.record(tx, self.web, "preview", identity)
+            return dict(queued)
+
+    def cancel(self, identity):
         with self.repo.database.transaction() as tx:
             self.web.authorize(tx, write=True)
-            row = one(
-                tx,
-                """UPDATE web_auditions SET status='running',updated_at=now() WHERE (project_id,audition_id) IN
-             (SELECT project_id,audition_id FROM web_auditions WHERE project_id=:p AND actor_id=:a AND status='queued' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *""",
-                p=self.project,
-                a=self.repo.actor_id,
-            )
-            return dict(row) if row else None
+            row = self._row(tx, identity, lock=True)
+            if row["status"] == "cancelled":
+                return row
+            cancelled = transitions.finish(tx, AUDITIONS.job(row), self.web.funding, "cancelled")
+            audit.record(tx, self.web, "cancel_preview", identity)
+            return cancelled
 
-    def progress(self, job, phase):
-        if phase not in ("writing", "recording"):
-            raise ValueError("unknown_audition_phase")
-        with self.repo.database.transaction() as tx:
-            self.web.authorize(tx, write=True)
-            query(
-                tx,
-                """UPDATE web_auditions SET result=CAST(:r AS jsonb),updated_at=now()
-                WHERE project_id=:p AND actor_id=:a AND audition_id=:id AND status='running'""",
-                p=self.project,
-                a=self.repo.actor_id,
-                id=job["audition_id"],
-                r=json_text(dict(phase=phase)),
-            )
 
-    def finish(self, job, status, code=None, result=None):
-        with self.repo.database.transaction() as tx:
-            if status == "completed":
-                self.web.authorize(tx, write=True)
-            query(
-                tx,
-                "UPDATE web_auditions SET status=:s,error_code=:e,result=CAST(:r AS jsonb),updated_at=now() WHERE project_id=:p AND audition_id=:id AND status='running'",
-                p=self.project,
-                id=job["audition_id"],
-                s=status,
-                e=code,
-                r=json_text(result),
-            )
-
-    def execute(self, job):
-        self.executor(self, job)
+def confirmation(row):
+    manifest = row["prepared"]["manifest_hash"]
+    version = row["confirmation_version"]
+    return digest(dict(manifest=manifest, version=version)) if version else manifest
 
 
 def public(row):
@@ -208,7 +213,7 @@ def public(row):
         settings=row["request"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
-        confirmation=row["prepared"]["manifest_hash"],
+        confirmation=confirmation(row),
         max_cost_usd=row["prepared"]["max_cost_usd"],
         error_code=row["error_code"],
         utterances=result.get("utterances"),
