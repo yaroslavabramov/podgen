@@ -94,10 +94,11 @@ def audit_outcome(journal, run_id, read_parent):
     if start:
         original, previous, readings, refs = load_seed(journal, manifest, read_parent)
         previous = verify_rewrite(journal, run_id, 1, previous, original, readings, refs, manifest)
-    for index, round_ref in enumerate(outcome["rounds"], start=start):
-        # One version is the unit of local work. Object I/O releases this
-        # snapshot and all grants before waiting for remote bytes.
-        with journal.read_operation():
+    # The revision policy bounds this audit. Adjacent rounds share the same
+    # immutable script, writer and two reports. Remote reads release all grants
+    # before waiting, and publication authorizes the final binding separately.
+    with journal.read_operation():
+        for index, round_ref in enumerate(outcome["rounds"], start=start):
             record, script_record, commissions = _load_round(journal, run_id, index, round_ref, previous)
             script = script_record["output"]
             script_hash = digest(script)

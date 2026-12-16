@@ -39,6 +39,29 @@ def test_remote_io_cannot_invalidate_a_borrowed_sql_connection(repo, scope):
     assert repo._read_authorization.get() is None
 
 
+def test_archive_records_are_reused_only_in_the_current_metadata_snapshot(repo, scope, monkeypatch):
+    project, _ = scope
+    root, leaf, blob, _ = diamond(repo, project, depth=2)
+    journal = EvaluationJournal(repo, project)
+    batches, load = [], repo.get_runtime_many
+
+    def read(owner, refs):
+        batches.append(tuple(refs))
+        return load(owner, refs)
+
+    monkeypatch.setattr(repo, "get_runtime_many", read)
+    with journal.read_operation():
+        first, _ = journal.read_many([root, leaf])
+        first["left"]["record_id"] = "modified_by_reader"
+        assert journal.read(root)["left"]["record_id"] != "modified_by_reader"
+        assert batches == [(root, leaf)]
+        repo.objects = RemoteStore(repo, lambda: withdraw_blob(repo, project, blob))
+        with pytest.raises(AccessDenied):
+            journal.read_blob(leaf, blob)
+        with pytest.raises(AccessDenied):
+            journal.read(root)
+
+
 def test_turn_selection_reads_only_target_bodies_and_enforces_projection_binding(repo, scope):
     project, _ = scope
     provenance, _, _, _ = diamond(repo, project, depth=2)

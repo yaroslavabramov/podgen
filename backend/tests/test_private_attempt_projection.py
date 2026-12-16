@@ -337,10 +337,16 @@ def test_stage_batch_reads_one_descriptor_set_and_keeps_withdrawal_scope(attempt
         return original(tx, sql, **params)
 
     monkeypatch.setattr(attempt_projection, "query", capture)
-    grouped = case.journal.attempts_many(case.run_id, ["draft", "review", "plan"])
-    assert [len(grouped[s]) for s in ("draft", "review", "plan")] == [2, 1, 0]
-    assert len(calls) == 1
+    with case.journal.read_operation():
+        grouped = case.journal.attempts_many(case.run_id, ["draft", "review", "plan"])
+        assert [len(grouped[s]) for s in ("draft", "review", "plan")] == [2, 1, 0]
+        first = case.journal.attempts(case.run_id, "draft")
+        first[-1]["status"] = "modified_by_reader"
+        assert grouped["draft"] == case.journal.attempts(case.run_id, "draft")
+        assert case.journal.attempts(case.run_id, "plan") == []
+        assert len(calls) == 1
     assert grouped["draft"] == case.journal.attempts(case.run_id, "draft")
+    assert len(calls) == 2
     DependencyLedger(case.repo).invalidate(
         case.project, case.late_source.ref, reason="SYNTHETIC batch withdrawal", category="access"
     )

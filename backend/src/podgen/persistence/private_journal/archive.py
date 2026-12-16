@@ -9,7 +9,13 @@ from podgen.domain.references import walk_values
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.execution.descriptors import DescriptorCache
 from podgen.persistence.execution.reads import current_inputs
-from podgen.persistence.read_authorization import checked_node, object_io, read_connection, read_operation
+from podgen.persistence.read_authorization import (
+    authorization_state,
+    checked_node,
+    object_io,
+    read_connection,
+    read_operation,
+)
 
 
 class ExecutionArchiveAdapter:
@@ -90,43 +96,48 @@ class ExecutionArchiveAdapter:
         return result
 
     def read_many(self, references):
-        """Resolve private aliases and historical generic rows under one bounded owner."""
-        references = list(references)
-        if len(references) > 64:
+        """Resolve private aliases and generic records in a single metadata snapshot."""
+        refs = tuple(references)
+        if len(refs) > 64:
             raise ContractError("private_archive_batch_too_large")
-        with read_operation(self.repo):
-            found = {}
-            for offset in range(0, len(references), 64):
-                batch = references[offset : offset + 64]
-                found.update(self._private_many(batch))
-            legacy = [ref for ref in references if ref.record_id not in found]
-            old = dict(
-                zip(
-                    (ref.record_id for ref in legacy),
-                    self.repo.get_runtime_many(self.project, legacy) if legacy else (),
-                    strict=True,
-                )
-            )
-            from .semantic import restore_locators
+        if not refs:
+            return []
+        # Only an enclosing, repeatable read can reuse an authorized result.
+        # A one-off read, locked cursor or publication has no such lifetime.
+        state = authorization_state(self.repo)
+        reuse = state is not None and state.owner is not None and state.owner.lock is None
+        return _read_records(self.repo, self, refs, reuse=reuse)
 
-            # A literal legacy marker is ordinary historical content. Only a
-            # real v3 publication link authorizes decoding this projection.
-            semantic_ids = set()
-            if old:
-                with read_connection(self.repo) as tx:
-                    sources = access_facts(self.repo, tx).runtimes.semantic_sources
-                    semantic_ids = {record for record in old if sources[self.project, record]}
+    def _records(self, tx, refs, *, reuse):
+        from .semantic import restore_locators
 
-            return [
-                found[ref.record_id][1]
-                if ref.record_id in found
-                else (
-                    restore_locators(old[ref.record_id])
-                    if ref.record_id in semantic_ids
-                    else old[ref.record_id]
-                )
-                for ref in references
-            ]
+        bodies = self._cache(tx, bodies=True) if reuse else None
+        values, pending = {}, []
+        for ref in dict.fromkeys(refs):
+            saved = bodies.get((ref.record_id, ref.record_kind, "runtime")) if bodies else None
+            if saved is None:
+                pending.append(ref)
+            else:
+                values[ref] = deepcopy(saved)
+        found = self._private_many(pending)
+        generic = []
+        for ref in pending:
+            if ref.record_id in found:
+                values[ref] = found[ref.record_id][1]
+            else:
+                generic.append(ref)
+        if generic:
+            rows = self.repo.get_runtime_many(self.project, generic)
+            sources = access_facts(self.repo, tx).runtimes.semantic_sources
+            for ref, row in zip(generic, rows, strict=True):
+                # A literal legacy marker is content. Only a real v3 publication
+                # link authorizes decoding its projection.
+                if sources[self.project, ref.record_id]:
+                    row = restore_locators(row)
+                values[ref] = row
+                if bodies:
+                    bodies.remember((ref.record_id, ref.record_kind, "runtime"), row)
+        return [values[ref] for ref in refs]
 
     def read(self, reference):
         return self.read_many([reference])[0]
@@ -194,3 +205,11 @@ class ExecutionArchiveAdapter:
 @current_inputs
 def _private_many(repo, project, references, *, include_payload=True):
     return ExecutionArchiveAdapter(repo, project)._load(references, include_payload=include_payload)
+
+
+@current_inputs
+def _read_records(repo, archive, refs, *, reuse):
+    # If one root needs a refresh, restart the whole mixed batch. An alias
+    # authorized in a discarded snapshot cannot escape with the other values.
+    with read_connection(repo) as tx:
+        return archive._records(tx, refs, reuse=reuse)

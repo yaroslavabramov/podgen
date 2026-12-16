@@ -182,11 +182,10 @@ class EvaluationJournal:
         stages = tuple(dict.fromkeys(stages))
         if len(stages) > 64:
             raise ContractError("stage_read_batch_too_large")
-        with self.read_operation():
-            grouped = project_attempts_many(self.repo, self.project, run_id, stages)
-            for stage, rows in grouped.items():
-                validate_lineage(rows, stage)
-            return grouped
+        grouped = project_attempts_many(self.repo, self.project, run_id, stages)
+        for stage, rows in grouped.items():
+            validate_lineage(rows, stage)
+        return grouped
 
     def invocation(self, run_id, stage, attempt_index=None):
         attempts = self.attempts(run_id, stage)
