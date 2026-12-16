@@ -102,6 +102,9 @@ GRANT DELETE ON source_search_indexes TO podgen_worker;
 -- Separate operators own customer adjustments, account suspension and emergency spending control.
 GRANT SELECT ON web_security_events, web_accounts, web_sessions, web_login_attempts TO podgen_operator;
 GRANT DELETE ON web_login_attempts, web_sessions TO podgen_operator;
+-- Receipt reconciliation locks the original job before the credit account.
+-- No grant on status, approval, lease, result or input fields.
+GRANT UPDATE (created_at) ON web_commands, web_auditions TO podgen_operator;
 -- Bounded purges use FOR UPDATE SKIP LOCKED. No session or login hash may be rewritten.
 GRANT UPDATE (expires_at) ON web_login_attempts TO podgen_operator;
 GRANT UPDATE (suspended_at) ON web_accounts TO podgen_operator;

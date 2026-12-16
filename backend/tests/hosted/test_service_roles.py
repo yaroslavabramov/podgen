@@ -91,4 +91,7 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
     assert not control.change(tx, enabled=False, expected_revision=0, **audit)["enabled"]
     _denied(tx, "INSERT INTO web_sessions DEFAULT VALUES")
     _denied(tx, "DELETE FROM web_security_events")
-    _denied(tx, "UPDATE web_commands SET status='queued'")
+    for table in ("web_commands", "web_auditions"):
+        tx.exec_driver_sql(f"SELECT status FROM {table} FOR UPDATE")
+        _denied(tx, f"UPDATE {table} SET status='queued'")
+        _denied(tx, f"UPDATE {table} SET claim_token=NULL")
