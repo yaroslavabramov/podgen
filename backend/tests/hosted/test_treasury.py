@@ -118,6 +118,15 @@ def test_resuming_keeps_the_dispatch_limit_and_needs_evidence_for_lost_charge(
         current = retry["admission_id"]
         invoice = confirm(current, operation)
         assert confirm(current, operation) == invoice
+        audit = query(
+            tx,
+            """SELECT details FROM web_security_events
+            WHERE project_id=:p AND subject_id=:id AND event_type='supplier_invoice'""",
+            p=project,
+            id=current,
+        ).scalar_one()
+        assert audit["confirmation"] == invoice
+        assert audit["previous"] == {"outcome": "unknown", "amount_usd": None}
         with pytest.raises(Conflict, match="different_input"):
             confirm(current, operation, usd=Decimal("0.1"))
         with pytest.raises(Conflict, match="not_confirmable"):

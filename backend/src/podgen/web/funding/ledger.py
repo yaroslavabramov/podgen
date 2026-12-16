@@ -5,6 +5,7 @@ from uuid import UUID, uuid5
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import one, query
 
+from ..identity.audit import check_operator
 from .policy import Balance
 
 MAX_CREDITS = 2**53 - 1
@@ -125,14 +126,9 @@ def settle(tx, project_id, purchase, *, capture, operator=None, reason=None, ope
     )
 
 
-def audit_fields(operator, reason):
-    if not operator.strip() or not reason.strip() or len(operator) > 200 or len(reason) > 1000:
-        raise ContractError("credit_adjustment_requires_operator_and_reason")
-
-
 def adjust(tx, project_id, operation_id, kind, *, operator, reason, credits=None, reverses=None):
     """Offline treasury actions. A refund always names one original capture."""
-    audit_fields(operator, reason)
+    check_operator(operator, reason)
     if kind == "refund":
         if credits is not None or not reverses:
             raise ContractError("refund_requires_original_capture")

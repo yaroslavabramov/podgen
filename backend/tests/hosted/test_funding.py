@@ -200,10 +200,9 @@ def test_global_pause_stops_intents_but_allows_polling_and_settlement(database, 
     funding = store.funding
     credit(database, store.project, 28)
     episode = purchase_for(store, config)
-    with database.transaction() as tx:
-        job = reserve(tx, funding, episode, funding.quote(tx, episode))
     with database.engine.connect() as tx:
-        # Roll the operator switch back along with the test's settlement.
+        # Roll back the test purchase and the global switch together.
+        job = reserve(tx, funding, episode, funding.quote(tx, episode))
         query(tx, "UPDATE web_spend_control SET enabled=false WHERE singleton")
         with pytest.raises(FundingDenied, match="new_spending_paused"):
             funding.verify(tx, job, kind="hosted_research_submit", identity=str(uuid4()))
