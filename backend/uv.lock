@@ -63,6 +63,19 @@ wheels = [
 ]
 
 [[package]]
+name = "authlib"
+version = "1.9.12"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "joserfc" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/80/71/c9c93ab116069720d99643768e7099ad47b2792c95abf0be47be1f228e93/authlib-1.9.12.tar.gz", hash = "sha256:b963a6dec9d0412ec1566432083d2772c7b06e6fc617192043381a031386b44e", size = 184624, upload-time = "2026-12-16T13:43:16.583Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/76/d0/699367b4ff583f98c030297382296c7b272bfe16be0084f7db572856c613/authlib-1.9.12-py2.py3-none-any.whl", hash = "sha256:a280b16ca395aedf037c8e0137349f2302369a8f0b07b66cf184c9b10f7108e0", size = 267995, upload-time = "2026-12-16T13:43:15.287Z" },
+]
+
+[[package]]
 name = "babel"
 version = "2.18.0"
 source = { registry = "https://pypi.org/simple" }
@@ -828,6 +841,18 @@ wheels = [
 ]
 
 [[package]]
+name = "joserfc"
+version = "1.8.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/74/31/5c3f27e82c92a7bbe1f028033ff19e0251540395c9be244c01a50de42bdb/joserfc-1.8.0.tar.gz", hash = "sha256:cbf03cb2c6db8cc5289f1ef8718842e53dba244b4c0de5fefa0c0eaee4bde8db", size = 241023, upload-time = "2026-11-03T10:45:57.948Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/7e/7ffaae13415e8f51c8e8d5d1845f2de7a27ebf2717e97a38d7e7446d6030/joserfc-1.8.0-py3-none-any.whl", hash = "sha256:176b836ac7ed9a46a88629e24076314b475f33a75d0bad7f26146e572eed7c79", size = 73147, upload-time = "2026-11-03T10:45:56.531Z" },
+]
+
+[[package]]
 name = "jsonschema"
 version = "4.26.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1339,10 +1364,13 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "authlib" },
     { name = "boto3" },
     { name = "fastapi" },
+    { name = "httpcore" },
     { name = "httpx" },
     { name = "httpx2" },
+    { name = "joserfc" },
     { name = "jsonschema" },
     { name = "kaldialign" },
     { name = "langdetect" },
@@ -1353,7 +1381,6 @@ dependencies = [
     { name = "prometheus-client" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
-    { name = "pyjwt", extra = ["crypto"] },
     { name = "pymorphy3" },
     { name = "pypdf2" },
     { name = "pypdfium2" },
@@ -1373,6 +1400,7 @@ browser = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "ruff" },
@@ -1381,10 +1409,13 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.14,<2" },
+    { name = "authlib", specifier = ">=1.9.12,<2" },
     { name = "boto3", specifier = ">=1.43.124,<2" },
     { name = "fastapi", specifier = ">=0.115,<1" },
+    { name = "httpcore", specifier = ">=1.0,<2" },
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "httpx2", specifier = ">=2.16,<3" },
+    { name = "joserfc", specifier = ">=1.8,<2" },
     { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "kaldialign", specifier = "==0.12.0" },
     { name = "langdetect", specifier = ">=1.0.9,<2" },
@@ -1396,7 +1427,6 @@ requires-dist = [
     { name = "prometheus-client", specifier = ">=0.22,<1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "pydantic", specifier = ">=2.10,<3" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.12,<3" },
     { name = "pymorphy3", specifier = "==2.0.6" },
     { name = "pypdf2", specifier = ">=3,<4" },
     { name = "pypdfium2", specifier = ">=5.15.2,<6" },
@@ -1412,6 +1442,7 @@ provides-extras = ["browser"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.12,<3" },
     { name = "pytest", specifier = ">=8,<9" },
     { name = "pytest-asyncio", specifier = ">=0.24,<2" },
     { name = "ruff", specifier = ">=0.9,<1" },

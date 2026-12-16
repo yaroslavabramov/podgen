@@ -4,9 +4,11 @@ import base64
 import hashlib
 import hmac
 import re
-from urllib.parse import quote_plus, urlencode, urlsplit
+from urllib.parse import quote_plus, urlsplit
 
 import httpx
+from authlib.oauth2 import OAuth2Error
+from authlib.oauth2.client import OAuth2Client
 from pydantic import Field, field_validator
 
 from podgen.domain.canonical import canonical_bytes, load_unique_json
@@ -59,12 +61,19 @@ def _derive(browser, state, label):
     return _b64(hmac.digest(browser.encode("ascii"), f"podgen/{label}/1/{state}".encode("ascii"), "sha256"))
 
 
-def _json(client, method, url, **kwargs):
-    try:
-        with client.stream(
-            method, url, headers={"Accept": "application/json", "Accept-Encoding": "identity"}, **kwargs
-        ) as response:
-            if method == "POST" and response.status_code in (400, 401):
+class _ProviderTransport(httpx.BaseTransport):
+    """Limit untrusted identity responses before either JSON decoder sees them."""
+
+    def __init__(self, transport):
+        self.transport = transport or httpx.HTTPTransport(retries=0, trust_env=False)
+
+    def close(self):
+        self.transport.close()
+
+    def handle_request(self, request):
+        response = self.transport.handle_request(request)
+        try:
+            if request.method == "POST" and response.status_code in (400, 401):
                 raise LoginRequired()
             if (
                 response.status_code != 200
@@ -76,14 +85,11 @@ def _json(client, method, url, **kwargs):
                 if len(raw) + len(part) > 256 * 1024:
                     raise ContractError("identity_provider_unavailable")
                 raw.extend(part)
-        value = load_unique_json(raw)
-        if not isinstance(value, dict):
-            raise ValueError
-        return value
-    except ContractError:
-        raise
-    except (httpx.HTTPError, ValueError, RecursionError):
-        raise ContractError("identity_provider_unavailable") from None
+            if not isinstance(load_unique_json(raw), dict):
+                raise ContractError("identity_provider_unavailable")
+            return httpx.Response(200, content=bytes(raw), headers={"content-type": "application/json"})
+        finally:
+            response.close()
 
 
 class AuthorizationCode:
@@ -95,23 +101,25 @@ class AuthorizationCode:
         self._transport = transport
         self._binding = hashlib.sha256(canonical_bytes(provider.model_dump())).digest()
 
+    def _client(self, session=None):
+        return OAuth2Client(
+            session,
+            client_id=self.provider.client_id,
+            scope="openid",
+            redirect_uri=self.provider.redirect,
+            code_challenge_method="S256",
+        )
+
     def begin(self, database):
         state, browser = new_secret(), new_secret()
-        start_attempt(database, state, browser, self._binding)
-        verifier = _derive(browser, state, "verifier")
-        query = urlencode(
-            dict(
-                client_id=self.provider.client_id,
-                redirect_uri=self.provider.redirect,
-                response_type="code",
-                scope="openid",
-                state=state,
-                nonce=_derive(browser, state, "nonce"),
-                code_challenge_method="S256",
-                code_challenge=_b64(hashlib.sha256(verifier.encode("ascii")).digest()),
-            )
+        url, _ = self._client().create_authorization_url(
+            self.provider.authorization_endpoint,
+            state=state,
+            nonce=_derive(browser, state, "nonce"),
+            code_verifier=_derive(browser, state, "verifier"),
         )
-        return self.provider.authorization_endpoint + "?" + query, browser
+        start_attempt(database, state, browser, self._binding)
+        return url, browser
 
     def finish(self, database, browser, state, code, *, issuer=None):
         consume_attempt(database, state, browser, self._binding)
@@ -122,27 +130,28 @@ class AuthorizationCode:
             or (issuer is not None and issuer != self.provider.issuer)
         ):
             raise LoginRequired()
-        # No provider cookies, response bodies or bearer tokens survive this exchange.
-        with httpx.Client(
-            timeout=httpx.Timeout(8, connect=4),
-            follow_redirects=False,
-            trust_env=False,
-            transport=self._transport,
-        ) as client:
-            tokens = _json(
-                client,
-                "POST",
-                self.provider.token_endpoint,
-                auth=(quote_plus(self.provider.client_id), quote_plus(self._secret)),
-                data=dict(
+        try:
+            with httpx.Client(
+                timeout=httpx.Timeout(8, connect=4),
+                follow_redirects=False,
+                trust_env=False,
+                transport=_ProviderTransport(self._transport),
+                headers={"Accept": "application/json", "Accept-Encoding": "identity"},
+            ) as client:
+                tokens = self._client(client).fetch_token(
+                    self.provider.token_endpoint,
                     grant_type="authorization_code",
                     code=code,
-                    redirect_uri=self.provider.redirect,
                     code_verifier=_derive(browser, state, "verifier"),
-                ),
-            )
-            if "error" in tokens or not tokens.get("id_token"):
-                raise LoginRequired()
-            client.cookies.clear()
-            keys = _json(client, "GET", self.provider.jwks_uri)
+                    auth=(quote_plus(self.provider.client_id), quote_plus(self._secret)),
+                )
+                if not tokens.get("id_token"):
+                    raise LoginRequired()
+                keys = client.get(self.provider.jwks_uri).json()
+        except ContractError:
+            raise
+        except OAuth2Error:
+            raise LoginRequired() from None
+        except (httpx.HTTPError, ValueError, TypeError, OverflowError, RecursionError):
+            raise ContractError("identity_provider_unavailable") from None
         return verify(tokens, keys, self.provider, nonce=_derive(browser, state, "nonce"), code=code)
