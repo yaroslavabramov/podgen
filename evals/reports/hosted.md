@@ -12,6 +12,36 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Checkpoint and publication round trips
+
+The [hosted editor order](../../backend/tests/hosted/test_order_lifecycle.py) used Procrastinate, fresh PostgreSQL 17 databases and local files. Both runs produced the same 432,102-byte WAV, served 20 HTTP requests and used the same provider calls. Each ran one research submission and poll, 17 model counts and submissions, one synthesis and one recognition. The store published 22 objects totalling 1,691,963 bytes and read 3,289,148 bytes.
+
+| Measurement | 26195d29 | Batched writes |
+| --- | ---: | ---: |
+| Application SQL statements | 1,430 | 1,281 |
+| Transactions | 426 | 409 |
+| PostgreSQL top-level calls | 2,558 | 2,376 |
+| Nested calls | 1,995 | 1,997 |
+| Shared block hits, top level | 166,125 | 177,431 |
+| WAL bytes, top level | 2,176,496 | 2,177,913 |
+| Execution time, top level, ms | 667 | 817 |
+| Peak RSS, MiB | 1,016 | 910 |
+
+The four worker deliveries used 65, 7, 1,011 and 17 statements respectively. The long production delivery still accounts for 79% of the order. All 93 private checkpoints remain. The writer uses the state already observed by the caller to propose a transition. PostgreSQL returns the locked facts in the append statement. Verification occurs before commit. This removed 93 round trips. Other savings came from publishing input roots with their first resource page, writing episode events with status changes, reading existing semantic results with their sources and checking internal byte batches after staging.
+
+Runtime dependency traversal still returned 408 rows over 96 calls. Dropping reuse of immutable links increased that to 1,420 rows in an alternate run. Keep those links scoped to the operation. Keep the membership gate before traversal so an outsider cannot trigger a dependency walk. The table uses consecutive runs on the same machine. The old test took 16.90 s and the new one took 17.96 s. Checkpoint statements accounted for 145 → 223 ms of server execution and 20,537 → 21,894 shared block hits. The combined statement materializes locked facts and checks admission before the write. It saves a round trip but still performs both operations. Even unchanged runtime inserts varied from 89 to 110 ms. Earlier runs took 769 ms on the baseline and 984 and 1,593 ms on the changed code. Machine load varied and these measurements establish no speedup.
+
+The [handoff cases](../../backend/benchmarks/test_episode_handoffs.py) include assembly, export and completed resume. Provider requests, search counts and audio hashes matched. Each completed resume issued four statements.
+
+| Follow-ups | Total SQL before → after | Export SQL before → after | Object bytes read / published after | Peak RSS after, MiB |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1,187 → 1,040 | 80 → 80 | 2,397,897 / 1,361,576 | 960 |
+| 1 | 1,667 → 1,497 | 93 → 93 | 2,420,487 / 1,367,205 | 1,044 |
+| 2 | 2,127 → 1,937 | 104 → 104 | 2,443,198 / 1,372,834 | 912 |
+| 4 | 3,037 → 2,810 | 126 → 127 | 2,488,378 / 1,384,092 | 994 |
+
+Two worker processes completed separate workspaces with 24.4 seconds of production overlap. Sampling every 100 ms observed at most 10 sessions including the API, 2 active queries and 0 sessions waiting on locks. This verifies parallel progress only. Large histories, sustained traffic, remote storage latency and production recovery time remain unmeasured.
+
 ## Atomic private checkpoints through migration 0066
 
 The [hosted editor order](../../backend/tests/hosted/test_order_lifecycle.py) ran on fresh PostgreSQL 17 databases with Procrastinate and local file storage. Both runs served 20 HTTP requests and delivered the same 432,102-byte WAV. Each submitted and polled research once, counted and submitted 17 model requests and ran synthesis and recognition once.
@@ -29,7 +59,7 @@ The [hosted editor order](../../backend/tests/hosted/test_order_lifecycle.py) ra
 | Top-level execution time, ms | 287 | 769 |
 | Peak RSS, MiB | 1,151 | 993 |
 
-A checkpoint now commits private provider bytes, the event and the run revision together. Removing object uploads also removes the second authorization pass after upload. The manifest binds prompt and profile references once. The number of input generations fell from 12 to 9. All 93 checkpoints remain, including separate evidence for intent, count and provider response. Each checkpoint still loads its current state and appends its change in two statements.
+A checkpoint now commits private provider bytes, the event and the run revision together. Removing object uploads also removes the second authorization pass after upload. The manifest binds prompt and profile references once. The number of input generations fell from 12 to 9. All 93 checkpoints remain, including separate evidence for intent, count and provider response. At this revision each checkpoint still loaded its current state and appended its change in two statements.
 
 The database now holds 70 distinct private bodies totalling 1,701,136 bytes for this order. The object counts exclude database transfers. WAL grew and the client SQL reduction was small. These local runs under varying machine load establish no latency or throughput improvement.
 

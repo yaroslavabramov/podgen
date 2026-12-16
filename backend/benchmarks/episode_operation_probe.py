@@ -44,11 +44,12 @@ def check_budgets(summary):
     invocations = [key for key in phases if key.startswith("run_")]
     if not invocations:
         raise ValueError("Select a handoff or audio scaling case to check the release budgets")
-    names = ("test_setup", "http_prepare", *invocations, "completed_resume")
-    budget = {0: (4000, 750), 4: (8000, 1500)}.get(len(invocations) - 1)
-    if budget:
-        assert sum(phases[k]["sql_calls"] for k in names) <= budget[0]
-        assert sum(metrics[k]["transactions"] for k in names) <= budget[1]
+    # Include setup, export, completed resume and the unrelated policy control.
+    returns = len(invocations) - 1
+    total = phases["complete_episode_with_export_and_resume"]
+    assert total["sql_calls"] <= 1100 + 450 * returns
+    assert sum(phase["transactions"] for phase in metrics.values()) <= 350 + 150 * returns
+    assert phases["completed_resume"]["sql_calls"] <= 4
     for key in ("control_before", "control_after"):
         assert not metrics[key].get("expansion_replacements")
     assert phases["control_after"]["sql_calls"] == phases["control_before"]["sql_calls"]

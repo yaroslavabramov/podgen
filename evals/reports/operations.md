@@ -237,9 +237,11 @@ includes export and two completed resumes. At 1, 8 and 32 documents it took
 5,541, 6,273 and 8,949 statements with 17 submissions, including both plan
 qualification readings.
 
-Release budgets for this fixture are at most 4,000 / 8,000 statements and
-750 / 1,500 transactions for zero / four returns, no additional read work
-after the unrelated append and no new provider calls on completed resume.
+The [current handoff measurements](hosted.md#checkpoint-and-publication-round-trips)
+cover setup, generation, export, completed resume and the unrelated policy control.
+The release probe allows 1,100 statements and 350 transactions plus 450 statements
+and 150 transactions per research return. A completed resume has at most four
+statements and no new provider calls. The unrelated append must add no read work.
 The same work on a populated clone must meet the same bounds. An optimization
 also needs unchanged decisions, content and accounting, and an explanation
 of any increase in server work, object traffic or memory. Use structural
