@@ -64,7 +64,7 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
             repo, tx, project, published, staged, versions=versions, public_only=public_only
         )
 
-    def commit(tx, winners):
+    def verify(winners):
         if any((item.sha256, item.media_type) not in winners for item in staged):
             raise ContractError("blob_publication_missing")
         changed = []
@@ -75,15 +75,28 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
                 changed.append((item, winner))
         if changed:
             raise _UnverifiedWinners(changed)
-        refs = [winners[item.sha256, item.media_type] for item in staged]
-        return publish(tx, refs) if publish is not None else refs
+        return [winners[item.sha256, item.media_type] for item in staged]
+
+    def commit(tx, registration):
+        from .access_facts import access_facts
+
+        winners, rows = registration
+        refs = verify(winners)
+        if publish is None:
+            return refs
+        # Only the final locked check belongs to this publication snapshot.
+        # Readers still validate each exact binding, audience and purpose.
+        facts = access_facts(repo, tx)
+        for row in rows:
+            facts.blobs.rows[project, row["storage_key"]] = dict(row, project_id=project)
+        return publish(tx, refs)
 
     for attempt in range(3):
         try:
             if publish is not None or published.keys() != existing.keys():
                 return publish_with_refresh(repo, project, commit, acquire=acquire)
             with repo.database.transaction() as tx:
-                return commit(tx, _inspect_batch(repo, tx, project, staged, public_only=public_only))
+                return verify(_inspect_batch(repo, tx, project, staged, public_only=public_only))
         except _UnverifiedWinners as error:
             with object_io(repo):
                 for item, winner in error.changed:

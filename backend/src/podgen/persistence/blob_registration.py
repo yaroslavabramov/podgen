@@ -102,4 +102,4 @@ def acquire_bindings(repo, tx, project, published, staged, *, versions, public_o
     checked = _checked(repo, rows, public_only=public_only)
     if rows[0]["retired"]:
         raise Conflict("storage_version_retired")
-    return dict(role=rows[0]["role"]), checked
+    return dict(role=rows[0]["role"]), (checked, rows)
