@@ -112,7 +112,7 @@ def _recover_saved_response(monkeypatch, browser, base, queue, retry, worker, co
         lost.setattr(service, "process", lose_lease)
         assert worker.execute(retry) is None
     expire(queue, retry)
-    queue.next_delay({COMMANDS})
+    queue.schedule({COMMANDS})
     assert saved(queue, retry)["status"] == "interrupted"
     assert browser.post(url, **consent).json()["status"] == "interrupted"
     body = dict(_retry(browser.get(base).json()["revision"]), reason="Recover after interruption.")

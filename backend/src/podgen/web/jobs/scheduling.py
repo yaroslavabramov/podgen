@@ -74,6 +74,26 @@ def _pending(lane, scope, paid, *, hosted):
             WHERE a.project_id=q.project_id AND a.status='running')"""
 
 
+def _due(lane, pending):
+    # A blocked project cannot donate its turn to its own second job. Use
+    # exactly this order both to advertise a lane and to make a durable claim.
+    table, key = lane.table, lane.key
+    return f"""WITH eligible AS (
+            SELECT DISTINCT ON (q.project_id) q.project_id,q.{key},q.available_at,q.created_at
+            FROM {table} q WHERE {pending} AND q.available_at<=statement_timestamp()
+            ORDER BY q.project_id,q.available_at,q.created_at,q.{key}
+        )
+            SELECT j.project_id,j.{key} FROM eligible e JOIN {table} j USING(project_id,{key})
+            LEFT JOIN LATERAL (
+                SELECT claimed_at FROM {table}
+                WHERE project_id=e.project_id AND claimed_at IS NOT NULL
+                ORDER BY claimed_at DESC LIMIT 1
+            ) prior ON TRUE
+            WHERE j.status='queued' AND j.available_at<=statement_timestamp()
+            ORDER BY greatest(e.available_at,prior.claimed_at),e.available_at,e.created_at,e.{key}
+            LIMIT 1 FOR UPDATE OF j SKIP LOCKED"""
+
+
 def claim(tx, lane, local, paid, ttl, *, blocked=()):
     scope, params = _scope(local)
     if blocked:
@@ -85,21 +105,7 @@ def claim(tx, lane, local, paid, ttl, *, blocked=()):
     # without starving it when many brand-new workspaces arrive.
     row = one(
         tx,
-        f"""WITH eligible AS (
-            SELECT DISTINCT ON (q.project_id) q.project_id,q.{key},q.available_at,q.created_at
-            FROM {table} q WHERE {_pending(lane, scope, paid, hosted=local is None)} AND q.available_at<=statement_timestamp()
-            ORDER BY q.project_id,q.available_at,q.created_at,q.{key}
-        ), selected AS (
-            SELECT j.project_id,j.{key} FROM eligible e JOIN {table} j USING(project_id,{key})
-            LEFT JOIN LATERAL (
-                SELECT claimed_at FROM {table}
-                WHERE project_id=e.project_id AND claimed_at IS NOT NULL
-                ORDER BY claimed_at DESC LIMIT 1
-            ) prior ON TRUE
-            WHERE j.status='queued' AND j.available_at<=statement_timestamp()
-            ORDER BY greatest(e.available_at,prior.claimed_at),e.available_at,e.created_at,e.{key}
-            LIMIT 1 FOR UPDATE OF j SKIP LOCKED
-        )
+        f"""WITH selected AS ({_due(lane, _pending(lane, scope, paid, hosted=local is None))})
         UPDATE {table} j SET status='running',claim_token=:token,claimed_at=clock_timestamp(),
             lease_until=clock_timestamp()+:ttl*interval '1 second'
             {",updated_at=now()" if lane == AUDITIONS else ""}
@@ -124,26 +130,52 @@ def expired(tx, lane, local):
     return [lane.job(row) for row in rows.mappings()]
 
 
+@dataclass(frozen=True)
+class Schedule:
+    ready: frozenset[Lane]
+    expired: bool
+    delay: float | None
+
+
 def wakeup(tx, local, capacity):
-    """The next wall-clock transition. External changes arrive via NOTIFY."""
+    """Distinguish runnable work, expired leases and the next future deadline.
+
+    An expired job is a candidate for recovery now. It is never a timer.
+    A blocked settlement or a row locked by another worker must not keep
+    the entire scheduler awake. Notifications and the regular safety sweep
+    cover locks released without a change of state.
+    """
     scope, params = _scope(local)
     deadlines = []
+    lanes = {}
     for lane, paid, open_slot in capacity:
         if open_slot:
+            lanes[lane.kind] = lane
+            pending = _pending(lane, scope, paid, hosted=local is None)
             deadlines.append(
-                f"""SELECT min(q.available_at) AS at, false AS expiry FROM {lane.table} q
-                    WHERE {_pending(lane, scope, paid, hosted=local is None)}"""
+                f"""SELECT '{lane.kind}' AS kind,
+                        (SELECT min(q.available_at) FROM {lane.table} q
+                         WHERE {pending} AND q.available_at>statement_timestamp()) AS future,
+                        EXISTS({_due(lane, pending)}) AS due"""
             )
+        # Both expiry lookups can use the ordered, partial lease index.
+        running = f"FROM {lane.table} q WHERE q.status='running' AND {scope}"
         deadlines.append(
-            f"""SELECT min(q.lease_until) AS at, true AS expiry FROM {lane.table} q
-                WHERE q.status='running' AND {scope}"""
+            f"""SELECT 'expiry' AS kind,
+                (SELECT min(q.lease_until) {running} AND q.lease_until>statement_timestamp()) AS future,
+                EXISTS(SELECT {running} AND q.lease_until<=statement_timestamp()
+                       FOR UPDATE OF q SKIP LOCKED) AS due"""
         )
     row = one(
         tx,
-        f"""SELECT extract(epoch FROM min(at)-statement_timestamp()) AS delay,
-                bool_or(expiry AND at<=statement_timestamp()) AS expired
+        f"""SELECT extract(epoch FROM min(future)-statement_timestamp()) AS delay,
+                bool_or(kind='expiry' AND due) AS expired,
+                array_agg(kind) FILTER (WHERE due AND kind<>'expiry') AS ready
             FROM ({" UNION ALL ".join(deadlines)}) deadlines""",
         **params,
     )
-    delay = None if row["delay"] is None else max(0.1, float(row["delay"]))
-    return delay, bool(row["expired"])
+    return Schedule(
+        frozenset(lanes[kind] for kind in row["ready"] or ()),
+        bool(row["expired"]),
+        None if row["delay"] is None else float(row["delay"]),
+    )

@@ -39,13 +39,13 @@ def test_dual_consumers_claim_once_and_only_reap_expired_leases(store, operator)
     q, other = queues
     assert other.claim() is None
     assert q.renew([first]) == []
-    assert other.next_delay({COMMANDS}) > 0
+    assert other.schedule({COMMANDS}).delay > 0
     assert saved(q, first)["status"] == "running"
     expire(q, first)
     assert q.renew([first]) == [first]
     with pytest.raises(LeaseLost):
         q.finish(first, "succeeded")
-    other.next_delay({COMMANDS})
+    other.schedule({COMMANDS})
     assert saved(q, first)["status"] == "interrupted"
     assert other.claim()["command_id"] == second["command_id"]
     with pytest.raises(LeaseLost):
@@ -67,7 +67,7 @@ def test_renewed_preview_requires_new_confirmation_and_rejects_old_owner(store):
     with pytest.raises(Conflict, match="not_queued"):
         auditions.cancel(identity)
     expire(q, stale)
-    q.next_delay({AUDITIONS})
+    q.schedule({AUDITIONS})
     interrupted = auditions.get(identity)
     assert interrupted["status"] == "interrupted"
     with pytest.raises(Conflict, match="quote_changed"):
@@ -269,3 +269,36 @@ def test_reconnect_rescans_committed_rows_even_when_notification_was_lost(store,
         assert received.wait(4)
     assert calls == [job["command_id"]]
     assert saved(q, job)["status"] == "succeeded"
+
+
+def test_locked_expired_lease_is_recoverable_but_never_a_timer(store, operator):
+    from podgen.persistence.database import query
+
+    queue = local_queue(store)
+    enqueue(store, prepare(store, operator))
+    old = queue.claim()
+    expire(queue, old)
+    _, upcoming = preview(store)
+    with queue.database.transaction() as locked:
+        query(
+            locked, "SELECT FROM web_auditions WHERE audition_id=:id FOR UPDATE", id=upcoming["audition_id"]
+        )
+        query(locked, "SELECT FROM web_commands WHERE command_id=:id FOR UPDATE", id=old["command_id"])
+        busy = queue.schedule({COMMANDS, AUDITIONS})
+        assert not busy.expired and not busy.ready and busy.delay is None
+    with queue.database.transaction() as tx:
+        query(
+            tx,
+            """UPDATE web_auditions SET available_at=clock_timestamp()+interval '15 seconds'
+                         WHERE project_id=:p AND audition_id=:id""",
+            p=store.project,
+            id=upcoming["audition_id"],
+        )
+    with queue.database.transaction() as locked:
+        query(locked, "SELECT FROM web_commands WHERE command_id=:id FOR UPDATE", id=old["command_id"])
+        plan = queue.schedule({COMMANDS, AUDITIONS})
+        assert not plan.expired and not plan.ready
+        assert plan.delay > 10
+        assert saved(queue, old)["status"] == "running"
+    queue.schedule({COMMANDS, AUDITIONS})
+    assert saved(queue, old)["status"] == "interrupted"

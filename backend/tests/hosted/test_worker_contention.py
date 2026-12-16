@@ -30,7 +30,7 @@ def test_readiness_and_admission_follow_scheduler_progress_with_a_live_listener(
     from podgen.web import worker as consumer
 
     q = local_queue(store)
-    scan = q.next_delay
+    scan = q.schedule
     entered, release = Event(), Event()
 
     def blocked(capacity):
@@ -40,7 +40,7 @@ def test_readiness_and_admission_follow_scheduler_progress_with_a_live_listener(
 
     with running(Worker(q)) as worker:
         assert available(store) and available(store, preview=True)
-        monkeypatch.setattr(q, "next_delay", blocked)
+        monkeypatch.setattr(q, "schedule", blocked)
         worker.changed.set()
         try:
             assert entered.wait(2)
@@ -92,7 +92,7 @@ def test_locked_command_cannot_block_preview_renewal_or_revive_a_dead_lease(stor
                 )
         finally:
             release.set()
-    q.next_delay({COMMANDS, AUDITIONS})
+    q.schedule({COMMANDS, AUDITIONS})
     assert saved(q, command)["status"] == "interrupted"
     assert saved(q, short)["status"] == "completed"
 

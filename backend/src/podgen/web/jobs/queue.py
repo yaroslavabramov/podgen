@@ -116,16 +116,18 @@ class Queue:
         with scheduling.transaction(self.database, self.lease_seconds) as tx:
             return [job for job in jobs if not transitions.renew(tx, job, self.lease_seconds)]
 
-    def next_delay(self, available):
+    def schedule(self, available):
         capacity = (
             (COMMANDS, self.paid, COMMANDS in available),
             (AUDITIONS, self.previews, self.previews and AUDITIONS in available),
         )
         with scheduling.transaction(self.database, self.lease_seconds) as tx:
-            delay, expired = scheduling.wakeup(tx, self.local, capacity)
-            if expired:
+            schedule = scheduling.wakeup(tx, self.local, capacity)
+        if schedule.expired:
+            # Never carry any candidate lock into wallet reconciliation.
+            with scheduling.transaction(self.database, self.lease_seconds) as tx:
                 self._reap(tx)
-        return delay
+        return schedule
 
     def _reap(self, tx):
         expired = scheduling.expired(tx, COMMANDS, self.local) + scheduling.expired(tx, AUDITIONS, self.local)

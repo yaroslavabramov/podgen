@@ -297,7 +297,7 @@ def test_blocked_settlement_frees_the_worker_for_another_workspace(contenders):
         assert [job["audition_id"] for job in calls] == [first["audition_id"], next_job["audition_id"]]
         assert saved(q, next_job)["status"] == "completed"
         expire(q, calls[0])
-        q.next_delay({AUDITIONS})
+        q.schedule({AUDITIONS})
         assert saved(q, first)["status"] == "interrupted" and q.claim(AUDITIONS) is None
     finally:
         service.engine.dispose()
@@ -313,10 +313,10 @@ def test_busy_wallet_leaves_only_its_own_expired_job_for_the_next_pass(contender
     blocked, free = jobs
     with q.database.transaction() as tx:
         one(tx, "SELECT 1 FROM web_credit_accounts WHERE project_id=:p FOR UPDATE", p=blocked["project_id"])
-        q.next_delay({AUDITIONS})
+        q.schedule({AUDITIONS})
         assert saved(q, blocked)["status"] == "running"
         assert saved(q, free)["status"] == "interrupted"
-    q.next_delay({AUDITIONS})
+    q.schedule({AUDITIONS})
     assert saved(q, blocked)["status"] == "interrupted"
 
 
@@ -345,10 +345,10 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
         )
         assert scheduling.claim(tx, AUDITIONS, None, True, 120) is None
         assert scheduling.claim(tx, COMMANDS, None, True, 120) is None
-        delay, expired = scheduling.wakeup(tx, None, [(AUDITIONS, True, True)])
-        expiry_only, same_expiry = scheduling.wakeup(tx, None, [(AUDITIONS, True, False)])
-        assert expired == same_expiry
-        assert delay == (None if expiry_only is None else pytest.approx(expiry_only, abs=0.2))
+        open_lane = scheduling.wakeup(tx, None, [(AUDITIONS, True, True)])
+        closed_lane = scheduling.wakeup(tx, None, [(AUDITIONS, True, False)])
+        assert not open_lane.ready and open_lane.expired == closed_lane.expired
+        assert open_lane.delay == pytest.approx(closed_lane.delay, abs=0.2)
         query(tx, "UPDATE web_commands SET resume_revision=3 WHERE command_id=:id", id=command)
         assert scheduling.claim(tx, COMMANDS, None, True, 120)["command_id"] == command
     assert q.claim(AUDITIONS)["audition_id"] == preview["audition_id"]

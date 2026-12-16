@@ -317,7 +317,7 @@ def test_restart_after_render_reuses_manifest_and_paid_receipts(preview, monkeyp
     prior = native_rows(preview)
     requests = len(preview.models.requests)
     expire(queue, job)
-    queue.next_delay({AUDITIONS})
+    queue.schedule({AUDITIONS})
     assert browser.post(url + "/start", **consent).status_code == 409
     restart, _, _ = start(preview, browser.get(url).json())
     result = Worker(queue).execute(restart)

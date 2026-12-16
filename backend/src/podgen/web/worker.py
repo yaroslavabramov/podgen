@@ -80,20 +80,29 @@ class Worker:
         return sum(owner == lane for owner, _ in tuple(self.active.values()))
 
     def _admit(self, pools):
-        capacity = []
-        for lane, slots in self.slots.items():
-            occupied = self.occupied(lane)
-            for _ in range(slots - occupied):
+        capacity = {lane: size - self.occupied(lane) for lane, size in self.slots.items()}
+        started = monotonic()
+        schedule = self.queue.schedule({lane for lane, count in capacity.items() if count})
+        deadline = None if schedule.delay is None else started + schedule.delay
+        for lane, count in capacity.items():
+            if lane not in schedule.ready:
+                continue
+            for slot in range(count):
                 if self.stopping.is_set() or not self.listener.connected.is_set():
                     return 0
                 job = self.queue.claim(lane)
                 if not job:
-                    capacity.append(lane)
+                    # An eligible queue can be owned by a different worker
+                    # or a short-lived grant lock. Retry independently of the
+                    # lease sweeper, including when a lock simply rolls back.
+                    if not slot:
+                        retry = monotonic() + 1
+                        deadline = min(deadline, retry) if deadline is not None else retry
                     break
                 future = pools[lane].submit(self.execute, job)
                 self.active[future] = (lane, job)
                 future.add_done_callback(lambda _: self.changed.set())
-        return self.queue.next_delay(capacity)
+        return None if deadline is None else max(0, deadline - monotonic())
 
     def _serve(self, pools):
         interval = self.queue.lease_seconds / 3

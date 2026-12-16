@@ -111,7 +111,7 @@ def test_offline_production_and_local_repair_charge_their_own_receipts(database,
             with pytest.raises(InterruptedError, match="crashed after publishing"):
                 worker.execute(repair)
         expire(queue, repair)
-        queue.next_delay({COMMANDS})
+        queue.schedule({COMMANDS})
         assert saved(queue, repair)["status"] == "interrupted"
     delivered = order.journal.read()
     assert second["total_credits"] == second["already_held_credits"] == 5

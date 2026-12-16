@@ -124,7 +124,7 @@ def test_expiry_during_get_keeps_receipt_but_cannot_reschedule(waiting, monkeypa
     receipt = waiting.child.get("exchange:2:receipt")
     assert waiting.child.bytes("exchange:2:receipt", receipt["raw_response_blob"]) == fresh.body
     assert saved(queue, job)["status"] == "running"
-    queue.next_delay(set())
+    queue.schedule(set())
     assert saved(queue, job)["status"] == "interrupted"
     assert waiting.child.head()["submissions"] == 1
 
