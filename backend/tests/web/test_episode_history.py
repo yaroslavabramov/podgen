@@ -113,3 +113,42 @@ def test_history_reads_one_page_and_list_probes_the_lock_table_once(web):
     nodes = [node for plan in plans for node in _nodes(plan)]
     assert sum(n["Actual Loops"] for n in nodes if n.get("Function Name") == "pg_lock_status") <= 1
     assert not any(n.get("Relation Name") == "episode_production_events" for n in nodes)
+
+
+def test_library_seeks_identifiers_and_stops_at_the_page_on_reused_plans(repo):
+    """A stable SQL call count must not conceal a scan per status poll."""
+    from psycopg import sql
+    from sqlalchemy import text
+    from sqlalchemy.dialects.postgresql import dialect
+
+    from podgen.web.library import statement
+
+    project, actor = uuid4(), repo.actor_id
+    with repo.database.transaction() as tx:
+        for table in ("episode_production_runs", "web_commands", "web_episodes"):
+            query(tx, f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL) ON COMMIT DROP")
+        ids = sorted(_runs(tx, project, actor, count=4096))
+        query(tx, "ANALYZE episode_production_runs")
+        db = tx.connection.driver_connection
+        for filters in ({}, {"before": ids[80]}, {"identity": ids[0]}):
+            limit = 1 if "identity" in filters else 51
+            params = dict(p=project, a=actor, lim=51, **filters)
+            prepared = text(statement(**filters)).compile(dialect=dialect(paramstyle="numeric_dollar"))
+            values = sql.SQL(",").join(sql.Literal(params[key]) for key in prepared.positiontup)
+            db.execute("PREPARE library_page AS " + str(prepared))
+            try:
+                for mode in ("force_generic_plan", "force_custom_plan"):
+                    db.execute("SET LOCAL plan_cache_mode = " + mode)
+                    explain = sql.SQL("EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE library_page({})").format(
+                        values
+                    )
+                    plan = db.execute(explain).fetchone()[0][0]["Plan"]
+                    assert plan["Actual Rows"] == limit
+                    visits = sum(
+                        node["Actual Loops"] * (node["Actual Rows"] + node.get("Rows Removed by Filter", 0))
+                        for node in _nodes(plan)
+                        if node.get("Relation Name") == "episode_production_runs"
+                    )
+                    assert 0 < visits <= limit + 1
+            finally:
+                db.execute("DEALLOCATE library_page")

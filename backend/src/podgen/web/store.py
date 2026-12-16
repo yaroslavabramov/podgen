@@ -7,6 +7,8 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.project_access import require_evaluation
 
+from . import library
+
 
 class WebStore:
     def __init__(self, repo, project):
@@ -121,55 +123,17 @@ class WebStore:
     def episode_rows(self, *, before=None, limit=50, identity=None, show=None, category="all", search=""):
         with self.repo.database.read_transaction() as tx:
             self.authorize(tx)
-            rows = query(
+            return library.page(
                 tx,
-                """WITH locked AS MATERIALIZED (
-                SELECT DISTINCT (classid::bigint << 32) | objid::bigint AS key FROM pg_locks
-                WHERE locktype='advisory' AND granted AND objsubid=1
-                  AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
-              )
-              SELECT r.run_id,r.revision,r.status,r.phase,r.desired_state,
-                r.configuration->>'topic' topic,r.configuration->>'output_language' language,
-                r.configuration->>'format' format,r.configuration->>'target_seconds' target_seconds,
-                r.created_at,r.updated_at,r.progress->>'error_code' error_code,
-                r.progress->'audio_acceptance' acceptance,
-                coalesce(r.progress->'audio_verification'->>'contract'='episode-audio-verification/3',false) verified_audio,
-                w.show_id,w.show_revision,coalesce(w.archived,false) archived,
-                j.command_id,j.operation,j.status command_status,j.error_code command_error,
-                (coalesce(j.status IN ('queued','running'),false) OR runner.key IS NOT NULL) active
-              FROM episode_production_runs r LEFT JOIN web_episodes w USING(project_id,run_id)
-              LEFT JOIN LATERAL (SELECT command_id,operation,status,error_code FROM web_commands c
-                WHERE c.project_id=r.project_id AND c.run_id=r.run_id AND c.actor_id=:a
-                ORDER BY c.created_at DESC,c.command_id DESC LIMIT 1) j ON true
-              LEFT JOIN locked runner ON runner.key=hashtextextended(
-                'episode-production:' || r.project_id::text || ':' || r.run_id::text,0)
-              WHERE r.project_id=:p AND r.actor_id=:a
-                AND (CAST(:identity AS uuid) IS NULL OR r.run_id=CAST(:identity AS uuid))
-                AND (CAST(:before AS uuid) IS NULL OR (r.created_at,r.run_id)<
-                  (SELECT cr.created_at,cr.run_id FROM episode_production_runs cr
-                   WHERE cr.project_id=:p AND cr.actor_id=:a AND cr.run_id=CAST(:before AS uuid)))
-                AND (CAST(:show AS uuid) IS NULL OR w.show_id=CAST(:show AS uuid))
-                AND (:search='' OR strpos(lower(r.configuration->>'topic'),lower(:search))>0)
-                AND (CAST(:identity AS uuid) IS NOT NULL OR CASE :category
-                  WHEN 'archived' THEN coalesce(w.archived,false)
-                  WHEN 'needs' THEN NOT coalesce(w.archived,false) AND r.status<>'accepted' AND
-                    ((r.status='assembled' AND r.progress->'audio_verification'->>'contract'='episode-audio-verification/3') OR j.status IN ('failed','interrupted'))
-                  WHEN 'live' THEN NOT coalesce(w.archived,false) AND (coalesce(j.status IN ('queued','running'),false) OR runner.key IS NOT NULL) AND r.status NOT IN ('accepted','assembled')
-                  WHEN 'accepted' THEN NOT coalesce(w.archived,false) AND r.status='accepted'
-                  WHEN 'stopped' THEN NOT coalesce(w.archived,false) AND
-                    r.status NOT IN ('accepted','assembled','prepared') AND NOT (coalesce(j.status IN ('queued','running'),false) OR runner.key IS NOT NULL)
-                  ELSE NOT coalesce(w.archived,false) END)
-              ORDER BY r.created_at DESC,r.run_id DESC LIMIT :lim""",
-                p=self.project,
-                a=self.repo.actor_id,
-                identity=str(identity) if identity else None,
+                self.project,
+                self.repo.actor_id,
+                identity=identity,
+                limit=limit,
                 before=before,
-                lim=limit,
-                show=str(show) if show else None,
+                show=show,
                 category=category,
                 search=search,
-            ).mappings()
-            return [dict(row) for row in rows]
+            )
 
     def archive(self, identity, archived):
         with self.repo.database.transaction() as tx:
