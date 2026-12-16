@@ -176,3 +176,36 @@ def test_two_streams_share_no_access_and_abort_after_revocation_or_disconnect(re
     with pytest.raises(ClientDisconnect):
         asyncio.run(response({"type": "http", "asgi": {"spec_version": "2.4"}}, None, disconnected))
     assert streams[-1].closed
+
+
+def test_nested_source_withdrawn_during_first_fetch_blocks_even_the_headers(repo, scope, monkeypatch):
+    from uuid import uuid4
+
+    from podgen.domain.contracts.common import RuntimeRef
+    from podgen.web.store import WebStore
+    from tests.authorization_helpers import withdraw_blob
+
+    project = scope[0]
+    web = WebStore(repo, project)
+    audio = repo.save_blob(project, io.BytesIO(b"derived voice"), "audio/wav")
+    original = repo.save_blob(project, io.BytesIO(b"underlying source"), "text/plain")
+    child, root = (RuntimeRef(record_kind="user_input", record_id=uuid4()) for _ in range(2))
+    repo.append_runtime(project, child, dict(document=original.model_dump(mode="json")))
+    repo.append_runtime(
+        project, root, dict(origin=child.model_dump(mode="json"), audio=audio.model_dump(mode="json"))
+    )
+    serving = source(web, (root, audio))
+    opened = repo.objects.open_range
+    handles = []
+
+    @contextmanager
+    def withdrawn(*args):
+        with opened(*args) as stream:
+            handles.append(stream)
+            withdraw_blob(repo, project, original)
+            yield stream
+
+    monkeypatch.setattr(repo.objects, "open_range", withdrawn)
+    with pytest.raises(AccessDenied):
+        serve(request(), serving)
+    assert len(handles) == 1 and handles[0].closed and not serving.graph.nodes

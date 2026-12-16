@@ -195,8 +195,8 @@ class Repository:
 
     @current_inputs
     def read_blob(self, project_id, artifact_ref, blob_ref):
+        from .blob_binding import authorized_blob
         from .read_authorization import object_io
-        from .text_source import authorized_blob
 
         with authorized_blob(self, project_id, artifact_ref, blob_ref):
             with object_io(self):
@@ -333,8 +333,8 @@ class Repository:
 
     @current_inputs
     def read_runtime_blob(self, project_id, runtime_ref, blob_ref):
+        from .blob_binding import authorized_blob
         from .read_authorization import object_io
-        from .text_source import authorized_blob
 
         with authorized_blob(self, project_id, runtime_ref, blob_ref):
             with object_io(self):

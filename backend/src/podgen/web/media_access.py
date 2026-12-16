@@ -6,12 +6,12 @@ from uuid import UUID
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
+from podgen.persistence.blob_binding import authorize_binding
 from podgen.persistence.database import one
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import read_connection, read_operation
 from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_graph import RuntimeGraph
-from podgen.persistence.text_source import authorized_blob
 
 
 @current_inputs
@@ -20,8 +20,7 @@ def _authorize(repo, source):
         with read_connection(repo) as tx:
             source.check_scope(tx)
         # Validate the complete runtime closure and this exact linked blob.
-        with authorized_blob(repo, source.project, source.reference, source.blob):
-            pass
+        authorize_binding(repo, source.project, source.reference, source.blob)
 
 
 @dataclass(frozen=True)
