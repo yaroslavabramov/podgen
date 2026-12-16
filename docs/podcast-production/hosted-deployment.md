@@ -73,11 +73,13 @@ A plain secret file contains only the value, without a variable assignment.
 | `presets.json` | Reviewed profile pack for the API and provisioning command. |
 | `podgen.json`, `worker.json` | Browser and worker configuration respectively. |
 
-For new episodes the worker needs `EXA_API_KEY` to collect sources. Include
-the configured `credential_env` values for research, synthesis and recognition,
-plus `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` for each model family in use.
-Follow-up research on an exact script passage uses `OPENAI_API_KEY` even when
-the writing profiles use another provider. Keep these keys in `providers`.
+For new episodes the worker needs `EXA_API_KEY` for source collection,
+`ANTHROPIC_API_KEY` for writing and `OPENAI_API_KEY` for planning, reviews
+and follow-up research on specific passages. Include the configured
+`credential_env` values for initial research, synthesis and recognition.
+Keep these keys in `providers`. Check the operator's model and voice access
+before opening paid work. The worker can detect a missing key locally.
+An invalid key or exhausted supplier account can still fail at delivery.
 
 Export approved profiles from the local installation that owns them. This
 reads the profiles offline and disables browser fallback in the exported pack.

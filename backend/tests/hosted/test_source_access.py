@@ -67,6 +67,39 @@ async def test_old_browser_profile_cannot_be_sold_or_started(database, repo, pro
             await service.acquire_source(store.repo, store.project, request)
 
 
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "TEST_RESEARCH_KEY",
+        "EXA_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "TEST_SYNTHESIS_KEY",
+        "FISH_API_KEY",
+    ],
+)
+def test_new_order_requires_all_delivery_credentials_before_initial_research(
+    database, repo, producer, monkeypatch, missing
+):
+    store, config = offer_for(database, repo, producer, monkeypatch)
+    offers = prepare_episode(store, config)
+    journal = ProductionJournal(store.repo, store.project, config.run_id)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture")
+    monkeypatch.delenv(missing)
+    credit(database, store.project, 100)
+    queue = Queue(database, repo.objects, funding=store.funding, paid=True)
+    monkeypatch.setattr(providers, "research_provider", lambda _: pytest.fail("Research must not start"))
+    with isolate_queue(database):
+        submit(store, offers, journal, "run")
+        job = queue.claim()
+        Worker(queue).execute(job)
+        assert saved(queue, job)["error_code"] == "episode_provider_credential_missing"
+    with database.read_transaction() as tx:
+        assert store.funding.balance(tx, store.project)["available_credits"] == 100
+        assert not one(tx, "SELECT 1 FROM web_provider_dispatches WHERE project_id=:p", p=store.project)
+
+
 @pytest.mark.parametrize("operation", ["run", "resume"])
 def test_previously_queued_browser_profile_stops_before_spending(
     database, repo, producer, monkeypatch, operation
