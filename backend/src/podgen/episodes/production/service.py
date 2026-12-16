@@ -89,9 +89,8 @@ class EpisodeProduction:
             key: state.get(key) for key in ("run_id", "state", "provider_job_id")
         }
         if state["state"] != "completed":
-            self._save(phase, "waiting")
-            return False
-        return True
+            return self._save(phase, "waiting")
+        return None
 
     def _materials(self):
         research_id = initial_research_id(self.config)
@@ -214,7 +213,7 @@ class EpisodeProduction:
         if index == len(questions):
             self.state.finish_materials()
             self._save("writing")
-            return True
+            return None
 
         bound = any(question.get("contract") == material_requests.VERSION for question in questions)
         question = questions[index] if bound else research.terminal_question(questions[index:])
@@ -226,8 +225,9 @@ class EpisodeProduction:
             guard=lambda: self.journal.check_dispatch(self.epoch),
         )
         if result.get("status") == "pending":
-            if not self._research(UUID(result["child_run_id"]), "terminal_materials"):
-                return False
+            waiting = self._research(UUID(result["child_run_id"]), "terminal_materials")
+            if waiting is not None:
+                return waiting
             result = research.resolve_terminal(
                 self.journal,
                 self.writer,
@@ -241,7 +241,7 @@ class EpisodeProduction:
                 self._save("terminal_materials")
             raise ContractError("episode_terminal_research_unresolved")
         self._save("terminal_materials")
-        return True
+        return None
 
     def run(
         self,
@@ -252,17 +252,21 @@ class EpisodeProduction:
         budget_extension: budget_recovery.Extension | None = None,
     ):
         with self.journal.lock():
-            row = self.journal.read()
             if budget_extension is not None:
+                row = self.journal.read()
                 resume_revision = budget_extension.expected_revision
                 if row["revision"] != resume_revision:
                     raise Conflict("episode_changed_reload_before_action")
                 budget_recovery.authorize(self.journal, row, budget_extension)
+            elif resume_revision is None:
+                row = self.journal.read()
+                if row["status"] in ("assembled", "accepted"):
+                    return row
+                if row["desired_state"] == "paused":
+                    return self.journal.transition(row["epoch"], row["progress"], row["phase"], "paused")
+            row = self.journal.claim(resume_revision=resume_revision)
             if row["status"] in ("assembled", "accepted"):
                 return row
-            if row["desired_state"] == "paused" and resume_revision is None:
-                return self.journal.transition(row["epoch"], row["progress"], row["phase"], "paused")
-            row = self.journal.claim(resume_revision=resume_revision)
             self.config = ProductionConfig.model_validate(row["configuration"])
             self.epoch, self.phase = row["epoch"], row["phase"]
             self.state = EpisodeProgress(row["progress"])
@@ -272,23 +276,23 @@ class EpisodeProduction:
                 try:
                     while True:
                         self.journal.check_dispatch(self.epoch)
-                        ready = True
+                        waiting = None
                         if self.phase == "research":
-                            ready = self._research(initial_research_id(self.config), "research")
-                            if ready:
+                            waiting = self._research(initial_research_id(self.config), "research")
+                            if waiting is None:
                                 self._save("materials")
                         elif self.phase == "materials":
                             self._materials()
                         elif self.phase == "writing":
                             self._writing()
                         elif self.phase == "research_handoff":
-                            ready = self._research(
+                            waiting = self._research(
                                 UUID(self.progress["pending_research_run_id"]), "research_handoff"
                             )
-                            if ready:
+                            if waiting is None:
                                 self._save("writing")
                         elif self.phase == "terminal_materials":
-                            ready = self._terminal_materials()
+                            waiting = self._terminal_materials()
                         elif self.phase == "audio":
                             _, _, ref, verification = audio.render(
                                 self.journal,
@@ -303,9 +307,9 @@ class EpisodeProduction:
                             return self._save("assembled", "assembled")
                         else:
                             raise ContractError("episode_unknown_phase")
-                        if not ready:
+                        if waiting is not None:
                             if not wait:
-                                return self.journal.read()
+                                return waiting
                             self.sleep(poll_seconds)
                 except ProductionPaused:
                     return self._save(self.phase, "paused")

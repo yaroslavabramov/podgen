@@ -107,7 +107,7 @@ class Queue:
                     )
         return delay
 
-    def fence(self, tx, job, *, dispatch=False, finish=False):
+    def fence(self, tx, job, *, dispatch=False):
         """Lock in admission order: grant, original lease, episode control."""
         self._authorize(tx, job)
         lane = lane_for(job)
@@ -118,7 +118,7 @@ class Queue:
             if episode
             else f"SELECT 1 FROM {lane.table} j"
         )
-        lock = "FOR UPDATE OF j" if finish else "FOR SHARE OF j,r" if episode else "FOR SHARE OF j"
+        lock = "FOR SHARE OF j,r" if episode else "FOR SHARE OF j"
         row = one(tx, f"{check} WHERE {active(lane)} {lock}", **binding(job))
         if not row:
             raise LeaseLost()
@@ -151,9 +151,8 @@ class Queue:
         with self.database.transaction() as tx:
             if status in ("succeeded", "completed"):
                 try:
-                    self.fence(tx, job, finish=True)
-                except LeaseLost:
-                    raise
+                    # The terminal UPDATE itself checks the original live token.
+                    self._authorize(tx, job)
                 except JobStopped as error:
                     return transitions.finish(tx, job, self.funding, "interrupted", error.code)
                 if (
@@ -165,9 +164,17 @@ class Queue:
             return transitions.finish(tx, job, self.funding, status, code, result)
 
     def _handoff(self, tx, job, result):
-        journal = ProductionJournal(self.repository(job), job["project_id"], job["run_id"])
-        row = journal.read(tx=tx, lock=True)
+        row = one(
+            tx,
+            f"""SELECT r.status,r.revision,r.desired_state FROM web_commands j
+                JOIN episode_production_runs r USING(project_id,run_id,actor_id)
+                WHERE {active(COMMANDS)} FOR UPDATE OF j,r""",
+            **binding(job),
+        )
+        if not row:
+            raise LeaseLost()
         if row["desired_state"] == "paused":
+            journal = ProductionJournal(self.repository(job), job["project_id"], job["run_id"])
             paused = journal.request("paused", tx=tx, settled=True)
             return transitions.finish(tx, job, self.funding, "succeeded", result=paused)
         if row["revision"] != result["revision"] or row["status"] != "waiting":
