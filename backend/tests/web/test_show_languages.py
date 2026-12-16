@@ -9,7 +9,6 @@ from podgen.audio.recognition.fish import prepare as recognition_request
 from podgen.audio.synthesis.contracts import MODELS, SynthesisInput
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.runtime.models.contracts import WireReply
-from podgen.web.auditions.execution import execute
 from podgen.web.auditions.preparation import prepare
 from podgen.web.casting.compilation import default_cast
 from podgen.web.casting.samples import specification
@@ -21,6 +20,7 @@ from podgen.writing.recording import TELLER
 from tests.episode_production_support import Speech, setup_episode
 from tests.support.casting import ConversationProvider, Voices
 from tests.support.dialogue_recording import HOSTS
+from tests.support.web_worker import claim_preview, run_preview
 
 
 def test_language_variants_preserve_existing_pins_and_recognition_settings(web):
@@ -150,11 +150,11 @@ def test_english_show_pins_language_and_native_conversation_synthesizes_english(
         ),
         Voices(),
     )
-    auditions.enqueue(job["audition_id"], job["prepared"]["manifest_hash"], True)
-    job = auditions.claim()
+    auditions.enqueue(job["audition_id"], job["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    job = claim_preview(auditions)
     provider = EnglishProvider()
     speech = Speech()
-    execute(auditions, job, paid=True, model_provider=lambda _: provider, audio_transport=speech)
+    run_preview(auditions, job, model_provider=lambda _: provider, audio_transport=speech)
     result = auditions.get(job["audition_id"])
     assert result["status"] == "completed"
     assert speech.calls and speech.calls[0].adapter_version == "gemini-synthesis/2"

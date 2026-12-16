@@ -85,6 +85,7 @@ def test_one_click_is_consumed_by_worker_and_finishes_native_production(
 
     from podgen.episodes.production import providers
     from podgen.web.worker import Worker
+    from tests.support.web_worker import local_queue, running
 
     client, store, config, _ = web
     production, _, research, model, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
@@ -106,9 +107,7 @@ def test_one_click_is_consumed_by_worker_and_finishes_native_production(
     )
     result = client.post("/api/episodes/start", json=body)
     assert result.status_code == 202
-    worker = Worker(store, paid=True)
-    worker.start()
-    try:
+    with running(Worker(local_queue(store))):
         end = time.monotonic() + 60
         while time.monotonic() < end:
             row = client.get(f"/api/episodes/{production.run_id}").json()
@@ -122,8 +121,6 @@ def test_one_click_is_consumed_by_worker_and_finishes_native_production(
         assert client.post("/api/episodes/start", json=body).status_code == 202
         time.sleep(0.05)
         assert calls == (len(research.calls), len(model.requests), len(speech.calls))
-    finally:
-        worker.close()
 
 
 def test_concurrent_start_admits_one_command(web, show_body):

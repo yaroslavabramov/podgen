@@ -12,10 +12,11 @@ from podgen.episodes.production.prepare import prepare
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix as proposal_prefix
 from podgen.web.app import create_app
-from podgen.web.commands import execute
 from podgen.web.config import WebConfig
+from podgen.web.worker import Worker
 from tests.episode_production_support import ScriptRecognizer, setup_episode
 from tests.support.episode_audio import LongScriptProvider, Recognizer
+from tests.support.web_worker import local_queue
 
 
 @pytest.mark.parametrize("repair", [False, True])
@@ -58,9 +59,11 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
     app = create_app(
         WebConfig("unused", scope[0], repo.actor_id, repo.objects.root, enable_paid_actions=repair),
         repository=repo,
-        start_worker=False,
+        available=lambda *a, **kwargs: True,
     )
     with TestClient(app) as client:
+        queue = local_queue(app.state.store, paid=repair)
+        worker = Worker(queue)
         client.headers["X-Podgen-CSRF"] = client.get("/api/session").json()["csrf_token"]
         base = f"/api/episodes/{config.run_id}"
         episode = client.get(base).json()
@@ -138,13 +141,12 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
                 candidate_ids=[str(candidate)],
             )
             assert client.post(base + "/commands", json=request).status_code == 202
-            job = app.state.worker.claim()
+            job = queue.claim()
             synthesized = len(speech.calls)
-            execute(repo, scope[0], job, paid=True)
-            app.state.worker.finish(job, "succeeded")
+            assert worker.execute(job)["status"] == "succeeded"
             assert len(speech.calls) == synthesized + 1
             assert client.post(base + "/commands", json=request).status_code == 202
-            assert app.state.worker.claim() is None
+            assert queue.claim() is None
             current = client.get(base + "/findings").json()
             assert not current["matches_current_master"]
             assert not current["can_repair"] and current["repairs"][0]["target_check"]["heard_as_written"]
@@ -166,20 +168,16 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
             recognizer.spliced = lambda: audio_journal.get(proposal_prefix(next_id) + ":proposal")["payload"]
             retry_request = dict(request, command_id=str(uuid4()), expected_revision=episode["revision"])
             assert client.post(base + "/commands", json=retry_request).status_code == 202
-            retry_job = app.state.worker.claim()
+            retry_job = queue.claim()
             synthesized = len(speech.calls)
-            execute(repo, scope[0], retry_job, paid=True)
-            app.state.worker.finish(retry_job, "succeeded")
+            assert worker.execute(retry_job)["status"] == "succeeded"
             assert len(speech.calls) == synthesized + 1
             assert client.post(base + "/commands", json=retry_request).status_code == 202
-            assert app.state.worker.claim() is None
+            assert queue.claim() is None
             latest = client.get(base + "/findings").json()
             assert latest["repair_master_id"] != current["repair_master_id"]
             assert latest["repairs"][0]["proposal_id"] != current["repairs"][0]["proposal_id"]
-            from podgen.domain.errors import Conflict
-
-            with pytest.raises(Conflict, match="episode_changed_reload_before_action"):
-                execute(repo, scope[0], retry_job, paid=True)
+            assert worker.execute(retry_job) is None  # Late duplicate delivery has lost its lease.
             assert len(speech.calls) == synthesized + 1
             assert latest["repairs"][0]["candidate_id"] == str(candidate)
             episode = client.get(base).json()
@@ -196,9 +194,8 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
             ),
         )
         assert response.status_code == 202, response.text
-        job = app.state.worker.claim()
-        execute(repo, scope[0], job, paid=False)
-        app.state.worker.finish(job, "succeeded")
+        job = queue.claim()
+        assert worker.execute(job)["status"] == "succeeded"
         accepted = client.get(base).json()
         assert accepted["status"] == "accepted"
         script = client.get(base + f"/download/script?revision={accepted['revision']}")

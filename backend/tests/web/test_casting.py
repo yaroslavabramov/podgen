@@ -9,7 +9,6 @@ from pydantic import ValidationError
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production.journal import ProductionJournal
-from podgen.web.auditions.execution import execute
 from podgen.web.auditions.preparation import prepare
 from podgen.web.auditions.voice import prepare as prepare_voice
 from podgen.web.casting.compilation import compile_production, default_cast, normalize
@@ -21,6 +20,7 @@ from podgen.writing.hosts import ShowHosts
 from tests.episode_production_support import Speech, setup_episode
 from tests.support.casting import ConversationProvider, Voices
 from tests.support.dialogue_recording import HOSTS
+from tests.support.web_worker import claim_preview, run_preview
 
 
 def cast(preset):
@@ -118,22 +118,26 @@ def test_voice_sample_consent_concurrency_native_reuse_and_audio(web, monkeypatc
         == row["audition_id"]
     )
     with pytest.raises(Conflict, match="audition_quote_changed"):
-        auditions.enqueue(row["audition_id"], "0" * 64, True)
+        auditions.enqueue(row["audition_id"], "0" * 64, True, available=lambda tx: True)
     with pytest.raises(Conflict, match="paid_previews_disabled"):
-        auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], False)
+        auditions.enqueue(
+            row["audition_id"], row["prepared"]["manifest_hash"], False, available=lambda tx: True
+        )
 
     def enqueue(_):
-        return auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)["status"]
+        return auditions.enqueue(
+            row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True
+        )["status"]
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert list(pool.map(enqueue, range(2))) == ["queued", "queued"]
-    job = auditions.claim()
-    assert auditions.claim() is None
+    job = claim_preview(auditions)
+    assert claim_preview(auditions) is None
     speech = Speech()
-    execute(auditions, job, paid=True, audio_transport=speech)
+    run_preview(auditions, job, audio_transport=speech)
     done = auditions.get(row["audition_id"])
     assert done["status"] == "completed" and len(speech.calls) == 1
-    execute(auditions, job, paid=True, audio_transport=speech)
+    run_preview(auditions, job, audio_transport=speech)
     assert len(speech.calls) == 1
     response = client.get(f"/api/auditions/{row['audition_id']}/audio", headers={"Range": "bytes=0-99"})
     assert response.status_code == 206 and len(response.content) == 100
@@ -155,10 +159,10 @@ def test_conversation_admission_native_recording_readings_audio_and_reuse(
     row = prepare(auditions, config, body, Voices())
     assert row["prepared"]["command"]["recording"]["hosts"]["hosts"][0]["speaker_id"] == "host-1"
     assert prepare(auditions, config, body, Voices())["audition_id"] == row["audition_id"]
-    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
-    job = auditions.claim()
+    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    job = claim_preview(auditions)
     models, speech = ConversationProvider(), Speech()
-    execute(auditions, job, paid=True, model_provider=lambda _: models, audio_transport=speech)
+    run_preview(auditions, job, model_provider=lambda _: models, audio_transport=speech)
     done = auditions.get(row["audition_id"])
     assert done["status"] == "completed", done["error_code"]
     assert float(done["result"]["cost"]["text_usd"]) > 0
@@ -170,7 +174,7 @@ def test_conversation_admission_native_recording_readings_audio_and_reuse(
         c.hosts[0].name,
     ]
     before = len(models.requests), len(speech.calls)
-    execute(auditions, job, paid=True, model_provider=lambda _: models, audio_transport=speech)
+    run_preview(auditions, job, model_provider=lambda _: models, audio_transport=speech)
     assert before == (len(models.requests), len(speech.calls))
     assert client.get(f"/api/auditions/{row['audition_id']}/audio").status_code == 200
 
@@ -210,8 +214,8 @@ def test_voice_unknown_outcome_never_resubmits(web):
     auditions = client.app.state.auditions
     p = config.presets["local"]
     row = prepare_voice(auditions, config, p.id, p.fingerprint, "fresh", Voices())
-    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
-    job = auditions.claim()
+    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    job = claim_preview(auditions)
 
     class Unknown:
         calls = 0
@@ -221,30 +225,31 @@ def test_voice_unknown_outcome_never_resubmits(web):
             raise RuntimeError("connection disappeared after dispatch")
 
     transport = Unknown()
-    with pytest.raises(RuntimeError):
-        execute(auditions, job, paid=True, audio_transport=transport)
-    with auditions.repo.database.transaction() as tx:
-        auditions.recover(tx)
-    assert auditions.get(row["audition_id"])["status"] == "interrupted"
-    assert auditions.claim() is None
-    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
-    job = auditions.claim()
-    with pytest.raises(ContractError, match="voice_sample_outcome_unknown"):
-        execute(auditions, job, paid=True, audio_transport=transport)
+    from podgen.web.auditions.store import confirmation
+
+    first = run_preview(auditions, job, audio_transport=transport)
+    assert first["status"] == "interrupted"
+    assert claim_preview(auditions) is None
+    with pytest.raises(Conflict, match="audition_quote_changed"):
+        auditions.enqueue(
+            row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True
+        )
+    auditions.enqueue(row["audition_id"], confirmation(first), True, available=lambda tx: True)
+    retried = run_preview(auditions, claim_preview(auditions), audio_transport=transport)
+    assert retried["status"] == "failed" and retried["error_code"] == "voice_sample_outcome_unknown"
     assert transport.calls == 1
     assert client.get(f"/api/auditions/{row['audition_id']}/audio").status_code == 409
 
 
 def test_revocation_prevents_catalog_publication_and_queued_dispatch(web, monkeypatch):
-    from podgen.domain.errors import AccessDenied
     from podgen.persistence.database import query
 
     client, store, config, _ = web
     auditions = client.app.state.auditions
     p = config.presets["local"]
     row = prepare_voice(auditions, config, p.id, p.fingerprint, "fresh", Voices())
-    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
-    job = auditions.claim()
+    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    job = claim_preview(auditions)
     with store.repo.database.transaction() as tx:
         query(
             tx,
@@ -253,8 +258,8 @@ def test_revocation_prevents_catalog_publication_and_queued_dispatch(web, monkey
             a=store.repo.actor_id,
         )
     speech = Speech()
-    with pytest.raises(AccessDenied):
-        execute(auditions, job, paid=True, audio_transport=speech)
+    stopped = run_preview(auditions, job, audio_transport=speech)
+    assert stopped["status"] == "interrupted" and stopped["error_code"] == "job_grant_revoked"
     assert speech.calls == []
     assert client.get(f"/api/auditions/{row['audition_id']}").status_code == 404
     assert client.get(f"/api/auditions/{row['audition_id']}/audio").status_code == 404

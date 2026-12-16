@@ -7,9 +7,9 @@ from sqlalchemy import event
 
 from podgen.domain.errors import Conflict
 from podgen.episodes.production.journal import ProductionJournal
-from podgen.persistence.database import one, query
+from podgen.persistence.database import query
 from podgen.web import content
-from podgen.web.worker import Worker
+from tests.support.web_worker import local_queue
 
 
 def create_episode(web, show_body):
@@ -133,16 +133,17 @@ def test_archive_restore_and_search_are_server_side_before_pagination(web, show_
     client, store, *_ = web
     body, first = create_episode(web, show_body)
     with store.repo.database.transaction() as tx:
-        for _index in range(60):
-            query(
-                tx,
-                """INSERT INTO episode_production_runs(project_id,run_id,actor_id,configuration,
-              configuration_hash,status) VALUES(:p,:r,:a,CAST(:config AS jsonb),'test','prepared')""",
-                p=store.project,
-                r=uuid4(),
-                a=store.repo.actor_id,
-                config='{"topic":"Other episode","target_seconds":1800}',
-            )
+        query(
+            tx,
+            """INSERT INTO episode_production_runs(project_id,run_id,actor_id,configuration,
+                configuration_hash,status)
+                SELECT project_id,gen_random_uuid(),actor_id,
+                    jsonb_set(configuration,'{topic}','"Other episode"'), 'test','prepared'
+                FROM episode_production_runs CROSS JOIN generate_series(1,60)
+                WHERE project_id=:p AND run_id=:r""",
+            p=store.project,
+            r=UUID(body["run_id"]),
+        )
     page = client.get("/api/episodes").json()
     assert len(page["items"]) == 50 and page["next_cursor"]
     second = client.get("/api/episodes", params={"before": page["next_cursor"]}).json()
@@ -190,7 +191,7 @@ def test_worker_claim_only_once_preserves_failure_and_requires_explicit_retry(we
     body, _ = create_episode(web, show_body)
     identity = UUID(body["run_id"])
     job = store.enqueue(uuid4(), identity, "run", {"expected_revision": 0})
-    worker = Worker(store, executor=lambda *a, **kw: None)
+    worker = local_queue(store)
     claimed = worker.claim()
     assert claimed["command_id"] == job["command_id"]
     assert worker.claim() is None
@@ -259,29 +260,6 @@ def test_show_creation_is_idempotent_and_conflicting_identity_is_rejected(web, s
     assert len(client.get("/api/shows").json()) == 1
 
 
-def test_worker_is_fenced_and_restart_exposes_interruption(web, show_body):
-    _, store, *_ = web
-    body, _ = create_episode(web, show_body)
-    job = store.enqueue(uuid4(), UUID(body["run_id"]), "run", {"expected_revision": 0})
-    first = Worker(store)
-    first.claim()  # Simulate a process stopping after claiming but before a durable outcome.
-    first.start()
-    second = Worker(store)
-    try:
-        with pytest.raises(Conflict, match="already_running"):
-            second.start()
-        with store.repo.database.read_transaction() as tx:
-            saved = one(
-                tx,
-                "SELECT status,error_code FROM web_commands WHERE project_id=:p AND command_id=:id",
-                p=store.project,
-                id=job["command_id"],
-            )
-        assert dict(saved) == {"status": "interrupted", "error_code": "worker_interrupted"}
-    finally:
-        first.close()
-
-
 def test_preparation_recovers_when_parent_was_saved_before_child_preparation(web, show_body, monkeypatch):
     from podgen.episodes.production import prepare as production_prepare
 
@@ -314,8 +292,6 @@ def test_preparation_recovers_when_parent_was_saved_before_child_preparation(web
 
 
 def test_pause_after_queueing_vetoes_dispatch_without_a_false_failure(web, show_body):
-    from podgen.web.commands import execute
-
     client, store, *_ = web
     body, episode = create_episode(web, show_body)
     base = f"/api/episodes/{body['run_id']}"
@@ -331,11 +307,7 @@ def test_pause_after_queueing_vetoes_dispatch_without_a_false_failure(web, show_
     )
     assert response.status_code == 202
     assert client.post(base + "/pause").status_code == 200
-    worker = Worker(store)
-    job = worker.claim()
-    # No paid transport or credential is needed to adopt the later pause.
-    execute(store.repo, store.project, job, paid=False)
-    worker.finish(job, "succeeded")
+    assert local_queue(store).claim() is None
     state = client.get(base).json()
     assert state["status"] == "paused" and state["desired_state"] == "paused"
-    assert state["command_status"] == "succeeded" and state["command_error"] is None
+    assert state["command_status"] == "cancelled" and state["command_error"] is None

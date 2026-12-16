@@ -5,7 +5,6 @@ import pytest
 from podgen.audio.synthesis.contracts import MODELS
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.web.auditions.execution import execute
 from podgen.web.auditions.preview_preparation import prepare
 from podgen.web.casting.compilation import default_cast
 from podgen.web.casting_routes import AuditionInput
@@ -15,6 +14,7 @@ from tests.episode_production_support import Speech, setup_episode
 from tests.support.casting import ConversationProvider, Voices
 from tests.support.dialogue_recording import HOSTS
 from tests.support.independent_readings import ReadingProvider
+from tests.support.web_worker import claim_preview, run_preview
 
 
 @pytest.mark.parametrize("language", ["ru", "en"])
@@ -26,11 +26,11 @@ def test_preview_uses_only_recording_and_one_speech_request(
     client = web[0]
     assert row["prepared"]["version"] == "host-recording-preview/2"
     assert prepare(store, config, body, Voices())["audition_id"] == row["audition_id"]
-    store.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
-    job = store.claim()
+    store.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    job = claim_preview(store)
     models = ConversationProvider() if dialogue else ReadingProvider()
     speech = Speech()
-    execute(store, job, paid=True, model_provider=lambda _: models, audio_transport=speech)
+    run_preview(store, job, model_provider=lambda _: models, audio_transport=speech)
     done = store.get(row["audition_id"])
     assert done["status"] == "completed" and done["result"]["preview_version"] == "host-recording-preview/2"
     assert models.requests and {r["metadata"]["podgen_stage"] for r in models.requests} == {"draft"}
@@ -57,7 +57,7 @@ def test_preview_uses_only_recording_and_one_speech_request(
         assert request["max_output_tokens"] == original["output_limit"]
         assert request["reasoning"] == original["generation_parameters"]["reasoning"]
     sent = len(models.requests)
-    execute(store, job, paid=True, model_provider=lambda _: models, audio_transport=speech)
+    run_preview(store, job, model_provider=lambda _: models, audio_transport=speech)
     assert len(models.requests) == sent and len(speech.calls) == 1
     assert client.get(f"/api/auditions/{row['audition_id']}/audio").status_code == 200
 
@@ -83,10 +83,10 @@ def admitted(web, repo, scope, producer, monkeypatch, language="ru", dialogue=Tr
 
 
 def test_lost_speech_receipt_never_repeats_text_or_synthesis(web, repo, scope, producer, monkeypatch):
-    from podgen.domain.errors import ContractError
+    from podgen.web.auditions.store import confirmation
 
     store, row, _, _ = admitted(web, repo, scope, producer, monkeypatch)
-    store.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
+    store.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
     models = ConversationProvider()
 
     class Lost(Speech):
@@ -95,14 +95,14 @@ def test_lost_speech_receipt_never_repeats_text_or_synthesis(web, repo, scope, p
             raise RuntimeError("Connection lost after dispatch")
 
     speech = Lost()
-    with pytest.raises(RuntimeError):
-        execute(store, store.claim(), paid=True, model_provider=lambda _: models, audio_transport=speech)
+    first = run_preview(store, claim_preview(store), model_provider=lambda _: models, audio_transport=speech)
+    assert first["status"] == "interrupted"
     sent = len(models.requests)
-    with repo.database.transaction() as tx:
-        store.recover(tx)
-    store.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
-    with pytest.raises(ContractError, match="audition_audio_outcome_unknown"):
-        execute(store, store.claim(), paid=True, model_provider=lambda _: models, audio_transport=speech)
+    store.enqueue(row["audition_id"], confirmation(first), True, available=lambda tx: True)
+    retried = run_preview(
+        store, claim_preview(store), model_provider=lambda _: models, audio_transport=speech
+    )
+    assert retried["status"] == "failed" and retried["error_code"] == "audition_audio_outcome_unknown"
     assert len(models.requests) == sent and len(speech.calls) == 1
     assert web[0].get(f"/api/auditions/{row['audition_id']}/audio").status_code == 409
 

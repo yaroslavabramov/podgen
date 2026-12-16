@@ -3,19 +3,16 @@
 from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
 
-import pytest
-
 from podgen.domain import cost_budget
 from podgen.episodes.production import budget_recovery, providers
 from podgen.episodes.production.journal import ProductionJournal
-from podgen.runtime.evaluation.contracts import RunFailure
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.total_input_recovery import COST_FAILURE, effective_cost_limit
-from podgen.web.commands import execute
 from podgen.web.config import Preset
 from podgen.web.worker import Worker
 from tests.episode_production_support import setup_episode
 from tests.support.run_cost_budget_runtime import expected_cost
+from tests.support.web_worker import local_queue
 
 
 def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer, monkeypatch, show_body):
@@ -47,11 +44,10 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
         ),
     )
     assert created.status_code == 202, created.text
-    worker = Worker(store, paid=True)
-    job = worker.claim()
-    with pytest.raises(RunFailure, match=COST_FAILURE) as stopped:
-        execute(repo, scope[0], job, paid=True)
-    worker.finish(job, "failed", stopped.value.code)
+    queue = local_queue(store)
+    worker = Worker(queue)
+    stopped = worker.execute(queue.claim())
+    assert stopped["status"] == "failed" and stopped["error_code"] == COST_FAILURE
 
     saved = ProductionJournal(repo, scope[0], production.run_id)
     writing_id = UUID(saved.read()["progress"]["writing_run_id"])
@@ -115,10 +111,9 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
     assert [body["metadata"]["podgen_stage"] for body in model.requests] == planning
     assert effective_cost_limit(journal, writing_id) == 850_000
 
-    job = worker.claim()
-    finished = execute(repo, scope[0], job, paid=True)
-    worker.finish(job, "succeeded")
-    assert worker.claim() is None
+    assert worker.execute(queue.claim())["status"] == "succeeded"
+    assert queue.claim() is None
+    finished = saved.read()
     assert finished["status"] == "assembled"
     assert finished["progress"]["writing_run_id"] == str(writing_id)
     stages = [body["metadata"]["podgen_stage"] for body in model.requests]
