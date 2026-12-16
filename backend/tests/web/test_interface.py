@@ -200,7 +200,11 @@ def test_worker_claim_only_once_preserves_failure_and_requires_explicit_retry(we
     assert worker.claim()["command_id"] == retry["command_id"]
 
 
-def test_range_playback_and_version_bound_download(web, show_body, monkeypatch, tmp_path):
+def test_range_playback_and_version_bound_download(web, show_body, monkeypatch):
+    from types import SimpleNamespace
+
+    from podgen.runtime.evaluation.audio.journal import AudioJournal
+
     client, store, *_ = web
     body, e = create_episode(web, show_body)
     journal = ProductionJournal(store.repo, store.project, UUID(body["run_id"]))
@@ -208,25 +212,17 @@ def test_range_playback_and_version_bound_download(web, show_body, monkeypatch, 
     journal.transition(
         claimed["epoch"], {"audio_acceptance": {"reason": "Listened"}}, "assembled", "accepted"
     )
-    path = tmp_path / "master.wav"
-    path.write_bytes(b"RIFF" + bytes(range(256)) * 100)
-    import hashlib
-
-    from podgen.domain.contracts.common import BlobRef
-
-    blob = BlobRef(
-        storage_key="test",
-        sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-        byte_length=path.stat().st_size,
-        media_type="audio/wav",
-    )
-    monkeypatch.setattr(content, "media_path", lambda *args: (path, blob))
+    raw = b"RIFF" + bytes(range(256)) * 100
+    audio = AudioJournal(store.repo, store.project, uuid4())
+    subject = dict(audio_blob=audio.blob(raw, "audio/wav"))
+    binding = SimpleNamespace(ref=audio.put("test-result", subject))
+    monkeypatch.setattr(content, "master", lambda *args: (audio, binding, subject))
     revision = journal.read()["revision"]
     base = f"/api/episodes/{e['run_id']}/audio?revision={revision}"
     response = client.get(base, headers={"Range": "bytes=4-19"})
-    assert response.status_code == 206 and response.content == path.read_bytes()[4:20]
-    assert response.headers["content-range"] == f"bytes 4-19/{path.stat().st_size}"
-    assert client.head(base).headers["content-length"] == str(path.stat().st_size)
+    assert response.status_code == 206 and response.content == raw[4:20]
+    assert response.headers["content-range"] == f"bytes 4-19/{len(raw)}"
+    assert client.head(base).headers["content-length"] == str(len(raw))
     assert "attachment" in client.get(base + "&download=true").headers["content-disposition"]
     assert client.get(base.replace(f"revision={revision}", "revision=0")).status_code == 409
     assert (
