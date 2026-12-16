@@ -1,45 +1,83 @@
-import json
+"""Validate every target against one master before saving proposals or requesting speech."""
 
-from podgen.audio.assembly.pcm import read
-from podgen.audio.editing.timeline import build
+from itertools import batched
+
 from podgen.audio.media.processing import tools
 from podgen.audio.media.recognition import clip
-from podgen.audio.recognition.contracts import Recognition
 from podgen.audio.synthesis.registry import adapter
 from podgen.audio.synthesis.transport import encode_request
 from podgen.domain.canonical import canonical_bytes, digest
-from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 
 from ..contracts import VoiceCandidate
-from ..fidelity.contracts import prefix as audit_prefix
-from ..fidelity.processing import revisions
-from ..subjects import audio_subject
 from .context import compile_context
-from .contracts import ProposalConfigV2, ProposalConfigV3, prefix
+from .contracts import ProposalConfigV2, prefix
+from .master import load
 
 
 def prepare(journal, config):
-    if journal.run_id != config.comparison_run_id:
+    return prepare_batch(journal, [config])[0]
+
+
+def prepare_batch(journal, configs):
+    """The caller owns the comparison lock. Keep one master and one clip pair in memory."""
+    if not configs or len({c.proposal_id for c in configs}) != len(configs):
+        raise ContractError("local_replacement_apply_requires_unique_proposals")
+    if any(c.comparison_run_id != journal.run_id for c in configs):
         raise ContractError("local_replacement_wrong_run")
-    key, raw = prefix(config.proposal_id), config.model_dump(mode="json")
-    existing = journal.get(key + ":proposal")
-    if existing:
-        if existing["payload"]["configuration_hash"] != digest(raw):
-            raise Conflict("local_replacement_proposal_changed_create_revision")
-        return existing
-    if not isinstance(config, ProposalConfigV2):
-        raise ContractError("local_replacement_legacy_prepare_requires_contextual_revision")
-    if config.parent_proposal_ref:
-        previous = journal.base.read(config.parent_proposal_ref)
-        old_id = previous["payload"]["configuration"]["proposal_id"]
-        if journal.ref(prefix(old_id) + ":proposal") != config.parent_proposal_ref:
-            raise ContractError("local_replacement_invalid_proposal_parent")
-    parent, audio, params, frames, timeline, origin = load(journal, config)
-    if isinstance(config, ProposalConfigV3):
-        finding, units = finding_units(journal, config, timeline)
-    else:
-        finding, units = None, time_units(config, timeline, params)
+    first = configs[0]
+    if any(
+        c.parent_subject != first.parent_subject or c.recognition_audit_id != first.recognition_audit_id
+        for c in configs
+    ):
+        raise ContractError("local_replacement_batch_requires_same_exact_parent_and_timeline")
+
+    keys = [prefix(c.proposal_id) + ":proposal" for c in configs]
+    saved = [row for group in batched(keys, 64) for row in journal.get_many(group)]
+    fresh = {}
+    for i, (config, existing) in enumerate(zip(configs, saved, strict=True)):
+        if existing:
+            if existing["payload"]["configuration_hash"] != digest(config.model_dump(mode="json")):
+                raise Conflict("local_replacement_proposal_changed_create_revision")
+            continue
+        if not isinstance(config, ProposalConfigV2):
+            raise ContractError("local_replacement_legacy_prepare_requires_contextual_revision")
+        if config.parent_proposal_ref:
+            previous = journal.base.read(config.parent_proposal_ref)
+            old_id = previous["payload"]["configuration"]["proposal_id"]
+            if journal.ref(prefix(old_id) + ":proposal") != config.parent_proposal_ref:
+                raise ContractError("local_replacement_invalid_proposal_parent")
+        fresh[i] = config
+    if not fresh and len(saved) == 1:
+        return saved
+
+    drafts = {}
+    if fresh:
+        master = load(journal, first)
+        versions = tools()
+        drafts = {i: _draft(master, config, versions) for i, config in fresh.items()}
+    frames = [
+        (record["payload"] if record else drafts[i][0])["frame_range"] for i, record in enumerate(saved)
+    ]
+    spans = sorted((f["start_frame"], f["end_frame"]) for f in frames)
+    if any(right[0] < left[1] for left, right in zip(spans, spans[1:], strict=False)):
+        raise ContractError("local_replacement_splice_overlap_or_format_mismatch")
+
+    bindings = [r["payload"]["timeline_blob"] for r in saved if r]
+    if fresh:
+        timeline = journal.blob(canonical_bytes(master.timeline), "application/json")
+        bindings.append(timeline)
+    if any(binding != bindings[0] for binding in bindings[1:]):
+        raise ContractError("local_replacement_batch_requires_same_exact_parent_and_timeline")
+    for i, (payload, wire) in drafts.items():
+        saved[i] = _publish(journal, keys[i], master, timeline, payload, wire)
+    return saved
+
+
+def _draft(master, config, versions):
+    finding, units = master.selection(config)
+    params, frames, parent = master.params, master.frames, master.parent
+    raw = config.model_dump(mode="json")
     selectors = [item for unit in units for item in unit["script_ranges"]]
     if len(selectors) > 2:
         raise ContractError("local_replacement_selection_exceeds_two_sentences")
@@ -54,12 +92,6 @@ def prepare(journal, config):
         config.proposal_id, source, selectors, profile.synthesis.output_language
     )
     request = adapter(profile.synthesis.provider).prepare(profile.synthesis, short)
-    context_start, context_end = (
-        max(0, start - round(config.context_seconds * params[2])),
-        min(frames, end + round(config.context_seconds * params[2])),
-    )
-    preview, extraction = clip(audio, context_start, context_end)
-    selected, selected_extraction = clip(audio, start, end)
     value = dict(
         contract="audio-local-replacement-draft/2",
         configuration=raw,
@@ -72,7 +104,7 @@ def prepare(journal, config):
         source_script_hash=parent["source"]["source_script_hash"],
         error_source="human",
         human_reason=config.reason,
-        recognition_origin=origin,
+        recognition_origin=master.origin,
         frame_range=dict(
             start_frame=start, end_frame=end, sample_rate_hz=params[2], sample_width_bytes=params[1]
         ),
@@ -82,131 +114,38 @@ def prepare(journal, config):
         profile=parent["profile"],
         synthesis_input=short.model_dump(mode="json"),
         request=request.model_dump(mode="json"),
-        wire_blob=journal.blob(encode_request(request), "application/json"),
-        timeline_blob=journal.blob(canonical_bytes(timeline), "application/json"),
-        context_audio_blob=journal.blob(preview, "audio/wav"),
-        context_extraction=extraction,
-        selected_audio_blob=journal.blob(selected, "audio/wav"),
-        selected_extraction=selected_extraction,
         parent_normalization=parent["playback_normalization"],
         render_policy="source_global_gain_capped_to_parent_true_peak_no_fades",
         boundary_precision="recognizer_hypothesis_or_exact_prior_replacement_group",
-        tool_versions=tools(),
+        tool_versions=versions,
         production_ready=False,
     )
     if finding is not None:
         value["finding"] = finding
     value["context_selection"] = context_selection
     value["localization"] = config.localization.model_dump(mode="json")
+    return value, encode_request(request)
+
+
+def _publish(journal, key, master, timeline, value, wire):
+    frames = value["frame_range"]
+    start, end = frames["start_frame"], frames["end_frame"]
+    context = round(value["configuration"]["context_seconds"] * frames["sample_rate_hz"])
+    preview, extraction = clip(master.audio, max(0, start - context), min(master.frames, end + context))
+    selected, selected_extraction = clip(master.audio, start, end)
+    request, context_audio, selected_audio = journal.blob_many(
+        [(wire, "application/json"), (preview, "audio/wav"), (selected, "audio/wav")]
+    )
+    value.update(
+        wire_blob=request,
+        timeline_blob=timeline,
+        context_audio_blob=context_audio,
+        context_extraction=extraction,
+        selected_audio_blob=selected_audio,
+        selected_extraction=selected_extraction,
+    )
     proposal = dict(
         contract="audio-local-replacement-proposal-record/1", proposal_hash=digest(value), payload=value
     )
-    journal.put(key + ":proposal", proposal)
+    journal.put(key, proposal)
     return proposal
-
-
-def time_units(config, timeline, params):
-    point = round(config.approximate_seconds * params[2])
-    index = next(
-        (i for i, row in enumerate(timeline["units"]) if row["start_frame"] <= point < row["end_frame"]), None
-    )
-    if index is None:
-        raise ContractError("local_replacement_no_sentence_at_time")
-    index += config.sentence_offset
-    if not 0 <= index < len(timeline["units"]) or index + config.sentence_count > len(timeline["units"]):
-        raise ContractError("local_replacement_sentence_selection_outside_master")
-    return timeline["units"][index : index + config.sentence_count]
-
-
-def finding_units(journal, config, timeline):
-    """Every spoken unit holding the finding's script words; an insertion uses its script position."""
-    from ..fidelity.processing import revisions
-
-    results = [row["result"] for row in revisions(journal, config.recognition_audit_id) if row["result"]]
-    report = results[-1]["report"] if results else None
-    candidate = next(
-        (
-            c
-            for c in (report or {}).get("candidates", ())
-            if c.get("candidate_id") == str(config.candidate_id)
-        ),
-        None,
-    )
-    if candidate is None or candidate["kind"] != "script_discrepancy":
-        raise ContractError("local_replacement_unknown_finding")
-    words = candidate["expected_tokens"]
-    if not words:
-        index = candidate["expected_token_range"][0]
-        tokens = report["expected_tokens"]
-        anchor = tokens[min(index, len(tokens) - 1)]
-        at = anchor["char_start"] if index < len(tokens) else anchor["char_end"] - 1
-        words = [dict(utterance_index=anchor["utterance_index"], char_start=at, char_end=at + 1)]
-
-    def holds(unit, word):
-        return any(
-            item["utterance_index"] == word["utterance_index"]
-            and item["char_start"] < word["char_end"]
-            and word["char_start"] < item["char_end"]
-            for item in unit["script_ranges"]
-        )
-
-    chosen = [i for i, unit in enumerate(timeline["units"]) if any(holds(unit, word) for word in words)]
-    if not chosen or not all(any(holds(timeline["units"][i], word) for i in chosen) for word in words):
-        raise ContractError("local_replacement_finding_not_in_timeline")
-    if chosen != list(range(chosen[0], chosen[-1] + 1)):
-        raise ContractError("local_replacement_finding_not_contiguous")
-    units = timeline["units"][chosen[0] : chosen[-1] + 1]
-    finding = dict(
-        audit_id=str(config.recognition_audit_id),
-        candidate_id=str(config.candidate_id),
-        operation=candidate["operation"],
-        expected_text=" ".join(t["text"] for t in candidate["expected_tokens"]),
-        recognized_text=" ".join(t["text"] for t in candidate["recognized_tokens"]),
-    )
-    return finding, units
-
-
-def load(journal, config):
-    parent = audio_subject(journal, config.parent_subject)
-    audio = journal.base.read_blob(config.parent_subject.ref, BlobRef.model_validate(parent["audio_blob"]))
-    params, frames, pcm = read(audio)
-    if config.approximate_seconds is not None and config.approximate_seconds * params[2] >= frames:
-        raise ContractError("local_replacement_time_outside_master")
-    if config.recognition_audit_id is None:
-        if parent["kind"] != "local_master":
-            raise ContractError("local_replacement_requires_saved_master_recognition")
-        timeline = json.loads(
-            journal.base.read_blob(
-                config.parent_subject.ref, BlobRef.model_validate(parent["result"]["timeline_blob"])
-            )
-        )
-        return parent, audio, params, frames, timeline, parent["result"].get("recognition_origin")
-    root = audit_prefix(config.recognition_audit_id)
-    audit = journal.get(root + ":manifest")
-    if (
-        not audit
-        or audit["audio_blob"]["sha256"] != parent["audio_blob"]["sha256"]
-        or audit.get("subject_ref") != config.parent_subject.ref.model_dump(mode="json")
-    ):
-        raise ContractError("local_replacement_recognition_is_for_different_master")
-    saved = next(
-        (row for row in reversed(revisions(journal, config.recognition_audit_id)) if row["result"]), None
-    )
-    if not saved:
-        raise ContractError("local_replacement_recognition_not_available")
-    recognized = journal.get(saved["key"] + ":recognition")
-    if recognized["submitted_audio_sha256"] != parent["audio_blob"]["sha256"]:
-        raise ContractError("local_replacement_recognition_audio_hash_mismatch")
-    timeline = build(
-        parent["source"]["source"]["utterances"],
-        Recognition.model_validate(recognized["output"]),
-        pcm,
-        params[1],
-        params[2],
-        frames,
-    )
-    origin = dict(
-        audit_id=str(config.recognition_audit_id),
-        recognition_ref=journal.ref(saved["key"] + ":recognition").model_dump(mode="json"),
-    )
-    return parent, audio, params, frames, timeline, origin

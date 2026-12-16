@@ -177,6 +177,10 @@ def test_a_confirmed_finding_is_repaired_and_the_listened_master_accepted(
     proposal_id = uuid5(config.run_id, f"episode-repair:{page['audit_id']}:{candidate}")
     recognizer.spliced = lambda: audio.get(proposal_prefix(proposal_id) + ":proposal")["payload"]
     synthesized = len(speech.calls)
+    with pytest.raises(ContractError, match="local_replacement_unknown_finding"):
+        review.repair(repo, scope[0], journal, [candidate, uuid4()], speech, recognizer, "Invalid batch.")
+    assert len(speech.calls) == synthesized
+    assert audio.get(proposal_prefix(proposal_id) + ":proposal") is None
     row = review.repair(repo, scope[0], journal, [candidate], speech, recognizer, "Heard and confirmed.")
     assert row["progress"]["audio_master"]["kind"] == "local_master" and len(speech.calls) == synthesized + 1
     repaired = row["progress"]["audio_repairs"]["proposals"][0]

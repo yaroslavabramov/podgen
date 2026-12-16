@@ -1,3 +1,4 @@
+from itertools import batched
 from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
@@ -7,6 +8,11 @@ from .contracts import prefix
 
 
 def resolve(journal, ref):
+    with journal.read_operation():
+        return _resolve(journal, ref)
+
+
+def _resolve(journal, ref):
     result = journal.base.read(ref)
     if result.get("contract") != "audio-evaluation-assembly-result/1":
         raise ContractError("fidelity_subject_is_not_assembly")
@@ -18,7 +24,6 @@ def resolve(journal, ref):
     if (
         not manifest
         or journal.ref(key + ":result") != ref
-        or journal.get(key + ":result") != result
         or result["comparison_run_id"] != str(journal.run_id)
         or result["manifest_ref"] != journal.ref(key + ":manifest").model_dump(mode="json")
         or result["source_ref"] != manifest["source_ref"]
@@ -36,11 +41,11 @@ def resolve(journal, ref):
     if not source["source"].get("speaker_voices"):
         # Assemblies prepared before the full source carried voices take them from their parts.
 
-        parts = [
-            journal.base.read(RuntimeRef.model_validate(part["source_ref"]))["source"]
-            for part in manifest["parts"]
-        ]
-        voices = merged_voices(parts)
+        refs = dict.fromkeys(RuntimeRef.model_validate(part["source_ref"]) for part in manifest["parts"])
+        refs.pop(RuntimeRef.model_validate(result["source_ref"]), None)
+        voices = merged_voices(
+            row["source"] for batch in batched(refs, 64) for row in journal.base.read_many(batch)
+        )
         if voices:
             source = dict(source, source=dict(source["source"], speaker_voices=voices))
     return dict(

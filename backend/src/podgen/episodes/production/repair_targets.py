@@ -1,9 +1,9 @@
 """Exact retained replacement groups for public listening and explicit retries."""
 
-from uuid import uuid5
+from uuid import UUID, uuid5
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.local_replacement.contracts import ProposalConfigV2
+from podgen.runtime.evaluation.audio.local_replacement.contracts import ProposalConfigV2, ProposalConfigV3
 from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
 from podgen.runtime.evaluation.audio.subjects import audio_subject
 
@@ -26,16 +26,35 @@ def current_replacements(audio, row, master):
     return result, pairs
 
 
-def retry_configs(audio, row, config, master, candidate_ids, reason):
-    """Use the native exact replacement-group timeline, never old audit timings."""
+def targets(audio, row, config, master, candidate_ids, reason):
+    """Select findings on the initial master or exact prior replacement groups after a retry."""
+    verify = row["progress"]["audio_verification"]
+    settings = config.settings.audio_verification
+    localization = dict(
+        recognition=settings.recognition, credential_env=settings.credential_env, price=settings.price
+    )
+    if master == verify["master"]:
+        audit = UUID(verify["final_audit_id"])
+        return [
+            ProposalConfigV3(
+                proposal_id=uuid5(config.run_id, f"episode-repair:{audit}:{candidate}"),
+                comparison_run_id=audio.run_id,
+                parent_subject=master,
+                recognition_audit_id=audit,
+                candidate_id=candidate,
+                reason=reason,
+                localization=localization,
+            )
+            for candidate in candidate_ids
+        ]
+    # Audit timing is stale after a repair. Use frame ranges in the new master.
     result, pairs = current_replacements(audio, row, master)
     by_candidate = {proposal["candidate_id"]: (proposal, edit) for proposal, edit in pairs}
     if not result or any(str(candidate) not in by_candidate for candidate in candidate_ids):
         raise ContractError("episode_repair_requires_current_replacement")
     rate = result["metrics"]["sample_rate_hz"]
-    settings = config.settings.audio_verification
-    return {
-        candidate: ProposalConfigV2(
+    return [
+        ProposalConfigV2(
             proposal_id=uuid5(
                 config.run_id, f"episode-repair-retry/1:{master['ref']['record_id']}:{candidate}"
             ),
@@ -48,9 +67,7 @@ def retry_configs(audio, row, config, master, candidate_ids, reason):
             / (2 * rate),
             sentence_count=1,
             reason=reason,
-            localization=dict(
-                recognition=settings.recognition, credential_env=settings.credential_env, price=settings.price
-            ),
+            localization=localization,
         )
         for candidate in candidate_ids
-    }
+    ]

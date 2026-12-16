@@ -73,10 +73,12 @@ def repair(repo, project, journal, candidate_ids, synthesis, recognition, reason
     from podgen.runtime.evaluation.audio.local_replacement import localization
     from podgen.runtime.evaluation.audio.local_replacement.apply import apply
     from podgen.runtime.evaluation.audio.local_replacement.approval import approve
-    from podgen.runtime.evaluation.audio.local_replacement.contracts import ProposalConfigV3, prefix
+    from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
     from podgen.runtime.evaluation.audio.local_replacement.localization import binding
-    from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare
+    from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare_batch
     from podgen.runtime.evaluation.audio.local_replacement.service import synthesize
+
+    from .repair_targets import targets
 
     row = journal.read()
     config, audio, verification, master = context(repo, project, row)
@@ -86,32 +88,12 @@ def repair(repo, project, journal, candidate_ids, synthesis, recognition, reason
         raise ContractError("episode_repair_requires_unique_findings_and_reason")
     settings, profile = config.settings.audio_verification, config.settings.audio_profile
     audit = verification["final_audit_id"]
-    from .repair_targets import retry_configs
-
-    retries = (
-        retry_configs(audio, row, config, master, candidate_ids, reason)
-        if master != verification["master"]
-        else {}
-    )
+    with audio.lock():
+        configs = targets(audio, row, config, master, candidate_ids, reason)
+        prepared = prepare_batch(audio, configs)
     proposals = []
-    for candidate in candidate_ids:
-        proposal_id = uuid5(config.run_id, f"episode-repair:{audit}:{candidate}")
-        proposal_config = ProposalConfigV3(
-            proposal_id=proposal_id,
-            comparison_run_id=audio.run_id,
-            parent_subject=master,
-            recognition_audit_id=UUID(audit),
-            candidate_id=candidate,
-            reason=reason,
-            localization=dict(
-                recognition=settings.recognition, credential_env=settings.credential_env, price=settings.price
-            ),
-        )
-        if candidate in retries:
-            proposal_config = retries[candidate]
-            proposal_id = proposal_config.proposal_id
-        with audio.lock():
-            proposal = prepare(audio, proposal_config)
+    for candidate, target, proposal in zip(candidate_ids, configs, prepared, strict=True):
+        proposal_id = target.proposal_id
         if audio.get(prefix(proposal_id) + ":approval") is None:
             # Running this command is the user's confirmation of the finding.
             approve(

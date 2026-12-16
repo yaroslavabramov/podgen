@@ -114,6 +114,9 @@ class AudioJournal:
     def blob(self, body, media):
         return self.base.blob(body, media).model_dump(mode="json")
 
+    def blob_many(self, values):
+        return [ref.model_dump(mode="json") for ref in self.base.blob_many(values)]
+
     def bytes(self, key, blob):
         from podgen.domain.contracts.common import BlobRef
 

@@ -25,17 +25,17 @@ def from_receipt(row, receipt_ref):
 
 def revisions(journal, audit_id):
     values, number = [], 1
-    while journal.get(f"{prefix(audit_id)}:processing:{number}") is not None:
-        key = f"{prefix(audit_id)}:processing:{number}"
-        values.append(
-            dict(
-                key=key,
-                prepared=journal.get(key),
-                result=journal.get(key + ":result"),
-                failure=journal.get(key + ":failure"),
+    root = prefix(audit_id) + ":processing:"
+    with journal.read_operation():
+        prepared = journal.get(root + "1")
+        while prepared is not None:
+            key = root + str(number)
+            number += 1
+            result, failure, following = journal.get_many(
+                [key + ":result", key + ":failure", root + str(number)]
             )
-        )
-        number += 1
+            values.append(dict(key=key, prepared=prepared, result=result, failure=failure))
+            prepared = following
     return values
 
 

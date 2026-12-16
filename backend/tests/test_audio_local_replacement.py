@@ -13,9 +13,43 @@ from podgen.runtime.evaluation.audio.local_replacement.apply import apply
 from podgen.runtime.evaluation.audio.local_replacement.approval import approve
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
 from podgen.runtime.evaluation.audio.local_replacement.export import export_master
-from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare
+from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare, prepare_batch
 from podgen.runtime.evaluation.audio.local_replacement.service import reprocess, synthesize
 from tests.audio_local_replacement_fixtures import Synthesis, allow, fixture, localize
+
+
+def test_batch_matches_individual_proposals_and_reads_the_master_once(monkeypatch):
+    journal, center, audio = fixture(monkeypatch)
+    controls, partial = deepcopy(journal), deepcopy(journal)
+    targets = [
+        center.model_copy(update=dict(proposal_id=uuid4(), approximate_seconds=t)) for t in (6.5, 0.5, 3.5)
+    ]
+    expected = [prepare(controls, target) for target in targets]
+    reads = []
+    original = journal.read_blob
+
+    def read_master(ref, blob):
+        reads.append(blob.byte_length)
+        return original(ref, blob)
+
+    monkeypatch.setattr(journal, "read_blob", read_master)
+    assert prepare_batch(journal, targets) == expected
+    assert prepare_batch(journal, targets) == expected
+    assert reads == [len(audio)]
+    # A partially persisted batch must be recoverable with byte-identical drafts.
+    assert prepare(partial, targets[0]) == expected[0]
+    assert prepare_batch(partial, targets) == expected
+
+
+def test_invalid_or_overlapping_tail_leaves_the_batch_unpublished(monkeypatch):
+    journal, first, _ = fixture(monkeypatch)
+    initial_records = deepcopy(journal.records)
+    initial_blobs = set(journal.blobs)
+    for at, code in [(3.2, "splice_overlap"), (100, "time_outside_master")]:
+        other = first.model_copy(update=dict(proposal_id=uuid4(), approximate_seconds=at))
+        with pytest.raises(ContractError, match=code):
+            prepare_batch(journal, [first, other])
+        assert journal.records == initial_records and set(journal.blobs) == initial_blobs
 
 
 def test_prepare_selects_full_sentence_short_request_and_requires_exact_human_approval(monkeypatch):
