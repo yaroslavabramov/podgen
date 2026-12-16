@@ -46,9 +46,14 @@ def canonical_url(url):
 
 def reusable_outcomes(journal, config):
     result = {}
-    for selection_id in config.reuse_selection_ids:
-        root = f"source-acquisition:{selection_id}"
-        selection, previous = journal.get(root + ":selection"), journal.get(root + ":result")
+    roots = [f"source-acquisition:{identity}" for identity in config.reuse_selection_ids]
+    saved = (
+        journal.get_many([root + suffix for root in roots for suffix in (":selection", ":result")])
+        if roots
+        else {}
+    )
+    for root in roots:
+        selection, previous = saved.get(root + ":selection"), saved.get(root + ":result")
         if not selection or not previous:
             raise ContractError("research_missing_reusable_source_selection")
         if selection["report_ref"] != journal.ref("result").model_dump(mode="json"):
@@ -77,7 +82,9 @@ def reusable_outcomes(journal, config):
 async def acquire_corpus(journal, operation_id, config, *, acquire=acquire_source):
     config = CorpusAcquisition.model_validate(config)
     with journal.lock():
-        report = journal.get("result")
+        root = f"source-acquisition:{operation_id}"
+        saved = journal.get_many(["result", root + ":result"])
+        report = saved.get("result")
         if not report or report.get("status") != "completed":
             raise ContractError("hosted_research_sources_require_completed_report")
         reported = report["material"]["reported_sources"]
@@ -85,7 +92,6 @@ async def acquire_corpus(journal, operation_id, config, *, acquire=acquire_sourc
         for item in reported:
             occurrences.setdefault(item["url"], []).append(item)
         urls = list(occurrences)
-        root = f"source-acquisition:{operation_id}"
         journal.put(
             root + ":selection",
             dict(
@@ -95,7 +101,7 @@ async def acquire_corpus(journal, operation_id, config, *, acquire=acquire_sourc
                 report_ref=journal.ref("result").model_dump(mode="json"),
             ),
         )
-        previous = journal.get(root + ":result")
+        previous = saved.get(root + ":result")
         if previous:
             return previous
         reusable = reusable_outcomes(journal, config)

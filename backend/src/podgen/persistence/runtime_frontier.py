@@ -1,11 +1,20 @@
 """One indexed metadata closure; successful loading is never an access decision."""
 
+from uuid import UUID
+
+from .blob_access import BLOB_COLUMNS
 from .database import query
+from .execution.entry_denials import ENTRY_DENIED
+
+SOURCES = f"""
+SELECT l.runtime_record_id,e.entry_id,e.input_set_id,({ENTRY_DENIED}) AS denied
+FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
+"""
 
 # UNION bounds cycles by identity. The caller still validates every typed edge,
 # principal, audience and active-path cycle through ScopeAccess before returning.
 # Already loaded nodes have complete snapshot-local closures and need no reload.
-SQL = """
+SQL = f"""
 WITH RECURSIVE runtime_reach(record_id) AS (
     SELECT unnest(CAST(:ids AS uuid[]))
     UNION
@@ -26,13 +35,26 @@ SELECT r.project_id,r.record_id,r.record_kind,r.audience,r.execution_run_id,r.ex
           AND a.read_required AND r.execution_input_set_id IS NULL),
         '[]'::jsonb) AS runtime_references,
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
-        'storage_key',a.storage_key,'sha256',a.sha256,'byte_length',a.byte_length,'media_type',a.media_type))
+        'reference',jsonb_build_object('storage_key',a.storage_key,'sha256',a.sha256,
+            'byte_length',a.byte_length,'media_type',a.media_type),
+        'binding',(SELECT to_jsonb(binding) FROM (
+            SELECT {BLOB_COLUMNS} FROM blobs b
+            WHERE b.project_id=a.project_id AND b.storage_key=a.storage_key
+        ) binding)))
         FROM runtime_blob_refs a WHERE a.project_id=r.project_id AND a.record_id=r.record_id),
-        '[]'::jsonb) AS blob_references
+        '[]'::jsonb) AS blob_references,
+    CASE WHEN r.reference_policy='acquisition-journal/2' THEN '[]'::jsonb ELSE
+        COALESCE((SELECT jsonb_agg(to_jsonb(origin)) FROM (
+            {SOURCES} WHERE l.project_id=r.project_id AND l.runtime_record_id=r.record_id
+        ) origin), '[]'::jsonb) END AS semantic_sources
 FROM runtime_records r JOIN runtime_reach n ON r.record_id=n.record_id
 WHERE r.project_id=:p AND NOT(r.record_id=ANY(CAST(:known AS uuid[])))
 """
 
 
 def load(tx, project, identities, known):
-    return query(tx, SQL, p=project, ids=list(identities), known=list(known)).mappings()
+    for row in query(tx, SQL, p=project, ids=list(identities), known=list(known)).mappings():
+        for source in row["semantic_sources"]:
+            for field in ("runtime_record_id", "entry_id", "input_set_id"):
+                source[field] = UUID(source[field])
+        yield row

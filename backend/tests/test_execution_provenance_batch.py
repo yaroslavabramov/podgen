@@ -74,8 +74,8 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
         with read_operation(repo):
             assert repo.get_runtime(project, subject) == payload
             # The root and its semantic children share a query with the WAV.
-            assert len(frontiers) == (generations + 1 + 63) // 64
-            assert sum(len(row.get("keys", [])) for row in frontiers) == 1
+            assert len(frontiers) == 1
+            assert frontiers[0]["ids"] == [subject.record_id]
             expected_batches = (generations + 63) // 64
             assert len(checks) == expected_batches
             requested = [
@@ -221,7 +221,11 @@ def test_private_entry_denial_closes_legacy_artifact_links_like_a_full_graph_rea
             authorize(repo, tx, project, bound["set_id"], action=action)
 
 
-def test_blob_frontier_longer_than_runtime_frontier_cannot_skip_a_late_withdrawal(repo, scope):
+@pytest.mark.parametrize("cached", [False, True])
+def test_blob_frontier_longer_than_runtime_frontier_cannot_skip_a_late_withdrawal(repo, scope, cached):
+    from contextlib import nullcontext
+
+    from podgen.persistence.runtime_graph import runtime_graph
     from tests.authorization_helpers import withdraw_blob
 
     project = scope[0]
@@ -229,19 +233,28 @@ def test_blob_frontier_longer_than_runtime_frontier_cannot_skip_a_late_withdrawa
     ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
     body = dict(clips=[blob.model_dump(mode="json") for blob in blobs])
     repo.append_runtime(project, ref, body)
-    batches = []
+    batches, closures = [], []
 
     def count(connection, cursor, sql, parameters, context, many):
+        if "WITH RECURSIVE runtime_reach" in sql:
+            closures.append(parameters)
         if "FROM blobs b WHERE project_id=" in sql:
             batches.append(parameters["keys"])
 
-    event.listen(repo.database.engine, "before_cursor_execute", count)
-    try:
-        assert repo.get_runtime(project, ref) == body
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", count)
-    assert [len(batch) for batch in batches] == [64, 1]
-    withdrawn = next(blob for blob in blobs if blob.storage_key == batches[-1][0])
-    withdraw_blob(repo, project, withdrawn)
-    with pytest.raises(AccessDenied):
-        repo.get_runtime(project, ref)
+    with runtime_graph(repo) if cached else nullcontext():
+        if cached:
+            assert repo.get_runtime(project, ref) == body
+        event.listen(repo.database.engine, "before_cursor_execute", count)
+        try:
+            assert repo.get_runtime(project, ref) == body
+        finally:
+            event.remove(repo.database.engine, "before_cursor_execute", count)
+        if cached:
+            assert not closures and [len(batch) for batch in batches] == [64, 1]
+            withdrawn = next(blob for blob in blobs if blob.storage_key == batches[-1][0])
+        else:
+            assert len(closures) == 1 and not batches
+            withdrawn = blobs[-1]
+        withdraw_blob(repo, project, withdrawn)
+        with pytest.raises(AccessDenied):
+            repo.get_runtime(project, ref)

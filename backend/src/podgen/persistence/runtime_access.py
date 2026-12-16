@@ -6,13 +6,9 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 
 from .blob_access import BLOB_FACTS
 from .database import query
-from .execution.entry_denials import ENTRY_DENIED
+from .runtime_frontier import SOURCES
 
-_SOURCES = f"""
-SELECT l.runtime_record_id,e.entry_id,e.input_set_id,({ENTRY_DENIED}) AS denied
-FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
-WHERE l.project_id=:p AND l.runtime_record_id=ANY(CAST(:records AS uuid[]))
-"""
+_SOURCES = f"{SOURCES} WHERE l.project_id=:p AND l.runtime_record_id=ANY(CAST(:records AS uuid[]))"
 
 # Runtime roots often introduce both blob and semantic references. Read those
 # independent frontiers together without multiplying their cardinalities.
@@ -88,7 +84,7 @@ class RuntimeFacts:
             if blob_keys:
                 self.blobs.load(project, blob_keys)
             return
-        loaded = set()
+        loaded, cached = set(), set()
         while pending:
             requested = pending
             pending = set()
@@ -104,6 +100,7 @@ class RuntimeFacts:
                     self.rows[key] = node.header()
                     self.references[key] = node.references
                     loaded.add(identity)
+                    cached.add(identity)
                     if node.execution_input_set_id is None:
                         pending.update(
                             ref.record_id for ref in node.references if isinstance(ref, RuntimeRef)
@@ -134,7 +131,7 @@ class RuntimeFacts:
             blob_keys.update(ref.storage_key for ref in references if isinstance(ref, BlobRef))
         if not defer_artifacts:
             self.artifacts.expand(ref.revision_id for ref in artifacts)
-        self._live_facts(project, loaded, blob_keys)
+        self._live_facts(project, cached, blob_keys)
         return artifacts if defer_artifacts else None
 
     def _accept(self, row):
@@ -154,7 +151,14 @@ class RuntimeFacts:
         refs = [ArtifactRef.model_validate(value) for value in row["artifact_references"]]
         if row["execution_input_set_id"] is None:
             refs.extend(RuntimeRef.model_validate(value) for value in row["runtime_references"])
-        refs.extend(BlobRef.model_validate(value) for value in row["blob_references"])
+        # Only immutable references enter RuntimeGraph. Actual registrations
+        # and semantic denials belong to this transaction alone.
+        for item in row["blob_references"]:
+            ref = BlobRef.model_validate(item["reference"])
+            refs.append(ref)
+            if binding := item["binding"]:
+                self.blobs.rows[key[0], ref.storage_key] = dict(binding, project_id=key[0])
+        self.semantic_sources[key] = row["semantic_sources"]
         self.references[key] = refs
 
     def _live_facts(self, project, loaded, blob_keys):

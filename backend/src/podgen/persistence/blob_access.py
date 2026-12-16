@@ -3,11 +3,14 @@
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.project_access import allows_evaluation
 
-BLOB_FACTS = """
-SELECT b.project_id,b.storage_key,b.sha256,b.byte_length,b.media_type,
+BLOB_COLUMNS = """
+b.project_id,b.storage_key,b.sha256,b.byte_length,b.media_type,
 EXISTS(SELECT 1 FROM blob_access_revocations v WHERE v.project_id=b.project_id AND v.sha256=b.sha256) AS access_revoked,
 EXISTS(SELECT 1 FROM protected_byte_hashes c WHERE c.project_id=b.project_id AND c.sha256=b.sha256) AS evaluator_only
-FROM blobs b WHERE project_id=:p AND storage_key=ANY(:keys)
+""".strip()
+
+BLOB_FACTS = f"""
+SELECT {BLOB_COLUMNS} FROM blobs b WHERE project_id=:p AND storage_key=ANY(:keys)
 """
 
 

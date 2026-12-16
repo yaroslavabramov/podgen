@@ -1,6 +1,7 @@
 """One run's prepared inputs and expected coordinator revision; no permission cache."""
 
 import json
+from collections import defaultdict
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
@@ -44,13 +45,17 @@ class ExecutionSession:
                     ).mappings()
                 )
                 private = {str(identity) for row in rows for identity in row["archive_ids"]}
+                # One continuation can retain many entries from the same
+                # input set. Resolve its ancestry once and authorize by owner.
+                owners = defaultdict(set)
                 for row in rows:
-                    # A continuation may cite evidence retained by the runs it continues, under their access.
-                    if row["run_id"] != run_id and row["run_id"] not in lineage(tx, self.project, run_id):
-                        from podgen.domain.errors import AccessDenied
+                    owners[row["run_id"]].add(row["input_set_id"])
+                if owners.keys() - {run_id} and not owners.keys() <= set(lineage(tx, self.project, run_id)):
+                    from podgen.domain.errors import AccessDenied
 
-                        raise AccessDenied()
-                    access.inputs(self.repo, tx, self.project, row["run_id"], row["input_set_id"])
+                    raise AccessDenied()
+                for owner, inputs in owners.items():
+                    access.input_sets(self.repo, tx, self.project, owner, [(key, False) for key in inputs])
             roots = [root for root in roots if root["ref"].get("record_id") not in private]
         known = self.sets.get(run_id)
         if known and not roots:
