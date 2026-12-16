@@ -161,19 +161,29 @@ def delivered(tx, purchase):
         tx,
         """
         SELECT progress->'audio_master' AS master, progress->'audio_repairs'->>'audit_id' AS audit,
+            CASE WHEN :repair THEN (
+                SELECT payload->'parent_subject' FROM runtime_records
+                WHERE project_id=:p AND record_id=(progress #>> '{audio_master,ref,record_id}')::uuid
+                    AND payload->>'contract'='audio-local-master/1'
+            ) END AS parent,
             ARRAY(SELECT item->>'candidate_id' FROM
               jsonb_array_elements(progress->'audio_repairs'->'proposals') item) AS candidates
         FROM episode_production_runs WHERE project_id=:p AND run_id=:target AND configuration_hash=:config
         AND status IN ('assembled','accepted') AND progress->'assembly_ref'->>'record_id' IS NOT NULL""",
+        repair=purchase["service"] == "repair",
         **params,
     )
     if not row:
         return False
     if purchase["service"] == "episode":
         return True
+    # A later repair can select the same findings on a different recording.
+    # Only the direct successor of the quoted master can settle this order.
     expected = purchase["terms"]["repair"]
     return bool(
         row["master"]
+        and row["parent"]
+        and digest(row["parent"]) == expected["master"]
         and digest(row["master"]) != expected["master"]
         and row["audit"] == expected["audit"]
         and sorted(row["candidates"]) == expected["candidates"]

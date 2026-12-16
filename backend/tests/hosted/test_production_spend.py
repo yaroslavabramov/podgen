@@ -6,8 +6,10 @@ import pytest
 
 from podgen.domain.errors import Conflict
 from podgen.episodes.production import providers, review
+from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import query
 from podgen.runtime.evaluation.audio.fidelity.processing import revisions
+from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
 from podgen.web.funding import Funding, ledger, treasury
 from podgen.web.jobs import COMMANDS, Queue
@@ -16,9 +18,57 @@ from tests.episode_production_support import setup_episode
 from tests.support.episode_audio import LongScriptProvider, Recognizer
 from tests.support.web_worker import expire, saved
 
-from .funding_support import credit, policy, prepare_episode, submit, verified
+from .funding_support import credit, offer_for, policy, prepare_episode, submit, verified
 from .queue_support import isolate_queue
 from .support import sign_in, workspace
+
+
+def test_reconcile_cannot_bill_an_interrupted_repair_for_the_same_finding_on_a_later_master(
+    database, repo, producer, monkeypatch
+):
+    store, config = offer_for(database, repo, producer, monkeypatch)
+    project = store.project
+    credit(database, project, 30)
+    settings = prepare_episode(store, config)
+    journal = ProductionJournal(store.repo, project, config.run_id)
+    audio = AudioJournal(store.repo, project, uuid5(config.run_id, "audio-render/2"))
+    queue = Queue(database, repo.objects, funding=store.funding, paid=True)
+    audit = str(uuid4())
+    assembly = audio.put("assembly", dict(contract="test-assembly/1")).model_dump(mode="json")
+    master = dict(kind="assembly", ref=assembly)
+    progress = dict(
+        assembly_ref=assembly,
+        audio_verification=dict(contract="episode-audio-verification/3", final_audit_id=audit, master=master),
+    )
+    journal.transition(0, progress, "assembled", "assembled")
+    first, second = uuid4(), uuid4()
+
+    def claim(candidates):
+        submit(store, settings, journal, "repair", candidate_ids=candidates)
+        return queue.claim()
+
+    with isolate_queue(database):
+        abandoned = claim([first])
+        queue.finish(abandoned, "interrupted", "worker_interrupted")
+        for candidates in ([first, second], [first]):
+            job = claim(candidates)
+            result = audio.put(
+                f"master:{job['command_id']}", dict(contract="audio-local-master/1", parent_subject=master)
+            )
+            master = dict(kind="local_master", ref=result.model_dump(mode="json"))
+            proposals = [
+                dict(candidate_id=str(candidate), proposal_id=str(uuid4())) for candidate in candidates
+            ]
+            progress.update(audio_master=master, audio_repairs=dict(audit_id=audit, proposals=proposals))
+            queue.finish(job, "succeeded", result=journal.review(progress, "assembled"))
+
+    with database.transaction() as tx:
+        admission = abandoned["admission_id"]
+        assert treasury.reconcile(tx, project, admission)["state"] == "held"
+        treasury.release(tx, project, admission, uuid4(), operator="test", reason="Abandoned before dispatch")
+        wallet = store.funding.balance(tx, project)
+        assert wallet["total_credits"] == 15 and wallet["held_credits"] == 0
+        assert [r["balance_delta"] for r in wallet["entries"] if r["kind"] == "capture"] == [-5, -10]
 
 
 def test_offline_production_and_local_repair_charge_their_own_receipts(database, repo, producer, monkeypatch):
