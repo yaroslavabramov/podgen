@@ -10,7 +10,7 @@ from starlette.responses import Response, StreamingResponse
 
 from podgen.domain.errors import ContractError
 from podgen.persistence.media_blocks import verified_ranges
-from podgen.persistence.media_integrity import cached_hashes, restore_hashes
+from podgen.persistence.media_integrity import audio_hashes
 from podgen.persistence.read_authorization import read_operation
 
 MAX_RANGES = 16
@@ -127,7 +127,7 @@ def prepare(request, source, *, filename=None):
     options = dict(status_code=status, headers=headers, media_type=media_type)
     if request.method == "HEAD" or not size:
         return partial(_head, source, options)
-    hashes = cached_hashes(source.repo, source.project, blob)
+    hashes = audio_hashes(source.repo, source.project, blob)
     return partial(_stream, source, hashes, parts, ending, options)
 
 
@@ -138,6 +138,4 @@ def _head(source, options):
 
 
 def _stream(source, hashes, parts, ending, options):
-    if hashes is None:
-        hashes = restore_hashes(source.repo, source.project, source.blob, reauthorize=source.authorize)
     return _AudioResponse(_verified(source, hashes, parts, ending), **options)

@@ -52,17 +52,12 @@ Staging computes SHA256 for each aligned 256 KiB audio block. The original blob
 registration statement also stores the ordered digest bytes in
 `media_block_hashes`. A 16 MiB file adds 2 KiB of hashes. One contiguous range
 uses a single aligned GET. Verification consumes at most 4 MiB at a time and
-trims the edges. A HEAD request transfers no audio. The first GET for a legacy
-recording verifies its original length and SHA256 in a streaming pass before
-persisting missing hashes. There is no upload or key migration.
+trims the edges. A HEAD request transfers no audio. Missing or malformed block hashes fail the read before any download.
 
-The first waveform request streams and verifies the complete recording before
-saving its 256 peaks. A PostgreSQL session lock per recording and derivative
-coordinates concurrent cold waveform or legacy hash builders across hosts.
-Up to two builders per API process may hold such connections. No SQL transaction
-or grant spans the remote read. A saved waveform requires only a storage
-availability check for the audio. Script timing comes from its own authorized
-timeline.
+Assembly and repair publish 256 waveform peaks with the master. Playback
+checks the audio object's availability, reads script timing from the
+authorized timeline and checks current access again before returning.
+Missing waveform metadata raises `master_waveform_unavailable`.
 
 ## Version retirement
 

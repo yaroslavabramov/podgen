@@ -67,8 +67,7 @@ GRANT UPDATE (revoked_at) ON web_sessions TO podgen_api, podgen_operator;
 GRANT UPDATE ON web_shows, web_audition_contexts, web_memberships TO podgen_api;
 GRANT UPDATE (archived) ON web_episodes TO podgen_api;
 GRANT INSERT ON projects, project_members, web_memberships, web_workspaces, web_commands,
-  web_episodes, web_auditions, episode_production_runs,
-  media_block_hashes TO podgen_api;
+  web_episodes, web_auditions, episode_production_runs TO podgen_api;
 GRANT INSERT ON web_security_events TO podgen_api, podgen_operator;
 
 -- A reader can be first to encounter a stale dependency list after revalidation.

@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from podgen.persistence.database import Database, one
-from podgen.persistence.media_integrity import CONCURRENT_MEDIA_DERIVATIONS
 from podgen.persistence.repository import Repository
 
 from . import auth_routes, casting_routes, episode_routes, show_routes, views
@@ -88,11 +87,8 @@ def create_app(config, *, repository=None, voice_library=None, available=None, i
     if repository:
         database = repository.database
     elif config.hosted:
-        # A cold integrity index holds a session lock while a
-        # separate connection rechecks access. Reserve capacity for both.
-        extra = min(config.traffic.concurrent_media, CONCURRENT_MEDIA_DERIVATIONS)
         database = Database.for_service(
-            config.database_url, "api", connections=config.traffic.concurrent_requests + extra
+            config.database_url, "api", connections=config.traffic.concurrent_requests
         )
     else:
         database = Database(config.database_url)

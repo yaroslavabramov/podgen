@@ -40,7 +40,7 @@ def test_private_probe_sees_api_loop_without_disclosing_credentials(platform, is
                     )
                     assert "podgen_http_responses_total" in data
                     assert 'operation="workspace_session"' in data
-                    assert "podgen_database_pool_limit 14.0" in data
+                    assert "podgen_database_pool_limit 12.0" in data
         finally:
             http.close()
     assert not status.responsive(platform)

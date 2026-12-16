@@ -277,7 +277,7 @@ and crash recovery.
 - Start with one episode and one preview slot. A separate slot handles acceptance
   and research polling. A completed poll returns its original command to the
   production pool, including after a restart. Allow 12 requests and at most four
-  simultaneous media responses per API process. Reserve 14 pooled connections
+  simultaneous media responses per API process. Reserve 12 pooled connections
   per default API. A fully enabled default worker has a ceiling of **10**
   PostgreSQL sessions. The application pool permits two per active slot
   (one for advisory locks, one for short transactions), plus two for recovery
@@ -291,7 +291,10 @@ and crash recovery.
   lock wait to two seconds and individual statements to 20 seconds in the API
   and 90 seconds in the worker. Transport statements have a five-second limit.
   Admission and recovery use shorter transaction-local limits.
-  Drain workers before applying migration `0062_native_jobs`. A started
+  Drain workers before upgrading through `0065_document_index` and reapply
+  the service grants. The API now requires waveform metadata for the player
+  and block hashes for audio ranges. Check any pre-release recordings before upgrading.
+  A started
   operation whose delivery lost its worker becomes interrupted. Resume only after inspecting
   the provider receipts and the saved stage.
   Give additional replicas distinct private ports or use service networking.
