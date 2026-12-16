@@ -57,12 +57,12 @@ def execute_reading_stage(
 ):
     from .research_annex import restore as restore_annex
 
-    restore_annex(journal, command.run_id, materials)
     references = run_references(materials, manifest)
     base = base_stage(stage)
     from .reading_audit.source import prepare as prepare_audit
 
-    audit = prepare_audit(journal, command.run_id, stage, manifest, materials, script, script_ref)
+    with journal.read_operation():
+        audit = prepare_audit(journal, command.run_id, stage, manifest, materials, script, script_ref)
     recheck_pin = manifest.get(verification.KEY)
     recheck = None
     if audit is None and verification.applies(stage, recheck_pin):
@@ -125,6 +125,9 @@ def execute_reading_stage(
         context["approved_plan_hash"] = digest(selected) if selected is not None else None
     invocation = journal.invocation(command.run_id, stage)
     if invocation is None:
+        contract = source_tool_contract.from_manifest(manifest)
+        if base == "revise" and source_tool_contract.catalog_view(contract):
+            restore_annex(journal, command.run_id, materials)
         instructions = generation.get(
             command.project_id, ArtifactRef.model_validate(context["prompt_ref"])
         ).payload["template"]
@@ -143,7 +146,7 @@ def execute_reading_stage(
             projection_version=manifest["role_projection_version"],
             reference_catalog=references,
             prompt_cache_layout=prompt_cache.from_manifest(manifest),
-            source_tool_contract=source_tool_contract.from_manifest(manifest),
+            source_tool_contract=contract,
             source_instruction_variant=source_variant_for_request(manifest, stage),
             messages_tool_policy=tool_policy(manifest, stage),
             reader_response_transport=reader_transport.for_stage(manifest, stage),
@@ -174,6 +177,7 @@ def execute_reading_stage(
     while True:
         prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
         if invocation["status"] == "completed":
+            record = journal.output(invocation)
             break
         if invocation["attempt_kind"] == local_readmission.KIND:
             raw = local_readmission.saved_output(journal, invocation)
@@ -312,7 +316,6 @@ def execute_reading_stage(
             record.update(revision=revised, composition=composition, wire_output=wire_output)
         invocation = journal.complete(record)
         break
-    record = journal.output(invocation)
     if record["script_ref"] != script_ref or record["script_hash"] != digest(script):
         raise Conflict("independent_reading_binding_mismatch")
     if replaying_completed and audit is not None:

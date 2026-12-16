@@ -132,7 +132,11 @@ def test_full_selected_supplemental_report_is_bound_to_exact_plan_and_writer(
             record_kind="tool_execution", record_id=review_row["output_record_id"]
         ).model_dump(mode="json"),
     )
-    monkeypatch.setattr(research_selection, "_read_optional", lambda j, r: j.records.get(r.record_id))
+    monkeypatch.setattr(
+        research_selection,
+        "_stored",
+        lambda j, *refs: {ref: j.records[ref.record_id] for ref in refs if ref.record_id in j.records},
+    )
 
     tools = ResearchTools(
         None,

@@ -13,7 +13,10 @@ from . import script_revision
 
 
 def source_state(journal, ref, script):
-    record = journal.read(RuntimeRef.model_validate(ref))
+    return _composition(journal, journal.read(RuntimeRef.model_validate(ref)), script)
+
+
+def _composition(journal, record, script):
     visited = set()
     while True:
         if record.get("output") != script:
@@ -79,7 +82,12 @@ class RevisionInvocation:
 def prepare(journal, stage, manifest, *, script, script_ref, readings, reading_refs, speakers, approved_plan):
     if not stage.startswith("revise-") or not script_revision.enabled(manifest):
         return None
-    composition = source_state(journal, script_ref, script)
+    if set(readings or {}) != {"reader", "fact"} or set(reading_refs or {}) != {"reader", "fact"}:
+        raise Conflict("revision_readings_missing")
+    source, *reports = journal.read_many(
+        [RuntimeRef.model_validate(ref) for ref in (script_ref, *reading_refs.values())]
+    )
+    composition = _composition(journal, source, script)
     questions = (composition or {}).get("unresolved_questions")
     if questions is None:
         questions = (
@@ -89,10 +97,7 @@ def prepare(journal, stage, manifest, *, script, script_ref, readings, reading_r
             if approved_plan
             else []
         )
-    if set(readings or {}) != {"reader", "fact"} or set(reading_refs or {}) != {"reader", "fact"}:
-        raise Conflict("revision_readings_missing")
-    for origin, ref in reading_refs.items():
-        record = journal.read(RuntimeRef.model_validate(ref))
+    for origin, record in zip(reading_refs, reports, strict=True):
         if (
             record["output"] != readings[origin]
             or record["script_ref"] != script_ref

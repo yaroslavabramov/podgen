@@ -61,7 +61,9 @@ def execute_stage(
         from .research_annex import restore as restore_annex
         from .role_request import compile_role_request
 
-        restore_annex(journal, command.run_id, materials)
+        contract = source_tool_contract.from_manifest(manifest)
+        if stage == "draft" and source_tool_contract.catalog_view(contract):
+            restore_annex(journal, command.run_id, materials)
         body = compile_role_request(
             command.run_id,
             stage,
@@ -72,7 +74,7 @@ def execute_stage(
             projection_version=manifest_version(manifest),
             reference_catalog=references,
             prompt_cache_layout=prompt_cache.from_manifest(manifest),
-            source_tool_contract=source_tool_contract.from_manifest(manifest),
+            source_tool_contract=contract,
             messages_tool_policy=tool_policy(manifest, stage),
             plan_selection_contract=selection_from_manifest(manifest),
             author_plan_handoff=author_plan.from_manifest(manifest),

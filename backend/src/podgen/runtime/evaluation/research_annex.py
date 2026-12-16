@@ -9,6 +9,11 @@ from .research_selection import load
 def restore(journal, run_id, materials):
     if not hasattr(materials, "runtime_annex"):
         return
+    with journal.read_operation():
+        _restore(journal, run_id, materials)
+
+
+def _restore(journal, run_id, materials):
     materials.runtime_annex.clear()
     if journal.run(run_id) is None:
         return

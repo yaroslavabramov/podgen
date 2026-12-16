@@ -98,7 +98,10 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
         current_ref = RuntimeRef(
             record_kind="tool_execution", record_id=revision["output_record_id"]
         ).model_dump(mode="json")
-        before = journal.read(RuntimeRef.model_validate(record["script_ref"]))["output"]
+        role = "fact" if fact else "reader"
+        prior_ref = RuntimeRef.model_validate(record["reading_refs"][role])
+        previous, prior = journal.read_many([RuntimeRef.model_validate(record["script_ref"]), prior_ref])
+        before = previous["output"]
         from ..source_tool_trace import commission_invocation
 
         writer = request_payload(journal.request(commission_invocation(journal, revision)))
@@ -109,9 +112,6 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
             or writer["script"] != indexed_draft(before)
         ):
             raise Conflict("audit_revision_binding_mismatch")
-        role = "fact" if fact else "reader"
-        prior_ref = RuntimeRef.model_validate(record["reading_refs"][role])
-        prior = journal.read(prior_ref)
         prior_run = UUID(prior["run_id"])
         prior_manifest = journal.manifest(prior_run)
         prior_invocation = journal.invocation(prior_run, prior["stage"])

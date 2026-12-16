@@ -10,7 +10,6 @@ from uuid import uuid5
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.persistence.database import one
 from podgen.persistence.read_authorization import read_connection
 
 from .source_tool_recovery import lineage
@@ -22,26 +21,23 @@ def selection_ref(run_id):
     return RuntimeRef(record_kind="tool_execution", record_id=uuid5(run_id, VERSION))
 
 
-def _read_optional(journal, ref):
+def _stored(journal, *refs):
+    # Both records have fixed generic identities. No private alias lookup or
+    # separate existence query is required before authorizing the pair.
     with read_connection(journal.repo) as tx:
         journal.authorize(tx)
-        exists = one(
-            tx,
-            "SELECT 1 FROM runtime_records WHERE project_id=:p AND record_id=:r",
-            p=journal.project,
-            r=ref.record_id,
-        )
-    return journal.read(ref) if exists else None
+    return journal.repo.get_existing_runtimes(journal.project, refs)
 
 
 def load(journal, run_id):
     from .plan_clearance import clearance_ref
 
     with journal.read_operation():
-        clearance = _read_optional(journal, clearance_ref(run_id))
-        if clearance is None:
+        ref, selection = clearance_ref(run_id), selection_ref(run_id)
+        records = _stored(journal, ref, selection)
+        if ref not in records:
             return {}
-        saved = _read_optional(journal, selection_ref(run_id))
+        clearance, saved = records[ref], records.get(selection)
     if saved is None:
         # Existing clearances are immutable. Adopt their exact selection in a
         # separate versioned record without changing archived model requests.
@@ -71,7 +67,8 @@ def capture(journal, run_id, clearance):
 def _capture(journal, run_id, clearance):
     from .plan_clearance import clearance_ref, verify_clearance
 
-    existing = _read_optional(journal, selection_ref(run_id))
+    ref = selection_ref(run_id)
+    existing = _stored(journal, ref).get(ref)
     if existing is not None:
         if existing["clearance_hash"] != digest(clearance):
             raise ContractError("research_annex_plan_binding_changed")
