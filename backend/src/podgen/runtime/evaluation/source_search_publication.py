@@ -5,7 +5,6 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 
 from podgen.domain.errors import Conflict
-from podgen.persistence.database import query
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.lexical import words
 
@@ -66,12 +65,10 @@ def publications(keyed_batches):
         yield pending
 
 
-def append(tx, project, advances):
+def append(access, advances):
     # Each document appears once. PostgreSQL rechecks its cursor predicate on a race.
     # A missed cursor or any failed chunk rolls back the entire publication.
-    rows = query(
-        tx,
-        """WITH batch AS MATERIALIZED (
+    ctes = """batch AS MATERIALIZED (
              SELECT * FROM unnest(CAST(:keys AS text[]),CAST(:languages AS text[]),
                CAST(:previous AS integer[]),CAST(:cursors AS integer[]),CAST(:chunks AS jsonb[]))
                AS v(document_key,language,previous,position_after,chunks)
@@ -79,7 +76,7 @@ def append(tx, project, advances):
              UPDATE source_search_documents d SET cursor_position=b.position_after,
                chunk_count=d.chunk_count+jsonb_array_length(b.chunks),
                completed=d.source_length=b.position_after
-             FROM batch b WHERE d.project_id=:p AND d.document_key=b.document_key AND d.language=b.language
+             FROM batch b CROSS JOIN granted WHERE d.project_id=:p AND d.document_key=b.document_key AND d.language=b.language
                AND NOT d.completed AND d.cursor_position=b.previous AND d.source_length>=b.position_after
              RETURNING d.project_id,d.document_key,d.language,b.chunks
            ), published AS (
@@ -91,14 +88,15 @@ def append(tx, project, advances):
              FROM advanced d CROSS JOIN jsonb_to_recordset(d.chunks) AS c(
                   start integer,stop integer,text text,terms text[],
                   phrase text,vector text,passage text)
-           )
-           SELECT document_key FROM advanced""",
-        p=project,
+           ), outcome AS (SELECT document_key FROM advanced)"""
+    params = dict(
+        p=access.journal.project,
         keys=list(advances),
         previous=[v.previous for v in advances.values()],
         cursors=[v.cursor for v in advances.values()],
         languages=[v.language for v in advances.values()],
         chunks=["[" + ",".join(v.chunks) + "]" for v in advances.values()],
-    ).scalars()
-    if set(rows) != advances.keys():
-        raise RetrievalUnavailable("source_search_build_cursor_changed")
+    )
+    with access.statement(ctes, params) as (_, _, rows):
+        if {row["document_key"] for row in rows} != advances.keys():
+            raise RetrievalUnavailable("source_search_build_cursor_changed")

@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import event
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied
+from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
 from podgen.persistence.text_source import text_projections, verified_text
@@ -70,8 +70,12 @@ def bound_corpus(repo, scope, monkeypatch, count):
 def test_bounded_setup_and_tools_share_decisions_and_keep_separate_rankings(repo, scope, monkeypatch):
     corpus, models, startup = bound_corpus(repo, scope, monkeypatch, 16)
     assert models.embedded == 16
-    assert sum("INSERT INTO source_search_document_chunks" in sql for sql in startup) == 2
-    assert len(startup) <= 28
+    claims = [sql for sql in startup if "INSERT INTO source_search_documents" in sql]
+    assert len(claims) == 1 and "INSERT INTO source_search_memberships" in claims[0]
+    commits = [sql for sql in startup if "INSERT INTO source_search_document_chunks" in sql]
+    assert len(commits) == 2
+    assert all("AS stale_sets" in sql for sql in [*claims, *commits])
+    assert len(startup) <= 20
     with capture(repo) as reading:
         result = corpus.execute("read_source", dict(source_id="S1", start=0, end=8), read_id="E1")
     assert result["passage"]["text"] == "Sample 0"
@@ -80,7 +84,7 @@ def test_bounded_setup_and_tools_share_decisions_and_keep_separate_rankings(repo
     with capture(repo) as searching:
         hits = corpus.execute("search_sources", arguments, read_id="E2")
     assert sum("FROM source_search_memberships" in sql for sql in searching) == 1
-    assert len(searching) <= 11
+    assert len(searching) <= 10
     assert hits["hits"] and hits["result_version"]
     ranked = corpus.last_search_diagnostics["ranked"]
     assert set(ranked[0]["branch_ranks"]) == {"dense", "lexical", "exact"}
@@ -180,3 +184,88 @@ def test_fresh_public_read_cannot_reuse_an_older_outer_role(repo, scope):
             )
         with read_operation(repo, fresh=True), read_connection(repo) as tx, pytest.raises(AccessDenied):
             repo.authorize_project(tx, scope[0])
+
+
+def test_prepared_scope_checks_project_hash_denial_before_every_write(repo, scope, producer, monkeypatch):
+    from io import BytesIO
+
+    from tests.authorization_helpers import withdraw_blob
+
+    corpus, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
+    index = corpus.retrieval.index
+    doc = document("Separate projection outside the original set.")
+    blob = repo.save_blob(scope[0], BytesIO(doc.text.encode()), "text/plain")
+    index.begin_document("S2", doc, "en")
+    withdraw_blob(repo, scope[0], blob)
+    # A still-readable execution set is insufficient after project-local withdrawal.
+    corpus._authorize_materials()
+    with pytest.raises(AccessDenied):
+        index.begin_document("S3", document("Other input."), "en")
+    with pytest.raises(AccessDenied):
+        index.append_batch("S2", doc, [], "en", [], previous=0, cursor=len(doc.text), texts=[])
+    with pytest.raises(AccessDenied):
+        index.result("b" * 64, dict(query="revoked"), [])
+    with repo.database.read_transaction() as tx:
+        assert not query(tx, "SELECT 1 FROM source_search_results WHERE project_id=:p", p=scope[0]).first()
+        assert not query(
+            tx, "SELECT 1 FROM source_search_memberships WHERE project_id=:p AND source_id='S3'", p=scope[0]
+        ).first()
+
+
+def test_competing_result_publications_return_the_same_saved_json(repo, scope, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    corpus, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
+    index = corpus.retrieval.index
+    ready = Barrier(2, timeout=5)
+    key, request = "a" * 64, dict(query="bacteria", within=None)
+
+    def publish(rank):
+        ready.wait()
+        return index.result(key, request, [dict(rank=rank)])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.map(publish, (1, 2))
+    assert first == second == index.result(key, request)
+    assert first in ([dict(rank=1)], [dict(rank=2)])
+    with pytest.raises(Conflict, match="source_search_result_binding_changed"):
+        index.result(key, dict(query="changed"), [])
+
+
+def test_publication_waiting_for_withdrawal_reads_the_committed_denial(repo, scope, producer, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from time import monotonic, sleep
+
+    from podgen.persistence.dependencies import DependencyLedger
+    from tests.factories import Factory
+
+    anchor = Factory(repo, *scope, producer).make(
+        "Policy", dict(policy_kind="data", rules=dict(fixture=True))
+    )
+    withdrawal = DependencyLedger(repo).invalidate(
+        scope[0], anchor.ref, reason="SYNTHETIC independent byte revocation", category="quality"
+    )
+    corpus, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
+    index = corpus.retrieval.index
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with repo.database.transaction() as tx:
+            # The withdrawal trigger locks the project without changing the project row.
+            query(
+                tx,
+                "INSERT INTO blob_access_revocations VALUES(:p,:sha,:event,'SYNTHETIC revoked text')",
+                p=scope[0],
+                sha=corpus.documents["S1"].text.blob.sha256,
+                event=withdrawal,
+            )
+            pending = pool.submit(index.result, "c" * 64, dict(query="blocked"), [])
+            deadline = monotonic() + 5
+            while not query(
+                tx,
+                """SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
+                   AND pg_backend_pid()=ANY(pg_blocking_pids(pid))""",
+            ).first():
+                assert monotonic() < deadline
+                sleep(0.01)
+        with pytest.raises(AccessDenied):
+            pending.result(timeout=5)

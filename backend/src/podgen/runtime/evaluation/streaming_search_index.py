@@ -10,7 +10,6 @@ from podgen.persistence.database import one
 from podgen.retrieval import RetrievalUnavailable
 
 from .document_projection import DocumentProjection, identity
-from .legacy_source_index import adopt as adopt_legacy
 from .source_search_index import WHERE, PostgresSearchIndex
 from .source_search_membership import bind, register_dependencies
 from .source_search_publication import append, publications
@@ -62,11 +61,7 @@ class StreamingSearchIndex(PostgresSearchIndex):
         return self._begin(*self._identities([(source_id, doc, language)]))[source_id]
 
     def _begin(self, labels, unique):
-        with self.transaction() as (tx, hashes):
-            states = self.projections.begin(tx, unique)
-            register_dependencies(self, tx, hashes)
-            bind(self, tx, labels)
-            adopt_legacy(self, tx, unique, labels, states)
+        states, hashes = self.projections.begin(unique, labels)
         # Registration is valid only after commit. All aliases are now bound,
         # but a shared projection needs exactly one active builder.
         self.registered_dependencies.update(hashes)
@@ -151,12 +146,10 @@ class StreamingSearchIndex(PostgresSearchIndex):
                 raise Conflict("source_search_document_binding_changed")
             keyed.append((key, batch))
         for advances in publications(keyed):
-            with self.transaction() as (tx, _):
-                append(tx, self.journal.project, advances)
+            append(self.access, advances)
 
     def finish_empty(self, source_id):
-        with self.transaction() as (tx, _):
-            self.projections.finish_empty(tx, self.document_keys[source_id])
+        self.projections.finish_empty(self.document_keys[source_id])
 
     def permitted(self):
         # Exhaustive branches operate over this run's labels and completed data.
@@ -170,13 +163,10 @@ class StreamingSearchIndex(PostgresSearchIndex):
         )
 
     def _saved(self, key):
-        try:
-            rows = self.access.select(
-                "SELECT request,results FROM source_search_results WHERE " + WHERE + " AND query_sha256=:key",
-                dict(self.params, key=key),
-            )
-        except SQLAlchemyError as error:
-            raise RetrievalUnavailable("source_search_index_unavailable") from error
+        rows = self.access.select(
+            "SELECT request,results FROM source_search_results WHERE " + WHERE + " AND query_sha256=:key",
+            dict(self.params, key=key),
+        )
         return rows[0] if rows else None
 
     def result(self, key, request, rows=None):
@@ -184,16 +174,14 @@ class StreamingSearchIndex(PostgresSearchIndex):
             saved = self._saved(key)
         else:
             params = dict(self.params, key=key)
-            payload = dict(request=json.dumps(request), rows=json.dumps(rows))
-            with self.transaction() as (tx, _):
-                saved = one(
-                    tx,
-                    """INSERT INTO source_search_results
-                       VALUES(:p,:r,:h,:key,CAST(:request AS jsonb),CAST(:rows AS jsonb))
-                       ON CONFLICT DO NOTHING RETURNING request,results""",
-                    **params,
-                    **payload,
-                )
+            payload = dict(params, request=json.dumps(request), rows=json.dumps(rows))
+            ctes = """outcome AS (
+                INSERT INTO source_search_results
+                SELECT :p,:r,:h,:key,CAST(:request AS jsonb),CAST(:rows AS jsonb) FROM granted
+                ON CONFLICT DO NOTHING RETURNING request,results
+            )"""
+            with self.access.statement(ctes, payload) as (tx, _, inserted):
+                saved = inserted[0] if inserted else None
                 if saved is None:
                     # A concurrent winner becomes visible in this next READ COMMITTED statement.
                     saved = one(

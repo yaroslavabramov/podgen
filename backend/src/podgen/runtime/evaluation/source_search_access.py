@@ -2,12 +2,15 @@
 
 from contextlib import contextmanager
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import authorized_read, read_connection, read_operation
 from podgen.persistence.source_access import authorized_source_hashes
+from podgen.retrieval import RetrievalUnavailable
 
 
 @current_inputs
@@ -46,36 +49,48 @@ class IndexAccess:
                     raise
                 refresh_stale(journal.repo, stale.project, stale.set_ids)
 
-    def select(self, sql, params):
-        """Read immutable metadata together with its grant, after any lock wait."""
-        if self.run_id is None:
-            with self.transaction() as (tx, _):
-                return query(tx, sql, **params).mappings().all()
+    @contextmanager
+    def statement(self, ctes, params):
+        """Run one projection operation after acquiring the withdrawal locks.
+
+        Every read or mutation starts from `granted` and returns `outcome`.
+        Always retrieve the decision, including on a miss or a lost cursor.
+        Validation and any conflict read must finish before committing.
+        """
 
         def load(tx):
             from podgen.persistence.execution.live import verify_decision
             from podgen.persistence.execution.text import source_decision
 
+            if self.run_id is None:
+                # Older scopes resolve their root graph on this transaction.
+                hashes = self._authorize(tx)
+                sql = f"WITH granted AS (SELECT true),{ctes} SELECT * FROM outcome"
+                return hashes, query(tx, sql, **params).mappings().all()
             journal = self.journal
+            hashes = set(self.source_hashes)
             requests = [(journal.execution.sets[self.run_id]["set_id"], True)]
-            permission, values = source_decision(journal.repo, journal.project, requests, self.source_hashes)
-            rows = (
-                query(
-                    tx,
-                    f"""WITH permission AS MATERIALIZED ({permission})
-                    SELECT d.*,data.* FROM permission d LEFT JOIN LATERAL (
-                      SELECT true AS present,items.* FROM ({sql}) items
-                      WHERE d.allowed AND cardinality(d.stale_sets)=0
-                    ) data ON true""",
-                    **(params | values),
-                )
-                .mappings()
-                .all()
-            )
+            permission, values = source_decision(journal.repo, journal.project, requests, hashes)
+            sql = f"""WITH permission AS MATERIALIZED ({permission}),
+                    granted AS MATERIALIZED (
+                      SELECT true FROM permission WHERE allowed AND cardinality(stale_sets)=0
+                    ), {ctes}
+                    SELECT d.*,data.* FROM permission d LEFT JOIN (
+                      SELECT true AS present,items.* FROM outcome items
+                    ) data ON true"""
+            rows = query(tx, sql, **(params | values)).mappings().all()
             verify_decision(journal.repo, tx, journal.project, requests, rows[0])
-            return rows if rows[0]["present"] else []
+            return hashes, rows if rows[0]["present"] else []
 
-        with self._locked(load) as (_, rows):
+        try:
+            with self._locked(load) as (tx, (hashes, rows)):
+                yield tx, hashes, rows
+        except SQLAlchemyError as error:
+            raise RetrievalUnavailable("source_search_index_unavailable") from error
+
+    def select(self, sql, params):
+        ctes = f"outcome AS (SELECT items.* FROM granted CROSS JOIN ({sql}) items)"
+        with self.statement(ctes, params) as (_, _, rows):
             return rows
 
     @contextmanager

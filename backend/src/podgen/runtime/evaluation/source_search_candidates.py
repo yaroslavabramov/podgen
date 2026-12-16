@@ -2,8 +2,6 @@
 
 import json
 
-from sqlalchemy.exc import SQLAlchemyError
-
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.chunks import Chunk
 from podgen.retrieval.lexical import TOKEN, words
@@ -90,10 +88,7 @@ def candidates(index, text, vector, allowed, limit, *, group_exact):
         ),
     )
     result = {name: [] for name in BRANCHES}
-    try:
-        rows = index.access.select(_statement(index, group_exact), params)
-    except SQLAlchemyError as error:
-        raise RetrievalUnavailable("source_search_index_unavailable") from error
+    rows = index.access.select(_statement(index, group_exact), params)
     # Preserve each branch's explicit order even when joined to an access decision.
     for row in sorted(rows, key=lambda row: row["position"]):
         candidate = (

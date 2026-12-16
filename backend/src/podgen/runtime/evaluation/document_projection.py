@@ -9,7 +9,9 @@ from podgen.persistence.database import one, query
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import storage_profile
 
-DOCUMENT = "project_id=:p AND document_key=:document"
+from .legacy_source_index import CANDIDATE, adopt
+from .source_search_membership import register_dependencies, verify_bindings
+
 VERSION = "source-document-projection/1"
 
 
@@ -94,9 +96,16 @@ class DocumentProjection:
         return ready
 
     def validate(self, row, doc, language):
-        if (row["source_sha256"], row["source_length"], row["profile"], row["language"]) != (
+        if (
+            row["source_sha256"],
+            row["source_length"],
+            row["profile_sha256"],
+            row["profile"],
+            row["language"],
+        ) != (
             doc.digest,
             len(doc.text),
+            self.index.params["h"],
             self.index.storage_profile,
             language,
         ):
@@ -137,44 +146,65 @@ class DocumentProjection:
                         tx.invalidate()
                         raise
 
-    def begin(self, tx, documents):
-        # The session lock covers the re-read. A different run may have completed
-        # a projection since the initial metadata pass.
-        rows = query(
-            tx,
-            """WITH inserted AS (
+    def begin(self, documents, labels):
+        # The session lock covers the re-read. A different run may have finished
+        # since preparation. New rows are visible to this statement via RETURNING.
+        ctes = f"""labels AS MATERIALIZED (
+                 SELECT * FROM unnest(CAST(:sources AS text[]),CAST(:members AS text[]))
+                   AS v(source_id,document_key)
+               ), inserted AS (
                  INSERT INTO source_search_documents(
                    project_id,document_key,source_sha256,source_length,profile_sha256,profile,language)
                  SELECT :p,k,sha,n,:h,CAST(:profile AS jsonb),language
-                 FROM unnest(CAST(:keys AS text[]),CAST(:hashes AS text[]),
+                 FROM granted CROSS JOIN unnest(CAST(:keys AS text[]),CAST(:digests AS text[]),
                    CAST(:lengths AS integer[]),CAST(:languages AS text[])) AS v(k,sha,n,language)
                  ON CONFLICT DO NOTHING RETURNING *
-               )
-               SELECT * FROM inserted UNION ALL
-               SELECT * FROM source_search_documents WHERE project_id=:p AND document_key=ANY(:keys)""",
-            p=self.index.journal.project,
-            h=self.index.params["h"],
+               ), documents AS MATERIALIZED (
+                 SELECT * FROM inserted UNION ALL
+                 SELECT d.* FROM granted CROSS JOIN source_search_documents d
+                 WHERE d.project_id=:p AND d.document_key=ANY(:keys)
+               ), assigned AS (
+                 INSERT INTO source_search_memberships
+                 SELECT :p,:r,:h,l.source_id,l.document_key FROM labels l JOIN documents USING(document_key)
+                 ON CONFLICT DO NOTHING RETURNING source_id,document_key
+               ), outcome AS (
+                 SELECT d.*,ARRAY(SELECT source_id FROM assigned a WHERE a.document_key=d.document_key) AS added,
+                        {CANDIDATE} AS legacy
+                 FROM documents d
+               )"""
+        params = dict(
+            self.index.params,
             profile=json.dumps(self.index.storage_profile),
             keys=list(documents),
-            hashes=[doc.digest for doc, _ in documents.values()],
+            digests=[doc.digest for doc, _ in documents.values()],
             lengths=[len(doc.text) for doc, _ in documents.values()],
             languages=[code for _, code in documents.values()],
-        ).mappings()
-        states = {}
-        for row in rows:
-            key = row["document_key"]
-            self.validate(row, *documents[key])
-            states[key] = dict(row)
-        if states.keys() != documents.keys():
-            raise RetrievalUnavailable("source_search_document_build_busy")
-        return states
-
-    def finish_empty(self, tx, key):
-        query(
-            tx,
-            "UPDATE source_search_documents SET completed=true WHERE "
-            + DOCUMENT
-            + " AND source_length=0 AND cursor_position=0",
-            p=self.index.journal.project,
-            document=key,
+            sources=list(labels),
+            members=list(labels.values()),
         )
+        with self.index.access.statement(ctes, params) as (tx, hashes, rows):
+            if {row["document_key"] for row in rows} != documents.keys():
+                raise RetrievalUnavailable("source_search_document_build_busy")
+            register_dependencies(self.index, tx, hashes)
+            added = {source for row in rows for source in row["added"]}
+            verify_bindings(self.index, tx, labels, added)
+            states = {}
+            for row in rows:
+                key = row["document_key"]
+                self.validate(row, *documents[key])
+                state = row["legacy"] or row
+                if row["legacy"] is not None:
+                    adopt(self.index, tx, key, row["language"], state)
+                states[key] = {
+                    field: state[field] for field in ("cursor_position", "completed", "chunk_count")
+                }
+        return states, hashes
+
+    def finish_empty(self, key):
+        ctes = """outcome AS (
+            UPDATE source_search_documents SET completed=true FROM granted
+            WHERE project_id=:p AND document_key=:document AND source_length=0 AND cursor_position=0
+            RETURNING document_key
+        )"""
+        with self.index.access.statement(ctes, dict(p=self.index.journal.project, document=key)):
+            pass

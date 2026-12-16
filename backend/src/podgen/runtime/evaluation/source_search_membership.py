@@ -33,6 +33,11 @@ def bind(index, tx, keys, *, expected=None):
                 keys=list(keys.values()),
             ).scalars()
         )
+    verify_bindings(index, tx, keys, inserted, expected=expected)
+
+
+def verify_bindings(index, tx, keys, inserted, *, expected=None):
+    """After ON CONFLICT, read every competing binding in a fresh statement."""
     expected = keys if expected is None else expected
     existing = expected.keys() - inserted
     if existing:
