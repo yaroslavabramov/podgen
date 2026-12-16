@@ -1,5 +1,8 @@
 """Exercise packaged database grants on a migrated disposable database."""
 
+from dataclasses import replace
+from decimal import Decimal
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -13,8 +16,13 @@ from podgen.persistence.repository import Repository
 from podgen.platform_setup_cli import install
 from podgen.web import editorial
 from podgen.web.bundles import Installer
+from podgen.web.casting import catalog
+from podgen.web.casting.samples import VoiceSamples
 from podgen.web.funding import control
 from podgen.web.identity import access, memberships, sessions
+from podgen.web.store import WebStore
+from podgen.web_voice_samples_cli import provision
+from tests.episode_production_support import Speech
 from tests.support.private_journal_core import prepare_private
 from tests.support.reading_outcome import native
 from tests.support.service_roles import migration_database as migration_database
@@ -129,3 +137,46 @@ def test_api_recovers_a_script_committed_just_before_validation(
         assert tx.exec_driver_sql("SELECT count(*) FROM writing_outcome_validations").scalar_one() == 1
         _denied(tx, "DELETE FROM writing_outcome_validations")
         _denied(tx, "INSERT INTO runtime_records DEFAULT VALUES")
+
+
+def test_catalog_can_prepare_release_and_withdraw_without_customer_credentials(
+    restricted_roles, repo, operator
+):
+    roles = restricted_roles
+    project, actor = uuid4(), uuid4()
+    with roles.owner.transaction() as tx:
+        query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
+        query(tx, "INSERT INTO project_members VALUES(:p,:a,'operator')", p=project, a=actor)
+    publisher = WebStore(Repository(roles.catalog, repo.objects, actor, purpose="evaluation"), project)
+    config = operator.config.model_dump(mode="json")
+    config["settings"]["audio_profile"]["synthesis"].update(
+        provider="gemini", model_id="gemini-3.8-flash-tts"
+    )
+    preset = replace(operator, config=type(operator.config).model_validate(config))
+    voice = {"id": "catalog-test", "name": "Test"}
+    voices = SimpleNamespace(list=lambda *args, **kw: dict(items=[voice], next_cursor=None))
+    speech = Speech()
+    batch = provision(
+        VoiceSamples(publisher),
+        [preset],
+        voices,
+        max_cost_usd=Decimal("1"),
+        transport_factory=lambda: speech,
+        publish_catalog=True,
+    )
+    assert len(speech.calls) == 1
+    [published] = batch["published"]
+    viewer = workspace(roles.api, repo.objects, sign_in(roles.api))
+    source = VoiceSamples(viewer).source(preset, voice["id"])
+    source.authorize()
+    catalog.revoke(publisher, published["sample_key"])
+    with pytest.raises(AccessDenied):
+        source.authorize()
+    with roles.catalog.transaction() as tx:
+        _denied(tx, "SELECT subject FROM web_accounts")
+        _denied(tx, "SELECT token_hash FROM web_sessions")
+        _denied(tx, "INSERT INTO web_credit_entries DEFAULT VALUES")
+        _denied(tx, "UPDATE web_commands SET status='queued'")
+    for db in (roles.worker, roles.api):
+        with db.transaction() as tx:
+            _denied(tx, "INSERT INTO web_voice_catalog DEFAULT VALUES")

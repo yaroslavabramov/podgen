@@ -72,7 +72,12 @@ Use a separate local-mode operator configuration. It must point to the hosted
 PostgreSQL database and [private S3 bucket](blob-publication.md#hosted-storage-and-playback).
 Its project must have no workspace and the configured actor must have the
 `operator` role. Select compatible synthesis profiles and languages in its
-presets. Provider credentials belong to the operator process. The hosted API
+presets. Use a dedicated, trusted database login with the `podgen_catalog`
+group from the [service grants](../../backend/deploy/privileges.sql).
+The group can append native audio receipts. It has no authority over customer
+sessions, credits or job state. Grant the publisher temporary access to
+the shared bucket and required speech credentials separately from either
+runtime process. The hosted API
 lists built-in Gemini voices and approved catalog entries without a provider key.
 
 Run the following commands from the backend environment. The first discovers

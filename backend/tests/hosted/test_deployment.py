@@ -113,3 +113,13 @@ def test_operator_commands_redact_private_inputs_before_logging(tmp_path):
         database_url="postgresql+psycopg://operator@localhost:private-port/unused",
     )
     assert message == "Podgen treasury failed (ValueError)"
+    pack.write_text(json.dumps({"mode": "hosted", "internal": "private provider credential"}))
+    message = failed(
+        "web_voice_samples_cli",
+        "--config",
+        pack,
+        "--max-cost-usd",
+        "0",
+        database_url="postgresql+psycopg:///unused",
+    )
+    assert message == "Podgen voice catalog failed (ValidationError)"

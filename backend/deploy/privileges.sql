@@ -3,16 +3,16 @@
 BEGIN;
 DO $$
 BEGIN
-  IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('podgen_api','podgen_worker','podgen_operator')
-      AND NOT (rolcanlogin OR rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)) <> 3
-  THEN RAISE EXCEPTION 'Create the three non-privileged, non-login Podgen roles first';
+  IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('podgen_api','podgen_worker','podgen_operator','podgen_catalog')
+      AND NOT (rolcanlogin OR rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)) <> 4
+  THEN RAISE EXCEPTION 'Create the four non-privileged, non-login Podgen roles first';
   END IF;
 END $$;
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM podgen_api, podgen_worker, podgen_operator;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM podgen_api, podgen_worker, podgen_operator;
-GRANT USAGE ON SCHEMA public TO podgen_api, podgen_worker, podgen_operator;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM podgen_api, podgen_worker, podgen_operator, podgen_catalog;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM podgen_api, podgen_worker, podgen_operator, podgen_catalog;
+GRANT USAGE ON SCHEMA public TO podgen_api, podgen_worker, podgen_operator, podgen_catalog;
 
--- The three processes share immutable publication inputs, references and visibility proofs.
+-- API, generation and account operations share immutable publication inputs, references and visibility proofs.
 GRANT SELECT ON
   projects, project_members, episodes, artifacts, artifact_revisions, artifact_dependencies,
   revision_links, artifact_blobs, blobs, blob_access_revocations, media_block_hashes,
@@ -36,13 +36,13 @@ GRANT SELECT ON
 GRANT INSERT ON artifacts, artifact_revisions, revision_links, artifact_dependencies,
   catalog_references, outbox
   TO podgen_api, podgen_worker, podgen_operator;
-GRANT UPDATE (validity_version) ON projects TO podgen_api, podgen_worker, podgen_operator;
+GRANT UPDATE (validity_version) ON projects TO podgen_api, podgen_worker, podgen_operator, podgen_catalog;
 GRANT SELECT, INSERT ON web_workspace_presets TO podgen_api, podgen_operator;
 
 -- FOR SHARE and FOR UPDATE require update permission on at least one column.
 -- The singleton CHECK prevents a runtime role from changing the key of the spending gate.
 GRANT UPDATE (singleton) ON web_spend_control TO podgen_api, podgen_worker;
-GRANT UPDATE (project_id) ON project_members TO podgen_api, podgen_worker, podgen_operator;
+GRANT UPDATE (project_id) ON project_members TO podgen_api, podgen_worker, podgen_operator, podgen_catalog;
 GRANT UPDATE (created_at) ON web_accounts TO podgen_api, podgen_worker;
 GRANT SELECT (account_id,suspended_at) ON web_accounts TO podgen_worker;
 GRANT UPDATE (revision) ON web_memberships TO podgen_worker, podgen_operator;
@@ -117,4 +117,17 @@ GRANT UPDATE (enabled,revision) ON web_spend_control TO podgen_operator;
 GRANT INSERT ON web_credit_accounts TO podgen_operator;
 GRANT SELECT, INSERT ON web_voice_catalog, web_voice_catalog_revocations TO podgen_operator;
 GRANT SELECT ON web_voice_samples TO podgen_operator;
+-- Optional offline sample preparation uses its own trusted credential. No browser,
+-- queue, customer account, credit or provider billing privileges are required.
+GRANT SELECT (project_id) ON web_workspaces TO podgen_catalog;
+GRANT SELECT (project_id,run_id,actor_id,execution_storage) ON evaluation_writing_runs TO podgen_catalog;
+GRANT SELECT ON projects, project_members, blobs, blob_access_revocations, media_block_hashes,
+  runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
+  semantic_execution_links, evaluator_blob_classifications, evaluator_protected_hashes,
+  protected_byte_hashes, execution_record_withdrawals, execution_entry_denials, revision_links,
+  artifact_blobs, catalog_publications, execution_entries, execution_input_resources,
+  revalidation_privacy_links TO podgen_catalog;
+GRANT INSERT ON runtime_records, runtime_links, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs,
+  blobs, media_block_hashes, evaluator_blob_classifications, evaluator_protected_hashes TO podgen_catalog;
+GRANT SELECT, INSERT ON web_voice_samples, web_voice_catalog, web_voice_catalog_revocations TO podgen_catalog;
 COMMIT;

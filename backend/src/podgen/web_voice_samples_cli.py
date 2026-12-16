@@ -19,6 +19,7 @@ from podgen.web.casting import catalog
 from podgen.web.casting.samples import VoiceSamples, specification
 from podgen.web.casting.voices import VoiceLibrary
 from podgen.web.config import WebConfig
+from podgen.web.service import runtime
 from podgen.web.storage import S3Storage, open_store
 from podgen.web.store import WebStore
 
@@ -89,6 +90,7 @@ def provision(
     return summary
 
 
+@runtime.command_guard("voice catalog")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
@@ -111,7 +113,7 @@ def main():
     if args.publish_catalog and not isinstance(config.objects, S3Storage):
         parser.error("--publish-catalog requires the shared S3 bucket")
     with ExitStack() as cleanup:
-        database = Database(config.database_url)
+        database = Database(config.database_url, hide_parameters=True)
         cleanup.callback(database.engine.dispose)
         # Withdrawal is a database operation. It must work during a storage outage.
         objects = None
@@ -142,4 +144,5 @@ def main():
 
 
 if __name__ == "__main__":
+    runtime.configure_logging()
     main()

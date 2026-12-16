@@ -19,7 +19,7 @@ def restricted_roles(migration_database):
     grants = (Path(__file__).parents[2] / "deploy/privileges.sql").read_text()
     grants = grants.split("BEGIN;", 1)[1].rsplit("COMMIT;", 1)[0]
     suffix = uuid4().hex
-    names = {role: f"podgen_{role}_{suffix}" for role in ("api", "worker", "operator")}
+    names = {role: f"podgen_{role}_{suffix}" for role in ("api", "worker", "operator", "catalog")}
     with owner.transaction() as tx:
         if not tx.exec_driver_sql(
             "SELECT rolcreaterole OR rolsuper FROM pg_roles WHERE rolname=current_user"
