@@ -78,13 +78,15 @@ GRANT INSERT ON web_security_events TO podgen_api, podgen_operator;
 -- The API cannot write the immutable manifests, entries, or withdrawals.
 GRANT INSERT, DELETE ON execution_input_resources, execution_binding_exceptions TO podgen_api, podgen_worker;
 GRANT INSERT, UPDATE (owner_versions,resource_hash) ON execution_input_expansions TO podgen_api, podgen_worker;
+-- A committed outcome may predate validation or survive an interrupted certification.
+GRANT INSERT ON writing_outcome_validations TO podgen_api, podgen_worker;
 
 -- Generation has no browser credentials, subject identifiers or membership management.
 GRANT INSERT ON evaluator_blob_classifications, evaluator_protected_hashes,
   blobs, artifact_blobs, media_block_hashes, runtime_records, runtime_links,
   runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, semantic_execution_links,
   hosted_research_heads, evaluation_writing_runs, evaluation_model_invocations, evaluation_model_turns,
-  evaluation_invocation_events, writing_outcome_validations, execution_entries, execution_heads,
+  evaluation_invocation_events, execution_entries, execution_heads,
   execution_objects, execution_attempt_states, execution_step_states, execution_provider_calls,
   execution_input_sets, execution_state_inputs,
   execution_tool_results, web_provider_dispatches TO podgen_worker;
