@@ -207,3 +207,37 @@ def test_recently_served_workspace_waits_behind_other_ready_projects(team, produ
     assert q.claim(AUDITIONS)["audition_id"] == contender["audition_id"]
     assert q.claim(AUDITIONS)["audition_id"] == second["audition_id"]
     assert q.claim(AUDITIONS) is None
+
+
+def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
+    from podgen.persistence.database import query
+    from podgen.web.jobs import COMMANDS, scheduling
+
+    owner, _, _, q, config = team
+    preview = admit_preview(owner, prepare_preview(owner, config))
+    command = uuid4()
+    with q.database.engine.connect() as tx:
+        # This transaction rolls back all changes to global policy and the
+        # synthetic polling row. Other tests retain their configured switch.
+        query(tx, "UPDATE web_spend_control SET enabled=false WHERE singleton")
+        query(
+            tx,
+            """INSERT INTO web_commands(project_id,command_id,actor_id,run_id,operation,payload,fingerprint,
+                initiator_id,grant_revision)
+                VALUES (:p,:id,:actor,:run,'run','{}','fixture',:owner,:revision)""",
+            p=owner.project,
+            id=command,
+            actor=owner.repo.actor_id,
+            run=config.run_id,
+            owner=owner.initiator_id,
+            revision=owner.grant_revision,
+        )
+        assert scheduling.claim(tx, AUDITIONS, None, True, 120) is None
+        assert scheduling.claim(tx, COMMANDS, None, True, 120) is None
+        delay, expired = scheduling.wakeup(tx, None, [(AUDITIONS, True, True)])
+        expiry_only, same_expiry = scheduling.wakeup(tx, None, [(AUDITIONS, True, False)])
+        assert expired == same_expiry
+        assert delay == (None if expiry_only is None else pytest.approx(expiry_only, abs=0.2))
+        query(tx, "UPDATE web_commands SET resume_revision=3 WHERE command_id=:id", id=command)
+        assert scheduling.claim(tx, COMMANDS, None, True, 120)["command_id"] == command
+    assert q.claim(AUDITIONS)["audition_id"] == preview["audition_id"]

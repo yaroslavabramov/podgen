@@ -23,6 +23,11 @@ def available(store, *, preview=False, paid=True, tx=None):
         with store.repo.database.read_transaction() as connection:
             return available(store, preview=preview, paid=paid, tx=connection)
     local = None if store.hosted else (store.project, store.repo.actor_id)
+    return worker_available(tx, local=local, preview=preview, paid=paid)
+
+
+def worker_available(tx, *, local=None, preview=False, paid=True):
+    """Check a consumer lane independently of the platform spending switch."""
     key = _key(local, "preview" if preview else "paid" if paid else "command")
     return bool(
         one(

@@ -41,8 +41,16 @@ def _scope(local):
     )
 
 
-def _pending(lane, scope, paid):
-    enabled = "TRUE" if paid else "q.operation='accept'" if lane == COMMANDS else "FALSE"
+def _pending(lane, scope, paid, *, hosted):
+    enabled = "q.operation='accept'" if lane == COMMANDS else "FALSE"
+    if paid:
+        enabled = "TRUE"
+        if hosted:
+            enabled = "EXISTS (SELECT FROM web_spend_control WHERE singleton AND enabled)"
+            if lane == COMMANDS:
+                # A read-only poll can still capture a receipt. Any subsequent
+                # spend must cross the independent, locked dispatch check.
+                enabled = f"(q.operation='accept' OR q.resume_revision IS NOT NULL OR {enabled})"
     return f"""q.status='queued' AND {enabled} AND {scope}
         AND NOT EXISTS (SELECT FROM {lane.table} a
             WHERE a.project_id=q.project_id AND a.status='running')"""
@@ -58,7 +66,7 @@ def claim(tx, lane, local, paid, ttl):
         tx,
         f"""WITH eligible AS (
             SELECT DISTINCT ON (q.project_id) q.project_id,q.{key},q.available_at,q.created_at
-            FROM {table} q WHERE {_pending(lane, scope, paid)} AND q.available_at<=statement_timestamp()
+            FROM {table} q WHERE {_pending(lane, scope, paid, hosted=local is None)} AND q.available_at<=statement_timestamp()
             ORDER BY q.project_id,q.available_at,q.created_at,q.{key}
         ), selected AS (
             SELECT j.project_id,j.{key} FROM eligible e JOIN {table} j USING(project_id,{key})
@@ -103,7 +111,7 @@ def wakeup(tx, local, capacity):
         if open_slot:
             deadlines.append(
                 f"""SELECT min(q.available_at) AS at, false AS expiry FROM {lane.table} q
-                    WHERE {_pending(lane, scope, paid)}"""
+                    WHERE {_pending(lane, scope, paid, hosted=local is None)}"""
             )
         deadlines.append(
             f"""SELECT min(q.lease_until) AS at, true AS expiry FROM {lane.table} q
