@@ -34,6 +34,8 @@ const show: Show = {
   preset_hash: profile.hash,
 };
 const episode: Episode = {
+  active: false,
+  needs_attention: false,
   run_id: 'episode',
   revision: 0,
   status: 'prepared',

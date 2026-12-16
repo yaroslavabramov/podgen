@@ -38,6 +38,7 @@ class Episode(BaseModel):
     command_status: str | None
     command_error: Issue | None
     active: bool
+    needs_attention: bool
 
 
 class LocalEpisode(Episode):
@@ -184,7 +185,7 @@ class Findings(ListeningReview):
         le=50,
         description=(
             "Policy limit per repair on this recording. Zero means no batch fits. "
-            "Check permissions, master state and the current quote separately."
+            "Check permissions, master state and the current revision separately."
         ),
     )
 

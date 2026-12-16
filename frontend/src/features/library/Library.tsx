@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useEpisodes, useSession, useShows } from '../../lib/queries';
+import { useEpisodes, useLiveEpisodes, useSession, useShows } from '../../lib/queries';
 import { Cover } from '../../components/Primitives';
 import { Empty, ErrorNotice, Loading } from '../../components/Feedback';
 import { EpisodeRow } from './EpisodeRow';
 import { draftKey, useShowDraft } from '../shows/showDraft';
-import { needsYou } from '../../lib/format';
 const filters = ['All', 'Needs you', 'In progress', 'Accepted', 'Stopped', 'Archived'];
 export function Library() {
   const { id } = useParams();
@@ -32,7 +31,7 @@ export function Library() {
   const shows = useShows(),
     episodes = useEpisodes(id, categories[filter], query),
     needsQuery = useEpisodes(id, 'needs'),
-    activeQuery = useEpisodes(id, 'live', '', !id),
+    activeQuery = useLiveEpisodes(id),
     session = useSession();
   const draft = useShowDraft(draftKey(session.data));
   const all = episodes.data?.pages.flatMap((p) => p.items) || [],
@@ -66,8 +65,14 @@ export function Library() {
         </Empty>
       </div>
     );
-  const list = id ? all : all.filter((e) => !needsYou(e) && !e.active);
-  const needs = needsQuery.data?.pages.flatMap((p) => p.items) || [];
+  const live = new Map(
+    activeQuery.data?.pages.flatMap((p) => p.items.map((e) => [e.run_id, e] as const)),
+  );
+  const list = id
+    ? all.map((e) => live.get(e.run_id) ?? e)
+    : all.filter((e) => !e.needs_attention && !e.active && !live.has(e.run_id));
+  const needs =
+    needsQuery.data?.pages.flatMap((p) => p.items).filter((e) => !live.has(e.run_id)) || [];
   const greeting =
     new Date().getHours() < 12
       ? 'Good morning'

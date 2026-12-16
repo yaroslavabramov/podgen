@@ -17,12 +17,6 @@ export const phaseNames: Record<string, string> = {
   ready: 'Ready to listen',
 };
 export const pending = (e: Episode) => ['queued', 'running'].includes(e.command_status || '');
-export const needsYou = (e: Episode) =>
-  !(e.operation === 'repair' && pending(e)) &&
-  !e.archived &&
-  e.status !== 'accepted' &&
-  ((e.status === 'assembled' && e.verified_audio) ||
-    ['failed', 'interrupted'].includes(e.command_status || ''));
 export function statusOf(e: Episode): [string, string] {
   if (e.archived) return ['', 'Archived'];
   if (e.status === 'accepted') return ['ok', 'Accepted'];

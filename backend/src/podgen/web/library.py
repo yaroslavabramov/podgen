@@ -4,15 +4,16 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 
 _ACTIVE = "(coalesce(j.status IN ('queued','running'),false) OR runner.key IS NOT NULL)"
+_NEEDS = f"""NOT {_ACTIVE} AND NOT coalesce(w.archived,false) AND r.status<>'accepted' AND
+    coalesce((r.status='assembled' AND r.progress->'audio_verification'->>'contract'='episode-audio-verification/3')
+        OR j.status IN ('failed','interrupted'),false)"""
 _CATEGORIES = {
     "all": "",
     "archived": "",
     "accepted": "r.status='accepted'",
-    "live": f"{_ACTIVE} AND r.status NOT IN ('accepted','assembled')",
+    "live": f"{_ACTIVE} AND r.status<>'accepted'",
     "stopped": f"NOT {_ACTIVE} AND r.status NOT IN ('accepted','assembled','prepared')",
-    "needs": """r.status<>'accepted' AND
-        ((r.status='assembled' AND r.progress->'audio_verification'->>'contract'='episode-audio-verification/3')
-          OR j.status IN ('failed','interrupted'))""",
+    "needs": _NEEDS,
 }
 _CURSOR = """(r.created_at,r.run_id)<(
     SELECT cr.created_at,cr.run_id FROM episode_production_runs cr
@@ -34,6 +35,7 @@ SELECT r.run_id,r.revision,r.status,r.phase,r.desired_state,
     coalesce(r.progress->'audio_verification'->>'contract'='episode-audio-verification/3',false) verified_audio,
     w.show_id,w.show_revision,coalesce(w.archived,false) archived,
     j.command_id,j.operation,j.status command_status,j.error_code command_error,
+    {_NEEDS} needs_attention,
     {_ACTIVE} active{{liveness}}
 FROM episode_production_runs r LEFT JOIN web_episodes w USING(project_id,run_id)
 LEFT JOIN LATERAL (

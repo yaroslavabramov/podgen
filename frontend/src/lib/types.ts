@@ -59,7 +59,8 @@ export interface Episode {
   budget_stop?: WritingBudgetStop | null;
   verified_audio: boolean;
   worker_available?: boolean;
-  active?: boolean;
+  active: boolean;
+  needs_attention: boolean;
   acceptance: { reason: string; accepted_at: string; audio_sha256: string } | null;
   show_id: string | null;
   show_revision: number | null;

@@ -13,6 +13,7 @@ from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix as proposal_prefix
 from podgen.web.app import create_app
 from podgen.web.config import WebConfig
+from podgen.web.jobs import CONTROL
 from podgen.web.worker import Worker
 from tests.episode_production_support import ScriptRecognizer, setup_episode
 from tests.support.episode_audio import LongScriptProvider, Recognizer
@@ -74,21 +75,19 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
         for endpoint in ("plan", "script"):
             response = client.get(base + "/" + endpoint)
             assert response.status_code == 200 and response.json()
-        media_response = client.get(base + f"/media?revision={episode['revision']}")
-        assert media_response.status_code == 200, media_response.text
-        descriptor = media_response.json()
-        assert len(descriptor["peaks"]) == 256 and descriptor["duration"] > 0
-        assert descriptor["utterances"]
-        from podgen.web import media as media_views
+        from podgen.web import waveform_cache
 
-        original_waveform = media_views.waveform
+        def cold_read(*args):
+            pytest.fail("a new master must include the waveform before the first player request")
 
-        def forbidden_derivation(path):
-            pytest.fail("immutable waveform was recomputed")
-
-        monkeypatch.setattr(media_views, "waveform", forbidden_derivation)
-        assert client.get(base + f"/media?revision={episode['revision']}").json() == descriptor
-        monkeypatch.setattr(media_views, "waveform", original_waveform)
+        with monkeypatch.context() as check:
+            check.setattr(waveform_cache, "load", cold_read)
+            media_response = client.get(base + f"/media?revision={episode['revision']}")
+            assert media_response.status_code == 200, media_response.text
+            descriptor = media_response.json()
+            assert len(descriptor["peaks"]) == 256 and descriptor["duration"] > 0
+            assert descriptor["utterances"]
+            assert client.get(base + f"/media?revision={episode['revision']}").json() == descriptor
         found = client.get(base + "/findings")
         assert found.status_code == 200, found.text
         assert found.json()["can_repair"]
@@ -141,6 +140,9 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
                 candidate_ids=[str(candidate)],
             )
             assert client.post(base + "/commands", json=request).status_code == 202
+            assert not client.get("/api/episodes?category=needs").json()["items"]
+            live = client.get("/api/episodes?category=live").json()["items"]
+            assert len(live) == 1 and live[0]["active"] and not live[0]["needs_attention"]
             job = queue.claim()
             synthesized = len(speech.calls)
             assert worker.execute(job)["status"] == "succeeded"
@@ -194,7 +196,7 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
             ),
         )
         assert response.status_code == 202, response.text
-        job = queue.claim()
+        job = queue.claim(CONTROL)
         assert worker.execute(job)["status"] == "succeeded"
         accepted = client.get(base).json()
         assert accepted["status"] == "accepted"
