@@ -36,32 +36,40 @@ class ProductionJournal:
             raise AccessDenied()
         return dict(row)
 
-    def read(self):
-        with self.repo.database.read_transaction() as tx:
-            return self._row(tx)
+    def read(self, *, tx=None, lock=False):
+        if tx is not None:
+            return self._row(tx, lock=lock)
+        if lock:
+            raise ValueError("locking_read_requires_transaction")
+        with self.repo.database.read_transaction() as connection:
+            return self._row(connection)
 
-    def prepare(self, config):
+    def prepare(self, config, *, tx=None):
+        """Bind the immutable configuration in the caller's admission transaction."""
         if config.run_id != self.run_id:
             raise ContractError("episode_production_run_mismatch")
+        if tx is None:
+            with self.repo.database.transaction() as connection:
+                return self.prepare(config, tx=connection)
         raw = config.model_dump(mode="json")
-        with self.repo.database.transaction() as tx:
-            require_evaluation(self.repo, tx, self.project, write=True)
-            query(
-                tx,
-                """INSERT INTO episode_production_runs
-                (project_id,run_id,actor_id,configuration,configuration_hash,progress)
-                VALUES(:p,:r,:actor,CAST(:config AS jsonb),:hash,CAST(:progress AS jsonb))
-                ON CONFLICT DO NOTHING""",
-                p=self.project,
-                r=self.run_id,
-                actor=self.repo.actor_id,
-                config=json_text(raw),
-                hash=digest(raw),
-                progress=json_text(initial_checkpoint(config)),
-            )
-            row = self._row(tx)
-            if row["configuration_hash"] != digest(raw):
-                raise Conflict("episode_run_configuration_changed")
+        fingerprint = digest(raw)
+        require_evaluation(self.repo, tx, self.project, write=True)
+        query(
+            tx,
+            """INSERT INTO episode_production_runs
+            (project_id,run_id,actor_id,configuration,configuration_hash,progress)
+            VALUES(:p,:r,:actor,CAST(:config AS jsonb),:hash,CAST(:progress AS jsonb))
+            ON CONFLICT DO NOTHING""",
+            p=self.project,
+            r=self.run_id,
+            actor=self.repo.actor_id,
+            config=json_text(raw),
+            hash=fingerprint,
+            progress=json_text(initial_checkpoint(config)),
+        )
+        row = self._row(tx)
+        if row["configuration_hash"] != fingerprint:
+            raise Conflict("episode_run_configuration_changed")
         return row
 
     def _write(self, tx, row, **changes):

@@ -214,3 +214,29 @@ def test_successful_resume_clears_current_error_and_preserves_failure_history(
             )["n"]
             > 0
         )
+
+
+def test_parent_rollback_and_recoverable_deferred_research(repo, scope, producer, monkeypatch):
+    from podgen.episodes.production.prepare import prepare_research_child, validate_configuration
+    from podgen.episodes.production.topic import initial_research_id
+    from podgen.research.hosted.journal import ResearchJournal
+
+    config, runner, hosted, models, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
+    config = validate_configuration(repo, scope[0], config)
+    parent = runner.journal
+    child = ResearchJournal(repo, scope[0], initial_research_id(config))
+    with pytest.raises(Conflict, match="credit_unavailable"), repo.database.transaction() as tx:
+        row = parent.prepare(config, tx=tx)
+        assert row == parent.read(tx=tx, lock=True)
+        raise Conflict("credit_unavailable")
+    with pytest.raises(AccessDenied):
+        parent.read()
+    with repo.database.transaction() as tx:
+        parent.prepare(config, tx=tx)
+    assert child.get("manifest") is None
+    row = parent.read()
+    prepare_research_child(parent, row)
+    saved = child.get("manifest")
+    assert saved["config"]["assignment"]["user_request"] == config.topic
+    assert prepare_research_child(parent, row) == saved
+    assert not hosted.calls and not models.requests and not speech.calls

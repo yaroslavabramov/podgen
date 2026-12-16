@@ -13,7 +13,7 @@ from .journal import ProductionJournal
 from .topic import initial_research
 
 
-def prepare(repo, project, config):
+def validate_configuration(repo, project, config):
     config = ProductionConfig.model_validate(config)
     generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
     settings = config.settings
@@ -40,8 +40,19 @@ def prepare(repo, project, config):
         from .duration_reference import validate
 
         validate(repo, project, settings.duration_reference, settings.audio_profile.synthesis)
+    return config
+
+
+def prepare_research_child(journal, row):
+    """Derive the child exclusively from the admitted parent, including on recovery."""
+    config = ProductionConfig.model_validate(row["configuration"])
+    research = initial_research(config, progress=row["progress"])
+    return prepare_research(ResearchJournal(journal.repo, journal.project, research.run_id), research)
+
+
+def prepare(repo, project, config):
+    config = validate_configuration(repo, project, config)
     journal = ProductionJournal(repo, project, config.run_id)
     row = journal.prepare(config)
-    research = initial_research(config, progress=row["progress"])
-    prepare_research(ResearchJournal(repo, project, research.run_id), research)
+    prepare_research_child(journal, row)
     return row
