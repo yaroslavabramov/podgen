@@ -1,5 +1,7 @@
 """Shared own plan test inputs and helpers."""
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import pytest
@@ -16,14 +18,15 @@ from tests.support.writing_cli import ROOT
 
 @pytest.fixture(scope="module")
 def own_dataset(database, tmp_path_factory):
-    repo = Repository(
-        database, FileObjectStore(tmp_path_factory.mktemp("own-plan-blobs")), uuid4(), purpose="evaluation"
-    )
-    project = uuid4()
-    with database.transaction() as tx:
-        query(tx, "INSERT INTO projects VALUES(:p,'tenant')", p=project)
-        query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=repo.actor_id)
-    return _dataset(repo, project)
+    # This dataset is imported by many independent modules. Release each copy
+    # when its last consumer finishes, even when pytest keeps its base directory.
+    with TemporaryDirectory(prefix="own-plan-", dir=tmp_path_factory.getbasetemp()) as directory:
+        repo = Repository(database, FileObjectStore(Path(directory)), uuid4(), purpose="evaluation")
+        project = uuid4()
+        with database.transaction() as tx:
+            query(tx, "INSERT INTO projects VALUES(:p,'tenant')", p=project)
+            query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=repo.actor_id)
+        yield _dataset(repo, project)
 
 
 def _dataset(repo, project):
