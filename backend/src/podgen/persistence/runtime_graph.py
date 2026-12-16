@@ -34,7 +34,20 @@ class RuntimeNode:
 class RuntimeGraph:
     def __init__(self, *, max_nodes=4096, max_edges=32768):
         self.nodes = OrderedDict()
+        self.owner = None
         self.max_nodes, self.max_edges, self.edge_count = max_nodes, max_edges, 0
+
+    @contextmanager
+    def bind(self, repo):
+        """Enter one metadata phase. Sequential phases can use different worker threads."""
+        if self.owner is not None and self.owner is not repo._runtime_graph:
+            raise RuntimeError("invalid_runtime_graph_owner")
+        self.owner = repo._runtime_graph
+        token = repo._runtime_graph.set(self)
+        try:
+            yield
+        finally:
+            repo._runtime_graph.reset(token)
 
     def remember(self, row, references):
         node = RuntimeNode(**row, references=tuple(references))
@@ -73,9 +86,8 @@ def runtime_graph(repo):
         yield
         return
     graph = RuntimeGraph()
-    token = repo._runtime_graph.set(graph)
     try:
-        yield
+        with graph.bind(repo):
+            yield
     finally:
-        repo._runtime_graph.reset(token)
         graph.clear()
