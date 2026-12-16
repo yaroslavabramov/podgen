@@ -42,6 +42,11 @@ class Database:
             yield connection
 
 
+def read_only(connection) -> bool:
+    """Return the transaction mode selected by snapshot_transaction, without a SQL round trip."""
+    return bool(connection.dialect.get_readonly(connection.connection.dbapi_connection))
+
+
 def query(connection, sql, **params):
     return connection.execute(text(sql), params)
 

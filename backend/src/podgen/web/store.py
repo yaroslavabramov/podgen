@@ -4,18 +4,40 @@ from uuid import uuid4
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
-from podgen.persistence.database import json_text, one, query
-from podgen.persistence.project_access import require_evaluation
+from podgen.persistence.database import json_text, one, query, read_only
 
 from . import library
+from .identity import access, audit
 
 
 class WebStore:
-    def __init__(self, repo, project):
+    def __init__(self, repo, project, *, grant=None, funding=None):
+        if grant and (grant.project_id, grant.actor_id) != (project, repo.actor_id):
+            raise AccessDenied()
         self.repo, self.project = repo, project
+        self.grant, self.funding = grant, funding
+        self.hosted = grant is not None
+        self.initiator_id = grant.account_id if grant else None
+        self.grant_revision = grant.revision if grant else None
 
-    def authorize(self, tx, *, write=False):
-        require_evaluation(self.repo, tx, self.project, write=write)
+    def authorize(self, tx, *, write=False, spend=False, manage=False):
+        if self.repo.purpose != "evaluation":
+            raise AccessDenied()
+        if self.hosted:
+            access.authorize(tx, self.grant, write=write, spend=spend, manage=manage)
+        elif manage or not access.local_executor(
+            tx, self.project, self.repo.actor_id, lock=(write or spend) and not read_only(tx)
+        ):
+            raise AccessDenied()
+
+    def validate_installation(self):
+        if self.hosted:
+            raise AccessDenied()
+        self.check_access()
+
+    def check_access(self, *, write=False, spend=False):
+        with self.repo.database.read_transaction() as tx:
+            self.authorize(tx, write=write, spend=spend)
 
     def shows(self):
         with self.repo.database.read_transaction() as tx:
@@ -52,73 +74,66 @@ class WebStore:
         identity = identity or uuid4()
         with self.repo.database.transaction() as tx:
             self.authorize(tx, write=True)
+            params = dict(p=self.project, s=identity, a=self.repo.actor_id)
             if expected is None:
+                # Serialize creation only. Replaying an older create must compare revision 1,
+                # even after an editor has changed the show.
                 query(
                     tx,
                     "SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
                     key=f"web-show-catalog:{self.project}:{self.repo.actor_id}",
                 )
-                query(
-                    tx,
-                    "SELECT pg_advisory_xact_lock(hashtextextended(:key,0))",
-                    key=f"web-show:{self.project}:{identity}",
-                )
                 previous = one(
                     tx,
-                    """SELECT actor_id FROM web_shows
-                    WHERE project_id=:p AND show_id=:s""",
-                    p=self.project,
-                    s=identity,
+                    """SELECT s.actor_id,r.payload,r.initiator_id FROM web_shows s
+                    JOIN web_show_revisions r USING(project_id,show_id)
+                    WHERE s.project_id=:p AND s.show_id=:s AND r.revision=1""",
+                    **params,
                 )
                 if previous:
-                    saved = self.show(identity, tx)
-                    if previous["actor_id"] != self.repo.actor_id or any(
-                        saved.get(k) != v for k, v in value.items()
+                    if (
+                        previous["actor_id"] != self.repo.actor_id
+                        or previous["initiator_id"] != self.initiator_id
+                        or previous["payload"] != value
                     ):
                         raise Conflict("show_id_reused_with_different_input")
-                    return saved
-                count = one(
+                    return dict(value, id=str(identity), revision=1)
+                if one(
                     tx,
-                    """SELECT count(*) n FROM (SELECT 1 FROM web_shows
-                  WHERE project_id=:p AND actor_id=:a LIMIT 200) limited""",
-                    p=self.project,
-                    a=self.repo.actor_id,
-                )["n"]
-                if count >= 200:
+                    """SELECT 1 FROM web_shows WHERE project_id=:p AND actor_id=:a
+                    OFFSET 199 LIMIT 1""",
+                    **params,
+                ):
                     raise ContractError("show_catalog_limit_reached")
                 query(
                     tx,
                     """INSERT INTO web_shows(project_id,show_id,actor_id,revision)
-                  VALUES(:p,:s,:a,1)""",
-                    p=self.project,
-                    s=identity,
-                    a=self.repo.actor_id,
+                    VALUES(:p,:s,:a,1)""",
+                    **params,
                 )
                 revision = 1
             else:
-                self.show(identity, tx)
                 changed = one(
                     tx,
                     """UPDATE web_shows SET revision=revision+1,updated_at=now()
-                  WHERE project_id=:p AND show_id=:s AND actor_id=:a AND revision=:v RETURNING revision""",
-                    p=self.project,
-                    s=identity,
-                    a=self.repo.actor_id,
+                    WHERE project_id=:p AND show_id=:s AND actor_id=:a AND revision=:v RETURNING revision""",
+                    **params,
                     v=expected,
                 )
                 if changed is None:
+                    self.show(identity, tx)
                     raise Conflict("show_changed_reload_before_saving")
                 revision = changed["revision"]
             query(
                 tx,
-                """INSERT INTO web_show_revisions(project_id,show_id,revision,payload)
-              VALUES(:p,:s,:v,CAST(:payload AS jsonb))""",
-                p=self.project,
-                s=identity,
+                """INSERT INTO web_show_revisions(project_id,show_id,revision,payload,initiator_id)
+                    VALUES(:p,:s,:v,CAST(:payload AS jsonb),:initiator)""",
+                **params,
                 v=revision,
                 payload=json_text(value),
+                initiator=self.initiator_id,
             )
-        return self.show(identity)
+        return dict(value, id=str(identity), revision=revision)
 
     def episode_rows(self, *, before=None, limit=50, identity=None, show=None, category="all", search=""):
         with self.repo.database.read_transaction() as tx:
@@ -148,7 +163,10 @@ class WebStore:
                 archived=archived,
             )
             if row is None:
+                if self.hosted:
+                    raise AccessDenied()
                 raise Conflict("only_show_episodes_can_be_archived")
+            audit.record(tx, self, "archive" if archived else "restore", identity)
 
     def enqueue(self, command_id, run_id, operation, payload, *, tx=None):
         if tx is None:
