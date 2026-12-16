@@ -271,3 +271,60 @@ def test_separate_local_process_advertises_only_enabled_commands(store, tmp_path
             raise
         file.unlink()
     assert process.returncode == 0 and not available(store, paid=False)
+
+
+def test_reconnect_rescans_committed_rows_even_when_notification_was_lost(store, operator, monkeypatch):
+    from types import SimpleNamespace
+
+    from podgen.web.jobs import notifications
+
+    q = local_queue(store, previews=False)
+    journal = prepare(store, operator)
+    client = notifications.psycopg
+    disconnect, reconnecting, release, received = Event(), Event(), Event(), Event()
+    attempts, calls = [], []
+
+    class BrokenFirstSession:
+        def __init__(self, connection):
+            self.session = connection
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.session.close()
+
+        def execute(self, *args):
+            return self.session.execute(*args)
+
+        def notifies(self, *, timeout):
+            if disconnect.wait(timeout):
+                raise client.OperationalError("simulated lost notification session")
+            return ()
+
+    def connect(*args, **kwargs):
+        attempts.append(True)
+        if len(attempts) == 1:
+            return BrokenFirstSession(client.connect(*args, **kwargs))
+        reconnecting.set()
+        assert release.wait(6)
+        return client.connect(*args, **kwargs)
+
+    def consume(_, __, job, **kwargs):
+        calls.append(job["command_id"])
+        received.set()
+        return dict(status="assembled")
+
+    monkeypatch.setattr(notifications, "psycopg", SimpleNamespace(connect=connect, Error=client.Error))
+    with running(Worker(q, executor=consume)) as worker:
+        disconnect.set()
+        try:
+            assert reconnecting.wait(4)
+            assert not worker.ready.is_set() and not available(store)
+            job = enqueue(store, journal)
+            assert not calls
+        finally:
+            release.set()
+        assert received.wait(4)
+    assert calls == [job["command_id"]]
+    assert saved(q, job)["status"] == "succeeded"
