@@ -223,3 +223,11 @@ def test_bound_corpus_uses_prepared_action_scope_and_denies_source_withdrawal(
     withdraw_blob(repo, scope[0], BlobRef.model_validate(representation["canonical_text_blob"]))
     with pytest.raises(AccessDenied):
         corpus.execute("read_source", dict(source_id="S11", start=0, end=100), read_id="E2")
+
+
+def test_private_evaluation_alias_cannot_satisfy_a_generation_input(repo, scope):
+    journal, root, *_ = setup(repo, scope)
+    alias = RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
+    journal.execution.prepare(root["run_id"], evaluation=[alias])
+    with pytest.raises(AccessDenied):
+        journal.execution.prepare(root["run_id"], evaluation=[alias], generation=[alias])

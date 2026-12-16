@@ -9,7 +9,7 @@ from podgen.domain.canonical import canonical_bytes, digest
 from podgen.persistence.database import json_text, query
 
 from .entry_denials import LINKED_ENTRY
-from .live import decision
+from .live import decision, verify_decision
 from .resources import resource_key
 
 # Only metadata crosses this boundary. Keep a single fixed SQL shape for pages
@@ -54,7 +54,8 @@ def previous_resources(repo, tx, previous):
     values = query(
         tx,
         f"""SELECT CASE WHEN row_number() OVER ()=1 THEN
-                     jsonb_build_object('hash',x.resource_hash,'series',p.series_id,'ordinal',p.ordinal)
+                     jsonb_build_object('hash',x.resource_hash,'series',p.series_id,'ordinal',p.ordinal,
+                                        'allowed',d.allowed,'stale_sets',d.stale_sets)
                    END AS header,
                    r.purpose,r.resource_kind,r.owner_project_id,r.identity,
                    r.binding,r.read_required,r.privacy_required,
@@ -84,6 +85,7 @@ def previous_resources(repo, tx, previous):
     encoded = {key: _encode(rows[key]) for key in sorted(rows)}
     if header is None or _resource_hash(encoded.values()) != header["hash"]:
         return None
+    verify_decision(repo, tx, project, [(set_id, True)], header)
     return PreviousExpansion(set_id, UUID(header["series"]), header["ordinal"], rows, encoded)
 
 

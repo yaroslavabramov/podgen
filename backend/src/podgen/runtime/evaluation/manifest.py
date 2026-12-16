@@ -49,7 +49,7 @@ from .workflow import profile_for, prompt_stage, stages_for
 
 
 @instruction_snapshot()
-def create_manifest(repo, generation, command, journal, materials):
+def create_manifest(repo, generation, command, journal, materials, *, assignments=None):
     if command.editorial_parent_run_id is not None:
         from .editorial_continuation.source import create
 
@@ -293,7 +293,14 @@ def create_manifest(repo, generation, command, journal, materials):
         manifest["plan_target_repair_instructions"] = asdict(
             behavior.instructions("plan-target-repair", materials.format)
         )
-    return journal.create_run(command, manifest)
+    saved = journal.create_run(command, manifest)
+    if assignments is not None and saved is manifest:
+        # Only a newly inserted manifest owns empty stages. A resumed run uses
+        # the persisted attempt and its pinned configuration.
+        from .profiles import new_assignments
+
+        assignments.update(new_assignments(command, roles, profiles, prompts, templates))
+    return saved
 
 
 def run_cost_policy(profiles, journal, command):

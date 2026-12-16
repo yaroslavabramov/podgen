@@ -17,7 +17,7 @@ from podgen.writing.projection_versions import manifest_version, script_handoff
 from . import author_material, source_tool_contract
 from .compiler import COMPILER_VERSION, compile_request
 from .contracts import RunFailure, run_manifest_ref
-from .profiles import load_assignment
+from .profiles import stage_assignment
 from .review_repair import apply_anchor_repair, prepare_anchor_repair
 from .scripts import script_view
 from .usage import prior_attempt_usage
@@ -60,8 +60,8 @@ def execute_stage(
     )
     profile_ref = command.reviewer_profile_ref if stage == "review" else command.writer_profile_ref
     prompt_ref = ArtifactRef.model_validate(manifest["prompt_refs"][stage])
-    profile, prompts = load_assignment(
-        generation, command.project_id, profile_ref, stage, {stage: prompt_ref}
+    invocation, profile, prompts = stage_assignment(
+        journal, generation, command, profile_ref, stage, prompt_ref, need_prompt=True
     )
     instructions = prompts[stage]
     if command.input_contract == "editorial-role-packets/1":
@@ -134,7 +134,6 @@ def execute_stage(
             else None
         )
         context["accepted_plan_hash"] = digest(selected) if selected is not None else None
-    invocation = journal.invocation(command.run_id, stage)
     if invocation is None:
         invocation = journal.prepare_initial(command.run_id, stage, body, context)
     if command.input_contract == "editorial-role-packets/1" and script_handoff(manifest_version(manifest)):

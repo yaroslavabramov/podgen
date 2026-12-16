@@ -46,7 +46,7 @@ def execute_reading_cycle(
 
     def rewrite(index, script, script_ref, readings, refs, reviewed=None):
         stage = round_stage("revise", index)
-        guard()
+        guard.prepare_stage()
         result = execute_reading_stage(
             stage,
             **common,
@@ -96,7 +96,7 @@ def execute_reading_cycle(
     for index in range(1 if continuing else 0, (repair or command.max_script_revisions) + 1):
         readings, refs, reports = {}, {}, {}
         for origin, base in (("reader", "reader-review"), ("fact", "fact-review")):
-            guard()
+            guard.prepare_stage()
             stage = round_stage(base, index)
             result = execute_reading_stage(
                 stage,

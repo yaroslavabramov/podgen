@@ -369,3 +369,50 @@ def test_late_completed_replay_ignores_new_budgets_compiler_and_prompts(
     with pytest.raises(Conflict, match="export_directory_not_empty"):
         export_run(repo, command.project_id, command.run_id, foreign)
     assert (foreign / "draft.txt").read_text() == "USER AUTHORED FILE"
+
+
+def test_fresh_roles_use_the_committed_manifest_and_return_persisted_usage(repo, setup_writer, monkeypatch):
+    from podgen.runtime.evaluation import profiles
+
+    command, loader, _ = setup_writer
+    provider = FakeProvider()
+    completed = []
+    complete = EvaluationJournal.complete
+
+    def remember(journal, *args, **kwargs):
+        saved = complete(journal, *args, **kwargs)
+        completed.append(saved)
+        return saved
+
+    with monkeypatch.context() as patch:
+        patch.setattr(profiles, "load_assignment", lambda *args: pytest.fail("reread a commissioned role"))
+        patch.setattr(EvaluationJournal, "complete", remember)
+        result = run(repo, command, loader, provider)
+    journal = EvaluationJournal(repo, command.project_id)
+    assert len(completed) == 3
+    for attempt in completed:
+        assert attempt == journal.invocation(command.run_id, attempt["stage"])
+    assert run(repo, command, loader, provider) == result
+    assert len(provider.requests) == 3
+
+
+def test_completion_cannot_attach_a_draft_to_another_stage(repo, setup_writer, monkeypatch):
+    from podgen.domain.errors import ContractError
+
+    command, loader, _ = setup_writer
+    provider = FakeProvider()
+    complete = EvaluationJournal.complete
+    rejected = []
+
+    def verify_stage(journal, payload, **kwargs):
+        if payload["stage"] == "draft":
+            with pytest.raises(ContractError, match="semantic_attempt_stage_mismatch"):
+                complete(journal, payload | {"stage": "review"}, **kwargs)
+            rejected.append(payload["invocation_id"])
+            assert journal.invocation(command.run_id, "draft")["output_record_id"] is None
+        return complete(journal, payload, **kwargs)
+
+    monkeypatch.setattr(EvaluationJournal, "complete", verify_stage)
+    result = run(repo, command, loader, provider)
+    assert result["status"] == "completed_unaccepted"
+    assert len(rejected) == 1 and len(provider.requests) == 3

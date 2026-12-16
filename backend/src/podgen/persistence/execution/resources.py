@@ -148,8 +148,9 @@ class Resources:
 class GenerationBatch(ExitStack):
     """Reuse facts only within one run's cumulative generations in a single snapshot."""
 
-    def __init__(self, repo, tx):
+    def __init__(self, repo, tx, *, repair=True):
         super().__init__()
+        self.repair = repair
         self.repo, self.tx = repo, tx
         self.readers, self.previous, self.versions = {}, {}, {}
         self.stored = None
@@ -171,7 +172,7 @@ class GenerationBatch(ExitStack):
 def compile_resources(repo, tx, project, roots, *, batch=None, previous=None):
     collected = Resources(project, previous)
     if batch is not None:
-        return _compile(batch, collected, roots, shared=False)
+        return _compile(batch, collected, roots, shared=not batch.repair)
     # For one generation, the writer's roots are a subset of the evaluator's.
     # Across generations, a later writer must never inherit evaluator-only facts.
     with GenerationBatch(repo, tx) as current:

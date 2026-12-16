@@ -134,6 +134,7 @@ def prepare(
         run_id=run_id,
         attempt_id=identity,
         operation_id=operation_id(identity, "prepare"),
+        action=attempt_index == 0,
         kind="authorized_replacement" if attempt_kind == "technical_retry" else "attempt_prepared",
         input_set_id=bound["set_id"],
         expected_revision=previous["revision"] if previous else 0,

@@ -92,10 +92,11 @@ def commit(repo, project, command, *, previous=None):
             # The SQL decision includes direct owners. A generic alias can
             # also make a previously public derivative private.
             authorize_many(repo, tx, project, basis.sets(command))
+        descriptor = None
         if command.semantic_result is not None:
             from .semantic import publish
 
-            publish(repo, tx, project, command)
+            descriptor = publish(repo, tx, project, command)
         if command.kind in {
             "count_intent",
             "count_receipt_count_intent",
@@ -110,6 +111,7 @@ def commit(repo, project, command, *, previous=None):
             revision=head["revision"],
             head=head,
             created=True,
+            **({"descriptor": descriptor} if descriptor is not None else {}),
         )
 
     try:

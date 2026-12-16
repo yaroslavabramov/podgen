@@ -1,5 +1,6 @@
 """Explicit candidate configuration creation, without qualification or production approval."""
 
+from typing import NamedTuple
 from uuid import uuid4, uuid5
 
 from podgen.domain.contracts.common import ArtifactRef, CodeProducer
@@ -107,8 +108,30 @@ def load_profile(generation, project, ref, stage):
     return profile
 
 
-def stage_assignment(journal, generation, command, profile_ref, stage, prompt_ref):
-    """Read attempt history and configuration together, before request construction."""
+class Assignment(NamedTuple):
+    model: ArtifactRef
+    prompt: ArtifactRef
+    profile: ModelProfile
+    template: str
+
+
+def new_assignments(command, roles, profiles, prompts, templates):
+    # Planning stages can share a single published prompt revision.
+    published = {}
+    for stage, profile_ref in roles.items():
+        prompt = ArtifactRef.model_validate(prompts[stage])
+        template = published.setdefault(prompt, templates[stage])
+        yield (command.run_id, stage), Assignment(profile_ref, prompt, profiles[profile_ref], template)
+
+
+def stage_assignment(journal, generation, command, profile_ref, stage, prompt_ref, *, need_prompt=False):
+    """Consume a new commission once under the run lock, or restore it from the archive."""
+    fresh = getattr(journal, "open_stages", {}).pop((command.run_id, stage), None)
+    if fresh is not None:
+        model, prompt, profile, template = fresh
+        if profile_ref != model or ArtifactRef.model_validate(prompt_ref) != prompt:
+            raise ContractError("stage_assignment_changed")
+        return None, profile.model_copy(deep=True), {stage: template}
     with journal.read_operation(generation):
         invocation = journal.invocation(command.run_id, stage)
         profile, prompts = load_assignment(
@@ -116,7 +139,7 @@ def stage_assignment(journal, generation, command, profile_ref, stage, prompt_re
             command.project_id,
             profile_ref,
             stage,
-            {} if invocation is not None else {stage: prompt_ref},
+            {stage: prompt_ref} if need_prompt or invocation is None else {},
         )
     return invocation, profile, prompts
 

@@ -63,6 +63,16 @@ class OperationGuard:
             # Native accepted plan clearances retain their evaluator audience.
             (evaluation if fixed.record_kind == "tool_execution" else references).append(fixed)
         if self.prepared_admissions != admissions:
+            # Keep the exact pinned prompt and profile under generation rules.
+            # Later stages extend the same cumulative set.
+            if self.prepared_admissions is None:
+                references.extend(
+                    dict.fromkeys(
+                        ref
+                        for assignment in self.journal.open_stages.values()
+                        for ref in (assignment.model, assignment.prompt)
+                    )
+                )
             self.journal.execution.prepare(self.command.run_id, generation=references, evaluation=evaluation)
             self.prepared_admissions = admissions
             for document in (*self.materials.documents, *getattr(self.materials, "runtime_admissions", ())):
@@ -89,7 +99,8 @@ class OperationGuard:
         row = self.journal.execution.sets[self.command.run_id]
         authorize(self.journal.repo, tx, self.command.project_id, row["set_id"], action=True)
 
-    def _prepare_action(self):
+    def prepare_stage(self):
+        """Verify local inputs. Attempt insertion owns the live action check."""
         self.checkpoint()
         if not self.supports_publication_snapshot:
             if digest(self.loader(self.command).as_payload()) != self.manifest["materials_hash"]:
@@ -103,11 +114,11 @@ class OperationGuard:
         """Only a corpus bound to these exact inputs can perform the live check itself."""
         if store is not self.journal.execution or run_id != self.command.run_id:
             raise Conflict("source_tool_execution_binding_changed")
-        if self._prepare_action():
+        if self.prepare_stage():
             self.checkpoint()
 
     def __call__(self):
-        if not self._prepare_action():
+        if not self.prepare_stage():
             return
         self.journal.execution.authorize_inputs(self.command.run_id, action=True)
         self.checkpoint()

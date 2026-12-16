@@ -22,7 +22,7 @@ def resolve(phase, kind, data, by_kind):
         for _, _, ref in walk_values(payload)
         if isinstance(ref, RuntimeRef)
         and str(ref.record_id) not in local_aliases
-        and not journal.execution.generic_input(phase.run_id, str(ref.record_id))
+        and not journal.execution.generic_input(phase.run_id, ref)
     }
     references.update(owner.record_id for _, owner in phase.private_uses)
     by_alias = {str(identity): journal.execution.reference_owner(str(identity)) for identity in references}

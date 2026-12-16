@@ -9,7 +9,7 @@ from podgen.domain.references import walk_values
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import one
 from podgen.persistence.execution import live
-from podgen.persistence.execution.entry_denials import ENTRY_DENIED
+from podgen.persistence.execution.entry_denials import ENTRY_DENIED, selected_entries_denied
 from podgen.persistence.read_authorization import invalidate_publication_facts
 from podgen.persistence.runtime_records import append_runtime
 
@@ -68,10 +68,19 @@ def _sources(repo, tx, project, command, sources, references):
     record = command.semantic_result.reference.record_id
     owners = {command.run_id}
     aliases, existing = {}, set()
+    # The attempt projection is current after the entry insert. Return it from
+    # this same snapshot, with the same privacy checks as an explicit read.
+    completing = command.data.get("state", {}).get("status") == "completed"
+    stage = command.semantic_result.payload.get("stage") if completing else None
+    stage_attempts = "ANY(ARRAY(SELECT attempt_id FROM attempts))"
+    denied = selected_entries_denied(f"e.run_id=:run AND e.attempt_id={stage_attempts}")
     for index, batch in enumerate(batched(sources, live.INPUT_BATCH)):
         row = one(
             tx,
-            f"""WITH selected AS MATERIALIZED (
+            f"""WITH attempts AS MATERIALIZED (
+              SELECT attempt_id, descriptor FROM execution_attempt_states
+              WHERE :first AND project_id=:p AND run_id=:run AND stage=:stage
+            ), selected AS MATERIALIZED (
               SELECT e.entry_id,e.run_id,e.input_set_id,({ENTRY_DENIED}) AS denied
               FROM execution_entries e WHERE e.project_id=:p AND e.entry_id=ANY(CAST(:ids AS uuid[]))
             )
@@ -79,8 +88,12 @@ def _sources(repo, tx, project, command, sources, references):
               (SELECT row_to_json(r) FROM runtime_records r
                WHERE :first AND r.project_id=:p AND r.record_id=:record) AS existing_record,
               ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
-              ARRAY(SELECT DISTINCT input_set_id FROM selected) AS sets,
-              EXISTS(SELECT FROM selected WHERE denied) AS denied,
+              ARRAY(SELECT input_set_id FROM selected UNION
+                    SELECT input_set_id FROM execution_state_inputs
+                    WHERE :first AND project_id=:p AND run_id=:run AND attempt_id={stage_attempts}) AS sets,
+              EXISTS(SELECT FROM selected WHERE denied) OR (:first AND {denied}) AS denied,
+              (SELECT descriptor FROM attempts
+               ORDER BY (descriptor->>'attempt_index')::integer DESC LIMIT 1) AS descriptor,
               ARRAY(SELECT entry_id FROM semantic_execution_links
                     WHERE :first AND project_id=:p AND runtime_record_id=:record) AS linked,
               (SELECT jsonb_object_agg(v->>'record_id',jsonb_build_array(e.entry_id,v->>'record_kind'))
@@ -90,6 +103,8 @@ def _sources(repo, tx, project, command, sources, references):
             p=project,
             ids=list(batch),
             record=record,
+            run=command.run_id,
+            stage=stage,
             first=index == 0,
             refs=list(references | {record}) if index == 0 else [],
         )
@@ -105,6 +120,9 @@ def _sources(repo, tx, project, command, sources, references):
         if index == 0:
             existing = set(row["linked"])
             prior = row["existing_record"]
+            descriptor = row["descriptor"]
+            if completing and (not descriptor or descriptor["invocation_id"] != str(command.attempt_id)):
+                raise ContractError("semantic_attempt_stage_mismatch")
             for alias, (entry, kind) in (row["aliases"] or {}).items():
                 if UUID(alias) == record:
                     raise Conflict("semantic_result_identity_is_private_alias")
@@ -114,7 +132,7 @@ def _sources(repo, tx, project, command, sources, references):
         raise ContractError("semantic_execution_reference_not_bound")
     if existing and existing != declared:
         raise Conflict("semantic_execution_sources_changed")
-    return aliases, existing, prior
+    return aliases, existing, prior, descriptor
 
 
 def publish(repo, tx, project, command):
@@ -134,7 +152,7 @@ def publish(repo, tx, project, command):
     if command.entry_id not in sources:
         raise ContractError("semantic_result_missing_own_checkpoint")
     references = {ref.record_id for _, _, ref in walk_values(result.payload) if isinstance(ref, RuntimeRef)}
-    aliases, existing, prior = _sources(repo, tx, project, command, sources, references)
+    aliases, existing, prior, descriptor = _sources(repo, tx, project, command, sources, references)
     payload = _transform(result.payload, aliases)
     append_runtime(
         repo, tx, project, result.reference, payload, audience="evaluator", replay=True, existing=prior
@@ -154,3 +172,4 @@ def publish(repo, tx, project, command):
     invalidate_publication_facts(
         repo, tx, effect=AccessChange(runtimes=((project, result.reference.record_id),))
     )
+    return descriptor

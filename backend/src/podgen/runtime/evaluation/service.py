@@ -209,7 +209,7 @@ class WritingEvaluation:
                 return finished
             finalization = None
             for stage in STAGES:
-                guard()
+                guard.prepare_stage()
                 if stage == "revise" and command.input_contract == "editorial-role-packets/1":
                     from .finalization import finalization_view, finalize_keep, review_action
 

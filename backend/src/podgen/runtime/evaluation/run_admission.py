@@ -130,6 +130,8 @@ def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_se
     if command.input_contract == "legacy-author-materials/1" and not allow_legacy:
         raise ContractError("legacy_outbound_disabled_start_compact_run")
     if not existing:
-        manifest = create_manifest(source.repo, source.generation, command, journal, materials())
+        manifest = create_manifest(
+            source.repo, source.generation, command, journal, materials(), assignments=journal.open_stages
+        )
         elapsed_budget = ElapsedBudget.load(journal, manifest)
     return AdmittedRun(command, manifest, materials(), checkpoint, elapsed_budget, bool(existing))

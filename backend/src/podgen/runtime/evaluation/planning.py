@@ -21,7 +21,7 @@ def execute_planning(
     references=_LOAD_REFERENCES,
 ):
     def call(stage, **bindings):
-        guard()
+        guard.prepare_stage()
         result = execute_planning_stage(
             stage,
             journal=journal,

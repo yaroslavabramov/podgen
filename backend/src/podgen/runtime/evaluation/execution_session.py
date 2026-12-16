@@ -2,11 +2,10 @@
 
 import json
 
-from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one
-from podgen.persistence.execution.inputs import bind, publish_with_refresh
+from podgen.persistence.execution.inputs import InputRoot, bind, publish_with_refresh
 from podgen.persistence.private_journal import metadata_access, state
 from podgen.persistence.private_journal.lineage import lineage
 from podgen.persistence.read_authorization import read_connection
@@ -29,39 +28,19 @@ class ExecutionSession:
         self._issued = None
         self._continuation = None
         self._bindings = {}
-        self._generic_inputs = {}
+        self._inputs = {}
         self._head_run, self._head = None, None
         self._charge_run, self._charge_step, self._charges = None, None, {}
 
     def prepare(self, run_id, *, evaluation=(), generation=()):
         known = self.sets.get(run_id)
-        existing = {digest(root) for root in known["roots"]} if known else set()
-        roots, technical = [], []
-        for purpose, refs in (("evaluation", evaluation), ("generation", generation)):
-            for ref in refs:
-                root = dict(purpose=purpose, ref=ref.model_dump(mode="json"))
-                if digest(root) in existing:
-                    continue
-                roots.append(root)
-                if purpose == "evaluation" and isinstance(ref, RuntimeRef):
-                    technical.append(ref.record_id)
-        if technical:
-            with read_connection(self.repo) as tx:
-                rows = metadata_access.read_entries(
-                    self.repo,
-                    tx,
-                    self.project,
-                    "e.run_id,e.input_set_id,e.archive_ids",
-                    "e.archive_ids && CAST(:ids AS uuid[])",
-                    ids=technical,
-                )
-                private = {str(identity) for row in rows for identity in row["archive_ids"]}
-                owners = {row["run_id"] for row in rows}
-                if owners - {run_id} and not owners <= set(lineage(tx, self.project, run_id)):
-                    from podgen.domain.errors import AccessDenied
-
-                    raise AccessDenied()
-            roots = [root for root in roots if root["ref"].get("record_id") not in private]
+        existing = self._inputs.get(run_id, set())
+        roots = [
+            dict(purpose=purpose, ref=ref.model_dump(mode="json"))
+            for purpose, refs in (("evaluation", evaluation), ("generation", generation))
+            for ref in refs
+            if (purpose, ref) not in existing
+        ]
         if known and not roots:
             return known
         if not roots:
@@ -90,7 +69,30 @@ class ExecutionSession:
                         ).model_dump(mode="json"),
                     )
                 ]
-        self.sets[run_id] = bind(self.repo, self.project, run_id, roots)
+
+        def resolve_private(tx, requested, candidates):
+            rows = metadata_access.read_entries(
+                self.repo,
+                tx,
+                self.project,
+                "e.run_id,e.input_set_id,e.archive_ids",
+                "e.archive_ids && CAST(:ids AS uuid[])",
+                ids=candidates,
+            )
+            owners = {row["run_id"] for row in rows}
+            if owners - {run_id} and not owners <= set(lineage(tx, self.project, run_id)):
+                from podgen.domain.errors import AccessDenied
+
+                raise AccessDenied()
+            private = {str(identity) for row in rows for identity in row["archive_ids"]}
+            # A private evaluation alias cannot discharge a generation requirement.
+            return [
+                root
+                for root in requested
+                if root["purpose"] == "generation" or root["ref"].get("record_id") not in private
+            ]
+
+        self.sets[run_id] = bind(self.repo, self.project, run_id, roots, resolve_private=resolve_private)
         self.remember_input_roots(run_id)
         return self.sets[run_id]
 
@@ -235,12 +237,13 @@ class ExecutionSession:
                 self._bindings[slot] = (view["record_id"], command.entry_id)
 
     def remember_input_roots(self, run_id):
-        self._generic_inputs[run_id] = {
-            root["ref"]["record_id"] for root in self.sets[run_id]["roots"] if "record_id" in root["ref"]
+        self._inputs[run_id] = {
+            (root.purpose, root.ref) for root in map(InputRoot.model_validate, self.sets[run_id]["roots"])
         }
 
-    def generic_input(self, run_id, record_id):
-        return record_id in self._generic_inputs.get(run_id, ())
+    def generic_input(self, run_id, reference):
+        inputs = self._inputs.get(run_id, ())
+        return ("evaluation", reference) in inputs or ("generation", reference) in inputs
 
     def continuation(self, run_id, attempt_id):
         if self._continuation and self._continuation[:2] == (run_id, attempt_id):

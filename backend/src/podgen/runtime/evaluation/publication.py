@@ -169,10 +169,17 @@ class Publication:
         self.journal.execution.committed(self.run_id, result["head"])
         self.journal.execution.charges_committed(command)
         self.journal.execution.remember_checkpoint(command)
-        row = dict(self.invocation)
         from podgen.persistence.private_journal.state import identity_row
 
-        row.update(identity_row(command.data.get("state", {})))
+        if command.semantic_result is not None:
+            row = (
+                identity_row(result["descriptor"])
+                if result["created"]
+                else self.journal.invocation(self.run_id, self.invocation["stage"])
+            )
+        else:
+            row = dict(self.invocation)
+            row.update(identity_row(command.data.get("state", {})))
         if self.physical is not None:
             physical = dict(self.physical)
             physical.update(command.data.get("state", {}))

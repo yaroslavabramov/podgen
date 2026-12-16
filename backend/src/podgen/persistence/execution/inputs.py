@@ -66,22 +66,47 @@ def replace_expansion(repo, tx, row, *, batch=None):
         batch.stored = saved
 
 
-def _extend(repo, tx, row, previous, additions):
-    base = previous_resources(repo, tx, previous)
-    roots = additions if base is not None else row["roots"]
-    resources, versions = compile_resources(repo, tx, row["project_id"], roots, previous=base)
-    store(tx, row, resources, versions, previous=base, create=True)
+def _extend(repo, tx, row, previous, additions, version):
+    # One reader owns both the live predecessor decision and expansion of
+    # newly referenced outputs. Never reuse this snapshot for another bind.
+    with GenerationBatch(repo, tx, repair=False) as batch:
+        batch.versions[row["project_id"]] = version
+        # A generation addition must not inherit the predecessor's evaluation
+        # grant. Only evaluation-only extensions can share that reader.
+        reader = (
+            repo if any(root["purpose"] == "generation" for root in additions) else batch.reader("all", ())
+        )
+        base = previous_resources(reader, tx, previous)
+        roots = additions if base is not None else row["roots"]
+        resources, versions = compile_resources(
+            repo, tx, row["project_id"], roots, batch=batch, previous=base
+        )
+        store(tx, row, resources, versions, previous=base, create=True)
 
 
-def bind(repo, project, run_id, roots):
+def bind(repo, project, run_id, roots, *, resolve_private=None):
     """Only input/admission owners call this; publication never adds unknown refs."""
     roots = tuple(roots)
+    candidates = []
+    if resolve_private is not None:
+        candidates = [
+            root["ref"]["record_id"]
+            for root in roots
+            if root["purpose"] == "evaluation" and "record_id" in root["ref"]
+        ]
+    aliases = (
+        """EXISTS(SELECT 1 FROM execution_entries WHERE project_id=:p
+                   AND archive_ids && CAST(:candidates AS uuid[]))"""
+        if candidates
+        else "false"
+    )
 
     def acquire(tx):
         current = one(
             tx,
             f"""WITH {LOCK_MEMBER}
-            SELECT member.role,latest.* FROM member CROSS JOIN evaluation_writing_runs w
+            SELECT member.role, (SELECT validity_version FROM projects WHERE project_id=:p) AS version,
+                   {aliases} AS private, latest.* FROM member CROSS JOIN evaluation_writing_runs w
             LEFT JOIN LATERAL (
                 SELECT * FROM execution_input_sets WHERE project_id=w.project_id AND run_id=w.run_id
                 ORDER BY generation DESC LIMIT 1
@@ -89,19 +114,22 @@ def bind(repo, project, run_id, roots):
             p=project,
             r=run_id,
             actor=repo.actor_id,
+            candidates=candidates,
         )
         if current is None or repo.purpose != "evaluation":
             raise AccessDenied()
         previous = dict(current)
         member = {"role": previous.pop("role")}
-        return member, previous if previous["set_id"] else None
+        version, private = previous.pop("version"), previous.pop("private")
+        return member, (previous if previous["set_id"] else None, version, private)
 
-    def write(tx, previous):
+    def write(tx, acquired):
+        previous, version, private = acquired
         repo.authorize_project(tx, project, write=True)
         # Purpose is part of the root identity. Promotion to generation must
         # perform its own walk even for an existing evaluation reference.
         known = _indexed(previous["roots"]) if previous else {}
-        requested = _indexed(roots)
+        requested = _indexed(resolve_private(tx, roots, candidates) if private else roots)
         combined = _ordered(known | requested)
         identity = digest(combined)
         if previous and previous["identity"] == identity:
@@ -121,7 +149,7 @@ def bind(repo, project, run_id, roots):
             roots=combined,
         )
         additions = [requested[key] for key in sorted(requested.keys() - known.keys())]
-        _extend(repo, tx, row, previous, additions)
+        _extend(repo, tx, row, previous, additions, version)
         authorize(repo, tx, project, row["set_id"], action=True)
         return row
 

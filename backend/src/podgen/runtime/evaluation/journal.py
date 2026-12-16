@@ -24,6 +24,7 @@ class EvaluationJournal:
         from .execution_session import ExecutionSession
 
         self.execution = ExecutionSession(repo, project)
+        self.open_stages = {}
         from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
 
         self.archive = ExecutionArchiveAdapter(repo, project)
@@ -53,6 +54,7 @@ class EvaluationJournal:
                 with text_projections():
                     yield
             finally:
+                self.open_stages.clear()
                 self.execution.end_lease(run_id)
 
     def blob(self, data, media="application/json"):
