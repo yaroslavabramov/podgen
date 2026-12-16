@@ -146,11 +146,7 @@ def routes(*, hosted):
 
     @router.get("/{identity}/media", response_model=views.Media)
     def media_view(ctx: Scope, identity: UUID, revision: int):
-        store = ctx.store
-        row = _journal(store, identity).read()
-        if row["revision"] != revision:
-            raise Conflict("episode_master_changed_reload_before_playback")
-        return media.describe(store.repo, store.project, row, check_scope=store.authorize)
+        return media.describe(ctx.store, identity, revision)
 
     @router.get("/{identity}/sources", response_model=views.Sources)
     def sources(ctx: Scope, identity: UUID):

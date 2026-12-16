@@ -67,7 +67,7 @@ def test_waveform_decodes_real_signed_pcm_with_bounded_reads(tmp_path, width):
     assert result["peaks"][128] == pytest.approx(0.5, abs=0.01)
 
 
-def test_concurrent_waveform_is_reused_but_never_caches_access(repo, scope, tmp_path, monkeypatch):
+def test_concurrent_waveform_is_reused_but_never_caches_access(web, repo, scope, monkeypatch):
     import io
     from concurrent.futures import ThreadPoolExecutor
     from threading import Lock
@@ -94,7 +94,11 @@ def test_concurrent_waveform_is_reused_but_never_caches_access(repo, scope, tmp_
             dict(audio_blob=blob.model_dump(mode="json"), source=dict(source=dict(utterances=[])), result={}),
         )
 
-    monkeypatch.setattr(media, "master", master)
+    from podgen.web import content
+
+    _, store, _, config = web
+    row = ProductionJournal(repo, store.project, config.run_id).prepare(config)
+    monkeypatch.setattr(content, "master", master)
     original, calls, lock = media.waveform, [], Lock()
 
     def count(path):
@@ -104,7 +108,7 @@ def test_concurrent_waveform_is_reused_but_never_caches_access(repo, scope, tmp_
 
     monkeypatch.setattr(media, "waveform", count)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(lambda _: media.describe(repo, scope[0], {}), range(4)))
+        results = list(pool.map(lambda _: media.describe(store, config.run_id, row["revision"]), range(4)))
     assert len(calls) == 1
     assert all(result == results[0] for result in results)
     with repo.database.transaction() as tx:
@@ -112,7 +116,7 @@ def test_concurrent_waveform_is_reused_but_never_caches_access(repo, scope, tmp_
             tx, "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a", p=scope[0], a=repo.actor_id
         )
     with pytest.raises(AccessDenied):
-        media.describe(repo, scope[0], {})
+        media.describe(store, config.run_id, row["revision"])
 
 
 def test_source_catalog_keeps_titles_publishers_and_canonical_links():

@@ -13,12 +13,9 @@ import numpy as np
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
-from podgen.persistence.read_authorization import read_connection, read_operation
-from podgen.persistence.runtime_graph import RuntimeGraph
 
 from . import waveform_cache
-from .content import master
-from .media_access import AudioSource, current_revision
+from .media_access import episode_recording
 
 ALGORITHM = "pcm-rms-256/1"
 
@@ -59,28 +56,18 @@ def waveform(path):
         return dict(duration=frames / rate, sample_rate=rate, peaks=[round(p / largest, 5) for p in peaks])
 
 
-def describe(repo, project, row, *, check_scope=None):
-    def check_revision(tx):
-        if check_scope is not None:
-            check_scope(tx)
-        if row.get("run_id") is not None:
-            current_revision(tx, repo, project, row["run_id"], row["revision"])
-
-    graph = RuntimeGraph()
-    with graph.bind(repo), read_operation(repo):
-        if check_scope is not None:
-            with read_connection(repo) as tx:
-                check_scope(tx)
-        audio, binding, subject = master(repo, project, row)
-        blob = BlobRef.model_validate(subject["audio_blob"])
-        source = AudioSource(repo, project, binding.ref, blob, check_revision, graph)
+def describe(store, identity, revision):
+    with episode_recording(store, identity, revision) as recording:
+        source, subject = recording.source, recording.subject
         source.authorize()
     result = waveform_cache.load(source, ALGORITHM, waveform)
     utterances = subject["source"]["source"]["utterances"]
     starts = {}
     timeline_ref = subject["result"].get("timeline_blob")
     if timeline_ref:
-        timeline = json.loads(audio.base.read_blob(binding.ref, BlobRef.model_validate(timeline_ref)))
+        timeline = json.loads(
+            recording.journal.base.read_blob(source.reference, BlobRef.model_validate(timeline_ref))
+        )
         for unit in timeline["units"]:
             for span in unit["script_ranges"]:
                 index = span["utterance_index"]
@@ -89,11 +76,11 @@ def describe(repo, project, row, *, check_scope=None):
                 )
     names = {
         h["speaker_id"]: h["display_name"]
-        for h in (row.get("configuration", {}).get("hosts") or {}).get("hosts", [])
+        for h in (recording.configuration.get("hosts") or {}).get("hosts", [])
     }
     source.authorize()
     return dict(
-        audio_sha256=blob.sha256,
+        audio_sha256=source.blob.sha256,
         duration=result["duration"],
         peaks=result["peaks"],
         utterances=[

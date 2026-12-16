@@ -33,21 +33,20 @@ def test_episode_reader_role_is_local_to_the_joined_actor_project_and_snapshot(
     with read_connection(repo) as tx:
         assert journal.read(tx=tx) == saved
         assert access_facts(repo, tx).roles == {project: dict(role="owner")}
-        assert journal.read_revision(tx) == saved["revision"]
         for reader, owner in (
             (stranger, project),
             (repo, uuid4()),
             (repo.for_purpose("generation"), project),
         ):
             with pytest.raises(AccessDenied):
-                ProductionJournal(reader, owner, config.run_id).read_revision(tx)
+                ProductionJournal(reader, owner, config.run_id).read(tx=tx)
     with repo.database.transaction() as tx:
         query(
             tx, "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a", p=project, a=repo.actor_id
         )
     with read_connection(repo) as tx:
         with pytest.raises(AccessDenied):
-            journal.read_revision(tx)
+            journal.read(tx=tx)
         with pytest.raises(AccessDenied):
             repo.authorize_project(tx, project)
 

@@ -4,36 +4,19 @@ from uuid import UUID
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
-from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import json_text, one
-from podgen.persistence.read_authorization import read_connection, read_operation
+from podgen.persistence.read_authorization import read_operation
 from podgen.persistence.runtime_graph import RuntimeGraph
 from podgen.runtime.evaluation.audio.assembly.subject import resolve
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 
-from . import content
-from .media_access import AudioSource
+from .media_access import AudioSource, episode_recording
 from .media_http import prepare, serve
 
 
 def episode(request, store, identity, revision, download):
-    repo, project = store.repo, store.project
-
-    def check(tx):
-        store.authorize_episode(tx, identity, revision)
-
-    graph = RuntimeGraph()
-    with graph.bind(repo), read_operation(repo):
-        with read_connection(repo) as tx:
-            store.authorize(tx)
-            row = ProductionJournal(repo, project, identity).read(tx=tx)
-        if row["revision"] != revision:
-            raise Conflict("episode_master_changed_reload_before_playback")
-        _, binding, subject = content.master(repo, project, row)
-        blob = BlobRef.model_validate(subject["audio_blob"])
-
-        source = AudioSource(repo, project, binding.ref, blob, check, graph)
-        deliver = prepare(request, source, filename=f"podgen-{identity}.wav" if download else None)
+    with episode_recording(store, identity, revision) as recording:
+        deliver = prepare(request, recording.source, filename=f"podgen-{identity}.wav" if download else None)
     return deliver()
 
 

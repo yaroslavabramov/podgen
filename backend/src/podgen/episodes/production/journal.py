@@ -48,9 +48,6 @@ class ProductionJournal:
             facts.roles[self.project] = dict(role=result.pop("reader_role"))
         return result
 
-    def read_revision(self, tx):
-        return self._row(tx, control_only=True)["revision"]
-
     def read(self, *, tx=None, lock=False):
         if tx is not None:
             return self._row(tx, lock=lock)
