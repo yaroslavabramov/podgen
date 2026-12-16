@@ -1,5 +1,6 @@
 """Small in-memory journal adapters exercising the actual released request compilers."""
 
+from contextlib import nullcontext
 from copy import copy
 from types import SimpleNamespace
 from uuid import uuid4
@@ -76,6 +77,12 @@ class Journal:
 
     def request(self, row):
         return self.records[row["request_record_id"]]["body"]
+
+    def read_operation(self):
+        return nullcontext()
+
+    def read_many(self, references):
+        return [self.read(ref) for ref in references]
 
     def read(self, ref):
         return self.records[ref.record_id]

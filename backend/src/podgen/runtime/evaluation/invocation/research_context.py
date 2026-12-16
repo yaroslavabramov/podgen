@@ -22,7 +22,17 @@ from podgen.runtime.models.web_search import context_limit
 
 class ResearchContext:
     def __init__(
-        self, gateway, root, profile, original, history, guard, *, history_view=None, runtime_texts=None
+        self,
+        gateway,
+        root,
+        profile,
+        original,
+        history,
+        guard,
+        *,
+        original_record=None,
+        history_view=None,
+        runtime_texts=None,
     ):
         from podgen.writing.prompts.research_runtime import legacy
 
@@ -34,8 +44,12 @@ class ResearchContext:
         self.pending_events = []
         self.pending_phase = None
         self.pending_counts = {}
-        self.original_record = self.journal.read(
-            RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
+        self.original_record = (
+            original_record
+            if original_record is not None
+            else self.journal.read(
+                RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
+            )
         )
 
     def event(self, kind, data, *, reply=None):

@@ -157,7 +157,9 @@ def prepare(
             phase="prepared", request_entry_id=command.entry_id, request_hash=obj.reference.sha256
         ),
     )
-    commit(journal.repo, journal.project, command)
+    result = commit(journal.repo, journal.project, command)
     journal.execution.committed(run_id, next_head(previous, command))
     journal.execution.remember_checkpoint(command)
+    if result["created"]:
+        journal.execution.issued(invocation)
     return invocation

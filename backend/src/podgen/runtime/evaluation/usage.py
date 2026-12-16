@@ -44,7 +44,7 @@ def unsent_without_generation(journal, row):
     return False
 
 
-def attempt_usage(journal, row, output_reservation, *, manifest=None):
+def attempt_usage(journal, row, output_reservation, *, manifest=None, just_completed=False):
     from .local_readmission import KIND
     from .source_tool_contract import applies, from_manifest
 
@@ -54,6 +54,15 @@ def attempt_usage(journal, row, output_reservation, *, manifest=None):
     if row["operation_kind"] == "role" and applies(
         row["stage"], from_manifest(manifest if manifest is not None else journal.manifest(row["run_id"]))
     ):
+        # The live tool loop commits the charged ledger totals with its
+        # response. Cold and uncertain reads still reconcile exact receipts.
+        if (
+            just_completed
+            and row["status"] == "completed"
+            and row["input_tokens"] is not None
+            and row["output_tokens"] is not None
+        ):
+            return dict(input=row["input_tokens"], output=row["output_tokens"])
         from .model_turns import usage
 
         value = usage(journal, row, output_reservation)

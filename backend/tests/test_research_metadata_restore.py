@@ -61,7 +61,14 @@ def test_cold_restore_reuses_provenance_discards_bodies_and_rechecks_withdrawal(
         gateway = ModelGateway(
             journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
         )
-        invoke(gateway, root, model, limits)
+        with pytest.MonkeyPatch.context() as local:
+            local.setattr(
+                journal,
+                "event_metadata",
+                lambda _: pytest.fail("fresh attempt tried to restore old provider events"),
+            )
+            invoke(gateway, root, model, limits)
+        assert not journal.execution.take_first_start(root)
 
     fetches = []
 

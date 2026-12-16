@@ -76,7 +76,10 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         raise ContractError("fact_source_only_requires_initial_fact_review")
     from podgen.runtime.evaluation.source_tool_recovery import resume_lineage, turn_input_policy
 
-    history = ResearchHistory(journal, root)
+    # The first local start cannot have older receipts. After any interruption
+    # restore from the journal. The intent CAS still precedes provider dispatch.
+    first = journal.execution.take_first_start(root)
+    history = ResearchHistory(journal, root, first=first)
     start_turn, prefix_receipts = resume_lineage(
         journal, history.ancestors, receipt_metadata=history.result_metadata
     )
@@ -86,7 +89,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
     input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot, ancestors=history.ancestors)
     from podgen.runtime.evaluation.turn_ledger import TurnLedger
 
-    ledger = TurnLedger(journal, root, profile.output_limit, history)
+    ledger = TurnLedger(journal, root, profile.output_limit, history, first=first)
     search_enabled = quick_search(contract, root["stage"], profile.provider)
     search_version = contract.get(web_search.KEY, web_search.LEGACY)
     final = history.latest("source_tools_final_response")
@@ -133,6 +136,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         task,
         history,
         guard,
+        original_record=original_record,
         history_view=contract.get("history_view"),
         runtime_texts=runtime_texts(manifest_snapshot),
     )

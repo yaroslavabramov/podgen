@@ -26,7 +26,7 @@ class RecordView:
 
 
 class ResearchHistory:
-    def __init__(self, journal, root):
+    def __init__(self, journal, root, *, first=False):
         self.journal, self.root = journal, root
         self.references = defaultdict(list)
         self.calls = {}
@@ -49,6 +49,8 @@ class ResearchHistory:
         self.web_search_turns = set()
         self.last_count_error = None
         self.ancestors = lineage(journal, root)
+        if first:
+            return
         loader = getattr(journal, "event_metadata", None)
         metadata = (
             loader(self.ancestors)

@@ -4,9 +4,9 @@ from . import model_turns
 
 
 class TurnLedger:
-    def __init__(self, journal, root, output_limit, history):
+    def __init__(self, journal, root, output_limit, history, *, first=False):
         self.journal, self.root, self.output_limit, self.history = journal, root, output_limit, history
-        self.rows = {row["turn_index"]: row for row in model_turns.rows(journal, root)}
+        self.rows = {} if first else {row["turn_index"]: row for row in model_turns.rows(journal, root)}
         self.charged = {
             row["turn_index"]
             for row in model_turns.charged_rows(

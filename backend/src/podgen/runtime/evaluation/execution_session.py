@@ -15,6 +15,7 @@ class ExecutionSession:
         self.repo, self.project = repo, project
         self.sets = {}
         self._physical = None
+        self._issued = None
         self._receipt = None
         self._continuation = None
         self._bindings = {}
@@ -95,8 +96,20 @@ class ExecutionSession:
 
     def committed(self, run_id, head):
         self._head_run, self._head = run_id, head
+        self._issued = None
+
+    def issued(self, row):
+        """Only a new root inserted by this caller can start with empty history."""
+        if not row["attempt_index"] and row["attempt_kind"] == "role":
+            self._issued = dict(row)
+
+    def take_first_start(self, row):
+        """One shot. A resume, retry, different owner or later commit must restore."""
+        issued, self._issued = self._issued, None
+        return issued is not None and issued == row
 
     def invalidate(self):
+        self._issued = None
         self._head_run, self._head = None, None
         self._charges.clear()
         self._bindings.clear()

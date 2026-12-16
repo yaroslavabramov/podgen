@@ -356,7 +356,9 @@ def execute_reading_stage(
         revision.verify(record)
     from .usage import attempt_usage
 
-    used = attempt_usage(journal, invocation, profile.output_limit, manifest=manifest)
+    used = attempt_usage(
+        journal, invocation, profile.output_limit, manifest=manifest, just_completed=not replaying_completed
+    )
     return StageResult(
         record["output"],
         RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),

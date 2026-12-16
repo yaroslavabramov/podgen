@@ -60,7 +60,14 @@ def stage_candidate(phase, body, index, original, *, admission_refs=()):
 def stage_prepare(owner, body, *, pending_events=(), admission_refs=(), original_record=None):
     execution = owner.journal.execution
     cached = execution.current_physical(owner.root["run_id"], owner.root["invocation_id"], owner.index)
-    previous = invocation(owner.root, cached[0]) if cached else owner._row()
+    if cached:
+        previous = invocation(owner.root, cached[0])
+    elif owner.ledger is not None and owner.index not in owner.ledger.rows:
+        # One invocation owns the restored ledger. A concurrent append cannot
+        # dispatch from this view because the enclosing checkpoint uses CAS.
+        previous = None
+    else:
+        previous = owner._row()
     if previous is not None:
         snapshot = cached[1] if cached else None
         saved_body = snapshot[0] if snapshot else owner.journal.request(previous)
