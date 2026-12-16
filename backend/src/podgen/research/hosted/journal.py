@@ -99,12 +99,14 @@ class ResearchJournal:
             return value
 
     def adopt_head(self, value):
-        # Called once, under the run lock, after replaying an older archive.
-        with self.repo.database.transaction() as tx:
+        def write(tx):
             # Rebuilding a derived projection does not authorize new research.
             # Readers retain status/export access to older project-visible runs.
             self.repo.authorize_project(tx, self.project)
             self._insert_head(tx, value)
+
+        # End the legacy replay snapshot before publishing, even on direct resume.
+        archive_write(self.repo, self.project, write)
         return self.head()
 
     def exchange(self, key, value, previous=None, updated=None, body=None):

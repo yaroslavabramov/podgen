@@ -271,6 +271,27 @@ def test_legacy_archive_is_adopted_once_and_unchanged(research, monkeypatch):
     assert advance(reopened, provider)["state"] == "in_progress"
 
 
+@pytest.mark.parametrize("submitted", [False, True])
+def test_first_resume_adopts_legacy_archive_without_prior_status(research, submitted):
+    provider = Provider(response(), response())
+    if submitted:
+        assert advance(research, provider)["state"] == "in_progress"
+    with research.repo.database.transaction() as tx:
+        query(
+            tx,
+            "DELETE FROM hosted_research_heads WHERE project_id=:p AND run_id=:r",
+            p=research.project,
+            r=research.run_id,
+        )
+
+    # A worker resuming directly must see its own adoption inside the bounded read.
+    result = advance(reopen(research), provider)
+    assert result["state"] == "in_progress"
+    assert result["submissions"] == 1
+    assert [action for action, _ in provider.calls] == (["submit", "get"] if submitted else ["submit"])
+    assert research.head()["exchanges"] == len(provider.calls)
+
+
 def test_head_rechecks_project_and_current_receipt_access(research, producer):
     journal = research
     advance(journal, Provider(response()))
