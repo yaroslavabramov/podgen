@@ -1,6 +1,8 @@
 import json
+import os
 import shutil
 import subprocess
+from functools import lru_cache
 
 from podgen.domain.errors import ContractError
 
@@ -47,7 +49,19 @@ def measure(path, *, require_loudness=True):
     return metrics
 
 
+@lru_cache(maxsize=2)
+def _version(path, identity):
+    """Only cache a successful banner for this specific executable."""
+    return run([path, "-version"]).stdout.decode().splitlines()[0]
+
+
 def tools():
-    if any(shutil.which(name) is None for name in ("ffmpeg", "ffprobe")):
-        raise ContractError("audio_ffmpeg_and_ffprobe_required")
-    return {name: run([name, "-version"]).stdout.decode().splitlines()[0] for name in ("ffmpeg", "ffprobe")}
+    versions = {}
+    for name in ("ffmpeg", "ffprobe"):
+        path = shutil.which(name)
+        if not path:
+            raise ContractError("audio_ffmpeg_and_ffprobe_required")
+        stat = os.stat(path)
+        identity = stat.st_dev, stat.st_ino, stat.st_ctime_ns, stat.st_mtime_ns, stat.st_size
+        versions[name] = _version(path, identity)
+    return versions
