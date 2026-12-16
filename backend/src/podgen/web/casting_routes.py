@@ -33,6 +33,8 @@ class Consent(Input):
 
 
 def _profile(ctx, identity):
+    if ctx.store.hosted and not ctx.config.presets:
+        raise ContractError("workspace_presets_unavailable")
     if identity not in ctx.config.presets:
         raise ContractError("production_preset_changed_or_unavailable")
     return ctx.config.presets[identity]
@@ -92,11 +94,11 @@ def routes(*, hosted):
     if hosted:
 
         @router.post("/auditions/{identity}/quote", response_model=Quote)
-        def quote(ctx: Scope, identity: UUID, body: Consent):
+        def quote(ctx: Configured, identity: UUID, body: Consent):
             return ctx.auditions.quote(identity, body.confirmation)
 
     @router.post("/auditions/{identity}/start", status_code=202, response_model=preview)
-    def start(ctx: Scope, identity: UUID, body: Consent, quote_hash: QuoteHash = None):
+    def start(ctx: Configured, identity: UUID, body: Consent, quote_hash: QuoteHash = None):
         if hosted and not quote_hash:
             raise Conflict("quote_required")
         return public(

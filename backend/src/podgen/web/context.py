@@ -45,7 +45,7 @@ def _resolve(request, *, presets):
     repo = Repository(state.database, state.objects, grant.actor_id, purpose="evaluation")
     store = WebStore(repo, grant.project_id, grant=grant, funding=state.funding)
     voices = VoiceLibrary(authorize=store.check_access, hosted=True, store=store)
-    return WebContext(store, settings, voices, Auditions(store), state.available)
+    return WebContext(store, settings, voices, Auditions(store, offers=settings), state.available)
 
 
 def workspace(request: Request):

@@ -79,15 +79,17 @@ def workspaces():
         grant = ctx.store.grant
         with ctx.store.repo.database.read_transaction() as tx:
             enabled = control.current(tx)["enabled"]
+        available = bool(ctx.config.presets)
         return dict(
             spending_paused=not enabled,
+            presets_available=available,
             account_id=grant.account_id,
             project_id=grant.project_id,
             role=grant.role,
             can_spend=grant.can_spend,
             revision=grant.revision,
             paid_actions=ctx.config.enable_paid_actions and grant.can_spend and enabled,
-            paid_previews=ctx.config.enable_paid_previews and grant.can_spend and enabled,
+            paid_previews=ctx.config.enable_paid_previews and grant.can_spend and enabled and available,
             presets=[preset.public() for preset in ctx.config.presets.values()],
         )
 

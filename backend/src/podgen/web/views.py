@@ -57,6 +57,7 @@ class Options(BaseModel):
 class WorkspaceSession(Workspace, Options):
     account_id: UUID
     spending_paused: bool
+    presets_available: bool
     checkout: Literal[False] = False
 
 

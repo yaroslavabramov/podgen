@@ -9,6 +9,7 @@ from podgen.domain.errors import Conflict
 from podgen.persistence.database import one
 from podgen.web.auditions.preview_preparation import VERSION
 from podgen.web.auditions.store import Auditions, confirmation
+from podgen.web.config import Preset, WorkspaceSettings
 from podgen.web.funding import Funding
 from podgen.web.identity import memberships, sessions
 from podgen.web.identity.memberships import MemberChange
@@ -47,11 +48,16 @@ def prepare_preview(store, config):
     production = config.model_copy(update={"run_id": identity})
     metadata = dict(version=VERSION, production=production.model_dump(mode="json"), max_cost_usd="1")
     metadata["manifest_hash"] = digest(metadata)
-    return Auditions(store).insert(identity, metadata["manifest_hash"], "s", {}, metadata)
+    request = dict(preset_id="test", preset_hash=Preset("test", "Science", production).fingerprint)
+    return Auditions(store).insert(identity, metadata["manifest_hash"], "s", request, metadata)
 
 
 def admit_preview(store, preview):
-    auditions = Auditions(store)
+    from podgen.episodes.production.contracts import ProductionConfig
+
+    config = ProductionConfig.model_validate(preview["prepared"]["production"])
+    offers = WorkspaceSettings({"test": Preset("test", "Science", config)}, True, True)
+    auditions = Auditions(store, offers=offers)
     approval, identity = confirmation(preview), preview["audition_id"]
     quote = auditions.quote(identity, approval)
     job = auditions.enqueue(
@@ -123,7 +129,6 @@ def test_post_dispatch_revocation_retains_receipt_for_owner_without_second_submi
     from podgen.episodes.production.topic import initial_research_id
     from podgen.research.hosted.journal import ResearchJournal
     from podgen.web import commands, episodes
-    from podgen.web.config import Preset, WorkspaceSettings
     from podgen.web.contracts import CommandInput, EpisodeInput
     from podgen.web.worker import Worker
     from tests.hosted_research_support import Provider, response

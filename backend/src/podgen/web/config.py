@@ -84,6 +84,11 @@ class WorkspaceSettings(PresetSelection):
     enable_paid_actions: bool
     enable_paid_previews: bool
 
+    def preset(self, identity, fingerprint):
+        if not self.presets:
+            raise ContractError("workspace_presets_unavailable")
+        return super().preset(identity, fingerprint)
+
 
 @dataclass(frozen=True)
 class HostedConfig:
@@ -129,10 +134,10 @@ class HostedConfig:
         )
 
     def bind(self, body, *, presets):
-        if presets and body is None:
-            raise ContractError("workspace_presets_unavailable")
+        # A rolling installation can temporarily have no current catalogue.
+        # Existing admissions and their receipts remain bound to their own terms.
         return WorkspaceSettings(
-            parse_presets(body) if presets else {},
+            parse_presets(body) if presets and body is not None else {},
             self.enable_paid_actions,
             self.enable_paid_previews,
         )

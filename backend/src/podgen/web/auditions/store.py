@@ -11,9 +11,10 @@ from .preview_preparation import VERSION
 
 
 class Auditions:
-    def __init__(self, web_store):
+    def __init__(self, web_store, *, offers=None):
         self.web = web_store
         self.repo, self.project = web_store.repo, web_store.project
+        self.offers = offers
 
     def by_fingerprint(self, fingerprint):
         with self.repo.database.read_transaction() as tx:
@@ -127,17 +128,39 @@ class Auditions:
             raise AccessDenied()
         return dict(row)
 
-    def _purchase(self, row, approval):
+    def _replay(self, tx, row, approval, quote_hash=None):
+        """Exact retries keep the original price even if that offer has since retired."""
         if approval != confirmation(row):
             raise Conflict("audition_quote_changed")
+        if row["status"] in ("prepared", "interrupted", "cancelled"):
+            return None
+        if row["status"] not in ("completed", "queued", "running"):
+            raise Conflict("audition_failed_requires_inspection")
+        if not self.web.hosted:
+            return row
+        return self.web.funding.replay(
+            tx,
+            row,
+            initiator_id=self.web.initiator_id,
+            grant_revision=self.web.grant_revision,
+            request_hash=_request_hash(row, approval),
+            quote_hash=quote_hash,
+        )
+
+    def _purchase(self, row, approval):
         if self.web.hosted:
             if row["prepared"].get("version") != VERSION:
                 raise ContractError("unsupported_paid_preview")
+            if self.offers is None:
+                raise ContractError("workspace_presets_unavailable")
+            self.offers.preset(row["request"]["preset_id"], row["request"]["preset_hash"])
+            if not self.offers.enable_paid_previews:
+                raise Conflict("paid_previews_disabled")
             return preview_purchase(
                 row,
                 initiator_id=self.web.initiator_id,
                 grant_revision=self.web.grant_revision,
-                request_hash=digest(dict(audition_id=str(row["audition_id"]), confirmation=approval)),
+                request_hash=_request_hash(row, approval),
             )
 
     def quote(self, identity, confirmation):
@@ -146,28 +169,20 @@ class Auditions:
         with self.repo.database.read_transaction() as tx:
             self.web.authorize(tx, spend=True)
             row = self._row(tx, identity, lock=False)
+            saved = self._replay(tx, row, confirmation)
+            if saved is not None:
+                return saved
             return self.web.funding.quote(tx, self._purchase(row, confirmation))
 
     def enqueue(self, identity, confirmation, paid, *, quote_hash=None, available):
         with self.repo.database.transaction() as tx:
             self.web.authorize(tx, write=True, spend=True)
             row = self._row(tx, identity, lock=True)
-            purchase = self._purchase(row, confirmation)
-            if row["status"] in ("completed", "queued", "running"):
-                if purchase:
-                    self.web.funding.replay(
-                        tx,
-                        row,
-                        initiator_id=self.web.initiator_id,
-                        grant_revision=self.web.grant_revision,
-                        request_hash=purchase.request_hash,
-                        quote_hash=quote_hash,
-                    )
+            if self._replay(tx, row, confirmation, quote_hash) is not None:
                 return row
             if not paid:
                 raise Conflict("paid_previews_disabled")
-            if row["status"] not in ("prepared", "interrupted", "cancelled"):
-                raise Conflict("audition_failed_requires_inspection")
+            purchase = self._purchase(row, confirmation)
             if not available(tx):
                 raise Conflict("worker_unavailable")
             admission = self.web.funding.reserve(tx, purchase, quote_hash) if purchase else None
@@ -195,6 +210,10 @@ class Auditions:
             cancelled = transitions.finish(tx, AUDITIONS.job(row), self.web.funding, "cancelled")
             audit.record(tx, self.web, "cancel_preview", identity)
             return cancelled
+
+
+def _request_hash(row, approval):
+    return digest(dict(audition_id=str(row["audition_id"]), confirmation=approval))
 
 
 def confirmation(row):
