@@ -8,7 +8,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
 
-from . import continuation, ledger
+from . import continuation, ledger, receipts
 from .policy import Quote
 from .purchases import repair_terms
 
@@ -68,6 +68,10 @@ def _terms(policy, purchase, prior):
         raise ContractError("hosted_audio_verification_required")
     validate_terms(policy, terms)
     terms["dispatches"] = {k: v or policy.limits.max_dispatches[k] for k, v in terms["actions"].items()}
+    if purchase.service == "preview" and prior and prior["dispatch_counts"].get("audio_submit"):
+        # The one allowed synthesis follows completed writing. A resumed
+        # preview may only finish processing the existing recording.
+        terms["dispatches"] = {}
     # A declined purchase needs another dispatch before taking a fresh hold.
     # Interrupted work with an existing hold can still adopt its saved receipt.
     if (
@@ -102,19 +106,10 @@ def prepare(tx, policy, purchase, *, reserve=False):
         p=purchase.project_id,
         key=purchase.key,
     )
-    if (
-        prior
-        and purchase.service == "preview"
-        and one(
-            tx,
-            """
-        SELECT 1 FROM web_provider_dispatches d JOIN web_spend_admissions a USING(project_id,admission_id)
-        WHERE a.project_id=:p AND a.purchase_key=:key AND d.outcome IN ('unknown','reserved') LIMIT 1""",
-            p=purchase.project_id,
-            key=purchase.key,
-        )
-    ):
-        raise Conflict("preview_charge_unresolved")
+    if prior and purchase.service == "preview":
+        local_only = prior["state"] == "held" and prior["dispatch_counts"].get("audio_submit") == 1
+        if not receipts.preview_recoverable(tx, purchase.project_id, purchase.key, local_only=local_only):
+            raise Conflict("preview_charge_unresolved")
     terms = _terms(policy, purchase, prior)
     price = {
         "episode": policy.tariff.episode_credits_per_minute,

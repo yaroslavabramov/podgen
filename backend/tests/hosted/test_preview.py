@@ -215,6 +215,57 @@ def test_successful_http_without_valid_synthesis_output_keeps_the_reserve(previe
     assert preview.browser.get(preview.root + "/funding").json()["held_credits"] == 3
 
 
+@pytest.mark.parametrize("interruption", ["response_lost", "before_decode", "codec"])
+def test_interrupted_preview_can_only_process_the_original_complete_receipt(
+    preview, monkeypatch, interruption
+):
+    browser, queue = preview.browser, preview.queue
+    prepared = browser.post(preview.url + "/prepare", json=preview.body).json()
+    job, url, _ = start(preview, prepared)
+    submit = preview.speech.submit
+
+    def interrupt(*args):
+        if interruption == "response_lost":
+            submit(*args)
+        raise InterruptedError
+
+    with monkeypatch.context() as stop:
+        if interruption == "response_lost":
+            stop.setattr(preview.speech, "submit", interrupt)
+        else:
+            stop.setattr(results, "adapter" if interruption == "before_decode" else "decode", interrupt)
+        assert Worker(queue).execute(job)["status"] == "interrupted"
+    current = browser.get(url).json()
+    balance = preview.root + "/funding"
+    assert browser.get(balance).json()["held_credits"] == 3
+    with queue.database.transaction() as tx:
+        usage = treasury.usage(tx, preview.project, job["audition_id"], preview=True)
+        [speech] = [r for r in usage["dispatches"] if r["action"] == "audio_submit"]
+        assert speech["outcome"] == ("estimated" if interruption == "codec" else "unknown")
+    if interruption == "response_lost":
+        blocked = browser.post(url + "/quote", json=dict(confirmation=current["confirmation"]))
+        assert blocked.status_code == 409 and blocked.json()["code"] == "preview_charge_unresolved"
+        assert len(preview.speech.calls) == 1
+        return
+
+    requests = len(preview.models.requests)
+    resumed, _, _ = start(preview, current)
+    for action in ("model_submit", "audio_submit"):
+        with (
+            queue.database.transaction() as tx,
+            pytest.raises(FundingDenied, match="unknown_external_action"),
+        ):
+            queue.funding.verify(tx, resumed, kind=action, identity=speech["physical_id"])
+    assert Worker(queue).execute(resumed)["status"] == "completed"
+    assert len(preview.models.requests) == requests and len(preview.speech.calls) == 1
+    wallet = browser.get(balance).json()
+    assert wallet["available_credits"] == 7 and wallet["held_credits"] == 0
+    with queue.database.transaction() as tx:
+        assert treasury.reconcile(tx, preview.project, resumed["admission_id"]) == dict(
+            state="captured", unresolved_supplier_costs=False
+        )
+
+
 def test_worker_rejects_mismatched_approval_and_altered_body(preview):
     saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
     job, _, _ = start(preview, saved)

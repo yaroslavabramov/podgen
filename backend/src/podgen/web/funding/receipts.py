@@ -167,6 +167,27 @@ def _successful(receipt):
     return type(status) is int and 200 <= status < 300
 
 
+def preview_recoverable(tx, project, purchase_key, *, local_only):
+    """A crash may leave a complete response awaiting local decoding and pricing."""
+    pending = list(
+        query(
+            tx,
+            """SELECT d.action,d.physical_id FROM web_provider_dispatches d
+            JOIN web_spend_admissions a USING(project_id,admission_id)
+            WHERE a.project_id=:p AND a.purchase_key=:key
+              AND d.outcome IN ('unknown','reserved') LIMIT 2""",
+            p=project,
+            key=purchase_key,
+        ).mappings()
+    )
+    if not pending:
+        return True
+    if not local_only or len(pending) != 1 or pending[0]["action"] != "audio_submit":
+        return False
+    record = references("audio_submit", pending[0]["physical_id"])["receipt"]
+    return _successful(runtime_facts(tx, project, [record]).get(record))
+
+
 def _read(action, records, row):
     result, receipt = records.get("result"), records.get("receipt")
     ok = receipt and receipt["complete"] and not receipt["error"]

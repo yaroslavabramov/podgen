@@ -154,10 +154,13 @@ class MemoryJournal:
     def blob_many(self, values):
         return [self.blob(*value) for value in values]
 
-    def put_media(self, values, build):
-        entries = build(self.blob_many(values))
+    def put_many(self, entries):
         for key, value in entries.items():
             self.put(key, value)
+
+    def put_media(self, values, build):
+        entries = build(self.blob_many(values))
+        self.put_many(entries)
         return entries
 
     def bytes(self, key, blob):

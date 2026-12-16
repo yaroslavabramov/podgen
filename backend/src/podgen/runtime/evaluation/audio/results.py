@@ -41,51 +41,42 @@ def process_result(
         source_receipt_ref=journal.ref(key + ":receipt").model_dump(mode="json"),
         reason=reason,
     )
-    journal.put(output_key + ":processing", processing)
     receipt_ref = journal.ref(key + ":receipt").model_dump(mode="json")
     try:
         audio = adapter(profile.synthesis.provider).decode(request, response)
     except MEDIA_ERRORS as error:
         failure = _failure(receipt_ref, "provider_decode", error)
-        journal.put(output_key + ":failure", failure)
+        journal.put_many({output_key + ":processing": processing, output_key + ":failure": failure})
         return ProcessingResult(failure["status"], output_key, processing, failure=failure)
 
-    pcm = metrics = listening = failure = None
+    # Supplier usage must survive a process exit inside the local codec.
+    provider = _provider_output(journal, key, output_key, processing, audio, receipt_ref)
     try:
         pcm, metrics = decode(audio)
+    except MEDIA_ERRORS as error:
+        failure = _failure(receipt_ref, "media_processing", error)
+        journal.put(output_key + ":failure", failure)
+        return ProcessingResult(failure["status"], output_key, processing, provider, failure=failure)
+
+    values = [(pcm, "audio/wav")]
+    failure = None
+    try:
         listening, normalized = _playback(pcm, metrics, config)
     except MEDIA_ERRORS as error:
         failure = _failure(receipt_ref, "media_processing", error)
-
-    # The receipt and local processing revision are durable. Commit all available
-    # derived bytes and the terminal record together, including partial media on failure.
-    values = [(audio.audio, audio.media_type)]
-    if pcm is not None:
-        values.append((pcm, "audio/wav"))
-    if listening is not None:
-        values.append((listening, "audio/wav"))
+    else:
+        if listening is not None:
+            values.append((listening, "audio/wav"))
 
     def build(blobs):
         records = {
-            key + ":audio": dict(
-                contract="audio-provider-output/1",
-                provider_audio_blob=blobs[0],
-                encoding=audio.encoding,
-                sample_rate_hz=audio.sample_rate_hz,
-                request_id=audio.request_id,
-                usage=audio.usage,
-                usage_basis=audio.usage_basis,
-                alignment=audio.alignment,
-                receipt_ref=receipt_ref,
-            )
-        }
-        if pcm is not None:
-            records[output_key + ":decoded"] = dict(
+            output_key + ":decoded": dict(
                 contract="audio-decoded-output/1",
-                pcm_blob=blobs[1],
+                pcm_blob=blobs[0],
                 metrics=metrics,
                 provider_output_ref=journal.ref(key + ":audio").model_dump(mode="json"),
             )
+        }
         if failure is not None:
             records[output_key + ":failure"] = failure
         else:
@@ -93,8 +84,8 @@ def process_result(
                 contract="audio-sample-result/1",
                 cell_id=attempt["cell_id"],
                 take=attempt["take"],
-                provider_audio_blob=blobs[0],
-                decoded_pcm_blob=blobs[1],
+                provider_audio_blob=provider["provider_audio_blob"],
+                decoded_pcm_blob=blobs[0],
                 blind_audio_blob=blobs[-1],
                 metrics=metrics,
                 normalization=normalized,
@@ -111,11 +102,31 @@ def process_result(
         failure["status"] if failure else "completed",
         output_key,
         processing,
-        records[key + ":audio"],
+        provider,
         records.get(output_key + ":decoded"),
         records.get(output_key + ":result"),
         failure,
     )
+
+
+def _provider_output(journal, key, output_key, processing, audio, receipt_ref):
+    def build(blobs):
+        return {
+            output_key + ":processing": processing,
+            key + ":audio": dict(
+                contract="audio-provider-output/1",
+                provider_audio_blob=blobs[0],
+                encoding=audio.encoding,
+                sample_rate_hz=audio.sample_rate_hz,
+                request_id=audio.request_id,
+                usage=audio.usage,
+                usage_basis=audio.usage_basis,
+                alignment=audio.alignment,
+                receipt_ref=receipt_ref,
+            ),
+        }
+
+    return journal.put_media([(audio.audio, audio.media_type)], build)[key + ":audio"]
 
 
 def _cost(profile, audio, response):

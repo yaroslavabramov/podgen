@@ -20,7 +20,7 @@ def test_processing_commit_rolls_back_as_a_unit_and_ack_loss_recovers_without_re
     operation = OperationLedger(journal, manifest)
     transport = Transport()
     key = prefix(cell["cell_id"], 1)
-    outputs = [key + suffix for suffix in (":audio", ":decoded", ":result")]
+    outputs = [key + suffix for suffix in (":decoded", ":result")]
     append = storage.append_evaluation_batch
     derived = []
 
@@ -41,7 +41,8 @@ def test_processing_commit_rolls_back_as_a_unit_and_ack_loss_recovers_without_re
             run()
     receipt = journal.get(key + ":receipt")
     assert receipt and journal.get(key + ":processing") and operation.is_dirty(cell)
-    assert journal.get_many(outputs) == [None] * 3
+    reported = journal.get(key + ":audio")
+    assert reported["usage"] and journal.get_many(outputs) == [None, None]
     with repo.database.read_transaction() as tx:
         assert not one(
             tx, "SELECT 1 FROM blobs WHERE project_id=:p AND sha256=ANY(:hashes)", p=project, hashes=derived
@@ -50,8 +51,10 @@ def test_processing_commit_rolls_back_as_a_unit_and_ack_loss_recovers_without_re
     publish = journal.put_media
 
     def lose_ack(values, build):
-        publish(values, build)
-        raise InterruptedError("after commit")
+        records = publish(values, build)
+        if outputs[-1] in records:
+            raise InterruptedError("after commit")
+        return records
 
     monkeypatch.delenv("TEST_SYNTHESIS_KEY")
     with monkeypatch.context() as fault:
@@ -62,4 +65,5 @@ def test_processing_commit_rolls_back_as_a_unit_and_ack_loss_recovers_without_re
     sample = run()
     assert sample.status == "completed" and sample.attempts_submitted == 1
     assert transport.calls == 1 and journal.get(key + ":receipt") == receipt
+    assert journal.get(key + ":audio") == reported
     assert sample.baseline["result"]["decoded_pcm_blob"]["sha256"] == derived[0]
