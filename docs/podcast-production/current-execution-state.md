@@ -98,8 +98,18 @@ initial descriptor snapshot rather than reading every stage again. Authorization
 of request/response bodies and evidence remains at their actual reading boundary.
 Research selection scans compact event metadata and opens only selected report
 receipts in bounded batches, retaining exact evidence hashes and selection order.
-Accounting validates a complete charge batch before querying the latest facts;
-revisions, evidence binding, totals and compare-and-swap conflicts are unchanged.
+Accounting validates a complete charge batch before querying the latest facts.
+A receipt with usable output but incomplete price details preserves the existing
+cost reservation or the last established charge. An authorized correction can
+settle it after restart. A definite rejection still releases the reservation.
+
+A research head rebuilt on first use becomes visible in a fresh snapshot before
+the next action. Polling a job or using the links in a response requires current
+generation access even when an evaluator can inspect the archive. The initial
+report or specific follow-up receipt is checked again for each outgoing contents
+batch. An in-flight response is recorded with its charge before checking whether
+the source and the new receipt can still be used. Withdrawal can therefore
+stop later dispatches without erasing the evidence of an earlier paid call.
 
 Private metadata reads load their live membership, run identity, exact input owner
 and entry/owned-byte denial facts with the requested descriptor. The non-deferrable

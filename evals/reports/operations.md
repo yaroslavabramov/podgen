@@ -221,6 +221,7 @@ publication must see live privacy and entry denials on opposite sides of I/O.
 
 On the same four-handoff path, advancing hosted research (excluding Exa answer
 processing) changed from 670 statements / 113 transaction starts to 365 / 74.
+Before the additional access checks below,
 Exa contents loading changed from 120 / 40 to 80 / 30. The immutable intent is
 still committed before submission. A [response, its blob identity, job and
 cursor](../../backend/tests/test_hosted_research_head_persistence.py) now
@@ -233,3 +234,29 @@ references, including duplicate fields and numeric and NUL edge cases. Both
 walks agreed. Local elapsed time for the comparison input was approximately
 0.55 / 0.08 s. Live denial checks, charge facts and recovery operations are
 separate from this derived index.
+
+### Release checks on interrupted work
+
+The first direct advance of a pre-projection research archive now reads the
+committed head in a new snapshot. A preceding status request used to mask
+the missing head. An evaluator can still preserve an arriving response when
+[permission to reuse the source](../../backend/tests/test_exa_source_access.py)
+has been withdrawn. Polling, requesting another contents batch and admitting
+the returned material each require generation access.
+
+An isolated comparison of preparation, initial submission, Exa Contents and
+a second read of the saved responses used 118 / 132, 141 / 169 and 325 / 465
+statements for 1, 12 and 100 links respectively. These fresh checks added
+14 statements per batch across the two reads. In the 100-link run, a single
+submission and ten simulated contents calls wrote 159,148 bytes and read
+159,006 on both versions. The second read made no submissions. Traced Python
+peak was 1.83 / 2.12 MB and elapsed time 0.56 / 0.76 s. This comparison
+excludes indexing and durable publication of individual pages.
+
+[Background receipt tests](../../backend/tests/test_reader_background.py)
+cover a usable response with missing or invalid price details, a later
+correction after restart and an explicit rejection. The former lost its
+reservation or failed before recording the response. The corrected path
+preserves uncertain exposure, accepts a later priced receipt and keeps
+its cost on a subsequent incomplete replay. Confirmed rejection releases
+the hold. These are provider cost facts in the execution journal.
