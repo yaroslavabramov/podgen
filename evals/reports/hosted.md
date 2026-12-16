@@ -1,8 +1,8 @@
 # Hosted backend qualification
 
-Use one API process and one worker with one episode slot and one independent
-preview slot for the initial invite-only deployment. Keep the API and worker
-near PostgreSQL and private storage. Increase replicas only after measuring
+Start with one API process and one worker. The worker has one episode slot,
+one independent preview slot and one slot for acceptance and due research polls.
+Keep the API and worker near PostgreSQL and private storage. Increase replicas only after measuring
 queue delay, memory and database usage under real traffic. See the
 [deployment guide](../../docs/podcast-production/hosted-deployment.md),
 [browser contract](../../docs/podcast-production/hosted-api.md) and
@@ -12,7 +12,69 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Hosted execution after migration 0058
+
+Owners and editors can start work. [Membership changes](../../backend/tests/hosted/test_worker_grants.py)
+invalidate queued consent. The worker checks the current grant and lease as
+it records each physical submission with the native intent. The installation
+stop switch and provider ceilings still apply. A replay or an uncertain response
+cannot authorize a second submission. A [repair retry](../../backend/tests/hosted/test_repair_recovery.py)
+requires a known refusal and fresh consent. [Upgrade tests](../../backend/tests/hosted/test_generation_migration.py)
+cover old dispatch identities and the separation of archived account data.
+
+### First playback and retries
+
+The [editor order](../../backend/tests/hosted/test_order_lifecycle.py)
+covers two logins, a membership grant, show creation, duplicate submission,
+research submission and one terminal GET, a worker handoff, synthesis,
+recognition, first playback, approval, replay, rejection of a stale revision
+and full delivery to the owner. The earlier run included the required
+credit, quote and spend grant. Both used the file adapter, PostgreSQL 17
+and short fixture audio. Three runs per version gave identical counts.
+
+| Complete operation | `8a2a3387` | `b8853e67` |
+| --- | ---: | ---: |
+| HTTP requests | 21 | 20 |
+| Client SQL statements | 1,832 | 1,717 |
+| Transactions | 569 | 557 |
+| Bytes read through storage | 5,596,843 | 5,164,741 |
+| Bytes published | 3,393,419 | 3,393,419 |
+| First media request, SQL / transactions | 24 / 7 | 13 / 3 |
+| First media request, master bytes read | 432,102 | 0 |
+| Peak process RSS range, MiB | 996–1,412 | 1,015–1,444 |
+
+Both versions produced the same master with 17 counts, 17 model submissions,
+one synthesis and one recognition. No provider call ran during acceptance
+or replay. The count includes manual claims and a test clock adjustment.
+It excludes background scheduling and real network latency. The earlier
+four-handoff order below is a separate workload. Memory varied across
+runs, particularly during ONNX initialization. The 19 storage integration
+and related checks used a disposable local MinIO server. All eight legacy
+journal recovery cases passed after migrating copies of both fixture databases.
+
+### Scheduling decision
+
+A PostgreSQL trial with Procrastinate 3.12.0 passed the transaction rollback
+check. Both command and deferred job disappeared. With a project lock,
+an episode for C and a control job for D could run together while C's second
+job waited. At equal priority the default fetch order was A1, A2, B1.
+The [waiting-project test](../../backend/tests/hosted/test_worker_grants.py)
+requires A1, B1, A2. Keep the existing scheduler and one durable command
+record. Adding a broker would still leave project selection and lease fencing
+to the application. This trial checked default behavior only.
+
+The [contention test](../../backend/tests/hosted/test_worker_contention.py)
+holds a production slot and finishes another project's acceptance. A completed
+poll hands the original command back to a production slot. Publication still
+requires the current lease. The new and repaired masters include 256 RMS
+bins. Opening an older unindexed master with an empty cache can still require
+one complete authorized read.
+
 ## Cost of one hosted order
+
+The following measurements through the recovery drill describe earlier
+revisions. Quotes, credits, settlement and separate spending grants were
+removed in 0058. Historical totals include work that no longer runs.
 
 At `090cf797` the earlier queue comparison already showed 64 statements for a
 single pending poll. Testing only its growth missed the absolute cost. The
@@ -120,59 +182,9 @@ supplier price kept an independent liability. The installation pause blocked
 new quotes while preserving settlement. Expired sessions remained unusable
 after reinstatement.
 
-## Quoting, receipts and retries
-
-- The [spend test](../../backend/tests/hosted/test_production_spend.py)
-  started with 100 credits. Delivery left 72. A repair published just before
-  worker loss settled once, leaving 67. Replaying the same refund left 72.
-  A second independent refund failed. Only one of two buyers of the last
-  credits acquired a hold. A known rejection released the hold. An uncertain
-  supplier result left it reserved.
-- An Exa completion can supply a price even when the report is invalid.
-  The [reconciliation test](../../backend/tests/hosted/test_exa_funding.py)
-  recovers the terminal fee from the same transaction as the raw receipt.
-  The separate Contents charge is excluded. Legacy reports and a crash after
-  receipt capture are covered. Missing prices remain explicit.
-- A funded draft refusal reused the accepted plan and completed research.
-  Continuation cost zero additional credits and captured the original quote
-  once. A legacy stop needed one 41,279-byte archive read on a fresh quote.
-  An exact replay took nine statements and no archive read, down from 32
-  and one read.
-- A confirmed recognition refusal required explicit consent to try again.
-  Interrupted or ambiguous replies remained blocked. For one saved master
-  without review clips, the retry went from 642 to 366 statements, 102 to
-  60 transactions and 601,693 to 169,591 bytes read. Only recognition ran.
-  Retrying the same HTTP command made zero further external calls.
-- The hosted preview moved writing admission behind consent. In a comparison
-  with the previous contract, preparing one preview fell from 118 to seven
-  statements. Preparing, quoting, confirming, running and listening, including
-  one exact retry and one abandoned draft, fell from 603 to 493. The earlier
-  worker used 328 statements and the new one 430. Unconfirmed work no longer
-  stages three objects or creates a writing run. Saved solo and dialogue
-  previews from the older contract still ran.
-- Checking late receipts adds one query during interrupted repair settlement
-  and two for an explicit 402. This preserves evidence of a charged delivery
-  after a crash. Normal episode settlement stayed at nine. For five repair
-  proposals on one master, the preparation step fell from 910 to 164 statements
-  and five master reads to one. The selected frame ranges matched.
-- A [multi-finding repair](../../backend/tests/hosted/test_repair_recovery.py)
-  stopped on its first refused submission. A separate order for the untouched
-  finding was blocked. Reversing the same selection and authorizing the retry
-  delivered the pair at the original price. A refused localization reused the
-  take. An incomplete 402, a second refusal and a one-attempt approval each
-  blocked a further submission.
-- A [preview interruption](../../backend/tests/hosted/test_preview.py) after the
-  complete speech response could resume local decoding without a provider key.
-  The replay could submit neither writing nor speech. Loss of the response
-  itself blocked replay. A decoding failure preserved usage for the operator
-  and released the customer's hold.
-- Removing the synthesis key used to permit preview writing. Removing the
-  recognition key permitted a paid replacement before localization failed.
-  Both cases now stop before the first paid action and return the credits.
-  Restoring the keys and confirming a new quote completed the work.
-
-See [workspace funding](../../docs/podcast-production/workspace-funding.md)
-for operator reconciliation. Credit prices in the tests do not define an offer.
+A historical repair measurement covered five proposals on the same master.
+Batching reduced preparation from 910 to 164 statements and from five master
+reads to one. The selected frame ranges matched.
 
 ## Private playback and hour-long audio
 

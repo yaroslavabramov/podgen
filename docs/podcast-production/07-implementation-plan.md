@@ -105,7 +105,7 @@ different operations, even when they wake the same worker.
 Keep one Python codebase. Deploy the API and worker processes independently.
 PostgreSQL owns durable commands and progress. Private object storage holds
 large payloads. The following order keeps paid dispatch disabled until the
-account, storage, queue and spending checks work together.
+account, storage, queue and provider limits work together.
 
 - [x] **B1. Define the API and account boundary.** Specify session, workspace,
   show, episode, preview, progress, pause, resume, playback and error contracts
@@ -128,17 +128,19 @@ account, storage, queue and spending checks work together.
   backups. Test interruption, deletion and restore across separate hosts.
 - [ ] **B4. Separate execution from HTTP.** Move the [consumer](../../backend/src/podgen/web/worker.py)
   out of API startup. Claim jobs across projects with bounded concurrency,
-  per-project fairness and separate capacity for previews. Use renewable claims
-  and reject stale completions. Persist the next poll time and release the worker
+  per-project fairness and separate capacity for previews, acceptance and due
+  research polls. Use renewable claims and reject stale completions.
+  Persist the next poll time and release the worker
   while research is pending. A pending status check must not enter episode
   production, build a writing context, or advance the episode revision.
   Recheck permission, pause state and budget before
   dispatch. Test worker death, duplicate delivery, graceful shutdown, queued
   cancellation and recovery without racing another active worker.
-- [ ] **B5. Bound provider work.** Preserve server limits, explicit retries
+- [x] **B5. Bound provider work.** Preserve server limits, explicit retries
   after confirmed refusals, unique physical request IDs and the global stop
   switch. Test worker loss, repeated delivery and recovery from saved receipts.
-  Owners and editors can launch work. Viewers have read access.
+  Owners and editors can launch work. Viewers have read access. See the
+  [editor order and retry checks](../../evals/reports/hosted.md#first-playback-and-retries).
 - [x] **B6. Rehearse release.** Set a tested concurrency limit from a mixed
   workload of long episodes, previews, status reads and playback. Record API
   latency percentiles, queue delay, throughput, database pool saturation, CPU,

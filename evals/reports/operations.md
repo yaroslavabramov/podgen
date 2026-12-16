@@ -4,8 +4,48 @@ On a retained episode with 53 documents, [production and export](#cost-before-ch
 used 9,760 client SQL statements, down from 13,949. A signed-in user opening
 the [episode list](hosted.md#account-and-library) used two. The
 [fixture comparison](#combined-candidate) isolates the cost of follow-up
-research. See [hosted qualification](hosted.md) for the worker, spending,
+research. See [hosted qualification](hosted.md) for the worker, provider limits,
 playback and recovery.
+
+## Execution after the architecture review
+
+The [document growth](../../backend/benchmarks/test_episode_operation_scaling.py)
+and [research handoff](../../backend/benchmarks/test_episode_handoffs.py)
+tests include production, export and resume. Two copies of the same PostgreSQL
+17 database ran the cases in the same order. Only the second was migrated to
+0058. Each pair used the same embedding model, local storage and simulated
+providers. Counts compare `8a2a3387` with `b8853e67`.
+
+| Operation | Client SQL before / after | Transactions before / after | Checkpoints in either run |
+| --- | ---: | ---: | ---: |
+| 1 document | 1,432 / 1,410 | 442 / 439 | 93 |
+| 8 documents | 1,824 / 1,725 | 540 / 516 | 93 |
+| 32 documents | 3,288 / 2,925 | 911 / 815 | 93 |
+| No extra research | 1,493 / 1,467 | 472 / 469 | 102 |
+| Four extra research jobs | 3,711 / 3,639 | 1,098 / 1,087 | 131 |
+
+The marginal cost per source fell from 56 to 45 statements. An extra research
+job still adds 543 on average, down from 554.5. These totals include the
+subsequent writing work. Every pair matched on provider calls, repository
+traffic and master digest. At 32 documents both runs read 5,729,176 bytes,
+published 3,221,821 and made one research call, 32 fetches, 17 counts,
+17 model submissions and one synthesis. The master was 432,102 bytes.
+
+Reuse the committed journal head and one request projection per count
+decision. Separate immutable input checks from fresh authorization.
+Profiling the same workload reduced next-head computations from 186 to 93
+and native count projections from 150 to 51. That profile included local
+reading-stage edits. The table uses clean source snapshots.
+
+At 32 documents PostgreSQL recorded 5,193 / 4,638 top-level calls,
+6,054 / 5,574 nested calls, 22,262 / 21,835 top-level rows and
+630,267 / 596,937 buffer hits. WAL grew from 4,342,305 to 4,402,258 bytes
+despite fewer records. With four extra jobs buffer hits also rose from
+399,033 to 406,620. A single pair cannot isolate page layout or checkpoint
+effects. Peak RSS for 32 documents was 1,101 / 1,186 MiB. Repeated CPU
+model loads varied widely. No memory or latency improvement is established.
+This comparison leaves retained production episodes, deep unrelated history,
+lock wait distributions and real provider latency unmeasured.
 
 ## Interface
 
