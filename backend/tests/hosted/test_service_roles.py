@@ -272,3 +272,22 @@ def test_catalog_can_prepare_release_and_withdraw_without_customer_credentials(
     for db in (roles.worker, roles.api):
         with db.transaction() as tx:
             _denied(tx, "INSERT INTO web_voice_catalog DEFAULT VALUES")
+
+
+def test_only_operator_can_retire_versions(restricted_roles):
+    from podgen.persistence.object_cleanup import _retire
+
+    roles, project = restricted_roles, uuid4()
+    with roles.owner.transaction() as tx:
+        query(tx, "INSERT INTO projects(project_id, namespace_kind) VALUES(:p,'tenant')", p=project)
+    assert _retire(roles.operator, project, "key", "old")
+    for role in (roles.worker, roles.api, roles.catalog):
+        with role.transaction() as tx:
+            assert (
+                query(
+                    tx, "SELECT version_id FROM retired_object_versions WHERE project_id=:p", p=project
+                ).scalar_one()
+                == "old"
+            )
+            _denied(tx, "INSERT INTO retired_object_versions SELECT * FROM retired_object_versions")
+            _denied(tx, "DELETE FROM retired_object_versions")

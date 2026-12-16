@@ -1,14 +1,12 @@
 """Publish verified bytes only after fresh authorization; no network inside SQL transactions."""
 
-from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 
-from .batch_insert import insert_rows
 from .blob_access import validate_identity
 from .blob_registration import acquire_bindings
 from .blob_registration import inspect_batch as _inspect_batch
 from .database import one
-from .media_integrity import register_media
+from .object_versions import publish_object
 from .read_authorization import object_io
 
 
@@ -36,16 +34,6 @@ def save_blob(repo, project_id, stream, media_type, **kwargs):
         return publish_staged(repo, project_id, [staged])[0]
 
 
-def _register(tx, project, new, staged):
-    if not new:
-        return []
-    rows = [dict(project_id=project, **ref.model_dump()) for ref in new.values()]
-    blocks = {(x.sha256, x.media_type): x.block_hashes for x in staged if x.block_hashes is not None}
-    if blocks:
-        return register_media(tx, project, rows, [blocks.get(key) for key in new])
-    return insert_rows(tx, "blobs", rows, on_conflict=True, returning=True)
-
-
 def publish_staged(repo, project, staged, *, publish=None, public_only=False):
     """One storage policy; optionally commit a receipt with its blob bindings.
 
@@ -58,7 +46,7 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
         raise ContractError("invalid_blob_publication_size")
     with repo.database.transaction() as tx:
         existing = _inspect_batch(repo, tx, project, staged, public_only=public_only)
-    published = {}
+    published, versions = {}, {}
     with object_io(repo):
         for item in staged:
             key = item.sha256, item.media_type
@@ -69,30 +57,14 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
                 repo.objects.verify_existing(project, existing[key], item)
                 published[key] = existing[key]
             else:
-                published[key] = repo.objects.publish(project, item)
+                published[key] = publish_object(repo.objects, project, item, versions)
 
     def acquire(tx):
-        return acquire_bindings(repo, tx, project, published, staged, public_only=public_only)
-
-    def scalar(tx):
-        current = _inspect_batch(repo, tx, project, staged, public_only=public_only)
-        new = {key: ref for key, ref in published.items() if key not in current}
-        inserted = _register(tx, project, new, staged)
-        winners = current | {
-            (row["sha256"], row["media_type"]): BlobRef(
-                **{key: row[key] for key in ("storage_key", "sha256", "byte_length", "media_type")}
-            )
-            for row in inserted
-        }
-        return commit(tx, winners)
+        return acquire_bindings(
+            repo, tx, project, published, staged, versions=versions, public_only=public_only
+        )
 
     def commit(tx, winners):
-        missing = [item for item in staged if (item.sha256, item.media_type) not in winners]
-        if missing:
-            # READ COMMITTED scalar writers can lose INSERT to a row committed
-            # after the first inspection. This fresh, race-only lookup checks the
-            # winner and current flags; RR receipt writers retry 40001 instead.
-            winners.update(_inspect_batch(repo, tx, project, missing, public_only=public_only))
         if any((item.sha256, item.media_type) not in winners for item in staged):
             raise ContractError("blob_publication_missing")
         changed = []
@@ -108,10 +80,10 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
 
     for attempt in range(3):
         try:
-            if publish is not None:
+            if publish is not None or published.keys() != existing.keys():
                 return publish_with_refresh(repo, project, commit, acquire=acquire)
             with repo.database.transaction() as tx:
-                return scalar(tx)
+                return commit(tx, _inspect_batch(repo, tx, project, staged, public_only=public_only))
         except _UnverifiedWinners as error:
             with object_io(repo):
                 for item, winner in error.changed:

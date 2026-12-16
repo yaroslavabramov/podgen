@@ -72,13 +72,16 @@ class S3ObjectStore(StagedObjectStore):
             raise ContractError("media_storage_unavailable") from error
 
     def publish(self, project_id, staged):
+        return self.publish_version(project_id, staged)[0]
+
+    def publish_version(self, project_id, staged):
         ref = staged.reference(project_id)
         head = self._head(project_id, ref)
         if head is not None:
             self._verify_head(project_id, ref, staged, head)
-            return ref
+            return ref, head.get("VersionId")
         try:
-            create(self, staged, ref)
+            return ref, create(self, staged, ref)
         except ClientError as exc:
             if error_code(exc) not in ("PreconditionFailed", "412", "ConditionalRequestConflict", "409"):
                 raise
@@ -87,7 +90,7 @@ class S3ObjectStore(StagedObjectStore):
             if head is None:
                 raise
             self._verify_head(project_id, ref, staged, head)
-        return ref
+            return ref, head.get("VersionId")
 
     def verify_existing(self, project_id, ref, staged):
         staged.matches(ref)

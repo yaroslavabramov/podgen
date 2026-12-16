@@ -224,6 +224,35 @@ The browser session lasts 12 hours. Login attempts expire after 10 minutes.
 Periodically run `podgen_admin purge-expired` until the reported count is zero.
 It deletes at most 1,000 expired records from each table per invocation.
 
+### Scheduled storage cleanup
+
+Use a dedicated versioned bucket and the matching primary database. Stop cleanup
+during restores, failover and rollback. Migrate through `0060_object_retirement`,
+apply privileges and drain every older writer, including offline publishers.
+An older writer cannot detect retirement. Confirm that backups do not need
+any unregistered keys. Keep multipart expiration separate.
+
+Supply `sweep_objects` as a private AWS credentials file with a default profile,
+readable by container UID 10001. Restrict it to the deployment bucket. Grant
+`ListBucket`, `ListBucketVersions`, `GetBucketVersioning` and `GetObjectVersion`.
+Only the maintenance principal should have `DeleteObjectVersion`. Keep delete
+permissions away from the API and worker. The [job](../../backend/deploy/sweep-storage.sh)
+runs a one-off operator container. It never receives the provider credentials.
+
+Use the same deployment environment as Compose. Set `PODGEN_RETENTION_DAYS` to
+a positive number of whole days exceeding the longest backup recovery, upload
+and retry window. Review the dry run and pin the exact bucket name in the
+scheduler. Run the second command daily with overlapping runs disabled. Alert
+on nonzero exit and persist the JSON counts. Omit `--apply-to` for audits.
+
+```sh
+deploy/sweep-storage.sh
+deploy/sweep-storage.sh --apply-to "$PODGEN_BUCKET"
+```
+
+See [version retirement](blob-publication.md#version-retirement) for scope
+and crash recovery.
+
 ## Pilot and operations
 
 - Before enabling external generation, configure the same generation limits

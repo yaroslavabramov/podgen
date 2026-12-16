@@ -9,6 +9,7 @@ from uuid import UUID
 from podgen.domain.canonical import load_unique_json
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database, one, query
+from podgen.persistence.object_cleanup import sweep_storage
 from podgen.persistence.repository import Repository
 from podgen.persistence.storage_inventory import verify_restore
 from podgen.runtime_config import runtime_value
@@ -102,6 +103,10 @@ def main(argv=None):
         "verify-storage", help="Read all objects of an isolated, quiescent hosted restore"
     )
     verify.add_argument("--config", type=Path, required=True)
+    sweep = sub.add_parser("sweep-storage", help="Inspect unbound S3 versions, optionally retire them")
+    sweep.add_argument("--config", type=Path, required=True)
+    sweep.add_argument("--older-than-days", type=int, required=True)
+    sweep.add_argument("--apply-to", metavar="BUCKET", help="Delete eligible versions in this exact bucket")
     sub.add_parser("spending-status")
     for name in ("suspend", "reinstate", "pause-spending", "resume-spending", "isolate-restore"):
         command = sub.add_parser(name)
@@ -122,13 +127,25 @@ def main(argv=None):
         if args.action == "install":
             pack = Bundle.model_validate(load_unique_json(args.pack.read_bytes())).check()
             print("Installed", install(database, pack, args.bundle_hash), "workspace packs")
-        elif args.action == "verify-storage":
+        elif args.action in ("verify-storage", "sweep-storage"):
             config = WebConfig.load(args.config, worker=True)
             if not config.hosted:
                 raise ContractError("expected_hosted_installation")
             objects = open_store(config.objects)
             try:
-                print(verify_restore(database, objects))
+                if args.action == "verify-storage":
+                    print(verify_restore(database, objects))
+                else:
+                    print(
+                        json.dumps(
+                            sweep_storage(
+                                database,
+                                objects,
+                                older_than_days=args.older_than_days,
+                                apply_to=args.apply_to,
+                            )
+                        )
+                    )
             finally:
                 objects.close()
         elif args.action == "spending-status":

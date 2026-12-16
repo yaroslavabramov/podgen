@@ -1,32 +1,18 @@
 """Real S3-compatible provider test; skipped explicitly without endpoint configuration."""
 
 import io
-import os
-from uuid import uuid4
 
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.persistence.objects import S3ObjectStore
+from tests.support.s3 import versioned_store as versioned_store
 
 
-def test_real_s3_complete_bytes_checksums_versions_and_repository(database, scope, repo, producer):
-    endpoint = os.environ.get("PODGEN_TEST_S3_ENDPOINT")
-    if not endpoint:
-        pytest.skip("PODGEN_TEST_S3_ENDPOINT is unset: real S3 integration not run")
-    import boto3
-
-    client = boto3.client(
-        "s3",
-        endpoint_url=endpoint,
-        aws_access_key_id="podgen-test",
-        aws_secret_access_key="podgen-test-only-password",
-        region_name="us-east-1",
-    )
-    bucket = "podgen-wp01-" + uuid4().hex
-    client.create_bucket(Bucket=bucket)
-    client.put_bucket_versioning(Bucket=bucket, VersioningConfiguration={"Status": "Enabled"})
-    objects = S3ObjectStore(client, bucket)
+def test_real_s3_complete_bytes_checksums_versions_and_repository(
+    database, scope, repo, producer, versioned_store
+):
+    objects = versioned_store
+    client, bucket = objects.client, objects.bucket
     payload = ("ТЕСТОВЫЕ байты 🛰️\0е\u0301\n" * 100000).encode()
     first = objects.put(scope[0], io.BytesIO(payload), "application/octet-stream")
     second = objects.put(

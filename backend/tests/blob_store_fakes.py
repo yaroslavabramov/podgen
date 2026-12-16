@@ -39,6 +39,9 @@ class Rows:
     def __iter__(self):
         return iter(self.rows)
 
+    def all(self):
+        return self.rows
+
     def first(self):
         return self.rows[0] if self.rows else None
 
@@ -67,6 +70,14 @@ class BlobDatabase:
             finally:
                 self.active.reset(token)
 
+    snapshot_transaction = transaction
+
+    def get_transaction(self):
+        return self
+
+    def get_nested_transaction(self):
+        return None
+
     def execute(self, statement, params=None):
         sql = " ".join(str(statement).split())
         self.queries[sql] += 1
@@ -81,9 +92,19 @@ class BlobDatabase:
             return Rows([{"exists": 1}] if self.classified else [])
         if sql.startswith("SELECT 1 FROM blob_access_revocations"):
             return Rows([{"exists": 1}] if self.revoked else [])
-        if sql.startswith("SELECT wanted.sha256"):
+        register = sql.startswith("WITH pinned AS") and "INSERT INTO blobs" in sql
+        if register or sql.startswith("SELECT wanted.sha256"):
             results = []
-            for wanted in json.loads(params["identities"]):
+            if register:
+                batch = [
+                    dict(project_id=params["p"], storage_key=k, sha256=h, byte_length=n, media_type=m)
+                    for k, h, n, m in zip(
+                        params["keys"], params["sha"], params["sizes"], params["types"], strict=True
+                    )
+                ]
+            else:
+                batch = json.loads(params["identities"])
+            for wanted in batch:
                 found = next(
                     (
                         row
@@ -94,10 +115,12 @@ class BlobDatabase:
                     ),
                     None,
                 )
+                if register and not found and self.role in params["writers"]:
+                    found = self.rows[params["p"], wanted["storage_key"]] = wanted
                 results.append(
                     dict(
                         sha256=wanted["sha256"],
-                        requested_media_type=wanted["media_type"],
+                        retired=False,
                         role=self.role,
                         storage_key=found["storage_key"] if found else None,
                         byte_length=found["byte_length"] if found else None,
@@ -124,49 +147,6 @@ class BlobDatabase:
                     and row["media_type"] in params["media"]
                 ]
             )
-        if sql.startswith("INSERT INTO blobs") and params is None:
-            params = statement.compile().params
-            inserted = []
-            for index in range(sum(key.startswith("project_id_m") for key in params)):
-                row = {
-                    key: params[f"{key}_m{index}"]
-                    for key in ("project_id", "storage_key", "sha256", "byte_length", "media_type")
-                }
-                duplicate = any(
-                    (p, r["sha256"], r["media_type"]) == (row["project_id"], row["sha256"], row["media_type"])
-                    for (p, _), r in self.rows.items()
-                )
-                if not duplicate:
-                    self.rows[row["project_id"], row["storage_key"]] = row
-                    inserted.append(row)
-            return Rows(inserted if "RETURNING" in sql else [])
-        if sql.startswith("SELECT * FROM blobs"):
-            return Rows(
-                [
-                    r
-                    for (project, key), r in self.rows.items()
-                    if project == params["p"]
-                    and (
-                        key == params["k"]
-                        if "k" in params
-                        else (r["sha256"], r["media_type"]) == (params["sha"], params["m"])
-                    )
-                ]
-            )
-        if sql.startswith("INSERT INTO blobs"):
-            duplicate = any(
-                (p, r["sha256"], r["media_type"]) == (params["p"], params["sha"], params["media"])
-                for (p, _), r in self.rows.items()
-            )
-            if not duplicate:
-                self.rows[(params["p"], params["key"])] = dict(
-                    project_id=params["p"],
-                    storage_key=params["key"],
-                    sha256=params["sha"],
-                    byte_length=params["n"],
-                    media_type=params["media"],
-                )
-            return Rows([])
         raise AssertionError(sql)
 
 

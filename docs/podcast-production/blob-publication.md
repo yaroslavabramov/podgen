@@ -16,7 +16,7 @@ Two concurrent writers may both transfer bytes, particularly multipart parts, bu
 
 ## Failure boundaries
 
-A successful object write followed by failed or denied database publication can leave **one unregistered content-addressed object**. A retry verifies and reuses it. It is deliberately not deleted on failure: another publisher may already reference the same object. Rolling deployment alongside an old random-key writer can also leave that one unused deterministic object when the legacy writer wins the DB constraint. This change prevents repeated duplicate accumulation; it does not implement garbage collection or remove historical orphans.
+A successful object write followed by failed or denied database publication can leave **one unregistered content-addressed object**. A retry verifies and reuses it. It is deliberately not deleted on failure: another publisher may already reference the same object. Rolling deployment alongside an old random-key writer can also leave that one unused deterministic object when the legacy writer wins the DB constraint. The maintenance job can retire an abandoned deterministic version after the recovery window.
 
 Owned multipart uploads are aborted on ordinary errors, including losing a conditional race. Process death, a lost create-upload response, or a failed abort can leave incomplete parts. Deployments need an S3 `AbortIncompleteMultipartUpload` lifecycle rule. A process killed during local staging can leave `.upload-*` files; cleanup of abandoned staging and unregistered objects still requires reconciliation with a safety window. The existing platform lifecycle contract remains in effect.
 
@@ -64,6 +64,25 @@ or grant spans the remote read. A saved waveform requires only a storage
 availability check for the audio. Script timing comes from its own authorized
 timeline.
 
+## Version retirement
+
+The [scheduled sweep](hosted-deployment.md#scheduled-storage-cleanup) scans
+current keys one S3 page at a time. It checks old content-addressed keys against
+both `blobs` and `execution_objects` in batches. Unknown projects, legacy paths,
+multiple versions, delete markers and missing or inconsistent upload metadata
+are outside its scope. It never downloads the body.
+
+For each candidate the operator takes the same project write lock as the
+publishers, rereads both catalogs under READ COMMITTED and records the exact
+version in `retired_object_versions`. Only after commit does it request deletion
+of that version. A publisher that registered first keeps its object. A publisher
+that verified the retired version before losing the lock rolls back its whole
+registration, including any private receipt. Concurrent repeatable-read writers
+retry SQL on serialization failure. A retry of the sweep can finish a failed or
+uncertain delete. Reuploading the same bytes creates an independent version.
+Keep retirement records with the project, including through restore. The table
+grows by one row per retired version.
+
 ## Retention and restore
 
 - **Worker scratch.** Give each worker private temporary space. A job keeps
@@ -76,8 +95,8 @@ timeline.
 - **Failed writes.** Set the incomplete multipart expiry later than the longest
   allowed active upload. After a crash, clean named staging files only after
   the owning process has stopped. Quarantine unregistered keys for longer than
-  the upload and retry window. Before removal, exclude active writers and
-  reconcile against current blob rows, historical keys and every retained backup.
+  the upload and retry window. Use version retirement for eligible S3 objects. For manual cleanup,
+  exclude active writers and reconcile historical keys and retained backups.
   Avoid a bucket-wide expiry rule on completed objects.
 - **Shared and archived data.** Keep published objects and their versions while
   any live, archived or recoverable record refers to them. Archiving an episode

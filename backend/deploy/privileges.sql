@@ -126,4 +126,6 @@ GRANT SELECT ON projects, project_members, blobs, blob_access_revocations, media
 GRANT INSERT ON runtime_records, runtime_links, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs,
   blobs, media_block_hashes, evaluator_blob_classifications, evaluator_protected_hashes TO podgen_catalog;
 GRANT SELECT, INSERT ON web_voice_samples, web_voice_catalog, web_voice_catalog_revocations TO podgen_catalog;
+GRANT SELECT ON retired_object_versions TO podgen_api, podgen_worker, podgen_catalog, podgen_operator;
+GRANT INSERT ON retired_object_versions TO podgen_operator;
 COMMIT;

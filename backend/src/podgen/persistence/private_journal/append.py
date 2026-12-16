@@ -5,6 +5,7 @@ from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import json_text, one
 from podgen.persistence.execution import live
 from podgen.persistence.execution.live_query import authorization_for
+from podgen.persistence.object_versions import retired
 from podgen.persistence.project_access import LOCK_MEMBER, allows_evaluation
 
 from .encoding import JSON_COLUMNS
@@ -91,7 +92,7 @@ def _episode(repo, project, params):
     )
 
 
-def append(tx, repo, project, publication, *, uploaded):
+def append(tx, repo, project, publication, *, uploaded, versions):
     """The fence serializes grants and privacy. The head fences all charge and parent facts."""
     command = publication.command
     row = publication.row
@@ -102,6 +103,7 @@ def append(tx, repo, project, publication, *, uploaded):
     tables, catalog_result, objects = catalog(
         list(dict.fromkeys(o.reference for o in command.objects.values()))
     )
+    retirement, bindings = retired(versions)
     collision = _COLLISION if row["archive_ids"] else "false"
     result = one(
         tx,
@@ -122,12 +124,13 @@ def append(tx, repo, project, publication, *, uploaded):
               AND NOT denied AND allowed AND cardinality(stale_sets)=0
         ), appended AS ({entry}), advanced AS ({advance})
         {tables}
-        SELECT c.*,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}
+        SELECT c.*,{retirement} AS retired,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}
         FROM checked c""",
         **params,
         **values,
         **fields,
         **objects,
+        **bindings,
         r=command.run_id,
         expected=command.expected_revision,
         adopting=command.kind == "legacy_adopted",
@@ -139,6 +142,8 @@ def append(tx, repo, project, publication, *, uploaded):
     if result["current_revision"] == command.expected_revision:
         if result["collision"]:
             raise Conflict("private_archive_reference_already_owned")
+        if result["retired"]:
+            raise Conflict("storage_version_retired")
         if result["mismatch"]:
             raise Conflict("private_object_reused_with_different_identity")
         if result["saved_revision"] != publication.head["revision"]:

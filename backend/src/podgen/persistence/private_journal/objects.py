@@ -6,6 +6,7 @@ from contextlib import ExitStack
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
+from podgen.persistence.object_versions import publish_object
 from podgen.persistence.read_authorization import require_external_boundary
 
 from .contracts import PrivateBytes
@@ -27,6 +28,7 @@ def upload(repo, project, values):
     require_external_boundary()
     if len(values) > 64:
         raise ContractError("private_object_batch_too_large")
+    versions = {}
     with ExitStack() as stack:
         staged = [
             stack.enter_context(
@@ -41,9 +43,10 @@ def upload(repo, project, values):
             for value in values
         ]
         for value, item in zip(values, staged, strict=True):
-            ref = repo.objects.publish(project, item)
+            ref = publish_object(repo.objects, project, item, versions)
             if ref != value.reference:
                 raise ContractError("private_object_identity_mismatch")
+    return versions
 
 
 def catalog(references):

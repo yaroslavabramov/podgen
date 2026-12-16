@@ -82,16 +82,17 @@ def _preflight(repo, project, command, body, fingerprint):
 
 def _publish(repo, project, command, body, fingerprint):
     values = {obj.reference: obj for obj in command.objects.values() if isinstance(obj, PrivateBytes)}
+    versions = {}
     staged = None
     if values:
         staged = _preflight(repo, project, command, body, fingerprint)
-        upload(repo, project, list(values.values()))
+        versions = upload(repo, project, list(values.values()))
 
     def acquire(tx):
         # The preflight data remains valid only if the whole run has the
         # expected revision. A changed revision cannot apply a stale delta.
         publication = staged or _prepare(repo, tx, project, command, body, fingerprint)
-        result = append(tx, repo, project, publication, uploaded=staged is not None)
+        result = append(tx, repo, project, publication, uploaded=staged is not None, versions=versions)
         if staged is not None:
             # A rebuilt input generation must still declare these exact bindings.
             bindings.validate(tx, project, command, publication.basis.parents)

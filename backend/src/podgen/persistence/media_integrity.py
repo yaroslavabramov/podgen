@@ -58,11 +58,6 @@ def media_registration(project, rows, checksums, *, source="batch"):
     )
 
 
-def register_media(tx, project, rows, checksums):
-    sql, params = media_registration(project, rows, checksums)
-    return list(query(tx, f"WITH {MEDIA_BATCH},{sql} SELECT * FROM added", **params).mappings())
-
-
 def _lookup(tx, project, ref):
     row = one(
         tx,

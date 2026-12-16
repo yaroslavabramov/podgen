@@ -1,11 +1,12 @@
 """One identity and access policy before storage and at the publication fence."""
 
 from podgen.domain.contracts.common import BlobRef
-from podgen.domain.errors import AccessDenied
+from podgen.domain.errors import AccessDenied, Conflict
 
 from .blob_access import validate_identity
 from .database import json_text, query
 from .media_integrity import MEDIA_BATCH, media_registration
+from .object_versions import retired
 from .project_access import LOCK_MEMBER, WRITE_ROLES
 
 _INSPECT = """
@@ -57,7 +58,7 @@ def inspect_batch(repo, tx, project, staged, *, public_only=False):
     return _checked(repo, rows, public_only=public_only)
 
 
-def acquire_bindings(repo, tx, project, published, staged, *, public_only=False):
+def acquire_bindings(repo, tx, project, published, staged, *, versions, public_only=False):
     """Lock the member, inspect winners and register new bytes in one snapshot.
 
     The transaction rolls back on any failed identity check. A competing
@@ -70,6 +71,7 @@ def acquire_bindings(repo, tx, project, published, staged, *, public_only=False)
         [blocks[key] for key in published],
         source="candidates",
     )
+    retirement, bindings = retired(versions)
     inspection = _INSPECT.format(batch="batch", member="member")
     rows = (
         query(
@@ -79,15 +81,19 @@ def acquire_bindings(repo, tx, project, published, staged, *, public_only=False)
             SELECT b.* FROM batch b JOIN inspected i USING(sha256,media_type)
             WHERE i.storage_key IS NULL AND i.role=ANY(:writers)
         ), {registration}
-        SELECT i.sha256,i.media_type,i.role,i.evaluator_only,i.access_revoked,
+        SELECT {retirement} AS retired, i.sha256,i.media_type,i.role,i.evaluator_only,i.access_revoked,
             COALESCE(i.storage_key,a.storage_key) AS storage_key,
             COALESCE(i.byte_length,a.byte_length) AS byte_length
         FROM inspected i LEFT JOIN added a USING(sha256,media_type)""",
             actor=repo.actor_id,
             writers=list(WRITE_ROLES),
             **params,
+            **bindings,
         )
         .mappings()
         .all()
     )
-    return dict(role=rows[0]["role"]), _checked(repo, rows, public_only=public_only)
+    checked = _checked(repo, rows, public_only=public_only)
+    if rows[0]["retired"]:
+        raise Conflict("storage_version_retired")
+    return dict(role=rows[0]["role"]), checked

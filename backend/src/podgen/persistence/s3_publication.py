@@ -31,8 +31,8 @@ def create(store, staged, ref):
                 ChecksumSHA256=full_checksum(staged),
             )
         check_receipt(response, full_checksum(staged))
-    else:
-        multipart(store, staged, ref, size, metadata)
+        return response.get("VersionId")
+    return multipart(store, staged, ref, size, metadata)
 
 
 def multipart(store, staged, ref, size, metadata):
@@ -71,6 +71,7 @@ def multipart(store, staged, ref, size, metadata):
         )
         check_receipt(response, composite)
         succeeded = True
+        return response.get("VersionId")
     finally:
         if not succeeded:
             # This upload ID is ours; the final content key may belong to another publisher.

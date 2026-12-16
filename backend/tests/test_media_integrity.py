@@ -56,7 +56,7 @@ def test_mixed_publication_commits_audio_only_in_the_original_sql(repo, scope):
         finally:
             event.remove(repo.database.engine, "before_cursor_execute", count)
         assert a == repeated and a != b
-        assert len(statements) == 3
+        assert len(statements) == 2
         assert "INSERT INTO blobs" in statements[-1] and "INSERT INTO media_block_hashes" in statements[-1]
         assert blob_publication.publish_staged(repo, p, batch) == [a, b, a, c]
     assert saved(repo, p) == {a.storage_key: hashes(raw), c.storage_key: b""}
@@ -97,20 +97,20 @@ def test_overlapping_block_reads_preserve_disjoint_slices_across_batches(repo, s
 def test_only_the_committed_audio_winner_publishes_checksums(repo, scope, monkeypatch):
     p, _ = scope
     raw = b"sample"
-    rendezvous, register = Barrier(2), blob_publication.register_media
+    rendezvous, register = Barrier(2), repo.objects.publish
 
-    def together(*args):
+    def together(*args, **kwargs):
         rendezvous.wait(10)
-        return register(*args)
+        return register(*args, **kwargs)
 
     def submit(_):
         return repo.save_blob(p, io.BytesIO(raw), "audio/wav")
 
-    monkeypatch.setattr(blob_publication, "register_media", together)
+    monkeypatch.setattr(repo.objects, "publish", together)
     with ThreadPoolExecutor(max_workers=2) as pool:
         a, b = pool.map(submit, range(2))
     assert a == b and saved(repo, p) == {a.storage_key: hashes(raw)}
-    monkeypatch.setattr(blob_publication, "register_media", register)
+    monkeypatch.setattr(repo.objects, "publish", register)
 
     def reject(tx, refs):
         assert one(tx, "SELECT 1 FROM media_block_hashes WHERE storage_key=:k", k=refs[0].storage_key)
