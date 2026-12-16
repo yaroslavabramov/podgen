@@ -4,13 +4,14 @@ import json
 from collections import defaultdict
 
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.inputs import bind, publish_with_refresh
 from podgen.persistence.private_journal import access, state
 from podgen.persistence.private_journal.lineage import lineage
 from podgen.persistence.read_authorization import read_connection
+from podgen.runtime.evaluation.contracts import run_manifest_ref
 
 
 class ExecutionSession:
@@ -27,12 +28,17 @@ class ExecutionSession:
         self._charge_run, self._charge_step, self._charges = None, None, {}
 
     def prepare(self, run_id, *, evaluation=(), generation=()):
-        roots = [
-            dict(purpose=purpose, ref=ref.model_dump(mode="json"))
-            for purpose, refs in (("evaluation", evaluation), ("generation", generation))
-            for ref in refs
-        ]
-        technical = [ref for ref in evaluation if isinstance(ref, RuntimeRef)]
+        known = self.sets.get(run_id)
+        existing = {digest(root) for root in known["roots"]} if known else set()
+        roots, technical = [], []
+        for purpose, refs in (("evaluation", evaluation), ("generation", generation)):
+            for ref in refs:
+                root = dict(purpose=purpose, ref=ref.model_dump(mode="json"))
+                if digest(root) in existing:
+                    continue
+                roots.append(root)
+                if purpose == "evaluation" and isinstance(ref, RuntimeRef):
+                    technical.append(ref.record_id)
         if technical:
             with read_connection(self.repo) as tx:
                 rows = list(
@@ -41,7 +47,7 @@ class ExecutionSession:
                         """SELECT run_id,input_set_id,archive_ids FROM execution_entries
                     WHERE project_id=:p AND archive_ids && CAST(:ids AS uuid[])""",
                         p=self.project,
-                        ids=[ref.record_id for ref in technical],
+                        ids=technical,
                     ).mappings()
                 )
                 private = {str(identity) for row in rows for identity in row["archive_ids"]}
@@ -57,13 +63,9 @@ class ExecutionSession:
                 for owner, inputs in owners.items():
                     access.input_sets(self.repo, tx, self.project, owner, [(key, False) for key in inputs])
             roots = [root for root in roots if root["ref"].get("record_id") not in private]
-        known = self.sets.get(run_id)
         if known and not roots:
             return known
-        existing = {digest(root) for root in known["roots"]} if known else set()
-        if known and all(digest(root) in existing for root in roots):
-            return known
-        if not roots and known is None:
+        if not roots:
             with read_connection(self.repo) as tx:
                 latest = one(
                     tx,
@@ -94,7 +96,16 @@ class ExecutionSession:
         return self.sets[run_id]
 
     def prepare_context(self, run_id, context):
-        return self.prepare(run_id, evaluation=[ref for _, _, ref in walk_values(context)])
+        refs = list(dict.fromkeys(ref for _, _, ref in walk_values(context)))
+        if run_manifest_ref(run_id) in refs:
+            # The manifest already contributes these exact bindings. The checkpoint
+            # rejects a substituted prompt/profile instead of admitting it as a new input.
+            refs = [
+                ref
+                for ref in refs
+                if not isinstance(ref, ArtifactRef) or ref.kind not in {"ModelProfile", "PromptDefinition"}
+            ]
+        return self.prepare(run_id, evaluation=refs)
 
     def current_head(self, run_id):
         if self._head_run != run_id:

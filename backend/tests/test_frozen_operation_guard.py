@@ -70,3 +70,28 @@ def test_boundary_reauthorizes_frozen_references_without_rebuilding_materials(
         withdraw_blob(repo, project, BlobRef.model_validate(materials.document_bindings[spec.key]["blob"]))
     with pytest.raises(AccessDenied):
         guard()
+
+
+def test_manifest_reuses_bound_profile_and_rejects_substitution(repo, scope):
+    from podgen.domain.errors import ContractError
+    from podgen.runtime.evaluation.contracts import run_manifest_ref
+    from tests.support.model_step_publication import create_run
+
+    journal, command, _ = create_run(repo, scope)
+    run_id = command.run_id
+    manifest = run_manifest_ref(run_id)
+    bound = journal.execution.prepare(run_id, evaluation=[manifest])
+
+    def prepare(profile):
+        return journal.prepare_initial(
+            run_id,
+            "draft",
+            {"input": []},
+            dict(manifest_ref=manifest.model_dump(mode="json"), profile_ref=profile.model_dump(mode="json")),
+        )
+
+    unrelated = create_profile(repo, scope[0], model="different-model", context_limit=100000).ref
+    with pytest.raises(ContractError, match="unbound_private_checkpoint_source"):
+        prepare(unrelated)
+    prepare(command.writer_profile_ref)
+    assert journal.execution.sets[run_id]["set_id"] == bound["set_id"]

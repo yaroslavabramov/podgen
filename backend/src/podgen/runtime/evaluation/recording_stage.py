@@ -31,7 +31,7 @@ from podgen.writing.recording_views import role_views
 
 from . import model_turns
 from .compiler import COMPILER_VERSION, validate_profile
-from .contracts import RunFailure
+from .contracts import RunFailure, run_manifest_ref
 from .profiles import load_assignment
 from .recording_contract import (
     KEY,
@@ -158,9 +158,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     root = journal.invocation(command.run_id, "draft")
     if root is None:
         context = dict(
-            manifest_ref=RuntimeRef(
-                record_kind="context_assembly", record_id=uuid5(command.run_id, "manifest")
-            ).model_dump(mode="json"),
+            manifest_ref=run_manifest_ref(command.run_id).model_dump(mode="json"),
             profile_ref=command.writer_profile_ref.model_dump(mode="json"),
             prompt_ref=pinned["prompt_refs"][conversation.first_role],
             materials_hash=manifest["materials_hash"],

@@ -16,7 +16,7 @@ from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import text_projections
 
 from .attempts import validate_lineage
-from .contracts import command_payload
+from .contracts import command_payload, run_manifest_ref
 
 
 class EvaluationJournal:
@@ -132,7 +132,7 @@ class EvaluationJournal:
             if previous["input_fingerprint"] != fingerprint:
                 raise Conflict("run_id_reused_with_different_input")
             return self.manifest(command.run_id)
-        ref = RuntimeRef(record_kind="context_assembly", record_id=uuid5(command.run_id, "manifest"))
+        ref = run_manifest_ref(command.run_id)
 
         def write(tx):
             self.authorize(tx)

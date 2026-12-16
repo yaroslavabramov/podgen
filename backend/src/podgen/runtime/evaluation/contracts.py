@@ -1,5 +1,6 @@
 from decimal import Decimal
 from typing import Annotated, Literal
+from uuid import uuid5
 
 from pydantic import AfterValidator, Field, StringConstraints, field_validator, model_validator
 
@@ -7,6 +8,11 @@ from podgen.domain.contracts.common import UUID, ArtifactRef, Contract, Positive
 from podgen.domain.errors import RunFailure as RunFailure
 from podgen.writing.behavior import CANDIDATES, NARRATIVES, PRODUCTION, ProfileName
 from podgen.writing.recording import RecordingSpec
+
+
+def run_manifest_ref(run_id: UUID) -> RuntimeRef:
+    return RuntimeRef(record_kind="context_assembly", record_id=uuid5(run_id, "manifest"))
+
 
 Stage = Literal[
     "draft",

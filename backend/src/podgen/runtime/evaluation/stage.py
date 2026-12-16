@@ -1,7 +1,6 @@
 """One whole-episode role: compile pinned inputs, invoke, validate and commit its complete output."""
 
 from dataclasses import dataclass
-from uuid import uuid5
 
 from pydantic import ValidationError
 
@@ -17,7 +16,7 @@ from podgen.writing.projection_versions import manifest_version, script_handoff
 
 from . import author_material, source_tool_contract
 from .compiler import COMPILER_VERSION, compile_request
-from .contracts import RunFailure
+from .contracts import RunFailure, run_manifest_ref
 from .profiles import load_assignment
 from .review_repair import apply_anchor_repair, prepare_anchor_repair
 from .scripts import script_view
@@ -107,9 +106,7 @@ def execute_stage(
             own_plan=own_plan,
         )
     context = dict(
-        manifest_ref=RuntimeRef(
-            record_kind="context_assembly", record_id=uuid5(command.run_id, "manifest")
-        ).model_dump(mode="json"),
+        manifest_ref=run_manifest_ref(command.run_id).model_dump(mode="json"),
         profile_ref=profile_ref.model_dump(mode="json"),
         prompt_ref=prompt_ref.model_dump(mode="json"),
         materials_hash=manifest["materials_hash"],

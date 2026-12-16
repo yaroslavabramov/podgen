@@ -2,10 +2,10 @@
 
 import json
 from collections import Counter
-from uuid import uuid5
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
+from podgen.runtime.evaluation.contracts import run_manifest_ref
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences
 
@@ -19,7 +19,7 @@ class AliasedNames(dict):
 def frozen_names(journal, run_id, manifest):
     if manifest.get("input_contract") != "editorial-role-packets/1":
         return None
-    ref = RuntimeRef(record_kind="context_assembly", record_id=uuid5(run_id, "manifest"))
+    ref = run_manifest_ref(run_id)
     return names_from_materials(
         manifest, journal.read_blob(ref, BlobRef.model_validate(manifest["materials_blob"]))
     )

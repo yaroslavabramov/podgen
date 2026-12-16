@@ -15,7 +15,7 @@ from podgen.writing.projection_versions import manifest_version
 
 from . import source_tool_contract
 from .compiler import response_request
-from .contracts import RunFailure
+from .contracts import RunFailure, run_manifest_ref
 from .plan_editing import stage as editing
 from .plan_target_recovery import apply_plan_target_repair
 from .planning_response import interpret_response, validate_planning
@@ -89,9 +89,7 @@ def execute_planning_stage(
     candidate_hash = digest(candidate) if candidate is not None else None
     profile_ref = profile_for(command, stage)
     context = dict(
-        manifest_ref=RuntimeRef(
-            record_kind="context_assembly", record_id=uuid5(command.run_id, "manifest")
-        ).model_dump(mode="json"),
+        manifest_ref=run_manifest_ref(command.run_id).model_dump(mode="json"),
         profile_ref=profile_ref.model_dump(mode="json"),
         prompt_ref=manifest["prompt_refs"][stage],
         materials_hash=manifest["materials_hash"],

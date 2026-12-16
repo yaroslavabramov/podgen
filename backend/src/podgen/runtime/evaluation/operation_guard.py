@@ -5,6 +5,7 @@ from copy import deepcopy
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
+from podgen.runtime.evaluation.contracts import run_manifest_ref
 from podgen.runtime.evaluation.research_inputs import ResearchMaterials
 
 
@@ -54,7 +55,9 @@ class OperationGuard:
             else [self.command.author_ref, *(doc.ref for doc in self.materials.documents)]
         )
         admissions = tuple(self.admission_refs())
-        evaluation = list(admissions)
+        # The manifest owns the profiles and prompts for the entire run.
+        manifest = run_manifest_ref(self.command.run_id)
+        evaluation = [manifest, *admissions]
         fixed = getattr(self.materials, "fixed_ref", None)
         if fixed is not None:
             # Native accepted plan clearances retain their evaluator audience.

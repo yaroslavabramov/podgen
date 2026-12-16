@@ -1,13 +1,13 @@
 """Prepare a pinned reading assignment or bind the exact archived request."""
 
 from dataclasses import dataclass
-from uuid import uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.contracts.configuration import ModelProfile
 from podgen.domain.errors import Conflict
 from podgen.runtime.evaluation import source_tool_contract
+from podgen.runtime.evaluation.contracts import run_manifest_ref
 from podgen.runtime.models import reader_transport
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.writing import author_plan, fact_context, prompt_cache, source_passages
@@ -114,9 +114,7 @@ def prepare(journal, generation, command, manifest, materials, source):
         reading_refs=reading_refs if base == "revise" else None,
         profile_ref=profile_ref.model_dump(mode="json"),
         prompt_ref=manifest["prompt_refs"][stage],
-        manifest_ref=RuntimeRef(
-            record_kind="context_assembly", record_id=uuid5(command.run_id, "manifest")
-        ).model_dump(mode="json"),
+        manifest_ref=run_manifest_ref(command.run_id).model_dump(mode="json"),
         materials_hash=manifest["materials_hash"],
     )
     if references is not None:
