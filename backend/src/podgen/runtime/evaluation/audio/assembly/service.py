@@ -1,7 +1,6 @@
 from podgen.audio.assembly.maps import final_master_map
-from podgen.audio.assembly.pcm import concatenate, read
-from podgen.audio.media.processing import decode, master_playback, tools
-from podgen.audio.synthesis.contracts import SynthesizedAudio
+from podgen.audio.assembly.pcm import concatenate, layout
+from podgen.audio.media.processing import master_playback, tools, verify_assembly
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 
@@ -18,20 +17,16 @@ def build(journal, config, *, samples=None, outcomes=()):
             return journal.ref(key + ":result").model_dump(mode="json")
         if manifest["tool_versions"] != tools():
             raise Conflict("assembly_tool_versions_changed_create_new_assembly")
-        inputs = [
+        inputs = (
             journal.base.read_blob(ref, BlobRef.model_validate(p["audio_blob"]))
             for ref, p in zip(config.part_result_refs, manifest["parts"], strict=True)
-        ]
-        master, proof = concatenate(inputs)
-        verified, metrics = decode(
-            SynthesizedAudio(master, "audio/wav", proof["sample_rate_hz"], "wav", None, {}, "assembled_pcm")
         )
-        if read(verified)[2] != read(master)[2] or metrics["sample_frames"] != proof["sample_frames"]:
-            raise ContractError("assembly_full_decode_changed_pcm")
+        master, proof = concatenate(inputs)
+        metrics = verify_assembly(master, proof)
         playback, normalization, final_metrics = master_playback(
             master, config.preferred_lufs, config.true_peak_dbtp, config.headroom_db
         )
-        playback_params, playback_frames, _ = read(playback)
+        playback_params, playback_frames = layout(playback)
         rate = proof["sample_rate_hz"]
         playback_rate = playback_params[2]
         source_map = [

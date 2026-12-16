@@ -5,10 +5,10 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from podgen.audio.synthesis.contracts import SynthesizedAudio
 from podgen.domain.errors import ContractError
 
-from .decoding import decode
+from .decoding import decode as decode
+from .decoding import inspect_decode
 from .decoding import wav_pcm16 as wav_pcm16
 from .ffmpeg import VERSION, measure, run
 from .ffmpeg import probe as probe
@@ -41,6 +41,7 @@ def _playback_source(decoded):
                 str(converted),
             ]
         )
+        source.unlink()
         measured = measure(converted)
         yield converted, measured
 
@@ -75,6 +76,7 @@ def _apply_gain(converted, measured, target_lufs, true_peak):
             str(target),
         ]
     )
+    converted.unlink()
     return target, gain
 
 
@@ -105,15 +107,25 @@ def normalize(decoded, target_lufs, true_peak):
         )
 
 
+def verify_assembly(master, proof):
+    with tempfile.TemporaryDirectory(prefix="podgen-assembly-") as folder:
+        source = Path(folder) / "assembly.wav"
+        source.write_bytes(master)
+        metrics = inspect_decode(
+            source, Path(folder) / "decoded.wav", proof["sample_rate_hz"], expected_pcm=proof["pcm_sha256"]
+        )
+        if metrics["sample_frames"] != proof["sample_frames"]:
+            raise ContractError("assembly_full_decode_changed_pcm")
+        return metrics
+
+
 def master_playback(decoded, preferred_lufs, true_peak, headroom):
     with _playback_source(decoded) as (converted, measured):
         ceiling = float(measured["input_i"]) + true_peak - float(measured["input_tp"]) - headroom
         target_lufs = math.floor(min(preferred_lufs, ceiling) * 10) / 10
         target, gain = _apply_gain(converted, measured, target_lufs, true_peak)
+        metrics = inspect_decode(target, target.parent / "decoded.wav", 48000)
         playback = target.read_bytes()
-    _, metrics = decode(
-        SynthesizedAudio(playback, "audio/wav", 48000, "wav", None, {}, "assembled_final_master")
-    )
     normalization = _normalization(
         target_lufs, true_peak, gain, metrics["integrated_lufs"], metrics["true_peak_dbtp"]
     )

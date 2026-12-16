@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from podgen.audio.assembly.pcm import concatenate, read
+from podgen.audio.assembly.pcm import concatenate, layout, read
 from podgen.domain.canonical import canonical_bytes
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.audio.assembly.contracts import AssemblyConfig
@@ -33,6 +33,23 @@ def test_concatenation_is_bit_exact_with_ordered_complete_frame_map():
         concatenate([first, signal(rate=48000)])
     with pytest.raises(ContractError):
         concatenate([first, second[:-1]])
+
+
+def test_streamed_parts_and_final_decode_detect_a_changed_last_frame():
+    from podgen.audio.media.processing import decode, verify_assembly
+    from podgen.audio.synthesis.contracts import SynthesizedAudio
+
+    part, _ = decode(SynthesizedAudio(signal(), "audio/wav", 24000, "wav", None, {}, "fixture"))
+    expected, proof = concatenate([part, part])
+    assert concatenate(part for _ in range(2)) == (expected, proof)
+    assert layout(expected) == ((1, 4, 24000), 240000)
+    assert verify_assembly(expected, proof)["sample_frames"] == 240000
+    with pytest.raises(ContractError, match="assembly_full_decode_changed_pcm"):
+        verify_assembly(expected[:-1] + bytes([expected[-1] ^ 1]), proof)
+    with pytest.raises(ContractError, match="assembly_invalid_pcm_frames"):
+        layout(expected[:-1])
+    with pytest.raises(ContractError, match="assembly_requires_audio_parts"):
+        concatenate(iter(()))
 
 
 @pytest.mark.parametrize("problem", ["reverse", "gap", "profile", "style", "script"])
