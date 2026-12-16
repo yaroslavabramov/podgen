@@ -16,11 +16,11 @@ def _sources(journal, fragments, outcomes):
     for group in batched(fragments, journal.batch_size):
         references = dict.fromkeys(fragment.outcome_ref for fragment in group)
         approved = {ref: approved_source(journal, ref, descriptors) for ref in references}
-        entries = []
+        entries = {}
         for fragment in group:
             key = "source:" + fragment.fragment_id
             value = import_fragment(fragment, approved[fragment.outcome_ref])
-            entries.append((key, value))
+            entries[key] = value
             inputs[fragment.fragment_id] = dict(ref=journal.ref(key).model_dump(mode="json"), value=value)
         journal.put_many(entries)
     return inputs

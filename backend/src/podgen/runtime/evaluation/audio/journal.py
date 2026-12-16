@@ -4,6 +4,7 @@ from uuid import uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.read_authorization import read_connection, read_operation
@@ -49,15 +50,24 @@ class AudioJournal:
 
     def put_many(self, entries):
         """Commit one ordered set of related, replayable records under a fresh project lock."""
-        records = [(self.ref(key), value, True) for key, value in entries]
+        publish_with_refresh(self.repo, self.project, lambda tx: self._append(tx, entries))
 
-        def write(tx):
-            append_evaluation_batch(self.repo, tx, self.project, records)
+    def put_media(self, values, build):
+        """Stage bytes once. The SQL-only builder may run again with the winning blob references."""
 
-        publish_with_refresh(self.repo, self.project, write)
+        def write(tx, refs):
+            entries = build([ref.model_dump(mode="json") for ref in refs])
+            self._append(tx, entries)
+            return entries
+
+        return save_blobs(self.repo, self.project, values, publish=write)
+
+    def _append(self, tx, entries):
+        records = [(self.ref(key), value, True) for key, value in entries.items()]
+        append_evaluation_batch(self.repo, tx, self.project, records)
 
     def attempt_keys(self, cells):
-        from .attempts import prefix
+        from .sample_delivery import prefix
 
         result = {cell["cell_id"]: [] for cell in cells}
         sources = [RuntimeRef.model_validate(cell["source_ref"]).record_id for cell in cells]

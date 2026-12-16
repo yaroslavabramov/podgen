@@ -1,25 +1,17 @@
 """Execute one exact synthesis attempt; paid receipts and results stay with this operation."""
 
 import os
-from datetime import datetime, timezone
 from decimal import Decimal
 
-from podgen.audio.synthesis.contracts import HttpReceipt, PreparedRequest
-from podgen.audio.synthesis.transport import encode_request
+from podgen.audio.synthesis.contracts import PreparedRequest
 
+from . import sample_delivery
 from .accounting import OperationLedger
 from .accounting import ledger as ledger
 from .history_snapshot import baseline as baseline
 from .history_snapshot import history as history
 from .history_snapshot import usable as usable
-
-
-def stamp():
-    return datetime.now(timezone.utc).isoformat()
-
-
-def prefix(cell_id, take):
-    return f"sample:{cell_id}:take:{take}"
+from .sample_delivery import prefix as prefix
 
 
 def execute(journal, manifest, cell, config, transport, **options):
@@ -109,37 +101,7 @@ def _execute(journal, manifest, cell, config, transport, operation, retake_reaso
         return "not_configured"
     request = PreparedRequest.model_validate(cell["request"])
     if row is None:
-        take = previous[-1]["take"] + 1 if previous else 1
-        key = prefix(cell["cell_id"], take)
-        prepared = dict(
-            contract="audio-attempt/1",
-            cell_id=cell["cell_id"],
-            take=take,
-            request=cell["request"],
-            wire_request_blob=journal.blob(encode_request(request), "application/json"),
-            source_ref=cell["source_ref"],
-            profile=profile.model_dump(mode="json"),
-            reservation_usd=profile.reservation_usd,
-            attempt_kind="artistic_retake" if retake_reason else "original",
-            reason=retake_reason,
-            parent_attempt_ref=journal.ref(previous[-1]["key"] + ":prepared").model_dump(mode="json")
-            if previous
-            else None,
-        )
-        journal.put(key + ":prepared", prepared)
-        row = dict(
-            take=take,
-            key=key,
-            prepared=prepared,
-            intent=None,
-            receipt=None,
-            audio=None,
-            budget=None,
-            result=None,
-            failure=None,
-            processing=[dict(key=key, prepared=None, result=None, failure=None, decoded=None)],
-            processing_key=key,
-        )
+        row = sample_delivery.prepare_attempt(journal, cell, profile, request, previous, retake_reason)
         previous.append(row)
     key, receipt = row["key"], row["receipt"]
     if receipt is None:
@@ -159,41 +121,9 @@ def _execute(journal, manifest, cell, config, transport, operation, retake_reaso
                 journal.put(key + ":budget", budget)
                 row["budget"] = budget
             return "budget_exhausted"
-        from podgen.domain.dispatch import publishing
-
-        intent = dict(
-            contract="audio-submit-intent/1",
-            prepared_ref=journal.ref(key + ":prepared").model_dump(mode="json"),
-            submitted_at=stamp(),
-        )
-        with publishing("audio_submit", f"{journal.run_id}:{cell['cell_id']}:{row['take']}"):
-            journal.put(key + ":submit", intent)
-        row["intent"] = intent
-        response = transport.submit(request, credential)
-        receipt = dict(
-            contract="audio-http-receipt/1",
-            prepared_ref=journal.ref(key + ":prepared").model_dump(mode="json"),
-            status_code=response.status_code,
-            headers=response.headers,
-            raw_response_blob=journal.blob(
-                response.body, response.headers.get("content-type", "application/octet-stream")
-            ),
-            elapsed_ms=response.elapsed_ms,
-            complete=response.complete,
-            error=response.error,
-            received_at=stamp(),
-        )
-        journal.put(key + ":receipt", receipt)
-        row["receipt"] = receipt
+        response = sample_delivery.submit(journal, row, request, transport, credential)
     else:
-        response = HttpReceipt(
-            receipt["status_code"],
-            receipt["headers"],
-            journal.bytes(key + ":receipt", receipt["raw_response_blob"]),
-            receipt["elapsed_ms"],
-            receipt["complete"],
-            receipt["error"],
-        )
+        response = sample_delivery.replay(journal, row)
     failure = None
     if not response.complete:
         failure = dict(

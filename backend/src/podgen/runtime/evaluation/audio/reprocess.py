@@ -1,11 +1,12 @@
 """An explicit local retry never obtains credentials or constructs a network transport."""
 
-from podgen.audio.synthesis.contracts import HttpReceipt, PreparedRequest
+from podgen.audio.synthesis.contracts import PreparedRequest
 from podgen.domain.errors import ContractError
 
 from .history_snapshot import history
 from .prepare import prepare
 from .results import process_result
+from .sample_delivery import replay
 
 
 def reprocess(journal, config, cell_id, reason):
@@ -40,12 +41,7 @@ def reprocess_attempt(journal, config, cell, current, reason):
     output_key = f"{key}:reprocess:{len(revisions)}"
     profile = next(p for p in config.profiles if p.profile_id == cell["profile_id"])
     request = PreparedRequest.model_validate(cell["request"])
-    response = HttpReceipt(
-        receipt["status_code"],
-        receipt["headers"],
-        journal.bytes(key + ":receipt", receipt["raw_response_blob"]),
-        receipt["elapsed_ms"],
-    )
+    response = replay(journal, current)
     journal.put(
         output_key + ":parent",
         dict(

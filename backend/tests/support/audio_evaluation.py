@@ -18,14 +18,18 @@ class Transport:
         return response(request.provider, signal())
 
 
-def fixture(monkeypatch):
-    journal = MemoryJournal()
+def fixture(monkeypatch, *, journal=None):
+    if journal is None:
+        journal = MemoryJournal()
     settings = config(["elevenlabs", "gemini", "inworld", "fish", "minimax"])
     candidate = settings.profiles[0]
     speech = source()
     request = adapter("elevenlabs").prepare(candidate.synthesis, speech)
     src = journal.put(
         "source", dict(source=speech.model_dump(mode="json"), source_script_hash="test-binding")
+    )
+    settings = settings.model_copy(
+        update={"fragments": [f.model_copy(update={"outcome_ref": src}) for f in settings.fragments]}
     )
     cell = dict(
         cell_id=str(uuid4()),

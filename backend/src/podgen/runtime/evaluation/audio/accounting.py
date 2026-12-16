@@ -38,10 +38,10 @@ class OperationLedger:
         self.cells = {cell_id: cell_charge(rows) for cell_id, rows in self.rows.items()}
         self.attempts = sum(row[0] for row in self.cells.values())
         self.committed = sum((row[1] for row in self.cells.values()), Decimal(0))
-        self.dirty = set()
+        self.dirty = {}
 
     def invalidate(self, cell):
-        self.dirty.add(cell["cell_id"])
+        self.dirty[cell["cell_id"]] = cell
 
     def is_dirty(self, cell):
         return cell["cell_id"] in self.dirty
@@ -67,14 +67,13 @@ class OperationLedger:
         self.committed += after[1] - before[1]
         self.cells[identity] = after
         self.charges[identity] = {row["key"]: cell_charge([row]) for row in self.rows[identity]}
-        self.dirty.discard(cell["cell_id"])
+        self.dirty.pop(identity, None)
 
     def totals(self, journal, manifest):
         if journal is not self.journal or manifest is not self.manifest:
             raise ValueError("audio_ledger_operation_mismatch")
-        for cell in manifest["cells"]:
-            if self.is_dirty(cell):
-                self.refresh(cell)
+        for cell in tuple(self.dirty.values()):
+            self.refresh(cell)
         return self.attempts, self.committed
 
     def result(self, cell, status, *, take=None):
