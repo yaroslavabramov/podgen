@@ -2,7 +2,7 @@
 
 from . import admission, execution, ledger
 from .policy import Balance, FundingDenied, FundingPolicy, Quote
-from .purchases import episode_purchase, preview_purchase
+from .purchases import episode_purchase, has_episode, preview_purchase, validate_offer
 
 __all__ = (
     "Funding",
@@ -11,7 +11,9 @@ __all__ = (
     "Quote",
     "Balance",
     "episode_purchase",
+    "has_episode",
     "preview_purchase",
+    "validate_offer",
 )
 
 
@@ -33,5 +35,6 @@ class Funding:
         execution.verify(tx, self.policy, job, kind=kind, identity=identity)
 
     replay = staticmethod(admission.replay)
+    has_episode = staticmethod(has_episode)
     balance = staticmethod(ledger.balance)
     close = staticmethod(execution.close)

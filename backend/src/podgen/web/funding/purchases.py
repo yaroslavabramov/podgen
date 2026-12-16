@@ -8,11 +8,28 @@ from podgen.domain import cost_budget
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production.contracts import ProductionConfig
-from podgen.persistence.database import query
+from podgen.persistence.database import one, query
 from podgen.research.hosted.contracts import LineResearchProfile
 from podgen.runtime.evaluation.episode_editorial_policy import INITIAL_COST_KEY
 
 from .policy import Operation
+
+
+def _key(service, target, replacement=None):
+    return digest(dict(service=service, target=str(target), replacement=replacement))
+
+
+def has_episode(tx, project, run_id):
+    """Previous admissions keep their terms even if the preset is no longer sold."""
+    return (
+        one(
+            tx,
+            "SELECT 1 FROM web_purchases WHERE project_id=:p AND purchase_key=:key",
+            p=project,
+            key=_key("episode", run_id),
+        )
+        is not None
+    )
 
 
 @dataclass(frozen=True)
@@ -32,7 +49,7 @@ class Purchase:
 
     @property
     def key(self):
-        return digest(dict(service=self.service, target=str(self.target_id), replacement=self.replacement))
+        return _key(self.service, self.target_id, self.replacement)
 
     def check_profiles(self, tx):
         """Check all role models before selling a run. The native journal pins actual rates."""
@@ -94,23 +111,35 @@ def _repair(config, payload, progress):
     return units, terms, digest(binding)
 
 
-def _production(config, progress, operation, payload, preset):
-    settings = config.settings
+def _minutes(config):
     minutes, remainder = divmod(config.target_seconds, 60)
     if remainder or not 3 <= minutes <= 120:
         raise ContractError("unsupported_episode_duration")
+    return minutes
+
+
+def validate_offer(preset, config, *, initial=None):
+    """The assignment and the queued command must fit the same server-side offer."""
+    minutes = _minutes(config)
+    offer = preset.long_episode_limits
+    limit = (
+        offer.writing_max_cost_usd
+        if offer and minutes >= offer.min_minutes
+        else preset.config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
+    )
+    initial = initial or config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
+    if Decimal(initial) > Decimal(limit) or config.settings.max_research_jobs > preset.research_limit(
+        minutes
+    ):
+        raise ContractError("episode_budget_unavailable")
+
+
+def _production(config, progress, operation, payload, preset):
+    settings = config.settings
+    minutes = _minutes(config)
     initial = progress.get(INITIAL_COST_KEY) or settings.writing_max_cost_usd or cost_budget.LIMIT_USD
-    if operation == "run" and preset:
-        offer = preset.long_episode_limits
-        writing_offer = (
-            offer.writing_max_cost_usd
-            if offer and minutes >= offer.min_minutes
-            else preset.config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
-        )
-        if Decimal(initial) > Decimal(writing_offer) or settings.max_research_jobs > preset.research_limit(
-            minutes
-        ):
-            raise ContractError("episode_budget_unavailable")
+    if preset:
+        validate_offer(preset, config, initial=initial)
     writing = payload["max_total_usd"] if operation == "continue_budget" else initial
     costs = dict(
         max_minutes=minutes,
