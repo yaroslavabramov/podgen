@@ -10,6 +10,8 @@ from podgen.persistence.execution.live_query import authorization_for
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import read_connection
 
+from .metadata_access import remember_role
+
 UUID_FIELDS = frozenset(
     {
         "project_id",
@@ -72,7 +74,7 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
             tx,
             f"""WITH selected AS MATERIALIZED ({selection}),
         authorized AS MATERIALIZED (
-            SELECT a.*, {selected_entries_denied(selector)} AS denied
+            SELECT a.*, m.role AS reader_role, {selected_entries_denied(selector)} AS denied
             FROM evaluation_writing_runs w
             JOIN project_members m ON m.project_id=w.project_id AND m.actor_id=:actor
             CROSS JOIN ({decision}) a
@@ -91,6 +93,7 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
     if not rows or rows[0]["denied"]:
         raise AccessDenied()
     live.check_result(project, rows[0])
+    remember_role(repo, tx, project, rows[0]["reader_role"])
     return [identity_row(row["descriptor"]) for row in rows if row["descriptor"] is not None]
 
 

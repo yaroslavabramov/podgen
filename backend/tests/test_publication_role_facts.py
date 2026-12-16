@@ -246,3 +246,27 @@ def test_journal_record_checks_replay_and_locked_member_together(repo, scope):
         )
     with pytest.raises(AccessDenied):
         journal.record({"value": "first"}, record_id=record_id)
+
+
+def test_shared_read_reuses_membership_only_until_snapshot_release(repo, scope):
+    from podgen.persistence.read_authorization import read_operation
+
+    project = scope[0]
+    generation = repo.for_purpose("generation")
+    stranger = Repository(repo.database, repo.objects, uuid4(), purpose="generation")
+    with read_operation(repo, generation, stranger):
+        with read_connection(repo) as tx:
+            assert repo.authorize_project(tx, project) == "owner"
+            assert access_facts(generation, tx).roles[project] == dict(role="owner")
+            with pytest.raises(AccessDenied):
+                stranger.authorize_project(tx, project)
+        with repo.database.transaction() as tx:
+            query(
+                tx,
+                "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a",
+                p=project,
+                a=repo.actor_id,
+            )
+        repo._read_authorization.get().owner.release()
+        with read_connection(generation) as tx, pytest.raises(AccessDenied):
+            generation.authorize_project(tx, project)

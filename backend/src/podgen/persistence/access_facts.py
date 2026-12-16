@@ -26,7 +26,19 @@ class AccessFacts:
 
         self.publication = owner_for(tx)
         self.repo, self.tx = repo, tx
-        self.roles = self.publication.roles_for(repo.actor_id) if self.publication is not None else {}
+        state = authorization_state(repo, tx)
+        if self.publication is not None:
+            self.roles = self.publication.roles_for(repo.actor_id)
+        elif (
+            state is not None
+            and state.transaction is tx
+            and state.owner is not None
+            and state.owner.lock is None
+        ):
+            # Membership alone is independent of purpose in one read-only snapshot.
+            self.roles = state.owner.roles.setdefault(repo.actor_id, {})
+        else:
+            self.roles = {}
         self.blobs = BlobFacts(repo, tx, self.role, publication=self.publication)
         # Only the paired audience checks of identical input refs opt in. An
         # independent reader may compile a different set of required inputs.
@@ -37,7 +49,6 @@ class AccessFacts:
             self.runtimes = same_inputs_as.runtimes.for_reader(self.blobs)
             return
         self.artifacts = ArtifactFacts(tx, self.blobs.rows, publication=self.publication)
-        state = repo._read_authorization.get()
         self.runtimes = RuntimeFacts(
             tx,
             self.blobs,

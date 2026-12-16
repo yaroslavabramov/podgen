@@ -129,6 +129,7 @@ class ReadOperation:
         self.repo = repo
         self.lock = lock
         self.states = [ReadAuthorization(None, r.actor_id, r.purpose, owner=self) for r in (repo, *others)]
+        self.roles = {}
         self.transaction = None
         self.resources = ExitStack()
         self.borrowers = 0
@@ -157,6 +158,7 @@ class ReadOperation:
             self.resources.close()
         finally:
             self.transaction = None
+            self.roles.clear()
             for state in self.states:
                 state.transaction = None
                 state.completed.clear()

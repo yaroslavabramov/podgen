@@ -10,7 +10,7 @@ from podgen.persistence.read_authorization import authorization_state, checked_n
 from . import access
 
 
-def _role(repo, tx, project, role):
+def remember_role(repo, tx, project, role):
     if not allows_evaluation(repo.purpose, role):
         raise AccessDenied()
     facts = access_facts(repo, tx)
@@ -50,7 +50,7 @@ def _load_run(repo, tx, project, run_id):
     )
     if row is None:
         raise AccessDenied()
-    _role(repo, tx, project, row["reader_role"])
+    remember_role(repo, tx, project, row["reader_role"])
     if row["run_id"] is None:
         return None
     if row["actor_id"] != repo.actor_id:
@@ -105,7 +105,7 @@ def _entries(repo, tx, project, include_payload, selector, **params):
     )
     if not rows:
         return rows
-    _role(repo, tx, project, rows[0]["reader_role"])
+    remember_role(repo, tx, project, rows[0]["reader_role"])
     if any(row["denied"] for row in rows):
         raise AccessDenied()
     runs = {}
