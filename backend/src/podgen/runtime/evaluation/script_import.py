@@ -36,7 +36,10 @@ def import_script(repo, project, raw):
 
 
 def load_script(generation, project, ref, speaker_labels):
-    record = generation.get_runtime(project, ref)
+    return script_content(generation.get_runtime(project, ref), speaker_labels)
+
+
+def script_content(record, speaker_labels):
     if record.get("contract") not in (
         "imported-writing-script/1",
         "writing-evaluation-output-v1",

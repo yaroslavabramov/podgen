@@ -1,17 +1,16 @@
 """Two isolated readings per exact version, bounded rewrites, and an immutable terminal outcome."""
 
-from uuid import uuid5
-
 from podgen.domain.canonical import digest
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 
 from .contracts import RunFailure
-from .episode_editorial_policy import may_rewrite, repair_round
+from .episode_editorial_policy import repair_round
+from .reading_decision import decide, verify_terminal
 from .reading_stage import execute_reading_stage
-from .reading_workflow import VERSION, round_stage
+from .reading_workflow import VERSION, round_ref, round_stage
 from .reading_workflow import combine as combine
 from .reading_workflow import outcome_ref as outcome_ref
-from .script_import import load_script
+from .script_import import script_content
 from .stage import execute_stage
 
 
@@ -62,17 +61,17 @@ def execute_reading_cycle(
         outputs[stage], records[stage] = result.output, result.ref.model_dump(mode="json")
         totals["input"] += result.input_tokens
         totals["output"] += result.output_tokens_or_reservation
-        return result.output, records[stage]
+        return result.record, records[stage]
 
     if continuing:
         totals.update(manifest[KEY]["inherited_usage"])
         script, script_ref, readings, refs = seed(journal, manifest)
         outputs["draft"], records["draft"] = script, script_ref
-        script, script_ref = rewrite(1, script, script_ref, readings, refs)
+        script_record, script_ref = rewrite(1, script, script_ref, readings, refs)
+        script = script_record["output"]
     elif command.initial_script_ref is not None:
-        script = load_script(
-            journal.repo, command.project_id, command.initial_script_ref, materials.speaker_labels
-        )
+        script_record = journal.repo.get_runtime(command.project_id, command.initial_script_ref)
+        script = script_content(script_record, materials.speaker_labels)
         script_ref = command.initial_script_ref.model_dump(mode="json")
         if digest(script) != manifest["initial_script_hash"]:
             raise RunFailure("initial_script_changed", run_id=command.run_id)
@@ -84,6 +83,7 @@ def execute_reading_cycle(
             initial = execute_recording(**common, own_plan=own_plan)
         else:
             initial = execute_stage("draft", **common, outputs=outputs, records=records, own_plan=own_plan)
+        script_record = initial.record
         script, script_ref = initial.output, initial.ref.model_dump(mode="json")
         outputs["draft"], records["draft"] = script, script_ref
         totals["input"] += initial.input_tokens
@@ -91,7 +91,7 @@ def execute_reading_cycle(
     rounds = []
     repair = repair_round(manifest["command"])
     for index in range(1 if continuing else 0, (repair or command.max_script_revisions) + 1):
-        readings, refs = {}, {}
+        readings, refs, reports = {}, {}, {}
         for origin, base in (("reader", "reader-review"), ("fact", "fact-review")):
             guard()
             stage = round_stage(base, index)
@@ -103,11 +103,12 @@ def execute_reading_cycle(
                 approved_plan=own_plan["accepted_plan"] if origin == "fact" and own_plan else None,
                 repair_review_anchors=repair_review_anchors,
             )
+            reports[origin] = result.record
             readings[origin], refs[origin] = result.output, result.ref.model_dump(mode="json")
             outputs[stage], records[stage] = result.output, refs[origin]
             totals["input"] += result.input_tokens
             totals["output"] += result.output_tokens_or_reservation
-        decision = combine(readings, consistency_contract=consistency_from_manifest(manifest))
+        decision, status = decide(manifest, index, readings)
         round_record = dict(
             contract="independent-reading-round/1",
             review_workflow=VERSION,
@@ -120,15 +121,9 @@ def execute_reading_cycle(
         )
         if continuing:
             round_record["global_revision_index"] = offset(manifest) + index
-        ref = journal.record(round_record, record_id=uuid5(command.run_id, f"reading-round:{index}"))
+        ref = round_ref(command.run_id, index)
         rounds.append(ref.model_dump(mode="json"))
-        terminal = decision["recommendation"] != "revise" or not may_rewrite(
-            manifest["command"], index, readings
-        )
-        if terminal:
-            status = decision["recommendation"]
-            if status == "revise":
-                status = "revision_limit_exhausted"
+        if status is not None:
             outcome = dict(
                 contract="independent-reading-outcome/1",
                 review_workflow=VERSION,
@@ -152,8 +147,10 @@ def execute_reading_cycle(
                     max_total_revisions=manifest[KEY]["max_total_revisions"],
                     usage_ledger=split_usage(manifest, totals),
                 )
-            journal.record(outcome, record_id=outcome_ref(command.run_id).record_id)
-            from .reading_validation import certify
+            from .reading_validation import complete
 
-            return certify(journal, command.run_id)
-        script, script_ref = rewrite(index + 1, script, script_ref, readings, refs)
+            verify_terminal(manifest, index, round_record, outcome, script_record, status)
+            return complete(journal, command.run_id, manifest, outcome, script_record, reports, round_record)
+        journal.record(round_record, record_id=ref.record_id)
+        script_record, script_ref = rewrite(index + 1, script, script_ref, readings, refs)
+        script = script_record["output"]

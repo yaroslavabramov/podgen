@@ -165,9 +165,19 @@ def execute_reading_stage(
             **(revision.inputs if revision else {}),
         )
         invocation = journal.prepare(command.run_id, stage, body, context)
-    saved = journal.read(RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"]))
+    issued = journal.execution.issued_request(invocation)
+    saved = (
+        issued[1]
+        if issued
+        else journal.read(RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"]))
+    )
+    original = invocation["invocation_id"]
     if any(saved["context"].get(key) != value for key, value in context.items()):
         raise Conflict("independent_reading_binding_mismatch")
+    if audit is not None and issued:
+        from .reading_audit.lifecycle import verify_commission
+
+        verify_commission(issued[0], saved["context"], audit)
     if (
         invocation["status"] == "validation_failed"
         and invocation["operation_kind"] == "role"
@@ -322,9 +332,23 @@ def execute_reading_stage(
             record.update(revision=revised, composition=composition, wire_output=wire_output)
         invocation = journal.complete(record)
         break
-    if record["script_ref"] != script_ref or record["script_hash"] != digest(script):
+    if (
+        record["run_id"] != str(command.run_id)
+        or record["stage"] != stage
+        or record["invocation_id"] != str(invocation["invocation_id"])
+        or record["script_ref"] != script_ref
+        or record["script_hash"] != digest(script)
+        or record["reading_refs"] != context["reading_refs"]
+    ):
         raise Conflict("independent_reading_binding_mismatch")
-    if replaying_completed and audit is not None:
+    # The ordinary path just verified the commission and finalized the evidence.
+    # Recovered and repaired attempts must prove their original request lineage.
+    if invocation["invocation_id"] != original:
+        saved = journal.read(
+            RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
+        )
+        issued = None
+    if not issued and audit is not None:
         from .reading_audit.lifecycle import verify_saved as verify_audit
 
         verify_audit(
@@ -339,7 +363,7 @@ def execute_reading_stage(
             saved["context"],
             record,
         )
-    if replaying_completed and recheck is not None and recheck_pin == verification.TASK_VERSION:
+    if recheck is not None:
         try:
             recheck_source.verify_saved(
                 journal,
@@ -366,7 +390,7 @@ def execute_reading_stage(
         journal, invocation, profile.output_limit, manifest=manifest, just_completed=not replaying_completed
     )
     return StageResult(
-        record["output"],
+        record,
         RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),
         used["input"] + prior["input"],
         used["output"] + prior["output"],

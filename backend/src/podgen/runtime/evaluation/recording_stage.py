@@ -234,10 +234,11 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             production_ready=False,
         )
         root = journal.complete(record)
-    output = journal.output(root)["output"]
+    else:
+        record = journal.output(root)
     used = attempt_usage(journal, root, profile.output_limit, manifest=manifest)
     return StageResult(
-        output,
+        record,
         RuntimeRef(record_kind="tool_execution", record_id=root["output_record_id"]),
         used["input"] + prior["input"],
         used["output"] + prior["output"],

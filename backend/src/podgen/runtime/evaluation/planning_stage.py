@@ -240,7 +240,7 @@ def execute_planning_stage(
         ):
             raise ContractError("planning_output_binding_mismatch")
     return StageResult(
-        record["output"],
+        record,
         RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),
         (invocation["input_tokens"] or 0) + prior["input"],
         (invocation["output_tokens"] if invocation["output_tokens"] is not None else profile.output_limit)

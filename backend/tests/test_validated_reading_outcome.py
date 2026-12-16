@@ -41,16 +41,14 @@ def withdraw_blob(repo, project, blob):
     )
 
 
-def test_new_outcome_validates_once_and_normal_cold_reads_do_not_replay_rounds(
-    repo, scope, producer, monkeypatch
-):
+def test_live_review_and_normal_cold_reads_do_not_replay_rounds(repo, scope, producer, monkeypatch):
     calls = []
     replay = reading_audit_replay.audit_outcome
     monkeypatch.setattr(
         reading_audit_replay, "audit_outcome", lambda *args: (calls.append(1), replay(*args))[1]
     )
     journal, run_id = native(repo, scope, producer, monkeypatch)
-    assert len(calls) == 1 and count_proofs(repo, scope[0], run_id) == 1
+    assert not calls and count_proofs(repo, scope[0], run_id) == 1
     statements = []
 
     def record(conn, cursor, sql, parameters, context, many):
@@ -66,9 +64,32 @@ def test_new_outcome_validates_once_and_normal_cold_reads_do_not_replay_rounds(
         assert read_outcome(cold, run_id) == expected
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", record)
-    assert len(calls) == 1
+    assert not calls
     assert not any("data->'state' AS state" in sql for sql in statements)
-    assert audit_outcome(journal, run_id) == expected and len(calls) == 2
+    assert audit_outcome(journal, run_id) == expected and len(calls) == 1
+
+
+def test_interrupted_publication_rolls_back_outcome_and_proof(repo, scope, producer, monkeypatch):
+    recorded = []
+    save = reading_validation._save
+
+    def interrupt(tx, journal, result):
+        save(tx, journal, result)
+        recorded.append(result.run_id)
+        raise RuntimeError("interrupt_after_binding")
+
+    monkeypatch.setattr(reading_validation, "_save", interrupt)
+    with pytest.raises(RuntimeError, match="interrupt_after_binding"):
+        native(repo, scope, producer, monkeypatch)
+    (run_id,) = recorded
+    assert count_proofs(repo, scope[0], run_id) == 0
+    with repo.database.read_transaction() as tx:
+        assert not one(
+            tx,
+            "SELECT 1 FROM runtime_records WHERE project_id=:p AND record_id=:r",
+            p=scope[0],
+            r=reading_validation.outcome_ref(run_id).record_id,
+        )
 
 
 def test_legacy_outcome_requires_full_validation_before_its_single_adoption(

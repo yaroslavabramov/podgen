@@ -105,6 +105,14 @@ class ExecutionSession:
         if not row["attempt_index"] and row["attempt_kind"] == "role":
             self._issued = dict(row), body, record
 
+    def issued_request(self, row):
+        """Inspect exactly what the first dispatch will send, without consuming it."""
+        if self._issued is None or self._issued[0] != row:
+            return None
+        from copy import deepcopy
+
+        return json.loads(self._issued[1]), deepcopy(self._issued[2])
+
     def take_first_start(self, row):
         """Consume once. Resume, retries and subsequent commits read the archive.
 

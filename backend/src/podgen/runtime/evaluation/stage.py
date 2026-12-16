@@ -27,11 +27,17 @@ from .validation import RoleOutputError, validate_output
 
 @dataclass(frozen=True)
 class StageResult:
-    output: dict
+    """The record returned by a successful commit or a checked recovery."""
+
+    record: dict
     ref: RuntimeRef
     input_tokens: int
     output_tokens_or_reservation: int
     declined: bool = False
+
+    @property
+    def output(self):
+        return self.record["output"]
 
 
 def execute_stage(
@@ -248,7 +254,7 @@ def execute_stage(
         journal, invocation, profile.output_limit, manifest=manifest, just_completed=just_completed
     )
     return StageResult(
-        output,
+        record,
         RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),
         used["input"] + prior["input"],
         used["output"] + prior["output"],

@@ -121,6 +121,22 @@ def _finalize(journal, invocation, parsed, audit, materials, script):
     return output, report
 
 
+def verify_commission(body, context, audit):
+    """Check the actual request against the prepared memory, on dispatch and on replay."""
+    if audit is None or context.get("reading_audit") != audit.binding:
+        raise Conflict("audit_saved_context_mismatch")
+    sent = request_payload(body).get("audit_context")
+    references = context_references(context)
+    if references:
+        sent = references.translate(sent, inbound=True)
+    sent = deepcopy(sent)
+    if sent is not None:
+        sent.pop("packet_evidence_index", None)
+    if sent != audit.view or digest(sent) != audit.binding["memory_view_hash"]:
+        raise Conflict("audit_saved_memory_mismatch")
+    return references
+
+
 def verify_saved(
     journal, run_id, stage, manifest, materials, script, script_ref, invocation, context, record
 ):
@@ -135,18 +151,8 @@ def _verify_saved(
     journal, run_id, stage, manifest, materials, script, script_ref, invocation, context, record
 ):
     audit = prepare(journal, run_id, stage, manifest, materials, script, script_ref)
-    if audit is None or context.get("reading_audit") != audit.binding:
-        raise Conflict("audit_saved_context_mismatch")
     body = semantic_request(journal, run_id, stage, invocation, context, script, record["output"])
-    sent = request_payload(body).get("audit_context")
-    references = context_references(context)
-    if references:
-        sent = references.translate(sent, inbound=True)
-    sent = deepcopy(sent)
-    if sent is not None:
-        sent.pop("packet_evidence_index", None)
-    if sent != audit.view or digest(sent) != audit.binding["memory_view_hash"]:
-        raise Conflict("audit_saved_memory_mismatch")
+    references = verify_commission(body, context, audit)
     from podgen.writing.reading_audit.registry import model
 
     raw = record["wire_output"]

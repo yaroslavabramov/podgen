@@ -34,6 +34,10 @@ def is_reading(stage):
     return stage == "review" or base_stage(stage) in BASES
 
 
+def round_ref(run_id, index):
+    return RuntimeRef(record_kind="tool_execution", record_id=uuid5(run_id, f"reading-round:{index}"))
+
+
 def outcome_ref(run_id):
     return RuntimeRef(record_kind="tool_execution", record_id=uuid5(run_id, "independent-reading-outcome"))
 

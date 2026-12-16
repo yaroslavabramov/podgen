@@ -5,7 +5,6 @@ from uuid import uuid4
 from podgen.runtime.evaluation import reading_validation
 from podgen.runtime.evaluation.contracts import WritingRunCommand
 from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_outcome import audit_outcome
 from podgen.runtime.evaluation.service import WritingEvaluation
 from tests.episode_production_support import setup_episode
 from tests.research_material_cases import saved
@@ -32,7 +31,7 @@ def native(repo, scope, producer, monkeypatch, *, legacy=False):
     if legacy:
         with monkeypatch.context() as prior:
             # Simulate the pre-proof publisher; all outputs and validation are native.
-            prior.setattr(reading_validation, "certify", audit_outcome)
+            prior.setattr(reading_validation, "_save", lambda *_: None)
             result = WritingEvaluation(repo, lambda profile: provider).run(command)
     else:
         result = WritingEvaluation(repo, lambda profile: provider).run(command)

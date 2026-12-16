@@ -6,11 +6,12 @@ from uuid import uuid5
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
-from podgen.persistence.database import json_text, one, query
+from podgen.persistence.database import json_text, one
 from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.read_authorization import read_connection
 
-from .reading_workflow import outcome_ref
+from .reading_decision import AuditedRecords
+from .reading_workflow import outcome_ref, round_ref
 
 VERSION = "validated-reading-outcome/1"
 
@@ -88,8 +89,6 @@ def _validated(run_id, checked):
 
 
 def _read_saved(journal, run_id, saved, outcome=None):
-    from .reading_audit_replay import AuditedRecords
-
     refs = [RuntimeRef.model_validate(item["ref"]) for item in saved["records"]]
     if refs[0] != outcome_ref(run_id):
         raise Conflict("validated_reading_outcome_binding_mismatch")
@@ -104,13 +103,62 @@ def _read_saved(journal, run_id, saved, outcome=None):
     return result
 
 
-def certify(journal, run_id):
-    result = _certify(journal, run_id)
-    return result.outcome if result is not None else None
+def _save(tx, journal, validated):
+    run_id, binding = validated.run_id, validated.binding
+    row = one(
+        tx,
+        """INSERT INTO writing_outcome_validations
+        SELECT :p,:r,:v,CAST(:b AS jsonb),now() FROM evaluation_writing_runs w
+        WHERE w.project_id=:p AND w.run_id=:r AND w.actor_id=:actor AND w.manifest_id=:manifest
+        ON CONFLICT DO NOTHING RETURNING run_id""",
+        p=journal.project,
+        r=run_id,
+        v=VERSION,
+        b=json_text(binding),
+        actor=journal.repo.actor_id,
+        manifest=RuntimeRef.model_validate(binding["records"][1]["ref"]).record_id,
+    )
+    if row is None and _stored(journal, run_id) != binding:
+        raise Conflict("validated_reading_outcome_binding_mismatch")
+
+
+def complete(journal, run_id, manifest, outcome, script, reports, terminal_round):
+    """Commit the checked terminal round and its proof in the same publication.
+
+    The live cycle has verified each commission, reading, rewrite and decision.
+    The archive reader performs that work only when adopting an older outcome.
+    """
+    from podgen.persistence.runtime_records import append_runtime
+
+    manifest_ref = RuntimeRef(record_kind="context_assembly", record_id=uuid5(run_id, "manifest"))
+    checked = AuditedRecords(outcome, manifest_ref, manifest, script, reports["reader"], reports["fact"])
+    validated = _validated(run_id, checked)
+
+    def publish(tx):
+        journal.authorize(tx)
+        # Bind the exact four committed inputs under the publication fence.
+        # A crossed or mutated handoff cannot mint a valid proof.
+        inputs = validated.binding["records"][1:]
+        records = journal.read_many([RuntimeRef.model_validate(row["ref"]) for row in inputs])
+        if any(
+            digest(actual) != expected["sha256"] for actual, expected in zip(records, inputs, strict=True)
+        ):
+            raise Conflict("validated_reading_outcome_binding_mismatch")
+        ref = round_ref(run_id, terminal_round["index"])
+        if outcome["rounds"][-1] != ref.model_dump(mode="json"):
+            raise Conflict("independent_round_reading_mismatch")
+        append_runtime(journal.repo, tx, journal.project, ref, terminal_round, "evaluator", replay=True)
+        append_runtime(
+            journal.repo, tx, journal.project, outcome_ref(run_id), outcome, "evaluator", replay=True
+        )
+        _save(tx, journal, validated)
+
+    publish_with_refresh(journal.repo, journal.project, publish)
+    return validated.outcome
 
 
 def _certify(journal, run_id):
-    """Adopt legacy outcomes once, or certify a newly completed native cycle."""
+    """Adopt an older outcome after complete independent verification."""
     from .reading_audit_replay import audit_outcome
 
     # A separate lease also works inside the writer's existing run lease.
@@ -129,25 +177,7 @@ def _certify(journal, run_id):
             journal.authorize(tx)
             journal.repo.authorize_project(tx, journal.project, write=True)
             journal.authorize_many([RuntimeRef.model_validate(row["ref"]) for row in binding["records"]])
-            query(
-                tx,
-                """INSERT INTO writing_outcome_validations VALUES(:p,:r,:v,CAST(:b AS jsonb),now())
-                ON CONFLICT DO NOTHING""",
-                p=journal.project,
-                r=run_id,
-                v=VERSION,
-                b=json_text(binding),
-            )
-            stored = one(
-                tx,
-                """SELECT binding FROM writing_outcome_validations
-                WHERE project_id=:p AND run_id=:r AND validator_version=:v""",
-                p=journal.project,
-                r=run_id,
-                v=VERSION,
-            )
-            if stored["binding"] != binding:
-                raise Conflict("validated_reading_outcome_binding_mismatch")
+            _save(tx, journal, validated)
 
         publish_with_refresh(journal.repo, journal.project, publish)
         return validated

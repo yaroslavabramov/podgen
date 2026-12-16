@@ -1,29 +1,15 @@
 """Verify final decisions against both readings of the exact saved version; render human results."""
 
-from dataclasses import dataclass
-
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import one
 from podgen.persistence.read_authorization import read_connection
-from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 from podgen.writing.revision import verification
 
-from .episode_editorial_policy import may_rewrite, repair_round
-from .reading_workflow import VERSION, combine, outcome_ref, round_stage
-
-
-@dataclass(frozen=True)
-class AuditedRecords:
-    """The five immutable records actually checked by the complete replay."""
-
-    outcome: dict
-    manifest_ref: RuntimeRef
-    manifest: dict
-    script: dict
-    reader: dict
-    fact: dict
+from .episode_editorial_policy import repair_round
+from .reading_decision import AuditedRecords, decide, verify_terminal
+from .reading_workflow import VERSION, outcome_ref, round_stage
 
 
 def _load_round(journal, run_id, index, round_ref, previous):
@@ -150,38 +136,15 @@ def audit_outcome(journal, run_id, read_parent):
                         version=manifest[verification.KEY],
                     )
                 readings[origin] = output["output"]
-            if record["decision"] != combine(
-                readings, consistency_contract=consistency_from_manifest(manifest)
-            ):
+            decision, status = decide(manifest, index, readings)
+            if record["decision"] != decision:
                 raise Conflict("independent_round_decision_mismatch")
-            can_rewrite = may_rewrite(manifest["command"], index, readings)
             if index < last:
-                if not can_rewrite:
+                if status is not None:
                     raise Conflict("independent_round_limit_mismatch")
                 previous = verify_rewrite(
                     journal, run_id, index + 1, previous, script, readings, record["reading_refs"], manifest
                 )
-    expected_status = record["decision"]["recommendation"]
-    if expected_status == "revise":
-        if can_rewrite:
-            raise Conflict("independent_round_limit_mismatch")
-        expected_status = "revision_limit_exhausted"
-    if (
-        outcome["status"] != expected_status
-        or outcome["script_ref"] != previous
-        or outcome["script_hash"] != script_hash
-        or outcome["output"] != script
-        or outcome["reading_refs"] != record["reading_refs"]
-    ):
-        raise Conflict("independent_final_script_mismatch")
-    if start:
-        from .editorial_continuation.budget import split_usage
-
-        if (
-            outcome.get("revisions_completed") != offset(manifest) + index
-            or outcome.get("max_total_revisions") != manifest[KEY]["max_total_revisions"]
-            or outcome.get("usage_ledger") != split_usage(manifest, outcome["token_usage_or_reservation"])
-        ):
-            raise Conflict("editorial_continuation_outcome_mismatch")
+    verify_terminal(manifest, index, record, outcome, script_record, status)
     reports = {role: output for role, _, _, output, _ in commissions}
     return AuditedRecords(outcome, manifest_ref, manifest, script_record, reports["reader"], reports["fact"])
