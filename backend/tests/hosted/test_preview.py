@@ -1,19 +1,22 @@
 """The hosted API stores orders. Only the confirmed worker runs native production."""
 
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from types import SimpleNamespace
 from uuid import UUID, uuid4, uuid5
 
 import pytest
 
-from podgen.audio.synthesis.contracts import MODELS
+from podgen.audio.synthesis.contracts import MODELS, HttpReceipt
 from podgen.domain import cost_budget
+from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.persistence.database import one
+from podgen.runtime.evaluation.audio import results
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.web.auditions import story
 from podgen.web.config import Preset
-from podgen.web.funding import FundingDenied
+from podgen.web.funding import FundingDenied, treasury
 from podgen.web.jobs import AUDITIONS, Queue
 from podgen.web.worker import Worker
 from tests.episode_production_support import Speech
@@ -172,6 +175,44 @@ def test_preview_budget_refusal_releases_hold_without_episode_continuation(previ
     wallet = preview.browser.get(balance).json()
     assert wallet["available_credits"] == 10 and wallet["held_credits"] == 0
     assert [row["kind"] for row in wallet["entries"]] == ["release", "hold", "credit"]
+
+
+def test_local_preview_processing_failure_retains_supplier_usage_and_releases_customer_credit(
+    preview, monkeypatch
+):
+    def fail_decode(audio):
+        raise ContractError("local_media_failure")
+
+    monkeypatch.setattr(results, "decode", fail_decode)
+    saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
+    job, _, _ = start(preview, saved)
+    failed = Worker(preview.queue).execute(job)
+    assert failed["status"] == "failed" and failed["error_code"] == "audition_audio_processing_failed"
+    [request] = preview.speech.calls
+    rate = job["prepared"]["production"]["settings"]["audio_profile"]["rates"][0]
+    with preview.queue.database.transaction() as tx:
+        usage = treasury.usage(tx, preview.project, job["audition_id"], preview=True)
+        [speech] = [row for row in usage["dispatches"] if row["action"] == "audio_submit"]
+        assert speech["outcome"] == "estimated" and speech["evidence_id"]
+        assert speech["amount_usd"] == Decimal(rate["usd_per_million"]) * request.text_characters / 1000000
+        assert treasury.reconcile(tx, preview.project, job["admission_id"]) == dict(
+            state="released", unresolved_supplier_costs=False
+        )
+    assert len(preview.speech.calls) == 1
+    assert preview.browser.get(preview.root + "/funding").json()["available_credits"] == 10
+
+
+def test_successful_http_without_valid_synthesis_output_keeps_the_reserve(preview, monkeypatch):
+    monkeypatch.setattr(preview.speech, "submit", lambda *_: HttpReceipt(200, {}, b"{}", 10))
+    saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
+    job, _, _ = start(preview, saved)
+    failed = Worker(preview.queue).execute(job)
+    assert failed["error_code"] == "audition_audio_response_invalid"
+    with preview.queue.database.transaction() as tx:
+        assert treasury.reconcile(tx, preview.project, job["admission_id"]) == dict(
+            state="held", unresolved_supplier_costs=True
+        )
+    assert preview.browser.get(preview.root + "/funding").json()["held_credits"] == 3
 
 
 def test_worker_rejects_mismatched_approval_and_altered_body(preview):

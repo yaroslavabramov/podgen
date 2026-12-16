@@ -15,6 +15,8 @@ from podgen.runtime.evaluation.audio.attempts import prefix
 from podgen.runtime.evaluation.audio.fidelity.budget import price_for_frames
 from podgen.runtime.evaluation.audio.journal import record_id as audio_id
 
+from . import synthesis
+
 
 @dataclass(frozen=True)
 class Charge:
@@ -153,6 +155,13 @@ def _line(records, rate):
     return _receipt(None, failure["record_id"] if failure else None)
 
 
+def _successful(receipt):
+    if not receipt or not receipt["complete"] or receipt["error"]:
+        return False
+    status = receipt["status_code"]
+    return type(status) is int and 200 <= status < 300
+
+
 def _read(action, records, row):
     result, receipt = records.get("result"), records.get("receipt")
     ok = receipt and receipt["complete"] and not receipt["error"]
@@ -166,11 +175,11 @@ def _read(action, records, row):
             return _receipt(0, receipt["record_id"], outcome="rejected")
     if action == "exa_contents" and ok:
         return _receipt(receipt["amount"], receipt["record_id"], acknowledged=receipt["status_code"] == 200)
-    if action in ("audio_submit", "audio_replacement") and result:
-        return _receipt(result["estimate"], result["record_id"], outcome="estimated", acknowledged=True)
+    if action in ("audio_submit", "audio_replacement") and (speech := result or records.get("output")):
+        return _receipt(speech["estimate"], speech["record_id"], outcome="estimated", acknowledged=True)
     intent = records.get("intent")
     reserve = intent["reservation"] if intent else None
-    if intent and ok and type(receipt["status_code"]) is int and 200 <= receipt["status_code"] < 300:
+    if intent and _successful(receipt):
         if action == "audio_recognition":
             # Shared delivery budgets reserve the exact submitted frame price.
             return _receipt(reserve, receipt["record_id"], outcome="estimated", reserve=reserve)
@@ -194,12 +203,23 @@ def _batch(tx, project, batch, pending):
     ids = [references(row["action"], row["physical_id"]) for row in batch]
     models = _models(tx, project, {ref["charge"] for ref in ids if "charge" in ref})
     runtime = _runtime(tx, project, {target for ref in ids if "charge" not in ref for target in ref.values()})
+    missing = [
+        ref["receipt"]
+        for row, ref in zip(batch, ids, strict=True)
+        if row["action"] == "audio_submit"
+        and ref["result"] not in runtime
+        and _successful(runtime.get(ref["receipt"]))
+    ]
+    outputs = synthesis.outputs(tx, project, missing)
     changes = []
     for row, ref in zip(batch, ids, strict=True):
         if "charge" in ref:
             fact = models.get(ref["charge"]) or _receipt(None, None)
         else:
-            fact = _read(row["action"], {k: runtime[v] for k, v in ref.items() if v in runtime}, row)
+            records = {k: runtime[v] for k, v in ref.items() if v in runtime}
+            if output := outputs.get(ref.get("receipt")):
+                records["output"] = output
+            fact = _read(row["action"], records, row)
         # A subsequent incomplete observation cannot erase a known charge.
         if fact.amount is None and row["amount_usd"] is not None:
             continue
