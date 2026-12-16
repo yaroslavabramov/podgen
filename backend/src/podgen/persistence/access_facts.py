@@ -7,13 +7,14 @@ from .read_authorization import authorization_state, checked_node
 from .runtime_access import RuntimeFacts
 
 
-def access_facts(repo, tx, *, same_inputs_as=None):
+def access_facts(repo, tx, *, same_inputs_as=None, owned_read_only=False):
     state = authorization_state(repo, tx)
     if (
         state is None
         or state.transaction is not tx
         or state.actor != repo.actor_id
         or state.purpose != repo.purpose
+        or (owned_read_only and state.owner is None)
     ):
         return None
     return checked_node(repo, tx, ("access_facts",), lambda: AccessFacts(repo, tx, same_inputs_as))

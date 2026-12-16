@@ -4,6 +4,7 @@ from contextlib import contextmanager
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.project_access import EVALUATION_ROLES, require_evaluation
 from podgen.persistence.text_source import text_projections
@@ -23,7 +24,11 @@ class ProductionJournal:
     def _row(self, tx, *, lock=False, control_only=False):
         if lock and self.lease_guard is not None:
             self.lease_guard(tx)
-        fields = "r.epoch,r.desired_state" if control_only else "r.*"
+        fields = "r.epoch,r.desired_state,r.revision" if control_only else "r.*"
+        # Only an owned read snapshot can reuse the exact role joined below.
+        facts = access_facts(self.repo, tx, owned_read_only=True)
+        if facts is not None:
+            fields += ",m.role AS reader_role"
         row = one(
             tx,
             f"""SELECT {fields} FROM episode_production_runs r
@@ -38,7 +43,13 @@ class ProductionJournal:
         )
         if row is None or self.repo.purpose != "evaluation":
             raise AccessDenied()
-        return dict(row)
+        result = dict(row)
+        if facts is not None:
+            facts.roles[self.project] = dict(role=result.pop("reader_role"))
+        return result
+
+    def read_revision(self, tx):
+        return self._row(tx, control_only=True)["revision"]
 
     def read(self, *, tx=None, lock=False):
         if tx is not None:

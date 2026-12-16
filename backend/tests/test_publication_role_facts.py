@@ -1,4 +1,4 @@
-"""Locked membership is reused only in its own transaction, never across withdrawals."""
+"""Joined or locked memberships stay in their own snapshot, never across withdrawals."""
 
 from uuid import uuid4
 
@@ -7,14 +7,49 @@ from sqlalchemy import event
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
+from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import query
-from podgen.persistence.read_authorization import authorized_read, invalidate_publication_facts
+from podgen.persistence.read_authorization import (
+    authorized_read,
+    invalidate_publication_facts,
+    read_connection,
+)
 from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_publication import append_evaluation_batch
 from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.source_search_access import IndexAccess
+from tests.episode_production_support import setup_episode
+
+
+def test_episode_reader_role_is_local_to_the_joined_actor_project_and_snapshot(
+    repo, scope, producer, monkeypatch
+):
+    config, runner, *_ = setup_episode(repo, scope, producer, monkeypatch, enable_browser=False)
+    project, journal = scope[0], runner.journal
+    saved = journal.prepare(config)
+    stranger = Repository(repo.database, repo.objects, uuid4(), purpose="evaluation")
+    with read_connection(repo) as tx:
+        assert journal.read(tx=tx) == saved
+        assert access_facts(repo, tx).roles == {project: dict(role="owner")}
+        assert journal.read_revision(tx) == saved["revision"]
+        for reader, owner in (
+            (stranger, project),
+            (repo, uuid4()),
+            (repo.for_purpose("generation"), project),
+        ):
+            with pytest.raises(AccessDenied):
+                ProductionJournal(reader, owner, config.run_id).read_revision(tx)
+    with repo.database.transaction() as tx:
+        query(
+            tx, "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a", p=project, a=repo.actor_id
+        )
+    with read_connection(repo) as tx:
+        with pytest.raises(AccessDenied):
+            journal.read_revision(tx)
+        with pytest.raises(AccessDenied):
+            repo.authorize_project(tx, project)
 
 
 @pytest.mark.parametrize("boundary", ["archive", "index"])

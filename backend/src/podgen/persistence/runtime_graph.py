@@ -36,6 +36,7 @@ class RuntimeGraph:
         self.nodes = OrderedDict()
         self.owner = None
         self.max_nodes, self.max_edges, self.edge_count = max_nodes, max_edges, 0
+        self._binding_frontier = None
 
     @contextmanager
     def bind(self, repo):
@@ -48,6 +49,27 @@ class RuntimeGraph:
             yield
         finally:
             repo._runtime_graph.reset(token)
+
+    @contextmanager
+    def repeated_binding(self, repo, tx, project, reference):
+        """Batch a previous traversal's revision IDs into the next live read.
+
+        Only a single small frontier fits. Its edges and permissions may have
+        changed. The caller still walks from the exact root on every read.
+        """
+        from .access_facts import access_facts
+        from .artifact_access import FRONTIER
+
+        facts = access_facts(repo, tx, owned_read_only=True)
+        if facts is None:
+            yield
+            return
+        key = repo.actor_id, repo.purpose, project, reference
+        if self._binding_frontier is not None and self._binding_frontier[0] == key:
+            facts.artifacts.load(self._binding_frontier[1])
+        yield
+        ids = facts.artifacts.expanded
+        self._binding_frontier = (key, tuple(ids)) if 0 < len(ids) <= min(FRONTIER, self.max_nodes) else None
 
     def remember(self, row, references):
         node = RuntimeNode(**row, references=tuple(references))
@@ -66,6 +88,7 @@ class RuntimeGraph:
     def clear(self):
         self.nodes.clear()
         self.edge_count = 0
+        self._binding_frontier = None
 
     def discard(self, project, identity):
         previous = self.nodes.pop((project, identity), None)
