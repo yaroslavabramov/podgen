@@ -12,6 +12,39 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Runtime dependencies, worker claims and audio receipts
+
+Two consecutive [editor orders](../../backend/tests/hosted/test_order_lifecycle.py) used separate fresh PostgreSQL 17 databases, Procrastinate and local files. Both served 20 HTTP requests, submitted and polled research once, counted and submitted 17 model requests and ran speech synthesis and recognition once. Both published 22 objects totalling 1,691,963 bytes and produced the same 432,102-byte WAV.
+
+| Measurement | 5809d3c7 | Revised |
+| --- | ---: | ---: |
+| Application SQL statements | 1,281 | 1,191 |
+| Transactions | 409 | 389 |
+| Object bytes read | 3,289,148 | 3,281,875 |
+| PostgreSQL top-level calls | 2,371 | 2,158 |
+| Nested calls | 1,994 | 1,998 |
+| Shared block hits, top level | 162,355 | 70,723 |
+| WAL bytes, top level | 2,198,410 | 2,197,768 |
+| Execution time, top level, ms | 502 | 791 |
+| Peak RSS, MiB | 1,102 | 1,201 |
+
+The production delivery used 926 statements. Dependency reads took 154 → 148 statements, returned 2,180 → 1,116 rows and recorded 95,204 → 14,027 shared block hits. PostgreSQL had scanned unrelated attempts for each link. Ordered key lookups now read the linked entry and group denials by input set. A revoked receipt still denies the result. The [history regression](../../backend/tests/test_execution_control_growth.py) adds 4,096 unrelated entries.
+
+Reversing the run order reproduced the statement counts and WAV hash. Top-level block hits fell from 151,616 to 71,229 and SQL execution took 903 → 900 ms. Elapsed test time increased in both pairs (12.77 → 19.07 s and 19.68 → 24.14 s). An alternating read-only comparison on the same 61 records and 22 blob keys matched all source bindings and denial flags. Across 40 pairs after warm-up, median lookup time was 5.63 → 5.82 ms for the full closure and 1.48 → 1.43 ms for live facts alone.
+
+The worker uses the locked episode returned with its grant. A new request and its job authorization share one statement. Recognition publishes the manifest and its five byte references together, reuses matching schemas and hands the saved response to processing. The archive still owns recovery after interruption. A metadata-only evaluator write skips privacy propagation only when it has no existing consumers.
+
+The [handoff cases](../../backend/benchmarks/test_episode_handoffs.py) include export and completed resume. Provider calls, searches and audio hashes matched. Completed resume used four statements. The extra cost of each research return remains high.
+
+| Returns | Total SQL before → after | Shared block hits before → after | Execution ms before → after | Object bytes read / published after | Peak RSS after, MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1,040 → 1,018 | 107,936 → 72,766 | 848 → 1,101 | 2,397,897 / 1,361,576 | 725 |
+| 1 | 1,497 → 1,476 | 97,086 → 78,795 | 924 → 1,293 | 2,420,487 / 1,367,205 | 796 |
+| 2 | 1,937 → 1,916 | 158,330 → 140,660 | 1,399 → 1,411 | 2,443,198 / 1,372,834 | 929 |
+| 4 | 2,810 → 2,788 | 273,318 → 212,615 | 2,292 → 2,184 | 2,488,378 / 1,384,092 | 879 |
+
+Two workers completed separate orders with 15.0 seconds of overlap. Sampling every 100 ms observed up to 10 database sessions including the API, 2 active queries and 0 lock waiters. Machine load varied. Block hits count repeated buffer accesses, not physical disk reads. These runs establish neither a consistent latency gain nor production capacity. Sustained traffic and remote storage remain unmeasured.
+
 ## Checkpoint and publication round trips
 
 The [hosted editor order](../../backend/tests/hosted/test_order_lifecycle.py) used Procrastinate, fresh PostgreSQL 17 databases and local files. Both runs produced the same 432,102-byte WAV, served 20 HTTP requests and used the same provider calls. Each ran one research submission and poll, 17 model counts and submissions, one synthesis and one recognition. The store published 22 objects totalling 1,691,963 bytes and read 3,289,148 bytes.
