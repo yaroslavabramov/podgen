@@ -42,12 +42,11 @@ VISIBLE_BYTES_LIMIT = 128 * 1024
 SINGLE_INPUT_TOKEN_LIMIT = 32768
 
 
-def validate_editorial_content(packet, documents):
-    validate_model_content(assignment_view(packet), documents)
-    validate_model_content(knowledge_view(packet, labels=True), documents)
+def validate_editorial_content(packet):
+    validate_model_content(assignment_view(packet))
+    validate_model_content(knowledge_view(packet, labels=True))
     validate_model_content(
         [card.story_facts for card in packet.dossier.knowledge_cards if card.story_facts is not None],
-        documents,
     )
 
 
@@ -309,5 +308,5 @@ def role_payload(
             payload["necessary_limits"] = list(packet.dossier.throughline_constraints)
     attach_reference(payload, stage, craft_reference)
     if packet.contract != "research-editorial-input/1":
-        validate_model_content(payload, materials.documents)
+        validate_model_content(payload)
     return payload

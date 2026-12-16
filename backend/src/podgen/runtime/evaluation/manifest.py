@@ -145,7 +145,7 @@ def create_manifest(repo, generation, command, journal, materials):
         )
     recording_roles = ()
     if command.recording is not None:
-        from .recording_stage import prompt_roles
+        from .recording_contract import prompt_roles
 
         recording_roles = tuple(prompt_roles())
     prompts, recording_prompts = publish_prompts(repo, command, templates, prompt_versions, recording_roles)
@@ -190,8 +190,8 @@ def create_manifest(repo, generation, command, journal, materials):
         ],
     )
     if command.recording is not None:
-        from .recording_stage import KEY as RECORDING_KEY
-        from .recording_stage import pin as recording_pin
+        from .recording_contract import KEY as RECORDING_KEY
+        from .recording_contract import pin as recording_pin
 
         manifest[RECORDING_KEY] = recording_pin(command.recording, recording_prompts)
     from podgen.writing.research_materials.pinning import KEY as RESEARCH_KEY

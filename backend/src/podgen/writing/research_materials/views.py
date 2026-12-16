@@ -77,7 +77,7 @@ def planning_view(materials, *, navigation=None):
         view["source_catalog"] = navigation.entry(
             offset=0, initial_source_count=len(materials.packet.sources)
         )
-    validate_model_content(dict(assignment=assignment_view(materials.packet), **view), materials.documents)
+    validate_model_content(dict(assignment=assignment_view(materials.packet), **view))
     return view
 
 

@@ -17,9 +17,7 @@ from podgen.writing.plan_selection import from_manifest as selection_from_manife
 from podgen.writing.projection_versions import manifest_version
 from podgen.writing.projections import role_payload
 from podgen.writing.recording import (
-    END,
     LISTENER,
-    SILENT,
     TELLER,
     Conversation,
     RecordingSpec,
@@ -28,40 +26,26 @@ from podgen.writing.recording import (
     parse_teller,
     teller_plan,
 )
-from podgen.writing.recording_opening import OPENING_ROLE, opening_format, opening_messages
+from podgen.writing.recording_opening import OPENING_ROLE, opening_messages
 from podgen.writing.recording_views import role_views
 
 from . import model_turns
 from .compiler import COMPILER_VERSION, validate_profile
 from .contracts import RunFailure
 from .profiles import load_assignment
+from .recording_contract import (
+    KEY,
+    LEGACY_WIRE,
+    PER_ROLE_CUE_WIRE,
+    PRIVATE_BRIEF_WIRE,
+    TELLER_OPENING_WIRE,
+    WIRE,
+)
 from .recording_recovery import RecordingRecovery
 from .scripts import script_view
 from .stage import StageResult
 from .usage import attempt_usage, prior_attempt_usage
 from .validation import validate_output
-
-KEY = "conversation_recording"
-# Earlier recordings start directly with a storyteller turn.
-LEGACY_WIRE = dict(version="recorded-turns/1", end=END, silent=SILENT)
-PRIVATE_BRIEF_WIRE = dict(version="recorded-turns/2", end=END, silent=SILENT)
-TELLER_OPENING_WIRE = dict(version="recorded-turns/3", end=END, silent=SILENT)
-PER_ROLE_CUE_WIRE = dict(version="recorded-turns/4", end=END, silent=SILENT)
-WIRE = dict(version="recorded-turns/5", end=END, silent=SILENT)
-
-
-def prompt_roles():
-    """Pin exactly the roles the active recording format can call."""
-    return TELLER, LISTENER, OPENING_ROLE
-
-
-def pin(spec, prompt_refs):
-    return dict(
-        spec=spec.model_dump(mode="json"),
-        prompt_refs=prompt_refs,
-        wire=dict(WIRE),
-        opening_format=opening_format(spec.hosts),
-    )
 
 
 def recording_input(pinned, prompts, views, conversation, role):

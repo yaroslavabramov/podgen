@@ -199,5 +199,5 @@ def reading_payload(
     elif not (stage == "revise" and required_assignment(revision_context_contract)):
         attach_reference(payload, stage, craft_reference)
     if packet.contract != "research-editorial-input/1":
-        validate_model_content(payload, materials.documents)
+        validate_model_content(payload)
     return payload

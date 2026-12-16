@@ -51,7 +51,7 @@ def identity(preset, settings):
             ),
         ]
     )
-    from podgen.runtime.evaluation.recording_stage import WIRE, prompt_roles
+    from podgen.runtime.evaluation.recording_contract import WIRE, prompt_roles
     from podgen.writing.prompts.composition import read
 
     roles = ("record-teller", "record-listener")

@@ -379,7 +379,7 @@ def preview_request(
     if references is not None:
         payload = references.translate(payload)
     schema = model.model_json_schema()
-    validate_model_content(dict(instructions=instructions, input=payload, schema=schema), materials.documents)
+    validate_model_content(dict(instructions=instructions, input=payload, schema=schema))
     body = response_request(
         run_id,
         role_stage,

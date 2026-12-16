@@ -46,6 +46,8 @@ class ReleaseStore:
 class Journal:
     def __init__(self):
         self.rows, self.records = {}, {}
+        # Only persisted requests are available to this in-memory journal.
+        self.execution = SimpleNamespace(issued_request=lambda row: None)
 
     def blob(self, raw):
         return SimpleNamespace(model_dump=lambda **kwargs: dict(sha256=digest(raw.decode())))

@@ -2,16 +2,14 @@
 
 from datetime import datetime, timezone
 
-from podgen.domain.canonical import digest
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.repository import Repository
 from podgen.writing.materials import load_author_materials
 
-from . import author_material, run_admission, run_gateway, run_validation
+from . import author_material, run_admission, run_gateway, run_preparation, run_validation
 from .compiler import COMPILER_VERSION
-from .contracts import STAGES, RunFailure, WritingRunCommand, command_payload
+from .contracts import STAGES, RunFailure, WritingRunCommand
 from .journal import EvaluationJournal
-from .manifest import create_manifest
 from .planning import execute_planning
 from .planning_checkpoint import result as plan_ready_result
 from .reading_workflow import independent
@@ -41,23 +39,7 @@ class WritingEvaluation:
         return self.materials.resolver(command, materials, manifest=manifest)
 
     def prepare(self, command):
-        """Pin native inputs/instructions/profiles without counting or generating."""
-
-        from .run_configuration import production_command
-
-        if command.actor_id != self.repo.actor_id:
-            raise AccessDenied()
-        journal = EvaluationJournal(self.repo, command.project_id)
-        with journal.lock(command.run_id):
-            existing = journal.run(command.run_id)
-            frozen = journal.manifest(command.run_id) if existing else None
-            command = production_command(command, frozen_manifest=frozen)
-            if existing:
-                if existing["input_fingerprint"] != digest(command_payload(command)):
-                    raise Conflict("run_id_reused_with_different_input")
-                return frozen
-            materials = self.materials.load(command)
-            return create_manifest(self.repo, self.generation, command, journal, materials)
+        return run_preparation.prepare(self.materials, command)
 
     def run(
         self,

@@ -9,12 +9,12 @@ from podgen.domain import cost_budget
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import CodeProducer
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import source_tool_contract
+from podgen.runtime.evaluation import run_preparation, source_tool_contract
 from podgen.runtime.evaluation.compiler import COMPILER_VERSION
 from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
 from podgen.runtime.evaluation.profiles import load_profiles
-from podgen.runtime.evaluation.recording_stage import WIRE, prompt_roles
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.evaluation.recording_contract import WIRE, prompt_roles
+from podgen.runtime.evaluation.run_materials import RunMaterials
 from podgen.runtime.models.provider_contracts import contract
 from podgen.writing.behavior import PRODUCTION, resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput
@@ -61,7 +61,7 @@ def order(generation, project, config):
     """One bounded profile read. Bind model-facing inputs and the native cost policy."""
     source = story.packet(config)
     packet = EditorialInput.model_validate(source)
-    validate_editorial_content(packet, packet.documents)
+    validate_editorial_content(packet)
     # The audition ID is derived from these inputs. The final manifest binds that ID separately.
     del source["assignment"]["key"]
     settings = config.settings
@@ -140,7 +140,7 @@ def admit(store, production, payload, version):
         else None,
         limits=LIMITS,
     )
-    return WritingEvaluation(store.repo, None).prepare(command)
+    return run_preparation.prepare(RunMaterials(store.repo, store.repo.for_purpose("generation")), command)
 
 
 @instruction_snapshot()

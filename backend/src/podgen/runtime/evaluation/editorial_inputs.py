@@ -35,7 +35,7 @@ def import_shared(repo, project, data, source_map, *, original_bytes=None):
     validate_bindings(generation, project, packet, docs)
     from podgen.writing.projections import validate_editorial_content
 
-    validate_editorial_content(packet, docs.values())
+    validate_editorial_content(packet)
     content = packet.model_dump(mode="json")
     raw = save_original(repo, project, data, original_bytes)
     payload = dict(
@@ -82,7 +82,7 @@ def import_fixed(repo, project, data, source_map, shared_ref, *, original_bytes=
     )
     from podgen.writing.projections import validate_model_content
 
-    validate_model_content(fixed.plan.model_dump(mode="json"), [original])
+    validate_model_content(fixed.plan.model_dump(mode="json"))
     validate_bindings(
         generation,
         project,
@@ -177,7 +177,7 @@ def load_editorial_materials(repo, project, shared_ref, *, case_id, fixed_ref=No
     )
     from podgen.writing.projections import validate_editorial_content
 
-    validate_editorial_content(packet, docs)
+    validate_editorial_content(packet)
     repo.get_runtime(project, shared_ref)
     fixed = None
     if fixed_ref is not None and fixed_ref.record_kind == "tool_execution":

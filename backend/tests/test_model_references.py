@@ -124,8 +124,17 @@ def test_optional_story_facts_are_full_v2_only_and_do_not_change_older_dumps():
 
 
 @pytest.mark.parametrize("technical", ["a" * 64, "11111111-2222-3333-4444-555555555555"])
-def test_story_facts_receive_the_existing_technical_identity_validation(technical):
+def test_source_identifiers_survive_editorial_projection(technical):
     raw = current_packet().model_dump(mode="json")
     raw["dossier"]["knowledge_cards"][0]["story_facts"] = "Source text: " + technical
+    raw["assignment"]["title"] = "A history of " + technical
+    packet = EditorialInput.model_validate(raw)
+    validate_editorial_content(packet)
+    assert packet.dossier.knowledge_cards[0].story_facts.endswith(technical)
+
+
+def test_internal_record_fields_stay_out_of_role_inputs():
+    from podgen.writing.packet_views import validate_model_content
+
     with pytest.raises(ContractError, match="technical_identity_in_role_input"):
-        validate_editorial_content(EditorialInput.model_validate(raw), ())
+        validate_model_content({"cards": [{"record_id": "internal"}]})

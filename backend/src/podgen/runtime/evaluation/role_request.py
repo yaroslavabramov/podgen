@@ -56,7 +56,7 @@ def compile_role_request(
         payload["revision_check"] = wire_comparison(plan_revision_check, references)
     if offered(stage, projection_version):
         schema = wire_schema(schema, speaker_labels=materials.speaker_labels)
-    validate_model_content(dict(instructions=instructions, schema=schema), materials.documents)
+    validate_model_content(dict(instructions=instructions, schema=schema))
     body = response_request(
         run_id,
         stage,

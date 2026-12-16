@@ -1,43 +1,39 @@
 """Shared model-facing assignment and evidence projections."""
 
-import re
-from pathlib import PurePosixPath
-
 from podgen.domain.errors import ContractError
-from podgen.research.materials.assignment import SourceDocument
 
 from .card_catalog import card_id
 
-UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
+# Technical data is identified by its origin. A quoted hash, UUID or filename
+# is ordinary source text and must survive unchanged.
+_ARCHIVE_FIELDS = frozenset(
+    {
+        "record_id",
+        "artifact_id",
+        "revision_id",
+        "storage_key",
+        "source_path",
+        "sha256",
+        "provider_request_id",
+        "provider_response_id",
+        "raw_response_blob",
+    }
+)
 
 
-def validate_model_content(value, documents=(), path=""):
-    forbidden = set()
-    for doc in documents:
-        if isinstance(doc, SourceDocument):
-            # An unbound document has a path and digest before archival admission.
-            source = doc.source_path
-        else:
-            source = doc.path
-            forbidden.add(str(getattr(doc.ref, "record_id", getattr(doc.ref, "revision_id", ""))))
-        forbidden.update((source, doc.sha256, PurePosixPath(source).name))
-
+def validate_model_content(value):
     def walk(item, at):
         if isinstance(item, dict):
             for key, child in item.items():
-                walk(child, at + "/" + key)
+                location = at + "/" + key
+                if key in _ARCHIVE_FIELDS:
+                    raise ContractError("technical_identity_in_role_input", location)
+                walk(child, location)
         elif isinstance(item, list):
             for index, child in enumerate(item):
                 walk(child, at + "/" + str(index))
-        elif isinstance(item, str):
-            if (
-                UUID.search(item)
-                or re.search(r"\b[0-9a-fA-F]{64}\b", item)
-                or any(token and token in item for token in forbidden)
-            ):
-                raise ContractError("technical_identity_in_role_input", at)
 
-    walk(value, path)
+    walk(value, "")
 
 
 def assignment_view(packet):
