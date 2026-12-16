@@ -4,6 +4,7 @@ from uuid import UUID, uuid5
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
+from podgen.persistence.execution.entry_denials import selected_entries_denied
 from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import read_connection
 
@@ -34,19 +35,13 @@ def authorize_history(repo, tx, project, run_id, attempts, *, step_id=None):
         return
     input_step = " AND step_id=CAST(:step AS uuid)" if step_id is not None else ""
     entry_step = " AND e.step_id=CAST(:step AS uuid)" if step_id is not None else ""
+    check = selected_entries_denied("e.run_id=:r AND e.attempt_id=ANY(CAST(:ids AS uuid[]))" + entry_step)
     row = one(
         tx,
         f"""SELECT ARRAY(SELECT DISTINCT input_set_id FROM execution_state_inputs
           WHERE project_id=:p AND run_id=:r AND attempt_id=ANY(CAST(:ids AS uuid[]))
             {input_step}) AS sets,
-          EXISTS(SELECT 1 FROM execution_entry_denials d JOIN execution_entries e
-            ON e.project_id=d.project_id AND e.entry_id=d.entry_id
-            WHERE e.project_id=:p AND e.run_id=:r AND e.attempt_id=ANY(CAST(:ids AS uuid[]))
-              {entry_step})
-          OR EXISTS(SELECT 1 FROM blob_access_revocations v JOIN execution_entries e
-            ON e.project_id=v.project_id AND e.owned_hashes @> ARRAY[v.sha256]
-            WHERE e.project_id=:p AND e.run_id=:r AND e.attempt_id=ANY(CAST(:ids AS uuid[]))
-              {entry_step}) AS denied""",
+          {check} AS denied""",
         p=project,
         r=run_id,
         ids=list(attempts),

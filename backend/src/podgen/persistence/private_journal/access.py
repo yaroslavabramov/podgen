@@ -2,6 +2,7 @@
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
+from podgen.persistence.execution.entry_denials import selected_entries_denied
 from podgen.persistence.execution.live import authorize_many
 from podgen.persistence.project_access import allows_evaluation
 from podgen.persistence.read_authorization import authorization_state, checked_node
@@ -81,13 +82,10 @@ def private_hashes(tx, project, hashes):
 def entry_privacy(tx, project, entry_ids):
     if not entry_ids:
         return
+    check = selected_entries_denied("e.entry_id=ANY(CAST(:ids AS uuid[]))")
     denied = one(
         tx,
-        """SELECT EXISTS(SELECT 1 FROM execution_entry_denials d
-        WHERE d.project_id=:p AND d.entry_id=ANY(CAST(:ids AS uuid[]))) OR EXISTS(
-        SELECT 1 FROM execution_entries e JOIN blob_access_revocations v
-          ON v.project_id=e.project_id AND e.owned_hashes @> ARRAY[v.sha256]
-        WHERE e.project_id=:p AND e.entry_id=ANY(CAST(:ids AS uuid[]))) AS denied""",
+        f"SELECT {check} AS denied",
         p=project,
         ids=list(entry_ids),
     )

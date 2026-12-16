@@ -319,7 +319,10 @@ def test_private_first_protection_rollback_leaves_generic_aliases_readable(priva
 @pytest.mark.parametrize("denial", ("entry", "sha"))
 def test_flat_semantic_runtime_checks_live_private_denial_without_generic_bytes(private_scope, denial):
     case = private_scope
-    entry, owned = _entry(case, b"SYNTHETIC semantic source receipt")
+    body = b"SYNTHETIC semantic source receipt"
+    # The linked entry reuses another entry's bytes and is not their first owner.
+    _entry(case, body)
+    entry, owned = _entry(case, body)
     result = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
     case.repo.append_runtime(
         case.project, result, dict(output="SYNTHETIC full semantic result"), audience="evaluator"
@@ -364,3 +367,7 @@ def test_flat_semantic_runtime_checks_live_private_denial_without_generic_bytes(
     # No validity bump: stale metadata must not mask the live semantic-link check.
     with pytest.raises(AccessDenied), case.repo.database.read_transaction() as tx:
         authorize(case.repo, tx, case.project, bound["set_id"])
+    with pytest.raises(AccessDenied):
+        case.repo.get_runtime(case.project, result)
+    with pytest.raises(AccessDenied), case.repo.database.read_transaction() as tx:
+        entry_privacy(tx, case.project, [entry])

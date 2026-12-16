@@ -1,5 +1,7 @@
 """Intersect prepared requirements with live denials in the current transaction."""
 
+from .entry_denials import ENTRY_DENIED
+
 _TOPOLOGY = """
 WITH requested AS NOT MATERIALIZED (
  {requested}
@@ -34,72 +36,102 @@ WITH requested AS NOT MATERIALIZED (
    OR owner_versions IS DISTINCT FROM
       jsonb_object_agg(owner_id,version) FILTER (WHERE owner_id IS NOT NULL)
  UNION
- -- Probe the reverse index only for changed subjects. A plain join can scan
- -- all of a set's artifacts even when its owner has no changes.
- SELECT t.set_id FROM tracked t JOIN execution_dependency_changes c
-   ON c.project_id=t.owner_id AND c.changed_at>t.version
- CROSS JOIN LATERAL (
-   SELECT 1 FROM execution_input_resources r WHERE r.project_id=:p AND r.set_id=t.set_id
-     AND r.owner_project_id=c.project_id AND r.resource_kind='artifact' AND r.identity=c.subject_id::text
-   LIMIT 1
- ) affected
+ -- Seek the owner's latest change. A range EXISTS can scan an entire
+ -- project's older changes for every up-to-date set in a generic plan.
+ SELECT t.set_id FROM tracked t
+ WHERE CASE WHEN t.version < (
+   SELECT changed_at FROM execution_dependency_changes WHERE project_id=t.owner_id
+   ORDER BY changed_at DESC LIMIT 1
+ ) THEN EXISTS (
+   SELECT 1 FROM execution_input_resources r
+   WHERE r.project_id=:p AND r.set_id=t.set_id AND r.owner_project_id=t.owner_id
+    AND r.resource_kind='artifact'
+    AND EXISTS (
+      SELECT 1 FROM execution_dependency_changes c WHERE c.project_id=t.owner_id
+       AND c.subject_id=r.identity::uuid AND c.changed_at>t.version
+    )
+ ) END
 )
 """
 
-_DECISION = """
-, requirements AS NOT MATERIALIZED (
- SELECT r.* FROM requested q JOIN execution_input_resources r ON r.set_id=q.set_id
- WHERE r.project_id=:p AND (q.action OR r.purpose=:reader)
-), roles AS MATERIALIZED (
- SELECT o.owner_id,m.role FROM (SELECT DISTINCT owner_id FROM owners) o LEFT JOIN project_members m
+_DECISION = f"""
+, owners_live AS MATERIALIZED (
+ -- Seek the first key in each owner's indexes. An unordered EXISTS can
+ -- scan every other project's denials before finding the first match.
+ SELECT o.owner_id,m.role,
+   (SELECT event_id FROM invalidations WHERE project_id=o.owner_id ORDER BY event_id LIMIT 1)
+     IS NOT NULL AS invalidated,
+   (SELECT record_id FROM execution_record_withdrawals WHERE project_id=o.owner_id ORDER BY record_id LIMIT 1)
+     IS NOT NULL AS withdrawn,
+   (SELECT entry_id FROM execution_entry_denials WHERE project_id=o.owner_id ORDER BY entry_id LIMIT 1)
+     IS NOT NULL AS entries,
+   (SELECT sha256 FROM blob_access_revocations WHERE project_id=o.owner_id ORDER BY sha256 LIMIT 1)
+     IS NOT NULL AS blobs
+ FROM (SELECT DISTINCT owner_id FROM owners) o LEFT JOIN project_members m
  ON m.project_id=o.owner_id AND m.actor_id=:actor
-), denied_entries AS MATERIALIZED (
- SELECT d.project_id,d.entry_id FROM execution_entry_denials d JOIN roles ON roles.owner_id=d.project_id
+), scopes AS MATERIALIZED (
+ SELECT t.set_id,q.action,o.*,o.entries OR o.blobs AS check_entries,
+   o.role IS NULL OR o.role <> ALL(:evaluation_roles) AS restricted
+ FROM tracked t JOIN requested q USING(set_id) JOIN owners_live o USING(owner_id)
+), candidates AS MATERIALIZED (
+ -- Resolve identities only for live checks and merge shared inputs once.
+ SELECT s.owner_id,k.kind,r.subject,r.sha,s.check_entries,s.blobs,bool_or(r.guarded) AS guarded
+ FROM scopes s CROSS JOIN LATERAL (VALUES
+   ('artifact',s.invalidated OR s.check_entries),
+   ('runtime',s.withdrawn OR s.check_entries),
+   ('catalog',EXISTS(SELECT 1 FROM catalog_revocations)),
+   ('blob',s.blobs OR s.action OR :reader<>'evaluation' OR s.restricted)
+ ) k(kind,needed)
+ CROSS JOIN LATERAL (
+   SELECT CASE WHEN k.kind<>'blob' THEN r.identity::uuid END AS subject,
+     CASE WHEN k.kind='blob' THEN r.binding->>'sha256' END AS sha,
+     r.read_required AND (r.purpose<>'evaluation' OR s.restricted) AS guarded
+   FROM execution_input_resources r
+   WHERE k.needed AND r.project_id=:p AND r.set_id=s.set_id AND r.owner_project_id=s.owner_id
+     AND r.resource_kind=k.kind AND (s.action OR r.purpose=:reader) OFFSET 0
+ ) r WHERE k.kind<>'blob' OR s.blobs OR r.guarded
+ GROUP BY s.owner_id,k.kind,r.subject,r.sha,s.check_entries,s.blobs
+), linked AS (
+ SELECT l.project_id,l.entry_id FROM candidates c
+ JOIN semantic_execution_links l ON l.project_id=c.owner_id AND l.runtime_record_id=c.subject
+ WHERE c.kind='runtime' AND c.check_entries
  UNION ALL
- SELECT e.project_id,e.entry_id FROM blob_access_revocations v JOIN roles ON roles.owner_id=v.project_id
- JOIN execution_entries e ON e.project_id=v.project_id AND e.owned_hashes @> ARRAY[v.sha256]
-), denied_identities AS MATERIALIZED (
- -- Computed once. Inlined, a generic plan rescans execution_entries for every
- -- requirement row: 23 s for 3,480 requirements against 40K entries.
- SELECT i.project_id,'artifact' AS kind,i.revision_id::text AS identity
- FROM invalidations i JOIN roles ON roles.owner_id=i.project_id WHERE i.category='access'
- UNION ALL
- SELECT w.project_id,'runtime',w.record_id::text
- FROM execution_record_withdrawals w JOIN roles ON roles.owner_id=w.project_id
- UNION ALL
- SELECT l.project_id,CASE WHEN l.runtime_record_id IS NULL THEN 'artifact' ELSE 'runtime' END,
-        COALESCE(l.runtime_record_id,l.artifact_revision_id)::text
- FROM denied_entries d JOIN semantic_execution_links l USING(project_id,entry_id)
- UNION ALL
- SELECT c.project_id,'catalog',c.publication_id::text FROM catalog_revocations v
- JOIN catalog_publications c USING(publication_id) JOIN roles ON roles.owner_id=c.project_id
+ SELECT l.project_id,l.entry_id FROM candidates c
+ JOIN semantic_execution_links l ON l.project_id=c.owner_id AND l.artifact_revision_id=c.subject
+ WHERE c.kind='artifact' AND c.check_entries
 )
 SELECT ARRAY(SELECT set_id FROM stale ORDER BY set_id) AS stale_sets, NOT (
  EXISTS(SELECT 1 FROM execution_binding_exceptions e
     JOIN execution_unmatched_bindings b USING(project_id,run_id,set_id,purpose,resource_kind,owner_project_id,identity)
     JOIN requested q ON e.set_id=q.set_id
     WHERE e.project_id=:p AND (q.action OR e.purpose=:reader))
- OR EXISTS(SELECT 1 FROM requirements r JOIN roles m ON m.owner_id=r.owner_project_id
-    WHERE r.resource_kind='membership' AND (m.role IS NULL OR
-      (r.identity='evaluator' AND (r.purpose<>'evaluation' OR m.role <> ALL(:evaluation_roles)))))
- OR EXISTS(SELECT 1 FROM denied_identities d JOIN requirements r ON r.owner_project_id=d.project_id
-    AND r.resource_kind=d.kind AND r.identity=d.identity)
- OR EXISTS(SELECT 1 FROM blob_access_revocations v JOIN requirements r ON r.owner_project_id=v.project_id
-    AND r.resource_kind='blob' AND r.binding->>'sha256'=v.sha256)
- OR EXISTS(SELECT 1 FROM (
-    SELECT DISTINCT eligible.owner_id AS owner_project_id,r.binding->>'sha256' AS sha
-    FROM (
-      SELECT o.set_id,o.owner_id,q.action,m.role FROM owners o JOIN requested q USING(set_id)
-      JOIN roles m USING(owner_id) WHERE q.action OR :reader<>'evaluation'
-        OR m.role IS NULL OR m.role <> ALL(:evaluation_roles)
-    ) eligible
-    JOIN execution_input_resources r ON r.project_id=:p AND r.set_id=eligible.set_id
-      AND r.owner_project_id=eligible.owner_id AND r.resource_kind='blob' AND r.read_required
-      AND (eligible.action OR r.purpose=:reader)
-      AND (r.purpose<>'evaluation' OR eligible.role IS NULL OR eligible.role <> ALL(:evaluation_roles))
- ) b WHERE EXISTS(SELECT 1 FROM evaluator_protected_hashes h
-                  WHERE h.project_id=b.owner_project_id AND h.sha256=b.sha)
-        OR EXISTS(SELECT 1 FROM execution_objects e WHERE e.project_id=b.owner_project_id AND e.sha256=b.sha))
+ OR EXISTS(SELECT 1 FROM scopes s CROSS JOIN LATERAL (
+   SELECT 1 FROM execution_input_resources r
+   WHERE r.project_id=:p AND r.set_id=s.set_id AND r.owner_project_id=s.owner_id
+     AND r.resource_kind='membership' AND (s.action OR r.purpose=:reader)
+     AND (s.role IS NULL OR (r.identity='evaluator' AND (r.purpose<>'evaluation' OR s.restricted)))
+   LIMIT 1
+ ) missing)
+ OR EXISTS(
+   SELECT 1 FROM candidates c JOIN invalidations i ON i.project_id=c.owner_id AND i.revision_id=c.subject
+   WHERE c.kind='artifact' AND i.category='access'
+   UNION ALL
+   SELECT 1 FROM candidates c JOIN execution_record_withdrawals w
+     ON w.project_id=c.owner_id AND w.record_id=c.subject WHERE c.kind='runtime'
+   UNION ALL
+   SELECT 1 FROM candidates c JOIN catalog_revocations v
+     ON v.publication_id=c.subject WHERE c.kind='catalog'
+ )
+ OR EXISTS(SELECT 1 FROM linked l JOIN execution_entries e
+    ON e.project_id=l.project_id AND e.entry_id=l.entry_id WHERE ({ENTRY_DENIED}))
+ OR EXISTS(SELECT 1 FROM candidates b WHERE b.kind='blob' AND (
+     (b.blobs AND EXISTS(SELECT 1 FROM blob_access_revocations v
+            WHERE v.project_id=b.owner_id AND v.sha256=b.sha OFFSET 0))
+    OR (b.guarded AND (
+        EXISTS(SELECT 1 FROM evaluator_protected_hashes h
+               WHERE h.project_id=b.owner_id AND h.sha256=b.sha OFFSET 0)
+        OR EXISTS(SELECT 1 FROM execution_objects e
+               WHERE e.project_id=b.owner_id AND e.sha256=b.sha OFFSET 0)))))
 ) AS allowed
 """
 

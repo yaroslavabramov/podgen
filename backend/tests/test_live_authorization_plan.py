@@ -1,33 +1,67 @@
-"""The live authorization query must compute its denial sets once under any plan."""
+"""Bound authorization work by selected inputs under custom and prepared plans."""
 
 import re
-from uuid import uuid4
 
-from sqlalchemy import text
+import pytest
 
+from podgen.persistence.database import query
+from podgen.persistence.execution.inputs import bind
 from podgen.persistence.execution.live_query import authorization_sql
+from tests.support.execution_input_sets import inputs
 
 
-def test_denial_sets_are_materialized_under_a_generic_plan(repo):
-    # psycopg prepares a statement after five uses and PostgreSQL may then pick a generic plan.
-    # Inlined, that plan rescanned execution_entries for every requirement row: 23 s per
-    # authorization on a run with 3,480 requirements and 40K entries, against 2 ms.
+def visits(plan, relation):
+    count = 0
+    if plan.get("Relation Name") == relation:
+        count = plan["Actual Loops"] * (plan["Actual Rows"] + plan.get("Rows Removed by Filter", 0))
+    return count + sum(visits(child, relation) for child in plan.get("Plans", []))
+
+
+@pytest.mark.parametrize("mode", ["force_custom_plan", "force_generic_plan"])
+def test_live_authorization_skips_unrelated_withdrawals_and_past_changes(repo, scope, mode):
+    project = scope[0]
+    journal, root, _, source, blob = inputs(repo, scope, generation=True)
+    bound = bind(
+        repo, project, root["run_id"], [dict(purpose="evaluation", ref=source.model_dump(mode="json"))]
+    )
+    # Classifying the shared bytes must close generation without closing evaluation.
+    journal.record(dict(bytes=blob.model_dump(mode="json")))
     sql = authorization_sql(1)
     names = ["single_set", "single_action", "p", "actor", "reader", "evaluation_roles"]
     for position, name in enumerate(names, 1):
         sql = re.sub(rf":{name}\b", f"${position}", sql)
-    with repo.database.engine.connect() as connection:
-        raw = connection.connection.driver_connection
-        raw.execute("SET plan_cache_mode=force_generic_plan")
+    with repo.database.transaction() as tx:
+        # Keep cardinality and planner statistics independent of other tests.
+        for relation, values in (
+            ("blob_access_revocations", "repeat(md5(n::text),2),gen_random_uuid(),'unrelated'"),
+            ("execution_dependency_changes", "gen_random_uuid(),0"),
+        ):
+            query(
+                tx, f"CREATE TEMP TABLE {relation} (LIKE public.{relation} INCLUDING INDEXES) ON COMMIT DROP"
+            )
+            query(tx, f"INSERT INTO {relation} SELECT :p,{values} FROM generate_series(1,4096) n", p=project)
+            query(tx, f"ANALYZE {relation}")
+        raw = tx.connection.driver_connection
+        raw.execute("SET LOCAL plan_cache_mode=" + mode)
         raw.execute("PREPARE live_authorization(uuid,boolean,uuid,uuid,text,text[]) AS " + sql)
         try:
-            call = f"EXECUTE live_authorization('{uuid4()}',true,'{uuid4()}','{uuid4()}','evaluation',ARRAY['owner','evaluator','operator'])"
-            plan = "\n".join(row[0] for row in raw.execute("EXPLAIN " + call).fetchall())
+            call = (
+                f"EXECUTE live_authorization('{bound['set_id']}',{{action}},'{project}','{repo.actor_id}',"
+                "'evaluation',ARRAY['owner','evaluator','operator'])"
+            )
+            read = call.format(action="false")
+            assert raw.execute(read).fetchone() == ([], True)
+            assert raw.execute(call.format(action="true")).fetchone() == ([], False)
+            plan = raw.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + read).fetchone()[0][0]["Plan"]
+            assert 0 < visits(plan, "blob_access_revocations") < 32
+            assert 0 < visits(plan, "execution_dependency_changes") < 32
+            assert visits(plan, "execution_entries") < 32
+            query(
+                tx,
+                "INSERT INTO blob_access_revocations VALUES(:p,:sha,gen_random_uuid(),'selected')",
+                p=project,
+                sha=blob.sha256,
+            )
+            assert raw.execute(read).fetchone() == ([], False)
         finally:
             raw.execute("DEALLOCATE live_authorization")
-            raw.execute("RESET plan_cache_mode")
-        connection.execute(text("SELECT 1"))
-    assert "CTE denied_identities" in plan and "CTE denied_entries" in plan
-    # The entries table is read inside a CTE, never inside a per-row subplan.
-    position = plan.index("execution_entries")
-    assert "SubPlan" not in plan[plan.rindex("CTE ", 0, position) : position]

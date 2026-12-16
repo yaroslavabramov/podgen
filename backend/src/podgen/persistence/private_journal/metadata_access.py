@@ -3,6 +3,7 @@
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
+from podgen.persistence.execution.entry_denials import ENTRY_DENIED
 from podgen.persistence.project_access import allows_evaluation
 from podgen.persistence.read_authorization import authorization_state, checked_node
 
@@ -68,11 +69,7 @@ def entries(repo, tx, project, references, *, include_payload):
         query(
             tx,
             f"""SELECT {columns},w.actor_id AS run_actor,w.execution_storage AS run_storage,
-        m.role AS reader_role,
-        EXISTS(SELECT 1 FROM execution_entry_denials d
-            WHERE d.project_id=e.project_id AND d.entry_id=e.entry_id)
-        OR EXISTS(SELECT 1 FROM blob_access_revocations v
-            WHERE v.project_id=e.project_id AND e.owned_hashes @> ARRAY[v.sha256]) AS denied
+        m.role AS reader_role,({ENTRY_DENIED}) AS denied
         FROM execution_entries e JOIN evaluation_writing_runs w USING(project_id,run_id)
         LEFT JOIN project_members m ON m.project_id=e.project_id AND m.actor_id=:actor
         WHERE e.project_id=:p AND e.archive_ids && CAST(:ids AS uuid[])""",

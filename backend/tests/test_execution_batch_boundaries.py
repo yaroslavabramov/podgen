@@ -156,9 +156,7 @@ def test_mass_read_batches_parent_privacy_in_current_snapshot(repo, scope):
     checks = []
 
     def capture(conn, cursor, sql, params, context, many):
-        if "SELECT EXISTS(SELECT 1 FROM execution_entry_denials d" in sql or (
-            "AS denied" in sql and "JOIN evaluation_writing_runs w" in sql
-        ):
+        if "AS denied" in sql and "FROM execution_entries e" in sql and "execution_entry_denials" in sql:
             checks.append(sql)
 
     event.listen(repo.database.engine, "before_cursor_execute", capture)
