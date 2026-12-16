@@ -26,6 +26,13 @@ def current_replacements(audio, row, master):
     return result, pairs
 
 
+def proposal_id(run_id, verification, master, candidate):
+    """A finding belongs to one exact reviewed recording, even across orders."""
+    if master == verification["master"]:
+        return uuid5(run_id, f"episode-repair:{UUID(verification['final_audit_id'])}:{candidate}")
+    return uuid5(run_id, f"episode-repair-retry/1:{master['ref']['record_id']}:{candidate}")
+
+
 def targets(audio, row, config, master, candidate_ids, reason):
     """Select findings on the initial master or exact prior replacement groups after a retry."""
     verify = row["progress"]["audio_verification"]
@@ -37,7 +44,7 @@ def targets(audio, row, config, master, candidate_ids, reason):
         audit = UUID(verify["final_audit_id"])
         return [
             ProposalConfigV3(
-                proposal_id=uuid5(config.run_id, f"episode-repair:{audit}:{candidate}"),
+                proposal_id=proposal_id(config.run_id, verify, master, candidate),
                 comparison_run_id=audio.run_id,
                 parent_subject=master,
                 recognition_audit_id=audit,
@@ -55,9 +62,7 @@ def targets(audio, row, config, master, candidate_ids, reason):
     rate = result["metrics"]["sample_rate_hz"]
     return [
         ProposalConfigV2(
-            proposal_id=uuid5(
-                config.run_id, f"episode-repair-retry/1:{master['ref']['record_id']}:{candidate}"
-            ),
+            proposal_id=proposal_id(config.run_id, verify, master, candidate),
             comparison_run_id=audio.run_id,
             parent_subject=master,
             approximate_seconds=(

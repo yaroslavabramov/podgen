@@ -11,7 +11,7 @@ from podgen.domain.dispatch import publishing
 from podgen.domain.errors import ContractError
 
 from ..exchange_history import attempts
-from .attempts import state
+from .attempts import delivery_key, state
 from .contracts import prefix
 from .extraction import extract
 from .localization_state import binding, proposal_ledger
@@ -44,12 +44,7 @@ def run(journal, proposal_id, transport, *, retry_reason=None, reprocess_reason=
         if journal.get(root + ":result"):
             return "extraction_ready"
         rows = attempts(journal, root)
-        if retry_reason is not None:
-            if not retry_reason.strip() or not rows or state(journal, rows[-1]["key"]) != "provider_rejected":
-                raise ContractError("local_replacement_asr_retry_requires_known_rejection")
-            key = f"{root}:attempt:{len(rows) + 1}"
-        else:
-            key = rows[-1]["key"] if rows else root + ":attempt:1"
+        key = delivery_key(root, rows, retry_reason, "local_replacement_asr_retry_requires_known_rejection")
         status = state(journal, key)
         if reprocess_reason is not None and (not reprocess_reason.strip() or status != "receipt_saved"):
             raise ContractError("local_replacement_asr_reprocess_requires_saved_success")
@@ -72,14 +67,15 @@ def run(journal, proposal_id, transport, *, retry_reason=None, reprocess_reason=
             credential = os.environ.get(payload["localization"]["credential_env"])
             if not credential:
                 return "asr_credential_missing"
-            journal.put(
-                key + ":prepared",
-                dict(
-                    contract="audio-local-asr-attempt/1",
-                    reason=retry_reason,
-                    manifest_ref=journal.ref(root + ":manifest").model_dump(mode="json"),
-                ),
-            )
+            if not rows or rows[-1]["key"] != key:
+                journal.put(
+                    key + ":prepared",
+                    dict(
+                        contract="audio-local-asr-attempt/1",
+                        reason=retry_reason,
+                        manifest_ref=journal.ref(root + ":manifest").model_dump(mode="json"),
+                    ),
+                )
             wire = journal.bytes(root + ":manifest", manifest["wire_blob"])
             with publishing("audio_localization", f"{journal.run_id}:{key}"):
                 journal.put(

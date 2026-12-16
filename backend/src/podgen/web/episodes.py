@@ -100,8 +100,9 @@ def _command(store, config, identity, body, *, available=None, quote_hash=None, 
         raise ContractError("quote_not_applicable")
     request = body.model_dump(mode="json")
     # Preserve archived request hashes and fingerprints when no new delivery was authorized.
-    if not request.get("retry_recognition"):
-        request.pop("retry_recognition", None)
+    for flag in ("retry_recognition", "retry_repair"):
+        if not request.get(flag):
+            request.pop(flag, None)
     payload = {k: v for k, v in request.items() if k not in ("command_id", "operation") and v is not None}
     journal = ProductionJournal(store.repo, store.project, identity)
     if body.operation in PRODUCTION_COMMANDS:

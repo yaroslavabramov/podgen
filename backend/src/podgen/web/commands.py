@@ -163,4 +163,5 @@ def execute(repo, project, job, *, paid, lease_guard):
             providers.audio_transport(),
             providers.recognition_transport(settings),
             payload["reason"],
+            delivery=payload.get("repair_delivery"),
         )

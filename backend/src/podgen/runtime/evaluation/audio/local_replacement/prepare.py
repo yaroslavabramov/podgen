@@ -19,7 +19,7 @@ def prepare(journal, config):
     return prepare_batch(journal, [config])[0]
 
 
-def prepare_batch(journal, configs):
+def prepare_batch(journal, configs, *, reuse_proposal_reason=False):
     """The caller owns the comparison lock. Keep one master and one clip pair in memory."""
     if not configs or len({c.proposal_id for c in configs}) != len(configs):
         raise ContractError("local_replacement_apply_requires_unique_proposals")
@@ -37,7 +37,12 @@ def prepare_batch(journal, configs):
     fresh = {}
     for i, (config, existing) in enumerate(zip(configs, saved, strict=True)):
         if existing:
-            if existing["payload"]["configuration_hash"] != digest(config.model_dump(mode="json")):
+            expected = config.model_dump(mode="json")
+            if reuse_proposal_reason:
+                # A later confirmation has its own reason. Keep the original
+                # proposal immutable and check every other field as usual.
+                expected["reason"] = existing["payload"]["configuration"]["reason"]
+            if existing["payload"]["configuration_hash"] != digest(expected):
                 raise Conflict("local_replacement_proposal_changed_create_revision")
             continue
         if not isinstance(config, ProposalConfigV2):

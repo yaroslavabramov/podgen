@@ -26,6 +26,10 @@ TERMINAL = frozenset(
 )
 
 
+def verified_render_id(run_id):
+    return uuid5(run_id, "audio-render/2")
+
+
 def _retry_policy(settings, audit, reason):
     limit = (
         settings.max_cost_usd
@@ -99,7 +103,7 @@ def retry_recognition(repo, project, row, reason):
     settings = config.settings.audio_verification
     if settings is None or row["progress"].get("error_code") != REJECTED:
         raise ContractError("episode_recognition_retry_requires_provider_rejection")
-    audio = AudioJournal(repo, project, uuid5(config.run_id, "audio-render/2"))
+    audio = AudioJournal(repo, project, verified_render_id(config.run_id))
     names = [f"audio-verification/1:{i}" for i in range(settings.max_repair_rounds + 1)]
     names += [f"{name}:part:{p}" for name in names[1:] for p in range(len(audio.get("manifest")["cells"]))]
     for batch in batched(names, 64):

@@ -37,7 +37,7 @@ SELECT r.run_id,r.revision,r.status,r.phase,r.desired_state,
     {_ACTIVE} active{{liveness}}
 FROM episode_production_runs r LEFT JOIN web_episodes w USING(project_id,run_id)
 LEFT JOIN LATERAL (
-    SELECT command_id,operation,status,error_code FROM web_commands c
+    SELECT command_id,operation,status,error_code,payload FROM web_commands c
     WHERE c.project_id=r.project_id AND c.run_id=r.run_id AND c.actor_id=:a
     ORDER BY c.created_at DESC,c.command_id DESC LIMIT 1
 ) j ON true
@@ -50,7 +50,8 @@ WHERE r.project_id=:p AND r.actor_id=:a
 _WORKER = """, EXISTS(
     SELECT FROM locked WHERE shared AND key=hashtextextended(
         CASE WHEN r.status='assembled' THEN :accept_lane ELSE :paid_lane END,0)
-    ) AS worker_available"""
+    ) AS worker_available,
+    CASE WHEN j.operation='repair' THEN j.payload->'candidate_ids' END AS command_candidate_ids"""
 
 
 def statement(*, identity=None, before=None, show=None, category="all", search="", lanes=None):

@@ -5,7 +5,7 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.database import one
 from podgen.runtime.evaluation.total_input_recovery import COST_FAILURE
 
-from . import continuation, ledger
+from . import continuation, ledger, repairs
 from .admission import validate_terms
 from .policy import FundingDenied
 from .receipts import reconcile, references
@@ -88,6 +88,8 @@ def verify(tx, policy, job, *, kind=None, identity=None):
         return
     if kind not in terms["dispatches"] or not isinstance(identity, str) or not 0 < len(identity) <= 512:
         raise FundingDenied("unknown_external_action")
+    if "repair_delivery" in terms:
+        repairs.authorize(terms["repair_delivery"], job["run_id"], kind, identity)
     try:
         refs = references(kind, identity)
     except ValueError as exc:

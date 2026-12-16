@@ -10,7 +10,7 @@ from podgen.domain.errors import ContractError
 
 from ..exchange_history import attempts
 from .approval import authorized
-from .attempts import ledger, state
+from .attempts import delivery_key, ledger, state
 from .contracts import contextual, prefix
 from .master import checked_parent
 from .processing import process
@@ -23,12 +23,9 @@ def synthesize(journal, proposal_id, transport, *, retry_reason=None):
         if payload["tool_versions"] != tools():
             raise ContractError("local_replacement_tools_changed_prepare_new_proposal")
         rows = attempts(journal, root)
-        if retry_reason is not None:
-            if not retry_reason.strip() or not rows or state(journal, rows[-1]["key"]) != "provider_rejected":
-                raise ContractError("local_replacement_retry_requires_known_rejection_and_reason")
-            key = f"{root}:attempt:{len(rows) + 1}"
-        else:
-            key = rows[-1]["key"] if rows else root + ":attempt:1"
+        key = delivery_key(
+            root, rows, retry_reason, "local_replacement_retry_requires_known_rejection_and_reason"
+        )
         current = state(journal, key)
         if current == "prepared" and not contextual(payload):
             return "legacy_proposal_requires_contextual_revision"

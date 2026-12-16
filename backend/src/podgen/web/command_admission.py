@@ -8,7 +8,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import json_text, one, query
 
-from .funding import episode_purchase
+from .funding import episode_purchase, repairs
 from .identity.access import PAID_OPERATIONS
 
 
@@ -112,6 +112,8 @@ def admit(store, action, admission):
                     request_hash=admission.request_hash,
                     preset=preset,
                 )
+                if purchase.service == "repair":
+                    purchase, native = repairs.resolve(tx, purchase, row["progress"], native)
                 if admission.quote_only:
                     return store.funding.quote(tx, purchase)
                 admission_id = store.funding.reserve(tx, purchase, admission.quote_hash)

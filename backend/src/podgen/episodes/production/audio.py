@@ -17,7 +17,7 @@ from podgen.runtime.evaluation.audio.prepare import prepare
 from podgen.runtime.evaluation.audio.results import ASSEMBLY_INPUT
 from podgen.runtime.evaluation.reading_validation import read_descriptor
 
-from .recognition import audit_config, verify
+from .recognition import audit_config, verified_render_id, verify
 from .recognition import retry_recognition as retry_recognition
 from .speech_parts import KEY as PARTITION_KEY
 from .speech_parts import limits_for, partition
@@ -37,7 +37,9 @@ class FullRenderConfig(TargetedComparisonConfig):
 
 
 def render_id(config):
-    return uuid5(config.run_id, "audio-render/2" if config.settings.audio_verification else "audio-render/1")
+    if config.settings.audio_verification:
+        return verified_render_id(config.run_id)
+    return uuid5(config.run_id, "audio-render/1")
 
 
 def configuration(config, outcome, script, *, speech_projection=None, partition_version=None):

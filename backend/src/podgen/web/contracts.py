@@ -71,6 +71,14 @@ class HostedEpisodeInput(EpisodeInput):
 
 class HostedCommandInput(CommandInput):
     max_total_usd: SkipJsonSchema[RetryLimit | None] = None
+    retry_repair: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Only for repair after a confirmed provider rejection. Use the same findings and "
+            "an explicit reason to authorize one more delivery of the rejected step."
+        ),
+    )
     retry_recognition: bool = Field(
         default=False,
         strict=True,
@@ -82,7 +90,9 @@ class HostedCommandInput(CommandInput):
     )
 
     @model_validator(mode="after")
-    def recognition_consent(self):
+    def retry_consent(self):
+        if self.retry_repair and (self.operation != "repair" or "reason" not in self.model_fields_set):
+            raise ValueError("A repair retry requires repair and an explicit reason.")
         if self.retry_recognition and (self.operation != "resume" or "reason" not in self.model_fields_set):
             raise ValueError("A recognition retry requires resume and an explicit reason.")
         return self

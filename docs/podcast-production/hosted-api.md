@@ -182,6 +182,16 @@ confirming a discrepancy. Check `matches_current_master`, `can_repair` and
 After replacement the original timings are historical. Only the most recent
 batch can receive another take when `can_repair_new_takes` allows it.
 
+For a failed or interrupted repair the last command's `command_candidate_ids`
+in episode detail identify the original selection. Keep the same batch when
+recovering a submitted repair. After `episode_repair_provider_rejected` or
+`episode_repair_asr_provider_rejected`, get a new quote for `repair` with
+a new command ID, those findings, a reason and `retry_repair: true`. Ask
+the user to confirm. Only the refused step may be sent again. If the
+localization service refused the recording, the original synthesis is reused.
+A lost browser response still calls for the original command ID and body.
+Stop on an unknown outcome or `episode_repair_retry_exhausted`.
+
 ## Errors
 
 JSON errors expose `code` and optional `fields` with `field` and `message`.

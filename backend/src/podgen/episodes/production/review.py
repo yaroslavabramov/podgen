@@ -3,12 +3,12 @@
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from uuid import UUID, uuid5
+from uuid import UUID
 
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 
-from .audio import audit_config
+from .audio import audit_config, render_id
 from .contracts import ProductionConfig
 
 ACCEPTANCE = "episode-audio-acceptance/1"
@@ -24,7 +24,7 @@ def context(repo, project, row):
         or verification.get("contract") != "episode-audio-verification/3"
     ):
         raise ContractError("episode_review_requires_verified_master")
-    audio = AudioJournal(repo, project, uuid5(config.run_id, "audio-render/2"))
+    audio = AudioJournal(repo, project, render_id(config))
     return config, audio, verification, row["progress"].get("audio_master") or verification["master"]
 
 
@@ -68,16 +68,13 @@ def export_review(repo, project, row, folder):
     return dict(page=str(folder / "index.html"), master=master, audit_id=str(audit.audit_id))
 
 
-def repair(repo, project, journal, candidate_ids, synthesis, recognition, reason):
+def repair(repo, project, journal, candidate_ids, synthesis, recognition, reason, *, delivery=None):
     """Re-synthesize the sentences of confirmed findings in context and splice them in one new master."""
-    from podgen.runtime.evaluation.audio.local_replacement import localization
     from podgen.runtime.evaluation.audio.local_replacement.apply import apply
-    from podgen.runtime.evaluation.audio.local_replacement.approval import approve
-    from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
     from podgen.runtime.evaluation.audio.local_replacement.localization import binding
     from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare_batch
-    from podgen.runtime.evaluation.audio.local_replacement.service import synthesize
 
+    from .repair_delivery import deliver
     from .repair_targets import targets
 
     row = journal.read()
@@ -86,38 +83,14 @@ def repair(repo, project, journal, candidate_ids, synthesis, recognition, reason
         raise ContractError("episode_review_already_accepted")
     if not candidate_ids or len(set(candidate_ids)) != len(candidate_ids) or not reason.strip():
         raise ContractError("episode_repair_requires_unique_findings_and_reason")
-    settings, profile = config.settings.audio_verification, config.settings.audio_profile
     audit = verification["final_audit_id"]
     with audio.lock():
         configs = targets(audio, row, config, master, candidate_ids, reason)
-        prepared = prepare_batch(audio, configs)
+        prepared = prepare_batch(audio, configs, reuse_proposal_reason=delivery is not None)
     proposals = []
     for candidate, target, proposal in zip(candidate_ids, configs, prepared, strict=True):
         proposal_id = target.proposal_id
-        if audio.get(prefix(proposal_id) + ":approval") is None:
-            # Running this command is the user's confirmation of the finding.
-            approve(
-                audio,
-                proposal_id,
-                dict(
-                    proposal_hash=proposal["proposal_hash"],
-                    reason=reason,
-                    reservation_per_request_usd=profile.reservation_usd,
-                    max_cost_usd=profile.reservation_usd,
-                    max_requests=1,
-                    localization_budget=dict(
-                        reservation_per_request_usd=settings.reservation_usd,
-                        max_cost_usd=settings.reservation_usd,
-                        max_requests=1,
-                    ),
-                ),
-            )
-        status = synthesize(audio, proposal_id, synthesis)
-        if status != "synthesized":
-            raise ContractError("episode_repair_" + status)
-        status = localization.run(audio, proposal_id, recognition)
-        if status != "extraction_ready":
-            raise ContractError("episode_repair_" + status)
+        deliver(audio, proposal_id, proposal, config.settings, synthesis, recognition, reason, delivery)
         check = audio.get(binding(audio, proposal_id)[3] + ":result").get("target_check")
         proposals.append(
             dict(

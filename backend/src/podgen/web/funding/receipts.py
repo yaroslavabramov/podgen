@@ -119,7 +119,7 @@ def references(action, identity):
     return ids
 
 
-def _runtime(tx, project, ids):
+def runtime_facts(tx, project, ids):
     if not ids:
         return {}
     rows = query(
@@ -211,7 +211,9 @@ def _read(action, records, row):
 def _batch(tx, project, batch, pending):
     ids = [references(row["action"], row["physical_id"]) for row in batch]
     models = _models(tx, project, {ref["charge"] for ref in ids if "charge" in ref})
-    runtime = _runtime(tx, project, {target for ref in ids if "charge" not in ref for target in ref.values()})
+    runtime = runtime_facts(
+        tx, project, {target for ref in ids if "charge" not in ref for target in ref.values()}
+    )
     missing = [
         ref["receipt"]
         for row, ref in zip(batch, ids, strict=True)

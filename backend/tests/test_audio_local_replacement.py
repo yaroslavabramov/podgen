@@ -195,15 +195,33 @@ def test_lost_receipt_and_local_reprocess_are_idempotent(monkeypatch):
     assert len(speech.calls) == 1
 
 
-def test_known_rejection_retry_and_budget_preserve_history(monkeypatch):
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_known_rejection_retry_and_budget_preserve_history(monkeypatch, interrupted):
     j, c, _ = fixture(monkeypatch)
     allow(j, c)
     denied = Synthesis(HttpReceipt(429, {}, b"rate limit", 1))
     assert synthesize(j, c.proposal_id, denied) == "provider_rejected"
     good = Synthesis()
+    if interrupted:
+        put = j.put
+
+        def interrupt_dispatch(key, value):
+            if key.endswith(":attempt:2:submit"):
+                raise InterruptedError
+            return put(key, value)
+
+        with monkeypatch.context() as stop:
+            stop.setattr(j, "put", interrupt_dispatch)
+            with pytest.raises(InterruptedError):
+                synthesize(j, c.proposal_id, good, retry_reason="Initial retry consent")
+        assert not good.calls
     assert synthesize(j, c.proposal_id, good, retry_reason="Explicit retry after rate limit") == "synthesized"
-    assert len(attempts(j, prefix(c.proposal_id))) == 2
-    assert denied.calls[0] == good.calls[0]
+    first, retry = attempts(j, prefix(c.proposal_id))
+    assert first["receipt"]["status_code"] == 429
+    assert retry["prepared"]["reason"] == (
+        "Initial retry consent" if interrupted else "Explicit retry after rate limit"
+    )
+    assert denied.calls == good.calls and len(good.calls) == 1
 
 
 def test_batch_apply_two_approved_ranges_and_reversed_replay_are_one_version(monkeypatch):

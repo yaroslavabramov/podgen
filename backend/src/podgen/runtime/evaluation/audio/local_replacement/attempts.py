@@ -1,6 +1,33 @@
 from decimal import Decimal
 
+from podgen.domain.errors import ContractError
+
 from ..exchange_history import attempts, revisions
+
+
+def receipt_state(receipt):
+    if receipt and receipt["complete"] and not receipt["error"]:
+        code = receipt["status_code"]
+        if type(code) is int and 200 <= code < 300:
+            return "receipt_saved"
+        if code in (400, 401, 403, 404, 405, 413, 415, 422, 429):
+            return "provider_rejected"
+    return "outcome_unknown"
+
+
+def delivery_key(root, rows, retry_reason, error):
+    if retry_reason is None:
+        return rows[-1]["key"] if rows else root + ":attempt:1"
+    # A crash between preparation and the atomic dispatch may leave an
+    # unsubmitted retry. Resume that key without overwriting its audit reason.
+    submitted = rows[:-1] if rows and not rows[-1]["intent"] else rows
+    if (
+        not retry_reason.strip()
+        or not submitted
+        or receipt_state(submitted[-1]["receipt"]) != "provider_rejected"
+    ):
+        raise ContractError(error)
+    return f"{root}:attempt:{len(submitted) + 1}"
 
 
 def state(journal, key):
@@ -11,13 +38,7 @@ def state(journal, key):
         return "processing_failed"
     receipt = journal.get(key + ":receipt")
     if receipt:
-        if not receipt["complete"] or receipt["error"]:
-            return "outcome_unknown"
-        if 200 <= receipt["status_code"] < 300:
-            return "receipt_saved"
-        if receipt["status_code"] in (400, 401, 403, 404, 405, 413, 415, 422, 429):
-            return "provider_rejected"
-        return "outcome_unknown"
+        return receipt_state(receipt)
     return "outcome_unknown" if journal.get(key + ":submit") else "prepared"
 
 

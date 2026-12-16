@@ -65,6 +65,7 @@ class BudgetStop(BaseModel):
 class Detail(Episode):
     worker_available: bool
     budget_stop: BudgetStop | None
+    command_candidate_ids: list[UUID] | None
 
 
 class LocalDetail(LocalEpisode):

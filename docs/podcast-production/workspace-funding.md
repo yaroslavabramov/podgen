@@ -79,6 +79,23 @@ Failure or cancellation releases it when delivery is known to have failed.
 Paused, interrupted and uncertain work can retain a hold. A price missing from
 a completed provider response leaves a supplier reserve independently.
 
+For Exa, a matched terminal response records the agent fee in the receipt
+transaction. Extraction and page collection can fail after this point.
+Reconciliation uses the recorded fee or the agent component of an older
+report. Page charges belong to the corresponding Contents requests. Never
+use the combined report amount as the price of the agent call.
+
+### Continue a repair
+
+Each selected finding belongs to one quoted batch on one exact master.
+Once synthesis has been submitted, recover that batch with the same selection.
+The initial quote allows one replacement and one localization per finding.
+A confirmed refusal can authorize one additional delivery of the refused
+step after [new consent](hosted-api.md#listen-repair-and-export).
+The quote includes that extra exposure under the same provider limits.
+It keeps the original customer price. Neither an ambiguous receipt nor an
+older approval limited to one attempt authorizes a second delivery.
+
 ### Continue after a writing stop
 
 When episode detail includes `budget_stop.can_continue=true`, quote a

@@ -122,9 +122,9 @@ def prepare_episode(store, config):
 
 def submit(store, settings, journal, operation, **fields):
     from podgen.web import episodes
-    from podgen.web.contracts import CommandInput
+    from podgen.web.contracts import HostedCommandInput
 
-    body = CommandInput(
+    body = HostedCommandInput(
         command_id=uuid4(), operation=operation, expected_revision=journal.read()["revision"], **fields
     )
     quote = episodes.quote_command(store, settings, journal.run_id, body)
