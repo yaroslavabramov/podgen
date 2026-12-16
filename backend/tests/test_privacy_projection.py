@@ -11,7 +11,7 @@ from sqlalchemy import event, text
 from sqlalchemy.exc import DataError, IntegrityError
 
 from podgen.domain.references import walk_values
-from podgen.persistence.classification import classify_evaluator
+from podgen.persistence.classification import classify_evaluator, classify_evaluator_batch
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.privacy_graph import protected_hashes
 from tests.privacy_graph_cases import Graph, checksum, identity
@@ -162,7 +162,8 @@ def test_projection_preserves_literal_escapes_and_rejects_nul_inside_typed_ref(r
         assert not projection(tx, project, record)
 
 
-def test_late_alias_is_traversed_even_when_shared_hash_was_already_classified(repo, scope):
+@pytest.mark.parametrize("batch", [False, True])
+def test_late_alias_is_traversed_even_when_shared_hash_was_already_classified(repo, scope, batch):
     project, _ = scope
     root, late, dependent = (identity(i) for i in range(1, 4))
     with repo.database.transaction() as tx:
@@ -206,7 +207,10 @@ def test_late_alias_is_traversed_even_when_shared_hash_was_already_classified(re
                 }
             ),
         )
-        classify_evaluator(tx, project, runtime_id=root)
+        if batch:
+            classify_evaluator_batch(tx, project, [root])
+        else:
+            classify_evaluator(tx, project, runtime_id=root)
         assert {
             r["sha256"]
             for r in query(

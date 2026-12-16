@@ -1,8 +1,23 @@
 """Protect new owned bytes directly; close existing aliases only on first protection."""
 
 from .database import query
-from .privacy_graph import hash_batches, protected_alias_origins, protected_hash_origins, protected_hashes
+from .privacy_graph import (
+    BATCH_SIZE,
+    CLOSED_RUNTIME_BATCH,
+    hash_batches,
+    protected_alias_origins,
+    protected_hash_origins,
+    protected_hashes,
+)
 from .read_authorization import access_mutation
+
+
+def _insert(column, source):
+    return f"""INSERT INTO evaluator_blob_classifications(project_id,sha256,{column})
+        SELECT :p,sha,origin FROM {source}
+        WHERE NOT EXISTS(SELECT 1 FROM protected_byte_hashes known
+            WHERE known.project_id=:p AND known.sha256=bytes.sha)
+        ORDER BY sha ON CONFLICT DO NOTHING"""
 
 
 def _mark(tx, project, origins, *, artifact=False, execution=False):
@@ -13,11 +28,7 @@ def _mark(tx, project, origins, *, artifact=False, execution=False):
     for batch in hash_batches(origins):
         count += query(
             tx,
-            f"""INSERT INTO evaluator_blob_classifications(project_id,sha256,{column})
-            SELECT :p,sha,origin FROM unnest(CAST(:hashes AS text[]),CAST(:origins AS uuid[])) AS bytes(sha,origin)
-            WHERE NOT EXISTS(SELECT 1 FROM protected_byte_hashes known
-                WHERE known.project_id=:p AND known.sha256=bytes.sha)
-            ORDER BY sha ON CONFLICT DO NOTHING""",
+            _insert(column, "unnest(CAST(:hashes AS text[]),CAST(:origins AS uuid[])) AS bytes(sha,origin)"),
             p=project,
             hashes=batch,
             origins=[origins[sha] for sha in batch],
@@ -26,12 +37,22 @@ def _mark(tx, project, origins, *, artifact=False, execution=False):
 
 
 @access_mutation
-def _classify(tx, project, *, artifact_id=None, runtime_ids=()):
+def _classify(tx, project, *, artifact_id=None, runtime_ids=(), batch=False):
     """Legacy/import publication preserves historical forward-reference closure.
 
     The execution record writer uses protect_owned; ordinary receipts never enter
     this semantic writer, including its support for late imported aliases.
     """
+    if batch and len(runtime_ids) <= BATCH_SIZE:
+        insert = _insert("runtime_record_id", "direct bytes JOIN boundary ON boundary.complete")
+        if query(
+            tx,
+            f"WITH {CLOSED_RUNTIME_BATCH}, marked AS ({insert}) SELECT complete FROM boundary",
+            p=project,
+            project=project,
+            runtimes=runtime_ids,
+        ).scalar_one():
+            return
     origins = (
         dict.fromkeys(protected_hashes(tx, project, artifact_ids=[artifact_id]), artifact_id)
         if artifact_id is not None
@@ -94,7 +115,7 @@ def protect_owned(tx, project, owned, *, artifact=False):
 
 
 def classify_evaluator_batch(tx, project, runtime_ids):
-    _classify(tx, project, runtime_ids=runtime_ids)
+    _classify(tx, project, runtime_ids=runtime_ids, batch=True)
 
 
 def classify_evaluator(tx, project, *, artifact_id=None, runtime_id=None):
