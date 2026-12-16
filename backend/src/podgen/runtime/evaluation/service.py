@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 
 from podgen.domain.errors import AccessDenied, ContractError
+from podgen.persistence.read_authorization import read_operation
 from podgen.persistence.repository import Repository
 from podgen.writing.materials import load_author_materials
 
@@ -79,7 +80,7 @@ class WritingEvaluation:
                 max_total_usd=max_total_usd,
             )
             # One bounded admission read. Remote bytes and writes terminate it.
-            with journal.read_operation():
+            with read_operation(self.repo, self.generation):
                 run = run_admission.admit(
                     journal,
                     command,

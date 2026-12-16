@@ -6,13 +6,14 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, ContractError
 
 from .database import one
+from .read_authorization import read_connection
 
 SHARED = {"contract", "content", "source_refs", "original_input_blob"}
 FIXED = {"contract", "content", "source_ref", "shared_input_ref", "original_input_blob"}
 
 
 def peek_packet(repo, project, ref, *, fixed=False):
-    with repo.database.read_transaction() as tx:
+    with read_connection(repo) as tx:
         repo.authorize_project(tx, project)
         row = one(
             tx,

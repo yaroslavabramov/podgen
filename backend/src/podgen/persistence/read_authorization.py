@@ -91,7 +91,9 @@ def invalidate_publication_facts(repo, transaction, *, effect=None):
 
 def invalidate_transaction(transaction, *, current=None):
     states = [s for s in _SNAPSHOTS.get() if s.transaction is transaction]
-    states.extend(op.state for op in _OPERATIONS.get() if op.state.transaction is transaction)
+    states.extend(
+        state for op in _OPERATIONS.get() for state in op.states if state.transaction is transaction
+    )
     if current is not None and current.transaction is transaction and all(s is not current for s in states):
         states.append(current)
     for state in states:
@@ -123,27 +125,30 @@ _OPERATIONS = ContextVar("podgen_read_operations", default=())
 class ReadOperation:
     """Own local snapshots, releasing every snapshot before remote object I/O."""
 
-    def __init__(self, repo, *, lock=None):
+    def __init__(self, repo, *others, lock=None):
         self.repo = repo
         self.lock = lock
-        self.state = ReadAuthorization(None, repo.actor_id, repo.purpose, owner=self)
+        self.states = [ReadAuthorization(None, r.actor_id, r.purpose, owner=self) for r in (repo, *others)]
+        self.transaction = None
         self.resources = ExitStack()
         self.borrowers = 0
         self.stale = False
 
     def connection(self):
-        if self.state.transaction is None:
+        if self.transaction is None:
             db = self.repo.database
-            self.state.transaction = self.resources.enter_context(
+            self.transaction = self.resources.enter_context(
                 db.read_transaction() if self.lock is None else db.transaction()
             )
+            for state in self.states:
+                state.transaction = self.transaction
             if self.lock is not None:
                 try:
-                    self.lock(self.state.transaction)
+                    self.lock(self.transaction)
                 except BaseException:
                     self.release()
                     raise
-        return self.state.transaction
+        return self.transaction
 
     def release(self):
         if self.borrowers:
@@ -151,15 +156,18 @@ class ReadOperation:
         try:
             self.resources.close()
         finally:
-            self.state.transaction = None
-            self.state.completed.clear()
+            self.transaction = None
+            for state in self.states:
+                state.transaction = None
+                state.completed.clear()
+                state.write_projects.clear()
             self.stale = False
 
 
 def before_publication(repo):
     """An outer read must not resume with a snapshot predating our write."""
     for operation in _OPERATIONS.get():
-        if operation.repo.database is repo.database and operation.state.transaction is not None:
+        if operation.repo.database is repo.database and operation.transaction is not None:
             if operation.borrowers:
                 # An active traversal must finish on one coherent snapshot.
                 operation.stale = True
@@ -168,7 +176,7 @@ def before_publication(repo):
 
 
 @contextmanager
-def read_operation(repo, *, lock=None, fresh=False):
+def read_operation(repo, *others, lock=None, fresh=False):
     """A bounded operation exposes repository values, never a SQL connection.
 
     Its SQL and remote object phases are disjoint. No caller can retain a public
@@ -177,9 +185,14 @@ def read_operation(repo, *, lock=None, fresh=False):
     A locked read owns a separate READ COMMITTED transaction. It must acquire
     and check its own locks afresh on each connection, including after object I/O.
     """
+    # Explicit participants share only the SQL snapshot. Each purpose
+    # has independent authorization facts. Storage waits clear them all.
+    if others and (lock is not None or any(r.database is not repo.database for r in others)):
+        raise ValueError("shared_read_requires_one_read_only_database")
     state = repo._read_authorization.get()
     if (
-        not fresh
+        not others
+        and not fresh
         and lock is None
         and state is not None
         and state.actor == repo.actor_id
@@ -187,8 +200,10 @@ def read_operation(repo, *, lock=None, fresh=False):
     ):
         yield
         return
-    operation = ReadOperation(repo, lock=lock)
-    token = repo._read_authorization.set(operation.state)
+    operation = ReadOperation(repo, *others, lock=lock)
+    tokens = [
+        r._read_authorization.set(state) for r, state in zip((repo, *others), operation.states, strict=True)
+    ]
     active = _OPERATIONS.set((*_OPERATIONS.get(), operation))
     try:
         yield
@@ -197,7 +212,8 @@ def read_operation(repo, *, lock=None, fresh=False):
             operation.release()
         finally:
             _OPERATIONS.reset(active)
-            repo._read_authorization.reset(token)
+            for token in reversed(tokens):
+                token.var.reset(token)
 
 
 @contextmanager

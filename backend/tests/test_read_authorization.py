@@ -88,3 +88,25 @@ def test_completed_memo_does_not_hide_cycles_or_cross_purpose_acl(repo, scope):
         )
     with pytest.raises(AccessDenied):
         repo.get_runtime(project, secret)
+
+
+def test_writing_admission_shares_only_sql_and_refreshes_both_purposes(repo, scope):
+    from podgen.persistence.read_authorization import object_io, read_connection
+
+    project, _ = scope
+    secret = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
+    repo.append_runtime(project, secret, dict(secret="private"), audience="evaluator")
+    generation = Repository(repo.database, object(), repo.actor_id, purpose="generation")
+    with read_operation(repo, generation):
+        assert repo.get_runtime(project, secret)
+        with pytest.raises(AccessDenied):
+            generation.get_runtime(project, secret)
+        with read_connection(repo) as first, read_connection(generation) as second:
+            assert first is second
+        with object_io(generation):
+            assert first.closed
+            with repo.database.transaction() as tx:
+                query(tx, "DELETE FROM project_members WHERE project_id=:p", p=project)
+        for reader in (repo, generation):
+            with pytest.raises(AccessDenied):
+                reader.get_runtime(project, secret)
