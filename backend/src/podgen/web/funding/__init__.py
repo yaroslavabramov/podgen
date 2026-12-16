@@ -36,7 +36,9 @@ class Funding:
     def verify(self, tx, job, *, kind=None, identity=None):
         execution.verify(tx, self.policy, job, kind=kind, identity=identity)
 
+    def close(self, tx, job, status, code=None, result=None):
+        execution.close(tx, job, status, code, result, policy=self.policy)
+
     replay = staticmethod(admission.replay)
     has_episode = staticmethod(has_episode)
     balance = staticmethod(ledger.balance)
-    close = staticmethod(execution.close)

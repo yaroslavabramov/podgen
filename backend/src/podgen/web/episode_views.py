@@ -56,6 +56,7 @@ class LocalPage(Page):
 class BudgetStop(BaseModel):
     stage: str
     stop_id: UUID
+    can_continue: bool
 
 
 class Detail(Episode):

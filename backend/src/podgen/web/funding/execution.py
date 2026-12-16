@@ -5,7 +5,7 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.database import one
 from podgen.runtime.evaluation.total_input_recovery import COST_FAILURE
 
-from . import ledger
+from . import continuation, ledger
 from .admission import validate_terms
 from .policy import FundingDenied
 from .receipts import reconcile, references
@@ -180,7 +180,7 @@ def delivered(tx, purchase):
     )
 
 
-def close(tx, job, status, code=None, result=None):
+def close(tx, job, status, code=None, result=None, *, policy):
     if job.get("operation") == "accept" or not job.get("admission_id"):
         return
     project = job["project_id"]
@@ -192,5 +192,9 @@ def close(tx, job, status, code=None, result=None):
     # Recover a crash between the native assembly commit and the job finish.
     if delivered(tx, purchase):
         ledger.settle(tx, project, purchase, capture=True)
-    elif status in ("cancelled", "failed") and not pending.uncertain and code != COST_FAILURE:
+    elif (
+        status in ("cancelled", "failed")
+        and not pending.uncertain
+        and (code != COST_FAILURE or continuation.exhausted(tx, policy, purchase))
+    ):
         ledger.settle(tx, project, purchase, capture=False)

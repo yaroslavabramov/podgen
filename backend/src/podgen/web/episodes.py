@@ -12,6 +12,7 @@ from podgen.persistence.database import one
 from .command_admission import Admission, lock_run
 from .commands import PRODUCTION_COMMANDS, validate, validate_budget
 from .episode_preparation import prepare
+from .funding import continuation
 from .identity.access import PAID_OPERATIONS
 
 
@@ -39,7 +40,7 @@ def _start(store, config, body, *, available=None, quote_hash=None, quote_only=F
             raise Conflict("command_admission_changed")
         row = prepared.preview(tx, store) if quote_only else prepared.save(tx, store)
         validate(row, "run", payload, paid=config.enable_paid_actions)
-        return row, prepared.preset
+        return row, prepared.preset, payload
 
     request_hash = digest(dict(start=body.model_dump(mode="json")))
     admission = Admission(request_hash, admit, available, quote_hash, quote_only)
@@ -71,30 +72,50 @@ def _preset(tx, store, config, run_id):
     return config.preset(saved["preset_id"], saved["preset_hash"])
 
 
+def _budget_stop(store, journal, body):
+    """Finish legacy accounting before any locks. Admission rechecks the revision."""
+    with store.repo.database.read_transaction() as tx:
+        store.authorize(tx, write=True, spend=True)
+        current = journal.read(tx=tx)
+        if current["revision"] != body.expected_revision or not budget_recovery.may_be_stopped(
+            current["phase"], current["progress"].get("error_code")
+        ):
+            return current["revision"], None
+        # Replays must remain available without the old provider request.
+        # The locked admission checks the command's identity and original quote.
+        if store.hosted and one(
+            tx,
+            "SELECT 1 FROM web_commands WHERE project_id=:p AND command_id=:id",
+            p=store.project,
+            id=body.command_id,
+        ):
+            return current["revision"], None
+    return current["revision"], budget_recovery.describe(
+        journal, current, include_retry_cost=store.hosted and body.operation == "continue_budget"
+    )
+
+
 def _command(store, config, identity, body, *, available=None, quote_hash=None, quote_only=False):
     if quote_only and body.operation not in PAID_OPERATIONS:
         raise ContractError("quote_not_applicable")
     payload = body.model_dump(mode="json", exclude={"command_id", "operation"}, exclude_none=True)
     journal = ProductionJournal(store.repo, store.project, identity)
-    # Only a stopped writing job can need a read of legacy accounting. Complete
-    # those reads before locking any queue or credit row. A new revision fails CAS.
     if body.operation in PRODUCTION_COMMANDS:
-        with store.repo.database.read_transaction() as tx:
-            store.authorize(tx, write=True, spend=True)
-            current = journal.read(tx=tx)
-        stop = (
-            budget_recovery.describe(journal, current)
-            if current["revision"] == body.expected_revision
-            else None
-        )
+        revision, stop = _budget_stop(store, journal, body)
 
     def admit(tx):
         row = journal.read(tx=tx, lock=True)
-        validate(row, body.operation, payload, paid=config.enable_paid_actions)
+        if body.operation in PRODUCTION_COMMANDS and row["revision"] != revision:
+            raise Conflict("episode_changed_reload_before_action")
+        native = payload
+        if store.hosted:
+            if body.max_total_usd is not None:
+                raise ContractError("episode_budget_unavailable")
+            if body.operation == "continue_budget":
+                native = continuation.resolve(store.funding.policy, stop, payload)
+        validate(row, body.operation, native, paid=config.enable_paid_actions)
         if body.operation in PRODUCTION_COMMANDS:
-            if current["revision"] != row["revision"]:
-                raise Conflict("episode_changed_reload_before_action")
-            validate_budget(stop, body.operation, payload)
+            validate_budget(stop, body.operation, native)
         preset = None
         if (
             store.hosted
@@ -103,7 +124,7 @@ def _command(store, config, identity, body, *, available=None, quote_hash=None, 
             and not store.funding.has_episode(tx, store.project, identity)
         ):
             preset = _preset(tx, store, config, identity)
-        return row, preset
+        return row, preset, native
 
     request_hash = digest(dict(target=str(identity), command=body.model_dump(mode="json")))
     return store.enqueue(

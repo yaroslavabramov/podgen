@@ -7,7 +7,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import json_text, one, query
 
-from . import ledger
+from . import continuation, ledger
 from .policy import Quote
 
 
@@ -29,6 +29,10 @@ def validate_terms(policy, terms):
 
 def _terms(policy, purchase, prior):
     terms = dict(purchase.terms, costs=dict(purchase.terms["costs"]))
+    if purchase.operation == "continue_budget" and (
+        not prior or not continuation.remaining(policy, prior["dispatch_counts"])
+    ):
+        raise ContractError("episode_continuation_unavailable")
     if prior:
         if prior["configuration"] != terms["configuration"] or prior["units"] != purchase.units:
             raise Conflict("purchase_target_changed")
@@ -59,7 +63,7 @@ def prepare(tx, policy, purchase, *, reserve=False):
     prior = one(
         tx,
         """
-        SELECT w.state,w.tariff_version,w.units,w.unit_credits,w.current_admission,
+        SELECT w.state,w.tariff_version,w.units,w.unit_credits,w.current_admission,w.dispatch_counts,
             a.terms->>'configuration' AS configuration, a.terms->'costs' AS costs
         FROM web_purchases w JOIN web_spend_admissions a
             ON a.project_id=w.project_id AND a.admission_id=w.current_admission

@@ -36,7 +36,7 @@ class Host(BaseModel):
     character: str
 
 
-class Preset(BaseModel):
+class PresetDescription(BaseModel):
     id: str
     name: str
     hash: str
@@ -45,16 +45,29 @@ class Preset(BaseModel):
     format: Literal["solo", "dialogue"]
     default_cast: CastInput
     hosts: list[Host]
+
+
+class Preset(PresetDescription):
     long_episode_limits: LongEpisodeLimits | None
 
 
+class ResearchLimits(BaseModel):
+    min_minutes: int
+    max_research_jobs: int
+
+
+class HostedPreset(PresetDescription, ResearchLimits):
+    max_minutes: int
+    long_episode_limits: ResearchLimits | None
+
+
 class Options(BaseModel):
-    presets: list[Preset]
     paid_actions: bool
     paid_previews: bool
 
 
 class WorkspaceSession(Workspace, Options):
+    presets: list[HostedPreset]
     account_id: UUID
     spending_paused: bool
     presets_available: bool
@@ -67,6 +80,7 @@ class Deferred(BaseModel):
 
 
 class LocalSession(Options):
+    presets: list[Preset]
     csrf_token: str
     actor_id: UUID
     project_id: UUID

@@ -2,13 +2,17 @@
 
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from pydantic import Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from .casting.contracts import CastInput
 from .input_types import Input, Nonempty, Title
+
+WritingLimit = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,6})?$")]
+RetryLimit = Annotated[str, Field(pattern=r"^[0-9]{1,9}(\.[0-9]{1,6})?$")]
 
 
 class ShowInput(Input):
@@ -32,7 +36,7 @@ class ShowUpdate(ShowInput):
 
 class EpisodeInput(Input):
     max_research_jobs: int | None = Field(default=None, ge=1, le=20, strict=True)
-    writing_max_cost_usd: str | None = Field(default=None, pattern=r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,6})?$")
+    writing_max_cost_usd: WritingLimit | None = None
     storyteller_id: Literal["host-1", "host-2"] | None = None
     run_id: UUID
     show_id: UUID
@@ -55,8 +59,18 @@ class CommandInput(Input):
     expected_revision: int = Field(ge=0)
     reason: Nonempty = "Requested through the episode interface."
     candidate_ids: list[UUID] = Field(default_factory=list, max_length=50)
-    max_total_usd: str | None = Field(default=None, pattern=r"^[0-9]{1,9}(\.[0-9]{1,6})?$")
+    max_total_usd: RetryLimit | None = None
     budget_stop_id: UUID | None = None
+
+
+# Bind historical requests to their original hashes. Only exact replays can
+# carry an old amount. New clients have no supplier prices in their contract.
+class HostedEpisodeInput(EpisodeInput):
+    writing_max_cost_usd: SkipJsonSchema[WritingLimit | None] = None
+
+
+class HostedCommandInput(CommandInput):
+    max_total_usd: SkipJsonSchema[RetryLimit | None] = None
 
 
 class ArchiveInput(Input):

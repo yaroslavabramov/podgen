@@ -17,7 +17,7 @@ from ..profiles import require_acceptance_path
 from .policy import Operation
 
 
-def _key(service, target, replacement=None):
+def purchase_key(service, target, replacement=None):
     return digest(dict(service=service, target=str(target), replacement=replacement))
 
 
@@ -28,7 +28,7 @@ def has_episode(tx, project, run_id):
             tx,
             "SELECT 1 FROM web_purchases WHERE project_id=:p AND purchase_key=:key",
             p=project,
-            key=_key("episode", run_id),
+            key=purchase_key("episode", run_id),
         )
         is not None
     )
@@ -51,7 +51,7 @@ class Purchase:
 
     @property
     def key(self):
-        return _key(self.service, self.target_id, self.replacement)
+        return purchase_key(self.service, self.target_id, self.replacement)
 
     def check_profiles(self, tx):
         """Validate rates and source policy together before a quote or a credit hold."""
@@ -128,12 +128,8 @@ def validate_offer(preset, config, *, initial=None):
     """The assignment and the queued command must fit the same server-side offer."""
     require_acceptance_path(config)
     minutes = _minutes(config)
-    offer = preset.long_episode_limits
-    limit = (
-        offer.writing_max_cost_usd
-        if offer and minutes >= offer.min_minutes
-        else preset.config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
-    )
+    offer = preset.long_offer(minutes) or preset.config.settings
+    limit = offer.writing_max_cost_usd or cost_budget.LIMIT_USD
     initial = initial or config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
     if Decimal(initial) > Decimal(limit) or config.settings.max_research_jobs > preset.research_limit(
         minutes

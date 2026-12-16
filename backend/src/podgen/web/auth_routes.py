@@ -90,7 +90,7 @@ def workspaces():
             revision=grant.revision,
             paid_actions=ctx.config.enable_paid_actions and grant.can_spend and enabled,
             paid_previews=ctx.config.enable_paid_previews and grant.can_spend and enabled and available,
-            presets=[preset.public() for preset in ctx.config.presets.values()],
+            presets=[preset.hosted(ctx.store.funding.policy) for preset in ctx.config.presets.values()],
         )
 
     @router.get("/members", response_model=views.Members)

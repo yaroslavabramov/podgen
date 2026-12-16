@@ -1,6 +1,7 @@
 """Shared operator presets and language variants for local and hosted projects."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 from pydantic import Field
 
@@ -19,7 +20,7 @@ def require_acceptance_path(config):
 
 
 class LongEpisodeLimits(Input):
-    """An optional operator offer for new episodes. The client submits the limits it displayed."""
+    """Optional higher limits selected by requested duration."""
 
     min_minutes: int = Field(ge=3, le=120, strict=True)
     max_research_jobs: int = Field(ge=1, le=20, strict=True)
@@ -33,17 +34,32 @@ class Preset:
     config: ProductionConfig
     long_episode_limits: LongEpisodeLimits | None = None
 
-    def research_limit(self, minutes):
+    def long_offer(self, minutes):
         offer = self.long_episode_limits
-        if offer and minutes >= offer.min_minutes:
-            return offer.max_research_jobs
-        return self.config.settings.max_research_jobs
+        return offer if offer and minutes >= offer.min_minutes else None
+
+    def research_limit(self, minutes, *, policy=None):
+        limit = (self.long_offer(minutes) or self.config.settings).max_research_jobs
+        if policy:
+            limit = min(
+                limit,
+                policy.limits.max_research_jobs,
+                policy.limits.max_dispatches.get("hosted_research_submit", 0),
+            )
+        return limit
+
+    def max_minutes(self, policy):
+        verify = self.config.settings.audio_verification
+        maximum = policy.limits.max_minutes if policy else 120
+        if verify and (rate := Decimal(verify.price.usd_per_audio_minute)) > 0:
+            maximum = min(maximum, int(Decimal(verify.max_cost_usd) / rate))
+        return maximum
 
     @property
     def fingerprint(self):
         return digest(self.config.model_dump(mode="json"))
 
-    def public(self):
+    def _description(self):
         from .casting.compilation import default_cast
 
         config = self.config
@@ -51,7 +67,6 @@ class Preset:
             id=self.id,
             name=self.name,
             hash=self.fingerprint,
-            long_episode_limits=self.long_episode_limits.model_dump() if self.long_episode_limits else None,
             language=config.output_language,
             voice_provider=config.settings.audio_profile.synthesis.provider,
             format=config.format,
@@ -59,6 +74,26 @@ class Preset:
             hosts=[dict(name=h.display_name, character=h.character, role=h.role) for h in config.hosts.hosts]
             if config.hosts
             else [dict(name=config.speaker_label, character="", role="teller")],
+        )
+
+    def public(self):
+        offer = self.long_episode_limits
+        return dict(self._description(), long_episode_limits=offer.model_dump() if offer else None)
+
+    def hosted(self, policy):
+        maximum = self.max_minutes(policy)
+        long = self.long_offer(maximum)
+        return dict(
+            self._description(),
+            min_minutes=3,
+            max_minutes=maximum,
+            max_research_jobs=self.research_limit(3, policy=policy),
+            long_episode_limits=dict(
+                min_minutes=long.min_minutes,
+                max_research_jobs=self.research_limit(long.min_minutes, policy=policy),
+            )
+            if long
+            else None,
         )
 
 

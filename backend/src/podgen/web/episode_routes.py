@@ -14,8 +14,8 @@ from podgen.persistence.read_authorization import read_connection, read_operatio
 from . import commands, content, editorial, episodes, library, media, playback
 from . import episode_views as views
 from .context import Configured, Scope, workspace_read
-from .contracts import ArchiveInput, CommandInput, EpisodeInput
-from .funding import Quote
+from .contracts import ArchiveInput, CommandInput, EpisodeInput, HostedCommandInput, HostedEpisodeInput
+from .funding import Quote, continuation
 from .input_types import Input
 from .jobs.notifications import episode_lanes
 from .route_types import AUDIO, QuoteHash
@@ -57,15 +57,24 @@ def _detail(request, identity):
             head = journal.read(tx=tx)
         else:
             head = None
-    stop = budget_recovery.describe(journal, head) if head is not None else None
+    stop = (
+        budget_recovery.describe(journal, head, include_retry_cost=store.hosted) if head is not None else None
+    )
     if head is not None and store.hosted:
-        store.check_access()
+        with store.repo.database.read_transaction() as tx:
+            store.authorize(tx)
+            if stop is not None:
+                stop["can_continue"] = ctx.config.enable_paid_actions and continuation.available(
+                    tx, store, identity, stop
+                )
     return dict(row, budget_stop=stop)
 
 
 def routes(*, hosted):
     router = APIRouter(prefix="/episodes", tags=["Episodes"])
     episode_model = views.Episode if hosted else views.LocalEpisode
+    episode_input = HostedEpisodeInput if hosted else EpisodeInput
+    command_input = HostedCommandInput if hosted else CommandInput
 
     @router.get("", response_model=views.Page if hosted else views.LocalPage)
     def list_episodes(
@@ -91,21 +100,21 @@ def routes(*, hosted):
         return dict(items=rows[:50], next_cursor=rows[49]["run_id"] if len(rows) > 50 else None)
 
     @router.post("", status_code=201, response_model=episode_model)
-    def create_episode(ctx: Configured, body: EpisodeInput):
+    def create_episode(ctx: Configured, body: episode_input):
         return episodes.create(ctx.store, ctx.config, body)
 
     if hosted:
 
         @router.post("/start/quote", response_model=Quote)
-        def quote_start(ctx: Configured, body: EpisodeInput):
+        def quote_start(ctx: Configured, body: HostedEpisodeInput):
             return episodes.quote_start(ctx.store, ctx.config, body)
 
         @router.post("/{identity}/commands/quote", response_model=Quote)
-        def quote_command(ctx: Configured, identity: UUID, body: CommandInput):
+        def quote_command(ctx: Configured, identity: UUID, body: HostedCommandInput):
             return episodes.quote_command(ctx.store, ctx.config, identity, body)
 
     @router.post("/start", status_code=202, response_model=episode_model)
-    def start_episode(ctx: Configured, body: EpisodeInput, quote_hash: QuoteHash = None):
+    def start_episode(ctx: Configured, body: episode_input, quote_hash: QuoteHash = None):
         return episodes.start(ctx.store, ctx.config, body, available=ctx.available, quote_hash=quote_hash)
 
     @router.get("/{identity}", response_model=views.Detail if hosted else views.LocalDetail)
@@ -167,7 +176,7 @@ def routes(*, hosted):
             return ctx.store.episode_rows(identity=identity)[0]
 
     @router.post("/{identity}/commands", status_code=202, response_model=views.Command)
-    def command(ctx: Configured, identity: UUID, body: CommandInput, quote_hash: QuoteHash = None):
+    def command(ctx: Configured, identity: UUID, body: command_input, quote_hash: QuoteHash = None):
         return episodes.submit_command(
             ctx.store, ctx.config, identity, body, quote_hash=quote_hash, available=ctx.available
         )

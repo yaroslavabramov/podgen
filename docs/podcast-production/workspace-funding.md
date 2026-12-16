@@ -9,6 +9,9 @@ The service has no checkout, automatic top-up, card refunds or default prices.
 Put the same `funding` object in the private hosted configuration of every API
 and worker. See [FundingPolicy](../../backend/src/podgen/web/funding/policy.py)
 for the exact schema. Keep the paid switches off while preparing the offer.
+Every hosted preset must include `settings.audio_verification` so the customer
+can review, accept and export the master. Replace unverified packs before
+starting the API. Existing orders keep the configuration they purchased.
 
 | Field | Operator decision |
 | --- | --- |
@@ -56,6 +59,13 @@ Send the returned `quote_hash` in `X-Podgen-Quote` on the purchase.
 | `/episodes/{run_id}/commands/quote` | `/episodes/{run_id}/commands` |
 | `/auditions/{audition_id}/quote` | `/auditions/{audition_id}/start` |
 
+For an episode, choose `minutes` within the preset's `min_minutes` and
+`max_minutes` from GET `/session`. At or above `long_episode_limits.min_minutes`,
+the server selects the long offer automatically. Omit `max_research_jobs` for
+the applicable allowance or request a smaller positive number. The quote binds
+the effective assignment. A policy change that alters the offer before purchase
+requires a new quote even if the displayed credit price stays the same.
+
 Retry a lost response with the same request, identifiers and quote. A changed
 offer requires fresh consent. A cancelled or interrupted preview also needs the
 latest confirmation. The queue row and hold commit together. Resume and budget
@@ -68,6 +78,23 @@ hold once. Expiry after publication recovers that charge without repeating work.
 Failure or cancellation releases it when delivery is known to have failed.
 Paused, interrupted and uncertain work can retain a hold. A price missing from
 a completed provider response leaves a supplier reserve independently.
+
+### Continue after a writing stop
+
+When episode detail includes `budget_stop.can_continue=true`, quote a
+`continue_budget` command with a new `command_id`. Copy the episode's
+`revision` to `expected_revision` and `budget_stop.stop_id` to `budget_stop_id`.
+Show the returned credit amounts before submitting the same command with
+its quote. Hosted clients never select supplier budgets. The command grants
+the operator's current total writing ceiling, rounded down to a microdollar.
+It resumes the original writing run with its completed work intact.
+
+The service checks the refused request against its recorded stage share,
+model allowance and remaining dispatches. If the request cannot fit, the
+worker releases a confirmed failed delivery's hold unless a dispatch is
+uncertain. A later policy increase can enable a new quote at the original
+episode price. The quote shows any newly required hold. Earlier stops retain
+their existing holds until continuation or operator settlement.
 
 ## Operator procedures
 

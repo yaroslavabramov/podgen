@@ -89,6 +89,27 @@ def _with_storyteller(preset, show, identity):
     return dict(show, cast=value)
 
 
+def _limits(store, preset, body, state):
+    if store.hosted and state["configuration_hash"]:
+        # Starting a prepared assignment preserves its settings, even if the
+        # duration offer changed between preparation and this quote.
+        return state["writing_limit"], state["research_limit"]
+    research = body.max_research_jobs
+    writing = body.writing_max_cost_usd
+    policy = store.funding.policy if store.hosted else None
+    limit = preset.research_limit(body.minutes, policy=policy)
+    if not state["configuration_hash"] and research is not None and research > limit:
+        raise ContractError("episode_research_limit_unavailable")
+    if store.hosted:
+        if writing is not None:
+            raise ContractError("episode_budget_unavailable")
+        if not limit or body.minutes > preset.max_minutes(policy):
+            raise ContractError("episode_limits_unavailable")
+        research = research or limit
+        writing = (preset.long_offer(body.minutes) or preset.config.settings).writing_max_cost_usd
+    return writing, research
+
+
 def prepare(store, config, body, *, start_id=None):
     """No SQL connection or authorization snapshot spans profile or object reads."""
     request_hash = digest(body.model_dump(mode="json"))
@@ -98,6 +119,8 @@ def prepare(store, config, body, *, start_id=None):
             tx,
             """SELECT v.payload,r.configuration_hash,r.actor_id,
                     r.configuration->'hosts'->>'show_title' AS title,
+                    r.configuration->'settings'->>'writing_max_cost_usd' AS writing_limit,
+                    (r.configuration->'settings'->>'max_research_jobs')::int AS research_limit,
                     e.request_hash, e.initiator_id, c.request_hash AS admitted
                 FROM web_show_revisions v JOIN web_shows s USING(project_id,show_id)
                 LEFT JOIN episode_production_runs r ON r.project_id=s.project_id AND r.run_id=:run
@@ -129,12 +152,7 @@ def prepare(store, config, body, *, start_id=None):
         if state["title"] is None:
             show = {key: value for key, value in show.items() if key != "name"}
     preset = config.preset(show["preset_id"], show["preset_hash"])
-    if (
-        not previous
-        and body.max_research_jobs is not None
-        and body.max_research_jobs > preset.research_limit(body.minutes)
-    ):
-        raise ContractError("episode_research_limit_unavailable")
+    writing, research = _limits(store, preset, body, state)
     production = compile_production(
         preset,
         _with_storyteller(preset, show, body.storyteller_id),
@@ -142,8 +160,8 @@ def prepare(store, config, body, *, start_id=None):
         topic=body.topic,
         minutes=body.minutes,
         cutoff=body.knowledge_cutoff.isoformat(),
-        writing_max_cost_usd=body.writing_max_cost_usd,
-        max_research_jobs=body.max_research_jobs,
+        writing_max_cost_usd=writing,
+        max_research_jobs=research,
     )
     if previous and previous != digest(production.model_dump(mode="json")):
         raise Conflict("episode_run_configuration_changed")

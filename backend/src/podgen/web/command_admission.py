@@ -94,8 +94,12 @@ def admit(store, action, admission):
         ):
             raise Conflict("episode_command_already_pending")
         admission_id = None
+        # A hosted budget continuation has a server-selected execution limit.
+        # Match replays against the original action and persist its quoted limit
+        # in the worker payload. Never reprice an accepted command on retry.
+        native = action.payload
         if admission:
-            row, preset = admission.prepare(tx)
+            row, preset, native = admission.prepare(tx)
             if not admission.quote_only and not admission.available(store, tx=tx, paid=paid):
                 raise Conflict("worker_unavailable")
             if store.hosted and paid:
@@ -103,7 +107,7 @@ def admit(store, action, admission):
                     store,
                     action.command_id,
                     action.operation,
-                    action.payload,
+                    native,
                     row,
                     request_hash=admission.request_hash,
                     preset=preset,
@@ -129,7 +133,7 @@ def admit(store, action, admission):
                 actor=store.repo.actor_id,
                 run=action.run_id,
                 operation=action.operation,
-                payload=json_text(action.payload),
+                payload=json_text(native),
                 hash=action.fingerprint,
                 user=store.initiator_id,
                 grant=store.grant_revision,
