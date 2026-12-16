@@ -1,32 +1,58 @@
-"""Serve the local Podgen interface. Configuration stays on this machine."""
+"""Serve one API process. Hosted installations require a trusted TLS terminator."""
 
 import argparse
+from contextlib import ExitStack
 
 import uvicorn
 from dotenv import load_dotenv
 
 from podgen.web.app import create_app
 from podgen.web.config import WebConfig
+from podgen.web.service import runtime, status
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--config", required=True, help="Installation JSON: project, actor, objects, database_url, presets"
-    )
-    parser.add_argument("--env-file")
+    runtime.service_arguments(parser)
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8100)
-    parser.add_argument("--enable-paid-actions", action="store_true")
-    parser.add_argument("--enable-paid-previews", action="store_true")
+    parser.add_argument("--trusted-proxy", help="Comma-separated proxy IP addresses or CIDRs for hosted mode")
     args = parser.parse_args()
     if args.env_file:
         load_dotenv(args.env_file, override=False)
-    config = WebConfig.load(
-        args.config,
-        enable_paid_actions=args.enable_paid_actions,
-        enable_paid_previews=args.enable_paid_previews,
-    )
-    uvicorn.run(create_app(config), host="127.0.0.1", port=args.port)
+    with runtime.startup_guard():
+        config = WebConfig.load(
+            args.config,
+            enable_paid_actions=args.enable_paid_actions,
+            enable_paid_previews=args.enable_paid_previews,
+        )
+        if not config.hosted:
+            if args.host not in ("127.0.0.1", "::1") or args.trusted_proxy:
+                parser.error("Local installations only accept direct loopback connections.")
+            uvicorn.run(create_app(config), host=args.host, port=args.port, proxy_headers=False)
+            return
+        runtime.configure_logging()
+        proxies = runtime.trusted_proxy(args.trusted_proxy)
+        app = create_app(config)
+        with ExitStack() as stack:
+            runtime.validate_services(app.state.database, app.state.objects)
+            health = status.application(
+                app.state.metrics, alive=lambda: status.responsive(app), ready=lambda: True
+            )
+            stack.enter_context(status.listen(health, args.status_host, args.status_port))
+            uvicorn.run(
+                app,
+                host=args.host,
+                port=args.port,
+                proxy_headers=True,
+                forwarded_allow_ips=proxies,
+                log_config=None,
+                access_log=False,
+                server_header=False,
+                limit_concurrency=max(64, 4 * config.traffic.concurrent_requests),
+                timeout_keep_alive=5,
+                timeout_graceful_shutdown=45,
+            )
 
 
 if __name__ == "__main__":

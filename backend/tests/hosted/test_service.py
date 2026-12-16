@@ -1,0 +1,84 @@
+import json
+import logging
+from http.client import HTTPConnection
+
+import pytest
+from starlette.testclient import TestClient
+
+from podgen.domain.errors import ContractError
+from podgen.web.funding import Funding
+from podgen.web.jobs import Queue
+from podgen.web.service import runtime, status
+from podgen.web.service.metrics import WorkerMetrics
+from podgen.web.worker import Worker
+
+from .browser import client, login, prefix
+
+
+def test_private_probe_sees_api_loop_without_disclosing_credentials(platform, issuer):
+    app = status.application(
+        platform.state.metrics, alive=lambda: status.responsive(platform), ready=lambda: True
+    )
+    with client(platform) as browser, status.listen(app, "127.0.0.1", 0) as port:
+        session = login(browser, issuer)
+        root = prefix(session)
+        assert browser.get(root + "/session").status_code == 200
+        http = HTTPConnection("127.0.0.1", port, timeout=4)
+        try:
+            for path in ("/livez", "/readyz", "/metrics"):
+                assert browser.get(path).status_code == 404
+                http.request("GET", path)
+                result = http.getresponse()
+                data = result.read().decode()
+                assert result.status == 200
+                if path == "/metrics":
+                    assert all(
+                        v not in data
+                        for v in (session["account_id"], root, session["csrf_token"], "__Host-podgen")
+                    )
+                    assert "podgen_http_responses_total" in data
+                    assert 'operation="workspace_session"' in data
+                    assert "podgen_database_pool_limit 14.0" in data
+        finally:
+            http.close()
+    assert not status.responsive(platform)
+
+
+def test_worker_renewal_and_readiness_have_separate_states(database):
+    q = Queue(database, None, funding=Funding(None))
+    worker = Worker(q)
+    metrics = WorkerMetrics(worker)
+    checks = status.application(
+        metrics, alive=lambda: not worker.stopping.is_set(), ready=worker.ready.is_set
+    )
+    try:
+        with TestClient(checks) as probe:
+            assert probe.get("/livez").status_code == 200
+            assert probe.get("/readyz").status_code == 503
+            worker.ready.set()
+            assert probe.get("/readyz").status_code == 200
+            sample = probe.get("/metrics")
+            assert sample.status_code == 200 and 'podgen_queue_due{lane="command"}' in sample.text
+            worker.stop()
+            assert probe.get("/readyz").status_code == 503
+    finally:
+        metrics.close()
+
+
+def test_startup_and_service_logs_hide_provider_and_database_messages():
+    with pytest.raises(SystemExit) as rejected, runtime.startup_guard():
+        raise ValueError("private database URL")
+    assert "private" not in str(rejected.value)
+    record = logging.LogRecord(
+        "botocore.hooks", logging.WARNING, __file__, 1, "callback?code=%s", ("private-access-key",), None
+    )
+    formatted = runtime.SafeFormatter().format(record)
+    assert "private" not in formatted and "code" not in formatted
+    assert json.loads(formatted)["component"] == "botocore"
+
+
+def test_hosted_tls_headers_only_from_explicit_proxies():
+    assert runtime.trusted_proxy("127.0.0.1, 192.0.2.0/24") == "127.0.0.1,192.0.2.0/24"
+    for value in ("", "*", "0.0.0.0/0", "::/0", "invalid"):
+        with pytest.raises(ContractError):
+            runtime.trusted_proxy(value)
