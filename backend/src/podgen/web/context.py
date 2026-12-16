@@ -40,6 +40,7 @@ def _resolve(request, *, presets):
         grant, body = access.resolve(
             tx, token, request.state.project_id, bundle_hash=state.config.bundle_hash if presets else None
         )
+    state.traffic.check_account(grant.account_id, request.method)
     settings = state.config.bind(body, presets=presets)
     repo = Repository(state.database, state.objects, grant.actor_id, purpose="evaluation")
     store = WebStore(repo, grant.project_id, grant=grant, funding=state.funding)

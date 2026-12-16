@@ -11,8 +11,22 @@ def json_text(value):
 
 
 class Database:
-    def __init__(self, url: str):
-        self.engine = create_engine(url, pool_pre_ping=True)
+    def __init__(self, url: str, **engine_options):
+        self.engine = create_engine(url, pool_pre_ping=True, **engine_options)
+
+    @classmethod
+    def for_service(cls, url: str, service: str, *, connections: int):
+        """Exhaustion must shed load instead of borrowing another process's connections."""
+        if service not in ("api", "worker") or not 1 <= connections <= 64:
+            raise ValueError("invalid_service_pool")
+        return cls(
+            url,
+            pool_size=connections,
+            max_overflow=0,
+            pool_timeout=2,
+            hide_parameters=True,
+            connect_args=dict(application_name="podgen-" + service, connect_timeout=5),
+        )
 
     def read_transaction(self):
         return self.snapshot_transaction(read_only=True)

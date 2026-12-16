@@ -26,8 +26,10 @@ class Worker:
         preview_slots=1,
         executor=commands.execute,
         audition_executor=execution.execute,
+        observe=None,
     ):
         self.queue, self.executor, self.audition_executor = queue, executor, audition_executor
+        self.observe = observe
         self.slots = {}
         if command_slots:
             self.slots[COMMANDS] = command_slots
@@ -44,7 +46,17 @@ class Worker:
         self.changed.set()
 
     def execute(self, job):
-        return runner.execute(self.queue, job, self.executor, self.audition_executor)
+        started = monotonic()
+        result = None
+        try:
+            result = runner.execute(self.queue, job, self.executor, self.audition_executor)
+            return result
+        finally:
+            if self.observe is not None:
+                try:
+                    self.observe(job, result, monotonic() - started)
+                except Exception as error:
+                    log.warning("Worker metrics unavailable (%s)", type(error).__name__)
 
     def _collect(self):
         for future in list(self.active):
@@ -57,10 +69,14 @@ class Worker:
                     # again. The expired lease will surface it for reconciliation.
                     log.error("Job settlement failed (%s)", type(error).__name__)
 
+    def occupied(self, lane):
+        # Metrics may sample while a worker claims or settles a job.
+        return sum(owner == lane for owner, _ in tuple(self.active.values()))
+
     def _admit(self, pools):
         capacity = []
         for lane, slots in self.slots.items():
-            occupied = sum(owner == lane for owner, _ in self.active.values())
+            occupied = self.occupied(lane)
             for _ in range(slots - occupied):
                 if self.stopping.is_set() or not self.ready.is_set():
                     return 0

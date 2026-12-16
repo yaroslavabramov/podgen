@@ -17,6 +17,7 @@ from .identity.oidc import Provider
 from .input_types import Input
 from .profiles import LongEpisodeLimits as LongEpisodeLimits
 from .profiles import Preset, PresetSelection, parse_presets
+from .service.traffic import TrafficLimits
 from .storage import S3Storage, parse_storage
 
 
@@ -72,6 +73,7 @@ class Installation(Input):
     presets_file: str = Field(min_length=1)
     bundle_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     registration: Literal["closed", "open"] = "closed"
+    traffic: TrafficLimits = Field(default_factory=TrafficLimits)
     approved_subjects: list[str] = Field(default_factory=list)
     funding: FundingPolicy | None = None
 
@@ -95,6 +97,7 @@ class HostedConfig:
     enable_paid_previews: bool = False
     funding: FundingPolicy | None = None
     registration: Literal["closed", "open"] = "closed"
+    traffic: TrafficLimits = field(default_factory=TrafficLimits)
     approved_subjects: frozenset[str] = field(default_factory=frozenset, repr=False)
     hosted: ClassVar[bool] = True
 
@@ -121,6 +124,7 @@ class HostedConfig:
             enable_paid_previews=previews,
             funding=settings.funding,
             registration=settings.registration,
+            traffic=settings.traffic,
             approved_subjects=frozenset(settings.approved_subjects),
         )
 

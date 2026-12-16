@@ -42,6 +42,7 @@ for status in (429, 503):
     }
 _UNAVAILABLE = {
     "worker_unavailable",
+    "media_storage_unavailable",
     "spending_control_unavailable",
     "new_spending_paused",
     "background_processor_unavailable",
@@ -78,6 +79,8 @@ def handlers(app):
             status = 404
         elif error.code in _UNAVAILABLE:
             status = 503
+        elif error.code == "request_rate_limited":
+            status = 429
         elif isinstance(error, Conflict):
             status = 409
         code = error.code if re.fullmatch(r"[a-zA-Z0-9_.-]{1,128}", error.code) else "invalid_request"
@@ -90,6 +93,8 @@ def handlers(app):
     @app.exception_handler(OperationalError)
     @app.exception_handler(DatabaseTimeout)
     async def database_error(request, error):
+        if isinstance(error, DatabaseTimeout) and request.app.state.config.hosted:
+            request.app.state.metrics.pool_wait.inc()
         log.warning("database_unavailable")
         return failure("database_unavailable", 503)
 

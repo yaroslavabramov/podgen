@@ -20,6 +20,9 @@ from .http_security import ERRORS, BrowserBoundary, handlers
 from .identity.oidc import AuthorizationCode
 from .jobs.notifications import available as worker_available
 from .schema import describe_browser
+from .service.metrics import HTTPMetrics
+from .service.requests import RequestGate
+from .service.traffic import Traffic
 from .storage import open_store
 from .store import WebStore
 
@@ -81,7 +84,14 @@ def _local(app, repo, config, voices, csrf):
 def create_app(config, *, repository=None, voice_library=None, available=None, identity_transport=None):
     if config.hosted and (repository is not None or voice_library is not None):
         raise ValueError("hosted_api_has_no_installation_actor")
-    database = repository.database if repository else Database(config.database_url)
+    if repository:
+        database = repository.database
+    elif config.hosted:
+        database = Database.for_service(
+            config.database_url, "api", connections=config.traffic.concurrent_requests
+        )
+    else:
+        database = Database(config.database_url)
     objects = repository.objects if repository else open_store(config.objects)
 
     @asynccontextmanager
@@ -91,8 +101,15 @@ def create_app(config, *, repository=None, voice_library=None, available=None, i
                 app.state.store.validate_installation()
             with database.read_transaction() as tx:
                 one(tx, "SELECT 1 FROM web_shows LIMIT 1")
+            if config.hosted:
+                import asyncio
+
+                app.state.loop = asyncio.get_running_loop()
             yield
         finally:
+            if config.hosted:
+                app.state.loop = None
+                app.state.metrics.close()
             if repository is None:
                 objects.close()
                 database.engine.dispose()
@@ -111,7 +128,11 @@ def create_app(config, *, repository=None, voice_library=None, available=None, i
     handlers(app)
     if config.hosted:
         client = AuthorizationCode(config.provider, config.client_secret, transport=identity_transport)
+        app.state.loop = None
+        app.state.traffic = Traffic(config.traffic)
+        app.state.metrics = HTTPMetrics(database, app.state.traffic)
         app.add_middleware(BrowserBoundary, origin=config.provider.public_origin)
+        app.add_middleware(RequestGate, traffic=app.state.traffic, metrics=app.state.metrics)
         app.include_router(auth_routes.accounts(database, objects, config, client))
         api = APIRouter(prefix="/api/workspaces/{project_id}", dependencies=[Depends(workspace_path)])
         api.include_router(auth_routes.workspaces())
