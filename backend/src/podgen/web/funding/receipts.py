@@ -92,7 +92,11 @@ def references(action, identity):
     if action == "model_submit":
         return {"charge": operation_id(run, "submit")}
     if action == "hosted_research_submit":
-        return dict(result=research_id(run, "result"), receipt=research_id(run, "exchange:1:receipt"))
+        return dict(
+            fee=research_id(run, "agent-fee"),
+            result=research_id(run, "result"),
+            receipt=research_id(run, "exchange:1:receipt"),
+        )
     if action == "exa_contents":
         return dict(receipt=research_id(run, key + ":receipt"))
     if action == "line_research_submit":
@@ -169,8 +173,10 @@ def _read(action, records, row):
     if action == "line_research_submit":
         return _line(records, row["line_rate"])
     if action == "hosted_research_submit":
+        if fee := records.get("fee"):
+            return _receipt(fee["amount"], fee["record_id"], acknowledged=True)
         if result:
-            # An Exa total also contains page fees. Price each page batch separately.
+            # Legacy Exa reports include page batches in the total. Only the agent fee belongs here.
             return _receipt(result["agent"], result["record_id"], acknowledged=True)
         if ok and receipt["status_code"] in REJECTED:
             return _receipt(0, receipt["record_id"], outcome="rejected")

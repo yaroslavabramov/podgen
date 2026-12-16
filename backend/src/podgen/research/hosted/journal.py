@@ -121,8 +121,8 @@ class ResearchJournal:
         archive_write(self.repo, self.project, write)
         return self.head()
 
-    def exchange(self, key, value, previous=None, updated=None, body=None):
-        """Commit the envelope, bytes binding and any poll cursor as a single unit."""
+    def exchange(self, key, value, previous=None, updated=None, body=None, agent_fee=None):
+        """Commit the envelope, bytes binding, agent fee and poll cursor as a single unit."""
         from podgen.persistence.blob_publication import publish_staged
 
         from .receipt import BLOB_RECEIPT, EMPTY_RECEIPT
@@ -141,6 +141,8 @@ class ResearchJournal:
         def write(tx, refs=()):
             payload = dict(value, raw_response_blob=refs[0].model_dump(mode="json")) if refs else value
             ref = append_runtime(self.repo, tx, self.project, self.ref(key), payload, replay=True)
+            if agent_fee is not None:
+                append_runtime(self.repo, tx, self.project, self.ref("agent-fee"), agent_fee, replay=True)
             if updated is not None:
                 if updated["job_recorded"] and not previous["job_recorded"]:
                     self._append_job(tx, updated)

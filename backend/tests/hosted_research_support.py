@@ -45,15 +45,17 @@ class MemoryJournal:
             self.projection = value
         return self.projection
 
-    def exchange(self, key, value, previous=None, updated=None, body=None):
+    def exchange(self, key, value, previous=None, updated=None, body=None, agent_fee=None):
         if body:
             value = dict(value, raw_response_blob=self.blob(body))
         if updated is None:
             return self.put(key, value)
         assert self.projection == previous
-        records = {name: deepcopy(self.records.get(name)) for name in (key, "job")}
+        records = {name: deepcopy(self.records.get(name)) for name in (key, "job", "agent-fee")}
         try:
             result = self.put(key, value)
+            if agent_fee is not None:
+                self.put("agent-fee", agent_fee)
             if updated["job_recorded"] and not previous["job_recorded"]:
                 self._append_job(updated)
             self.projection = updated

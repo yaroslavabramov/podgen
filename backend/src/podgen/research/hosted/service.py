@@ -136,7 +136,8 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
             response = getattr(provider, action)(request, current[1]["id"], credential)
         receipt = metadata(journal, key, response)
         captured, decoded = apply_receipt(submitting, key, receipt, response.body)
-        journal.exchange(key + ":receipt", receipt, submitting, captured, response.body)
+        fee = agent.bind_fee(journal, key, request, decoded[1]) if exa and decoded else None
+        journal.exchange(key + ":receipt", receipt, submitting, captured, response.body, fee)
         updated = decoded or latest(inputs, projection=captured)
         if updated:
             result = finish(journal, updated, projection=captured)

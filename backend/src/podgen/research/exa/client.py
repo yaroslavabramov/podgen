@@ -12,6 +12,10 @@ AGENT = API + "/agent/runs"
 KEY = "EXA_API_KEY"
 
 
+def valid_job_id(value):
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,200}", value) is not None
+
+
 def charge(value):
     cost = value.get("costDollars")
     total = cost.get("total") if isinstance(cost, dict) else None
@@ -29,7 +33,7 @@ class Client:
         return self.transport.request("POST", AGENT, {}, credential, prepared["body"])
 
     def get(self, prepared, job_id, credential):
-        if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", job_id):
+        if not valid_job_id(job_id):
             raise ContractError("invalid_exa_agent_id")
         return self.transport.request("GET", AGENT + "/" + job_id, {}, credential)
 

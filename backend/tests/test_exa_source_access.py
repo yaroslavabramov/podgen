@@ -75,6 +75,9 @@ def test_followup_checks_receipt_before_polling_or_opening_materials(journal, mo
     expected = [("submit", "low")]
     if withdrawn == "exchange:2:receipt":
         expected.append(("get", "agent_run_1"))
+        assert journal.get("agent-fee")["cost_usd"] == "0.025"
+    else:
+        assert journal.get("agent-fee") is None
     assert client.calls == expected
     assert journal.get("result") is None
 
