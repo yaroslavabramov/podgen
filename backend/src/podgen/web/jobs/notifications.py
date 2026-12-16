@@ -7,6 +7,7 @@ import psycopg
 
 from podgen.persistence.database import one
 
+from ..diagnostics import Diagnostic
 from .scheduling import AUDITIONS, COMMANDS
 
 log = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ class Listener(Thread):
                             if self.stopping.is_set():
                                 break
             except psycopg.Error as error:
-                log.warning("Queue listener disconnected (%s)", type(error).__name__)
+                log.warning(Diagnostic.LISTENER_DISCONNECTED, type(error).__name__)
             finally:
                 self.ready.clear()
                 self.changed.set()

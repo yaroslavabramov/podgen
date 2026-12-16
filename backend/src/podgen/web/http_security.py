@@ -19,6 +19,7 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.text_projections import text_projections
 
 from .context import SESSION_COOKIE
+from .diagnostics import Diagnostic
 from .identity import sessions
 from .identity.access import LoginRequired
 
@@ -93,7 +94,7 @@ def handlers(app):
     @app.exception_handler(OperationalError)
     @app.exception_handler(DatabaseTimeout)
     async def database_error(request, error):
-        log.warning("database_unavailable")
+        log.warning(Diagnostic.DATABASE_UNAVAILABLE)
         return failure("database_unavailable", 503)
 
     @app.exception_handler(RequestValidationError)
@@ -210,7 +211,7 @@ class BrowserBoundary:
         except Exception as exc:
             if not self.origin:
                 raise
-            log.error("request_failed error=%s", type(exc).__name__)
+            log.error(Diagnostic.REQUEST_FAILED, type(exc).__name__)
             if started:
                 # Do not append JSON to a partial WAV, or expose a transport traceback.
                 raise RuntimeError("response_interrupted") from None

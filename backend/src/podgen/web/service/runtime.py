@@ -1,6 +1,5 @@
 """Hosted startup. Operator diagnostics never include payloads, URLs or exception messages."""
 
-import json
 import logging
 import re
 from contextlib import contextmanager
@@ -8,27 +7,8 @@ from ipaddress import ip_network
 
 from podgen.domain.errors import ContractError
 
+from ..diagnostics import SafeFormatter
 from .status import database_ready
-
-
-class SafeFormatter(logging.Formatter):
-    def format(self, record):
-        # Do not format arbitrary library messages, exception chains or ASGI scopes.
-        event = dict(level=record.levelname, component=record.name.split(".")[0])
-        if record.name.startswith("podgen.web.") and isinstance(record.msg, str):
-            candidate = record.msg.split("%")[0].strip().rstrip("=(")
-            if re.fullmatch(r"[a-zA-Z0-9 _-]{1,80}", candidate):
-                event["event"] = candidate
-            if record.args and isinstance(record.args, tuple) and len(record.args) == 1:
-                kind = record.args[0]
-                if isinstance(kind, str) and re.fullmatch("[A-Za-z_]{1,80}(?:Error|Exception|Timeout)", kind):
-                    event["error"] = kind
-        if record.exc_info:
-            event["error"] = record.exc_info[0].__name__
-        if "event" not in event:
-            event["event"] = "service_diagnostic"
-            event["source"] = f"{record.module}:{record.lineno}"
-        return json.dumps(event, separators=(",", ":"))
 
 
 def configure_logging():

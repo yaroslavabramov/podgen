@@ -8,6 +8,7 @@ from starlette.testclient import TestClient
 
 from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
+from podgen.web.diagnostics import Diagnostic
 from podgen.web.funding import Funding
 from podgen.web.jobs import Queue
 from podgen.web.service import runtime, status
@@ -108,6 +109,13 @@ def test_startup_and_service_logs_hide_provider_and_database_messages():
     formatted = runtime.SafeFormatter().format(record)
     assert "private" not in formatted and "code" not in formatted
     assert json.loads(formatted)["component"] == "botocore"
+    record.name = "podgen.web.jobs.runner"
+    record.msg = "privateBearerCredential"
+    assert "private" not in runtime.SafeFormatter().format(record)
+    record.msg = Diagnostic.EXECUTION_FAILED
+    record.args = ("SensitiveProviderError",)
+    event = runtime.SafeFormatter().format(record)
+    assert "Sensitive" not in event and json.loads(event)["event"] == "execution_failed"
 
 
 def test_hosted_tls_headers_only_from_explicit_proxies():

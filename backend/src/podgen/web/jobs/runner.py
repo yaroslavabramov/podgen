@@ -10,6 +10,7 @@ from podgen.domain.errors import ContractError, RunFailure
 from podgen.persistence.repository import Repository
 from podgen.persistence.text_source import text_projections
 
+from ..diagnostics import Diagnostic
 from .queue import Queue
 from .scheduling import AUDITIONS, lane_for
 from .transitions import JobStopped, LeaseLost
@@ -59,7 +60,7 @@ def execute(queue, job, command, audition):
     except (ContractError, RunFailure) as error:
         status, code = "failed", error.code
     except Exception as error:
-        log.error("Job execution failed (%s)", type(error).__name__)
+        log.error(Diagnostic.EXECUTION_FAILED, type(error).__name__)
         status, code = "interrupted", "worker_interrupted"
     try:
         return queue.finish(job, status, code, result)

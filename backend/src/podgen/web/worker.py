@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from . import commands
 from .auditions import execution
+from .diagnostics import Diagnostic
 from .jobs import AUDITIONS, COMMANDS, runner
 from .jobs.notifications import Listener
 from .jobs.notifications import available as available
@@ -56,7 +57,7 @@ class Worker:
                 try:
                     self.observe(job, result, monotonic() - started)
                 except Exception as error:
-                    log.warning("Worker metrics unavailable (%s)", type(error).__name__)
+                    log.warning(Diagnostic.METRICS_UNAVAILABLE, type(error).__name__)
 
     def _collect(self):
         for future in list(self.active):
@@ -67,7 +68,7 @@ class Worker:
                 except Exception as error:
                     # A failed or uncertain terminal commit is never submitted
                     # again. The expired lease will surface it for reconciliation.
-                    log.error("Job settlement failed (%s)", type(error).__name__)
+                    log.error(Diagnostic.SETTLEMENT_FAILED, type(error).__name__)
 
     def occupied(self, lane):
         # Metrics may sample while a worker claims or settles a job.
@@ -102,7 +103,7 @@ class Worker:
                 if self.active and monotonic() >= heartbeat:
                     lost = self.queue.renew([job for _, job in self.active.values()])
                     if lost:
-                        log.warning("Worker no longer owns %d lease(s)", len(lost))
+                        log.warning(Diagnostic.LEASE_LOST, len(lost))
                     heartbeat = monotonic() + interval
                 if self.ready.is_set() and not self.stopping.is_set():
                     if not self.active:
@@ -112,7 +113,7 @@ class Worker:
                     until_renewal = max(0, heartbeat - monotonic())
                     timeout = until_renewal if timeout is None else min(timeout, until_renewal)
             except SQLAlchemyError as error:
-                log.warning("Worker database unavailable (%s)", type(error).__name__)
+                log.warning(Diagnostic.WORKER_DATABASE_UNAVAILABLE, type(error).__name__)
                 timeout = min(1, interval)
             self.changed.wait(timeout)
 
