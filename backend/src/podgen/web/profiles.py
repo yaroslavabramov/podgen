@@ -2,9 +2,12 @@
 
 from dataclasses import dataclass
 from decimal import Decimal
+from uuid import UUID
 
 from pydantic import Field
 
+from podgen.audio.synthesis.contracts import SynthesisInput
+from podgen.audio.synthesis.registry import adapter
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.contracts import ProductionConfig
@@ -17,6 +20,19 @@ def require_acceptance_path(config):
     """New hosted masters must support review, acceptance and export."""
     if config.settings.audio_verification is None:
         raise ContractError("hosted_audio_verification_required")
+    # Compile a minimal request locally. This exercises the same format, cast
+    # and option checks as delivery before the customer funds any research.
+    profile = config.settings.audio_profile.synthesis
+    voices = {h.speaker_id: h.voice_id for h in config.hosts.hosts} if config.hosts else {}
+    source = SynthesisInput(
+        output_language=config.output_language,
+        speaker_voices=voices,
+        utterances=[
+            dict(utterance_id=UUID(int=i), speaker=speaker, text=".")
+            for i, speaker in enumerate(voices or [config.speaker_label])
+        ],
+    )
+    adapter(profile.provider).prepare(profile, source)
 
 
 class LongEpisodeLimits(Input):

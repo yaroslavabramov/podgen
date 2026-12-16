@@ -57,6 +57,12 @@ def test_hosted_offer_requires_an_acceptance_path(bundle):
         bundle.check()
 
 
+def test_hosted_pack_checks_native_audio_format_before_research(bundle):
+    bundle.presets[0].configuration["settings"]["audio_profile"]["synthesis"]["sample_rate_hz"] = 123
+    with pytest.raises(ContractError, match="unsupported_eleven_lossless_format"):
+        bundle.check()
+
+
 def test_separate_hosted_runtime_settings(issuer, monkeypatch, tmp_path, bundle):
     (tmp_path / "pack.json").write_text(bundle.model_dump_json())
     path = tmp_path / "hosted.json"
