@@ -92,9 +92,15 @@ def start(repo, project, jobs):
     return results
 
 
-def authorize_queued(store, request):
+def authorize_queued(store, request, *, source_ref=None):
     """A later download may start after other documents have crossed a network boundary."""
     refs = semantic_inputs(JournalBinding(store.operation, "request"), request.model_dump(mode="json"))
-    with read_operation(store.repo, fresh=True), read_connection(store.repo) as tx:
-        store.repo.authorize_project(tx, store.project, write=True)
-        validate_runtime_inputs(store.repo, tx, store.project, refs, "project")
+    with read_operation(store.repo, fresh=True):
+        if source_ref is not None:
+            # This read also establishes current membership and execution parents.
+            # Include the root in the project check for the generation audience.
+            store.repo.authorize_runtime(store.project, source_ref)
+            refs.append(source_ref)
+        with read_connection(store.repo) as tx:
+            store.repo.authorize_project(tx, store.project, write=True)
+            validate_runtime_inputs(store.repo, tx, store.project, refs, "project")

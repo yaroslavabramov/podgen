@@ -17,9 +17,15 @@ async def download_documents(repo, project, requests, acquire, completed, *, gua
     if not requests:
         return
 
-    async def native(urls, transport=None):
+    async def native(urls, transport=None, *, source_ref=None):
         await acquire_requests(
-            repo, project, (requests[url] for url in urls), completed, transport=transport, guard=guard
+            repo,
+            project,
+            (requests[url] for url in urls),
+            completed,
+            transport=transport,
+            guard=guard,
+            source_ref=source_ref,
         )
 
     async def process(url, loader):
@@ -67,7 +73,7 @@ async def _run(items, process):
         raise failure
 
 
-async def acquire_requests(repo, project, requests, process, *, transport=None, guard=None):
+async def acquire_requests(repo, project, requests, process, *, transport=None, guard=None, source_ref=None):
     """One admission per download window, independent receipts after each await."""
     from .admission import authorize_queued, start
     from .completion import finish
@@ -76,6 +82,7 @@ async def acquire_requests(repo, project, requests, process, *, transport=None, 
     from .store import AcquisitionStore, lock_sources
 
     local_slot = asyncio.Lock()
+    sources = repo.for_purpose("generation") if source_ref is not None else None
 
     async def window(group):
         receipts = ReceiptBatch(repo, project, shared=len(group) > 1)
@@ -90,10 +97,12 @@ async def acquire_requests(repo, project, requests, process, *, transport=None, 
             jobs[index] = admissions[index] = None
             if guard is not None:
                 guard()
-            if index >= DOCUMENT_WORKERS:
-                if saved is None:
-                    authorize_queued(store, request)
-                else:
+            if index >= DOCUMENT_WORKERS and saved is None:
+                authorize_queued(store, request, source_ref=source_ref)
+            else:
+                if source_ref is not None:
+                    sources.authorize_runtime(project, source_ref)
+                if index >= DOCUMENT_WORKERS:
                     saved = store.get("result")
             page = transport(request.url) if transport else None
             results[request.operation_id] = await acquire_locked(

@@ -416,3 +416,48 @@ async def test_cancelled_download_keeps_received_original_before_releasing_lock(
         assert store.get("original:original") is not None and store.get("result") is None
     await acquire_requests(repo, scope[0], jobs, results.__setitem__)
     assert sorted(calls) == sorted(results) == sorted(job.url for job in jobs)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("withdraw_at", [1, 4])
+async def test_source_withdrawal_stops_initial_and_refilled_downloads(
+    repo, scope, producer, monkeypatch, withdraw_at
+):
+    from io import BytesIO
+
+    from podgen.domain.contracts.common import RuntimeRef
+    from podgen.domain.errors import AccessDenied
+    from podgen.sources.acquisition import service
+    from podgen.sources.acquisition.batch import acquire_requests
+    from tests.authorization_helpers import withdraw_blob
+    from tests.source_acquisition_support import document, setup
+
+    project = scope[0]
+    request, _ = setup(repo, scope, producer)
+    blob = repo.save_blob(project, BytesIO(b"synthetic citation list"), "text/plain")
+    origin = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
+    repo.append_runtime(project, origin, {"report": blob.model_dump(mode="json")})
+    requests = [
+        request.model_copy(
+            update=dict(operation_id=uuid4(), source_id=uuid4(), url=f"https://example.org/report-{i}")
+        )
+        for i in range(4)
+    ]
+    calls = []
+    starts = 0
+
+    def check():
+        nonlocal starts
+        starts += 1
+        if starts == withdraw_at:
+            withdraw_blob(repo, project, blob)
+
+    async def fetch(self, url, profile, **kwargs):
+        calls.append(url)
+        return document(url=url)
+
+    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+    with pytest.raises(AccessDenied):
+        await acquire_requests(repo, project, requests, lambda *_: None, guard=check, source_ref=origin)
+    assert calls == [r.url for r in requests[: withdraw_at - 1]]

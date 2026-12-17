@@ -124,17 +124,17 @@ class Contents:
             def transport(url):
                 link = plan["links"].get(url)
                 row = pages.get(link["target"]) if link else None
-                if row:
-                    return Page(url, link, row, stamp)
-                self._check()
-                return None
+                return Page(url, link, row, stamp) if row else None
 
             if documents is not None and self.fallback is acquire_source:
-                return await documents(items, transport)
+                # Native acquisition checks the source with the request and
+                # checks the episode at the actual fetch and extraction.
+                return await documents(items, transport, source_ref=self.sources.ref(self.source_key))
 
             async def acquire(repo, project, request):
                 page = transport(request.url)
                 if page is None:
+                    self._check()
                     if self.fallback is acquire_source:
                         return await acquire_source(repo, project, request, local_slot=local_slot)
                     return await self.fallback(repo, project, request)
