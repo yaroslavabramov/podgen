@@ -124,10 +124,11 @@ def test_legacy_sets_refresh_by_page_and_a_late_failure_cannot_grant_earlier_pag
                WHERE project_id=:p AND run_id=:run RETURNING run_id
             )
             INSERT INTO execution_input_sets
-            SELECT s.project_id,a.run_id,gen_random_uuid(),0,s.identity,s.roots
+            SELECT s.project_id,a.run_id,gen_random_uuid(),0,s.identity,CAST(:roots AS json)
             FROM execution_input_sets s CROSS JOIN archived a
             WHERE s.project_id=:p AND s.set_id=:s RETURNING set_id""",
             n=INPUT_BATCH + 1,
+            roots=json_text(bound["roots"]),
             p=project,
             run=root["run_id"],
             s=bound["set_id"],

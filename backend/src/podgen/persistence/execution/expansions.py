@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from itertools import batched
 from uuid import UUID, uuid4
 
-from podgen.domain.canonical import canonical_bytes, digest
+from podgen.domain.canonical import canonical_bytes
 from podgen.persistence.database import json_text, query
 
 from .entry_denials import LINKED_ENTRY
@@ -44,7 +44,7 @@ def _resource_hash(encoded):
 
 def previous_resources(repo, tx, previous):
     """Reuse only the exact preceding expansion in the current write snapshot."""
-    if previous is None or digest(previous["roots"]) != previous["identity"]:
+    if previous is None:
         return None
     project, set_id = previous["project_id"], previous["set_id"]
     sql, params = decision(repo, project, [(set_id, True)])
@@ -116,7 +116,7 @@ SELECT :p,:r,:series,:ordinal,item.* FROM jsonb_to_recordset(CAST(:items AS json
 """
 
 
-def store(tx, row, resources, versions, *, previous=None, create=False):
+def store(tx, row, resources, versions, *, previous=None, additions=None):
     # Only an exact superset can continue the series. A promotion (including
     # privacy-only to read-required), removal or binding change starts afresh.
     rows = {resource_key(item): item for item in resources}
@@ -137,13 +137,13 @@ def store(tx, row, resources, versions, *, previous=None, create=False):
     pages = batched(changed, PAGE_SIZE)
     first = next(pages, ())
     creation = (
-        dict(generation=row["generation"], identity=row["identity"], roots=json_text(row["roots"]))
-        if create
+        dict(generation=row["generation"], identity=row["identity"], roots=json_text(additions))
+        if additions is not None
         else {}
     )
     query(
         tx,
-        _STAMP.format(creation=_CREATE if create else "", page=_PAGE),
+        _STAMP.format(creation=_CREATE if additions is not None else "", page=_PAGE),
         **keys,
         **creation,
         s=row["set_id"],

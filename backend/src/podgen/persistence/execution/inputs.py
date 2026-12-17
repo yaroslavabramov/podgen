@@ -17,7 +17,7 @@ from podgen.persistence.database import one, query
 from ..project_access import LOCK_MEMBER
 from .expansions import previous_resources, store
 from .live import INPUT_BATCH, StaleInputs, authorize
-from .live_query import STALE_ROOTS_SQL
+from .live_query import MANIFEST, STALE_ROOTS_SQL
 from .resources import GenerationBatch, compile_resources
 
 
@@ -44,15 +44,46 @@ def normalize(roots):
     return _ordered(_indexed(roots))
 
 
+def _unpack(row):
+    result = dict(row)
+    pages = result.pop("pages")
+    indexed = _indexed(root for page in pages for root in page)
+    roots = _ordered(indexed)
+    if len(pages) != result["generation"] + 1 or digest(roots) != result["identity"]:
+        raise ContractError("execution_input_history_mismatch")
+    return dict(result, roots=roots), indexed
+
+
+def _restore(row):
+    result, _ = _unpack(row)
+    return result
+
+
 def get(tx, project, set_id):
-    row = one(tx, "SELECT * FROM execution_input_sets WHERE project_id=:p AND set_id=:s", p=project, s=set_id)
+    row = one(
+        tx,
+        f"SELECT {MANIFEST} FROM execution_input_sets i WHERE i.project_id=:p AND i.set_id=:s",
+        p=project,
+        s=set_id,
+    )
     if row is None:
         raise AccessDenied()
-    return dict(row)
+    return _restore(row)
+
+
+def latest(tx, project, run_id):
+    row = one(
+        tx,
+        f"""SELECT {MANIFEST} FROM execution_input_sets i
+        WHERE i.project_id=:p AND i.run_id=:r ORDER BY i.generation DESC LIMIT 1""",
+        p=project,
+        r=run_id,
+    )
+    return _restore(row) if row else None
 
 
 def replace_expansion(repo, tx, row, *, batch=None):
-    resources, versions = compile_resources(repo, tx, row["project_id"], normalize(row["roots"]), batch=batch)
+    resources, versions = compile_resources(repo, tx, row["project_id"], row["roots"], batch=batch)
     query(
         tx,
         "UPDATE execution_input_points SET active=false WHERE project_id=:p AND set_id=:s AND active",
@@ -81,7 +112,7 @@ def _extend(repo, tx, row, previous, additions, version):
         resources, versions = compile_resources(
             repo, tx, row["project_id"], roots, batch=batch, previous=base
         )
-        store(tx, row, resources, versions, previous=base, create=True)
+        store(tx, row, resources, versions, previous=base, additions=additions)
 
 
 def bind(repo, project, run_id, roots, *, resolve_private=None):
@@ -108,8 +139,8 @@ def bind(repo, project, run_id, roots, *, resolve_private=None):
             SELECT member.role, (SELECT validity_version FROM projects WHERE project_id=:p) AS version,
                    {aliases} AS private, latest.* FROM member CROSS JOIN evaluation_writing_runs w
             LEFT JOIN LATERAL (
-                SELECT * FROM execution_input_sets WHERE project_id=w.project_id AND run_id=w.run_id
-                ORDER BY generation DESC LIMIT 1
+                SELECT {MANIFEST} FROM execution_input_sets i WHERE i.project_id=w.project_id AND i.run_id=w.run_id
+                ORDER BY i.generation DESC LIMIT 1
             ) latest ON true WHERE w.project_id=:p AND w.run_id=:r AND w.actor_id=:actor""",
             p=project,
             r=run_id,
@@ -121,14 +152,14 @@ def bind(repo, project, run_id, roots, *, resolve_private=None):
         previous = dict(current)
         member = {"role": previous.pop("role")}
         version, private = previous.pop("version"), previous.pop("private")
-        return member, (previous if previous["set_id"] else None, version, private)
+        previous, known = _unpack(previous) if previous["set_id"] else (None, {})
+        return member, (previous, known, version, private)
 
     def write(tx, acquired):
-        previous, version, private = acquired
+        previous, known, version, private = acquired
         repo.authorize_project(tx, project, write=True)
         # Purpose is part of the root identity. Promotion to generation must
         # perform its own walk even for an existing evaluation reference.
-        known = _indexed(previous["roots"]) if previous else {}
         requested = _indexed(resolve_private(tx, roots, candidates) if private else roots)
         combined = _ordered(known | requested)
         identity = digest(combined)
@@ -185,7 +216,7 @@ def _refresh_page(repo, project, set_ids, tx):
             raise AccessDenied()
         with GenerationBatch(repo, tx) as batch:
             for row in generations:
-                replace_expansion(repo, tx, row, batch=batch)
+                replace_expansion(repo, tx, _restore(row), batch=batch)
 
 
 def _refresh_jobs(repo, project, set_ids):

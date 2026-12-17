@@ -5,7 +5,7 @@ import json
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one
-from podgen.persistence.execution.inputs import InputRoot, bind, publish_with_refresh
+from podgen.persistence.execution.inputs import InputRoot, bind, latest, publish_with_refresh
 from podgen.persistence.private_journal import metadata_access, state
 from podgen.persistence.private_journal.lineage import lineage
 from podgen.persistence.read_authorization import read_connection
@@ -45,14 +45,9 @@ class ExecutionSession:
             return known
         if not roots:
             with read_connection(self.repo) as tx:
-                latest = one(
-                    tx,
-                    "SELECT * FROM execution_input_sets WHERE project_id=:p AND run_id=:r ORDER BY generation DESC LIMIT 1",
-                    p=self.project,
-                    r=run_id,
-                )
-                if latest:
-                    self.sets[run_id] = dict(latest)
+                current = latest(tx, self.project, run_id)
+                if current:
+                    self.sets[run_id] = current
                     self.remember_input_roots(run_id)
                     return self.sets[run_id]
                 run = one(

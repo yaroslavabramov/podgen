@@ -172,10 +172,18 @@ def authorization_sql(count):
     return authorization_for(requested)
 
 
+# Materialize the immutable prefix only for admission, resume or repair.
+# Ordinary checks read the indexed resource projection by set_id.
+MANIFEST = """
+i.project_id,i.run_id,i.set_id,i.generation,i.identity,
+(SELECT json_agg(r.roots ORDER BY r.generation) FROM execution_input_sets r
+ WHERE r.project_id=i.project_id AND r.run_id=i.run_id AND r.generation<=i.generation) AS pages
+"""
+
 STALE_ROOTS_SQL = (
     _TOPOLOGY.format(requested="SELECT unnest(CAST(:sets AS uuid[])) AS set_id")
-    + """
-SELECT s.set_id,i.project_id,i.run_id,i.roots FROM stale s
+    + f"""
+SELECT {MANIFEST} FROM stale s
 LEFT JOIN execution_input_sets i ON i.project_id=:p AND i.set_id=s.set_id
 ORDER BY i.run_id,i.generation
 """

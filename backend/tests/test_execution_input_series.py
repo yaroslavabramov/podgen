@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.persistence.dependencies import DependencyLedger
-from podgen.persistence.execution import expansions
+from podgen.persistence.execution import expansions, inputs
 from podgen.persistence.execution.inputs import bind, refresh, refresh_stale
 from podgen.persistence.execution.live import StaleInputs, authorize
 from podgen.persistence.objects import FileObjectStore
@@ -206,16 +206,30 @@ def test_resources_and_points_keep_exact_foreign_keys(repo, scope):
     _check_sharing(db, project, sets)
 
 
-def test_populated_series_round_trip_restores_every_slice_and_pending_binding(migration_database, tmp_path):
-    db, migrate = migration_database
-    migrate("0056_execution_input_series")
+def _populate_cumulative(db, tmp_path, monkeypatch):
+    """Before 0067 the writer had to supply every previous reference on each insert."""
+
+    def historical_store(tx, row, resources, versions, *, previous, additions):
+        return expansions.store(tx, row, resources, versions, previous=previous, additions=row["roots"])
+
     project, actor, episode = uuid4(), uuid4(), uuid4()
     with db.transaction() as tx:
         query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=actor)
         query(tx, "INSERT INTO episodes VALUES(:p,:e)", p=project, e=episode)
     repo = Repository(db, FileObjectStore(tmp_path / "objects"), actor, purpose="evaluation")
-    _, run, sets = _run(repo, (project, episode))
+    with monkeypatch.context() as patch:
+        patch.setattr(inputs, "store", historical_store)
+        _, run, sets = _run(repo, (project, episode))
+    return repo, project, run, sets
+
+
+def test_populated_series_round_trip_restores_every_slice_and_pending_binding(
+    migration_database, tmp_path, monkeypatch
+):
+    db, migrate = migration_database
+    migrate("0056_execution_input_series")
+    repo, project, run, sets = _populate_cumulative(db, tmp_path, monkeypatch)
     _check_sharing(db, project, sets)
     with db.transaction() as tx:
         # The missing target belongs only to the last slice.
@@ -243,3 +257,42 @@ def test_populated_series_round_trip_restores_every_slice_and_pending_binding(mi
     refresh(repo, project, sets[-1])
     with db.read_transaction() as tx:
         assert authorize(repo, tx, project, sets[-1], action=True)
+
+
+def test_input_prefix_migration_preserves_each_identity_and_rebuild(
+    migration_database, tmp_path, monkeypatch
+):
+    db, migrate = migration_database
+    migrate("0066_journal_bytes")
+    repo, project, run, sets = _populate_cumulative(db, tmp_path, monkeypatch)
+    before = _snapshot(db, project)
+    full = before["execution_input_sets"]
+    assert [len(row.roots) for row in full] == [1, 2, 3]
+    migrate("head")
+    compact = _snapshot(db, project)
+    assert [len(row.roots) for row in compact["execution_input_sets"]] == [1, 1, 1]
+    for row in full:
+        with db.read_transaction() as tx:
+            assert inputs.get(tx, project, row.set_id) == dict(row._mapping)
+        refresh(repo, project, row.set_id)
+    with db.read_transaction() as tx:
+        assert inputs.latest(tx, project, run)["roots"] == full[-1].roots
+        for identity in sets:
+            assert authorize(repo, tx, project, identity, action=True)
+    migrate("0066_journal_bytes", downgrade=True)
+    assert _snapshot(db, project) == before
+
+
+def test_input_prefix_cannot_skip_a_generation(repo, scope):
+    project = scope[0]
+    _, run, _ = _run(repo, scope)
+    with pytest.raises(IntegrityError) as error, repo.database.transaction() as tx:
+        query(
+            tx,
+            """INSERT INTO execution_input_sets(project_id,run_id,set_id,generation,identity,roots)
+            SELECT project_id,run_id,gen_random_uuid(),generation+2,'gap',roots
+            FROM execution_input_sets WHERE project_id=:p AND run_id=:r AND generation=2""",
+            p=project,
+            r=run,
+        )
+    assert error.value.orig.sqlstate == "23503"
