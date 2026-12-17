@@ -80,7 +80,7 @@ async def advertise(service, conninfo):
                         service.stop()
                         return
         except (psycopg.Error, SQLAlchemyError) as error:
-            log.warning(Diagnostic.AVAILABILITY_DISCONNECTED, type(error).__name__)
+            log.warning(Diagnostic.AVAILABILITY_DISCONNECTED, exc_info=error)
         finally:
             service.ready.clear()
         await asyncio.sleep(1)

@@ -63,7 +63,7 @@ class Worker:
                 try:
                     self.observe(job, result, monotonic() - started)
                 except Exception as error:
-                    log.warning(Diagnostic.METRICS_UNAVAILABLE, type(error).__name__)
+                    log.warning(Diagnostic.METRICS_UNAVAILABLE, exc_info=error)
 
     def occupied(self, lane):
         return self.active[lane]

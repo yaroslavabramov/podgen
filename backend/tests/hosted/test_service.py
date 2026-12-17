@@ -117,6 +117,27 @@ def test_startup_and_service_logs_hide_provider_and_database_messages():
     assert "Sensitive" not in event and json.loads(event)["event"] == "execution_failed"
 
 
+def test_diagnostic_identifies_the_failing_call_without_rendering_the_exception():
+    from podgen.web.limits import _positive
+
+    try:
+        _positive("private database URL")
+    except ArithmeticError as error:
+        record = logging.LogRecord(
+            "podgen.web",
+            logging.ERROR,
+            __file__,
+            1,
+            Diagnostic.REQUEST_FAILED,
+            (),
+            (type(error), error, error.__traceback__),
+        )
+    data = json.loads(runtime.SafeFormatter().format(record))
+    assert data["error"] == "InvalidOperation"
+    assert data["source"].startswith("podgen.web.limits:")
+    assert "private" not in json.dumps(data)
+
+
 def test_hosted_tls_headers_only_from_explicit_proxies():
     assert runtime.trusted_proxy("127.0.0.1, 192.0.2.0/24") == "127.0.0.1,192.0.2.0/24"
     for value in ("", "*", "0.0.0.0/0", "::/0", "invalid"):

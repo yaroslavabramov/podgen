@@ -94,7 +94,7 @@ def handlers(app):
     @app.exception_handler(OperationalError)
     @app.exception_handler(DatabaseTimeout)
     async def database_error(request, error):
-        log.warning(Diagnostic.DATABASE_UNAVAILABLE)
+        log.warning(Diagnostic.DATABASE_UNAVAILABLE, exc_info=error)
         return failure("database_unavailable", 503)
 
     @app.exception_handler(RequestValidationError)
@@ -209,7 +209,7 @@ class BrowserBoundary:
         except Exception as exc:
             if not self.origin:
                 raise
-            log.error(Diagnostic.REQUEST_FAILED, type(exc).__name__)
+            log.error(Diagnostic.REQUEST_FAILED, exc_info=exc)
             if started:
                 # Do not append JSON to a partial WAV, or expose a transport traceback.
                 raise RuntimeError("response_interrupted") from None
