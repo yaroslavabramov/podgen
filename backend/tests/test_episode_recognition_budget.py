@@ -50,7 +50,7 @@ def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resu
         def submit(self, request, body, credential):
             calls.append(request)
             if request == "master":
-                with pytest.raises(Conflict, match="evaluation_run_busy"):
+                with pytest.raises(Conflict, match="audio_run_busy"):
                     service.run(journal, retake, self)
             status = 402 if calls == ["master", "retake"] else 200
             return HttpReceipt(status, {}, b"fixture", 20)

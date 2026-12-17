@@ -8,13 +8,13 @@ from podgen.persistence.export_files import export_files
 from podgen.persistence.read_authorization import read_connection
 from podgen.research.export import export as export_research
 from podgen.research.hosted.journal import ResearchJournal
+from podgen.runtime.editorial.episode_editorial_policy import ORDINARY_PASSES
 from podgen.runtime.evaluation.audio.assembly.export import export_saved as export_assembly
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.recording.export_directory import bind_directory, write_json
 from podgen.runtime.recording.journal import AudioJournal
 
 from .contracts import ProductionConfig
-from .editorial_recovery import revision_allowance
 from .recognition import render_id
 
 
@@ -30,7 +30,7 @@ def status(row):
         research=progress.get("research_status"),
         writing_run_id=progress.get("writing_run_id"),
         revisions_used=progress.get("revisions_used", 0),
-        max_script_revisions=revision_allowance(progress),
+        max_script_revisions=ORDINARY_PASSES + 1,
         error_code=progress.get("error_code") if row["status"] == "needs_attention" else None,
         assembly_ref=progress.get("assembly_ref"),
         acoustic_review="pending",

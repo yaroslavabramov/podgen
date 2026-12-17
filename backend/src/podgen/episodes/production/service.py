@@ -8,9 +8,7 @@ from podgen.domain.dispatch import DispatchStopped
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research.materials.preparation import CompleteResearchPreparation, prepare_complete_materials
 from podgen.runtime.editorial import episode_editorial_policy
-from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.material_handoff import MaterialPending
 from podgen.runtime.editorial.service import WritingService
 
 from . import audio, budget_recovery, material_requests, recognition, research, writing
@@ -19,10 +17,6 @@ from .control import ProductionPaused, ProductionSuperseded, bind
 from .journal import ProductionJournal
 from .progress import Checkpoint, EpisodeProgress
 from .topic import assignment, initial_research_id
-
-# One local rewrite with both rechecks used about 170k input and 19k output tokens on a 30-minute episode.
-FINAL_REPAIR_INPUT_TOKENS = 600000
-FINAL_REPAIR_OUTPUT_TOKENS = 60000
 
 
 class EpisodeProduction:
@@ -57,17 +51,20 @@ class EpisodeProduction:
         return self.state.data
 
     def _save(self, phase, status="running"):
-        self.phase = phase
-        return self.journal.transition(self.epoch, self.progress, phase, status)
+        row = self.journal.transition(self.epoch, self.progress, phase, status)
+        self.phase = row["phase"]
+        if row["status"] == "pause_requested":
+            raise ProductionPaused()
+        return row
 
-    def _research(self, run_id, phase):
+    def _research(self, run_id):
         state = research.advance_job(
             self.journal,
             self.config,
             self.progress,
             run_id,
             self.research_provider,
-            on_reserve=lambda: self._save(phase),
+            on_reserve=lambda: self._save(self.phase),
             exa_factory=lambda child, profile: research.exa_agent(
                 child,
                 profile,
@@ -89,9 +86,7 @@ class EpisodeProduction:
         self.progress["research_status"] = {
             key: state.get(key) for key in ("run_id", "state", "provider_job_id")
         }
-        if state["state"] != "completed":
-            return self._save(phase, "waiting")
-        return None
+        return state["state"] == "completed"
 
     def _materials(self):
         research_id = initial_research_id(self.config)
@@ -113,104 +108,13 @@ class EpisodeProduction:
             )
         ref = asyncio.run(prepare_complete_materials(self.repo, self.project, config, **options))
         self.progress["materials_ref"] = ref.model_dump(mode="json")
-        self._save("writing")
-
-    def _writing(self):
-        journal = WritingJournal(self.repo, self.project)
-        run_id = self.state.current
-        if run_id is None:
-            command = writing.command(self.config, journal, self.progress)
-            self.state.register(command)
-            self._save("writing")  # The child identity is durable before its first paid action.
-        elif run_id in self.progress.get("writing_commands", {}):
-            # Admission checks the immutable fingerprint under the writing lock.
-            command = self.state.pending_command()
-        else:
-            # Older episode checkpoints did not store the original command.
-            command = writing.saved_command(self.repo, self.project, UUID(run_id))
-        try:
-            finished = self.writer.execute(command)
-            result = finished.result
-        except MaterialPending as pending:
-            if pending.run_id != command.run_id:
-                raise Conflict("episode_writing_run_changed") from None
-            if command.editorial_terminal_cut:
-                raise ContractError("terminal_editorial_cut_requires_saved_material") from None
-            last = command.max_script_revisions + 1
-            if command.episode_editorial_policy is not None and pending.stage in {
-                f"revise-{last}",
-                f"reader-review-{last}",
-                f"fact-review-{last}",
-            }:
-                raise ContractError(episode_editorial_policy.LOCAL_REPAIR_REQUIRES_MATERIAL) from None
-            self.progress["pending_research_run_id"] = str(pending.research_child())
-            self._save("research_handoff")
-            return
-        except RunFailure as error:
-            if error.code == "terminal_editorial_cut_declined":
-                raise ContractError(error.code) from None
-            raise
-        used = self.state.complete(
-            command.run_id, result, writing.completed_revisions(journal, command.run_id, result)
-        )
-        from .editorial_recovery import revision_allowance
-
-        fresh = command.episode_editorial_policy is not None
-        allowance = (
-            episode_editorial_policy.ORDINARY_PASSES + 1 if fresh else revision_allowance(self.progress)
-        )
-        if used > allowance:
-            raise ContractError("episode_revision_allowance_exhausted")
-        if result.get("review_status") == "keep":
-            if finished.validated is None or finished.validated.outcome["status"] != "keep":
-                raise ContractError("episode_native_keep_outcome_missing")
-            self.progress["outcome_ref"] = result["outcome_ref"]
-            self._save("audio")
-            return finished.validated
-        if not fresh and allowance == 2 and self._final_local_repair(journal, command):
-            return
-        if fresh:
-            stage = f"revise-{command.max_script_revisions + 1}"
-            if result.get("stage") == stage or stage in result.get("output_refs", {}):
-                raise ContractError(
-                    episode_editorial_policy.LOCAL_REPAIR_REQUIRES_MATERIAL
-                    if result.get("review_status") == "needs_material"
-                    else episode_editorial_policy.LOCAL_REPAIR_EXHAUSTED
-                )
-        if command.editorial_terminal_cut:
-            raise ContractError(result["failure_code"])
-        questions, script = material_requests.material_questions(journal, result)
-        if not questions:
-            raise ContractError(result.get("failure_code") or "episode_writing_not_kept")
-        self.state.request_materials(questions, script)
-        self._save("terminal_materials")
-
-    def _final_local_repair(self, journal, command):
-        """Continue once when both readings left only late, local findings in the last allowed round."""
-        from podgen.runtime.editorial.final_local_repair import eligible
-
-        if self.progress.get("final_local_repair_run_id") or not eligible(journal, command.run_id):
-            return False
-        from podgen.runtime.editorial.editorial_continuation.source import build_command
-
-        repair = build_command(
-            journal,
-            command.run_id,
-            additional_input=FINAL_REPAIR_INPUT_TOKENS,
-            additional_output=FINAL_REPAIR_OUTPUT_TOKENS,
-        )
-        self.progress["final_local_repair_run_id"] = self.state.register(repair)
-        self._save("writing")  # The repair identity is durable before its first paid action.
-        return True
 
     def _terminal_materials(self):
         index = self.progress["material_question_index"]
         questions = self.progress["material_questions"]
         if index == len(questions):
-            self.state.finish_materials()
-            self._save("writing")
-            return None
-
+            # Building the next command may have failed after the last answer.
+            return True
         bound = any(question.get("contract") == material_requests.VERSION for question in questions)
         question = questions[index] if bound else research.terminal_question(questions[index:])
         result = research.resolve_terminal(
@@ -221,9 +125,8 @@ class EpisodeProduction:
             guard=lambda: self.journal.check_dispatch(self.epoch),
         )
         if result.get("status") == "pending":
-            waiting = self._research(UUID(result["child_run_id"]), "terminal_materials")
-            if waiting is not None:
-                return waiting
+            if not self._research(UUID(result["child_run_id"])):
+                return False
             result = research.resolve_terminal(
                 self.journal,
                 self.writer,
@@ -233,11 +136,59 @@ class EpisodeProduction:
             )
         self.state.record_answer(result, bound=bound)
         if result.get("status") != "resolved":
-            if bound:
-                self._save("terminal_materials")
             raise ContractError("episode_terminal_research_unresolved")
-        self._save("terminal_materials")
-        return None
+        if self.progress["material_question_index"] == len(questions):
+            self.state.finish_materials()
+        return True
+
+    def _produce(self, *, wait, poll_seconds, recognition_retry):
+        """Each completed phase commits once, including the next child identity."""
+        validated = None
+        while True:
+            phase = self.phase
+            match phase:
+                case "research":
+                    ready = self._research(initial_research_id(self.config))
+                    following = "materials"
+                case "materials":
+                    self._materials()
+                    ready, following = True, "writing"
+                case "writing":
+                    following, validated = writing.advance(self.writer, self.state, self.project)
+                    ready = True
+                case "research_handoff":
+                    ready = self._research(UUID(self.progress["pending_research_run_id"]))
+                    following = "writing"
+                case "terminal_materials":
+                    ready = self._terminal_materials()
+                    following = "writing" if self.state.current is None else phase
+                case "audio":
+                    _, _, ref, verification = audio.render(
+                        self.journal,
+                        self.config,
+                        self.progress,
+                        self.audio_transport,
+                        self.recognition_transport,
+                        recognition_retry=recognition_retry,
+                        validated=validated,
+                    )
+                    self.progress["assembly_ref"] = ref
+                    if verification is not None:
+                        self.progress["audio_verification"] = verification
+                    return self._save("assembled", "assembled")
+                case _:
+                    raise ContractError("episode_unknown_phase")
+            if not ready:
+                row = self._save(phase, "waiting")
+                if not wait:
+                    return row
+                self.sleep(poll_seconds)
+                self.journal.check_dispatch(self.epoch)
+                continue
+            if following == "writing" and self.state.current is None:
+                journal = WritingJournal(self.repo, self.project)
+                self.state.register(writing.command(self.config, journal, self.progress))
+            self._save(following)
 
     def run(
         self,
@@ -269,48 +220,13 @@ class EpisodeProduction:
             self.state = EpisodeProgress(row["progress"])
             self.progress.pop("error_code", None)
             self.progress.pop(budget_recovery.SUMMARY, None)
-            validated = None
             with bind(self.journal, self.epoch):
                 try:
-                    while True:
-                        self.journal.check_dispatch(self.epoch)
-                        waiting = None
-                        if self.phase == "research":
-                            waiting = self._research(initial_research_id(self.config), "research")
-                            if waiting is None:
-                                self._save("materials")
-                        elif self.phase == "materials":
-                            self._materials()
-                        elif self.phase == "writing":
-                            validated = self._writing()
-                        elif self.phase == "research_handoff":
-                            waiting = self._research(
-                                UUID(self.progress["pending_research_run_id"]), "research_handoff"
-                            )
-                            if waiting is None:
-                                self._save("writing")
-                        elif self.phase == "terminal_materials":
-                            waiting = self._terminal_materials()
-                        elif self.phase == "audio":
-                            _, _, ref, verification = audio.render(
-                                self.journal,
-                                self.config,
-                                self.progress,
-                                self.audio_transport,
-                                self.recognition_transport,
-                                recognition_retry=recognition_retry,
-                                validated=validated,
-                            )
-                            self.progress["assembly_ref"] = ref
-                            if verification is not None:
-                                self.progress["audio_verification"] = verification
-                            return self._save("assembled", "assembled")
-                        else:
-                            raise ContractError("episode_unknown_phase")
-                        if waiting is not None:
-                            if not wait:
-                                return waiting
-                            self.sleep(poll_seconds)
+                    if self.progress.get(episode_editorial_policy.KEY) != episode_editorial_policy.VERSION:
+                        raise ContractError("unsupported_episode_editorial_policy")
+                    return self._produce(
+                        wait=wait, poll_seconds=poll_seconds, recognition_retry=recognition_retry
+                    )
                 except ProductionPaused:
                     return self._save(self.phase, "paused")
                 except ProductionSuperseded:

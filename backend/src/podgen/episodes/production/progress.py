@@ -17,7 +17,7 @@ from .contracts import ProductionConfig
 
 
 class Checkpoint(TypedDict, total=False):
-    """Persisted fields are sparse. Older runs may predate any of the pinned policies."""
+    """Persisted fields accumulate as production advances."""
 
     initial_research_brief: str
     source_loader: str
@@ -36,11 +36,6 @@ class Checkpoint(TypedDict, total=False):
     revisions_by_run: dict[str, int]
     revisions_used: int
     pending_research_run_id: str
-    final_local_repair_run_id: str
-    editorial_continuation_run_id: str
-    editorial_continuation_authorization: dict
-    editorial_terminal_cut_run_id: str
-    editorial_terminal_cut_authorization: dict
     material_questions: list[dict]
     material_question_index: int
     material_question_results: dict[str, dict[str, dict]]
@@ -72,7 +67,6 @@ def initial_checkpoint(config: ProductionConfig) -> Checkpoint:
 
 class EpisodeProgress:
     def __init__(self, saved: Checkpoint):
-        # Preserve unknown fields and absent keys exactly, including legacy command payloads.
         self.data = deepcopy(saved)
 
     @property

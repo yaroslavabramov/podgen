@@ -58,7 +58,6 @@ def parser():
         "repair",
         "accept",
         "retry-recognition",
-        "continue-editorial",
     ):
         child = commands.add_parser(name)
         if name in ("prepare", "start"):
@@ -92,12 +91,6 @@ def parser():
             child.add_argument("--reason", default="The user confirmed these findings on the review page.")
         if name in ("accept", "retry-recognition"):
             child.add_argument("--reason", required=True)
-        if name == "continue-editorial":
-            child.add_argument("--expected-revision", type=int, required=True)
-            child.add_argument("--reason", required=True)
-            child.add_argument("--additional-input-tokens", type=int, required=True)
-            child.add_argument("--additional-output-tokens", type=int, default=0)
-            child.add_argument("--terminal-cut", action="store_true", help="Archived episode policy only.")
     return root
 
 
@@ -210,19 +203,6 @@ def operate(args, repo, project):
 
         outcome = retry_recognition(repo, project, journal.read(), args.reason)
         return dict(status(journal.read()), recognition_retry=outcome)
-    if args.operation == "continue-editorial":
-        from podgen.episodes.production.editorial_recovery import authorize
-
-        return status(
-            authorize(
-                journal,
-                expected_revision=args.expected_revision,
-                reason=args.reason,
-                additional_input=args.additional_input_tokens,
-                additional_output=args.additional_output_tokens,
-                terminal_cut=args.terminal_cut,
-            )
-        )
     row = journal.read()
     if args.operation in ("prepare", "status") or row["status"] in ("assembled", "accepted"):
         if getattr(args, "export_dir", None):
@@ -258,7 +238,7 @@ def main(argv=None):
         repo, project = repository(args)
         result = operate(args, repo, project)
         print(json.dumps(result, ensure_ascii=False))
-        return 2 if result["state"] == "needs_attention" and args.operation != "continue-editorial" else 0
+        return 2 if result["state"] == "needs_attention" else 0
     except (ContractError, ValidationError) as error:
         print(json.dumps(dict(ok=False, code=getattr(error, "code", "validation_error")), ensure_ascii=False))
         return 2

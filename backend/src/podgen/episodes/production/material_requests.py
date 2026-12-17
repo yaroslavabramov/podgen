@@ -52,7 +52,7 @@ def collect(journal, outcome):
 
 
 def resolve(parent, writing_runner, progress, question, guard):
-    from .writing import saved_command
+    from podgen.runtime.editorial.contracts import WritingRunCommand
 
     journal = WritingJournal(parent.repo, parent.project)
     ref = RuntimeRef.model_validate(question["reading_ref"])
@@ -80,7 +80,7 @@ def resolve(parent, writing_runner, progress, question, guard):
     )
     if arguments["script_context"]["script_hash"] != record["script_hash"]:
         raise ContractError("episode_material_question_script_mismatch")
-    command = saved_command(parent.repo, parent.project, run_id)
+    command = WritingRunCommand.model_validate(manifest["command"])
     resolver = writing_runner.materials.resolver(
         command, writing_runner.materials.load(command), manifest=manifest
     )

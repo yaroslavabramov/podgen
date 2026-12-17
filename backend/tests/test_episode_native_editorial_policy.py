@@ -6,9 +6,8 @@ from uuid import UUID
 import pytest
 
 from podgen.domain import cost_budget
-from podgen.domain.errors import Conflict, ContractError
+from podgen.domain.errors import ContractError
 from podgen.episodes.production import budget_recovery
-from podgen.episodes.production.editorial_recovery import authorize
 from podgen.episodes.production.prepare import prepare
 from podgen.runtime.editorial import episode_editorial_policy
 from podgen.runtime.editorial.contracts import RunFailure
@@ -134,15 +133,6 @@ def test_native_local_repair_stays_in_one_episode_run(
         row = runner.journal.read()
         assert row["status"] == "needs_attention"
         assert row["progress"]["error_code"] == code
-        for terminal_cut in (False, True):
-            with pytest.raises(Conflict, match="episode_editorial_continuation_not_available"):
-                authorize(
-                    runner.journal,
-                    expected_revision=row["revision"],
-                    reason="Repair",
-                    additional_input=1000,
-                    terminal_cut=terminal_cut,
-                )
     before = len(model.requests), len(model.counts)
     progress = row["progress"]
     run_id = UUID(progress["writing_run_id"])

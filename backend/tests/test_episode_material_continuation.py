@@ -10,8 +10,8 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.prepare import prepare
+from podgen.episodes.production.progress import EpisodeProgress
 from podgen.episodes.production.service import EpisodeProduction
-from podgen.episodes.production.writing import saved_command
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.transport import Response
 from podgen.runtime.editorial.journal import WritingJournal
@@ -74,7 +74,7 @@ def test_terminal_material_continuation_reuses_accepted_plan_and_bounded_revisio
     before = len(models.requests)
     result = runner.run()
     assert result["status"] == "assembled"
-    continuation = saved_command(repo, scope[0], UUID(result["progress"]["writing_run_id"]))
+    continuation = EpisodeProgress(result["progress"]).pending_command()
     assert continuation.material_parent_run_id == parent
     assert continuation.plan_mode == "fixed-plan" and continuation.fixed_plan_input_ref == plan_ref
     assert (

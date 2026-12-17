@@ -42,11 +42,7 @@ class WritingService:
     def prepare(self, command):
         return run_preparation.prepare(self.materials, command)
 
-    def run(self, command: WritingRunCommand, **options):
-        """Return the serializable result for standalone writing clients."""
-        return self.execute(command, **options).result
-
-    def execute(
+    def run(
         self,
         command: WritingRunCommand,
         *,
@@ -62,7 +58,37 @@ class WritingService:
         readmit_reading=None,
         max_elapsed_seconds=None,
         stop_after_plan=False,
+    ):
+        """Standalone operator options are resolved before entering production."""
+        recovery = RecoveryRequest(
+            credit_target=retry_credit_refusal,
+            plan_target=repair_plan_targets,
+            budget_target=retry_input_budget,
+            total_input_target=retry_total_input_budget,
+            readmission_target=readmit_reading,
+            max_visible_bytes=max_visible_bytes,
+            max_input_tokens=max_input_tokens,
+            max_total_input_tokens=max_total_input_tokens,
+            max_total_usd=max_total_usd,
+        )
+        return self.execute(
+            command,
+            recovery=recovery,
+            repair_review_anchors=repair_review_anchors,
+            max_elapsed_seconds=max_elapsed_seconds,
+            stop_after_plan=stop_after_plan,
+        ).result
+
+    def execute(
+        self,
+        command: WritingRunCommand,
+        *,
+        recovery: RecoveryRequest | None = None,
+        repair_review_anchors=False,
+        max_elapsed_seconds=None,
+        stop_after_plan=False,
     ) -> run_admission.FinishedRun:
+        recovery = recovery or RecoveryRequest()
         if command.actor_id != self.repo.actor_id:
             raise AccessDenied()
         if stop_after_plan and command.plan_mode != "own-plan":
@@ -72,17 +98,6 @@ class WritingService:
         journal = WritingJournal(self.repo, command.project_id)
         with journal.lock(command.run_id):
             source = self.materials
-            recovery = RecoveryRequest(
-                credit_target=retry_credit_refusal,
-                plan_target=repair_plan_targets,
-                budget_target=retry_input_budget,
-                total_input_target=retry_total_input_budget,
-                readmission_target=readmit_reading,
-                max_visible_bytes=max_visible_bytes,
-                max_input_tokens=max_input_tokens,
-                max_total_input_tokens=max_total_input_tokens,
-                max_total_usd=max_total_usd,
-            )
             # One bounded admission read. Remote bytes and writes terminate it.
             with read_operation(self.repo, self.generation):
                 run = run_admission.admit(

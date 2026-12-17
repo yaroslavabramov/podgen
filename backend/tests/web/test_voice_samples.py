@@ -96,7 +96,7 @@ def test_concurrent_sample_build_has_one_native_submit_and_one_publication(web):
         try:
             return samples.ensure(config.presets["local"], "fresh", speech)
         except Conflict as error:
-            assert error.code == "evaluation_run_busy"
+            assert error.code == "audio_run_busy"
             return None
 
     with ThreadPoolExecutor(max_workers=2) as pool:

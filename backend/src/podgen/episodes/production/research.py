@@ -80,10 +80,10 @@ def resolve_terminal(parent, writing_runner, progress, question, *, guard=lambda
 
     if question.get("contract") == VERSION:
         return resolve(parent, writing_runner, progress, question, guard)
-    from .writing import saved_command
+    from podgen.runtime.editorial.contracts import WritingRunCommand
 
     run_id = UUID(progress["writing_run_id"])
-    command = saved_command(parent.repo, parent.project, run_id)
+    command = WritingRunCommand.model_validate(progress["writing_commands"][str(run_id)])
     materials = writing_runner.materials.load(command)
     resolver = writing_runner.materials.resolver(command, materials)
     operation = uuid5(parent.run_id, "terminal-material/1:" + digest(question))
@@ -95,7 +95,7 @@ def resolve_terminal(parent, writing_runner, progress, question, *, guard=lambda
         ),
         operation_id=operation,
         run_id=run_id,
-        guard=lambda: None,
+        guard=guard,
     ).result
 
 

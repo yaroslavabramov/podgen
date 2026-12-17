@@ -3,36 +3,24 @@
 from uuid import UUID, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import ContractError
+from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.editorial import episode_editorial_policy
-from podgen.runtime.editorial.contracts import RunLimits, WritingRunCommand
+from podgen.runtime.editorial.contracts import WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.material_handoff import MaterialPending
 from podgen.runtime.editorial.reading_workflow import REVISION_STAGES
 from podgen.writing import plan_editing
+
+from . import material_requests
 
 
 def command(config, journal, progress):
     runs = progress.get("writing_runs", [])
     parent = UUID(runs[-1]) if runs else None
     run_id = uuid5(config.run_id, "writing/1:" + str(len(runs)))
-    used = dict(input=0, output=0)
-    for result in progress.get("writing_results", {}).values():
-        for field, value in result["token_usage_or_reservation"].items():
-            if field in used:
-                used[field] += value
-    original = config.settings.writing_limits
-    from podgen.domain import cost_budget
-
-    # Under run-cost-budget/1 the USD limit is shared through the material chain at manifest
-    # creation; token ceilings are not enforced and are passed unchanged.
-    budgeted = parent is not None and cost_budget.active(journal.manifest(parent)) is not None
-    if not budgeted and (
-        used["input"] >= original.max_total_input_tokens or used["output"] >= original.max_total_output_tokens
-    ):
-        raise ContractError("episode_writing_budget_exhausted")
     fixed_plan = None
     if parent is not None:
-        previous = saved_command(journal.repo, journal.project, parent)
+        previous = WritingRunCommand.model_validate(progress["writing_commands"][str(parent)])
         if previous.fixed_plan_input_ref is not None:
             fixed_plan = previous.fixed_plan_input_ref
         else:
@@ -53,7 +41,7 @@ def command(config, journal, progress):
         fixed_plan_input_ref=fixed_plan,
         review_mode="independent-readings/1",
         max_plan_revisions=1,
-        plan_editorial_policy=progress.get(plan_editing.KEY) if parent is None else None,
+        plan_editorial_policy=progress[plan_editing.KEY] if parent is None else None,
         max_script_revisions=episode_editorial_policy.ORDINARY_PASSES - progress.get("revisions_used", 0),
         initial_script_ref=progress.get("continuation_script_ref"),
         # The first run records the dialogue; a material continuation revises the saved recording.
@@ -61,22 +49,12 @@ def command(config, journal, progress):
         if config.hosts is not None and progress.get("continuation_script_ref") is None
         else None,
         material_parent_run_id=parent,
-        episode_editorial_policy=progress.get(episode_editorial_policy.KEY),
-        initial_writing_cost_usd=progress.get(episode_editorial_policy.INITIAL_COST_KEY)
-        if parent is None and episode_editorial_policy.KEY in progress
+        episode_editorial_policy=progress[episode_editorial_policy.KEY],
+        initial_writing_cost_usd=progress[episode_editorial_policy.INITIAL_COST_KEY]
+        if parent is None
         else None,
-        limits=original
-        if budgeted
-        else RunLimits(
-            max_total_input_tokens=original.max_total_input_tokens - used["input"],
-            max_total_output_tokens=original.max_total_output_tokens - used["output"],
-            max_elapsed_seconds=original.max_elapsed_seconds,
-        ),
+        limits=config.settings.writing_limits,
     )
-
-
-def saved_command(repo, project, run_id):
-    return WritingRunCommand.model_validate(WritingJournal(repo, project).manifest(run_id)["command"])
 
 
 def completed_revisions(journal, run_id, result):
@@ -91,3 +69,41 @@ def completed_revisions(journal, run_id, result):
             if value.get("contract") != "writer-material-request/1":
                 count += 1
     return count
+
+
+def advance(writer, state, project):
+    """Resolve the saved command. Only the episode coordinator moves the head."""
+    current = state.pending_command()
+    last = current.max_script_revisions + 1
+    try:
+        finished = writer.execute(current)
+    except MaterialPending as pending:
+        if pending.run_id != current.run_id:
+            raise Conflict("episode_writing_run_changed") from None
+        if pending.stage in {f"revise-{last}", f"reader-review-{last}", f"fact-review-{last}"}:
+            raise ContractError(episode_editorial_policy.LOCAL_REPAIR_REQUIRES_MATERIAL) from None
+        state.data["pending_research_run_id"] = str(pending.research_child())
+        return "research_handoff", None
+
+    result = finished.result
+    journal = WritingJournal(writer.repo, project)
+    used = state.complete(current.run_id, result, completed_revisions(journal, current.run_id, result))
+    if used > episode_editorial_policy.ORDINARY_PASSES + 1:
+        raise ContractError("episode_revision_allowance_exhausted")
+    if result.get("review_status") == "keep":
+        if finished.validated is None or finished.validated.outcome["status"] != "keep":
+            raise ContractError("episode_native_keep_outcome_missing")
+        state.data["outcome_ref"] = result["outcome_ref"]
+        return "audio", finished.validated
+    stage = f"revise-{last}"
+    if result.get("stage") == stage or stage in result.get("output_refs", {}):
+        raise ContractError(
+            episode_editorial_policy.LOCAL_REPAIR_REQUIRES_MATERIAL
+            if result.get("review_status") == "needs_material"
+            else episode_editorial_policy.LOCAL_REPAIR_EXHAUSTED
+        )
+    questions, script = material_requests.material_questions(journal, result)
+    if not questions:
+        raise ContractError(result.get("failure_code") or "episode_writing_not_kept")
+    state.request_materials(questions, script)
+    return "terminal_materials", None
