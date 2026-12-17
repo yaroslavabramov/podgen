@@ -7,6 +7,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import json_text, one
+from podgen.persistence.private_journal.archive import read_published
 from podgen.persistence.read_authorization import read_connection
 from podgen.runtime.editorial.contracts import run_manifest_ref
 
@@ -101,10 +102,10 @@ def _read_saved(journal, run_id, saved, outcome=None):
     if refs[0] != outcome_ref(run_id):
         raise Conflict("validated_reading_outcome_binding_mismatch")
     if outcome is None:
-        outcome, manifest, script, reader, fact = journal.read_many(refs)
+        outcome, manifest, script, reader, fact = read_published(journal.repo, journal.project, refs)
     else:
-        journal.authorize_many([refs[0]])
-        manifest, script, reader, fact = journal.read_many(refs[1:])
+        journal.repo.authorize_runtime_many(journal.project, [refs[0]])
+        manifest, script, reader, fact = read_published(journal.repo, journal.project, refs[1:])
     result = _validated(run_id, AuditedRecords(outcome, refs[1], manifest, script, reader, fact))
     if result.binding != saved:
         raise Conflict("validated_reading_outcome_binding_mismatch")
@@ -149,7 +150,9 @@ def complete(journal, run_id, manifest, outcome, script, reports, terminal_round
         # Bind the exact four committed inputs under the publication fence.
         # A crossed or mutated handoff cannot mint a valid proof.
         inputs = validated.binding["records"][1:]
-        records = journal.read_many([RuntimeRef.model_validate(row["ref"]) for row in inputs])
+        records = read_published(
+            journal.repo, journal.project, [RuntimeRef.model_validate(row["ref"]) for row in inputs]
+        )
         if any(
             digest(actual) != expected["sha256"] for actual, expected in zip(records, inputs, strict=True)
         ):

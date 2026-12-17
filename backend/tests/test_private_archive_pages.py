@@ -45,15 +45,29 @@ def _fact(case, index, revision, *, physical=False, event_views=()):
         step_index=index,
         input_set_id=case.bound["set_id"],
         descriptor=json_text(row | data["state"]) if physical else None,
-        archive_views=json_text(list(event_views)),
-        archive_payloads=json_text(
-            [dict(full="SYNTHETIC full payload must not be selected") for _ in event_views]
-        ),
-        archive_ids=[UUID(view["record_id"]) for view in event_views],
+        records=event_views,
     )
 
 
 def _turns(tx, rows):
+    records = []
+    for item in rows:
+        for position, view in enumerate(item.pop("records")):
+            event = view.get("event", {})
+            records.append(
+                dict(
+                    project_id=item["project_id"],
+                    entry_id=item["entry_id"],
+                    position=position,
+                    record_id=UUID(view["record_id"]),
+                    record_kind=view["record_kind"],
+                    event_kind=event.get("kind"),
+                    source_turn_index=event.get("source_turn_index"),
+                    payload=json_text(dict(full="SYNTHETIC full payload must not be selected")),
+                )
+            )
+    if records:
+        insert_rows(tx, "writing_records", records, json_columns=("payload",))
     turns = []
     for item in rows:
         if descriptor := item.pop("descriptor"):
@@ -100,7 +114,6 @@ def archive_case(private_scope):
                 tx,
                 "execution_entries",
                 rows[offset : offset + 64],
-                json_columns=("archive_views", "archive_payloads"),
             )
     case.journal = WritingJournal(case.repo, case.project)
     return case
@@ -131,9 +144,7 @@ def test_keyset_pages_match_complete_projection_without_payload_or_per_turn_quer
     assert [event["sequence"] for event in expected_events] == [
         revision * 128 + index for revision in range(1, 131) for index in (1, 2)
     ]
-    assert not any(
-        "archive_payloads" in sql or "SELECT * FROM execution_entries" in sql for sql in statements
-    )
+    assert not any("c.payload" in sql or "SELECT * FROM execution_entries" in sql for sql in statements)
     turns_sql = [sql for sql in statements if "FROM execution_step_states" in sql]
     assert len(turns_sql) == 3  # The mutable descriptors are snapshotted once in pages of 64.
     assert all("LIMIT" in sql and "attempt_id=ANY" in sql for sql in turns_sql)
@@ -149,9 +160,9 @@ def test_event_prefix_is_frozen_before_later_appends(archive_case):
     assert case.repo._read_authorization.get() is None
     view = dict(record_id=str(uuid4()), record_kind="tool_execution", event=dict(kind="too_late"))
     late = _fact(case, 0, 262, event_views=(view,))
-    late.pop("descriptor")
     with case.repo.database.transaction() as tx:
-        insert_rows(tx, "execution_entries", [late], json_columns=("archive_views", "archive_payloads"))
+        _turns(tx, [late])
+        insert_rows(tx, "execution_entries", [late])
     assert [*first, *(row for page in pages for row in page)] == expected
 
 
@@ -171,7 +182,7 @@ def test_current_turns_read_descriptors_without_replaying_history(archive_case):
     finally:
         event.remove(case.repo.database.engine, "before_cursor_execute", capture)
     assert any("execution_step_states" in sql for sql in statements)
-    assert not any("archive_views" in sql or "data->'physical'" in sql for sql in statements)
+    assert not any("writing_records" in sql or "data->'physical'" in sql for sql in statements)
 
 
 def test_current_turn_uses_addressed_index_with_thousands_of_other_steps(archive_case, monkeypatch):
@@ -182,7 +193,7 @@ def test_current_turn_uses_addressed_index_with_thousands_of_other_steps(archive
         for offset in range(0, 4096, 64):
             rows = [_fact(case, 131 + i, 262 + i, physical=True) for i in range(offset, offset + 64)]
             _turns(tx, rows)
-            insert_rows(tx, "execution_entries", rows, json_columns=("archive_views", "archive_payloads"))
+            insert_rows(tx, "execution_entries", rows)
         query(tx, "ANALYZE execution_step_states")
     plans = []
     original = current_state.query

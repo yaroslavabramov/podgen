@@ -14,7 +14,6 @@ from podgen.domain.references import walk_values
 from podgen.persistence.project_access import EVALUATION_ROLES, LOCK_MEMBER, WRITE_ROLES, require_evaluation
 
 from .database import json_text, one, query
-from .privacy_graph import HAS_RUNTIME_CONSUMERS
 from .publication_scope import owner_for
 
 
@@ -111,19 +110,14 @@ def append_runtime(
         if authorized_in_snapshot(repo, tx, project, provenance.input_set_id):
             pending = (link for link in links if link not in provenance.covered)
     validate_runtime_inputs(repo, tx, project, pending, audience)
-    # INSERT sees pre-existing forward references under the project write fence.
-    # An isolated metadata record has no bytes to classify or aliases to update.
-    check_links = audience == "evaluator" and not any(isinstance(link, BlobRef) for link in links)
     entries = next(pages, ())
     body = json_text(payload)
-    result = query(
+    query(
         tx,
         (f"WITH linked AS ({_LINK}) " if entries else "")
-        + "INSERT INTO runtime_records VALUES(:project,:r,:k,CAST(:body AS json),:a)"
-        + (f" RETURNING {HAS_RUNTIME_CONSUMERS}" if check_links else ""),
+        + "INSERT INTO runtime_records VALUES(:project,:r,:k,CAST(:body AS json),:a)",
         project=project,
         entries=list(entries),
-        runtimes=[ref.record_id],
         r=ref.record_id,
         k=ref.record_kind,
         body=body,
@@ -132,14 +126,16 @@ def append_runtime(
     _link_pages(tx, project, ref, pages)
     # Ref/blob decisions cannot survive publication; locked roles are unchanged
     # within this same transaction.
-    from .publication_scope import Append
+    from .publication_scope import AccessChange, Append
     from .read_authorization import invalidate_publication_facts
 
-    invalidate_publication_facts(repo, tx, effect=Append(runtimes=((project, ref.record_id),)))
-    if audience == "evaluator" and (not check_links or result.scalar_one()):
-        from .classification import classify_evaluator_batch
-
-        classify_evaluator_batch(tx, project, [ref.record_id])
+    invalidate_publication_facts(
+        repo,
+        tx,
+        effect=AccessChange()
+        if audience == "evaluator" and any(isinstance(link, BlobRef) for link in links)
+        else Append(runtimes=((project, ref.record_id),)),
+    )
     if owner := owner_for(tx):
         owner.inserted(repo, project, ref, audience, links, body)
     record_intent_insert(tx)

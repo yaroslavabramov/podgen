@@ -68,8 +68,8 @@ def authorize(tx, job, kind, identity):
 
 def checkpoint(job, kind, identity, write):
     ctes, decision, params = admission(job, kind, identity)
-    rows = write(ctes, decision, params)
+    row = write(ctes, decision, params)
     # Replay or conflict rolls the statement back in the checkpoint writer.
-    if rows and rows[0]["saved_revision"] is not None:
-        checked(rows[0]["dispatch"])
-    return rows
+    if row:
+        checked(row["dispatch"])
+    return row

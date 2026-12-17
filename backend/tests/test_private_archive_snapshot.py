@@ -43,7 +43,7 @@ def test_private_batch_bodies_share_only_their_local_authorization_snapshot(repo
     lookups = []
 
     def capture(conn, cursor, sql, parameters, context, many):
-        if "archive_ids &&" in sql or "SELECT body FROM execution_objects" in sql:
+        if "JOIN writing_records" in sql or "SELECT body FROM execution_objects" in sql:
             lookups.append(sql)
 
     event.listen(repo.database.engine, "before_cursor_execute", capture)
@@ -119,7 +119,7 @@ def test_physical_requests_share_a_large_inherited_context_once_per_batch(repo, 
     lookups = []
 
     def capture(conn, cursor, sql, parameters, context, many):
-        if "archive_ids &&" in sql or "SELECT body FROM execution_objects" in sql:
+        if "JOIN writing_records" in sql or "SELECT body FROM execution_objects" in sql:
             lookups.append(sql)
 
     event.listen(repo.database.engine, "before_cursor_execute", capture)

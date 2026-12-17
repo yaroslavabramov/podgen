@@ -1,12 +1,17 @@
-"""Separate immutable trace metadata from potentially large wire payloads."""
+"""Encode writing records and their private file bindings."""
 
 from uuid import UUID
 
-from podgen.domain.errors import ContractError
+from sqlalchemy import Integer, Text, column, table
+from sqlalchemy.dialects.postgresql import ARRAY, JSON
+from sqlalchemy.dialects.postgresql import UUID as SQLUUID
+
+from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.references import walk_values
 
 
 def archive_value(value):
-    """Detach a JSON-shaped value using the same representation as private/3 storage."""
+    """Detach a JSON-shaped value."""
     if isinstance(value, UUID):
         return str(value)
     if isinstance(value, dict):
@@ -17,17 +22,6 @@ def archive_value(value):
 
 
 def entry_row(project, step):
-    full_views = archive_value(step.views)
-    views = [{key: value for key, value in view.items() if key != "payload"} for view in full_views]
-    for view, full in zip(views, full_views, strict=True):
-        payload = full["payload"]
-        if "event_kind" in payload:
-            view["event"] = dict(
-                kind=payload["event_kind"], source_turn_index=payload["data"].get("source_turn_index")
-            )
-    aliases = [UUID(view["record_id"]) for view in views]
-    if len(aliases) != len(set(aliases)):
-        raise ContractError("private_duplicate_archive_reference")
     return dict(
         project_id=project,
         run_id=step.run_id,
@@ -38,10 +32,45 @@ def entry_row(project, step):
         step_id=step.step_id,
         step_index=step.step_index,
         input_set_id=step.input_set_id,
-        archive_views=views,
-        archive_payloads=[view["payload"] for view in full_views],
-        archive_ids=aliases,
-        owned_objects={slot: obj.reference.model_dump(mode="json") for slot, obj in step.objects.items()},
-        owned_hashes=sorted({obj.reference.sha256 for obj in step.objects.values()}),
-        parent_entries=list(step.parents),
     )
+
+
+records_table = table(
+    "writing_records",
+    column("project_id", SQLUUID),
+    column("entry_id", SQLUUID),
+    column("position", Integer),
+    column("record_id", SQLUUID),
+    column("record_kind", Text),
+    column("event_kind", Text),
+    column("source_turn_index", Integer),
+    column("payload", JSON),
+    column("file_keys", ARRAY(Text)),
+)
+
+
+def record_rows(project, step):
+    """Bind each record only to the private files its payload actually uses."""
+    files = {obj.reference for obj in step.objects}
+    local = {RuntimeRef(record_id=v["record_id"], record_kind=v["record_kind"]) for v in step.views}
+    rows, external = [], set()
+    for position, view in enumerate(step.views):
+        payload = archive_value(view["payload"])
+        refs = {ref for _, _, ref in walk_values(payload)}
+        external.update(refs - files - local)
+        rows.append(
+            dict(
+                project_id=project,
+                entry_id=step.entry_id,
+                position=position,
+                record_id=UUID(view["record_id"]),
+                record_kind=view["record_kind"],
+                event_kind=payload.get("event_kind"),
+                source_turn_index=payload["data"].get("source_turn_index")
+                if "event_kind" in payload
+                else None,
+                payload=payload,
+                file_keys=sorted(ref.storage_key for ref in refs & files),
+            )
+        )
+    return rows, external

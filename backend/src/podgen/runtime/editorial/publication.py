@@ -46,16 +46,13 @@ class Publication:
             self.blobs[key] = prepare(data, self.journal.project, media)
         return self.blobs[key].reference
 
-    def record(
-        self, payload, *, record_id=None, kind="tool_execution", replay=False, projection="identity/3"
-    ):
+    def record(self, payload, *, record_id=None, kind="tool_execution", replay=False):
         identity = record_id or uuid4()
         ref = RuntimeRef(record_kind=kind, record_id=identity)
         self.views.append(
             dict(
                 record_id=str(identity),
                 record_kind=kind,
-                projection=projection,
                 payload=dict(payload, journal_version="execution-journal/3"),
             )
         )

@@ -62,8 +62,8 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
     attempted = []
     original = writer.transaction_scope.verify
 
-    def insert_then_crash(repo, tx, project, command, rows, refs):
-        outcome = original(repo, tx, project, command, rows, refs)
+    def insert_then_crash(repo, tx, project, command, rows):
+        outcome = original(repo, tx, project, command, rows)
         if command.kind == "provider_receipt":
             attempted.append(command)
             raise RuntimeError("crash before commit")
@@ -282,7 +282,7 @@ def test_dynamic_admissions_are_technical_inputs_of_new_request(repo, scope):
     assert "runtime_admission_refs" not in original["context"]
 
 
-def test_action_guard_sees_new_sha_classification_in_same_publication_snapshot(repo, scope):
+def test_same_bytes_can_be_a_source_and_a_private_response(repo, scope):
     import io
 
     from podgen.persistence.repository import Repository
@@ -297,22 +297,13 @@ def test_action_guard_sees_new_sha_classification_in_same_publication_snapshot(r
     assert generation.get_runtime(project, source)
     journal.execution.prepare(root["run_id"], generation=[source])
     phase = journal.publication(root)
-    assert phase.blob(body, "text/plain") == blob
-    ref = phase.record(dict(blob=blob.model_dump(mode="json")))
-
-    class Guard:
-        def __call__(self):
-            pytest.fail("must use publication snapshot")
-
-        def prepare_publication(self):
-            pass
-
+    private = phase.blob(body, "text/plain")
+    ref = phase.record(dict(blob=private.model_dump(mode="json")))
+    phase.commit()
+    assert journal.read_blob(ref, private) == body
+    assert generation.read_runtime_blob(project, source, blob) == body
     with pytest.raises(AccessDenied):
-        phase.commit(guard=Guard())
-    with pytest.raises(AccessDenied):
-        journal.read(ref)
-    # The denial rolled back classification as well as the proposed consumer.
-    assert generation.get_runtime(project, source)
+        generation.get_runtime(project, ref)
 
 
 def test_checkpoint_checks_membership_after_building_the_event(repo, scope):
@@ -345,7 +336,7 @@ def test_checkpoint_checks_membership_after_building_the_event(repo, scope):
         assert (
             query(
                 tx,
-                "SELECT count(*) FROM execution_entries WHERE project_id=:p AND archive_ids @> ARRAY[CAST(:id AS uuid)]",
+                "SELECT count(*) FROM writing_records WHERE project_id=:p AND record_id=:id",
                 p=scope[0],
                 id=ref.record_id,
             ).scalar_one()

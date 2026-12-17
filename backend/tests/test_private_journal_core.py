@@ -21,7 +21,6 @@ def test_checkpoint_retry_is_exact_and_has_no_generic_projection(private):
         "runtime_records",
         "runtime_runtime_refs",
         "runtime_blob_refs",
-        "evaluator_blob_classifications",
     )
 
     def counts():
@@ -55,7 +54,7 @@ def test_archive_full_payload_and_owned_bytes_are_private(private):
     )
     command = replace(
         command,
-        objects=dict(raw=obj),
+        objects=(obj,),
         views=(dict(record_id=str(ref.record_id), record_kind=ref.record_kind, payload=payload),),
     )
     save(WritingJournal(repo, project), command)
@@ -104,7 +103,7 @@ def test_source_binding_is_checked_at_commit(private, mutation, error, reason):
         record_kind="tool_execution",
         payload=dict(source=source, body=obj.reference.model_dump(mode="json")),
     )
-    command = replace(command, views=(view,), objects=dict(raw=obj))
+    command = replace(command, views=(view,), objects=(obj,))
     with repo.database.transaction() as tx:
         result = query(
             tx,
@@ -126,13 +125,11 @@ def test_source_binding_is_checked_at_commit(private, mutation, error, reason):
         )
 
 
-def test_checkpoint_validates_all_pages_of_external_sources(private, monkeypatch):
+def test_checkpoint_rejects_any_unbound_external_source(private):
     from podgen.persistence.execution.inputs import bind
-    from podgen.persistence.private_journal import bindings
     from podgen.runtime.editorial.journal import WritingJournal
 
     repo, project, command = private
-    monkeypatch.setattr(bindings, "PAGE", 1)
     journal = WritingJournal(repo, project)
     refs = [journal.record(dict(number=n), kind="user_input").model_dump(mode="json") for n in range(3)]
     bound = bind(repo, project, command.run_id, [dict(purpose="evaluation", ref=r) for r in refs[:2]])

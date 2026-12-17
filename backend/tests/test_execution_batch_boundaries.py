@@ -88,7 +88,7 @@ def test_publication_descriptor_rollback_and_warm_checkpoint_query_bound(repo, s
         tj.event(turn, "failure", data=dict(code="must deny"))
 
 
-def test_cached_physical_parent_still_checks_withdrawal(repo, scope, producer):
+def test_unrelated_withdrawal_does_not_hide_private_request_with_same_bytes(repo, scope, producer):
     from io import BytesIO
 
     from podgen.persistence.database import json_text
@@ -111,8 +111,8 @@ def test_cached_physical_parent_still_checks_withdrawal(repo, scope, producer):
     assert journal.read(ref)["data"]["code"] == "synthetic warmup"
     assert journal.execution.current_head(root["run_id"])
     withdraw_source(repo, scope[0], owner.ref, reason="synthetic request withdrawal")
-    with pytest.raises(AccessDenied):
-        tj.event(turn, "failure", data=dict(code="must deny"))
+    tj.event(turn, "failure", data=dict(code="still independent"))
+    assert journal.read(ref)["data"]["code"] == "synthetic warmup"
 
 
 def test_text_bindings_batch_and_scalar_helper_recheck_fresh_membership(repo, scope):

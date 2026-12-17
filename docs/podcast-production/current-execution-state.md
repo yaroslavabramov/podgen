@@ -30,5 +30,10 @@ same inputs again returns the existing set.
 - Artifact revisions store their immutable inputs. `revision_links` indexes local
   relationships. A different set of inputs requires a new revision.
 
-Use migration `0071_run_inputs` and reapply [service privileges](../../backend/deploy/privileges.sql)
+Private provider bytes live in PostgreSQL. Each row of `writing_records` names
+the files referenced by that record. The same bytes can also exist as an
+independently uploaded project document. Withdrawing a document affects steps
+that used it, leaving unrelated replies and earlier inputs available.
+
+Use migration `0072_writing_records` and reapply [service privileges](../../backend/deploy/privileges.sql)
 with workers stopped. The API can read bindings. Only the worker can add them.

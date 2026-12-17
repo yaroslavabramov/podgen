@@ -53,7 +53,7 @@ def stage_candidate(phase, body, index, original, *, admission_refs=()):
         ).model_dump(mode="json"),
         context_overrides=overrides,
     )
-    phase.record(canonical, record_id=ref.record_id, replay=True, projection="physical-request/3")
+    phase.record(canonical, record_id=ref.record_id, replay=True)
     phase.physical, phase.request_snapshot = descriptor(turn), (body, record)
     return turn, (body, record)
 

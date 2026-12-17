@@ -82,8 +82,8 @@ def bind(repo, project, run_id, roots, *, resolve_private=None):
             if root["purpose"] == "evaluation" and "record_id" in root["ref"]
         ]
     aliases = (
-        """EXISTS(SELECT 1 FROM execution_entries WHERE project_id=:p
-                   AND archive_ids && CAST(:candidates AS uuid[]))"""
+        """EXISTS(SELECT 1 FROM writing_records WHERE project_id=:p
+                   AND record_id = ANY(CAST(:candidates AS uuid[])))"""
         if candidates
         else "false"
     )

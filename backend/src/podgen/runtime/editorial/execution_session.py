@@ -12,10 +12,6 @@ from podgen.persistence.private_journal.lineage import lineage
 from podgen.persistence.read_authorization import read_connection
 from podgen.runtime.editorial.contracts import run_manifest_ref
 
-_EVENT_SLOTS = {
-    "provider_response": "provider_receipt",
-}
-
 
 class ExecutionSession:
     def __init__(self, repo, project):
@@ -23,8 +19,6 @@ class ExecutionSession:
         self.sets = {}
         self._physical = None
         self._issued = None
-        self._continuation = None
-        self._bindings = {}
         self._inputs = {}
         self._head_run, self._head = None, None
 
@@ -66,8 +60,9 @@ class ExecutionSession:
                 self.repo,
                 tx,
                 self.project,
-                "e.run_id,e.input_set_id,e.archive_ids",
-                "e.archive_ids && CAST(:ids AS uuid[])",
+                "e.run_id,e.input_set_id,c.record_id,c.record_kind",
+                "c.record_id = ANY(CAST(:ids AS uuid[]))",
+                records=True,
                 ids=candidates,
             )
             owners = {row["run_id"] for row in rows}
@@ -75,12 +70,13 @@ class ExecutionSession:
                 from podgen.domain.errors import AccessDenied
 
                 raise AccessDenied()
-            private = {str(identity) for row in rows for identity in row["archive_ids"]}
+            private = {(str(row["record_id"]), row["record_kind"]) for row in rows}
             # A private evaluation alias cannot discharge a generation requirement.
             return [
                 root
                 for root in requested
-                if root["purpose"] == "generation" or root["ref"].get("record_id") not in private
+                if root["purpose"] == "generation"
+                or (root["ref"].get("record_id"), root["ref"].get("record_kind")) not in private
             ]
 
         self.sets[run_id] = bind(self.repo, self.project, run_id, roots, resolve_private=resolve_private)
@@ -103,11 +99,6 @@ class ExecutionSession:
         if self._head_run != run_id:
             self._head_run, self._head = run_id, state.head(self.repo, self.project, run_id)
         return self._head
-
-    def committed(self, step):
-        self._head_run, self._head = None, None
-        self._issued = None
-        self.remember_checkpoint(step)
 
     def issued(self, row, body, record):
         """Hand off only a newly committed role, with its exact request bytes."""
@@ -147,7 +138,6 @@ class ExecutionSession:
     def invalidate(self):
         self._issued = None
         self._head_run, self._head = None, None
-        self._bindings.clear()
 
     def authorize_inputs(self, run_id):
         from podgen.persistence.execution.live import authorize
@@ -169,59 +159,7 @@ class ExecutionSession:
             return self._physical[3:]
         return None
 
-    def reference_owner(self, reference):
-        for alias, entry in self._bindings.values():
-            if alias == reference:
-                return entry
-        return None
-
-    def restore_bindings(self, root, row):
-        """Rebuild the same fixed set of immutable locators as a live append.
-
-        These IDs only propose parents. Each write still locks and authorizes
-        the exact owners in its own snapshot.
-        """
-        for view in row["archive_views"]:
-            alias = view["record_id"]
-            slot = _EVENT_SLOTS.get(view.get("event", {}).get("kind"))
-            if alias == str(root["request_record_id"]):
-                slot = "root_request"
-            elif view.get("projection") == "physical-request/3":
-                slot = "physical_request"
-            if slot:
-                self._bindings[slot] = alias, row["entry_id"]
-
-    def remember_checkpoint(self, command):
-        self._continuation = command.run_id, command.attempt_id, command.entry_id
-        for view in command.views:
-            payload = view["payload"]
-            kind = payload.get("event_kind")
-            slot = _EVENT_SLOTS.get(kind)
-            if payload.get("contract") == "model-request-v1":
-                slot = "root_request" if command.step_index is None else "physical_request"
-            if slot:
-                self._bindings[slot] = (view["record_id"], command.entry_id)
-
     def remember_input_roots(self, run_id):
         self._inputs[run_id] = {
             (root.purpose, root.ref) for root in map(InputRoot.model_validate, self.sets[run_id]["roots"])
         }
-
-    def generic_input(self, run_id, reference):
-        inputs = self._inputs.get(run_id, ())
-        return ("evaluation", reference) in inputs or ("generation", reference) in inputs
-
-    def continuation(self, run_id, attempt_id):
-        if self._continuation and self._continuation[:2] == (run_id, attempt_id):
-            return self._continuation[2]
-        with read_connection(self.repo) as tx:
-            row = one(
-                tx,
-                """SELECT entry_id FROM execution_entries
-                WHERE project_id=:p AND run_id=:r AND attempt_id=:attempt
-                ORDER BY revision DESC LIMIT 1""",
-                p=self.project,
-                r=run_id,
-                attempt=attempt_id,
-            )
-        return row["entry_id"] if row else None

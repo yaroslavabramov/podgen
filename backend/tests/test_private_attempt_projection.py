@@ -49,8 +49,6 @@ def _fact(case, attempt, data, *, step=None, bound=None):
         step_index=step,
         step_id=uuid5(attempt, f"step:{step}") if step is not None else None,
         input_set_id=(bound or case.bound)["set_id"],
-        archive_views=json_text([dict(record_id=str(uuid4()), record_kind="tool_execution")]),
-        archive_payloads=json_text([data]),
     )
 
 
@@ -160,7 +158,6 @@ def attempts_case(private_scope):
                 tx,
                 "execution_entries",
                 rows[offset : offset + 64],
-                json_columns=("archive_views", "archive_payloads"),
             )
     case.journal = WritingJournal(case.repo, case.project)
     case.old, case.selected, case.irrelevant = old, selected, irrelevant
@@ -204,7 +201,7 @@ def test_selected_stage_keeps_multiple_attempts_status_usage_and_reads_compact_p
     calls.clear()
     assert case.journal.attempts(case.run_id, "draft") == rows
     assert len(calls) == 1
-    assert not any("archive_views" in sql or "archive_payloads" in sql for sql, _ in calls)
+    assert not any("writing_records" in sql for sql, _ in calls)
     assert case.repo._read_authorization.get() is None
     assert attempt_usage(case.journal, rows[-1], 1000) == dict(input=17, output=5)
 
@@ -299,7 +296,6 @@ def test_archiving_a_diagnostic_cannot_change_stage_state(attempts_case):
             tx,
             "execution_entries",
             [_fact(case, case.selected["invocation_id"], dict(state=dict(status="failed")))],
-            json_columns=("archive_views", "archive_payloads"),
         )
     assert case.journal.attempts(case.run_id, "draft") == before
 
@@ -321,7 +317,7 @@ def test_current_read_cost_does_not_grow_with_repeated_observations(attempts_cas
                 )
                 for _ in range(min(64, observations - offset))
             ]
-            insert_rows(tx, "execution_entries", rows, json_columns=("archive_views", "archive_payloads"))
+            insert_rows(tx, "execution_entries", rows)
     statements = []
 
     def capture(conn, cursor, sql, params, context, many):
@@ -333,7 +329,7 @@ def test_current_read_cost_does_not_grow_with_repeated_observations(attempts_cas
     finally:
         event.remove(case.repo.database.engine, "before_cursor_execute", capture)
     assert len(statements) == 1
-    assert not any("data->'state'" in sql or "archive_payloads" in sql for sql in statements)
+    assert not any("data->'state'" in sql or "writing_records" in sql for sql in statements)
 
 
 def test_stage_batch_reads_one_descriptor_set_and_keeps_withdrawal_scope(attempts_case, monkeypatch):
@@ -395,7 +391,7 @@ def test_writing_handoff_shares_one_current_read_with_budgets_and_skips_unrelate
         gateway = run_gateway.bind(case.journal, run, None, None, None, RecoveryRequest(), None, {})
         assert gateway.total_input_ceiling == 1000
         assert sum("execution_attempt_states" in sql for sql in calls) == 1
-        assert not any("archive_payloads" in sql for sql in calls)
+        assert not any("writing_records" in sql for sql in calls)
         run.manifest["stages"].append("review")
         with pytest.raises(AccessDenied):
             run_gateway.bind(case.journal, run, None, None, None, RecoveryRequest(), None, {})

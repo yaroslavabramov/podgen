@@ -1,6 +1,5 @@
 """Publish an actual role result atomically with its private execution provenance."""
 
-from itertools import batched
 from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
@@ -8,7 +7,7 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one
 from podgen.persistence.execution import live, runtime_bindings
-from podgen.persistence.execution.entry_denials import ENTRY_DENIED, selected_entries_denied
+from podgen.persistence.execution.entry_denials import ENTRY_DENIED
 from podgen.persistence.read_authorization import invalidate_publication_facts
 from podgen.persistence.runtime_records import Provenance, append_runtime
 
@@ -57,89 +56,67 @@ def restore_locators(value):
     return value
 
 
-def _sources(repo, tx, project, command, sources, references):
-    """Check provenance once per bounded batch without walking unrelated manifests.
-
-    The writer has locked membership and the run. The exact input-set FK on
-    each entry identifies the live conditions to check, including ancestors.
-    No alias confers access to its owner's bytes.
-    """
-    record = command.semantic_result.reference.record_id
+def _sources(repo, tx, project, command, references):
+    """Resolve citations from their record IDs inside the result transaction."""
+    result = command.semantic_result
+    record = result.reference.record_id
+    ids = {ref.record_id for ref in references if isinstance(ref, RuntimeRef)}
     candidates = runtime_bindings.candidates(references)
-    if len(candidates) > live.INPUT_BATCH:
-        candidates = ()
-    match = f"({runtime_bindings.COVERED})" if candidates else "NULL"
-    identities = {ref.record_id for ref in references if isinstance(ref, RuntimeRef)}
-    owners = {command.run_id}
-    aliases, existing = {}, set()
-    # The attempt projection is current after the entry insert. Return it from
-    # this same snapshot, with the same privacy checks as an explicit read.
     completing = command.state.get("status") == "completed"
-    stage = command.semantic_result.payload.get("stage") if completing else None
-    stage_attempts = "ANY(ARRAY(SELECT attempt_id FROM attempts))"
-    denied = selected_entries_denied(f"e.run_id=:run AND e.attempt_id={stage_attempts}")
-    for index, batch in enumerate(batched(sources, live.INPUT_BATCH)):
-        row = one(
-            tx,
-            f"""WITH attempts AS MATERIALIZED (
-              SELECT attempt_id, descriptor FROM execution_attempt_states
-              WHERE :first AND project_id=:p AND run_id=:run AND stage=:stage
-            ), selected AS MATERIALIZED (
-              SELECT e.entry_id,e.run_id,e.input_set_id,({ENTRY_DENIED}) AS denied
-              FROM execution_entries e WHERE e.project_id=:p AND e.entry_id=ANY(CAST(:ids AS uuid[]))
+    stage = result.payload.get("stage") if completing else None
+    row = one(
+        tx,
+        f"""
+        WITH cited AS (
+            SELECT record_id,entry_id,record_kind FROM writing_records
+            WHERE project_id=:p AND record_id=ANY(CAST(:refs AS uuid[]))
+        ), attempts AS (
+            SELECT attempt_id,descriptor FROM execution_attempt_states
+            WHERE project_id=:p AND run_id=:run AND stage=:stage
+        ), selected AS (
+            SELECT e.entry_id,e.run_id,e.input_set_id,({ENTRY_DENIED}) AS denied
+            FROM execution_entries e WHERE e.project_id=:p AND (
+                e.entry_id=:entry OR e.entry_id IN (SELECT entry_id FROM cited)
+                OR (e.run_id=:run AND e.attempt_id IN (SELECT attempt_id FROM attempts))
             )
-            SELECT (SELECT count(*) FROM selected) AS found, {match} AS covered,
-              (SELECT row_to_json(r) FROM runtime_records r
-               WHERE :first AND r.project_id=:p AND r.record_id=:record) AS existing_record,
-              ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
-              ARRAY(SELECT input_set_id FROM selected UNION
-                    SELECT input_set_id FROM execution_entries
-                    WHERE :first AND project_id=:p AND run_id=:run AND attempt_id={stage_attempts}) AS sets,
-              EXISTS(SELECT FROM selected WHERE denied) OR (:first AND {denied}) AS denied,
-              (SELECT descriptor FROM attempts
-               ORDER BY (descriptor->>'attempt_index')::integer DESC LIMIT 1) AS descriptor,
-              ARRAY(SELECT entry_id FROM semantic_execution_links
-                    WHERE :first AND project_id=:p AND runtime_record_id=:record) AS linked,
-              (SELECT jsonb_object_agg(v->>'record_id',jsonb_build_array(e.entry_id,v->>'record_kind'))
-               FROM execution_entries e CROSS JOIN LATERAL jsonb_array_elements(e.archive_views) v
-               WHERE e.project_id=:p AND e.archive_ids && CAST(:refs AS uuid[])
-                 AND (v->>'record_id')::uuid=ANY(CAST(:refs AS uuid[]))) AS aliases""",
-            p=project,
-            ids=list(batch),
-            record=record,
-            run=command.run_id,
-            stage=stage,
-            first=index == 0,
-            refs=list(identities | {record}) if index == 0 else [],
-            **(runtime_bindings.match_params([command.input_set_id], candidates) if index == 0 else {}),
         )
-        if row["found"] != len(batch):
-            raise ContractError("semantic_execution_source_missing")
-        if not owners.issuperset(row["runs"]):
-            owners = set(lineage(tx, project, command.run_id))
-            if not owners.issuperset(row["runs"]):
-                raise ContractError("semantic_execution_source_missing")
-        if row["denied"]:
-            raise AccessDenied()
-        live.authorize_many(repo, tx, project, row["sets"])
-        if index == 0:
-            covered = frozenset(candidates[pos - 1] for pos in row["covered"] or ())
-            match = "NULL"
-            existing = set(row["linked"])
-            prior = row["existing_record"]
-            descriptor = row["descriptor"]
-            if completing and (not descriptor or descriptor["invocation_id"] != str(command.attempt_id)):
-                raise ContractError("semantic_attempt_stage_mismatch")
-            for alias, (entry, kind) in (row["aliases"] or {}).items():
-                if UUID(alias) == record:
-                    raise Conflict("semantic_result_identity_is_private_alias")
-                aliases[UUID(alias)] = UUID(entry), kind
-    declared = set(sources)
-    if any(entry not in declared for entry, _ in aliases.values()):
-        raise ContractError("semantic_execution_reference_not_bound")
-    if existing and existing != declared:
+        SELECT ({runtime_bindings.COVERED}) AS covered,
+            (SELECT row_to_json(r) FROM runtime_records r
+             WHERE r.project_id=:p AND r.record_id=:record) AS existing_record,
+            ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
+            ARRAY(SELECT DISTINCT input_set_id FROM selected) AS sets,
+            EXISTS(SELECT FROM selected WHERE denied) AS denied,
+            (SELECT descriptor FROM attempts ORDER BY (descriptor->>'attempt_index')::integer DESC LIMIT 1) AS descriptor,
+            ARRAY(SELECT entry_id FROM semantic_execution_links
+                  WHERE project_id=:p AND runtime_record_id=:record) AS linked,
+            (SELECT jsonb_object_agg(record_id,jsonb_build_array(entry_id,record_kind)) FROM cited) AS aliases""",
+        p=project,
+        entry=command.entry_id,
+        record=record,
+        run=command.run_id,
+        stage=stage,
+        refs=list(ids | {record}),
+        **runtime_bindings.match_params([command.input_set_id], candidates),
+    )
+    if row["denied"]:
+        raise AccessDenied()
+    if set(row["runs"]) - {command.run_id} and not set(row["runs"]) <= set(
+        lineage(tx, project, command.run_id)
+    ):
+        raise ContractError("semantic_execution_source_missing")
+    live.authorize_many(repo, tx, project, row["sets"])
+    descriptor = row["descriptor"]
+    if completing and (not descriptor or descriptor["invocation_id"] != str(command.attempt_id)):
+        raise ContractError("semantic_attempt_stage_mismatch")
+    aliases = {UUID(key): (UUID(entry), kind) for key, (entry, kind) in (row["aliases"] or {}).items()}
+    if record in aliases:
+        raise Conflict("semantic_result_identity_is_private_alias")
+    entries = {command.entry_id, *(entry for entry, _ in aliases.values())}
+    if row["linked"] and set(row["linked"]) != entries:
         raise Conflict("semantic_execution_sources_changed")
-    return aliases, Provenance(command.input_set_id, covered, () if existing else sources), prior, descriptor
+    covered = frozenset(candidates[pos - 1] for pos in row["covered"])
+    provenance = Provenance(command.input_set_id, covered, () if row["linked"] else tuple(entries))
+    return aliases, provenance, row["existing_record"], descriptor
 
 
 def publish(repo, tx, project, command):
@@ -149,17 +126,8 @@ def publish(repo, tx, project, command):
         return
     if not isinstance(result.reference, RuntimeRef) or not isinstance(result.payload, dict):
         raise ContractError("invalid_semantic_result")
-    sources = tuple(result.source_entries)
-    if (
-        not sources
-        or any(not isinstance(value, UUID) for value in sources)
-        or len(set(sources)) != len(sources)
-    ):
-        raise ContractError("invalid_semantic_execution_sources")
-    if command.entry_id not in sources:
-        raise ContractError("semantic_result_missing_own_checkpoint")
     references = {ref for _, _, ref in walk_values(result.payload)}
-    aliases, provenance, prior, descriptor = _sources(repo, tx, project, command, sources, references)
+    aliases, provenance, prior, descriptor = _sources(repo, tx, project, command, references)
     payload = _transform(result.payload, aliases)
     append_runtime(
         repo,

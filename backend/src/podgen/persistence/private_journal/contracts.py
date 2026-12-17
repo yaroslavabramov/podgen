@@ -1,12 +1,10 @@
 """Writing step data and references to captured provider bytes."""
 
-import hashlib
 from dataclasses import dataclass, field
 from uuid import UUID, uuid4, uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.domain.errors import ContractError
 
 
 def operation_id(step_id, operation, *identity):
@@ -18,19 +16,11 @@ class PrivateBytes:
     reference: BlobRef
     body: bytes
 
-    def __post_init__(self):
-        if not isinstance(self.body, bytes) or (
-            len(self.body) != self.reference.byte_length
-            or hashlib.sha256(self.body).hexdigest() != self.reference.sha256
-        ):
-            raise ContractError("private_object_content_mismatch")
-
 
 @dataclass(frozen=True)
 class SemanticResult:
     reference: RuntimeRef
     payload: dict
-    source_entries: tuple[UUID, ...]
 
 
 @dataclass
@@ -49,8 +39,7 @@ class Step:
     step_id: UUID | None = None
     step_index: int | None = None
     views: tuple = ()
-    objects: dict[str, PrivateBytes] = field(default_factory=dict)
-    parents: tuple = ()
+    objects: tuple[PrivateBytes, ...] = ()
     semantic_result: SemanticResult | None = None
     remaining_before_submit: int | None = None
     usage: dict[UUID, dict[str, int]] = field(default_factory=dict)

@@ -8,14 +8,11 @@ from uuid import uuid4, uuid5
 import pytest
 from sqlalchemy import event
 
-from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied, Conflict
+from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
-from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal import store as writer
 from podgen.persistence.private_journal.objects import prepare
 from podgen.runtime.editorial.journal import WritingJournal
-from tests.factories import Factory
 from tests.support.private_journal_core import private as private
 
 
@@ -26,7 +23,7 @@ def _receipt(command, project):
         record_kind="tool_execution",
         payload=dict(blob=obj.reference.model_dump(mode="json")),
     )
-    return replace(command, objects={"raw": obj}, views=(alias,))
+    return replace(command, objects=(obj,), views=(alias,))
 
 
 def _state(repo, project):
@@ -113,7 +110,7 @@ def test_sql_retry_keeps_one_copy_of_the_wire_bytes(private):
 def test_interruption_after_sql_append_rolls_back_bytes_and_checkpoint(private, monkeypatch):
     repo, project, command = private
     first, second = prepare(b"first", project), prepare(b"second", project)
-    command = replace(command, objects={"first": first, "second": second})
+    command = replace(command, objects=(first, second))
     append = writer.transaction_scope.verify
 
     def interrupt(*args):
@@ -127,57 +124,3 @@ def test_interruption_after_sql_append_rolls_back_bytes_and_checkpoint(private, 
     assert _state(repo, project) == (0, 0, 0)
     writer.save(WritingJournal(repo, project), command)
     assert _state(repo, project) == (1, 2, 1)
-
-
-@pytest.mark.parametrize("withdraw", ["entry", "hash"])
-def test_parent_denial_at_commit_prevents_publication(private, scope, producer, withdraw):
-    repo, project, command = private
-    parent = _receipt(command, project)
-    writer.save(WritingJournal(repo, project), parent)
-
-    policy = Factory(repo, *scope, producer).make("Policy", dict(policy_kind="audio", rules={}))
-    reason = withdraw_source(repo, project, policy.ref, reason="test revocation")
-
-    def revoke():
-        with repo.database.transaction() as tx:
-            if withdraw == "entry":
-                query(
-                    tx,
-                    "INSERT INTO execution_entry_denials VALUES(:p,:e,:event,'revoked')",
-                    p=project,
-                    e=parent.entry_id,
-                    event=reason,
-                )
-            else:
-                query(
-                    tx,
-                    "INSERT INTO blob_access_revocations(project_id,sha256,event_id,reason)"
-                    " VALUES(:p,:h,:event,'revoked')",
-                    p=project,
-                    h=parent.objects["raw"].reference.sha256,
-                    event=reason,
-                )
-
-    child = replace(
-        command,
-        kind="observation",
-        operation_id=uuid4(),
-        entry_id=uuid4(),
-        attempt=None,
-        parents=(parent.entry_id,),
-        objects={"new": prepare(b"next", project)},
-    )
-    revoke()
-    with pytest.raises(AccessDenied):
-        writer.save(WritingJournal(repo, project), child)
-    assert _state(repo, project) == (1, 1, 1)
-
-
-def test_archive_alias_cannot_shadow_a_runtime_record(private):
-    repo, project, command = private
-    command = _receipt(command, project)
-    alias = RuntimeRef(record_id=uuid5(command.entry_id, "receipt"), record_kind="tool_execution")
-    repo.append_runtime(project, alias, {"already": "present"})
-    with pytest.raises(Conflict, match="private_archive_reference_already_owned"):
-        writer.save(WritingJournal(repo, project), command)
-    assert _state(repo, project) == (0, 0, 0)

@@ -1,7 +1,5 @@
 """Read the current writing status, usage totals and immutable events."""
 
-from uuid import UUID, uuid5
-
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
 from podgen.persistence.execution import live
@@ -54,7 +52,11 @@ def head(repo, project, run_id):
 def facts(repo, project, run_id, *, attempt_id=None, step_id=None):
     with read_connection(repo) as tx:
         restriction = " AND e.step_id=:step" if step_id is not None else ""
-        columns = "e.entry_id,e.run_id,e.revision,e.checkpoint_kind,e.attempt_id,e.step_id,e.step_index,e.input_set_id,e.archive_views"
+        columns = "e.entry_id,e.run_id,e.revision,e.checkpoint_kind,e.attempt_id,e.step_id,e.step_index,e.input_set_id"
+        columns += """,ARRAY(SELECT json_build_object('record_id',record_id,'record_kind',record_kind,
+           'event',CASE WHEN event_kind IS NOT NULL THEN json_build_object('kind',event_kind,'source_turn_index',source_turn_index) END)
+           FROM writing_records c WHERE c.project_id=e.project_id AND c.entry_id=e.entry_id
+           ORDER BY c.position) AS archive_views"""
         rows = metadata_access.read_entries(
             repo,
             tx,
@@ -81,38 +83,13 @@ def turns(journal, root):
     return read_turns(journal.repo, journal, root)
 
 
-def event_rows(project, root, entries):
-    """Use the checkpoint revision and view position as stable event order."""
-    for fact in entries:
-        for index, view in enumerate(fact["archive_views"]):
-            if (event := view.get("event")) is None:
-                continue
-            record_id = UUID(view["record_id"])
-            yield (
-                dict(
-                    project_id=project,
-                    invocation_id=root["invocation_id"],
-                    event_id=uuid5(record_id, "event/3"),
-                    record_id=record_id,
-                    event_kind=event["kind"],
-                    source_turn_index=event.get("source_turn_index"),
-                    sequence=fact["revision"] * 128 + index,
-                ),
-                fact,
-            )
-
-
 def events(journal, root, *, turn_index=None):
-    entries = facts(
-        journal.repo,
-        journal.project,
-        root["run_id"],
-        attempt_id=root["invocation_id"],
-        step_id=uuid5(root["invocation_id"], f"source-turn:{turn_index}") if turn_index is not None else None,
-    )
+    from .archive_pages import event_pages
+
     return [
         event
-        for event, _ in event_rows(journal.project, root, entries)
+        for page in event_pages(journal, root)
+        for event in page
         if turn_index is None or event["source_turn_index"] == turn_index
     ]
 

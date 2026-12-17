@@ -75,7 +75,7 @@ def test_export_uses_only_selected_attempt_pages_and_one_physical_snapshot(archi
         event.remove(journal.repo.database.engine, "before_cursor_execute", capture)
     assert len([s for s in sql if "FROM execution_step_states" in s]) == 1
     assert len([s for s in sql if "FROM execution_attempt_states" in s]) == 1
-    assert len([s for s in sql if "e.archive_payloads" in s and "ORDER BY e.revision LIMIT" in s]) == 2
+    assert len([s for s in sql if "c.payload" in s and "ORDER BY e.revision,c.position LIMIT" in s]) == 4
     assert len(sql) <= 32, sql
     assert result["input_tokens"] == result["output_tokens_known"] == 0
     for stage in ("draft", "fact-review"):

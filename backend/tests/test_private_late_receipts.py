@@ -158,9 +158,9 @@ def test_late_parent_receipts_settle_exact_charge_and_preserve_child(repo, scope
         receipts = list(
             query(
                 tx,
-                """SELECT revision,archive_views FROM execution_entries
+                """SELECT revision,event_kind FROM execution_entries JOIN writing_records USING(project_id,entry_id)
                 WHERE project_id=:p AND run_id=:r AND operation_id=:op
-                  AND checkpoint_kind='provider_receipt' ORDER BY revision""",
+                  AND checkpoint_kind='provider_receipt' AND position=0 ORDER BY revision""",
                 p=scope[0],
                 r=parent["run_id"],
                 op=operation,
@@ -174,7 +174,7 @@ def test_late_parent_receipts_settle_exact_charge_and_preserve_child(repo, scope
             op=operation,
         ).scalar_one()
     assert len(receipts) == 2
-    assert all(row["archive_views"][0]["event"]["kind"] == "provider_response" for row in receipts)
+    assert all(row["event_kind"] == "provider_response" for row in receipts)
     assert charge == dict(generation_calls=1, input_tokens=95, output_tokens=8, cached_input_tokens=0)
 
 
@@ -232,7 +232,7 @@ def test_empty_physical_observation_preserves_warm_and_cold_status(repo, scope, 
         saved = (
             query(
                 tx,
-                "SELECT checkpoint_kind FROM execution_entries WHERE project_id=:p AND archive_ids @> ARRAY[CAST(:id AS uuid)]",
+                "SELECT checkpoint_kind FROM execution_entries JOIN writing_records USING(project_id,entry_id) WHERE project_id=:p AND record_id=:id",
                 p=scope[0],
                 id=ref.record_id,
             )

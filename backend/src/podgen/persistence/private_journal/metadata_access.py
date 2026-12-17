@@ -65,7 +65,7 @@ def entries(repo, tx, project, references, *, include_payload, prefetch_bytes=Fa
         tx,
         project,
         include_payload,
-        "e.archive_ids && CAST(:ids AS uuid[])",
+        "c.record_id = ANY(CAST(:ids AS uuid[]))",
         prefetch_bytes=prefetch_bytes,
         ids=list({ref.record_id for ref in references}),
     )
@@ -77,44 +77,42 @@ def attempt_entries(repo, tx, project, run_id, attempt, cursor, end, limit, *, i
         tx,
         project,
         include_payload,
-        """e.run_id=:run AND e.attempt_id=:attempt AND e.revision>:cursor AND e.revision<=:end
-        AND jsonb_path_exists(e.archive_views, '$[*].event') ORDER BY e.revision LIMIT :batch""",
+        """e.run_id=:run AND e.attempt_id=:attempt AND (e.revision,c.position)>(:cursor,:position) AND e.revision<=:end
+        AND c.event_kind IS NOT NULL ORDER BY e.revision,c.position LIMIT :batch""",
         prefetch_bytes=include_payload,
         run=run_id,
         attempt=attempt,
-        cursor=cursor,
+        cursor=cursor[0],
+        position=cursor[1],
         end=end,
         batch=limit,
     )
 
 
 def _entries(repo, tx, project, include_payload, selector, *, prefetch_bytes, **params):
-    columns = "e.entry_id,e.run_id,e.input_set_id,e.projection_version,e.archive_views,e.revision"
+    columns = """e.entry_id,e.run_id,e.input_set_id,e.revision,c.record_id,c.record_kind,
+        c.position,c.event_kind,c.source_turn_index"""
     if include_payload:
-        columns += ",e.owned_objects,e.archive_payloads"
+        columns += ",c.file_keys,c.payload"
     if include_payload and prefetch_bytes:
-        # Keep a 64-entry page below 8 MiB of extra wire data. Large entries
-        # are read individually only when the caller asks for their bytes.
-        columns += """,
-        CASE WHEN (SELECT sum(CAST(value->>'byte_length' AS bigint))
-                   FROM jsonb_each(e.owned_objects)) <= 131072 THEN ARRAY(
-            SELECT (SELECT o.body FROM execution_objects o
-                    WHERE o.project_id=e.project_id AND o.storage_key=b.value->>'storage_key'
-                      AND o.sha256=b.value->>'sha256' AND o.media_type=b.value->>'media_type'
-                      AND o.byte_length=CAST(b.value->>'byte_length' AS bigint))
-            FROM jsonb_each(e.owned_objects) b ORDER BY b.key COLLATE "C"
-        ) END AS wire_bytes"""
-    return read_entries(repo, tx, project, columns, selector, **params)
+        # One page may prefetch at most 64 x 128 KiB. Larger files are read on demand.
+        columns += """, ARRAY(
+            SELECT CASE WHEN o.byte_length<=131072/cardinality(c.file_keys) THEN o.body END
+            FROM unnest(c.file_keys) WITH ORDINALITY k(key,n)
+            LEFT JOIN execution_objects o ON o.project_id=c.project_id AND o.storage_key=k.key
+            ORDER BY k.n
+        ) AS wire_bytes"""
+    return read_entries(repo, tx, project, columns, selector, records=True, **params)
 
 
-def read_entries(repo, tx, project, columns, selector, **params):
-    """Read a private projection together with its run, input and privacy facts."""
+def read_entries(repo, tx, project, columns, selector, *, records=False, **params):
+    join = "JOIN writing_records c USING(project_id,entry_id)" if records else ""
     rows = list(
         query(
             tx,
             f"""SELECT {columns},w.actor_id AS run_actor,
         m.role AS reader_role,({ENTRY_DENIED}) AS denied
-        FROM execution_entries e JOIN evaluation_writing_runs w USING(project_id,run_id)
+        FROM execution_entries e {join} JOIN evaluation_writing_runs w USING(project_id,run_id)
         LEFT JOIN project_members m ON m.project_id=e.project_id AND m.actor_id=:actor
         WHERE e.project_id=:p AND {selector}""",
             p=project,

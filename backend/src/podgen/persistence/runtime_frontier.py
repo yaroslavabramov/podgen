@@ -6,15 +6,15 @@ from podgen.domain.errors import AccessDenied
 
 from .blob_access import BLOB_COLUMNS
 from .database import query
-from .execution.entry_denials import ENTRY_DENIED, HAS_DENIALS, LINKED_ENTRY
+from .execution.entry_denials import ENTRY_DENIED
 
 
 def sources(predicate):
     """One live decision per producing input set, regardless of its receipt count."""
     return f"""
     SELECT l.runtime_record_id,e.input_set_id,
-        bool_or(CASE WHEN {HAS_DENIALS} THEN {ENTRY_DENIED} ELSE false END) AS denied
-    {LINKED_ENTRY}
+        bool_or({ENTRY_DENIED}) AS denied
+    FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
     WHERE l.project_id=:p AND {predicate}
     GROUP BY l.runtime_record_id,e.input_set_id
     """

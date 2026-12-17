@@ -62,6 +62,6 @@ def complete(journal, payload, reference, response):
     phase = response or journal.publication(invocation)
     if phase.journal is not journal or any(phase.root[key] != value for key, value in invocation.items()):
         raise ContractError("role_response_owner_mismatch")
-    phase.semantic_result = SemanticResult(reference, payload, ())
+    phase.semantic_result = SemanticResult(reference, payload)
     phase.transition("completed", output_ref=reference)
     return phase.commit()

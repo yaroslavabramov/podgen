@@ -38,7 +38,7 @@ def prepare(data, project, media_type="application/json"):
 
 def store(project, entry, objects):
     """PostgreSQL verifies length and SHA on insert. The first copy owns the bytes."""
-    from sqlalchemy import column, select, table
+    from sqlalchemy import column, table
     from sqlalchemy.dialects.postgresql import insert
 
     bodies = {obj.reference: obj.body for obj in objects}
@@ -49,14 +49,4 @@ def store(project, entry, objects):
         for ref, body in bodies.items()
     ]
     target = table("execution_objects", *(column(key) for key in rows[0]))
-    inserted = (
-        insert(target)
-        .values(rows)
-        .on_conflict_do_nothing()
-        .returning(target.c.sha256)
-        .cte("inserted_objects")
-    )
-    existing = select(target.c.sha256).where(
-        target.c.project_id == project, target.c.sha256 == inserted.c.sha256
-    )
-    return select(inserted.c.sha256).distinct().where(~existing.exists()).cte("fresh")
+    return insert(target).values(rows).on_conflict_do_nothing().cte()

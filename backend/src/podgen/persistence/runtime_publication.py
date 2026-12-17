@@ -1,7 +1,7 @@
 """Bounded atomic runtime publication; generic append keeps its original contract."""
 
 from podgen.domain.canonical import canonical_bytes
-from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.project_access import require_evaluation
@@ -19,7 +19,7 @@ def append_evaluation_batch(repo, tx, project, records):
 
 
 def append_runtime_batch(repo, tx, project, records, *, audience):
-    """Validate the union before publishing any record, then classify the union.
+    """Validate the union before publishing any record, then insert in one batch.
 
     Internal references must point to an earlier record with the exact kind. Their
     external dependencies are included in the same validation. Replay is explicit;
@@ -80,17 +80,17 @@ def append_runtime_batch(repo, tx, project, records, *, audience):
         return
     insert_rows(tx, "runtime_records", pending, json_columns=("payload",))
     # INSERT and its complete reference projection precede the append effect.
-    # The classifier separately owns byte-access invalidation.
-    from .publication_scope import Append
+    from .publication_scope import AccessChange, Append
     from .read_authorization import invalidate_publication_facts
 
     invalidate_publication_facts(
-        repo, tx, effect=Append(runtimes=tuple((project, row["record_id"]) for row in pending))
+        repo,
+        tx,
+        effect=AccessChange()
+        if audience == "evaluator"
+        and any(isinstance(ref, BlobRef) for refs in dependencies.values() for ref in refs)
+        else Append(runtimes=tuple((project, row["record_id"]) for row in pending)),
     )
-    if audience == "evaluator":
-        from .classification import classify_evaluator_batch
-
-        classify_evaluator_batch(tx, project, [row["record_id"] for row in pending])
     if owner := owner_for(tx):
         for row in pending:
             ref = identities[row["record_id"]]

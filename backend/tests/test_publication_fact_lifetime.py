@@ -10,8 +10,6 @@ import pytest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.archive_authorization import archive_write
-from podgen.persistence.classification import classify_evaluator
-from podgen.persistence.database import json_text, query
 from podgen.persistence.privacy import revoke_content, withdraw_source
 from podgen.persistence.private_journal.contracts import SemanticResult, Step
 from podgen.persistence.private_journal.semantic import publish as publish_semantic
@@ -204,76 +202,6 @@ def test_savepoint_rollback_restores_access_after_a_denial(repo, scope, producer
     archive_write(repo, project, write)
 
 
-def test_metadata_only_evaluator_record_protects_existing_forward_consumer(repo, scope):
-    project = scope[0]
-    root, consumer = reference(), reference()
-    derived = blob(repo, project, b"SYNTHETIC existing consumer bytes")
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            "INSERT INTO runtime_records VALUES(:p,:r,:k,CAST(:body AS json),'project')",
-            p=project,
-            r=consumer.record_id,
-            k=consumer.record_kind,
-            body=json_text(dict(parent=root.model_dump(mode="json"), blob=derived.model_dump(mode="json"))),
-        )
-    public = generation(repo)
-    with repo.database.read_transaction() as tx:
-        public._check_blob(tx, project, derived)
-    repo.append_runtime(project, root, {"text": "private"}, audience="evaluator")
-    with repo.database.read_transaction() as tx, pytest.raises(AccessDenied):
-        public._check_blob(tx, project, derived)
-
-
-def test_late_import_alias_reclassification_updates_both_views_without_primary_input_taint(repo, scope):
-    project, public = scope[0], generation(repo)
-    protected = blob(repo, project, b"SYNTHETIC protected shared SHA")
-    derived = blob(repo, project, b"SYNTHETIC late forward derivative")
-    primary = blob(repo, project, b"SYNTHETIC unrelated primary input")
-    root, late, child, input_ref = (reference() for _ in range(4))
-    repo.append_runtime(project, root, dict(blob=protected.model_dump(mode="json")), audience="evaluator")
-    repo.append_runtime(project, input_ref, dict(blob=primary.model_dump(mode="json")))
-
-    def write(tx):
-        with authorized_read(public, tx):
-            for reader in (repo, public):
-                reader._check_blob(tx, project, derived)
-                reader._runtime(tx, project, input_ref)
-            # Legacy imports can create aliases after initial SHA classification.
-            for ref, payload in (
-                (late, dict(blob=protected.model_dump(mode="json"))),
-                (
-                    child,
-                    dict(
-                        parent=late.model_dump(mode="json"),
-                        input=input_ref.model_dump(mode="json"),
-                        blob=derived.model_dump(mode="json"),
-                    ),
-                ),
-            ):
-                query(
-                    tx,
-                    "INSERT INTO runtime_records VALUES(:p,:r,:k,CAST(:body AS json),'project')",
-                    p=project,
-                    r=ref.record_id,
-                    k=ref.record_kind,
-                    body=json_text(payload),
-                )
-            # Warm after INSERTs, so an unknown-mutation reset cannot substitute for classification reset.
-            public._check_blob(tx, project, derived)
-            classify_evaluator(tx, project, runtime_id=root.record_id)
-            with pytest.raises(AccessDenied):
-                public._check_blob(tx, project, derived)
-            with pytest.raises(AccessDenied):
-                public._runtime(tx, project, child)
-            repo._runtime(tx, project, child)
-            for reader in (repo, public):
-                reader._runtime(tx, project, input_ref)
-                reader._check_blob(tx, project, primary)
-
-    archive_write(repo, project, write)
-
-
 def test_late_semantic_links_require_source_authorization_after_cached_plain_runtime(
     private_scope, monkeypatch
 ):
@@ -292,7 +220,7 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
     case.repo.append_runtime(case.project, result, payload, audience="evaluator")
     publication = replace(
         command,
-        semantic_result=SemanticResult(result, payload, (command.entry_id,)),
+        semantic_result=SemanticResult(result, payload),
     )
     checks, original = [], semantic_access.authorize_many
 
@@ -311,58 +239,3 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
         assert checks == [case.bound["set_id"]]
 
     archive_write(case.repo, case.project, write)
-
-
-def test_private_checkpoint_protection_invalidates_warm_generic_alias_facts(private_scope, monkeypatch):
-    from podgen.persistence.private_journal import privacy
-    from podgen.persistence.private_journal.objects import prepare
-    from podgen.persistence.publication_scope import owner_for
-
-    case = private_scope
-    public = generation(case.repo)
-    body = b"SYNTHETIC new private checkpoint bytes with an existing public alias"
-    shared = blob(case.repo, case.project, body)
-    derived = blob(case.repo, case.project, b"SYNTHETIC public alias forward derivative")
-    alias, child = reference(), reference()
-    case.repo.append_runtime(case.project, alias, dict(blob=shared.model_dump(mode="json")))
-    case.repo.append_runtime(
-        case.project,
-        child,
-        dict(parent=alias.model_dump(mode="json"), blob=derived.model_dump(mode="json")),
-    )
-    command = Step(
-        run_id=case.run_id,
-        attempt_id=case.run_id,
-        operation_id=uuid4(),
-        kind="observation",
-        input_set_id=case.bound["set_id"],
-        objects=dict(body=prepare(body, case.project)),
-    )
-    checkpoints = []
-    original = privacy.protect_private_owned
-
-    def protect(tx, project, entry_id, values):
-        # Use the real commit transaction and mutation; only insert a read probe.
-        assert owner_for(tx) is not None
-        assert case.repo._read_authorization.get().transaction is tx
-        with authorized_read(public, tx):
-            # Direct ownership already belongs to the atomic append. The
-            # derived bytes change visibility during alias propagation.
-            with pytest.raises(AccessDenied):
-                public._check_blob(tx, project, shared)
-            public._check_blob(tx, project, derived)
-            returned = original(tx, project, entry_id, values)
-            checkpoints.append(entry_id)
-            with pytest.raises(AccessDenied):
-                public._check_blob(tx, project, derived)
-            case.repo._check_blob(tx, project, derived)
-        return returned
-
-    monkeypatch.setattr(privacy, "protect_private_owned", protect)
-    save(WritingJournal(case.repo, case.project), command)
-    assert checkpoints == [command.entry_id]
-    with pytest.raises(AccessDenied):
-        public.authorize_runtime(case.project, child)
-    case.repo.authorize_runtime(case.project, child)
-    # First private ownership must not classify the borrowed generation source.
-    assert public.get(case.project, case.source.ref).ref == case.source.ref

@@ -48,7 +48,7 @@ class ResearchHistory:
             return
         loader = getattr(journal, "event_metadata", None)
         metadata = (
-            loader(self.ancestors, resume=root["invocation_id"])
+            loader(self.ancestors)
             if loader is not None
             else (
                 from_record(

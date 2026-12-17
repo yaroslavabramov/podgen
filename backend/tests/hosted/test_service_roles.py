@@ -86,7 +86,8 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
         _denied(tx, "UPDATE web_spend_control SET enabled=false")
         _denied(tx, "INSERT INTO procrastinate_workers DEFAULT VALUES")
         _denied(tx, "SELECT body FROM execution_objects")
-        query(tx, "SELECT sha256 FROM execution_objects LIMIT 1")
+        _denied(tx, "SELECT sha256 FROM execution_objects")
+        _denied(tx, "SELECT payload FROM writing_records")
 
     with roles.worker.transaction() as tx:
         _denied(tx, "SELECT account_id FROM web_accounts")

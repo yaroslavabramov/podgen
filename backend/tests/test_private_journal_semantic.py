@@ -7,19 +7,17 @@ import pytest
 from sqlalchemy import event
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.domain.errors import AccessDenied, Conflict
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.inputs import bind
 from podgen.persistence.execution.live import authorize
-from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal import semantic
 from podgen.persistence.private_journal.contracts import SemanticResult
 from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.store import save
 from podgen.persistence.runtime_graph import runtime_graph
 from podgen.runtime.editorial.journal import WritingJournal
-from tests.factories import Factory
 from tests.support.private_journal_core import private as _private_fixture
 
 private = _private_fixture
@@ -31,7 +29,7 @@ def setup_result(case):
     request = RuntimeRef(record_kind="tool_execution", record_id=uuid5(prepared.entry_id, "request"))
     prepared = replace(
         prepared,
-        objects=dict(request=obj),
+        objects=(obj,),
         views=(
             dict(
                 record_id=str(request.record_id),
@@ -50,9 +48,8 @@ def setup_result(case):
         kind="attempt_output",
         operation_id=uuid4(),
         entry_id=uuid4(),
-        objects={},
+        objects=(),
         views=(),
-        parents=(prepared.entry_id,),
         attempt=None,
         state=dict(status="completed"),
     )
@@ -61,7 +58,6 @@ def setup_result(case):
         semantic_result=SemanticResult(
             result,
             payload,
-            (prepared.entry_id, completed.entry_id),
         ),
     )
     return repo, project, prepared, completed, result, obj
@@ -143,28 +139,6 @@ def test_semantic_link_failure_rolls_back_result_completion_and_entry(private):
     assert semantic.restore_locators(repo.get_runtime(project, result)) == completed.semantic_result.payload
 
 
-def test_single_producing_set_checks_every_receipt_for_revocation(private, scope, producer):
-    repo, project, _, completed, result, obj = setup_result(private)
-    policy = Factory(repo, *scope, producer).make("Policy", dict(policy_kind="audio", rules={}))
-    reason = withdraw_source(repo, project, policy.ref, reason="revoked")
-    save(WritingJournal(repo, project), completed)
-    with runtime_graph(repo):
-        assert repo.get_runtime(project, result)
-        with repo.database.transaction() as tx:
-            query(
-                tx,
-                "INSERT INTO blob_access_revocations(project_id,sha256,event_id,reason)"
-                " VALUES(:p,:sha,:event,'revoked')",
-                p=project,
-                sha=obj.reference.sha256,
-                event=reason,
-            )
-        with pytest.raises(AccessDenied):
-            repo.get_runtime(project, result)
-    with pytest.raises(AccessDenied):
-        repo.get_runtime(project, result)
-
-
 def test_semantic_denial_is_fresh_with_warm_graph_and_flat_input_generation(private):
     repo, project, prepared, completed, result, _ = setup_result(private)
     save(WritingJournal(repo, project), completed)
@@ -215,19 +189,6 @@ def test_only_exact_live_evaluation_bindings_discharge_result_edges(private, mon
     assert checked == [extra]
 
 
-def test_semantic_private_reference_requires_declared_provenance(private):
-    repo, project, _, completed, _, _ = setup_result(private)
-    invalid = replace(
-        completed,
-        semantic_result=replace(
-            completed.semantic_result,
-            source_entries=(completed.entry_id,),
-        ),
-    )
-    with pytest.raises(ContractError, match="reference_not_bound"):
-        save(WritingJournal(repo, project), invalid)
-
-
 def test_semantic_result_cannot_shadow_a_private_archive_alias(private):
     repo, project, prepared, completed, _, _ = setup_result(private)
     collision = RuntimeRef(record_kind="tool_execution", record_id=uuid5(prepared.entry_id, "request"))
@@ -246,7 +207,7 @@ def test_semantic_result_cannot_shadow_a_private_archive_alias(private):
         )
 
 
-def test_semantic_provenance_keeps_ancestor_access_after_first_page(private):
+def test_semantic_provenance_includes_cited_ancestor(private):
     from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
     from podgen.runtime.editorial.journal import WritingJournal
 
@@ -268,22 +229,16 @@ def test_semantic_provenance_keeps_ancestor_access_after_first_page(private):
         attempt=dict(parent.attempt, invocation_id=child_attempt),
         operation_id=uuid4(),
         input_set_id=bound["set_id"],
-        objects={},
+        objects=(),
         views=(),
     )
     save(WritingJournal(repo, project), current)
-    entries = [current.entry_id]
-    for _ in range(1, 128):
-        current = replace(current, kind="observation", operation_id=uuid4(), entry_id=uuid4(), attempt=None)
-        save(WritingJournal(repo, project), current)
-        entries.append(current.entry_id)
     result = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
     completed = replace(
         current,
         kind="attempt_output",
         operation_id=uuid4(),
         entry_id=uuid4(),
-        parents=(current.entry_id,),
         attempt=None,
         state=dict(status="completed"),
     )
@@ -291,8 +246,11 @@ def test_semantic_provenance_keeps_ancestor_access_after_first_page(private):
         completed,
         semantic_result=SemanticResult(
             result,
-            dict(stage="draft", output="SYNTHETIC cross-run evidence"),
-            (*entries, parent.entry_id, completed.entry_id),
+            dict(
+                stage="draft",
+                output="SYNTHETIC cross-run evidence",
+                source={k: parent.views[0][k] for k in ("record_id", "record_kind")},
+            ),
         ),
     )
     save(WritingJournal(repo, project), completed)

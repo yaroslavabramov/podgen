@@ -1,78 +1,48 @@
-"""Authorize the selected writing inputs and their private wire references."""
+"""A step can cite the run's inputs and earlier writing records in the same run."""
 
 from podgen.domain.errors import AccessDenied, ContractError
+from podgen.persistence.database import json_text
 from podgen.persistence.execution import live
 from podgen.persistence.execution.live_query import authorization_for
 from podgen.persistence.project_access import MEMBER, allows_evaluation
 
-from . import bindings
 
-_PARENT_FIELDS = (
-    "entry_id",
-    "input_set_id",
-    "owned_objects",
-    "archive_views",
-    "owned_hashes",
-)
-_PARENT_COLUMNS = ",".join(f"e.{name} AS parent_{name}" for name in _PARENT_FIELDS)
-
-
-def selection(repo, project, command):
-    columns = _PARENT_COLUMNS + "," if command.parents else ""
-    requested = "SELECT CAST(:set_id AS uuid) AS set_id"
-    selected = parents = parent_hashes = ""
-    if command.parents:
-        selected = f"""parent_entries AS MATERIALIZED (
-            SELECT {",".join(_PARENT_FIELDS)} FROM execution_entries
-            WHERE project_id=:p AND run_id=:r AND entry_id=ANY(CAST(:parents AS uuid[]))
-        ),"""
-        parents = "LEFT JOIN parent_entries e ON true"
-        parent_hashes = " || e.owned_hashes"
-        requested += " UNION ALL SELECT DISTINCT input_set_id FROM parent_entries WHERE input_set_id<>:set_id"
-    decision = authorization_for(requested)
-    params = live.principal(repo, project)
-    refs = bindings.collect(command)
-    # Resolve parent-owned references first. Joining their bindings here would
-    # repeat the same result for every parent, even on purely private transitions.
-    sources = "NULL" if command.parents else bindings.selection(refs, command, params)
-    sql = f"""{MEMBER}, {selected} access_check AS MATERIALIZED ({decision}), basis AS MATERIALIZED (
-        SELECT {columns}m.role AS member_role,a.*,{sources} AS sources,
-        EXISTS(SELECT 1 FROM execution_entry_denials
-          WHERE project_id=:p AND entry_id=ANY(CAST(:parents AS uuid[]))) OR
-        EXISTS(SELECT 1 FROM blob_access_revocations
-          WHERE project_id=:p AND sha256=ANY(CAST(:hashes AS text[]){parent_hashes})) AS denied,
-        r.actor_id
+def selection(repo, project, command, references):
+    params = dict(p=project, actor=repo.actor_id, r=command.run_id, set_id=command.input_set_id)
+    bound = "true"
+    if references:
+        params["sources"] = json_text([ref.model_dump(mode="json") for ref in references])
+        bound = """NOT EXISTS (
+            SELECT FROM jsonb_array_elements(CAST(:sources AS jsonb)) AS requested(ref)
+            WHERE NOT EXISTS (
+                SELECT FROM writing_bindings b
+                WHERE b.project_id=:p AND b.run_id=:r AND b.generation<=s.generation
+                  AND b.identity=coalesce(ref->>'record_id',ref->>'revision_id',ref->>'storage_key')
+                  AND b.binding=ref
+            ) AND NOT EXISTS (
+                SELECT FROM writing_records c JOIN execution_entries e USING(project_id,entry_id)
+                WHERE c.project_id=:p AND e.run_id=:r AND c.record_id=(ref->>'record_id')::uuid
+                  AND c.record_kind=ref->>'record_kind'
+            )
+        )"""
+    decision = authorization_for("SELECT CAST(:set_id AS uuid) AS set_id")
+    if command.kind == "submit_intent":
+        params["dispatch_attempt"] = command.attempt_id
+        decision = f"""SELECT ({decision}) AND NOT EXISTS(SELECT FROM execution_entry_denials d JOIN execution_entries e USING(project_id,entry_id)
+            WHERE d.project_id=:p AND e.run_id=:r AND e.attempt_id=:dispatch_attempt)"""
+    sql = f"""{MEMBER}, basis AS (
+        SELECT m.role AS member_role, ({decision}) AS allowed, {bound} AS bound
         FROM evaluation_writing_runs r
-        JOIN execution_input_sets s ON s.project_id=r.project_id AND s.run_id=r.run_id AND s.set_id=:set_id
+        JOIN execution_input_sets s USING(project_id,run_id)
         CROSS JOIN member m
-        {parents}
-        CROSS JOIN access_check a
-        WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor FOR UPDATE OF r)"""
-    params.update(
-        r=command.run_id,
-        set_id=command.input_set_id,
-        parents=list(command.parents),
-        hashes=sorted({obj.reference.sha256 for obj in command.objects.values()}),
-    )
-    return sql, params, refs
+        WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor AND s.set_id=:set_id
+        FOR UPDATE OF r)"""
+    return sql, params
 
 
-def verify(repo, tx, project, command, rows, refs):
-    if not rows or any(row["denied"] for row in rows):
-        raise AccessDenied()
-    row = rows[0]
+def verify(repo, tx, project, command, row):
     if not allows_evaluation(repo.purpose, row["member_role"]):
         raise AccessDenied()
-    parent_rows = {}
-    if command.parents:
-        parent_rows = {
-            item["parent_entry_id"]: {field: item["parent_" + field] for field in _PARENT_FIELDS}
-            for item in rows
-            if item["parent_entry_id"] is not None
-        }
-    if set(parent_rows) != set(command.parents):
-        raise ContractError("private_control_owner_mismatch")
-    requested = {command.input_set_id, *(p["input_set_id"] for p in parent_rows.values())}
-    live.verify_decision(repo, tx, project, requested, row)
-    external = tuple(bindings.external(refs, command, parent_rows))
-    bindings.validate(tx, project, command, external, row["sources"])
+    live.verify_decision(repo, tx, project, [command.input_set_id], row)
+    if not row["bound"]:
+        raise ContractError("unbound_private_checkpoint_source")

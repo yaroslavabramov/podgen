@@ -4,13 +4,10 @@ import json
 from uuid import uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.references import walk_values
-from podgen.persistence.database import one, query
 from podgen.persistence.private_journal.contracts import Step
 from podgen.persistence.private_journal.encoding import archive_value
 from podgen.persistence.private_journal.objects import prepare as prepare_bytes
 from podgen.persistence.private_journal.store import save
-from podgen.persistence.read_authorization import read_connection
 
 from .attempts import attempt_identity, validate_preparation
 
@@ -51,45 +48,6 @@ def prepare(
             parent_request_ref=parent_ref.model_dump(mode="json") if parent_ref else None,
         ),
     )
-    parents = set()
-    if parent:
-        with read_connection(journal.repo) as tx:
-            ids = list(
-                {
-                    ref.record_id
-                    for _, _, ref in walk_values(
-                        dict(
-                            context=context,
-                            authorization=authorization,
-                            parent_request_ref=parent_ref.model_dump(mode="json"),
-                        )
-                    )
-                    if isinstance(ref, RuntimeRef)
-                }
-            )
-            owners = (
-                query(
-                    tx,
-                    "SELECT entry_id FROM execution_entries WHERE project_id=:p AND run_id=:r AND archive_ids && CAST(:ids AS uuid[])",
-                    p=journal.project,
-                    r=run_id,
-                    ids=ids,
-                )
-                .scalars()
-                .all()
-            )
-            parents.update(owners)
-            if attempt_kind == "technical_retry":
-                target = one(
-                    tx,
-                    "SELECT entry_id FROM execution_entries WHERE project_id=:p AND run_id=:r AND attempt_id=:attempt ORDER BY revision DESC LIMIT 1",
-                    p=journal.project,
-                    r=run_id,
-                    attempt=parent["invocation_id"],
-                )
-                replacement = target["entry_id"] if target else None
-                if replacement:
-                    parents.add(replacement)
     ref = RuntimeRef(record_kind="tool_execution", record_id=uuid5(identity, "request"))
     request = dict(
         contract="model-request-v1",
@@ -134,8 +92,7 @@ def prepare(
         input_set_id=bound["set_id"],
         kind="attempt_prepared",
         attempt=invocation,
-        parents=tuple(parents),
-        objects=dict(request=obj),
+        objects=(obj,),
         views=(dict(record_id=str(ref.record_id), record_kind=ref.record_kind, payload=request),),
     )
     save(journal, step)

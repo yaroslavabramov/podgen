@@ -189,24 +189,18 @@ def publish(repo, tx, project, batch, *, identities=None):
                 insert_rows(tx, "runtime_records", runtime_group, json_columns=columns)
             if inserted:
                 publish_relations(tx, groups)
-            from .publication_scope import Append
+            from .publication_scope import AccessChange, Append
 
             invalidate_publication_facts(
                 repo,
                 tx,
-                effect=Append(
+                effect=AccessChange()
+                if any(row["audience"] == "evaluator" for row in (*inserted, *pending_runtime))
+                else Append(
                     artifacts=tuple(row["revision_id"] for row in inserted),
                     runtimes=tuple((project, row["record_id"]) for row in pending_runtime),
                 ),
             )
-            from .classification import classify_evaluator, classify_evaluator_batch
-
-            for row in inserted:
-                if row["audience"] == "evaluator":
-                    classify_evaluator(tx, project, artifact_id=row["revision_id"])
-            classified = [row["record_id"] for row in pending_runtime if row["audience"] == "evaluator"]
-            if classified:
-                classify_evaluator_batch(tx, project, classified)
             by_id = {row["revision_id"]: row for row in inserted}
             from .publication_plan import PublicationResult
 

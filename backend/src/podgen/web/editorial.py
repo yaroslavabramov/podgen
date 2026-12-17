@@ -37,9 +37,10 @@ def plan(repo, project, row):
     ref = next((ref for ref in reversed(refs) if ref.record_id in present), None)
     if ref is None:
         return None
-    clearance = journal.read(ref)
-    candidate, assessment = journal.read_many(
-        [RuntimeRef.model_validate(clearance[key]) for key in ("candidate_plan_ref", "plan_review_ref")]
+    clearance = repo.get_runtime(project, ref)
+    candidate, assessment = repo.get_runtime_many(
+        project,
+        [RuntimeRef.model_validate(clearance[key]) for key in ("candidate_plan_ref", "plan_review_ref")],
     )
     return dict(candidate=candidate["output"], review=assessment["output"])
 
@@ -57,9 +58,11 @@ def script(repo, project, row):
     for stage in reversed(stages):
         attempt = next((attempt for attempt in reversed(grouped[stage]) if attempt["output_record_id"]), None)
         if attempt:
-            record = journal.output(attempt)
+            record = repo.get_runtime(
+                project, RuntimeRef(record_kind="tool_execution", record_id=attempt["output_record_id"])
+            )
             if ref := record.get("last_script_ref"):
-                record = journal.read(RuntimeRef.model_validate(ref))
+                record = repo.get_runtime(project, RuntimeRef.model_validate(ref))
             if output := record.get("output"):
                 return _script_view(row, output, False)
     return None

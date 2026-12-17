@@ -10,11 +10,9 @@ from sqlalchemy import event
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.archive_authorization import archive_write
-from podgen.persistence.classification import protect_owned
 from podgen.persistence.database import query
 from podgen.persistence.publication_scope import AccessChange
 from podgen.persistence.read_authorization import (
-    authorization_state,
     authorized_read,
     invalidate_publication_facts,
 )
@@ -134,27 +132,6 @@ def test_targeted_topology_change_evicts_previously_committed_runtime_graph(repo
         archive_write(public, project, write)
 
 
-def test_direct_protect_owned_changes_access_but_empty_known_are_noops(repo, scope):
-    project, root = scope[0], ref()
-    blob = repo.save_blob(project, BytesIO(b"new owned protection"), "text/plain")
-    repo.append_runtime(project, root, dict(blob=blob.model_dump(mode="json")))
-    public = Repository(repo.database, repo.objects, repo.actor_id)
-
-    def write(tx):
-        with authorized_read(public, tx):
-            public._runtime(tx, project, root)
-            protect_owned(tx, project, {blob.sha256: root.record_id})
-            with pytest.raises(AccessDenied):
-                public._runtime(tx, project, root)
-            repo._runtime(tx, project, root)
-            key = "runtime", project, root.record_kind, root.record_id
-            for hashes in ({}, {blob.sha256: root.record_id}):
-                protect_owned(tx, project, hashes)
-                assert key in authorization_state(repo, tx).completed
-
-    archive_write(repo, project, write)
-
-
 @pytest.mark.parametrize("ending", ["rollback", "commit"])
 def test_archive_callback_cannot_end_its_root_transaction(repo, scope, ending):
     def write(tx):
@@ -201,7 +178,14 @@ def test_held_fact_objects_recheck_local_hits_after_savepoint_rollback(repo, sco
         append_runtime(repo, tx, project, root, dict(text="rolled back"))
         artifacts.expand([policy.ref.revision_id])
         runtimes.row(project, root)
-        protect_owned(tx, project, {blob.sha256: root.record_id})
+        append_runtime(
+            repo,
+            tx,
+            project,
+            RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
+            dict(blob=blob.model_dump(mode="json")),
+            audience="evaluator",
+        )
         artifacts.expand([policy.ref.revision_id])
         runtimes.row(project, root)
         blobs.load(project, [blob.storage_key])

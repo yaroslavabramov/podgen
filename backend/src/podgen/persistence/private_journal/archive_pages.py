@@ -6,9 +6,8 @@ from dataclasses import dataclass
 from itertools import batched
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from uuid import UUID
+from uuid import UUID, uuid5
 
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import query
 from podgen.persistence.read_authorization import checked_node, read_connection
 
@@ -22,7 +21,7 @@ BATCH = 64
 @dataclass(frozen=True)
 class Attempt:
     revision: int
-    turns: Path
+    turns: Path | None
     owners: tuple[UUID, ...]
 
 
@@ -40,7 +39,7 @@ def authorize_attempts(repo, project, run_id, ids):
 
 def _limits(tx, project, run_id, ids, directory):
     return {
-        row["id"]: Attempt(row["revision"], directory / str(row["id"]), ids)
+        row["id"]: Attempt(row["revision"], directory / str(row["id"]) if directory else None, ids)
         for row in query(
             tx,
             """SELECT a.id,
@@ -108,65 +107,57 @@ def snapshot(journal, run_id, roots, *, turns=()):
         yield result
 
 
-def _refs(events):
-    return [RuntimeRef(record_kind="tool_execution", record_id=row["record_id"]) for row in events]
-
-
-def _event_entries(repo, project, root, cursor, limits, bodies):
-    with read_connection(repo) as tx:
-        rows = metadata_access.attempt_entries(
-            repo,
-            tx,
-            project,
-            root["run_id"],
-            root["invocation_id"],
-            cursor,
-            limits.revision,
-            BATCH,
-            include_payload=bodies,
-        )
-        cursor = rows[-1]["revision"] if len(rows) == BATCH else limits.revision
-        return cursor, rows
-
-
-def _project_events(repo, project, run_id, selected, group, rows):
-    # A previous batch may have released this operation for a remote
-    # object. Only immutable entries can cross that boundary.
-    with read_connection(repo) as tx:
-        authorize_attempts(repo, project, run_id, selected.owners)
-        records = ExecutionArchiveAdapter(repo, project)._decode(
-            tx, rows, _refs(group), include_payload=True, remember_bodies=False
-        )
-        return [records[event["record_id"]][1] for event in group]
+def event_row(project, root, row):
+    return dict(
+        project_id=project,
+        invocation_id=root["invocation_id"],
+        event_id=uuid5(row["record_id"], "event/3"),
+        record_id=row["record_id"],
+        event_kind=row["event_kind"],
+        source_turn_index=row["source_turn_index"],
+        sequence=row["revision"] * 128 + row["position"],
+    )
 
 
 def event_batches(journal, root, limits, *, bodies=True):
-    """Page immutable events up to the captured journal revision."""
-    cursor = 0
-    while cursor < limits.revision:
-        cursor, rows = _event_entries(journal.repo, journal.project, root, cursor, limits, bodies)
-        from .state import event_rows
+    """Page by record within a stable upper bound, including multi-event steps."""
+    cursor = (0, -1)
+    repo, project = journal.repo, journal.project
 
-        events = event_rows(journal.project, root, rows)
-        for group in batched(events, BATCH):
-            page = [event for event, row in group]
+    while True:
+        with read_connection(repo) as tx:
+            rows = metadata_access.attempt_entries(
+                repo,
+                tx,
+                project,
+                root["run_id"],
+                root["invocation_id"],
+                cursor,
+                limits.revision,
+                BATCH,
+                include_payload=bodies,
+            )
+            if not rows:
+                return
+            authorize_attempts(repo, project, root["run_id"], limits.owners)
+            page = [event_row(project, root, row) for row in rows]
+            payloads = None
             if bodies:
-                selected = {row["entry_id"]: row for event, row in group}
-                yield (
-                    page,
-                    _project_events(
-                        journal.repo, journal.project, root["run_id"], limits, page, selected.values()
-                    ),
-                )
-            else:
-                authorize_attempts(journal.repo, journal.project, root["run_id"], limits.owners)
-                yield page, None
+                archive = ExecutionArchiveAdapter(repo, project)
+                payloads = [archive._decode(tx, row)[0] for row in rows]
+        yield page, payloads
+        if len(rows) < BATCH:
+            return
+        cursor = rows[-1]["revision"], rows[-1]["position"]
 
 
 def event_pages(journal, root):
-    with snapshot(journal, root["run_id"], [root]) as selected:
-        for events, _ in event_batches(journal, root, selected[root["invocation_id"]], bodies=False):
-            yield events
+    attempt = root["invocation_id"]
+    with read_connection(journal.repo) as tx:
+        authorize_attempts(journal.repo, journal.project, root["run_id"], [attempt])
+        limits = _limits(tx, journal.project, root["run_id"], [attempt], None)[attempt]
+    for events, _ in event_batches(journal, root, limits, bodies=False):
+        yield events
 
 
 def turn_pages(journal, root, selection=None):
@@ -175,7 +166,7 @@ def turn_pages(journal, root, selection=None):
         with snapshot(journal, root["run_id"], [root], turns=[identity]) as selected:
             yield from turn_pages(journal, root, selected[identity])
         return
-    if selection.turns.exists():
+    if selection.turns and selection.turns.exists():
         with selection.turns.open(encoding="utf-8") as stream:
             for page in batched(map(json.loads, stream), BATCH):
                 authorize_attempts(journal.repo, journal.project, root["run_id"], selection.owners)
