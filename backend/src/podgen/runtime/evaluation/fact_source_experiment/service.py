@@ -64,8 +64,7 @@ def run(
                 )
                 guard()
                 profile = manifest["source_tool_contract"]["retrieval"]
-                index = StreamingSearchIndex(journal, materials.shared_ref, profile, run_id=run_id)
-                index.access.run_id = run_id
+                index = StreamingSearchIndex(journal, run_id, profile)
                 corpus = SourceCorpus(materials, retrieval=profile, index=index, fact_input_mode=VERSION)
                 corpus.bind_execution(journal.execution, run_id)
                 corpus.material_resolver = ResearchMaterialResolver(journal, materials)

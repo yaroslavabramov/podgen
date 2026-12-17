@@ -31,13 +31,12 @@ def test_only_the_requested_section_page_opens_text(
     options = {}
     if indexed:
         journal, shared = admitted(repo, project)
-        run_id = uuid4()
         with text_projections():
-            build(journal, shared, {"S11": source}, TinyModels(), run_id=run_id)
+            build(journal, shared, {"S11": source}, TinyModels())
         profile = streaming_profile()
         options = dict(
             retrieval=profile,
-            index=StreamingSearchIndex(journal, shared, profile, run_id=run_id, reopen=True),
+            index=StreamingSearchIndex(journal, shared, profile, reopen=True),
         )
 
     text = verified_text(repo, project, source.text.reference, source.text.blob)

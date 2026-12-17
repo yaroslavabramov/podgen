@@ -124,7 +124,7 @@ def _line_sources(child, writing_runner, progress, guard):
         command = WritingRunCommand.model_validate(manifest["command"])
         materials = writing_runner.materials.load(command)
     resolver = writing_runner.materials.resolver(command, materials, manifest=manifest)
-    indexer = RunIndexer.for_run(journal, materials, manifest, run_id)
+    indexer = RunIndexer.for_run(journal, materials, manifest)
     reader = RunSourceReader(
         resolver, resolver.store(run_id), guard, admitted=indexer.add if indexer is not None else None
     )

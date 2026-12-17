@@ -24,7 +24,7 @@ def test_same_source_new_admission_binds_dependencies_without_reindexing(repo, s
     journal, reference = admitted(repo, project)
     network = TinyModels()
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: network)
-    index = StreamingSearchIndex(journal, reference, streaming_profile(), run_id=uuid4())
+    index = StreamingSearchIndex(journal, reference, streaming_profile())
     corpus = SourceCorpus(
         materials("Original bacteria source. " * 50), retrieval=streaming_profile(), index=index
     )

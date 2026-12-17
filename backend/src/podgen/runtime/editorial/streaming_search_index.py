@@ -19,23 +19,13 @@ WHERE = "project_id=:p AND shared_input_record_id=:r AND profile_sha256=:h"
 
 
 class StreamingSearchIndex:
-    def __init__(self, journal, shared_input_ref, profile, *, run_id=None, reopen=False):
-        from uuid import uuid5
-
-        scope = shared_input_ref
-        if run_id is not None:
-            scope = journal.record(
-                dict(
-                    contract="run-source-search-scope/1",
-                    run_id=str(run_id),
-                    shared_input_ref=shared_input_ref.model_dump(mode="json"),
-                ),
-                record_id=uuid5(run_id, "source-search-scope/1"),
-            )
+    def __init__(self, journal, owner, profile, *, reopen=False):
         self.journal, self.profile = journal, profile
         self.storage_profile = storage_profile(profile)
-        self.access = IndexAccess(journal, scope)
-        self.params = dict(p=journal.project, r=scope.record_id, h=digest(self.storage_profile))
+        self.access = IndexAccess(journal, owner)
+        self.params = dict(
+            p=journal.project, r=self.access.reference.record_id, h=digest(self.storage_profile)
+        )
         self.projections = DocumentProjection(self)
         self.registered_dependencies = set()
         self.document_keys = {}

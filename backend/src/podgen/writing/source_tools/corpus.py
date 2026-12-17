@@ -23,9 +23,10 @@ class SourceCorpus(SourceCatalog):
             if retrieval.get("version") == "hybrid-local/2":
                 from podgen.retrieval.streaming import StreamingSearch
 
-                index.access.admission_references.extend(
-                    row.reference for row in getattr(materials, "runtime_admissions", ())
-                )
+                if index.access.run_id is None:
+                    index.access.admission_references.extend(
+                        row.reference for row in getattr(materials, "runtime_admissions", ())
+                    )
                 self.retrieval = StreamingSearch(
                     self.documents, self.cards, retrieval, index=index, defer_indexing=defer_indexing
                 )
@@ -34,7 +35,7 @@ class SourceCorpus(SourceCatalog):
 
     def admit(self, admission):
         self._include(admission)
-        if self.retrieval is not None:
+        if self.retrieval is not None and self.retrieval.index.access.run_id is None:
             if admission.reference not in self.retrieval.index.access.admission_references:
                 self.retrieval.index.access.admission_references.append(admission.reference)
 

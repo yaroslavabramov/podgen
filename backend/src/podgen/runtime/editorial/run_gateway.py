@@ -10,12 +10,6 @@ from .contracts import RunFailure
 from .total_input_recovery import attempt_snapshot, effective_ceiling, effective_cost_limit
 
 
-def _index(journal, run, shared_ref, retrieval):
-    from .streaming_search_index import StreamingSearchIndex
-
-    return StreamingSearchIndex(journal, shared_ref, retrieval, run_id=run.command.run_id, reopen=run.resumed)
-
-
 def _corpus(journal, run, materials, source):
     contract = (
         source_tool_contract.from_manifest(run.manifest)
@@ -29,10 +23,11 @@ def _corpus(journal, run, materials, source):
         from podgen.writing.source_tools import SourceCorpus
 
         retrieval = contract.get("retrieval")
-        index = _index(journal, run, materials.shared_ref, retrieval) if retrieval is not None else None
-        # Bind provenance before the corpus can start lazy document/index preparation.
-        if index is not None:
-            index.access.run_id = command.run_id
+        index = None
+        if retrieval is not None:
+            from .streaming_search_index import StreamingSearchIndex
+
+            index = StreamingSearchIndex(journal, command.run_id, retrieval, reopen=run.resumed)
         corpus = SourceCorpus(materials, retrieval=retrieval, index=index, defer_indexing=True)
         if contract["version"] == source_tool_contract.CURRENT_RESEARCH_VERSION:
             corpus.material_resolver = source.resolver(command, materials, manifest=run.manifest)

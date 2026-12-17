@@ -35,6 +35,10 @@ its references in `writing_inputs`. Each resource appears once per run.
 PostgreSQL serializes additions under the project write lock. Retrying the
 same admission leaves the saved rows unchanged.
 
+The editor loads materials at start or resume. A successful research request
+adds only the new sources. Search pages belong to the writing manifest.
+Research can prepare vectors against a shared packet before writing resumes.
+
 Each writing step stores the last input ID it used. A composite foreign key
 ties that ID to the same project and run. A step includes only inputs up to
 that ID. Withdrawing a later source leaves earlier steps readable.

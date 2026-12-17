@@ -104,7 +104,7 @@ def main():
         documents,
         corpus.cards,
         deepcopy(legacy),
-        index=StreamingSearchIndex(journal, materials.shared_ref, deepcopy(legacy), run_id=run_id),
+        index=StreamingSearchIndex(journal, materials.shared_ref, deepcopy(legacy)),
         network=network,
     )
     from types import SimpleNamespace
@@ -121,7 +121,7 @@ def main():
         documents,
         corpus.cards,
         policy,
-        index=StreamingSearchIndex(journal, materials.shared_ref, policy, run_id=run_id),
+        index=StreamingSearchIndex(journal, materials.shared_ref, policy),
         network=network,
     )
     assert network.counts["passage_embeddings"] == before_embeddings == 0

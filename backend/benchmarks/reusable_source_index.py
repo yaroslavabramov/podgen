@@ -97,7 +97,7 @@ def measure(database, journal, reference, documents, network):
     tracemalloc.start()
     started = time.monotonic()
     try:
-        index = StreamingSearchIndex(journal, reference, streaming_profile(), run_id=uuid4())
+        index = StreamingSearchIndex(journal, reference, streaming_profile())
         search = StreamingSearch(documents, {}, streaming_profile(), index=index, network=network)
         page = search.search(
             SimpleNamespace(query="bacteria source", within=None, offset=0, result_version=None)

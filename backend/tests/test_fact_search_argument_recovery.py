@@ -2,12 +2,11 @@
 
 import json
 from copy import deepcopy
-from uuid import uuid4
 
 import httpx2
 import pytest
 
-from podgen.domain.errors import AccessDenied, Conflict
+from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import streaming_profile
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
@@ -27,9 +26,7 @@ from tests.support.source_tool_runtime import final
 def test_foreign_version_returns_tool_error_and_model_corrects_next_call(repo, scope, producer, monkeypatch):
     materials, _, _, _ = fixture(repo, scope, producer, monkeypatch)
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: TinyModels())
-    index = StreamingSearchIndex(
-        WritingJournal(repo, scope[0]), materials.shared_ref, streaming_profile(), run_id=uuid4()
-    )
+    index = StreamingSearchIndex(WritingJournal(repo, scope[0]), materials.shared_ref, streaming_profile())
     corpus = SourceCorpus(materials, retrieval=streaming_profile(), index=index)
     first_args = dict(query="mechanism", within=None, offset=0, result_version=None, aliases_of=None)
     foreign = corpus.execute("search_sources", first_args, read_id="E0")["result_version"]
@@ -40,7 +37,8 @@ def test_foreign_version_returns_tool_error_and_model_corrects_next_call(repo, s
     assert from_manifest(journal.snapshot)[KEY] == VERSION
     historical = deepcopy(journal.snapshot)
     historical["source_tool_contract"].pop(KEY)
-    assert KEY not in from_manifest(historical)
+    with pytest.raises(ContractError, match="durable_source_tool_definitions_changed"):
+        from_manifest(historical)
     body = bind(journal.request(journal.root), "fact-review", profile, contract)
     description = next(tool["description"] for tool in body["tools"] if tool.get("name") == "search_sources")
     assert "keep query and within exactly unchanged" in description

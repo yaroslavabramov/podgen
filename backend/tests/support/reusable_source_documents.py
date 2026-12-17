@@ -32,9 +32,9 @@ def retained_document(repo, project, producer, content):
     return doc
 
 
-def build(journal, ref, documents, network, *, run_id=None, profile=None):
+def build(journal, ref, documents, network, *, profile=None):
     profile = profile or streaming_profile()
-    index = StreamingSearchIndex(journal, ref, profile, run_id=run_id or uuid4())
+    index = StreamingSearchIndex(journal, ref, profile)
     return StreamingSearch(documents, {}, profile, index=index, network=network)
 
 

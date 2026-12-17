@@ -20,7 +20,7 @@ from tests.support.reusable_source_documents import (
     search_args,
     table_count,
 )
-from tests.support.source_search_index import admitted
+from tests.support.source_search_index import admitted, writing_run
 from tests.support.streaming_source_search import CharacterModels
 
 
@@ -29,7 +29,7 @@ def test_document_batch_is_one_insert_and_failed_batch_does_not_advance_cursor(r
 
     journal, ref = admitted(repo, scope[0])
     doc = document("Bacteria. " * 8)
-    index = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    index = StreamingSearchIndex(journal, ref, streaming_profile())
     index.begin_document("S1", doc, "en")
     key = index.document_keys["S1"]
     vector = np.eye(1, 384, dtype=np.float32)[0]
@@ -98,7 +98,7 @@ def test_two_batches_at_same_cursor_cannot_both_publish_distinct_ranges(repo, sc
 
     journal, ref = admitted(repo, scope[0])
     doc = document("Bacteria. " * 8)
-    index = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    index = StreamingSearchIndex(journal, ref, streaming_profile())
     index.begin_document("S1", doc, "en")
     ready = Barrier(2, timeout=10)
 
@@ -124,10 +124,10 @@ def test_second_run_reuses_document_vectors_but_not_local_source_labels(repo, sc
     journal, ref = admitted(repo, scope[0])
     network = TinyModels()
     doc = document("Bacteria source exact. " * 500)
-    first = build(journal, ref, {"S63": doc}, network)
+    first = build(journal, writing_run(journal, ref), {"S63": doc}, network)
     emitted = network.embedded
     chunks = table_count(repo, scope[0], "source_search_document_chunks")
-    second = build(journal, ref, {"S7": doc}, network)
+    second = build(journal, writing_run(journal, ref), {"S7": doc}, network)
     assert network.embedded == emitted > 0
     assert table_count(repo, scope[0], "source_search_documents") == 1
     assert table_count(repo, scope[0], "source_search_document_chunks") == chunks
@@ -145,15 +145,17 @@ def test_second_run_reuses_document_vectors_but_not_local_source_labels(repo, sc
 def test_identical_added_ids_in_two_runs_never_alias_different_documents(repo, scope):
     journal, ref = admitted(repo, scope[0])
     network = TinyModels()
-    first_run = uuid4()
-    first = build(journal, ref, {"S63": document("Alpha-only experiment.")}, network, run_id=first_run)
-    second = build(journal, ref, {"S63": document("Beta-only independently retained.")}, network)
+    run = writing_run(journal, ref)
+    first = build(journal, run, {"S63": document("Alpha-only experiment.")}, network)
+    second = build(
+        journal, writing_run(journal, ref), {"S63": document("Beta-only independently retained.")}, network
+    )
     assert table_count(repo, scope[0], "source_search_documents") == 2
     for current, word, absent in ((first, "Alpha", "Beta"), (second, "Beta", "Alpha")):
         hits = current.search(search_args(word))["hits"]
         assert hits and all(word in h["preview"] and absent not in h["preview"] for h in hits)
     version = first.search(search_args("Alpha"))["result_version"]
-    changed = build(journal, ref, {"S63": document("Changed in-place")}, network, run_id=first_run)
+    changed = build(journal, run, {"S63": document("Changed in-place")}, network)
     args = search_args("Alpha")
     args.result_version = version
     with pytest.raises(Conflict, match="document_binding_changed"):
@@ -194,7 +196,7 @@ def test_interrupted_document_resumes_across_runs_without_reembedding_committed_
     journal, ref = admitted(repo, scope[0])
     doc = document("Exact bacteria record. " * 1000)
     profile, network = streaming_profile(), CharacterModels()
-    first = StreamingSearchIndex(journal, ref, profile, run_id=uuid4())
+    first = StreamingSearchIndex(journal, ref, profile)
     network.fail_at = 2
     with pytest.raises(RuntimeError, match="interrupted inference"):
         StreamingSearch({"S1": doc}, {}, profile, index=first, network=network)
@@ -213,8 +215,8 @@ def test_interrupted_document_resumes_across_runs_without_reembedding_committed_
 def test_competing_builder_is_explicitly_busy_without_duplicate_inference(repo, scope):
     journal, ref = admitted(repo, scope[0])
     doc = document("Bacteria retained source.")
-    a = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
-    b = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    a = StreamingSearchIndex(journal, ref, streaming_profile())
+    b = StreamingSearchIndex(journal, ref, streaming_profile())
     with a.document("S1", doc, "en"):
         with pytest.raises(RetrievalUnavailable, match="document_build_busy"):
             with b.document("S2", doc, "en"):
@@ -228,21 +230,19 @@ def test_persisted_pages_survive_corpus_growth_and_document_reuse(repo, scope):
     # collapses into one passage group under the published diversity policy.
     doc = document(" ".join(f"bacteria specimen{i} measurement{i} location{i}." for i in range(500)))
     network = CharacterModels()
-    run = uuid4()
-    first = build(journal, ref, {"S1": doc}, network, run_id=run)
+    run = writing_run(journal, ref)
+    first = build(journal, run, {"S1": doc}, network)
     page = first.search(search_args())
     assert page["next_offset"] is not None
     args = SimpleNamespace(
         query="bacteria", within=None, offset=page["next_offset"], result_version=page["result_version"]
     )
     next_page = first.search(args)
-    reopened = build(
-        journal, ref, {"S1": doc, "S2": document("New bacteria discovery.")}, network, run_id=run
-    )
+    reopened = build(journal, run, {"S1": doc, "S2": document("New bacteria discovery.")}, network)
     emitted = network.embedded
     assert reopened.search(args) == next_page
     assert network.embedded == emitted  # stable version neither re-embeds query nor reranks
-    other = build(journal, ref, {"S99": doc}, network)
+    other = build(journal, writing_run(journal, ref), {"S99": doc}, network)
     with pytest.raises(Conflict, match="result_version_mismatch"):
         other.search(args)
 

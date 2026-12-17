@@ -160,7 +160,7 @@ def test_streaming_report_scope_is_rejected_before_search(research_materials, qu
 
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: TinyModels())
     index = CountingIndex()
-    index.access = SimpleNamespace(admission_references=[])
+    index.access = SimpleNamespace(run_id=None, admission_references=[])
     index.check_access = lambda: None
     corpus = SourceCorpus(
         research_materials, fact_input_mode=mode.VERSION, retrieval=streaming_profile(), index=index

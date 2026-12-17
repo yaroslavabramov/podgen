@@ -51,8 +51,7 @@ def bound_corpus(repo, scope, monkeypatch, count, *, defer_indexing=False):
     repo.append_runtime(project, source, dict(blobs=[blob.model_dump(mode="json") for blob in blobs]))
     journal.execution.prepare(run, generation=[source])
     profile = streaming_profile()
-    index = StreamingSearchIndex(journal, source, profile, run_id=run)
-    index.access.run_id = run
+    index = StreamingSearchIndex(journal, run, profile)
     packet = SimpleNamespace(documents=[], dossier=SimpleNamespace(knowledge_cards=[]))
     materials = SimpleNamespace(packet=packet, documents=[], runtime_admissions=[])
     for i, blob in enumerate(blobs, 1):
@@ -93,6 +92,28 @@ def test_bounded_setup_and_tools_share_decisions_and_keep_separate_rankings(repo
         "search_sources", dict(arguments, result_version=hits["result_version"]), read_id="E3"
     )
     assert saved == hits and models.embedded == emitted
+
+
+def test_writing_runs_share_vectors_but_each_manifest_owns_its_pages(repo, scope, monkeypatch):
+    first, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
+    args = dict(query="bacteria", within=None, offset=0, result_version=None)
+    page = first.execute("search_sources", args, read_id="E1")
+    second, models, _ = bound_corpus(repo, scope, monkeypatch, 1)
+    assert models.embedded == 0
+    with pytest.raises(Conflict, match="source_search_result_version_mismatch"):
+        second.execute("search_sources", dict(args, result_version=page["result_version"]), read_id="E2")
+    assert second.execute("search_sources", args, read_id="E3")["hits"]
+    with repo.database.transaction() as tx:
+        assert (
+            query(
+                tx,
+                """SELECT count(*) FROM source_search_results r
+            JOIN evaluation_writing_runs w ON w.project_id=r.project_id AND w.manifest_id=r.shared_input_record_id
+            WHERE r.project_id=:p""",
+                p=scope[0],
+            ).scalar_one()
+            == 2
+        )
 
 
 def test_writer_indexes_once_on_first_ranked_query(repo, scope, monkeypatch):
@@ -142,7 +163,7 @@ def test_locked_read_releases_before_remote_io_and_rechecks_on_return(
 
 def test_stale_cursor_rolls_back_every_sibling_in_one_publication(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    index = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    index = StreamingSearchIndex(journal, ref, streaming_profile())
     docs = [(f"S{i}", document(f"Source {i} observation"), "en") for i in range(2)]
     updates = [
         InferenceBatch(key, doc, code, 0, 8, [(0, 8)], [doc.text[:8]], np.eye(1, 384))
@@ -165,8 +186,8 @@ def test_stale_cursor_rolls_back_every_sibling_in_one_publication(repo, scope):
 
 def test_partial_lock_attempt_releases_every_new_session_lock(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    first = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
-    second = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    first = StreamingSearchIndex(journal, ref, streaming_profile())
+    second = StreamingSearchIndex(journal, ref, streaming_profile())
     docs = [(f"S{i}", document(f"Source {i} observation"), "en") for i in range(2)]
     with first.document(*docs[0]):
         with pytest.raises(RetrievalUnavailable, match="document_build_busy"), second.claim_documents(docs):

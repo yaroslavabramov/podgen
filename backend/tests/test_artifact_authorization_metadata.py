@@ -210,7 +210,7 @@ def test_real_source_with_catalog_configuration_keeps_blob_owners_and_local_purg
     root = RuntimeRef(record_kind="user_input", record_id=uuid4())
     repo.append_runtime(project, root, dict(input_ref=parent.ref.model_dump(mode="json")))
     journal = WritingJournal(repo, project)
-    index = StreamingSearchIndex(journal, root, streaming_profile(), run_id=uuid4())
+    index = StreamingSearchIndex(journal, root, streaming_profile())
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: TinyModels())
     corpus = SourceCorpus(materials(text), retrieval=streaming_profile(), index=index)
     with index.access.transaction() as (_, hashes):

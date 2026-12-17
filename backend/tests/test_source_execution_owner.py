@@ -63,7 +63,7 @@ def test_indexed_search_does_not_hold_a_source_snapshot_during_inference(repo, s
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: network)
     journal, ref = admitted(repo, scope[0])
     profile = streaming_profile()
-    index = StreamingSearchIndex(journal, ref, profile, run_id=uuid4())
+    index = StreamingSearchIndex(journal, ref, profile)
     corpus = SourceCorpus(data, retrieval=profile, index=index)
     query, rerank = network.query, network.rerank
     phases = []

@@ -341,7 +341,7 @@ def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, pro
 
     def stage_search(network):
         monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: network)
-        index = StreamingSearchIndex(journal, materials.shared_ref, profile, run_id=run_id)
+        index = StreamingSearchIndex(journal, materials.shared_ref, profile)
         return SourceCorpus(materials, retrieval=profile, index=index)
 
     stage_search(TinyModels())  # The planner's first stage indexed the original dossier.
@@ -361,9 +361,7 @@ def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, pro
         ),
     )
     network = TinyModels()
-    indexer = RunIndexer(
-        StreamingSearchIndex(journal, materials.shared_ref, profile, run_id=run_id), profile, network
-    )
+    indexer = RunIndexer(StreamingSearchIndex(journal, materials.shared_ref, profile), profile, network)
     reader = RunSourceReader(resolver, resolver.store(run_id), admitted=indexer.add)
     answer = json.dumps(
         dict(findings=[finding("Hedgehog", "https://example.com/new", "Ёжик и точные часы.")], leads=[])

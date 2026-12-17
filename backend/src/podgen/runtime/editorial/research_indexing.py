@@ -24,7 +24,7 @@ class RunIndexer:
         self.diagnostics = []
 
     @classmethod
-    def for_run(cls, journal, materials, manifest, run_id):
+    def for_run(cls, journal, materials, manifest):
         from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
         from podgen.runtime.requests.source_tool_contract import from_manifest
 
@@ -32,7 +32,7 @@ class RunIndexer:
         if not retrieval or retrieval.get("version") != "hybrid-local/2":
             return None
         index = StreamingSearchIndex(
-            journal, materials.shared_ref, retrieval, run_id=run_id, reopen=bool(materials.runtime_admissions)
+            journal, materials.shared_ref, retrieval, reopen=bool(materials.runtime_admissions)
         )
         return cls(index, retrieval)
 

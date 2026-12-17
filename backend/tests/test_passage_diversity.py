@@ -6,7 +6,6 @@ import re
 from contextlib import contextmanager
 from copy import deepcopy
 from types import SimpleNamespace
-from uuid import uuid4
 
 import numpy as np
 import pytest
@@ -293,7 +292,7 @@ def test_alias_expansion_does_not_rescan_the_document_index(repo, scope, monkeyp
     from podgen.runtime.editorial import source_search_access
 
     journal, ref = admitted(repo, scope[0])
-    index = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    index = StreamingSearchIndex(journal, ref, streaming_profile())
     docs = {f"S{i}": document(f"needle document {i}") for i in range(8)}
     models = TinyModels()
     StreamingSearch(docs, {}, streaming_profile(), index=index, network=models)
@@ -324,14 +323,13 @@ def test_alias_expansion_does_not_rescan_the_document_index(repo, scope, monkeyp
 
 def test_policy_switch_reuses_vectors_and_rejects_cross_policy_result_versions(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    run = uuid4()
     network = TinyModels()
     docs = {"S1": document("Original needle evidence. " * 80)}
     old = StreamingSearch(
         docs,
         {},
         deepcopy(STREAMING_PROFILE),
-        index=StreamingSearchIndex(journal, ref, deepcopy(STREAMING_PROFILE), run_id=run),
+        index=StreamingSearchIndex(journal, ref, deepcopy(STREAMING_PROFILE)),
         network=network,
     )
     args = SimpleNamespace(query="needle", within=None, offset=0, result_version=None)
@@ -341,7 +339,7 @@ def test_policy_switch_reuses_vectors_and_rejects_cross_policy_result_versions(r
         docs,
         {},
         streaming_profile(),
-        index=StreamingSearchIndex(journal, ref, streaming_profile(), run_id=run),
+        index=StreamingSearchIndex(journal, ref, streaming_profile()),
         network=network,
     )
     assert network.embedded == emitted

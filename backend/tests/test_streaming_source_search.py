@@ -2,7 +2,6 @@
 
 from collections import Counter
 from types import SimpleNamespace
-from uuid import uuid4
 
 import numpy as np
 import pytest
@@ -12,7 +11,7 @@ from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from tests.source_search_support import TinyModels
-from tests.support.source_search_index import admitted
+from tests.support.source_search_index import admitted, writing_run
 from tests.support.streaming_source_search import CharacterModels, CountingIndex
 
 
@@ -47,8 +46,7 @@ def test_corpus_above_all_three_old_limits_never_materializes_global_chunks_or_v
 
 def test_real_sql_batch_resume_publishes_only_complete_documents_and_keeps_result_pages(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    run = uuid4()
-    index = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=run)
+    index = StreamingSearchIndex(journal, ref, streaming_profile())
     text = "Exact bacteria source. " * 1000
     doc = SimpleNamespace(title="Record", text=text, digest="a" * 64)
     network = CharacterModels()
@@ -65,7 +63,7 @@ def test_real_sql_batch_resume_publishes_only_complete_documents_and_keeps_resul
         {"S1": doc},
         {},
         streaming_profile(),
-        index=StreamingSearchIndex(journal, ref, streaming_profile(), run_id=run),
+        index=StreamingSearchIndex(journal, ref, streaming_profile()),
         network=network,
     )
     assert network.embedded == emitted
@@ -87,8 +85,8 @@ def test_real_sql_batch_resume_publishes_only_complete_documents_and_keeps_resul
 
 def test_added_source_ids_are_isolated_between_runs_sharing_one_frozen_input(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    a = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
-    b = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    a = StreamingSearchIndex(journal, writing_run(journal, ref), streaming_profile())
+    b = StreamingSearchIndex(journal, writing_run(journal, ref), streaming_profile())
     network = TinyModels()
     first = StreamingSearch(
         {"S63": SimpleNamespace(title="A", text="Alpha document exact.", digest="a" * 64)},
@@ -126,7 +124,7 @@ class TailText(VirtualText):
 
 def test_real_sql_search_retrieves_and_pages_a_needle_beyond_every_old_corpus_limit(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    index = StreamingSearchIndex(journal, ref, streaming_profile(), run_id=uuid4())
+    index = StreamingSearchIndex(journal, ref, streaming_profile())
     documents = {
         f"S{i}": SimpleNamespace(title=f"Small record {i}", text=VirtualText(10), digest=f"{i:064x}")
         for i in range(1, 66)

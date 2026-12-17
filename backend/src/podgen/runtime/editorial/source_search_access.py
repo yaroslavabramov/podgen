@@ -1,10 +1,11 @@
 """Live source authorization and withdrawal serialization for project-local retrieval projections."""
 
 from contextlib import contextmanager
+from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from podgen.domain.contracts.common import BlobRef
+from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
@@ -19,11 +20,20 @@ def _acquire(repo):
 
 
 class IndexAccess:
-    def __init__(self, journal, shared_input_ref):
-        self.journal, self.reference = journal, shared_input_ref
+    def __init__(self, journal, owner: UUID | RuntimeRef):
+        from .contracts import run_manifest_ref
+
+        self.journal = journal
         self.source_hashes = set()
         self.admission_references = []
-        self.run_id = None
+        # Before writing, research can index a packet directly. Once writing
+        # starts its manifest owns ranking pages and its admitted inputs own access.
+        if isinstance(owner, UUID):
+            self.run_id = owner
+            self.reference = run_manifest_ref(owner)
+        else:
+            self.run_id = None
+            self.reference = owner
 
     def transaction(self):
         return self._locked(self._authorize)

@@ -153,8 +153,7 @@ class Trial:
         if kind == "partition":
             return ModelGateway(journal, self.factory)
         retrieval = self.contract["retrieval"]
-        index = StreamingSearchIndex(journal, case.materials.shared_ref, retrieval, run_id=run_id)
-        index.access.run_id = run_id
+        index = StreamingSearchIndex(journal, run_id, retrieval)
         corpus = SourceCorpus(
             case.materials, retrieval=retrieval, index=index, fact_input_mode=fact_source_mode.VERSION
         )
