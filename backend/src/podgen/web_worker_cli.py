@@ -54,7 +54,6 @@ def build_worker(config, database, objects, *, command_slots, preview_slots):
         database,
         objects,
         local=local,
-        limits=config.limits,
         paid=config.enable_paid_actions,
         previews=config.enable_paid_previews,
     )

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import ClassVar, Literal
 from uuid import UUID
 
-from pydantic import Field, TypeAdapter
+from pydantic import Field
 
 from podgen.domain.canonical import load_unique_json
 from podgen.domain.errors import ContractError
@@ -58,20 +58,16 @@ class WebConfig(PresetSelection):
 class WorkerInstallation(Input):
     mode: Literal["hosted"]
     objects: dict
-    limits: GenerationLimits | None = None
 
 
 class Installation(WorkerInstallation):
+    limits: GenerationLimits | None = None
     provider: Provider
     presets_file: str = Field(min_length=1)
     bundle_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     registration: Literal["closed", "open"] = "closed"
     traffic: TrafficLimits = Field(default_factory=TrafficLimits)
     approved_subjects: list[str] = Field(default_factory=list)
-
-
-# Older CLI deployments pass the full installation to both processes.
-_WORKER_SETTINGS = TypeAdapter(WorkerInstallation | Installation)
 
 
 @dataclass(frozen=True)
@@ -106,7 +102,7 @@ class HostedConfig:
     @classmethod
     def load(cls, root, raw, paid, previews, *, worker):
         if worker:
-            settings = _WORKER_SETTINGS.validate_python(raw)
+            settings = WorkerInstallation.model_validate(raw)
             browser = dict(provider=None, client_secret=None, bundle=None, bundle_hash=None)
         else:
             settings = Installation.model_validate(raw)
@@ -115,7 +111,10 @@ class HostedConfig:
             ).check()
             if bundle.fingerprint != settings.bundle_hash:
                 raise ContractError("workspace_bundle_mismatch")
+            if (paid or previews) and settings.limits is None:
+                raise ContractError("generation_limits_required")
             browser = dict(
+                limits=settings.limits,
                 provider=settings.provider,
                 client_secret=runtime_value("PODGEN_OIDC_CLIENT_SECRET"),
                 bundle=bundle,
@@ -124,14 +123,11 @@ class HostedConfig:
                 traffic=settings.traffic,
                 approved_subjects=frozenset(settings.approved_subjects),
             )
-        if (paid or previews) and settings.limits is None:
-            raise ContractError("generation_limits_required")
         return cls(
             database_url=runtime_value("PODGEN_DATABASE_URL"),
             objects=parse_storage(settings.objects, hosted=True),
             enable_paid_actions=paid,
             enable_paid_previews=previews,
-            limits=settings.limits,
             **browser,
         )
 

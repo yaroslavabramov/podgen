@@ -40,7 +40,7 @@ def operator(operator, request):
 
 @pytest.fixture
 def preview(platform, issuer, database, repo, monkeypatch):
-    queue = DeliveryDriver(database, repo.objects, limits=platform.state.config.limits, previews=True)
+    queue = DeliveryDriver(database, repo.objects, previews=True)
     with isolate_queue(database), client(platform) as browser:
         session = login(browser, issuer)
         root = prefix(session)

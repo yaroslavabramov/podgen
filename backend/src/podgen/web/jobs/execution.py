@@ -19,17 +19,14 @@ class JobExecution:
         objects,
         *,
         local=None,
-        limits=None,
         paid=False,
         previews=False,
         poll_seconds=15,
     ):
-        if local is None and (paid or previews) and limits is None:
-            raise ValueError("generation_limits_required")
         if poll_seconds <= 0:
             raise ValueError("invalid_worker_intervals")
         self.database, self.objects = database, objects
-        self.local, self.limits = local, limits
+        self.local = local
         self.paid, self.previews = paid, previews
         self.poll_seconds = poll_seconds
 

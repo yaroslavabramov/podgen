@@ -132,7 +132,7 @@ def test_hosted_recognition_retry(platform, issuer, database, repo, monkeypatch,
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: models)
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
-    queue = DeliveryDriver(database, repo.objects, limits=platform.state.config.limits, paid=True)
+    queue = DeliveryDriver(database, repo.objects, paid=True)
     with isolate_queue(database), client(platform) as browser:
         session = login(browser, issuer)
         project = UUID(session["workspaces"][0]["project_id"])

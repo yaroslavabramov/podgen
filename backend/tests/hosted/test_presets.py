@@ -2,6 +2,7 @@ import json
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
 
 from podgen.domain.errors import ContractError
 from podgen.domain.references import walk_values
@@ -85,8 +86,8 @@ def test_separate_hosted_runtime_settings(issuer, monkeypatch, tmp_path, bundle)
     with pytest.raises(ContractError, match="generation_limits_required"):
         WebConfig.load(path, enable_paid_actions=True)
     monkeypatch.delenv("PODGEN_OIDC_CLIENT_SECRET")
-    worker = WebConfig.load(path, worker=True)
-    assert worker.hosted and worker.client_secret is None and worker.bundle is None
+    with pytest.raises(ValidationError):
+        WebConfig.load(path, worker=True)
     path.write_text(json.dumps(dict(raw, bundle_hash="0" * 64)))
     with pytest.raises(ContractError, match="workspace_bundle_mismatch"):
         WebConfig.load(path)

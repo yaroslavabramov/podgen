@@ -130,13 +130,15 @@ to withdraw access. Keep provider endpoints and identity settings off workers.
 
 ```sh
 umask 077
-jq '{mode,objects,limits}' "$PODGEN_CONFIG_DIR/podgen.json" > "$PODGEN_CONFIG_DIR/worker.json"
+jq '{mode,objects}' "$PODGEN_CONFIG_DIR/podgen.json" > "$PODGEN_CONFIG_DIR/worker.json"
 ```
 
 ## Generation limits and upgrades
 
 Only the owner and editors can start provider work. Viewers cannot submit it.
-On both services, set the top-level field `limits` before enabling generation.
+Set `limits` in the API configuration before enabling generation. The API
+checks the order before enqueueing it. Workers use the approved amounts stored
+with the episode or preview and check the spending switch on delivery.
 The exact schema is [GenerationLimits](../../backend/src/podgen/web/limits.py).
 Set ceilings for duration, research jobs, writing, synthesis, verification,
 previews and repair batches. Dollar limits apply to provider operations.
@@ -145,7 +147,8 @@ paid submissions. Native intents and receipts determine which work may resume.
 There is no per-provider request counter.
 
 Before upgrading to 0068, drain workers, back up the database, and remove
-`max_dispatches` from both configurations. This migration drops the unused
+`max_dispatches` from the API configuration. Rebuild `worker.json` with just
+`mode` and `objects` as shown above. This migration drops the unused
 outbox and duplicate dispatch registry. Complete existing repair batches before
 the upgrade. Deploy matching services and reapply `deploy/privileges.sql`.
 

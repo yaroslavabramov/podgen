@@ -76,8 +76,8 @@ def test_budget_retry_preserves_authorized_work(platform, issuer, database, repo
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: model)
     monkeypatch.setattr(providers, "audio_transport", Speech)
-    queue = DeliveryDriver(database, repo.objects, limits=platform.state.config.limits, paid=True)
-    limits = queue.limits
+    queue = DeliveryDriver(database, repo.objects, paid=True)
+    limits = platform.state.config.limits
     limits.max_writing_total_usd = "3.250000999" if allowed else "0.851"
     with isolate_queue(database), client(platform) as browser:
         session = login(browser, issuer)

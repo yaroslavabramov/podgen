@@ -15,7 +15,7 @@ from tests.support.delivery import DeliveryDriver
 from tests.support.episode_audio import LongScriptProvider, Recognizer
 from tests.support.web_worker import saved
 
-from .generation_support import policy, prepare_episode, submit, verified
+from .generation_support import prepare_episode, submit, verified
 from .queue_support import isolate_queue
 from .support import sign_in, workspace
 
@@ -48,7 +48,7 @@ def reviewed_episode(database, repo, producer, monkeypatch):
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
     monkeypatch.setattr(providers, "recognition_transport", lambda _: recognizer)
     workspace_settings = prepare_episode(store, config)
-    queue = DeliveryDriver(database, repo.objects, limits=policy(), paid=True)
+    queue = DeliveryDriver(database, repo.objects, paid=True)
     worker = Worker(queue)
 
     with isolate_queue(database):

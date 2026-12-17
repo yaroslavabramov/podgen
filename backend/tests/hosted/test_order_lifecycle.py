@@ -54,9 +54,7 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: models)
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
-    queue = JobExecution(
-        database, repo.objects, limits=platform.state.config.limits, paid=True, poll_seconds=0.15
-    )
+    queue = JobExecution(database, repo.objects, paid=True, poll_seconds=0.15)
     deliveries = SimpleQueue()
     worker = Worker(queue, observe=lambda job, result, _: deliveries.put((job, result)))
     with (

@@ -13,7 +13,7 @@ from podgen.web.jobs import JobStopped
 from tests.support.delivery import DeliveryDriver
 from tests.support.web_worker import expire, saved
 
-from .generation_support import offer_for, policy, prepare_episode, submit
+from .generation_support import offer_for, prepare_episode, submit
 from .queue_support import isolate_queue
 from .repair_support import reviewed_episode as reviewed_episode
 
@@ -24,7 +24,7 @@ def test_repair_requires_approved_attempt_and_current_finding(database, repo, pr
     settings = prepare_episode(store, config)
     journal = ProductionJournal(store.repo, project, config.run_id)
     audio = AudioJournal(store.repo, project, uuid5(config.run_id, "audio-render/2"))
-    queue = DeliveryDriver(database, repo.objects, limits=policy(), paid=True)
+    queue = DeliveryDriver(database, repo.objects, paid=True)
     audit = str(uuid4())
     assembly = audio.put("assembly", dict(contract="test-assembly/1")).model_dump(mode="json")
     master = dict(kind="assembly", ref=assembly)

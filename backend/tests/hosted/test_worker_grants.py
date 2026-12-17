@@ -31,7 +31,7 @@ def team(database, repo, producer, monkeypatch):
     memberships.change(owner, account, MemberChange(role="editor", expected_revision=0))
     editor = workspace(database, repo.objects, secret, owner.project)
     config, *_ = setup_episode(owner.repo, (owner.project, None), producer, monkeypatch, enable_browser=False)
-    q = DeliveryDriver(database, repo.objects, limits=policy(), paid=True, previews=True)
+    q = DeliveryDriver(database, repo.objects, paid=True, previews=True)
     with isolate_queue(database):
         yield (
             owner,

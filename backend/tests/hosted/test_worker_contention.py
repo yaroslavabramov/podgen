@@ -104,7 +104,6 @@ def test_acceptance_can_finish_during_another_workspaces_production(database, re
     from podgen.web.jobs import CONTROL
     from tests.support.delivery import DeliveryDriver
 
-    from .generation_support import policy
     from .queue_support import isolate_queue
     from .support import sign_in, workspace
 
@@ -136,7 +135,7 @@ def test_acceptance_can_finish_during_another_workspaces_production(database, re
         if job["operation"] == "accept" and job["kind"] == CONTROL.kind and result["status"] == "succeeded":
             accepted.set()
 
-    queue = DeliveryDriver(database, repo.objects, paid=True, limits=policy())
+    queue = DeliveryDriver(database, repo.objects, paid=True)
     first, second = (workspace(database, repo.objects, sign_in(database)) for _ in range(2))
     with isolate_queue(database), running(Worker(queue, executor=execute, observe=observe)) as worker:
         try:
