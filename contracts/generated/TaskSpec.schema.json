@@ -1,33 +1,4 @@
 {
-  "$defs": {
-    "OperationalLimits": {
-      "additionalProperties": false,
-      "properties": {
-        "max_model_calls": {
-          "exclusiveMinimum": 0,
-          "title": "Max Model Calls",
-          "type": "integer"
-        },
-        "max_tool_calls": {
-          "exclusiveMinimum": 0,
-          "title": "Max Tool Calls",
-          "type": "integer"
-        },
-        "max_elapsed_seconds": {
-          "exclusiveMinimum": 0,
-          "title": "Max Elapsed Seconds",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "max_model_calls",
-        "max_tool_calls",
-        "max_elapsed_seconds"
-      ],
-      "title": "OperationalLimits",
-      "type": "object"
-    }
-  },
   "additionalProperties": false,
   "properties": {
     "task_id": {
@@ -126,8 +97,10 @@
       "title": "Unresolved Context",
       "type": "array"
     },
-    "operational_limits": {
-      "$ref": "#/$defs/OperationalLimits"
+    "max_elapsed_seconds": {
+      "exclusiveMinimum": 0,
+      "title": "Max Elapsed Seconds",
+      "type": "integer"
     }
   },
   "required": [
@@ -140,7 +113,7 @@
     "allowed_actions",
     "output_kind",
     "unresolved_context",
-    "operational_limits"
+    "max_elapsed_seconds"
   ],
   "title": "TaskSpec",
   "type": "object"

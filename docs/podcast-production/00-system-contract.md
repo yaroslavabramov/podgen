@@ -84,8 +84,7 @@ TaskSpec = {
   input_manifest_id: UUID, acceptance_questions: string[],
   allowed_actions: string[], output_kind: ArtifactKind,
   unresolved_context: string[],
-  operational_limits: {max_model_calls: integer, max_tool_calls: integer,
-                       max_elapsed_seconds: integer}
+  max_elapsed_seconds: integer
 }
 TaskResult = {
   task_id: UUID,

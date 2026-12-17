@@ -43,12 +43,6 @@ class InputManifest(Contract):
     model_profile_ref: ArtifactRef
 
 
-class OperationalLimits(Contract):
-    max_model_calls: PositiveInt
-    max_tool_calls: PositiveInt
-    max_elapsed_seconds: PositiveInt
-
-
 class TaskSpec(Contract):
     task_id: UUID
     role: Text
@@ -59,7 +53,7 @@ class TaskSpec(Contract):
     allowed_actions: list[str]
     output_kind: ArtifactKind
     unresolved_context: list[str]
-    operational_limits: OperationalLimits
+    max_elapsed_seconds: PositiveInt
 
 
 class TaskResult(Contract):

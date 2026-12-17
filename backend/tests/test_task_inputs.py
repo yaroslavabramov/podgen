@@ -61,7 +61,7 @@ def test_new_source_and_search_metadata_have_exact_immutable_manifest_chain(repo
         allowed_actions=[],
         output_kind="ScriptRevision",
         unresolved_context=[],
-        operational_limits=dict(max_model_calls=2, max_tool_calls=4, max_elapsed_seconds=60),
+        max_elapsed_seconds=60,
     )
     inputs = TaskInputs(repo)
     inputs.create_task(f.project, task, manifest)

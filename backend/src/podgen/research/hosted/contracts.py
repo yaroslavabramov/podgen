@@ -91,7 +91,6 @@ class Approval(Contract):
     reason: Text
     # The provider determines work performed within one job. This is not a USD cap.
     accepts_variable_provider_cost: Literal[True]
-    max_submissions: Literal[1] = 1
 
 
 TERMINAL_STATUSES = {
