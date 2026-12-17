@@ -84,8 +84,6 @@ def recovered_repair(monkeypatch):
     def handler(request):
         nonlocal refused
         payload = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         sent.append(payload)
         turn = int(payload["metadata"]["podgen_source_turn"])
         if turn == 9 and not refused:

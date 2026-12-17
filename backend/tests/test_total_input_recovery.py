@@ -1,4 +1,4 @@
-"""Explicit total-input recovery resumes a counted physical turn without repaying its prefix."""
+"""Explicit total-input recovery resumes an unsent turn without repaying its prefix."""
 
 from copy import deepcopy
 from types import SimpleNamespace

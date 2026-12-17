@@ -1,4 +1,4 @@
-"""Unbounded semantic research task over durable counted turns and explicit model windows."""
+"""Unbounded semantic research task over saved turns and explicit model windows."""
 
 import json
 from copy import deepcopy
@@ -134,13 +134,11 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
     from podgen.writing.prompts.research_runtime import from_manifest as runtime_texts
 
     context = ResearchContext(
-        gateway,
+        journal,
         root,
         profile,
         task,
         history,
-        guard,
-        original_record=original_record,
         history_view=contract.get("history_view"),
         runtime_texts=runtime_texts(manifest_snapshot),
     )
@@ -169,6 +167,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         getattr(guard, "checkpoint", guard)()
         retry_first = bool(root.get("attempt_index", 0) and index == start_turn)
         restoring = retained is not None and index == retained.index
+        estimate = None
         if restoring:
             # The paid turn's complete request, including a checkpoint directive
             # or deferred exchange, is immutable. Do not choose its context again.
@@ -182,7 +181,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         else:
             body = normal_request(original, conversation, root, index, contract, profile.provider)
             full_input = body["input"]
-            body, checkpoint_requested = context.request(
+            body, checkpoint_requested, estimate = context.request(
                 body, index, segment_start, policy=policy, prior_input_items=prior_input_items
             )
         prior_input_items = len(body["input"])
@@ -191,12 +190,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             body,
             original_record=original_record,
             admission_refs=getattr(guard, "admission_refs", lambda: [])(),
-            pending_events=context.pending_events,
         )
-        context.pending_events = []
-        # A completed response already has its own charged usage. Only an
-        # unsubmitted request can consume an exact count for dispatch.
-        pending_count = None if restoring else context.receipt(body)
         prior = ledger.before(index)
         physical = type(gateway)(
             turn_journal,
@@ -216,7 +210,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 ),
                 guard=guard,
                 full_response=True,
-                count_receipt=pending_count,
+                estimated_input=estimate,
                 prepared_phase=prepared_phase,
                 request_snapshot=request_snapshot,
                 manifest_snapshot=manifest_snapshot,

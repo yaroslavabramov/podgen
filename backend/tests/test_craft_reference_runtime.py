@@ -7,7 +7,7 @@ import pytest
 from podgen import writing_cli
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing.behavior import BehaviorProfile
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.craft_reference import reference_resource
 from tests.support.editorial_independence import invoke, payload, prepare
 from tests.support.independent_readings import ReadingProvider, setup_review
@@ -32,7 +32,7 @@ def test_native_reference_is_immutable_in_run_preview_and_resume(own_dataset, tm
         monkeypatch.setattr(WritingJournal, "create_run", old)
     provider = EditingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "revise-1"):
+    with pause_before_submit(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])

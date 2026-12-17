@@ -53,9 +53,7 @@ def main():
     report["after_verification"] = memory()
     report.update(
         export_oracle_retained_python_bytes=size(oracle.saved),
-        traffic_retained_python_bytes=size(
-            [traffic.initial, traffic.events, traffic.counts, traffic.responses]
-        ),
+        traffic_retained_python_bytes=size([traffic.initial, traffic.events, traffic.responses]),
         verified_files=verification["files_verified"],
         limitations="Isolated helper overhead only; these RSS increments cannot simply be subtracted from another process high-water to infer runtime peak. No model, database or provider calls.",
     )

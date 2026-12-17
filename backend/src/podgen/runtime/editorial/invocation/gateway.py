@@ -107,10 +107,71 @@ class ModelGateway:
             manifest_snapshot=manifest_snapshot,
         )
 
-    def invoke_once(self, invocation, profile, *, prepared_phase=None, **options):
-        from podgen.runtime.editorial.invocation.model_step import ModelStep
+    def invoke_once(
+        self,
+        invocation,
+        profile,
+        *,
+        limits,
+        totals,
+        guard,
+        full_response=False,
+        prepared_phase=None,
+        request_snapshot=None,
+        manifest_snapshot=None,
+        input_limits=None,
+        estimated_input=None,
+    ):
+        from .model_step import submit
 
-        return ModelStep(self, invocation, prepared_phase).invoke(profile, **options)
+        status = invocation["status"]
+        if status == "completed":
+            return json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False)
+        if status in ("failed", "validation_failed", "outcome_unknown"):
+            raise RunFailure(
+                "invocation_requires_new_attempt_or_reconciliation",
+                run_id=invocation["run_id"],
+                invocation_id=invocation["invocation_id"],
+            )
+        with self.journal.read_operation():
+            request = (
+                request_snapshot
+                if request_snapshot is not None
+                else self.journal.request_snapshot(invocation)
+            )
+            manifest = (
+                manifest_snapshot
+                if manifest_snapshot is not None
+                else self.journal.manifest(invocation["run_id"])
+            )
+        if status == "prepared":
+            invocation, provider, raw = submit(
+                self,
+                prepared_phase or self.journal.publication(invocation),
+                profile,
+                request,
+                manifest,
+                limits=limits,
+                totals=totals,
+                guard=guard,
+                input_limits=input_limits,
+                estimated_input=estimated_input,
+            )
+        else:
+            provider = None
+            raw = self.journal.last_response(invocation)
+            if raw is None:
+                self._fail(invocation, "submission_acknowledgement_unknown", status="outcome_unknown")
+        return self._receive(
+            invocation,
+            profile,
+            request[0],
+            provider,
+            raw,
+            guard,
+            full_response=full_response,
+            manifest_snapshot=manifest,
+        )
 
     def _receive(
         self,

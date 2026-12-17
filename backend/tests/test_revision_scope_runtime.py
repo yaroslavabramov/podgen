@@ -9,7 +9,7 @@ from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.reader_schema import VERSION
 from tests.author_responses import author_response, read_work
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.craft_reference import reference_resource
 from tests.support.editorial_independence import invoke, payload, prepare
 from tests.support.own_plan import own_dataset as own_dataset
@@ -67,7 +67,7 @@ def test_native_whole_episode_scope_survives_preview_persistence_and_resume(
     if repair:
         options["review_anchor_policy"] = "bounded-selection-v1"
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "revise-1"):
+    with pause_before_submit(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])

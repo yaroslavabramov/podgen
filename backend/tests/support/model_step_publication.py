@@ -46,12 +46,7 @@ def setup(repo, scope, *, context=None, source_tool_contract=None):
     )
     history = model_turns.EventHistory(journal, root)
     turn_journal = model_turns.TurnJournal(journal, root, 0, history=history)
-    turn, phase, snapshot = turn_journal.stage_prepare(
-        body,
-        pending_events=[
-            ("source_context_plan", dict(turn_index=0, conversation_hash="synthetic", checkpoint=False))
-        ],
-    )
+    turn, phase, snapshot = turn_journal.stage_prepare(body)
     profile = SimpleNamespace(
         provider="openai",
         api_family="responses",

@@ -17,18 +17,10 @@ class FakeProvider:
     def __init__(self, *, fault=None, count=100):
         self.fault, self.tokens = fault, count
         self.requests = []
-        self.counts = []
         self.retrieves = []
-        self.on_count = None
         self.on_submit = None
         self.last = None
         self.repair_choice = "valid"
-
-    def count(self, body):
-        self.counts.append(body)
-        if self.on_count:
-            self.on_count()
-        return WireReply(json.dumps({"input_tokens": self.tokens}).encode())
 
     def submit(self, body, *, client_request_id):
         self.requests.append(body)

@@ -62,8 +62,6 @@ def test_search_diagnostics_are_archived_but_never_sent_to_model(monkeypatch):
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx.Response(200, json={"input_tokens": 100})
         requests.append(body)
         assert "secret_diagnostic_score" not in json.dumps(body)
         call = dict(

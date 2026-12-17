@@ -178,13 +178,11 @@ def test_input_allowance_is_not_inherited_by_credit_retry_on_later_turn(monkeypa
 def test_next_turn_needs_its_own_explicit_input_allowance(monkeypatch):
     journal, profile, limits, corpus, server, handler = prepare(monkeypatch, "budget")
 
-    def larger_final(request):
-        body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens") and len(body["input"]) == 5:
-            return httpx2.Response(200, json={"input_tokens": 350})
-        return handler(request)
-
-    with httpx2.Client(transport=httpx2.MockTransport(larger_final)) as client:
+    monkeypatch.setattr(
+        "podgen.runtime.editorial.wire_budget.estimate_input",
+        lambda body: 350 if len(body["input"]) >= 3 else 100,
+    )
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
         gateway = ModelGateway(
             journal, lambda _: OpenAIProvider("test-secret", http_client=client), source_corpus=corpus
         )

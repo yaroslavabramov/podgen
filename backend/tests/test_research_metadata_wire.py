@@ -53,16 +53,20 @@ def test_indexed_and_linear_runtime_send_exactly_the_same_native_bytes(monkeypat
             corpus.material_resolver = resolver
         wire, refused = [], False
 
+        monkeypatch.setattr(
+            "podgen.runtime.editorial.wire_budget.estimate_input",
+            lambda b: (
+                20000
+                if scenario == "checkpoint"
+                and any(it.get("type") == "function_call_output" for it in b["input"])
+                else 100
+            ),
+        )
+
         def handler(request, wire=wire):
             nonlocal refused
             body = json.loads(request.content)
-            counting = request.url.path.endswith("/input_tokens")
             wire.append((request.url.path, request.content, request.headers.get("x-client-request-id")))
-            if counting:
-                large = scenario == "checkpoint" and any(
-                    item.get("type") == "function_call_output" for item in body["input"]
-                )
-                return httpx2.Response(200, json={"input_tokens": 20000 if large else 100})
             turn = int(body["metadata"]["podgen_source_turn"])
             if scenario == "credit" and turn == 2 and not refused:
                 refused = True

@@ -17,7 +17,7 @@ from podgen.writing import author_reply
 from podgen.writing.projection_versions import V8, V9
 from podgen.writing.roles import WriteOutput
 from tests.revision_providers import reply
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import invoke, prepare
 from tests.support.independent_readings import ReadingProvider, setup_review
 from tests.support.own_plan import own_dataset as own_dataset
@@ -142,7 +142,7 @@ def test_changed_reply_form_blocks_resume_before_the_first_writer_request(own_da
     prefix, _, options, _, _ = prepare(own_dataset, "snow-pump", tmp_path, monkeypatch)
     provider = ReadingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "plan"):
+    with pause_before_submit(options["run_id"], "plan"):
         invoke(prefix, "run", **options)
     repo, project = own_dataset[:2]
     manifest = WritingJournal(repo, project).manifest(options["run_id"])

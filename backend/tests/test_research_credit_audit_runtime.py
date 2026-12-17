@@ -75,8 +75,6 @@ def test_research_credit_resume_persists_full_audit_and_replays_without_provider
         nonlocal refused
         body = json.loads(request.content)
         wire.append((request.url.path, deepcopy(body)))
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         stage, turn = body["metadata"]["podgen_stage"], int(body["metadata"].get("podgen_source_turn", 0))
         # The local oracle reads only the initial commission. The SDK still sends
         # the complete native conversation and the strict production parser stays intact.
@@ -139,9 +137,6 @@ def test_research_credit_resume_persists_full_audit_and_replays_without_provider
     journal = WritingJournal(repo, scope[0])
 
     class LocalWriter:
-        def count(self, body):
-            return provider.count(body)
-
         def submit(self, body, *, client_request_id):
             reply = handler(httpx2.Request("POST", "https://local.invalid/responses", json=body))
             if reply.status_code != 200:

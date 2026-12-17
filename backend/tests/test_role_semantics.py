@@ -14,7 +14,7 @@ from podgen.writing.projections import role_payload
 from tests import FIXTURES
 from tests.historical_revisions import historical_revision_manifest
 from tests.independent_planner_provider import IndependentPlannerProvider
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import invoke, payload
 from tests.support.editorial_inputs import editorial as editorial
 from tests.support.role_semantics import GPS_CASE, archived_materials
@@ -180,7 +180,7 @@ def test_older_manifest_resume_keeps_pinned_schema_and_request(
     monkeypatch.setattr(WritingJournal, "create_run", historical)
     provider = IndependentPlannerProvider()
     service = WritingService(repo, lambda _: provider)
-    with pause_before_count(command.run_id, "review"):
+    with pause_before_submit(command.run_id, "review"):
         service.run(command)
     journal = WritingJournal(repo, project)
     saved = journal.request(journal.invocation(command.run_id, "review"))

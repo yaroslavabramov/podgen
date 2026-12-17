@@ -75,7 +75,8 @@ def test_anchor_recovery_has_one_bounded_attempt(repo, setup_writer, choice, cod
     assert journal.invocation(command.run_id, "revise") is None
 
 
-def test_anchor_recovery_charges_failed_attempt_before_submit(repo, setup_writer):
+def test_anchor_recovery_charges_failed_attempt_before_submit(repo, setup_writer, monkeypatch):
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     command, loader, _ = setup_writer
     command = command.model_copy(
         update={
@@ -87,7 +88,6 @@ def test_anchor_recovery_charges_failed_attempt_before_submit(repo, setup_writer
     with pytest.raises(RunFailure, match="run_token_budget_exceeded"):
         run(repo, command, loader, provider)
     assert len(provider.requests) == 2
-    assert len(provider.counts) == 3
 
 
 def test_anchor_repair_submission_crash_never_resends(repo, setup_writer):
@@ -169,7 +169,7 @@ def test_ambiguous_review_allows_only_a_budget_checked_technical_retry(repo, set
     assert len(provider.requests) == 2
 
 
-def test_repair_checks_source_access_after_token_count(repo, scope, producer, setup_writer):
+def test_repair_checks_source_access_before_submission(repo, scope, producer, setup_writer):
     from podgen.persistence.dependencies import DependencyLedger
     from tests.factories import Factory
 
@@ -185,7 +185,7 @@ def test_repair_checks_source_access_after_token_count(repo, scope, producer, se
     provider = FakeProvider(fault="anchor")
     with pytest.raises(RunFailure):
         run(repo, command, loader, provider)
-    provider.on_count = lambda: DependencyLedger(repo).invalidate(
+    DependencyLedger(repo).invalidate(
         command.project_id, source.ref, category="access", reason="SYNTHETIC withdrawal before repair"
     )
     with pytest.raises(AccessDenied):

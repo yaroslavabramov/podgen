@@ -1,4 +1,4 @@
-"""Count fault capture and SHA protection through the normal model gateway."""
+"""Submit fault capture and SHA protection through the normal model gateway."""
 
 import httpx2
 import pytest
@@ -15,7 +15,7 @@ from tests.support.model_step_publication import run, setup
 
 
 @pytest.mark.parametrize("http_status", [None, 503], ids=["no-response", "empty-response"])
-def test_count_fault_only_protects_received_response_bytes(repo, scope, producer, http_status):
+def test_submit_fault_only_protects_received_response_bytes(repo, scope, producer, http_status):
     journal, root, turn_journal, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     project = scope[0]
     factory = Factory(repo, *scope, producer)
@@ -27,13 +27,13 @@ def test_count_fault_only_protects_received_response_bytes(repo, scope, producer
     requests = []
 
     def transport(request):
-        assert request.url.path == "/v1/responses/input_tokens"
+        assert request.url.path == "/v1/responses"
         requests.append(request.content)
         if http_status is None:
-            raise httpx2.ReadTimeout("Count interrupted", request=request)
+            raise httpx2.ReadTimeout("Submit interrupted", request=request)
         return httpx2.Response(http_status, content=b"", headers={"x-request-id": "req_empty"})
 
-    code = "provider_transport_error" if http_status is None else "provider_http_503"
+    code = "provider_transport_outcome_unknown" if http_status is None else "provider_http_503"
     with httpx2.Client(transport=httpx2.MockTransport(transport)) as client:
         provider = OpenAIProvider("test-only-api-key", http_client=client)
         with pytest.raises(RunFailure, match=code):
@@ -50,15 +50,14 @@ def test_count_fault_only_protects_received_response_bytes(repo, scope, producer
     reopened = WritingJournal(repo, project)
     events = reopened.events(root)
     assert [event["event_kind"] for event in events] == [
-        "source_context_plan",
-        "count_intent",
+        "submit_intent",
         "provider_error",
     ]
     reference = RuntimeRef(record_kind="tool_execution", record_id=events[-1]["record_id"])
     record = reopened.read(reference)
     wire = BlobRef.model_validate(record["wire_request_blob"])
     assert requests == [reopened.read_blob(reference, wire)]
-    assert record["data"]["operation"] == "count" and record["data"]["ambiguous"] is False
+    assert record["data"]["operation"] == "submit" and record["data"]["ambiguous"] is True
     assert record["provider_http_status"] == (http_status or 0)
     if http_status is None:
         assert public.read_blob(project, source.ref, source_blob) == b""

@@ -36,8 +36,6 @@ def test_mixed_search_with_final_survives_replay_and_export(monkeypatch, tmp_pat
 
     def handler(request):
         requests.append(request.url.path)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         failed = dict(search(), id="ws_2", status="failed")
         return answer(json.loads(request.content), 0, [search(), failed, final()])
 
@@ -52,7 +50,7 @@ def test_mixed_search_with_final_survives_replay_and_export(monkeypatch, tmp_pat
             assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
             journal.root["status"] = "tool_running"
             assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
-    assert len(requests) == 2  # one count and one generation, including replay
+    assert len(requests) == 1
     result = export_saved(journal, tmp_path, monkeypatch)
     usage = result["web_search"]
     assert usage["tool_calls"] == usage["search_calls"] == 1
@@ -74,8 +72,6 @@ def test_search_failure_reaches_next_turn_and_survives_credit_retry(monkeypatch,
     sent = []
 
     def handler(request):
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         body = json.loads(request.content)
         turn = int(body["metadata"]["podgen_source_turn"])
         sent.append(turn)
@@ -125,8 +121,6 @@ def test_completed_action_missing_with_final_answer(monkeypatch, tmp_path, versi
 
     def handler(request):
         requests.append(request.url.path)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         item = dict(type="web_search_call", id="ws_2", status="completed")
         return answer(json.loads(request.content), 0, ([search()] if mixed else []) + [item, final()])
 
@@ -141,7 +135,7 @@ def test_completed_action_missing_with_final_answer(monkeypatch, tmp_path, versi
         assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
         journal.root["status"] = "tool_running"
         assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
-    assert len(requests) == 2
+    assert len(requests) == 1
     usage = export_saved(journal, tmp_path, monkeypatch)["web_search"]
     assert usage["tool_calls"] == 1 + int(mixed)
     assert usage["search_calls"] == int(mixed)

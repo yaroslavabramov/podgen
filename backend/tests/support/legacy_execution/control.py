@@ -94,50 +94,6 @@ class Controls:
     def event_parents(self, consumer, payload):
         data = payload.get("data", {})
         kind = payload.get("event_kind")
-        if "count_intent_ref" in data:
-            ref, parent = self.parent(data["count_intent_ref"])
-            if (
-                kind not in ("source_context_count", "source_context_count_error")
-                or parent.get("event_kind") != "source_context_count_intent"
-                or parent.get("invocation_id") != payload.get("invocation_id")
-            ):
-                self.error()
-            self.add(consumer, "/data/count_intent_ref", ref)
-            native = data.get("native_request_blob")
-            if native is not None:
-                if parent.get("data", {}).get("native_request_blob") != native:
-                    self.error()
-                self.borrowed[consumer.record_id, "/data/native_request_blob"] = ref
-        if "count_ref" in data:
-            ref, parent = self.parent(data["count_ref"])
-            if (
-                kind != "count_receipt_reused"
-                or parent.get("event_kind") != "source_context_count"
-                or data.get("input_tokens") != parent.get("data", {}).get("input_tokens")
-            ):
-                self.error()
-            previous_identity = parent.get("data", {}).get("count_identity")
-            if previous_identity is not None and previous_identity != data.get("count_identity"):
-                self.error()
-            if previous_identity is None:
-                proof = one(
-                    self.tx,
-                    """SELECT 1 FROM operational_records WHERE project_id=:p
-                    AND record_kind='legacy_exact_count' AND record_id=:id
-                    AND payload->>'count_identity'=:identity AND (payload->>'input_tokens')::bigint=:tokens""",
-                    p=self.project,
-                    id=ref.record_id,
-                    identity=data.get("count_identity"),
-                    tokens=data.get("input_tokens"),
-                )
-                if proof is None:
-                    self.error()
-            self.add(consumer, "/data/count_ref", ref)
-            target = data.get("turn_request_ref")
-            if target:
-                request, _ = self.parent(target)
-                if request.record_id in self.pending:
-                    self.edges.append((request.record_id, ref))
         if "checkpoint_result_ref" in data:
             ref, parent = self.parent(data["checkpoint_result_ref"])
             prior = parent.get("data", {})

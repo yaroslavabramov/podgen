@@ -9,7 +9,7 @@ from podgen.runtime.models.messages_wire import messages_request
 from tests.messages_cases import author_request
 
 
-def test_author_request_translates_to_native_generation_and_count():
+def test_author_request_translates_to_native_generation():
     request = author_request()
     expected = {
         "model": "claude-test",
@@ -21,7 +21,6 @@ def test_author_request_translates_to_native_generation_and_count():
             "format": {"type": "json_schema", "schema": {"type": "object", "properties": {}}},
         },
     }
-    assert messages_request(request, counting=True) == expected
     assert messages_request(request) == dict(expected, max_tokens=256, stream=False)
 
 
@@ -29,8 +28,6 @@ def test_messages_transport_preserves_receipt_and_handles_ambiguous_failure():
     request = author_request()
 
     def server(req):
-        if req.url.path.endswith("/count_tokens"):
-            return httpx.Response(200, json={"input_tokens": 5})
         assert req.headers["x-client-request-id"] == "operation"
         return httpx.Response(
             200,
@@ -53,7 +50,6 @@ def test_messages_transport_preserves_receipt_and_handles_ambiguous_failure():
 
     with httpx.Client(transport=httpx.MockTransport(server)) as client:
         provider = AnthropicProvider("private-value", http_client=client)
-        assert json.loads(provider.count(request).body) == {"input_tokens": 5}
         reply = provider.submit(request, client_request_id="operation")
         assert json.loads(reply.body)["usage"] == {
             "input_tokens": 9,
@@ -73,9 +69,11 @@ def test_messages_transport_preserves_receipt_and_handles_ambiguous_failure():
         assert failure.value.ambiguous and failure.value.reply.request_body
         assert failure.value.reply.status_code == 0 and failure.value.reply.body is None
 
-        with pytest.raises(ProviderFault, match="provider_transport_error") as failure:
-            provider.count(dict(request, instructions="Includes private-value"))
-        assert not failure.value.ambiguous and failure.value.reply.redacted
+        with pytest.raises(ProviderFault, match="provider_transport_outcome_unknown") as failure:
+            provider.submit(
+                dict(request, instructions="Includes private-value"), client_request_id="operation"
+            )
+        assert failure.value.ambiguous and failure.value.reply.redacted
         assert failure.value.reply.body is None
         assert b"[REDACTED_API_KEY]" in failure.value.reply.request_body
 
@@ -85,11 +83,11 @@ def test_messages_transport_preserves_receipt_and_handles_ambiguous_failure():
     with httpx.Client(transport=httpx.MockTransport(empty)) as client:
         provider = AnthropicProvider("private-value", http_client=client)
         with pytest.raises(ProviderFault, match="provider_http_503") as failure:
-            provider.count(request)
+            provider.submit(request, client_request_id="operation")
         assert failure.value.reply.body == b"" and failure.value.reply.request_id == "req_empty"
 
 
-def test_cache_boundary_and_changing_tail_reach_both_native_messages_endpoints():
+def test_cache_boundary_and_changing_tail_reach_native_messages():
     request = author_request()
     request["input"][0]["content"] = [
         {"type": "input_text", "text": "source passages", "prompt_cache_breakpoint": {"mode": "explicit"}},
@@ -99,10 +97,9 @@ def test_cache_boundary_and_changing_tail_reach_both_native_messages_endpoints()
         {"type": "text", "text": "source passages", "cache_control": {"type": "ephemeral", "ttl": "5m"}},
         {"type": "text", "text": "current review"},
     ]
-    for counting in (True, False):
-        native = messages_request(request, counting=counting)
-        assert native["messages"] == [{"role": "user", "content": expected}]
-        assert "cache_control" not in native
+    native = messages_request(request)
+    assert native["messages"] == [{"role": "user", "content": expected}]
+    assert "cache_control" not in native
     request["input"][0]["content"][0]["prompt_cache_breakpoint"]["ttl"] = "12h"
     with pytest.raises(ProviderFault, match="unsupported_anthropic_cache_breakpoint"):
         messages_request(request)

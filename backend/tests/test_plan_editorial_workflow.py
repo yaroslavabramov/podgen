@@ -18,7 +18,7 @@ from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing import plan_editing as policy
 from tests.planning_continuation_cases import ContinuationProvider
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import payload, prepare
 from tests.support.own_plan import own_dataset as own_dataset
 
@@ -150,7 +150,7 @@ def test_complete_approval_and_resume(own_dataset, tmp_path, monkeypatch, local)
     provider = Editor(local)
     run = WritingService(repo, lambda _: provider)
     paused_stage = policy.JUDGMENT[-1] if local else policy.JUDGMENT[0]
-    with pause_before_count(command.run_id, paused_stage):
+    with pause_before_submit(command.run_id, paused_stage):
         run.run(command, stop_after_plan=True)
     paused = journal.invocation(command.run_id, paused_stage)
     assert paused["status"] != "completed" and not paused["provider_response_id"]

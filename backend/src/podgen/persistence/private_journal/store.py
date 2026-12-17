@@ -37,7 +37,6 @@ archive = table(
     column("owned_hashes", ARRAY(Text)),
     column("parent_entries", ARRAY(UUID)),
 )
-_DISPATCH = {"count_intent", "submit_intent"}
 
 
 def _episode(repo, project, params):
@@ -47,7 +46,7 @@ def _episode(repo, project, params):
     if (project, repo.actor_id) != (fence.project_id, fence.actor_id):
         raise AccessDenied()
     params["episode_id"] = fence.run_id
-    # The hosted dispatcher locks grant, delivery and episode in that order in
+    # The hosted dispatcher locks the delivery and episode in that order in
     # this very transaction. A concurrent change forces a serialization retry.
     lock = "" if fence.delivery_guarded and is_hosted() else "FOR SHARE OF ep"
     return (
@@ -108,7 +107,7 @@ def save(journal, step):
                 params.update(bindings)
                 ctes += ","
             permission = f",(SELECT row_to_json(d) FROM ({decision}) d) AS dispatch" if decision else ""
-            # All CTEs are provisional. A failed grant, input or role check rolls back
+            # All CTEs are provisional. A failed dispatch or input check rolls back
             # the state, evidence, exact bytes and usage together.
             checks = (
                 text(f"""{ctes} {scope}
@@ -125,7 +124,7 @@ def save(journal, step):
             stmt = select(literal_column("checks.*")).select_from(checks).add_cte(*writes)
             return tx.execute(stmt, params).mappings().all()
 
-        rows = write_checkpoint(tx, execute) if step.kind in _DISPATCH else execute()
+        rows = write_checkpoint(tx, execute) if step.kind == "submit_intent" else execute()
         if not rows:
             raise AccessDenied()
         return dict(role=rows[0]["member_role"]), rows
@@ -142,7 +141,7 @@ def save(journal, step):
         if result["aliases"]:
             privacy.protect_private_owned(tx, project, step.entry_id, result["aliases"])
             authorize_many(repo, tx, project, requested)
-        if step.kind in _DISPATCH:
+        if step.kind == "submit_intent":
             state = (result["episode_epoch"], result["desired_state"]) if status else None
             record_intent_insert(tx, episode_state=state)
         if step.semantic_result:
@@ -153,8 +152,6 @@ def save(journal, step):
     except IntegrityError as exc:
         journal.execution.invalidate()
         if exc.orig.sqlstate == "23505":
-            if step.kind == "count_intent" and exc.orig.diag.constraint_name == "writing_dispatch_once":
-                raise Conflict("private_unknown_count_requires_authorized_recovery") from exc
             raise Conflict("writing_step_already_saved") from exc
         raise
     journal.execution.committed(step)

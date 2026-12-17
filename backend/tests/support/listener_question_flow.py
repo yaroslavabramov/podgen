@@ -31,9 +31,6 @@ class QuestionFlowProvider:
             self.accepted["plan"]["main_question"] = question
         self.requests = []
 
-    def count(self, body):
-        return WireReply(b'{"input_tokens":100}')
-
     def submit(self, body, *, client_request_id):
         self.requests.append(deepcopy(body))
         stage = body["metadata"]["podgen_stage"]

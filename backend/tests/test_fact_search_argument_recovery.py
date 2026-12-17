@@ -59,8 +59,6 @@ def test_foreign_version_returns_tool_error_and_model_corrects_next_call(repo, s
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         turn = int(body["metadata"]["podgen_source_turn"])
         if turn == 0:
             return answer(body, turn, [call(args, turn)])

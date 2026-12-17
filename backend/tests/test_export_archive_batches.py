@@ -100,7 +100,7 @@ def test_archive_empty_history_writes_empty_array_without_optional_files(tmp_pat
     assert (tmp_path / "archive/events.json").read_bytes() == b"[]\n"
 
 
-def test_native_blob_and_count_request_bytes_remain_unchanged(tmp_path, monkeypatch):
+def test_native_provider_bytes_remain_unchanged(tmp_path, monkeypatch):
     data = b'{"exact":"provider wire \\n bytes"}'
     blob = BlobRef(
         storage_key="test/blob",
@@ -110,8 +110,8 @@ def test_native_blob_and_count_request_bytes_remain_unchanged(tmp_path, monkeypa
     )
     ref = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
     record = dict(
-        event_kind="count_intent",
-        data=dict(request_blob=blob.model_dump(mode="json")),
+        event_kind="provider_response",
+        data={},
         response_blob=blob.model_dump(mode="json"),
         wire_request_blob=blob.model_dump(mode="json"),
         wire_response_blob=blob.model_dump(mode="json"),
@@ -126,13 +126,12 @@ def test_native_blob_and_count_request_bytes_remain_unchanged(tmp_path, monkeypa
     monkeypatch.setattr(
         export_archive,
         "event_pages",
-        lambda *a: iter([[dict(record_id=ref.record_id, event_kind="count_intent")]]),
+        lambda *a: iter([[dict(record_id=ref.record_id, event_kind="provider_response")]]),
     )
     directory = tmp_path / "archive"
     export_archive._events(journal, {}, directory, tmp_path)
     for name in ("response_blob", "wire_request_blob", "wire_response_blob"):
-        assert (directory / f"000-count_intent-{name}.json").read_bytes() == data
-    assert (directory / "000-count-request.json").read_bytes() == data
+        assert (directory / f"000-provider_response-{name}.json").read_bytes() == data
 
 
 @pytest.mark.parametrize("denied", [False, True])

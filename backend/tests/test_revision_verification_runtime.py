@@ -13,7 +13,7 @@ from podgen.runtime.editorial.reading_outcome import read_outcome
 from podgen.runtime.models import reader_transport
 from podgen.writing.revision import verification
 from tests.source_excerpt_cases import pin_before_reading_audit
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import invoke, payload
 from tests.support.independent_readings import setup_review
 from tests.support.own_plan import own_dataset as own_dataset
@@ -47,7 +47,7 @@ def test_pinned_second_editorial_reading_is_bound_to_each_real_revision_and_repl
     monkeypatch.setattr(
         "podgen.runtime.models.anthropic_provider.AnthropicProvider", lambda *args, **kwargs: provider
     )
-    with pause_before_count(options["run_id"], "reader-review-1"):
+    with pause_before_submit(options["run_id"], "reader-review-1"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(repo, project)
     run = options["run_id"]

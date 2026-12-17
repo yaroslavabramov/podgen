@@ -11,7 +11,7 @@ from podgen.writing.model_references import CATALOG_KEY, ModelReferences
 from podgen.writing.projection_versions import V5
 from tests.credit_provider import CreditProvider
 from tests.historical_revisions import historical_revision_manifest
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.card_ids import admitted, legacy
 from tests.support.editorial_independence import invoke, payload
 from tests.support.own_plan import own_dataset as own_dataset
@@ -40,7 +40,7 @@ def test_exact_v5_wire_survives_every_recovery_boundary(own_dataset, tmp_path, m
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     pending = None
     if mode == "pending":
-        with pause_before_count(options["run_id"], "plan-revise"):
+        with pause_before_submit(options["run_id"], "plan-revise"):
             invoke(prefix, "run", **options)
         pending = journal.request(journal.invocation(options["run_id"], "plan-revise"))
     else:
@@ -126,7 +126,7 @@ def test_v4_pending_run_keeps_native_ids_and_exact_saved_request(own_dataset, tm
     provider = CardProvider(chosen, correction)
 
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "fact-review"):
+    with pause_before_submit(options["run_id"], "fact-review"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     pending = journal.request(journal.invocation(options["run_id"], "fact-review"))

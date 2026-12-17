@@ -100,7 +100,7 @@ def test_physical_requests_share_a_large_inherited_context_once_per_batch(repo, 
             ).encode()
         )
 
-    provider = SimpleNamespace(count=lambda _: WireReply(b'{"input_tokens":100}'), submit=submit)
+    provider = SimpleNamespace(submit=submit)
     refs = []
     for index in range(8):
         turn_journal = TurnJournal(journal, root, index)

@@ -9,6 +9,7 @@ import pytest
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
+from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.messages_versions import CURRENT_API, LEGACY_API, validate_wire
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.models.provider_contracts import contract, validate
@@ -16,7 +17,7 @@ from tests.messages_cases import author_request
 
 
 @pytest.mark.parametrize("version", [LEGACY_API, CURRENT_API])
-def test_count_transport_retains_body_and_pinned_header(version):
+def test_submit_transport_retains_body_and_pinned_header(version):
     original = author_request()
     sent = []
 
@@ -26,9 +27,10 @@ def test_count_transport_retains_body_and_pinned_header(version):
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         provider = AnthropicProvider("not-real", api_version=version, http_client=client)
-        provider.count(original)
+        with pytest.raises(ProviderFault, match="malformed"):
+            provider.submit(original, client_request_id="header-test")
     assert sent[0].headers["anthropic-version"] == version
-    assert json.loads(sent[0].content) == messages_request(original, counting=True)
+    assert json.loads(sent[0].content) == messages_request(original)
 
 
 def test_new_api_rejects_removed_fields_and_legacy_contract_has_no_new_gate():

@@ -1,7 +1,5 @@
 """Thin indexes retain exact receipts and raw bodies while avoiding graph rereads."""
 
-from copy import deepcopy
-
 from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from tests.support.research_runtime import research_setup
 
@@ -12,16 +10,6 @@ def test_appended_metadata_indexes_are_constant_cost_and_never_cache_full_workin
     full = "FULL WORKING STATE " * 10000
     for index in range(80):
         for kind, data in (
-            (
-                "source_context_count",
-                dict(
-                    request_hash=f"request-{index}", input_tokens=index + 1, turn_index=index, label="normal"
-                ),
-            ),
-            (
-                "source_context_plan",
-                dict(turn_index=index, conversation_hash=f"conversation-{index}", checkpoint=False),
-            ),
             ("submit_intent", dict(source_turn_index=index)),
             ("provider_response", dict(source_turn_index=index, full=full)),
             (
@@ -40,9 +28,6 @@ def test_appended_metadata_indexes_are_constant_cost_and_never_cache_full_workin
             history.appended(ref, kind, data=data)
     before = journal.read_count
     for _ in range(5):
-        for index in range(80):
-            assert history.counted(f"request-{index}").data["input_tokens"] == index + 1
-            assert history.context_plan(index).data["conversation_hash"] == f"conversation-{index}"
         assert history.submitted_turns() == frozenset(range(80))
     assert journal.read_count == before
     assert history.receipts == {f"E{i + 1}" for i in range(80)}
@@ -55,9 +40,5 @@ def test_appended_metadata_indexes_are_constant_cost_and_never_cache_full_workin
     assert history.provider_response(80) is None
     assert journal.read_count == before_response + 1
     restored = ResearchHistory(journal, journal.root)
-    assert restored.counted("request-79").data == history.counted("request-79").data
     assert restored.receipts == history.receipts
     assert restored.for_call("source_tool_result", 79)[0] == raw
-    snapshot = deepcopy(journal.records)
-    restored.counted("request-79").data["input_tokens"] = -1
-    assert journal.records == snapshot  # metadata is not the immutable journal payload

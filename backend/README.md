@@ -8,10 +8,13 @@ From the repository root, install Python 3.12 or newer and the locked dependenci
 
 ```sh
 uv sync --directory backend --locked
+uv run --directory backend python -c "import tiktoken; tiktoken.get_encoding('o200k_base')"
 docker compose -p podgen-dev -f backend/compose.yaml up -d --build
 export PODGEN_DATABASE_URL='postgresql+psycopg://podgen:podgen-test-only-password@127.0.0.1:55440/podgen_wp01'
 uv run --directory backend alembic upgrade head
 ```
+
+The tiktoken command downloads the vocabulary once for local input estimates. Run it under the worker account before going offline. The container image already includes the vocabulary.
 
 Wait for PostgreSQL to become healthy before applying migrations. The Compose stack uses PostgreSQL 17 with pgvector and binds both services to loopback. Use a dedicated database for tests. Local source retrieval also needs the pinned encoder and reranker. Install those separately with `uv run --directory backend python -m podgen.retrieval prepare`. Audio decoding and assembly require FFmpeg. See [source search](../docs/podcast-production/source-search.md) and [episode production](../docs/podcast-production/episode-production.md) for additional prerequisites.
 

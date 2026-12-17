@@ -33,7 +33,7 @@ def test_structured_result_keeps_original_response_without_a_second_decision(rep
         )
         return WireReply(json.dumps(response).encode())
 
-    provider = SimpleNamespace(count=lambda body: WireReply(b'{"input_tokens":100}'), submit=submit)
+    provider = SimpleNamespace(submit=submit)
     response = run(
         ModelGateway(tj, lambda _: provider),
         turn,

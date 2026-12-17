@@ -28,7 +28,6 @@ from podgen.persistence.repository import Repository
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects
 from podgen.runtime.models.contracts import WireReply
-from podgen.runtime.models.count_receipts import native_count
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.models.responses_wire import responses_request
 from podgen.sources.acquisition import network
@@ -116,7 +115,7 @@ class Tape:
                     continue
                 for i, event in enumerate(json.loads(events.read_text())):
                     kind = event["event_kind"]
-                    if kind not in ("count_response", "source_context_count", "provider_response"):
+                    if kind != "provider_response":
                         continue
                     prefix = folder / f"{i:03d}-{kind}"
                     p = Path(str(prefix) + "-response_blob.json")
@@ -124,7 +123,7 @@ class Tape:
                         continue
                     req = Path(str(prefix) + "-wire_request_blob.json")
                     wr = Path(str(prefix) + "-wire_response_blob.json")
-                    self.values[(stage, "count" if kind != "provider_response" else "submit")].append(
+                    self.values[stage].append(
                         (
                             p.read_bytes(),
                             req.read_bytes(),
@@ -136,31 +135,14 @@ class Tape:
         tape = self
 
         class Provider:
-            def step(self, body, kind):
-                stage = body.get("metadata", {}).get("podgen_stage")
-                f = sys._getframe(1)
-                while stage is None and f:
-                    local = f.f_locals
-                    for field in ("root", "invocation"):
-                        value = local.get(field)
-                        if isinstance(value, dict) and value.get("stage") in config_stage_names():
-                            stage = value["stage"]
-                            break
-                    if stage is None and local.get("stage") in config_stage_names():
-                        stage = local["stage"]
-                    f = f.f_back
-                assert stage is not None, "Cannot locate current stage"
-                key = (stage, kind)
+            def submit(self, body, client_request_id):
+                key = stage = body["metadata"]["podgen_stage"]
                 index = tape.seen[key]
                 assert index < len(tape.values[key]), ("unexpected provider call", key, index)
                 raw, native, wire = tape.values[key][index]
                 expected = json.loads(native)
                 actual = (
-                    native_count(body, profile.provider)
-                    if kind == "count"
-                    else messages_request(body)
-                    if profile.provider == "anthropic"
-                    else responses_request(body)
+                    messages_request(body) if profile.provider == "anthropic" else responses_request(body)
                 )
                 for field in ("podgen_run_id", "podgen_invocation_id"):
                     if field in expected.get("metadata", {}) and field in actual.get("metadata", {}):
@@ -197,29 +179,22 @@ class Tape:
                 if digest(expected) != digest(actual):
                     (out / "mismatched-request.json").write_text(
                         json.dumps(
-                            dict(stage=stage, kind=kind, index=index, expected=expected, actual=actual),
+                            dict(stage=stage, index=index, expected=expected, actual=actual),
                             ensure_ascii=False,
                         )
                     )
-                    raise AssertionError(("Native request differs", stage, kind, index))
+                    raise AssertionError(("Native request differs", stage, index))
                 native = json.dumps(actual, ensure_ascii=False, separators=(",", ":")).encode()
-                if kind == "submit":
-                    value = json.loads(raw)
-                    if "metadata" in value:
-                        value["metadata"] = body["metadata"]
-                    raw = json.dumps(value, ensure_ascii=False).encode()
-                    for old, new in tape.versions.items():
-                        raw = raw.replace(old.encode(), new.encode())
+                value = json.loads(raw)
+                if "metadata" in value:
+                    value["metadata"] = body["metadata"]
+                raw = json.dumps(value, ensure_ascii=False).encode()
+                for old, new in tape.versions.items():
+                    raw = raw.replace(old.encode(), new.encode())
                 tape.seen[key] += 1
-                if kind == "submit" and index % 10 == 0:
+                if index % 10 == 0:
                     print("replay", stage, index, "SQL", dict(probe.counts), flush=True)
                 return WireReply(raw, request_body=native, wire_response=wire)
-
-            def count(self, body):
-                return self.step(body, "count")
-
-            def submit(self, body, client_request_id):
-                return self.step(body, "submit")
 
             def retrieve(self, *args):
                 raise AssertionError("unexpected retrieve")

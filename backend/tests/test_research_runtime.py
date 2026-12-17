@@ -1,13 +1,11 @@
 """Real SDK wire over durable research windows; no provider network calls."""
 
 import json
-from copy import deepcopy
 from types import SimpleNamespace
 
 import httpx2
 import pytest
 
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
@@ -24,8 +22,6 @@ def test_reading_exceeds_old_turn_and_call_limits_and_recovers_final_publication
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 100})
         sent.append(body)
         turn = int(body["metadata"]["podgen_source_turn"])
         assert body["tool_choice"] == "auto"
@@ -43,15 +39,16 @@ def test_reading_exceeds_old_turn_and_call_limits_and_recovers_final_publication
         assert len(sent) == 27 and len(corpus.calls) == 26
 
 
-def test_real_count_rotates_full_transcript_and_compact_state_then_resumes(monkeypatch):
+def test_full_window_rotates_full_transcript_and_compact_state_then_resumes(monkeypatch):
+    monkeypatch.setattr(
+        "podgen.runtime.editorial.wire_budget.estimate_input",
+        lambda b: 20000 if any(it.get("type") == "function_call_output" for it in b["input"]) else 100,
+    )
     journal, profile, limits, corpus = research_setup(monkeypatch)
     sent = []
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            has_result = any(item.get("type") == "function_call_output" for item in body["input"])
-            return httpx2.Response(200, json={"input_tokens": 20000 if has_result else 100})
         sent.append(body)
         turn = int(body["metadata"]["podgen_source_turn"])
         if turn == 0:
@@ -128,8 +125,6 @@ def test_credit_retry_after_two_reads_preserves_exact_failed_request_and_receipt
     def handler(request):
         nonlocal refused
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 100})
         sent.append(body)
         turn = int(body["metadata"]["podgen_source_turn"])
         if turn == 2 and not refused:
@@ -169,8 +164,6 @@ def test_real_model_window_allows_more_than_old_token_and_byte_limits(monkeypatc
 
     def handler(request):
         native = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 70000})
         sent.append(native)
         return answer(native, 0, [final()])
 
@@ -209,8 +202,6 @@ def test_pending_material_request_resumes_the_same_paid_response(monkeypatch):
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 100})
         sent.append(body)
         output = (
             [
@@ -241,8 +232,7 @@ def test_pending_material_request_resumes_the_same_paid_response(monkeypatch):
     assert len(sent) == 2 and len(operations) == 2 and len(set(operations)) == 1
 
 
-@pytest.mark.parametrize("mode", ["credit", "count_after_rotation"])
-def test_real_database_operational_retry_keeps_parent_receipts_and_exact_request(repo, scope, mode):
+def test_real_database_operational_retry_keeps_parent_receipts_and_exact_request(repo, scope):
     from uuid import uuid4
 
     from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
@@ -268,47 +258,18 @@ def test_real_database_operational_retry_keeps_parent_receipts_and_exact_request
     journal.create_run(command, manifest)
     body = memory.request(memory.root)
     root = journal.prepare(command.run_id, "draft", body, {"profile_ref": ref.model_dump(mode="json")})
-    sent, counts = [], {}
+    sent = []
     failed = False
-    failed_count = None
 
     def handler(request):
-        nonlocal failed, failed_count
+        nonlocal failed
         native = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            key = json.dumps(native, sort_keys=True)
-            counts[key] = counts.get(key, 0) + 1
-            compact = "runtime_continuation" in json.dumps(native["input"])
-            if mode == "count_after_rotation" and compact and counts[key] == 1 and not failed:
-                failed = True
-                failed_count = deepcopy(native)
-                return httpx2.Response(503, json={"error": {"message": "temporary count unavailable"}})
-            large = mode == "count_after_rotation" and any(
-                item.get("type") == "function_call_output" for item in native["input"]
-            )
-            return httpx2.Response(200, json={"input_tokens": 20000 if large else 100})
         sent.append(native)
         turn = int(native["metadata"]["podgen_source_turn"])
-        if mode == "credit" and turn == 2 and not failed:
+        if turn == 2 and not failed:
             failed = True
             return httpx2.Response(429, json={"error": {"code": "credit_balance_exhausted"}})
-        if mode == "count_after_rotation" and turn == 1:
-            output = [
-                dict(
-                    type="function_call",
-                    call_id="checkpoint",
-                    name="save_working_state",
-                    status="completed",
-                    arguments=json.dumps(
-                        dict(
-                            state="Full durable notes.",
-                            resume_state="Check E1 before finishing.",
-                            receipt_ids=["E1"],
-                        )
-                    ),
-                )
-            ]
-        elif turn < (2 if mode == "credit" else 1):
+        if turn < 2:
             output = [
                 dict(type="reasoning", id=f"rs_{turn}", summary=[], encrypted_content=f"opaque_{turn}"),
                 call(turn + 1),
@@ -325,58 +286,23 @@ def test_real_database_operational_retry_keeps_parent_receipts_and_exact_request
             invoke(gateway, root, profile, limits)
         parent = journal.invocation(command.run_id, "draft")
         paid = attempt_usage(journal, parent, profile.output_limit)
-        if mode == "credit":
-            child = authorize_credit_retry(
-                journal, command.run_id, parent["invocation_id"], guard=lambda: None
-            )
-        else:
-            # Context counting failed before the next physical turn was prepared.
-            # Resume the same durable window; completed paid turns are replayed.
-            assert parent["status"] == "tool_running"
-            child = parent
+        child = authorize_credit_retry(journal, command.run_id, parent["invocation_id"], guard=lambda: None)
         from podgen.runtime.models.responses_wire import responses_request
 
         failed_request = responses_request(journal.request(child))
-        assert (
-            invoke(gateway, child, profile, limits, totals=paid if mode == "credit" else None)
-            == '{"answer":"done"}'
-        )
-        if mode == "credit":
-            assert {k: v for k, v in sent[-1].items() if k != "metadata"} == {
-                k: v for k, v in failed_request.items() if k != "metadata"
-            }
-        else:
-            assert failed_count == {k: v for k, v in sent[-1].items() if k in failed_count}
-            assert len(sent) == 3
-            for event in journal.events(root):
-                if event["event_kind"] not in {
-                    "source_context_count_intent",
-                    "source_context_count",
-                    "source_context_count_error",
-                }:
-                    continue
-                record = journal.read(RuntimeRef(record_kind="tool_execution", record_id=event["record_id"]))
-                assert record["invocation_id"] == str(root["invocation_id"])
-                assert record["request_ref"]["record_id"] == str(root["request_record_id"])
+        assert invoke(gateway, child, profile, limits, totals=paid) == '{"answer":"done"}'
+        assert {k: v for k, v in sent[-1].items() if k != "metadata"} == {
+            k: v for k, v in failed_request.items() if k != "metadata"
+        }
         completed = journal.invocation(command.run_id, "draft")
         before = len(sent)
         assert invoke(gateway, completed, profile, limits, totals=paid) == '{"answer":"done"}'
         assert len(sent) == before
-    expected = ["E1", "E2"] if mode == "credit" else ["E1"]
+    expected = ["E1", "E2"]
     assert [options["read_id"] for _, _, options in corpus.calls] == expected
     assert [row["read_id"] for row in successful_read_passages(journal, child)] == expected
     accounting = journal.execution.current_head(command.run_id)["accounting"]
-    assert accounting["count_calls"] == sum(counts.values())
     assert accounting.get("uncertain_calls", 0) == 0
-    if mode == "count_after_rotation":
-        errors = [
-            event for event in journal.events(root) if event["event_kind"] == "source_context_count_error"
-        ]
-        assert len(errors) == 1
-        error_ref = RuntimeRef(record_kind="tool_execution", record_id=errors[0]["record_id"])
-        saved_error = journal.read(error_ref)
-        assert saved_error["provider_http_status"] == 503
-        assert saved_error["data"]["retryable"] is True
 
 
 def test_optional_planning_questions_are_retained_without_creating_a_mandatory_handoff():
@@ -428,8 +354,6 @@ def test_structured_research_request_pauses_before_final_review_and_resumes_same
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 100})
         sent.append(body)
         if len(sent) == 1:
             output = [

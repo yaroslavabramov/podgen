@@ -65,7 +65,7 @@ def execute(store, job, model_provider=None, audio_transport=None):
         # responses can still be retrieved and decoded on an offline worker.
         if (
             version == preview_native.HOSTED_VERSION
-            and kind in ("model_count", "model_submit")
+            and kind == "model_submit"
             and not os.environ.get(production.settings.audio_profile.credential_env)
         ):
             raise JobStopped("audition_audio_not_configured")

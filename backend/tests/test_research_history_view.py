@@ -7,7 +7,7 @@ from uuid import uuid4
 import httpx2
 import pytest
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.invocation.research_history import ResearchHistory
@@ -18,32 +18,6 @@ from podgen.runtime.requests.legacy_source_tools import declarations
 from podgen.runtime.requests.source_tool_contract import from_manifest
 from tests.support.research_runtime import answer, invoke, research_setup
 from tests.support.source_tool_runtime import call, final
-
-
-def test_count_failure_selection_uses_compact_metadata_without_reading_old_errors(monkeypatch):
-    journal, *_ = research_setup(monkeypatch)
-    history = ResearchHistory(journal, journal.root)
-    ref = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    history.appended(
-        ref,
-        "source_context_count_error",
-        data=dict(
-            count_identity="exact-candidate",
-            turn_index=2,
-            retryable=True,
-            full_error="SYNTHETIC full error belongs in the archive",
-        ),
-    )
-
-    def unexpected_read(*args, **kwargs):
-        pytest.fail("count candidate reread a historical error payload")
-
-    monkeypatch.setattr(journal, "read", unexpected_read)
-    for index in range(100):
-        assert history.retryable_count_error("another-candidate", index) is None
-    assert history.retryable_count_error("exact-candidate", 3) is None
-    assert history.retryable_count_error("exact-candidate", 2) == ref
-    assert "full_error" not in history.last_count_error.data
 
 
 @pytest.mark.parametrize("legacy", [False, True])
@@ -72,13 +46,16 @@ def test_checkpoint_history_is_semantic_for_new_runs_and_exact_for_existing_runs
     state = "Полные заметки с E1, S1 и цитатой «вода». " * 400
     sent = []
 
+    def size(body):
+        checkpoint = "runtime_continuation" not in json.dumps(body["input"]) and any(
+            item.get("type") == "function_call_output" for item in body["input"]
+        )
+        return 20000 if checkpoint else 100
+
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", size)
+
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            checkpoint = "runtime_continuation" not in json.dumps(body["input"]) and any(
-                item.get("type") == "function_call_output" for item in body["input"]
-            )
-            return httpx2.Response(200, json={"input_tokens": 20000 if checkpoint else 100})
         sent.append(body)
         turn = int(body["metadata"]["podgen_source_turn"])
         if turn == 0:

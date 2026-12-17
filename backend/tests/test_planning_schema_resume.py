@@ -13,7 +13,7 @@ from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences, bind_schema
 from podgen.writing.projection_versions import CURRENT, V5, V6, V7
 from tests.historical_revisions import historical_revision_manifest
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.card_ids import admitted, legacy
 from tests.support.editorial_independence import invoke
 from tests.support.own_plan import own_dataset as own_dataset
@@ -54,7 +54,7 @@ def test_pending_planning_schema_is_pinned_and_drift_still_blocks_resume(
     monkeypatch.setattr(WritingJournal, "create_run", frozen)
     provider = RecoveryProvider(refs, EditorialInput.model_validate(data), "pending")
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "plan-revise"):
+    with pause_before_submit(options["run_id"], "plan-revise"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     saved_manifest = journal.manifest(options["run_id"])

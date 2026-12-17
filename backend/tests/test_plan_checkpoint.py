@@ -57,10 +57,10 @@ def test_cli_plan_boundary_and_late_resume_share_the_clearance_and_never_repeat_
             return datetime.now(tz) + timedelta(days=3)
 
     monkeypatch.setattr(service, "datetime", Later)
-    before = (len(provider.requests), len(provider.counts))
+    before = len(provider.requests)
     assert call("resume", resume, "--stop-after-plan") == 0
     assert call("run", options, "--stop-after-plan") == 0
-    assert (len(provider.requests), len(provider.counts)) == before
+    assert len(provider.requests) == before
     assert json.loads((directory / "run.json").read_bytes()) == plan
     with journal.lock(run_id):
         assert call("resume", resume) == 2

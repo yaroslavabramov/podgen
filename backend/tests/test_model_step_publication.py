@@ -16,13 +16,10 @@ from podgen.runtime.models.contracts import ProviderFault, WireReply
 from tests.support.model_step_publication import run, setup
 
 
-@pytest.mark.parametrize("failure", ["receipt", "provider_contract", "effective_limits", "provider_factory"])
-def test_preflight_failure_preserves_staged_request_and_plan(repo, scope, monkeypatch, failure):
+@pytest.mark.parametrize("failure", ["provider_contract", "effective_limits", "provider_factory"])
+def test_preflight_failure_preserves_staged_request_(repo, scope, monkeypatch, failure):
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
-    receipt = None
-    if failure == "receipt":
-        receipt = SimpleNamespace(validate=lambda *args: (_ for _ in ()).throw(Conflict("bad_count")))
-    elif failure == "provider_contract":
+    if failure == "provider_contract":
         monkeypatch.setattr(
             "podgen.runtime.models.provider_contracts.validate",
             lambda *args: (_ for _ in ()).throw(ContractError("bad_contract")),
@@ -48,14 +45,12 @@ def test_preflight_failure_preserves_staged_request_and_plan(repo, scope, monkey
             prepared_phase=phase,
             request_snapshot=snapshot,
             manifest_snapshot=manifest,
-            count_receipt=receipt,
         )
     assert model_turns.rows(journal, root)[0]["status"] == (
         "failed" if failure == "provider_factory" else "validation_failed"
     )
     assert tj.request(turn) == snapshot[0]
     assert [row["event_kind"] for row in journal.events(root)] == [
-        "source_context_plan",
         "provider_error" if failure == "provider_factory" else "failure",
     ]
 
@@ -92,7 +87,7 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
             ).encode()
         )
 
-    provider = SimpleNamespace(count=lambda body: WireReply(b'{"input_tokens":100}'), submit=submit)
+    provider = SimpleNamespace(submit=submit)
     with pytest.raises(RuntimeError, match="crash before commit"):
         run(
             ModelGateway(tj, lambda _: provider),
@@ -106,9 +101,6 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
     assert len(sent) == 1 and len(attempted) == 1
     assert model_turns.rows(journal, root)[0]["status"] == "submitting"
     assert [row["event_kind"] for row in journal.events(root)] == [
-        "source_context_plan",
-        "count_intent",
-        "count_response",
         "submit_intent",
     ]
     assert len(history.of_kind("submit_intent")) == 1
@@ -119,11 +111,10 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
         journal.read(ref)
 
 
-@pytest.mark.parametrize("field", ["count", "input_tokens", "output_tokens"])
+@pytest.mark.parametrize("field", ["input_tokens", "output_tokens"])
 def test_oversized_integer_retains_raw_receipt_and_never_resubmits(repo, scope, field):
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     sent = []
-    count_raw = json.dumps(dict(input_tokens=2**70 if field == "count" else 100)).encode()
 
     def submit(body, **kwargs):
         sent.append(body)
@@ -142,9 +133,9 @@ def test_oversized_integer_retains_raw_receipt_and_never_resubmits(repo, scope, 
             ).encode()
         )
 
-    provider = SimpleNamespace(count=lambda body: WireReply(count_raw), submit=submit)
+    provider = SimpleNamespace(submit=submit)
     gateway = ModelGateway(tj, lambda _: provider)
-    with pytest.raises(RunFailure, match="invalid_input_token_count|provider_invalid_usage"):
+    with pytest.raises(RunFailure, match="provider_invalid_usage"):
         run(
             gateway,
             turn,
@@ -155,18 +146,14 @@ def test_oversized_integer_retains_raw_receipt_and_never_resubmits(repo, scope, 
             manifest_snapshot=manifest,
         )
     events = journal.events(root)
-    receipt = next(
-        row
-        for row in events
-        if row["event_kind"] == ("count_response" if field == "count" else "provider_response")
-    )
+    receipt = next(row for row in events if row["event_kind"] == "provider_response")
     ref = RuntimeRef(record_kind="tool_execution", record_id=receipt["record_id"])
     raw = journal.read_blob(ref, BlobRef.model_validate(journal.read(ref)["response_blob"]))
     assert 2**70 in json.loads(raw).get("usage", json.loads(raw)).values()
     current = dict(turn, **model_turns.rows(journal, root)[0])
     with pytest.raises(RunFailure, match="requires_new_attempt"):
         run(gateway, current, profile, limits)
-    assert len(sent) == (0 if field == "count" else 1)
+    assert len(sent) == 1
 
 
 def test_crash_after_submit_commit_resumes_unknown_without_sending_again(repo, scope):
@@ -177,7 +164,7 @@ def test_crash_after_submit_commit_resumes_unknown_without_sending_again(repo, s
         sent.append(body)
         raise RuntimeError("lost acknowledgement")
 
-    provider = SimpleNamespace(count=lambda body: WireReply(b'{"input_tokens":100}'), submit=submit)
+    provider = SimpleNamespace(submit=submit)
     gateway = ModelGateway(tj, lambda _: provider)
     with pytest.raises(RuntimeError, match="lost acknowledgement"):
         run(
@@ -195,168 +182,6 @@ def test_crash_after_submit_commit_resumes_unknown_without_sending_again(repo, s
         run(gateway, current, profile, limits)
     assert len(sent) == 1
     assert model_turns.rows(journal, root)[0]["status"] == "outcome_unknown"
-
-
-@pytest.mark.parametrize("document_count", [1, 129])
-@pytest.mark.parametrize("history_length", [0, 128])
-def test_ordinary_counted_turn_uses_prepared_inputs_without_graph_or_history_rereads(
-    repo, scope, producer, monkeypatch, document_count, history_length
-):
-    from collections import Counter
-
-    from sqlalchemy import event
-
-    from podgen.persistence import runtime_publication
-    from podgen.runtime.editorial.invocation.research_context import ResearchContext
-    from podgen.runtime.editorial.invocation.research_history import ResearchHistory
-    from podgen.runtime.editorial.invocation.tool_execution import execute_tool
-    from podgen.runtime.editorial.turn_ledger import TurnLedger
-    from tests.factories import Factory
-
-    factory = Factory(repo, *scope, producer)
-    policy = factory.make("Policy", dict(policy_kind="data", rules=dict(synthetic=True)))
-    factory.policies = dict(data=policy.ref.model_dump(mode="json"))
-    documents = [
-        factory.source(f"SYNTHETIC complete document {index}")[0].ref for index in range(document_count)
-    ]
-    journal, root, _, _, _, snapshot, manifest, profile, limits, _ = setup(
-        repo, scope, context=dict(source_documents=[ref.model_dump(mode="json") for ref in documents])
-    )
-    profile.provider = "openai"
-    body = snapshot[0]
-    call = dict(type="function_call", call_id="synthetic", name="request_source", arguments="{}")
-    calls = Counter()
-
-    def count(body):
-        calls["count"] += 1
-        return WireReply(b'{"input_tokens":100}')
-
-    def submit(body, **options):
-        calls["submit"] += 1
-        return WireReply(
-            json.dumps(
-                dict(
-                    id=f"resp_synthetic_{calls['submit']}",
-                    model=body["model"],
-                    metadata=body["metadata"],
-                    status="completed",
-                    output=[call],
-                    usage=dict(input_tokens=100, output_tokens=10),
-                )
-            ).encode()
-        )
-
-    provider = SimpleNamespace(count=count, submit=submit)
-    # Seed real private count/submit/receipt operations outside the measured turn.
-    # No legacy rows or fabricated completed physical states stand in for history.
-    old_history = model_turns.EventHistory(journal, root)
-    for index in range(history_length):
-        old = model_turns.TurnJournal(journal, root, index, history=old_history)
-        row, pending, request = old.stage_prepare(dict(body, instructions=f"Synthetic old task {index}"))
-        run(
-            ModelGateway(old, lambda _: provider),
-            row,
-            profile,
-            limits,
-            prepared_phase=pending,
-            request_snapshot=request,
-            manifest_snapshot=manifest,
-        )
-    assert calls["count"] == calls["submit"] == history_length
-    history = ResearchHistory(journal, root)
-    ledger = TurnLedger(journal, root, profile.output_limit, history)
-    counters, validations = Counter(), []
-
-    def validate(*args, **kwargs):
-        validations.append(1)
-        pytest.fail("private publication reconstructed generic runtime inputs")
-
-    def capture(conn, cursor, sql, parameters, context, many):
-        assert not many
-        statement = sql.lstrip()
-        counters["statements"] += 1
-        assert not any(
-            name in sql
-            for name in (
-                "evaluation_model_turns",
-                "evaluation_model_invocations",
-                "evaluation_invocation_events",
-                "execution_provider_calls",
-                "execution_tool_results",
-            )
-        )
-        if "data,archive_views FROM execution_entries" in sql:
-            assert "step_id=" in sql
-        if "INSERT INTO execution_entries " in statement:
-            counters["checkpoints"] += 1
-        if any(
-            insert in statement
-            for insert in (
-                "INSERT INTO runtime_records ",
-                "INSERT INTO runtime_runtime_refs ",
-                "INSERT INTO runtime_blob_refs ",
-            )
-        ):
-            pytest.fail("private execution duplicated a legacy projection")
-
-    gateway = ModelGateway(journal, lambda _: provider)
-    context = ResearchContext(gateway, root, profile, body, history, lambda: None)
-    # Pin the exact native identity validation, provider calls and every SQL phase
-    # of one complete new turn, including authenticated tool intent and result.
-    monkeypatch.setattr(runtime_publication, "validate_runtime_inputs", validate)
-    monkeypatch.setattr("podgen.persistence.execution.inputs.replace_expansion", validate)
-    event.listen(repo.database.engine, "before_cursor_execute", capture)
-    try:
-        body, _ = context.request(body, history_length, history_length)
-        tj = model_turns.TurnJournal(journal, root, history_length, history=history, ledger=ledger)
-        turn, phase, snapshot = tj.stage_prepare(body, pending_events=context.pending_events)
-        physical = ModelGateway(tj, lambda _: provider)
-        run(
-            physical,
-            turn,
-            profile,
-            limits,
-            prepared_phase=phase,
-            request_snapshot=snapshot,
-            manifest_snapshot=manifest,
-            count_receipt=context.receipt(body),
-        )
-        result = execute_tool(
-            journal,
-            root,
-            SimpleNamespace(execute=lambda *args, **kwargs: dict(synthetic="complete tool result")),
-            dict(definitions=[dict(name=call["name"], parameters=dict(type="object"))]),
-            call,
-            0,
-            history_length,
-            lambda: None,
-            history,
-        )
-        assert result == dict(synthetic="complete tool result")
-        assert ledger.usage() == dict(
-            input=100 * (history_length + 1),
-            output=10 * (history_length + 1),
-            known_output=10 * (history_length + 1),
-            unknown=False,
-        )
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", capture)
-    assert len(validations) == 0
-    assert counters["checkpoints"] == 5
-    assert calls == dict(count=history_length + 1, submit=history_length + 1)
-    # A single read and a fenced append per durable boundary, including
-    # accounting, fresh permissions, object ownership and the head CAS.
-    assert counters["statements"] <= 2 * counters["checkpoints"]
-    print(
-        "ordinary turn growth:",
-        document_count,
-        "documents,",
-        history_length,
-        "old turns:",
-        dict(counters),
-        "union validations:",
-        len(validations),
-    )
 
 
 @pytest.mark.parametrize("event_first", [False, True])
@@ -378,7 +203,7 @@ def test_provider_id_does_not_overwrite_staged_status(repo, scope, monkeypatch, 
             ).encode()
         )
 
-    provider = SimpleNamespace(count=lambda body: WireReply(b'{"input_tokens":100}'), submit=submit)
+    provider = SimpleNamespace(submit=submit)
     gateway = ModelGateway(tj, lambda _: provider)
 
     def before_capture(invocation, reply, body, **options):
@@ -410,7 +235,7 @@ def test_provider_id_does_not_overwrite_staged_status(repo, scope, monkeypatch, 
     assert model_turns.rows(journal, root)[0]["status"] == "response_completed"
 
 
-def test_dynamic_admissions_are_technical_inputs_of_new_request_and_count_intent(repo, scope):
+def test_dynamic_admissions_are_technical_inputs_of_new_request(repo, scope):
     journal, root, tj, turn, _, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     admission = journal.record(dict(contract="synthetic-runtime-admission/1"))
     body = snapshot[0]
@@ -425,7 +250,6 @@ def test_dynamic_admissions_are_technical_inputs_of_new_request_and_count_intent
 
     guard = Guard()
     provider = SimpleNamespace(
-        count=lambda body: WireReply(b'{"input_tokens":100}'),
         submit=lambda body, **kwargs: WireReply(
             json.dumps(
                 dict(
@@ -456,9 +280,6 @@ def test_dynamic_admissions_are_technical_inputs_of_new_request_and_count_intent
     assert tj.request(turn) == body
     original = journal.read(RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"]))
     assert "runtime_admission_refs" not in original["context"]
-    intent = next(row for row in journal.events(root) if row["event_kind"] == "count_intent")
-    saved = journal.read(RuntimeRef(record_kind="tool_execution", record_id=intent["record_id"]))
-    assert saved["data"]["runtime_admission_refs"] == [admission.model_dump(mode="json")]
 
 
 def test_action_guard_sees_new_sha_classification_in_same_publication_snapshot(repo, scope):
@@ -555,7 +376,7 @@ def test_root_usage_overflow_does_not_roll_back_received_response(repo, scope):
         received.append(raw)
         return WireReply(raw)
 
-    provider = SimpleNamespace(count=lambda body: WireReply(b'{"input_tokens":100}'), submit=submit)
+    provider = SimpleNamespace(submit=submit)
     gateway = ModelGateway(tj, lambda _: provider)
     run(
         gateway,
@@ -631,7 +452,7 @@ def test_withdrawn_request_cannot_dispatch_from_the_local_handoff(repo, scope, m
         )
         assert result.rowcount == 1
     monkeypatch.setattr(journal, "request_snapshot", lambda *_: pytest.fail("request was reloaded"))
-    provider = SimpleNamespace(count=lambda *_: pytest.fail("counted a withdrawn request"))
+    provider = SimpleNamespace(submit=lambda *args, **kwargs: pytest.fail("submitted a withdrawn request"))
     with pytest.raises(AccessDenied):
         ModelGateway(journal, lambda _: provider).invoke(
             row,
@@ -657,3 +478,32 @@ def test_interruption_before_dispatch_expires_the_pending_handoff(repo, scope):
     with journal.lock(command.run_id):
         assert journal.execution.take_first_start(row) is None
         assert journal.request(row) == {"input": []}
+
+
+def test_failed_second_delivery_cannot_rewind_an_already_submitted_turn(repo, scope):
+    journal, root, owner, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
+    calls = []
+
+    def submit(body, **opts):
+        calls.append(body)
+        raise RuntimeError("no acknowledgement")
+
+    provider = SimpleNamespace(submit=submit)
+    with pytest.raises(RuntimeError, match="no acknowledgement"):
+        run(
+            ModelGateway(owner, lambda _: provider),
+            turn,
+            profile,
+            limits,
+            prepared_phase=phase,
+            request_snapshot=snapshot,
+            manifest_snapshot=manifest,
+        )
+    saved = owner._row()
+    assert saved["status"] == "submitting"
+    stale = dict(saved, status="prepared")
+    with pytest.raises(Conflict, match="writing_step_already_saved"):
+        run(ModelGateway(owner, lambda _: provider), stale, profile, limits, manifest_snapshot=manifest)
+    fresh = WritingJournal(repo, scope[0])
+    assert model_turns.TurnJournal(fresh, root, 0)._row() == saved
+    assert len(calls) == 1

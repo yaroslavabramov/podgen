@@ -27,12 +27,6 @@ class PrivateBytes:
 
 
 @dataclass(frozen=True)
-class PrivateObjectUse:
-    reference: BlobRef
-    owner_entry_id: UUID
-
-
-@dataclass(frozen=True)
 class SemanticResult:
     reference: RuntimeRef
     payload: dict
@@ -55,7 +49,7 @@ class Step:
     step_id: UUID | None = None
     step_index: int | None = None
     views: tuple = ()
-    objects: dict[str, PrivateBytes | PrivateObjectUse] = field(default_factory=dict)
+    objects: dict[str, PrivateBytes] = field(default_factory=dict)
     parents: tuple = ()
     action: bool = False
     semantic_result: SemanticResult | None = None

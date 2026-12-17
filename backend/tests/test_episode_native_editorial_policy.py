@@ -15,7 +15,6 @@ from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.reading_outcome import audit_outcome
 from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.editorial.total_input_recovery import COST_FAILURE, effective_cost_limit
-from podgen.runtime.models.contracts import WireReply
 from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider
 from tests.reading_audit_cases import report
@@ -40,13 +39,13 @@ class LocalRepairProvider(UnresolvedProvider):
         self.refusal = refusal
         self.counts = []
 
-    def count(self, body):
+    def estimate(self, body):
         marker = body["model"] == "claude-opus-5-5" and any(
             row.get("text") == "впервые"
             for row in payload(body).get("revision_operation", {}).get("targets", [])
         )
         self.counts.append(marker)
-        return WireReply(b'{"input_tokens":120000}' if marker else b'{"input_tokens":100}')
+        return 120000 if marker else 100
 
     def submit(self, body, *, client_request_id):
         reply = super().submit(body, client_request_id=client_request_id)
@@ -165,8 +164,9 @@ def with_limit(config, limit):
     )
 
 
-def test_local_repair_refusal_reuses_exact_count_and_writing_receipts(repo, scope, producer, monkeypatch):
+def test_local_repair_refusal_resumes_without_repeating_writing(repo, scope, producer, monkeypatch):
     runner, _, model, speech, _ = setup_local_repair(repo, scope, producer, monkeypatch, limit="1.00")
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", model.estimate)
     with pytest.raises(RunFailure, match=COST_FAILURE):
         runner.run()
     row = runner.journal.read()
@@ -177,10 +177,10 @@ def test_local_repair_refusal_reuses_exact_count_and_writing_receipts(repo, scop
     assert not speech.calls and not any(
         body["metadata"]["podgen_stage"] == "revise-3" for body in model.requests
     )
-    before = sum(model.counts)
+    before = len(model.requests)
     row = runner.run(budget_extension=budget_extension(runner, "2.00"))
     assert row["status"] == "assembled"
-    assert sum(model.counts) == before
+    assert len(model.requests) == before + 3
     assert [body["metadata"]["podgen_stage"] for body in model.requests[-3:]] == LAST_STAGES
     run_id = UUID(row["progress"]["writing_run_id"])
     journal = WritingJournal(repo, scope[0])
@@ -189,15 +189,16 @@ def test_local_repair_refusal_reuses_exact_count_and_writing_receipts(repo, scop
 
 
 class ExpensiveMaterialProvider(MaterialProvider):
-    def count(self, body):
+    def estimate(self, body):
         # Only the writing child has this larger request, after research was requested.
         if self.requested and body["model"] == "claude-opus-5-5":
-            return WireReply(b'{"input_tokens":120000}')
-        return super().count(body)
+            return 120000
+        return 100
 
 
 def test_material_continuation_keeps_cumulative_authorization(repo, scope, producer, monkeypatch):
     model = ExpensiveMaterialProvider("draft")
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", model.estimate)
     config, runner, _, _, _, _ = setup_episode(repo, scope, producer, monkeypatch, models=model)
     config = with_limit(config, "0.85")
     runner.research_provider = Provider(completed(), completed())

@@ -28,9 +28,6 @@ class SourceOnlyProvider:
     def __init__(self):
         self.requests = []
 
-    def count(self, body):
-        return WireReply(b'{"input_tokens":100}')
-
     def submit(self, body, *, client_request_id):
         self.requests.append(deepcopy(body))
         assert body["metadata"]["podgen_stage"] == "fact-review"

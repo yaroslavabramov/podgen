@@ -82,12 +82,6 @@ class OpenAIProvider:
         except (ValueError, openai.APIResponseValidationError):
             raise ProviderFault("provider_malformed_envelope", ambiguous=submit) from None
 
-    def count(self, body):
-        from .count_receipts import native_count
-
-        args = native_count(body, "openai")
-        return self._call(lambda: self.client.responses.input_tokens.with_raw_response.count(**args))
-
     def submit(self, body, *, client_request_id):
         return self._call(
             lambda: self.client.responses.with_raw_response.create(

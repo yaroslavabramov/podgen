@@ -1,4 +1,4 @@
-"""Physical candidate bytes join their first count/submit checkpoint."""
+"""Physical candidate bytes join their submission."""
 
 import json
 from uuid import uuid5
@@ -58,7 +58,7 @@ def stage_candidate(phase, body, index, original, *, admission_refs=()):
     return turn, (body, record)
 
 
-def stage_prepare(owner, body, *, pending_events=(), admission_refs=(), original_record=None):
+def stage_prepare(owner, body, *, admission_refs=(), original_record=None):
     execution = owner.journal.execution
     cached = execution.current_physical(owner.root["run_id"], owner.root["invocation_id"], owner.index)
     if cached:
@@ -73,14 +73,9 @@ def stage_prepare(owner, body, *, pending_events=(), admission_refs=(), original
         saved_body = snapshot[0] if snapshot else owner.journal.request(previous)
         if saved_body != body:
             raise Conflict("source_tool_turn_request_changed")
-        if pending_events:
-            phase = owner.publication(previous)
-            stage_events(owner, phase, pending_events)
-            return previous, phase, snapshot
         return previous, None, snapshot
     execution.prepare(owner.root["run_id"], evaluation=admission_refs)
     phase = owner.publication(owner.root)
-    stage_events(owner, phase, pending_events)
     original = (
         original_record
         if original_record is not None
@@ -91,12 +86,3 @@ def stage_prepare(owner, body, *, pending_events=(), admission_refs=(), original
     turn, snapshot = stage_candidate(phase, body, owner.index, original, admission_refs=admission_refs)
     phase.invocation = turn
     return turn, phase, snapshot
-
-
-def stage_events(owner, phase, events):
-    if not events:
-        return
-    root_phase = owner.journal.publication(owner.root)
-    for kind, data in events:
-        root_phase.event(kind, data=data, history=owner.history)
-    phase.absorb(root_phase)

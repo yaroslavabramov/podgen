@@ -10,7 +10,6 @@ from podgen.runtime.models.openai_provider import OpenAIProvider
 @pytest.mark.parametrize(
     "operation,path",
     [
-        ("count", "/v1/responses/input_tokens"),
         ("submit", "/v1/responses"),
         ("retrieve", "/v1/responses/resp_test"),
     ],
@@ -28,9 +27,7 @@ def test_real_sdk_wire_archive_excludes_authorization(operation, path):
         )
 
     provider = OpenAIProvider(secret, http_client=httpx2.Client(transport=httpx2.MockTransport(handler)))
-    if operation == "count":
-        reply = provider.count({"model": "gpt-5.4-2026-03-05", "input": "SYNTHETIC full input"})
-    elif operation == "submit":
+    if operation == "submit":
         reply = provider.submit(
             {"model": "gpt-5.4-2026-03-05", "input": "SYNTHETIC full input"}, client_request_id="synthetic-id"
         )
@@ -85,15 +82,11 @@ def test_sdk_preserves_explicit_cache_boundary_and_excludes_changing_tail():
     def server(request):
         sent = json.loads(request.content)
         assert sent["input"] == body["input"]
-        if request.url.path.endswith("/input_tokens"):
-            assert "prompt_cache_options" not in sent
-        else:
-            assert sent["prompt_cache_options"] == {"mode": "explicit"}
+        assert sent["prompt_cache_options"] == {"mode": "explicit"}
         return httpx2.Response(200, json={})
 
     with httpx2.Client(transport=httpx2.MockTransport(server)) as client:
         provider = OpenAIProvider("secret-test", http_client=client)
-        provider.count(body)
         provider.submit(body, client_request_id="cache-test")
 
 
@@ -124,7 +117,7 @@ def test_transport_timeout_remains_ambiguous():
     assert b"[REDACTED_API_KEY]" in caught.value.reply.request_body
 
 
-@pytest.mark.parametrize("name", ["plan-initial", "plan-continuation", "plan-count"])
+@pytest.mark.parametrize("name", ["plan-initial", "plan-continuation"])
 def test_sdk3_preserves_actual_sdk2_longitude_payload_and_nested_order(name):
     from pathlib import Path
 
@@ -139,11 +132,7 @@ def test_sdk3_preserves_actual_sdk2_longitude_payload_and_nested_order(name):
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
         provider = OpenAIProvider("not-real", http_client=client)
-        if name == "plan-count":
-            provider.count(body)
-        else:
-            assert body["metadata"]["podgen_prompt_cache_layout"] == "stable-role-prefix/1"
-            provider.submit(body, client_request_id="legacy-wire-check")
+        provider.submit(body, client_request_id="wire-check")
     actual = json.loads(requests[0])
     assert actual == body
 

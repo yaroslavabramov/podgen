@@ -22,7 +22,7 @@ from podgen.writing.reader_story import ORDER as STORY_ORDER
 from podgen.writing.reader_wording import FIELDS as WORDING_FIELDS
 from tests import FIXTURES
 from tests.historical_revisions import historical_revision_manifest
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import invoke, payload, prepare
 from tests.support.independent_readings import ReadingProvider, setup_review
 from tests.support.own_plan import own_dataset as own_dataset
@@ -80,7 +80,7 @@ def test_cli_reader_schema_preview_and_resume_keep_their_pinned_semantics(
         monkeypatch.setattr(WritingJournal, "create_run", old_manifest)
     provider = ReadingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "reader-review"):
+    with pause_before_submit(options["run_id"], "reader-review"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])

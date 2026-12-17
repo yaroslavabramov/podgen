@@ -1,238 +1,104 @@
-"""One physical model step owns explicit publication phases and pending metadata."""
+"""Prepare one model request and submit it once under the step's database key."""
 
-import json
-
+from podgen.domain import cost_budget
 from podgen.domain.dispatch import publishing
-from podgen.domain.errors import RunFailure
+from podgen.domain.errors import AccessDenied, ContractError, RunFailure
+from podgen.runtime.models import provider_contracts, reader_transport
 from podgen.runtime.models.contracts import ProviderFault
+from podgen.runtime.models.web_search import context_limit
+from podgen.writing.projections import CONTRACT
+
+from .. import call_usage, input_budget_recovery, wire_budget
 
 
-class ModelStep:
-    def __init__(self, gateway, invocation, phase=None):
-        self.gateway, self.journal, self.invocation = gateway, gateway.journal, invocation
-        self.phase = phase or self.journal.publication(invocation)
+def _prepare(phase, profile, manifest, request, input_limits, estimated_input):
+    row = phase.invocation
+    body, record = request
+    stage = body["metadata"].get("podgen_stage", row.get("stage"))
+    provider_contracts.validate(manifest, stage, profile)
+    reader_transport.validate(body, manifest, row.get("stage"), profile, role=row["operation_kind"] == "role")
+    context = record["context"]
+    contract = context.get("role_input_contract")
+    if manifest.get("input_contract") == CONTRACT:
+        if contract != CONTRACT:
+            raise ContractError("role_input_contract_changed")
+        if (
+            "role_projection_version" in manifest
+            and context.get("role_projection_version") != manifest["role_projection_version"]
+        ):
+            raise ContractError("role_projection_version_mismatch")
+    if input_limits is None:
+        input_limits = input_budget_recovery.effective_limits(phase.owner, row, manifest=manifest)
+    local = wire_budget.resolved_limits(input_limits, profile)
+    if contract == CONTRACT:
+        sizes = wire_budget.visible_sizes(body)
+        phase.event("role_input_measurement", data=dict(visible_bytes=sizes, limits=local))
+        if local["visible_bytes"] is not None and sizes["total"] > local["visible_bytes"]:
+            raise ContractError("role_visible_byte_budget_exceeded")
+    elif contract is not None:
+        raise ContractError("unknown_role_input_contract")
+    size = estimated_input if estimated_input is not None else wire_budget.estimate_input(body)
+    if contract == CONTRACT and size > local["input_tokens"]:
+        phase.transition("validation_failed", input_tokens=size)
+        raise ContractError("role_input_token_budget_exceeded")
+    if size + profile.output_limit > context_limit(body, profile):
+        raise ContractError("context_capacity_exceeded")
+    return size, stage
 
-    def publish(self, *, guard=None):
-        self.invocation = self.phase.commit(guard=guard)
-        self.phase = self.journal.publication(self.invocation)
-        return self.invocation
 
-    def fail(self, invocation, code, *, status="failed"):
-        self.gateway._fail(invocation, code, status=status, phase=self.phase)
+def _reserve(gateway, body, manifest, stage, limits, totals, size, output):
+    if totals["input"] + size > 2**63 - 1 or totals["output"] + output > 2**63 - 1:
+        raise ContractError("run_token_usage_overflow")
+    budget = cost_budget.active(manifest)
+    if budget is None:
+        ceiling = gateway.total_input_ceiling
+        if ceiling is None:
+            ceiling = limits.max_total_input_tokens
+        if totals["input"] + size > ceiling or totals["output"] + output > limits.max_total_output_tokens:
+            raise ContractError("run_token_budget_exceeded")
+        return None, None
+    cost = cost_budget.request_reservation(budget, body, size, output)
+    ceiling = cost_budget.stage_ceiling(budget, stage, gateway.cost_limit_microusd)
+    return cost, ceiling - cost
 
-    def invoke(
-        self,
-        profile,
-        *,
-        limits,
-        totals,
-        guard,
-        full_response=False,
-        input_limits=None,
-        count_receipt=None,
-        request_snapshot=None,
-        manifest_snapshot=None,
-    ):
-        invocation = self.invocation
-        j = self.journal
-        if invocation["status"] == "completed":
-            return json.dumps(j.output(invocation)["output"], ensure_ascii=False)
-        if invocation["status"] in ("failed", "validation_failed", "outcome_unknown"):
-            raise RunFailure(
-                "invocation_requires_new_attempt_or_reconciliation",
-                run_id=invocation["run_id"],
-                invocation_id=invocation["invocation_id"],
-            )
-        from podgen.domain.errors import AccessDenied, ContractError
-        from podgen.runtime.editorial.wire_budget import check_tokens, check_visible, visible_sizes
 
-        step = self
-        pending_receipt = getattr(count_receipt, "phase", None)
-        receipt_in_publication = pending_receipt is not None and not pending_receipt.finished
-        if receipt_in_publication:
-            step.phase.absorb(pending_receipt, prepend=True)
-        try:
-            with j.read_operation():
-                body, record = (
-                    request_snapshot if request_snapshot is not None else j.request_snapshot(invocation)
-                )
-                manifest = (
-                    manifest_snapshot if manifest_snapshot is not None else j.manifest(invocation["run_id"])
-                )
-                if invocation["status"] == "counted" and count_receipt is None:
-                    from podgen.runtime.models.direct_count import restored
+def submit(
+    gateway, phase, profile, request, manifest, *, limits, totals, guard, input_limits, estimated_input
+):
+    row, body = phase.invocation, request[0]
+    size = None
+    try:
+        size, stage = _prepare(phase, profile, manifest, request, input_limits, estimated_input)
+        cost, remaining = _reserve(gateway, body, manifest, stage, limits, totals, size, profile.output_limit)
+        provider = gateway.provider_factory(profile)
+    except AccessDenied:
+        raise
+    except ProviderFault as fault:
+        gateway._fault(row, fault, "provider_initialization", phase=phase)
+    except (ContractError, RunFailure) as error:
+        if error.code == "run_token_budget_exceeded" and size is not None:
+            phase.transition("validation_failed", input_tokens=size)
+        gateway._fail(row, error.code, status="validation_failed", phase=phase)
 
-                    count_receipt = restored(j, invocation, body, profile)
-                reused_count = count_receipt.validate(j, body, profile) if count_receipt is not None else None
-                if invocation["status"] == "counted":
-                    if reused_count != invocation["input_tokens"]:
-                        raise ContractError("count_receipt_binding_changed")
-                    step.phase.reuse_count(count_receipt, reused_count)
-            if count_receipt is not None and not receipt_in_publication:
-                j.execution.prepare(invocation["run_id"], evaluation=[count_receipt.reference])
-            contract = record["context"].get("role_input_contract")
-            from podgen.runtime.models.provider_contracts import validate as validate_provider_contract
-            from podgen.runtime.models.reader_transport import validate as validate_reader_transport
-
-            validate_provider_contract(
-                manifest, body["metadata"].get("podgen_stage", invocation.get("stage")), profile
-            )
-            validate_reader_transport(
-                body, manifest, invocation.get("stage"), profile, role=invocation["operation_kind"] == "role"
-            )
-            expected_contract = manifest.get("input_contract")
-            if expected_contract == "editorial-role-packets/1" and contract != expected_contract:
-                step.fail(invocation, "role_input_contract_changed", status="validation_failed")
-            if expected_contract == "editorial-role-packets/1" and "role_projection_version" in manifest:
-                if record["context"].get("role_projection_version") != manifest["role_projection_version"]:
-                    step.fail(invocation, "role_projection_version_mismatch", status="validation_failed")
-            from podgen.runtime.editorial.input_budget_recovery import effective_limits
-
-            local_limits = (
-                input_limits
-                if input_limits is not None
-                else effective_limits(j, invocation, manifest=manifest)
-            )
-            from podgen.runtime.editorial.wire_budget import resolved_limits
-
-            local_limits = resolved_limits(local_limits, profile)
-        except AccessDenied:
+    # A budget refusal rolls back the submission. Keep the original request
+    # available for that outcome without a second write on successful dispatch.
+    dispatch = phase.for_submission() if cost is not None else phase
+    dispatch.remaining_before_submit = remaining
+    identity = str(row["invocation_id"])
+    try:
+        with publishing("model_submit", identity, checkpoint=True):
+            call_usage.submit(dispatch, row, profile.output_limit, cost, size)
+            sent = dispatch.commit(guard=guard)
+    except RunFailure as error:
+        if error.code != "run_cost_budget_exceeded":
             raise
-        except (ContractError, RunFailure) as error:
-            if step.phase.finished:
-                raise
-            step.phase.event("failure", data=dict(code=error.code, status="validation_failed"))
-            step.phase.transition("validation_failed")
-            step.publish()
-            raise
-        if contract == "editorial-role-packets/1" and invocation["status"] == "prepared":
-            step.phase.event(
-                "role_input_measurement",
-                data=dict(
-                    visible_bytes=visible_sizes(body),
-                    limits=dict(**local_limits),
-                ),
-            )
-        try:
-            check_visible(body, contract, max_visible_bytes=local_limits["visible_bytes"])
-        except ContractError as error:
-            step.fail(invocation, error.code, status="validation_failed")
-        try:
-            provider = (
-                self.gateway.provider_factory(profile)
-                if invocation["status"] in ("prepared", "counted")
-                else None
-            )
-        except ProviderFault as fault:
-            self.gateway._fault(invocation, fault, "provider_initialization", phase=step.phase)
-        except AccessDenied:
-            raise
-        except (ContractError, RunFailure) as error:
-            step.phase.event("failure", data=dict(code=error.code, status="validation_failed"))
-            step.phase.transition("validation_failed")
-            step.publish()
-            raise
-        if invocation["status"] == "prepared":
-            if reused_count is not None:
-                count = reused_count
-                step.phase.reuse_count(count_receipt, count)
-            else:
-                from podgen.runtime.models.direct_count import capture, prepare
-
-                admission_refs = getattr(guard, "admission_refs", lambda: [])()
-                count_body, intent, native_blob, count_data = prepare(
-                    step.phase, body, profile, admission_refs
-                )
-                with publishing("model_count", str(invocation["invocation_id"]), checkpoint=True):
-                    invocation = step.publish(guard=guard)
-                try:
-                    reply = provider.count(count_body)
-                except ProviderFault as fault:
-                    self.gateway._fault(invocation, fault, "count")
-                try:
-                    count = capture(step.phase, intent, native_blob, count_data, reply, body, profile)
-                except ContractError as error:
-                    step.fail(invocation, error.code)
-            step.phase.transition("counted", input_tokens=count)
-            invocation = dict(invocation, status="counted", input_tokens=count)
-        if invocation["status"] == "counted":
-            try:
-                check_visible(body, contract, max_visible_bytes=local_limits["visible_bytes"])
-                check_tokens(
-                    invocation["input_tokens"], contract, max_input_tokens=local_limits["input_tokens"]
-                )
-            except ContractError as error:
-                step.fail(invocation, error.code, status="validation_failed")
-            from podgen.runtime.models.web_search import context_limit
-
-            if invocation["input_tokens"] + profile.output_limit > context_limit(body, profile):
-                step.fail(invocation, "context_capacity_exceeded", status="validation_failed")
-            if (
-                totals["input"] + invocation["input_tokens"] > 2**63 - 1
-                or totals["output"] + profile.output_limit > 2**63 - 1
-            ):
-                step.fail(invocation, "run_token_usage_overflow", status="validation_failed")
-            from podgen.domain import cost_budget
-
-            reserved = None
-            budget = cost_budget.active(manifest)
-            if budget is None and (
-                totals["input"] + invocation["input_tokens"]
-                > (
-                    self.gateway.total_input_ceiling
-                    if self.gateway.total_input_ceiling is not None
-                    else limits.max_total_input_tokens
-                )
-                or totals["output"] + profile.output_limit > limits.max_total_output_tokens
-            ):
-                step.fail(invocation, "run_token_budget_exceeded", status="validation_failed")
-            if budget is not None:
-                # The USD budget replaces the run-wide token ceilings; context and output limits remain.
-                reserved = cost_budget.request_reservation(
-                    budget, body, invocation["input_tokens"], profile.output_limit
-                )
-                ceiling = cost_budget.stage_ceiling(
-                    budget,
-                    body["metadata"].get("podgen_stage", invocation.get("stage")),
-                    getattr(self.gateway, "cost_limit_microusd", None),
-                )
-                step.phase.remaining_before_submit = ceiling - reserved
-            try:
-                with publishing("model_submit", str(invocation["invocation_id"]), checkpoint=True):
-                    from ..call_usage import submit
-
-                    submit(step.phase, invocation, profile.output_limit, reserved)
-                    invocation = step.publish(guard=guard)
-            except Exception as error:
-                # A received count remains replayable when dispatch authorization
-                # fails. Capturing it still performs current evaluator read checks.
-                # No submit intent may survive this unsuccessful dispatch boundary.
-                step.phase.capture_count_after_dispatch_failure(invocation["input_tokens"])
-                if isinstance(error, RunFailure) and error.code == "run_cost_budget_exceeded":
-                    self.gateway._fail(invocation, error.code, status="validation_failed")
-                raise
-            try:
-                reply = provider.submit(body, client_request_id=str(invocation["invocation_id"]))
-            except ProviderFault as fault:
-                self.gateway._fault(invocation, fault, "submit")
-            raw = self.gateway._archive_reply(
-                invocation,
-                reply,
-                body,
-                expected_id=invocation.get("provider_response_id"),
-                manifest_snapshot=manifest,
-            )
-        else:
-            raw = j.last_response(invocation)
-            if raw is None:
-                step.fail(invocation, "submission_acknowledgement_unknown", status="outcome_unknown")
-        return self.gateway._receive(
-            invocation,
-            profile,
-            body,
-            provider,
-            raw,
-            guard,
-            full_response=full_response,
-            manifest_snapshot=manifest,
-        )
+        phase.transition("validation_failed", input_tokens=size)
+        gateway._fail(row, error.code, status="validation_failed", phase=phase)
+    try:
+        reply = provider.submit(body, client_request_id=identity)
+    except ProviderFault as fault:
+        gateway._fault(sent, fault, "submit")
+    raw = gateway._archive_reply(
+        sent, reply, body, expected_id=sent.get("provider_response_id"), manifest_snapshot=manifest
+    )
+    return sent, provider, raw

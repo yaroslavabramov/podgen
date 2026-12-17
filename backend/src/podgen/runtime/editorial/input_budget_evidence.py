@@ -1,10 +1,9 @@
 """Prove a recorded local size rejection occurred before any generation submission."""
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.writing.projections import CONTRACT
 
 from .contracts import RunFailure
-from .validation import load_unique_json
 from .wire_budget import visible_sizes
 
 
@@ -44,17 +43,7 @@ def unsent_evidence(journal, row, *, total_input=False):
         ):
             reject()
         kind = event["event_kind"]
-        if (
-            kind
-            not in (
-                "failure",
-                "role_input_measurement",
-                "count_intent",
-                "count_response",
-                "count_receipt_reused",
-            )
-            or kind in events
-        ):
+        if kind not in ("failure", "role_input_measurement") or kind in events:
             reject()
         events[kind] = (ref, record)
     if not {"failure", "role_input_measurement"} <= events.keys():
@@ -68,26 +57,6 @@ def unsent_evidence(journal, row, *, total_input=False):
     if total_input and code in ("run_token_budget_exceeded", "run_cost_budget_exceeded"):
         if type(row.get("input_tokens")) is not int:
             reject()
-        if "count_receipt_reused" in events:
-            # A source turn reuses the exact count captured for its context before dispatch.
-            reused = events["count_receipt_reused"][1]["data"]
-            counted = journal.read(RuntimeRef.model_validate(reused["count_ref"]))["data"]
-            if (
-                len(events) != 3
-                or reused.get("input_tokens") != row["input_tokens"]
-                or counted.get("input_tokens") != row["input_tokens"]
-                or counted.get("count_identity") != reused.get("count_identity")
-            ):
-                reject()
-        else:
-            if len(events) != 4:
-                reject()
-            ref, response = events["count_response"]
-            count = load_unique_json(
-                journal.read_blob(ref, BlobRef.model_validate(response["response_blob"]))
-            )
-            if count.get("input_tokens") != row["input_tokens"]:
-                reject()
     elif total_input:
         reject()
     elif code == "role_visible_byte_budget_exceeded":
@@ -99,14 +68,10 @@ def unsent_evidence(journal, row, *, total_input=False):
             reject()
     elif code == "role_input_token_budget_exceeded":
         if (
-            len(events) != 4
+            len(events) != 2
             or type(row.get("input_tokens")) is not int
             or row["input_tokens"] <= measurement["limits"]["input_tokens"]
         ):
-            reject()
-        ref, response = events["count_response"]
-        count = load_unique_json(journal.read_blob(ref, BlobRef.model_validate(response["response_blob"])))
-        if count.get("input_tokens") != row["input_tokens"]:
             reject()
     else:
         reject()

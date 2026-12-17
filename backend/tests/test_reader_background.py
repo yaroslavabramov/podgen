@@ -41,9 +41,6 @@ def test_resume_never_submits_a_second_reader_generation(repo, scope, result):
     def transport(request):
         method, path = request.method, request.url.path
         calls.append((method, path))
-        if path.endswith("/input_tokens"):
-            assert "background" not in json.loads(request.content)
-            return httpx2.Response(200, json={"input_tokens": 100})
         if method == "POST":
             assert json.loads(request.content) == body
             assert body["background"] is True and body["store"] is False
@@ -121,18 +118,16 @@ def test_resume_never_submits_a_second_reader_generation(repo, scope, result):
 
     assert len(reopened.attempts(command.run_id, "reader-review")) == 1
     poll_calls = {"unknown": 0, "disconnected": 2, "unbound": 2}.get(result, 1)
-    assert calls == [("POST", "/v1/responses/input_tokens"), ("POST", "/v1/responses")] + poll_calls * [
-        ("GET", "/v1/responses/resp_background")
-    ]
+    assert calls == [("POST", "/v1/responses")] + poll_calls * [("GET", "/v1/responses/resp_background")]
     charges = reopened.execution.current_head(command.run_id)["accounting"]
-    assert charges["generation_calls"] == 1 and charges["count_calls"] == 1
+    assert charges["generation_calls"] == 1
     if result in ("completed", "disconnected", "unbound"):
         assert charges["input_tokens"] == 105 and charges["output_tokens"] == 8
         assert charges["cost_microusd"] == 145
         assert not charges.get("uncertain_calls") and not charges.get("output_reserved")
     else:
         assert charges["uncertain_calls"] == 1 and charges["output_reserved"] == profile.output_limit
-        assert charges["cost_microusd"] == 2810
+        assert charges["cost_microusd"] == 2560 + (charges["input_reserved"] * 5 + 1) // 2
 
 
 @pytest.mark.parametrize(
@@ -163,7 +158,6 @@ def test_reader_keeps_cost_reservation_until_priceable_receipt(repo, scope, usag
 
     attempted = receipt(usage)
     provider = SimpleNamespace(
-        count=lambda _: WireReply(b'{"input_tokens":100}'),
         submit=lambda _, **kwargs: attempted,
     )
     run(ModelGateway(journal, lambda _: provider), invocation, profile, command.limits)
@@ -172,7 +166,7 @@ def test_reader_keeps_cost_reservation_until_priceable_receipt(repo, scope, usag
     assert reopened.last_response(row) == attempted.body
     charges = reopened.execution.current_head(command.run_id)["accounting"]
     assert charges["generation_calls"] == charges["uncertain_calls"] == 1
-    assert charges["cost_microusd"] == 2810
+    assert charges["cost_microusd"] == 2560 + (charges["input_reserved"] * 5 + 1) // 2
 
     gateway = ModelGateway(reopened, lambda _: provider)
     gateway._archive_reply(row, receipt(dict(input_tokens=105, output_tokens=8)), body)
@@ -189,7 +183,7 @@ def test_explicit_submit_rejection_releases_the_reservation(repo, scope):
         reply = WireReply(b'{"error":{"code":"credit_balance_exhausted"}}', 429)
         raise ProviderFault("provider_http_429", reply=reply)
 
-    provider = SimpleNamespace(count=lambda _: WireReply(b'{"input_tokens":100}'), submit=rejected)
+    provider = SimpleNamespace(submit=rejected)
     with pytest.raises(RunFailure, match="provider_http_429"):
         run(ModelGateway(journal, lambda _: provider), invocation, profile, command.limits)
     charges = WritingJournal(repo, scope[0]).execution.current_head(command.run_id)["accounting"]

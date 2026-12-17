@@ -24,15 +24,12 @@ class IndependentPlannerProvider:
         self.review_decision = review_decision
         self.capture_only = capture_only
 
-    def count(self, body):
+    def submit(self, body, *, client_request_id):
         if body["text"]["format"]["name"] == "plan":
             assert self.plan is None
             self.pre_generation = deepcopy(body)
             if self.capture_only:
                 raise WireCaptured()
-        return WireReply(b'{"input_tokens":100}')
-
-    def submit(self, body, *, client_request_id):
         self.requests.append(deepcopy(body))
         payload = json.loads(body["input"][0]["content"][0]["text"])
         stage = body["metadata"]["podgen_stage"]

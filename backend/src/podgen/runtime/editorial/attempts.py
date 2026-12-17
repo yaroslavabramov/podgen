@@ -141,7 +141,7 @@ def validate_preparation(rows, stage, index, kind, operation, parent_id):
             valid = (
                 stage.startswith("fact-review-")
                 and operation == parent["operation_kind"] == "role"
-                and parent["status"] in ("tool_running", "counted", "prepared")
+                and parent["status"] in ("tool_running", "prepared")
                 and not any(row["attempt_kind"] == "recheck_evidence_retry" for row in rows)
             )
         elif kind == "local_readmission":

@@ -82,13 +82,6 @@ def verify(repo, tx, project, command, rows, refs):
     requests = dict.fromkeys((p["input_set_id"] for p in parent_rows.values()), False)
     requests[command.input_set_id] = command.action
     live.verify_decision(repo, tx, project, tuple(requests.items()), row)
-    from .contracts import PrivateObjectUse
-
-    for obj in command.objects.values():
-        if isinstance(obj, PrivateObjectUse):
-            owner = parent_rows.get(obj.owner_entry_id)
-            if not owner or obj.reference.model_dump(mode="json") not in owner["owned_objects"].values():
-                raise ContractError("private_object_use_owner_mismatch")
     external = tuple(bindings.external(refs, command, parent_rows))
     bindings.validate(tx, project, command, external, row["sources"])
     return tuple(requests.items())

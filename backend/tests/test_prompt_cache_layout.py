@@ -12,7 +12,6 @@ from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.editorial.wire_budget import check_visible, visible_sizes
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.models.count_request import COUNT_FIELDS
 from podgen.runtime.requests.cache_layout import BREAKPOINT
 from podgen.runtime.requests.compiler import response_request
 from podgen.writing import prompt_cache
@@ -187,8 +186,6 @@ def test_all_parts_are_visible_to_budget_and_counting_and_duplicates_fail_explic
         prompt_cache_layout=prompt_cache.VERSION,
     )
     assert request_payload(body) == semantic
-    count = {key: value for key, value in body.items() if key in COUNT_FIELDS}
-    assert count["input"] == body["input"] and count["prompt_cache_options"] == {"mode": "explicit"}
     size = visible_sizes(body)["total"]
     with pytest.raises(ContractError, match="role_visible_byte_budget_exceeded"):
         check_visible(body, "editorial-role-packets/1", max_visible_bytes=size - 1)

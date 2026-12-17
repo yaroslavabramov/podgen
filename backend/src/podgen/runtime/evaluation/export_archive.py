@@ -130,14 +130,6 @@ def _events(journal, invocation, directory, spool, *, recover_web_tail=False, se
                                     BlobRef.model_validate(record[field]),
                                 )
                             )
-                    if kind == "count_intent" and record["data"].get("request_blob"):
-                        blobs.append(
-                            (
-                                directory / f"{index:03d}-count-request.json",
-                                reference,
-                                BlobRef.model_validate(record["data"]["request_blob"]),
-                            )
-                        )
                     index += 1
                 # Consume the metadata batch before storage I/O. A remote read
                 # releases its snapshot; reauthorize the entire batch afterward,

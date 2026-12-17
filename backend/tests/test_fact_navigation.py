@@ -196,8 +196,6 @@ def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         sent.append(body)
         turn = int(body["metadata"]["podgen_source_turn"])
         serialized = json.dumps(body["input"])

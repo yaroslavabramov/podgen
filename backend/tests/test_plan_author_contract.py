@@ -24,7 +24,7 @@ from podgen.writing.projections import creative_knowledge_view
 from tests import FIXTURES
 from tests.historical_preview import replay_preview as preview_request
 from tests.historical_revisions import historical_revision_manifest
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import invoke, payload, prepare
 from tests.support.independent_readings import ReadingProvider, setup_review
 from tests.support.listener_question_flow import QuestionFlowProvider, current_planner_reply
@@ -243,7 +243,7 @@ def test_v3_pending_dual_rewrite_resumes_exact_saved_request(own_dataset, tmp_pa
     monkeypatch.setattr(WritingJournal, "create_run", pinned)
     provider = ReadingProvider(("revise", "keep"))
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "revise-1"):
+    with pause_before_submit(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     request = journal.request(journal.invocation(options["run_id"], "revise-1"))

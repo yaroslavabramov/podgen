@@ -1,7 +1,7 @@
 """Run cost budget in USD: pinned public rates, receipt charges and pre-submit reservations.
 
 run-cost-budget/1 replaces the run-wide token ceilings of a new production run. Each physical
-generation reserves its maximum possible charge before dispatch: the counted input at the
+generation reserves a provisional charge before dispatch using locally estimated input at the
 uncached cache-write rate plus the profile output limit. The completed receipt replaces that
 reservation with its actual charge. Stage groups have cumulative ceilings, so planning cannot
 consume what the first factual reading needs; an earlier group's unused share carries forward.

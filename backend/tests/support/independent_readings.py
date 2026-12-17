@@ -14,12 +14,8 @@ class ReadingProvider:
     def __init__(self, decisions=("keep",), *, invalid=None, fact_need=False):
         self.decisions = decisions
         self.invalid, self.fact_need = invalid, fact_need
-        self.requests, self.counts = [], []
+        self.requests = []
         self.upstream = IndependentPlannerProvider()
-
-    def count(self, body):
-        self.counts.append(deepcopy(body))
-        return WireReply(b'{"input_tokens":100}')
 
     def submit(self, body, *, client_request_id):
         self.requests.append(deepcopy(body))

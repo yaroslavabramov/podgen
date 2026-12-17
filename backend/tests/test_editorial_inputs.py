@@ -143,12 +143,7 @@ def test_out_of_range_excerpt_and_fixed_alias_rejected(repo, editorial):
 class LocalProvider:
     def __init__(self, tokens=100):
         self.requests = []
-        self.counts = []
         self.tokens = tokens
-
-    def count(self, body):
-        self.counts.append(body)
-        return WireReply(json.dumps({"input_tokens": self.tokens}).encode())
 
     def submit(self, body, *, client_request_id):
         self.requests.append(body)
@@ -212,7 +207,8 @@ def test_default_real_runtime_and_resume_are_projected(repo, editorial):
     )
 
 
-def test_token_guard_counts_but_does_not_submit(repo, editorial):
+def test_token_guard_refuses_before_submission(repo, editorial, monkeypatch):
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 32769)
     project, data, _, shared, fixed, _ = editorial
     profile = create_profile(repo, project, model="local-double", context_limit=1050000, output_limit=32768)
     command = WritingRunCommand(
@@ -232,7 +228,7 @@ def test_token_guard_counts_but_does_not_submit(repo, editorial):
 
     with pytest.raises(RunFailure, match="role_input_token_budget_exceeded"):
         WritingService(repo, lambda _: provider).run(command)
-    assert len(provider.counts) == 1 and not provider.requests
+    assert not provider.requests
 
 
 def test_byte_guard_before_provider_construction(repo, editorial):
@@ -678,7 +674,7 @@ def test_informed_cli_preview_and_keep_run_need_no_real_provider(repo, editorial
         )
         == 0
     )
-    assert not constructed and not provider.counts
+    assert not constructed
     wire = json.loads(preview.read_text())
     assert wire["endpoint_called"] is False and wire["visible_bytes"]["total"] < 128 * 1024
     run_id = uuid4()

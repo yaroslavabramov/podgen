@@ -13,7 +13,7 @@ from podgen.runtime.editorial.contracts import WritingRunCommand
 from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.reading_stage import execute_reading_stage
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import invoke, payload, prepare
 from tests.support.independent_readings import setup_review
 from tests.support.own_plan import own_dataset as own_dataset
@@ -33,7 +33,7 @@ def test_runtime_previews_and_revisions_preserve_required_advice_without_freezin
         ref = tmp_path / "shared-ref.json"
     provider = EditingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "revise-1"):
+    with pause_before_submit(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
     script = script or provider.original
     journal = WritingJournal(own_dataset[0], own_dataset[1])

@@ -15,7 +15,7 @@ from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.reading_outcome import read_outcome
 from podgen.runtime.editorial.reading_workflow import VERSION
 from podgen.writing.behavior import resolve_behavior
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import invoke, payload, prepare
 from tests.support.independent_readings import ReadingProvider, setup_review
 from tests.support.own_plan import own_dataset as own_dataset
@@ -124,7 +124,7 @@ def test_pending_final_reading_resumes_pinned_request_without_repeating_earlier_
     prefix, options, _ = setup_review(own_dataset, tmp_path, monkeypatch)
     provider = ReadingProvider(("revise", "keep"))
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "fact-review-1"):
+    with pause_before_submit(options["run_id"], "fact-review-1"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     pending = journal.request(journal.invocation(options["run_id"], "fact-review-1"))
@@ -305,7 +305,7 @@ def test_saved_reading_cannot_be_rebound_to_changed_spoken_words(own_dataset, tm
     prefix, options, script = setup_review(own_dataset, tmp_path, monkeypatch)
     provider = ReadingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "fact-review"):
+    with pause_before_submit(options["run_id"], "fact-review"):
         invoke(prefix, "run", **options)
     repo, project = own_dataset[:2]
     journal = WritingJournal(repo, project)

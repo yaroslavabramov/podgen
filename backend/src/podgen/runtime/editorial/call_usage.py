@@ -5,12 +5,12 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.private_journal.contracts import operation_id
 
 
-def submit(phase, invocation, output_limit, reserved):
+def submit(phase, invocation, output_limit, reserved, estimate):
     phase.kind = "submit_intent"
     phase.operation_id = operation_id(phase.step_id, "submit")
     amounts = dict(
         generation_calls=1,
-        input_tokens=invocation["input_tokens"],
+        input_reserved=estimate,
         output_reserved=output_limit,
         uncertain_calls=1,
     )
@@ -21,7 +21,7 @@ def submit(phase, invocation, output_limit, reserved):
         "submit_intent",
         data=dict(client_request_id=str(invocation["invocation_id"]), output_reserved=output_limit),
     )
-    phase.transition("submitting", input_tokens=invocation["input_tokens"])
+    phase.transition("submitting", input_tokens=estimate)
 
 
 def response(phase):
@@ -39,7 +39,7 @@ def settle(phase, body, value, manifest):
     cached = details.get("cached_tokens") if isinstance(details, dict) else None
     amounts = dict(
         generation_calls=1,
-        input_tokens=usage.get("input_tokens", phase.invocation.get("input_tokens")) or 0,
+        input_tokens=usage.get("input_tokens") or 0,
         output_tokens=usage["output_tokens"],
         cached_input_tokens=cached
         if type(cached) is int and 0 <= cached <= (usage.get("input_tokens") or 0)

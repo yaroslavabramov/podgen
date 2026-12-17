@@ -23,8 +23,6 @@ def test_openai_real_wire_final_turn_resume_usage_and_receipt_cache(monkeypatch)
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 100})
         requests.append(body)
         number = len(requests)
         assert body["max_output_tokens"] == 24576 and body["tools"]
@@ -102,8 +100,6 @@ def test_anthropic_real_wire_preserves_signed_blocks_and_native_results(monkeypa
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/count_tokens"):
-            return httpx.Response(200, json={"input_tokens": 100})
         submitted.append(body)
         if len(submitted) == 2:
             assert body["messages"][1] == dict(role="assistant", content=signed)
@@ -141,8 +137,6 @@ def test_unknown_submission_never_retries_and_reserves_output(monkeypatch):
     sent = []
 
     def handler(request):
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 100})
         sent.append(request)
         raise httpx2.ReadTimeout("lost acknowledgement", request=request)
 
@@ -161,7 +155,7 @@ def test_unknown_submission_never_retries_and_reserves_output(monkeypatch):
                 )
     assert len(sent) == 1 and journal.root["status"] == "outcome_unknown"
     assert model_turns.usage(journal, journal.root, profile.output_limit) == dict(
-        input=100, output=24576, known_output=0, unknown=True
+        input=journal.turns[0]["input_tokens"], output=24576, known_output=0, unknown=True
     )
 
 
@@ -187,68 +181,14 @@ def test_tool_pin_versions_keep_old_read_and_final_turn_policy():
         from_manifest(dict(behavior_profile="production/1", source_tool_contract=current))
 
 
-def test_resume_counted_turn_does_not_charge_it_twice(monkeypatch):
-    journal, profile, limits, corpus = setup(monkeypatch, turns=2)
-    limits.max_total_input_tokens = 200
-    counts, sent = [], []
-
-    def handler(request):
-        body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            counts.append(body)
-            return httpx2.Response(200, json={"input_tokens": 100})
-        sent.append(body)
-        return httpx2.Response(
-            200,
-            json=dict(
-                id=f"resp_{len(sent)}",
-                model=body["model"],
-                metadata=body["metadata"],
-                status="completed",
-                output=[call(1)] if len(sent) == 1 else [final()],
-                usage=dict(input_tokens=100, output_tokens=10),
-            ),
-        )
-
-    class Interrupted(Exception):
-        pass
-
-    def guard():
-        if len(counts) == 2:
-            raise Interrupted()
-
-    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
-        gateway = ModelGateway(
-            journal, lambda _: OpenAIProvider("test-secret", http_client=client), source_corpus=corpus
-        )
-        with pytest.raises(Interrupted):
-            gateway.invoke(
-                journal.root.copy(), profile, limits=limits, totals=dict(input=0, output=0), guard=guard
-            )
-        assert len(sent) == 1 and journal.turns[1]["status"] == "counted"
-        assert (
-            gateway.invoke(
-                journal.root.copy(),
-                profile,
-                limits=limits,
-                totals=dict(input=0, output=0),
-                guard=lambda: None,
-            )
-            == '{"answer":"done"}'
-        )
-    assert len(counts) == 2 and len(sent) == 2 and len(corpus.calls) == 1
-    assert journal.root["input_tokens"] == 200
-
-
 def test_budget_blocks_later_turn_before_submission_and_excludes_unsent_usage(monkeypatch):
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     journal, profile, limits, corpus = setup(monkeypatch, turns=2)
     limits.max_total_input_tokens = 199
     sent = []
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 100})
         sent.append(body)
         return httpx2.Response(
             200,
@@ -293,8 +233,6 @@ def test_invalid_final_response_fails_root(monkeypatch, output, code):
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 100})
         return httpx2.Response(
             200,
             json=dict(
@@ -346,8 +284,6 @@ def test_source_search_failure_resumes_unfinished_tool_without_repaying_provider
 
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json={"input_tokens": 100})
         requests.append(body)
         return httpx2.Response(
             200,

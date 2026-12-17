@@ -204,28 +204,6 @@ def test_lost_retry_acknowledgement_never_resubmits(repo, setup_writer):
     assert len(provider.requests) == 3
 
 
-def test_count_refusal_is_not_a_submit_refusal(repo, setup_writer):
-    from podgen.runtime.models.contracts import ProviderFault, WireReply
-
-    command, loader, _ = setup_writer
-    provider = FakeProvider()
-
-    def refuse_count(body):
-        raise ProviderFault(
-            "provider_http_429", reply=WireReply(b'{"error":{"code":"credit_balance_exhausted"}}', 429)
-        )
-
-    provider.count = refuse_count
-    runner = app(repo, loader, provider)
-    with pytest.raises(RunFailure):
-        runner.run(command)
-    journal = WritingJournal(repo, command.project_id)
-    target = journal.invocation(command.run_id, "draft")
-    with pytest.raises(RunFailure, match="credit_refusal_retry_not_eligible"):
-        runner.run(command, retry_credit_refusal=target["invocation_id"])
-    assert not provider.requests
-
-
 def test_wrong_target_does_not_change_run_stop_reason(repo, setup_writer):
     from uuid import uuid4
 

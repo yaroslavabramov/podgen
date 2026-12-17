@@ -48,17 +48,13 @@ def _case(repo, scope, child_status):
         snapshot[0],
         journal.read(RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])),
     )
-    calls = dict(count=0, submit=0)
-
-    def count(body):
-        calls["count"] += 1
-        return WireReply(b'{"input_tokens":100}')
+    calls = dict(submit=0)
 
     def lost(body, **options):
         calls["submit"] += 1
         raise ProviderFault("provider_transport_outcome_unknown", ambiguous=True)
 
-    provider = SimpleNamespace(count=count, submit=lost)
+    provider = SimpleNamespace(submit=lost)
     gateway = ModelGateway(journal, lambda _: provider)
     with pytest.raises(RunFailure, match="provider_transport_outcome_unknown"):
         run(gateway, root, profile, limits, request_snapshot=(body, original), manifest_snapshot=manifest)
@@ -119,17 +115,13 @@ def _case(repo, scope, child_status):
 def test_received_responses_remain_ordered_without_resubmitting(repo, scope):
 
     journal, root, _, _, _, _, manifest, profile, limits, _ = setup(repo, scope)
-    calls = dict(count=0, submit=0)
-
-    def count(body):
-        calls["count"] += 1
-        return WireReply(b'{"input_tokens":100}')
+    calls = dict(submit=0)
 
     def submit(body, **options):
         calls["submit"] += 1
         return _reply(body)
 
-    provider = SimpleNamespace(count=count, submit=submit)
+    provider = SimpleNamespace(submit=submit)
     gateway = ModelGateway(journal, lambda _: provider)
     run(gateway, root, profile, limits, manifest_snapshot=manifest)
     parent = journal.invocation(root["run_id"], "draft")
@@ -138,7 +130,7 @@ def test_received_responses_remain_ordered_without_resubmitting(repo, scope):
         journal.event(parent, "active_probe", data=dict(index=index))
         gateway._archive_reply(parent, _reply(body, 100 - index, 10), body)
 
-    assert calls == dict(count=1, submit=1)
+    assert calls == dict(submit=1)
     with repo.database.read_transaction() as tx:
         observations = list(
             query(
@@ -159,7 +151,7 @@ def test_late_parent_receipts_settle_exact_charge_and_preserve_child(repo, scope
     journal, parent = case.journal, case.parent
     before = head(repo, scope[0], parent["run_id"])
     calls = dict(case.calls)
-    child_cost = 0 if child_status == "prepared" else 100
+    child_cost = 100 if child_status == "response_completed" else 0
     child_output = 10 if child_status == "response_completed" else 0
     for index, (input_tokens, output_tokens) in enumerate(((90, 7), (95, 8))):
         case.gateway._archive_reply(parent, _reply(case.body, input_tokens, output_tokens), case.body)
@@ -231,7 +223,7 @@ def test_empty_physical_observation_preserves_warm_and_cold_status(repo, scope, 
     def lost(body, **options):
         raise RuntimeError("lost acknowledgement")
 
-    provider = SimpleNamespace(count=lambda body: WireReply(b'{"input_tokens":100}'), submit=lost)
+    provider = SimpleNamespace(submit=lost)
     with pytest.raises(RuntimeError, match="lost acknowledgement"):
         run(
             ModelGateway(tj, lambda _: provider),

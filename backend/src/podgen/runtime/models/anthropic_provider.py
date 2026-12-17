@@ -21,22 +21,18 @@ class AnthropicProvider:
         self._client = http_client
         self._timeout = timeout_seconds
 
-    def _call(self, body, *, client_request_id=None):
+    def submit(self, body, *, client_request_id):
         from podgen.persistence.read_authorization import require_external_boundary
 
         require_external_boundary()
-        counting = client_request_id is None
-        from .count_receipts import native_count
-
-        payload = native_count(body, "anthropic") if counting else messages_request(body)
+        payload = messages_request(body)
         validate_wire(payload, self._api_version)
         client = (
             nullcontext(self._client) if self._client is not None else httpx.Client(timeout=self._timeout)
         )
-        url = "https://api.anthropic.com/v1/messages" + ("/count_tokens" if counting else "")
+        url = "https://api.anthropic.com/v1/messages"
         headers = {"anthropic-version": self._api_version, "x-api-key": self._key}
-        if client_request_id is not None:
-            headers["x-client-request-id"] = str(client_request_id)
+        headers["x-client-request-id"] = str(client_request_id)
         with client as http:
             request = http.build_request("POST", url, headers=headers, json=payload)
             secret = self._key.encode()
@@ -45,8 +41,8 @@ class AnthropicProvider:
                 reply = http.send(request)
             except httpx.TransportError:
                 raise ProviderFault(
-                    "provider_transport_error" if counting else "provider_transport_outcome_unknown",
-                    ambiguous=not counting,
+                    "provider_transport_outcome_unknown",
+                    ambiguous=True,
                     reply=WireReply(None, 0, redacted=sent != request.content, request_body=sent),
                 ) from None
         received = reply.content.replace(secret, b"[REDACTED_API_KEY]")
@@ -60,11 +56,9 @@ class AnthropicProvider:
         if not reply.is_success:
             raise ProviderFault(
                 f"provider_http_{reply.status_code}",
-                ambiguous=not counting and (reply.status_code >= 500 or reply.status_code == 408),
+                ambiguous=reply.status_code >= 500 or reply.status_code == 408,
                 reply=physical,
             )
-        if counting:
-            return physical
         try:
             envelope = normalize_message(json.loads(received), body)
         except (ValueError, KeyError, TypeError, AttributeError):
@@ -77,12 +71,6 @@ class AnthropicProvider:
             sent,
             wire_response=received,
         )
-
-    def count(self, body):
-        return self._call(body)
-
-    def submit(self, body, *, client_request_id):
-        return self._call(body, client_request_id=client_request_id)
 
     def retrieve(self, response_id):
         raise ProviderFault("response_not_retrievable")

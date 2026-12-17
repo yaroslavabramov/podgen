@@ -1,4 +1,4 @@
-"""Durable tool orchestration around the ordinary counted, guarded provider submission."""
+"""Durable tool orchestration around the model submission."""
 
 import json
 from copy import deepcopy

@@ -3,7 +3,6 @@
 from uuid import uuid4, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.private_journal.contracts import operation_id
 from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.store import save
 
@@ -14,8 +13,7 @@ class Publication:
         self.journal = getattr(journal, "journal", journal)
         self.root = getattr(journal, "root", invocation)
         self.run_id = self.root["run_id"]
-        self.views, self.blobs, self.committed = [], {}, []
-        self.private_uses = []
+        self.views, self.blobs = [], {}
         self.event_callbacks = {}
         self.state, self.physical, self.request_snapshot = None, None, None
         self.finished = False
@@ -30,45 +28,14 @@ class Publication:
         attempt = self.root["invocation_id"]
         return attempt if self.turn_index is None else uuid5(attempt, f"source-turn:{self.turn_index}")
 
-    def count_started(self, identity, *, operation=None):
-        self.kind = "count_intent"
-        self.operation_id = operation or operation_id(self.step_id, "count", identity)
-        self.usage[self.operation_id] = dict(count_calls=1, uncertain_calls=1)
+    def for_submission(self):
+        from copy import copy
 
-    def counted(self, identity, *, operation=None):
-        self.kind = "count_receipt"
-        self.operation_id = operation or operation_id(self.step_id, "count", identity)
-        self.usage[self.operation_id] = dict(count_calls=1)
-
-    def reuse_count(self, receipt, count):
-        self.usage[operation_id(self.step_id, "count_reuse", receipt.identity)] = dict(count_reuses=1)
-        self.event(
-            "count_receipt_reused",
-            data=dict(
-                count_ref=receipt.reference.model_dump(mode="json"),
-                count_identity=receipt.identity,
-                input_tokens=count,
-            ),
-        )
-
-    def absorb(self, phase, *, prepend=False, defer=False):
-        if phase.finished or phase.run_id != self.run_id:
-            raise RuntimeError("invalid_publication_merge")
-        self.views = phase.views + self.views if prepend else self.views + phase.views
-        self.usage.update(phase.usage)
-        self.blobs.update(phase.blobs)
-        self.private_uses.extend(phase.private_uses)
-        self.committed.extend(phase.committed)
-        self.event_callbacks.update(phase.event_callbacks)
-        if phase.physical is not None:
-            self.physical = phase.physical
-            self.request_snapshot = phase.request_snapshot
-        if defer:
-            # A received count stays independently publishable until a new
-            # combined intent has passed its final dispatch check.
-            self.committed.append(phase._finish)
-        else:
-            phase._finish()
+        submission = copy(self)
+        submission.views = list(self.views)
+        submission.event_callbacks = dict(self.event_callbacks)
+        submission.usage = {}
+        return submission
 
     def _finish(self):
         self.finished = True
@@ -78,10 +45,6 @@ class Publication:
         if key not in self.blobs:
             self.blobs[key] = prepare(data, self.journal.project, media)
         return self.blobs[key].reference
-
-    def reuse_blob(self, reference, owner_reference):
-        self.private_uses.append((reference, owner_reference))
-        return reference
 
     def record(
         self, payload, *, record_id=None, kind="tool_execution", replay=False, projection="identity/3"
@@ -140,25 +103,6 @@ class Publication:
             dict(self.state[1] if self.state else {}, **{k: v for k, v in fields.items() if v is not None}),
         )
 
-    def capture_count_after_dispatch_failure(self, input_tokens):
-        # A resumed count already exists. A losing delivery must never rewind the winner.
-        if self.finished or self.invocation["status"] == "counted":
-            return
-        removed = {
-            view["record_id"] for view in self.views if view["payload"].get("event_kind") == "submit_intent"
-        }
-        self.views = [view for view in self.views if view["record_id"] not in removed]
-        self.event_callbacks = {
-            key: callback for key, callback in self.event_callbacks.items() if str(key) not in removed
-        }
-        if self.views:
-            self.usage.pop(operation_id(self.step_id, "submit"), None)
-            self.operation_id = None
-            self.remaining_before_submit = None
-            self.kind = "count_receipt"
-            self.state = "counted", dict(input_tokens=input_tokens)
-            return self.commit()
-
     def commit(self, *, guard=None):
         if self.finished:
             raise RuntimeError("publication_already_committed")
@@ -202,7 +146,7 @@ class Publication:
                 self.journal.execution.remember_physical(
                     self.run_id, self.root["invocation_id"], row, cached[1]
                 )
-        for operation in (*self.committed, *self.event_callbacks.values()):
+        for operation in self.event_callbacks.values():
             operation()
         ledger = getattr(self.owner, "ledger", None)
         if ledger is not None:

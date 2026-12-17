@@ -84,7 +84,7 @@ def attempts_case(private_scope):
         _fact(case, selected["invocation_id"], dict(attempt=_wire(selected))),
         _fact(case, irrelevant["invocation_id"], dict(attempt=_wire(irrelevant)), bound=late),
         _fact(case, old["invocation_id"], dict(attempt=_wire(old), state=dict(input_tokens=9))),
-        _fact(case, selected["invocation_id"], dict(state=dict(status="counted", input_tokens=11))),
+        _fact(case, selected["invocation_id"], dict(state=dict(status="submitting", input_tokens=11))),
         _fact(case, selected["invocation_id"], dict(state=dict(status="failed", input_tokens=999)), step=0),
         _fact(case, selected["invocation_id"], {}, step=0),
         _fact(

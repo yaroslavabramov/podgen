@@ -51,8 +51,6 @@ def test_cold_restore_reuses_provenance_discards_bodies_and_rechecks_withdrawal(
     corpus.execute = lambda name, arguments, **opts: dict(passage=dict(read_id=opts["read_id"], text=full))
 
     def respond(request):
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         body = json.loads(request.content)
         turn = int(body["metadata"]["podgen_source_turn"])
         return answer(body, turn, [final()] if turn else [call(i) for i in range(20)])

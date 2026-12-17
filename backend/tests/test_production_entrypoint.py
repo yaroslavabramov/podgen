@@ -127,11 +127,7 @@ def test_released_production_is_one_catalog_and_old_missing_command_fields_keep_
 
 class CountedProvider:
     def __init__(self):
-        self.counts, self.submits = 0, 0
-
-    def count(self, body):
-        self.counts += 1
-        return WireReply(b'{"input_tokens":35737}')
+        self.submits = 0
 
     def submit(self, body, **kwargs):
         self.submits += 1
@@ -151,7 +147,8 @@ class CountedProvider:
         )
 
 
-def test_regular_production_counts_35737_without_manual_retry_and_keeps_context_and_total_reservations():
+def test_production_reserves_input_and_output_within_local_and_run_limits(monkeypatch):
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 35737)
     body = dict(
         model="synthetic",
         instructions="Exact retained instructions.",
@@ -215,14 +212,8 @@ def test_regular_production_counts_35737_without_manual_retry_and_keeps_context_
                 )
                 == "{}"
             )
-            assert provider.counts == provider.submits == 1
-            events = [event["event_kind"] for event in journal.events(row)]
-            assert (
-                events.count("count_intent")
-                == events.count("count_response")
-                == events.count("submit_intent")
-                == 1
-            )
+            assert provider.submits == 1
+            assert [e["event_kind"] for e in journal.events(row)].count("submit_intent") == 1
 
 
 def test_ordinary_cli_run_and_historical_resume_build_the_expected_commands(monkeypatch):

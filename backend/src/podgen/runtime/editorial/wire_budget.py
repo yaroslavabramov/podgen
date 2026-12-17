@@ -2,6 +2,8 @@
 
 import json
 
+import tiktoken
+
 from podgen.domain.errors import ContractError
 from podgen.writing.projections import CONTRACT, SINGLE_INPUT_TOKEN_LIMIT, VISIBLE_BYTES_LIMIT
 
@@ -35,6 +37,12 @@ def validate_manifest_budget(manifest):
     return budget.copy()
 
 
+def estimate_input(body):
+    """Size text, schemas and tool calls locally. Only the response reports usage."""
+    payload = json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    return len(tiktoken.get_encoding("o200k_base").encode_ordinary(payload))
+
+
 def visible_sizes(body):
     values = dict(instructions=body["instructions"], input=body["input"])
     if "format" in body["text"]:
@@ -55,11 +63,6 @@ def check_visible(body, contract, *, max_visible_bytes=VISIBLE_BYTES_LIMIT):
         raise ContractError("unknown_role_input_contract")
     if max_visible_bytes is not None and visible_sizes(body)["total"] > max_visible_bytes:
         raise ContractError("role_visible_byte_budget_exceeded")
-
-
-def check_tokens(count, contract, *, max_input_tokens=SINGLE_INPUT_TOKEN_LIMIT):
-    if contract == CONTRACT and count > max_input_tokens:
-        raise ContractError("role_input_token_budget_exceeded")
 
 
 def resolved_limits(limits, profile):

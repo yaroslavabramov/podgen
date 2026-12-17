@@ -13,7 +13,7 @@ from podgen.runtime.evaluation.export import export_run
 from podgen.writing.planning_roles import PlanReviewOutput
 from tests.credit_provider import CreditProvider
 from tests.plan_target_provider import PlanTargetProvider
-from tests.stage_pause import pause_before_attempt_count
+from tests.stage_pause import pause_before_attempt_submit
 from tests.support.own_plan import command_for
 from tests.support.own_plan import own_dataset as own_dataset
 
@@ -160,7 +160,7 @@ def test_prepared_selector_resume_does_not_reload_active_prompt_or_repeat_paid_s
     original = journal.invocation(command.run_id, "plan-review")
 
     repair_id = attempt_identity(command.run_id, "plan-review", 1, "plan_target_repair", original)
-    with pause_before_attempt_count(repair_id):
+    with pause_before_attempt_submit(repair_id):
         execute(own_dataset, command, provider, repair_plan_targets=original["invocation_id"])
     child = journal.invocation(command.run_id, "plan-review")
     assert child["invocation_id"] == repair_id

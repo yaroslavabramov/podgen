@@ -131,9 +131,10 @@ def test_wrong_feedback_anchor_stops_before_revision(repo, setup_writer):
     assert errors[0]["data"]["details"] == [{"code": "feedback_utterance_index_out_of_range"}]
 
 
-def test_capacity_and_budget_fail_without_truncation_or_submit(repo, setup_writer):
+def test_capacity_and_budget_fail_without_truncation_or_submit(repo, setup_writer, monkeypatch):
     command, loader, text = setup_writer
-    provider = FakeProvider(count=1050000)
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 1050000)
+    provider = FakeProvider()
     with pytest.raises(RunFailure, match="context_capacity_exceeded"):
         run(repo, command, loader, provider)
     assert not provider.requests
@@ -144,29 +145,11 @@ def test_capacity_and_budget_fail_without_truncation_or_submit(repo, setup_write
         in json.loads(request["input"][0]["content"][0]["text"])["author_materials"]["documents"][0]["text"]
     )
     command = command.model_copy(update={"run_id": uuid4(), "limits": RunLimits(max_total_input_tokens=10)})
-    provider = FakeProvider(count=100)
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
+    provider = FakeProvider()
     with pytest.raises(RunFailure, match="run_token_budget_exceeded"):
         run(repo, command, loader, provider)
     assert not provider.requests
-
-
-def test_live_membership_check_after_token_count(repo, setup_writer):
-    command, loader, _ = setup_writer
-    provider = FakeProvider()
-
-    def revoke():
-        with repo.database.transaction() as tx:
-            query(
-                tx,
-                "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a",
-                p=command.project_id,
-                a=repo.actor_id,
-            )
-
-    provider.on_count = revoke
-    with pytest.raises(AccessDenied):
-        run(repo, command, loader, provider)
-    assert len(provider.counts) == 1 and not provider.requests
 
 
 def test_same_invocation_after_submit_crash_never_sends_twice(repo, setup_writer):
@@ -184,7 +167,6 @@ def test_same_invocation_after_submit_crash_never_sends_twice(repo, setup_writer
         run(repo, command, loader, provider)
     assert len(provider.requests) == 1
     journal = WritingJournal(repo, command.project_id)
-    assert len(provider.counts) == 1
     assert len(journal.attempts(command.run_id, "draft")) == 1
 
 
@@ -209,38 +191,6 @@ def test_acl_revocation_after_draft_prevents_review_send(repo, setup_writer):
     with pytest.raises(AccessDenied):
         run(repo, command, loader, provider)
     assert len(provider.requests) == 1
-
-
-def test_source_revoked_during_count_is_not_resubmitted_from_evaluator_request(
-    repo, scope, producer, setup_writer
-):
-    from podgen.persistence.dependencies import DependencyLedger
-    from tests.factories import Factory
-
-    command, loader, text = setup_writer
-    f = Factory(repo, *scope, producer).setup()
-    source, _ = f.source()
-    bound = RuntimeRef(record_kind="user_input", record_id=uuid4())
-    repo.append_runtime(
-        command.project_id,
-        bound,
-        dict(synthetic_author_text=text, basis_ref=source.ref.model_dump(mode="json")),
-    )
-    command = command.model_copy(update={"author_ref": bound})
-    provider = FakeProvider()
-    provider.on_count = lambda: DependencyLedger(repo).invalidate(
-        command.project_id,
-        source.ref,
-        category="access",
-        reason="SYNTHETIC source withdrawal during token count",
-    )
-    with pytest.raises(AccessDenied):
-        run(repo, command, loader, provider)
-    assert not provider.requests and len(provider.counts) == 1
-    provider.on_count = None
-    with pytest.raises(AccessDenied):
-        run(repo, command, loader, provider)
-    assert not provider.requests and len(provider.counts) == 1
 
 
 def test_resume_uses_archived_prompts_after_editor_publishes_new_version(

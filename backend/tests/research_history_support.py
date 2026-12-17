@@ -5,20 +5,6 @@ from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 
 
 class LinearMetadataHistory(ResearchHistory):
-    def counted(self, request_hash):
-        for reference in self.references["source_context_count"]:
-            record = self.read(reference)
-            if record["data"]["request_hash"] == request_hash:
-                return from_record(reference, record)
-        return None
-
-    def context_plan(self, turn_index):
-        for reference in self.references["source_context_plan"]:
-            record = self.read(reference)
-            if record["data"]["turn_index"] == turn_index:
-                return from_record(reference, record)
-        return None
-
     def context_segment(self, next_turn):
         for reference in self.references["source_context_segment"]:
             record = self.read(reference)

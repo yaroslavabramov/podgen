@@ -15,10 +15,6 @@ class Server:
 
     def __call__(self, request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(
-                200, json={"input_tokens": 350 if body["metadata"]["podgen_source_turn"] == "1" else 100}
-            )
         self.sent.append(body)
         turn = int(body["metadata"]["podgen_source_turn"])
         if turn == 1 and not self.failed and self.mode != "budget":
@@ -48,15 +44,11 @@ def prepare(monkeypatch, mode):
         journal.records[journal.root["request_record_id"]]["context"] = {"role_input_contract": CONTRACT}
     server = Server(mode)
 
-    # count requests intentionally have no metadata, so infer their turn from preserved input.
-    def handler(request):
-        if request.url.path.endswith("/input_tokens"):
-            body = json.loads(request.content)
-            count = 350 if len(body["input"]) == 3 else 100
-            return httpx2.Response(200, json={"input_tokens": count})
-        return server(request)
-
-    return journal, profile, limits, corpus, server, handler
+    monkeypatch.setattr(
+        "podgen.runtime.editorial.wire_budget.estimate_input",
+        lambda body: 350 if len(body["input"]) == 3 else 100,
+    )
+    return journal, profile, limits, corpus, server, server
 
 
 def invoke(gateway, row, profile, limits, totals=None):

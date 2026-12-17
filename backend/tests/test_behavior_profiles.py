@@ -48,16 +48,12 @@ class ArchiveProvider:
         self.calls = calls
         self.completed = 0
 
-    def count(self, body):
-        return WireReply(b'{"input_tokens":10000}')
-
     def submit(self, body, *, client_request_id):
         expected = self.calls[self.completed]
         assert body["metadata"]["podgen_stage"] == expected["stage"]
         assert digest({k: v for k, v in body.items() if k != "metadata"}) == expected["request_sha256"]
         if "messages_sha256" in expected:
             assert digest(messages_request(body)) == expected["messages_sha256"]
-            assert digest(messages_request(body, counting=True)) == expected["count_sha256"]
         text = (FIXTURES / expected["response_file"]).read_bytes().decode()
         self.completed += 1
         receipt = dict(

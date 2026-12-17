@@ -34,7 +34,7 @@ def test_reconciliation_restores_completed_turn_and_authorizes_final_response(re
         response["metadata"] = body["metadata"]
         return WireReply(json.dumps(response).encode())
 
-    provider = SimpleNamespace(count=lambda _: WireReply(b'{"input_tokens":100}'), submit=submit)
+    provider = SimpleNamespace(submit=submit)
     run(
         ModelGateway(tj, lambda _: provider),
         turn,

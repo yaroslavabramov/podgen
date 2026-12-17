@@ -204,7 +204,7 @@ class MemoryPublication(Publication):
         if self.state is not None:
             result = self.owner.transition(self.invocation, self.state[0], **self.state[1])
         self.finished = True
-        for callback in (*self.committed, *self.event_callbacks.values()):
+        for callback in self.event_callbacks.values():
             callback()
         ledger = getattr(self.owner, "ledger", None)
         if ledger is not None:
@@ -227,13 +227,9 @@ def install_memory_turns(monkeypatch):
         def publication(self, invocation):
             return MemoryPublication(self, invocation)
 
-        def stage_prepare(self, body, *, pending_events=(), admission_refs=(), original_record=None):
+        def stage_prepare(self, body, *, admission_refs=(), original_record=None):
             turn = self.prepare(body)
             phase = self.publication(turn)
-            for kind, data in pending_events:
-                pending = self.journal.publication(self.root)
-                pending.event(kind, data=data, history=self.history)
-                phase.absorb(pending)
             return (
                 turn,
                 phase,

@@ -22,10 +22,6 @@ class CreditProvider:
         self.stage, self.operation, self.remaining = stage, operation, remaining
         self.status, self.code, self.ambiguous, self.body = status, code, ambiguous, body
         self.requests = inner.requests
-        self.counts = inner.counts
-
-    def count(self, body):
-        return self.inner.count(body)
 
     def submit(self, body, *, client_request_id):
         operation = {"anchor_choices": "anchor_repair", "plan_target_choices": "plan_target_repair"}.get(

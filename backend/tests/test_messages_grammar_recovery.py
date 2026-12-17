@@ -19,14 +19,14 @@ from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.messages_tool_policy import KEY, NAVIGATION, VERSION
 from podgen.runtime.models.messages_wire import messages_request
-from podgen.runtime.requests.compiler import count_request, response_request
+from podgen.runtime.requests.compiler import response_request
 from tests.source_tool_runtime_support import MemoryJournal
 from tests.support.messages_grammar_recovery import GRAMMAR_ERROR, request
 from tests.support.research_navigation_contract import _profile
 from tests.support.research_runtime import invoke
 
 
-def test_new_anthropic_requests_pin_policy_and_preserve_it_for_count():
+def test_new_anthropic_requests_pin_policy_on_submission():
     profile = _profile("draft")
     from podgen.runtime.models.provider_contracts import contract, tool_policy
 
@@ -41,7 +41,6 @@ def test_new_anthropic_requests_pin_policy_and_preserve_it_for_count():
         messages_tool_policy=tool_policy(manifest, "draft"),
     )
     assert body["metadata"][KEY] == VERSION
-    assert count_request(body)["metadata"][KEY] == VERSION
 
 
 def test_native_policy_only_changes_navigation_strictness(monkeypatch):
@@ -58,9 +57,6 @@ def test_native_policy_only_changes_navigation_strictness(monkeypatch):
     assert messages_request(frozen) == old
     assert sum(tool.get("strict") is True for tool in new["tools"]) == 3
     assert new["output_config"] == old["output_config"]
-    assert messages_request(count_request(body), counting=True) == {
-        key: value for key, value in new.items() if key not in {"stream", "max_tokens"}
-    }
     body["metadata"][KEY] = "unknown"
     with pytest.raises(ProviderFault, match="unsupported_messages_tool_policy"):
         messages_request(body)
@@ -175,8 +171,6 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
 
     def handler(req):
         native = json.loads(req.content)
-        if req.url.path.endswith("/count_tokens"):
-            return httpx.Response(200, json={"input_tokens": 100})
         sent.append(native)
         number = len(sent)
         if number == 2:

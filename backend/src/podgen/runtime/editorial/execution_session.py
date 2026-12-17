@@ -12,10 +12,6 @@ from podgen.persistence.read_authorization import read_connection
 from podgen.runtime.editorial.contracts import run_manifest_ref
 
 _EVENT_SLOTS = {
-    "count_intent": "count_intent",
-    "source_context_count_intent": "count_intent",
-    "count_response": "count_receipt",
-    "source_context_count": "count_receipt",
     "provider_response": "provider_receipt",
 }
 

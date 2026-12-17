@@ -31,19 +31,20 @@ def expired(repo, setup_writer, monkeypatch):
 
     monkeypatch.setattr(service, "datetime", Clock)
 
-    def expire_after_count():
+    def expire(body):
         seconds[0] = command.limits.max_elapsed_seconds + 1
+        return 100
 
-    provider.on_count = expire_after_count
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", expire)
     runner = service.WritingService(
         repo, lambda _: provider, materials_loader=loader, legacy_offline_transport=provider
     )
     with pytest.raises(RunFailure, match="run_elapsed_budget_exceeded"):
         runner.run(command)
-    provider.on_count = None
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     journal = WritingJournal(repo, command.project_id)
     frozen = journal.manifest(command.run_id)
-    assert len(provider.counts) == 1 and not provider.requests
+    assert not provider.requests
     return runner, command, provider, journal, frozen
 
 
@@ -51,7 +52,7 @@ def test_resume_without_elapsed_extension_still_blocks(expired):
     runner, command, provider, journal, frozen = expired
     with pytest.raises(RunFailure, match="run_elapsed_budget_exceeded"):
         runner.run(command)
-    assert len(provider.counts) == 1 and not provider.requests
+    assert not provider.requests
     assert journal.manifest(command.run_id) == frozen
 
 
@@ -62,7 +63,7 @@ def test_absolute_extension_resumes_and_repeats_without_adding_time(expired, tmp
         initial = ElapsedBudget.load(journal, frozen, requested=ceiling)
     result = runner.run(command, max_elapsed_seconds=ceiling)
     assert result["status"] == "completed_unaccepted"
-    assert len(provider.requests) == 3 and len(provider.counts) == 3
+    assert len(provider.requests) == 3
     assert journal.manifest(command.run_id) == frozen
     assert command.limits.model_dump() == frozen["command"]["limits"]
     assert runner.run(command, max_elapsed_seconds=ceiling) == result
@@ -76,7 +77,7 @@ def test_absolute_extension_resumes_and_repeats_without_adding_time(expired, tmp
         initial.authorizations
     )
     assert json.loads((tmp_path / "export/manifest.json").read_text()) == frozen
-    assert len(provider.requests) == 3 and len(provider.counts) == 3
+    assert len(provider.requests) == 3
 
 
 @pytest.mark.parametrize("value", [True, 1.5, 0, -1, 7200, 7199, 2**63])
@@ -85,7 +86,7 @@ def test_invalid_or_nonincreasing_elapsed_ceiling_is_rejected(expired, value):
     with pytest.raises(ContractError, match="elapsed_allowance_invalid"):
         runner.run(command, max_elapsed_seconds=value)
     assert not ElapsedBudget.load(journal, frozen).authorizations
-    assert not provider.requests and len(provider.counts) == 1
+    assert not provider.requests
 
 
 def test_elapsed_extension_is_an_explicit_resume_option():

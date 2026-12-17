@@ -40,12 +40,12 @@ def test_publication_descriptor_rollback_and_warm_checkpoint_query_bound(repo, s
 
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
 
-    def count(body):
-        raise RuntimeError("pause after durable count intent")
+    def submit(body, **options):
+        raise RuntimeError("pause after submission")
 
-    with pytest.raises(RuntimeError, match="pause after durable count intent"):
+    with pytest.raises(RuntimeError, match="pause after submission"):
         run(
-            ModelGateway(tj, lambda _: SimpleNamespace(count=count)),
+            ModelGateway(tj, lambda _: SimpleNamespace(submit=submit)),
             turn,
             profile,
             limits,

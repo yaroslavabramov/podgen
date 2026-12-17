@@ -40,14 +40,10 @@ class ResearchHistory:
         self.shown_search_previews = {}
         from podgen.runtime.editorial.source_tool_recovery import lineage
 
-        self.counts = {}
-        self.exact_counts = {}
-        self.plans = {}
         self.segments = {}
         self.submitted = set()
         self.responses = {}
         self.web_search_turns = set()
-        self.last_count_error = None
         self.ancestors = lineage(journal, root)
         if first:
             return
@@ -65,14 +61,6 @@ class ResearchHistory:
             )
         )
         for entry in metadata:
-            if entry.invocation_id != str(root["invocation_id"]) and entry.kind in {
-                "source_context_plan",
-                "source_context_count",
-                "source_context_count_error",
-            }:
-                if entry.kind == "source_context_count" and entry.data.get("count_identity"):
-                    self.exact_counts.setdefault(entry.data["count_identity"], entry)
-                continue
             self._index(entry)
 
     def appended(self, ref, kind, *, data=None, record=None):
@@ -88,14 +76,6 @@ class ResearchHistory:
         self.references[kind].append(ref)
         if kind == "source_web_search":
             self.web_search_turns.add(data["turn_index"])
-        elif kind == "source_context_count":
-            self.counts.setdefault(data["request_hash"], entry)
-            if data.get("count_identity"):
-                self.exact_counts.setdefault(data["count_identity"], entry)
-        elif kind == "source_context_count_error":
-            self.last_count_error = entry
-        elif kind == "source_context_plan":
-            self.plans.setdefault(data["turn_index"], entry)
         elif kind == "submit_intent" and "source_turn_index" in data:
             self.submitted.add(data["source_turn_index"])
         elif kind == "provider_response" and "source_turn_index" in data:
@@ -117,26 +97,6 @@ class ResearchHistory:
                     self.shown_search_previews.setdefault(preview, data["call_index"])
             self.call_ids.add(data["call_id"])
             self.receipts.update(entry.receipt_ids)
-
-    def exact_count(self, identity):
-        return self.exact_counts.get(identity)
-
-    def retryable_count_error(self, identity, turn_index):
-        entry = self.last_count_error
-        if (
-            entry is not None
-            and entry.data.get("retryable") is True
-            and entry.data.get("count_identity") == identity
-            and entry.data.get("turn_index") == turn_index
-        ):
-            return entry.reference
-        return None
-
-    def counted(self, request_hash):
-        return self.counts.get(request_hash)
-
-    def context_plan(self, turn_index):
-        return self.plans.get(turn_index)
 
     def context_segment(self, next_turn):
         return self.segments.get(next_turn)

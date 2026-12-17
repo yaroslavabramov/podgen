@@ -13,7 +13,7 @@ from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences
 from tests.revision_cases import actual_case
 from tests.revision_providers import Actual83Provider, ContinuingProvider
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.current_snow_input import source_file
 from tests.support.editorial_independence import invoke, payload, prepare
 from tests.support.own_plan import own_dataset as own_dataset
@@ -67,7 +67,7 @@ def test_real_83_ordinary_run_persists_only_three_edits_and_rechecks_the_complet
     references = ModelReferences.create(EditorialInput.model_validate_json(packet.read_bytes()))
     provider = Actual83Provider(references)
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "revise-1"):
+    with pause_before_submit(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])
@@ -155,7 +155,7 @@ def test_next_local_revision_uses_the_selected_composition_without_losing_open_r
     options["review_mode"] = "independent-readings/1"
     provider = ContinuingProvider(first_mode)
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    with pause_before_count(options["run_id"], "revise-2"):
+    with pause_before_submit(options["run_id"], "revise-2"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])

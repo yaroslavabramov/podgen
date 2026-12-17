@@ -18,7 +18,7 @@ from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.evaluation.planning_continuation.cli import prepare
 from tests.planning_continuation_cases import ContinuationProvider, failed_source
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import payload
 from tests.support.own_plan import own_dataset as own_dataset
 
@@ -102,7 +102,7 @@ def test_resume_keeps_completed_revision_and_pinned_request(own_dataset, tmp_pat
     child = build_command(journal, source.run_id, limit=2)
     provider = ContinuationProvider("accept")
     service = WritingService(own_dataset[0], lambda _: provider)
-    with pause_before_count(child.run_id, "plan-review-revised"):
+    with pause_before_submit(child.run_id, "plan-review-revised"):
         service.run(child)
     pending = journal.request(journal.invocation(child.run_id, "plan-review-revised"))
 
@@ -179,7 +179,7 @@ def test_ordinary_cli_prepares_runs_and_resumes_the_same_descendant(own_dataset,
         str(tmp_path / "cli-child"),
     ]
     assert research_main([*prefix, *options, "--preview-only"]) == 0
-    assert not provider.requests and not provider.counts
+    assert not provider.requests
     assert research_main([*prefix, *options, "--stop-after-plan"]) == 0
     assert [r["metadata"]["podgen_stage"] for r in provider.requests] == [
         "plan-revise",

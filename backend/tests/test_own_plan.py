@@ -8,7 +8,6 @@ import pytest
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
-from podgen.persistence.database import query
 from podgen.persistence.repository import Repository
 from podgen.research_writing_cli import main as research_main
 from podgen.runtime.editorial.contracts import RunFailure, RunLimits
@@ -16,7 +15,7 @@ from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.service import WritingService
 from podgen.writing.materials import load_own_plan_materials
 from tests.own_plan_provider import OwnPlanProvider
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.own_plan import _dataset, command_for
 from tests.support.own_plan import own_dataset as own_dataset
 
@@ -30,6 +29,7 @@ def test_ordinary_cli_new_plan_revision_review_exact_delivery_and_export(
     own_dataset, case, tmp_path, monkeypatch
 ):
     repo, project, report, writer, planner = own_dataset
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     provider = OwnPlanProvider()
     command = command_for(own_dataset, case)
     monkeypatch.setenv("PODGEN_DATABASE_URL", repo.database.engine.url.render_as_string(hide_password=False))
@@ -151,7 +151,10 @@ def test_planning_blocks_preserve_outputs_and_never_start_writer(
         ("plan-review", "invalid-json"),
     ],
 )
-def test_planning_faults_only_replace_technical_attempts_and_never_start_writer(own_dataset, stage, fault):
+def test_planning_faults_only_replace_technical_attempts_and_never_start_writer(
+    own_dataset, stage, fault, monkeypatch
+):
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     command = command_for(own_dataset)
     provider = OwnPlanProvider(
         decisions=("accept", "accept") if fault == "accept-blocked" else ("revise", "accept"),
@@ -205,7 +208,7 @@ def test_partial_resume_uses_exact_saved_plan_and_pinned_prompts(own_dataset, mo
     command = command_for(own_dataset)
     provider = OwnPlanProvider()
 
-    with pause_before_count(command.run_id, "plan-review-revised"):
+    with pause_before_submit(command.run_id, "plan-review-revised"):
         execute(own_dataset, command, provider)
     journal = WritingJournal(own_dataset[0], command.project_id)
     saved = journal.request(journal.invocation(command.run_id, "plan-review-revised"))
@@ -224,13 +227,13 @@ def test_partial_resume_uses_exact_saved_plan_and_pinned_prompts(own_dataset, mo
     assert len(provider.requests) == 7
 
 
-def test_all_planning_calls_charge_the_same_run_budget(own_dataset):
+def test_all_planning_calls_charge_the_same_run_budget(own_dataset, monkeypatch):
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     command = command_for(own_dataset, limits=RunLimits(max_total_input_tokens=250))
     provider = OwnPlanProvider()
     with pytest.raises(RunFailure, match="run_token_budget_exceeded"):
         execute(own_dataset, command, provider)
     assert len(provider.requests) == 2
-    assert len(provider.counts) == 3
 
 
 def test_lost_planning_acknowledgement_blocks_a_second_paid_submission(own_dataset):
@@ -257,39 +260,17 @@ def test_lost_planning_acknowledgement_blocks_a_second_paid_submission(own_datas
     ]
 
 
-def test_live_access_is_rechecked_after_planning_count(own_dataset):
-    repo, project, _, _, _ = own_dataset
-    command = command_for(own_dataset)
-    provider = OwnPlanProvider()
-
-    def withdraw():
-        with repo.database.transaction() as tx:
-            query(
-                tx,
-                "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a",
-                p=project,
-                a=repo.actor_id,
-            )
-
-    provider.on_count = withdraw
-    try:
-        with pytest.raises(AccessDenied):
-            execute(own_dataset, command, provider)
-        assert not provider.requests
-    finally:
-        with repo.database.transaction() as tx:
-            query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=repo.actor_id)
-
-
 def test_a_prepared_review_cannot_be_rebound_to_a_changed_candidate(own_dataset, monkeypatch):
     command = command_for(own_dataset)
     provider = OwnPlanProvider()
 
-    def stop_before_review():
+    def stop_before_review(body):
         if len(provider.requests) == 1:
             raise KeyboardInterrupt()
 
-    provider.on_count = stop_before_review
+        return 100
+
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", stop_before_review)
     with pytest.raises(KeyboardInterrupt):
         execute(own_dataset, command, provider)
     journal = WritingJournal(own_dataset[0], command.project_id)
@@ -305,7 +286,7 @@ def test_a_prepared_review_cannot_be_rebound_to_a_changed_candidate(own_dataset,
         return read(self, invocation)
 
     monkeypatch.setattr(WritingJournal, "output", substituted)
-    provider.on_count = None
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     with pytest.raises(ContractError, match="planning_request_binding_mismatch"):
         execute(own_dataset, command, provider)
     assert len(provider.requests) == 1
@@ -331,7 +312,7 @@ def test_legacy_selector_omits_fixed_text_but_execution_authorizes_the_whole_sta
     provider = OwnPlanProvider()
     with pytest.raises(AccessDenied):
         execute(data, command, provider)
-    assert not provider.counts and not provider.requests
+    assert not provider.requests
 
 
 def test_access_withdrawal_closes_all_planning_archives(own_dataset):

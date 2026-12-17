@@ -8,7 +8,6 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import one
@@ -156,40 +155,3 @@ def test_raw_arguments_must_match_projected_hash_from_saved_response(exchange):
     assert forged["arguments_hash"] != hashlib.sha256(forged["raw_arguments"].encode()).hexdigest()
     with pytest.raises(ContractError, match="execution_control_binding_mismatch"):
         exchange.event("source_tool_call", forged)
-
-
-def test_equal_token_counts_do_not_make_different_count_identities_interchangeable(exchange):
-    native = exchange.owned(b'{"model":"synthetic-model","input":"SYNTHETIC counted request"}')
-    configuration = dict(provider="openai", api_family="responses")
-    identity = digest(
-        dict(
-            contract="exact-native-count/1",
-            native_request=json.loads(native.body),
-            provider=configuration,
-        )
-    )
-    count_data = dict(
-        count_contract="exact-native-count/1",
-        count_identity=identity,
-        native_request_blob=native.reference.model_dump(mode="json"),
-        provider_configuration=configuration,
-    )
-    intent_payload = dict(
-        contract="model-invocation-event-v1",
-        invocation_id=str(exchange.invocation_id),
-        event_kind="source_context_count_intent",
-        request_ref=exchange.root_request.model_dump(mode="json"),
-        data=count_data,
-    )
-    intent = exchange.publish(intent_payload, [native])
-    receipt = exchange.event(
-        "source_context_count",
-        dict(count_data, input_tokens=100, count_intent_ref=intent.model_dump(mode="json")),
-        owned=exchange.owned(b'{"input_tokens":100}'),
-    )
-    reuse = dict(count_ref=receipt.model_dump(mode="json"), count_identity=identity, input_tokens=100)
-    exchange.event("count_receipt_reused", reuse)
-    different_identity = digest(dict(native_request=dict(input="SYNTHETIC different count request")))
-    assert different_identity != identity
-    with pytest.raises(ContractError, match="execution_control_binding_mismatch"):
-        exchange.event("count_receipt_reused", dict(reuse, count_identity=different_identity))

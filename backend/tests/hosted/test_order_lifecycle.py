@@ -52,6 +52,9 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
     )
     research, models, speech = Provider(response(), report), ResearchProvider(), Speech()
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
+    monkeypatch.setattr(
+        models, "count", lambda *_: pytest.fail("unexpected remote token count"), raising=False
+    )
     monkeypatch.setattr(providers, "model_provider", lambda _: models)
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
     queue = JobExecution(database, repo.objects, paid=True, poll_seconds=0.15)
@@ -133,6 +136,7 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         recording = owner.get(base + f"/audio?revision={accepted['revision']}")
         assert recording.status_code == 200 and recording.content[:32] == first.content
         assert hashlib.sha256(recording.content).hexdigest() == media["audio_sha256"]
-    assert counts["count"] == counts["submit"] == len(models.requests)
+    assert counts["count"] == 0
+    assert counts["submit"] == len(models.requests) > 0
     assert counts["statements"] <= 900
     assert counts["transactions"] <= 322

@@ -3,7 +3,6 @@
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.references import walk_values
 from podgen.persistence.database import query
-from podgen.persistence.private_journal.contracts import PrivateObjectUse
 from podgen.persistence.private_journal.lineage import lineage
 from podgen.persistence.read_authorization import read_connection
 
@@ -28,7 +27,6 @@ def resolve(phase):
     references = controls.copy()
     if getattr(phase, "semantic_result", None) is not None:
         references.update(external([phase.semantic_result.payload]))
-    references.update(owner.record_id for _, owner in phase.private_uses)
     by_alias = {str(identity): journal.execution.reference_owner(str(identity)) for identity in references}
     missing = [identity for identity in references if by_alias[str(identity)] is None]
     if missing:
@@ -49,8 +47,4 @@ def resolve(phase):
         parents.add(continuation)
         sources.add(continuation)
     objects = {f"byte{slot}": obj for slot, obj in enumerate(phase.blobs.values())}
-    for slot, (ref, owner_ref) in enumerate(phase.private_uses):
-        owner_entry = by_alias[str(owner_ref.record_id)]
-        objects[f"reuse{slot}"] = PrivateObjectUse(ref, owner_entry)
-        parents.add(owner_entry)
     return parents, objects, sources

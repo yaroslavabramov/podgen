@@ -41,7 +41,7 @@ def store(project, entry, objects):
     from sqlalchemy import column, select, table
     from sqlalchemy.dialects.postgresql import insert
 
-    bodies = {obj.reference: obj.body for obj in objects if isinstance(obj, PrivateBytes)}
+    bodies = {obj.reference: obj.body for obj in objects}
     if not bodies:
         return None
     rows = [

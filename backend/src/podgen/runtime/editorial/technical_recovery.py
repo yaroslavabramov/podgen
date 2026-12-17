@@ -9,7 +9,6 @@ from podgen.domain.technical_recovery_policy import KIND, MAX_STAGE_REPLACEMENTS
 from podgen.runtime.models.reader_transport import temporary_background
 
 from .contracts import RunFailure
-from .count_failure_evidence import count_failure_evidence
 from .turn_evidence import evidence_target, resume_authorization, retry_request
 
 
@@ -20,15 +19,6 @@ def _record(journal, row):
 def evidence(journal, root):
     target = evidence_target(journal, root)
     view, row = target if target else (journal, root)
-    count_failure = count_failure_evidence(view, row)
-    if count_failure is not None:
-        return dict(
-            count_event_ref=count_failure["count_event_ref"],
-            submit_event_ref=None,
-            failure_event_refs=[count_failure["failure_event_ref"]],
-            physical_invocation_id=str(row["invocation_id"]),
-            provider_response_id=None,
-        )
     from .schema_refusal import evidence as schema_refusal
 
     refusal = schema_refusal(view, row)

@@ -16,7 +16,7 @@ from podgen.writing.planning_choice import VERSION as PLANNING_VERSION
 from podgen.writing.planning_duration import KEY as DURATION_KEY
 from podgen.writing.planning_duration import VERSION as DURATION_VERSION
 from podgen.writing.projection_versions import V8, V9
-from tests.stage_pause import pause_before_count
+from tests.stage_pause import pause_before_submit
 from tests.support.editorial_independence import invoke, payload, prepare
 from tests.support.independent_readings import ReadingProvider
 from tests.support.own_plan import own_dataset as own_dataset
@@ -53,7 +53,7 @@ def test_native_planning_snapshot_and_resume_keep_the_exact_wire(
         monkeypatch.setattr(WritingJournal, "create_run", pinned)
     provider = ReadingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *args, **kwargs: provider)
-    with pause_before_count(options["run_id"], "plan-review"):
+    with pause_before_submit(options["run_id"], "plan-review"):
         invoke(prefix, "run", **options)
     journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])
@@ -88,7 +88,7 @@ def test_native_planning_snapshot_and_resume_keep_the_exact_wire(
         == candidate_view(candidate, projection_version=version)["plan"]["ending"]
     )
 
-    with pause_before_count(options["run_id"], "draft"):
+    with pause_before_submit(options["run_id"], "draft"):
         invoke(prefix, "resume", run_id=options["run_id"], export_dir=tmp_path / "export")
     assert len([body for body in provider.requests if body["metadata"]["podgen_stage"] == "plan"]) == 1
     assert journal.manifest(options["run_id"]) == manifest

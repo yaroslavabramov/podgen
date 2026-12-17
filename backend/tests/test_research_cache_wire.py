@@ -27,7 +27,7 @@ def markers(value):
 
 
 @pytest.mark.parametrize("provider", ["openai", "anthropic"])
-def test_real_tool_loop_count_submit_and_resume_keep_exact_results(monkeypatch, provider):
+def test_real_tool_loop_submit_and_resume_keep_exact_results(monkeypatch, provider):
     journal, profile, limits, corpus = setup(monkeypatch, provider, turns=5)
     body = journal.request(journal.root)
     semantic = dict(
@@ -40,18 +40,14 @@ def test_real_tool_loop_count_submit_and_resume_keep_exact_results(monkeypatch, 
     body["input"] = [dict(role="user", content=content(semantic, "draft"))]
     journal.root["request_record_id"] = journal.store_request(body)
     assert request_payload(body) == semantic
-    submits, counts = [], []
+    submits = []
     transport = httpx2 if provider == "openai" else httpx
 
     def handler(request):
         native = json.loads(request.content)
-        counting = request.url.path.endswith(("/input_tokens", "/count_tokens"))
-        (counts if counting else submits).append(native)
+        submits.append(native)
         validate_boundaries(native)
-        assert markers(native) == 2 + min(len(submits) if counting else len(submits) - 1, 2)
-        if counting:
-            assert "metadata" not in native
-            return transport.Response(200, json={"input_tokens": 100})
+        assert markers(native) == 2 + min(len(submits) - 1, 2)
         turn = len(submits)
         if provider == "openai":
             results = [item for item in native["input"] if item.get("type") == "function_call_output"]
@@ -146,7 +142,7 @@ def test_real_tool_loop_count_submit_and_resume_keep_exact_results(monkeypatch, 
                 )
                 == '{"answer":"done"}'
             )
-    assert len(submits) == len(counts) == 5 and len(corpus.calls) == 4
+    assert len(submits) == 5 and len(corpus.calls) == 4
     assert [markers(body) for body in submits] == [2, 3, 4, 4, 4]
     assert journal.request(journal.root) == body
 
@@ -169,8 +165,6 @@ def test_real_tool_loop_count_submit_and_resume_keep_exact_results(monkeypatch, 
         # Native system/tool prefixes are unchanged as well as every earlier message.
         for key in previous.keys() & {"instructions", "system", "tools"}:
             assert without_markers(current[key]) == without_markers(previous[key])
-    for counted, submitted in zip(counts, submits, strict=True):
-        assert counted[history_key] == submitted[history_key]
 
 
 def test_v1_routing_is_identity_and_global_native_boundary_limit_includes_system_tools():

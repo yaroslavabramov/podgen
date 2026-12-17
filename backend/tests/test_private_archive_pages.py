@@ -26,7 +26,7 @@ def _fact(case, index, revision, *, physical=False, event_views=()):
     )
     data = dict(
         state=dict(
-            status="counted" if physical else "response_completed",
+            status="submitting" if physical else "response_completed",
             input_tokens=index,
             output_tokens=None if physical else index + 1,
         )

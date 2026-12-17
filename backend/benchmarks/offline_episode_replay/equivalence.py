@@ -57,14 +57,9 @@ def _charges(root, writing):
         writing={k: run[k] for k in ("input_tokens", "output_tokens_known", "unknown_usage_invocations")},
         reserved=_read(writing / "review-outcome.json")["token_usage_or_reservation"],
         research={k: result[k] for k in ("usage", "cost_basis", "cost_usd")},
-        counts={
-            str(path.relative_to(archive)): _read(path)
-            for kind in ("source_context_count", "count_response")
-            for path in archive.rglob(f"*-{kind}-response_blob.json")
-        },
         turns={
-            str(path.relative_to(archive)): _read(path).get("usage")
-            for path in archive.rglob("*-provider_response-response_blob.json")
+            str(path.parent.relative_to(archive)) + "/" + str(index): _read(path).get("usage")
+            for index, path in enumerate(sorted(archive.rglob("*-provider_response-response_blob.json")))
         },
     )
 
@@ -77,12 +72,11 @@ def compare(original, replay):
         keys = [k for k in evidence.keys() | current.keys() if evidence.get(k) != current.get(k)]
         raise AssertionError(("Evidence changed", sorted(keys)))
     charges = _charges(original, before)
-    if not charges["turns"] or not charges["counts"] or charges != _charges(replay, after):
+    if not charges["turns"] or charges != _charges(replay, after):
         raise AssertionError("Provider usage or reservations changed")
     return dict(
         same_evidence=True,
         same_charge_facts=True,
         document_count=len(evidence["inputs"]["documents"]),
         generation_receipts=len(charges["turns"]),
-        count_receipts=len(charges["counts"]),
     )

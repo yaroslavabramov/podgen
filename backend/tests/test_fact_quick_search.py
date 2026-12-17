@@ -1,4 +1,4 @@
-"""Actual SDK wire, counted recovery and exact script binding; no paid network."""
+"""Actual SDK wire, submission recovery and exact script binding; no paid network."""
 
 import json
 from copy import deepcopy
@@ -52,8 +52,6 @@ def test_only_fact_openai_gets_native_search_and_count_includes_it(monkeypatch):
         value = json.loads(request.content)
         requests.append((request.url.path, value))
         assert value["tools"][-1] == dict(type="web_search", search_context_size="low")
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         turn = int(value["metadata"]["podgen_source_turn"])
         if turn == 0:
             return answer(value, turn, [search(), call(1)])
@@ -74,7 +72,7 @@ def test_only_fact_openai_gets_native_search_and_count_includes_it(monkeypatch):
 
         with pytest.raises(Interrupted):
             invoke(gateway, journal.root, profile, limits, guard=guard)
-        assert len(requests) == 2
+        assert len(requests) == 1
         assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
         count = len(requests)
         journal.root["status"] = "tool_running"
@@ -88,8 +86,8 @@ def test_only_fact_openai_gets_native_search_and_count_includes_it(monkeypatch):
     assert len(events) == 1 and events[0]["search_calls"] == 1
     assert events[0]["relationship"] == "navigation_not_source_evidence"
     assert [r["read_id"] for r in successful_read_passages(journal, journal.root)] == ["E1"]
-    assert sum(path.endswith("/input_tokens") for path, _ in requests) == 2
-    assert len(requests) == 4
+    assert all(path == "/v1/responses" for path, _ in requests)
+    assert len(requests) == 2
 
 
 def test_undeclared_native_search_is_rejected():
@@ -159,8 +157,6 @@ def test_native_search_and_final_message_are_read_and_recovered(monkeypatch):
 
     def handler(request):
         value = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         sent.append(value)
         return answer(value, 0, [search(), final()])
 
@@ -185,11 +181,10 @@ def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
         journal.request(journal.root), "fact-review", profile, journal.snapshot["source_tool_contract"]
     )
     journal.root["request_record_id"] = journal.store_request(body)
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 128001)
     submitted = []
 
     def handler(request):
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=128001))
         submitted.append(request)
         raise AssertionError("Search context exceeded before generation")
 
@@ -219,8 +214,6 @@ def test_search_accounting_and_recovery_preserve_paid_search(monkeypatch, tmp_pa
     def handler(request):
         nonlocal failed
         value = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         turn = int(value["metadata"]["podgen_source_turn"])
         sent.append(turn)
         if turn == 0:
@@ -273,8 +266,6 @@ def test_completed_search_is_accounted_even_when_other_output_is_invalid(monkeyp
     journal.root["request_record_id"] = journal.store_request(body)
 
     def handler(request):
-        if request.url.path.endswith("/input_tokens"):
-            return httpx2.Response(200, json=dict(input_tokens=100))
         return answer(json.loads(request.content), 0, [search(), dict(type="unexpected_tool")])
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:

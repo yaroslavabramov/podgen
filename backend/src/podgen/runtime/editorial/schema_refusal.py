@@ -24,9 +24,6 @@ def evidence(journal, row):
     for event in journal.events(row):
         if event["event_kind"] not in {
             "role_input_measurement",
-            "count_intent",
-            "count_response",
-            "count_receipt_reused",
             "submit_intent",
             "provider_error",
         }:

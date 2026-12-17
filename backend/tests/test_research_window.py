@@ -43,12 +43,18 @@ def test_actual_tool_result_fits_or_remains_reopenable_after_checkpoint(monkeypa
     journal.root["request_record_id"] = journal.store_request(body)
     sent = []
 
+    monkeypatch.setattr(
+        "podgen.runtime.editorial.wire_budget.estimate_input",
+        lambda body: (
+            (190000 if oversized else 42000)
+            if any(item.get("type") == "function_call_output" for item in body["input"])
+            else 100
+        ),
+    )
+
     def handler(request):
         payload = json.loads(request.content)
         outputs = [item for item in payload["input"] if item.get("type") == "function_call_output"]
-        if request.url.path.endswith("/input_tokens"):
-            size = 100 if not outputs else (190000 if oversized else 42000)
-            return httpx2.Response(200, json={"input_tokens": size})
         sent.append(payload)
         turn = int(payload["metadata"]["podgen_source_turn"])
         if turn == 0:
@@ -126,12 +132,16 @@ def test_a_refused_state_save_is_returned_to_the_model_a_bounded_number_of_times
         )
         return answer(payload, turn, [item])
 
+    monkeypatch.setattr(
+        "podgen.runtime.editorial.wire_budget.estimate_input",
+        lambda body: (
+            160000 if any(item.get("type") == "function_call_output" for item in body["input"]) else 100
+        ),
+    )
+
     def handler(request):
         payload = json.loads(request.content)
         outputs = [item for item in payload["input"] if item.get("type") == "function_call_output"]
-        if request.url.path.endswith("/input_tokens"):
-            # The window fills after the first read, but the state-saving request itself still fits.
-            return httpx2.Response(200, json={"input_tokens": 160000 if outputs else 100})
         sent.append(payload)
         turn = int(payload["metadata"]["podgen_source_turn"])
         if turn == 0:

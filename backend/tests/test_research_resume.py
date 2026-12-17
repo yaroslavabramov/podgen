@@ -39,12 +39,14 @@ def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
 
     corpus.material_resolver = Resolver()
 
+    def size(body):
+        large = '"status":"resolved"' in json.dumps(body).replace('\\"', '"').replace(" ", "")
+        return 180000 if checkpoint and large and len(body["tools"]) > 1 else 100
+
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", size)
+
     def handler(request):
         body = json.loads(request.content)
-        if request.url.path.endswith("/input_tokens"):
-            large = '"status":"resolved"' in json.dumps(body).replace('\\"', '"').replace(" ", "")
-            count = 180000 if checkpoint and large and len(body["tools"]) > 1 else 100
-            return httpx2.Response(200, json=dict(input_tokens=count))
         sent.append(deepcopy(body))
         turn = int(body["metadata"]["podgen_source_turn"])
         if turn < prefix:
@@ -173,12 +175,14 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
         sent = []
         failed = False
 
+        monkeypatch.setattr(
+            "podgen.runtime.editorial.wire_budget.estimate_input",
+            lambda b: 190000 if any(i.get("type") == "function_call_output" for i in b["input"]) else 100,
+        )
+
         def handler(request):
             nonlocal failed
             body = json.loads(request.content)
-            if request.url.path.endswith("/input_tokens"):
-                outputs = [i for i in body["input"] if i.get("type") == "function_call_output"]
-                return httpx2.Response(200, json=dict(input_tokens=190000 if outputs else 100))
             sent.append(deepcopy(body))
             turn = int(body["metadata"]["podgen_source_turn"])
             if turn == 0:

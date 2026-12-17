@@ -189,7 +189,7 @@ try:
                 output / label,
             )
             expected = 0 if label == "completed" else 43
-            assert len(traffic.seen_counts) == len(traffic.seen_submits) == expected
+            assert len(traffic.seen_submits) == expected
             assert traffic.seen_tools == (0 if label == "completed" else 42)
             storage_evidence = verify_storage(
                 storage_before, storage_snapshot(database, journal.project, run_id)
@@ -206,7 +206,6 @@ try:
                             if k.endswith("embedding:passage:")
                         ),
                         export_verification=export_oracle.verify(output / label / "export"),
-                        count_calls=expected,
                         submit_calls=expected,
                         tool_results_exact=traffic.seen_tools,
                         all_native_requests_exact=True,

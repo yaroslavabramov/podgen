@@ -7,9 +7,7 @@ from .transitions import JobStopped
 
 OBSERVATIONS = frozenset(
     {
-        "model_count",
         "model_retrieve",
-        "research_count",
         "hosted_research_get",
         "hosted_research_cancel",
         "research_citation_redirect",

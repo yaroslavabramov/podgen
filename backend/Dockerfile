@@ -17,6 +17,9 @@ ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app/src \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false \
     ORT_DISABLE_TELEMETRY=1 PODGEN_SEARCH_CACHE=/models HOME=/tmp
 
+ENV TIKTOKEN_CACHE_DIR=/app/tokenizers
+RUN python -c "import tiktoken; tiktoken.get_encoding('o200k_base')" && chmod -R a+rX "$TIKTOKEN_CACHE_DIR"
+
 COPY alembic.ini ./
 COPY migrations/ ./migrations/
 COPY src/podgen/ ./src/podgen/

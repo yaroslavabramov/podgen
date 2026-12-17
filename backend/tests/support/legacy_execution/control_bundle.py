@@ -34,8 +34,6 @@ def load(tx, project, run_id, set_id, generation, records, pending, metadata=Non
                     data[name]
                     for name in (
                         "turn_request_ref",
-                        "count_ref",
-                        "count_intent_ref",
                         "checkpoint_result_ref",
                         "provider_response_ref",
                     )

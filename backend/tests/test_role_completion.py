@@ -26,7 +26,7 @@ def test_validation_failure_preserves_paid_turn_and_archives_the_rejected_reply_
         )
         return WireReply(json.dumps(response).encode())
 
-    provider = SimpleNamespace(count=lambda _: WireReply(b'{"input_tokens":100}'), submit=submit)
+    provider = SimpleNamespace(submit=submit)
     response = run(
         ModelGateway(tj, lambda _: provider),
         turn,

@@ -54,7 +54,7 @@ def _text_block(piece):
     return block
 
 
-def messages_request(body, *, counting=False):
+def messages_request(body):
     messages = []
     for message in body["input"]:
         if message.get("type") == "anthropic_assistant":
@@ -129,8 +129,7 @@ def messages_request(body, *, counting=False):
             if body["tool_choice"] == "auto"
             else dict(type="none")
         )
-    if not counting:
-        result.update(max_tokens=body["max_output_tokens"], stream=False)
+    result.update(max_tokens=body["max_output_tokens"], stream=False)
     if body.get("metadata", {}).get("podgen_prompt_cache_layout") == "research-role-prefix/2":
         from podgen.runtime.models.research_cache_layout import validate_boundaries
 

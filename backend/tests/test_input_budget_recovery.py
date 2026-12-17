@@ -21,11 +21,7 @@ from tests.support.writing_evaluation import setup_writer as setup_writer
 
 class CountedProvider:
     def __init__(self):
-        self.counts, self.submits = [], []
-
-    def count(self, body):
-        self.counts.append(deepcopy(body))
-        return WireReply(b'{"input_tokens":35000}')
+        self.submits = []
 
     def submit(self, body, *, client_request_id):
         self.submits.append(deepcopy(body))
@@ -46,8 +42,9 @@ class CountedProvider:
 
 
 def test_exact_unsent_budget_retry_preserves_history_counts_tokens_and_keeps_all_other_guards(
-    repo, setup_writer
+    repo, setup_writer, monkeypatch
 ):
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 35000)
     original_command, _, _ = setup_writer
     profile = SimpleNamespace(
         provider="openai",
@@ -105,7 +102,7 @@ def test_exact_unsent_budget_retry_preserves_history_counts_tokens_and_keeps_all
         gateway = ModelGateway(journal, lambda _: constructed.append(True) or provider)
         with pytest.raises(RunFailure, match="role_visible_byte_budget_exceeded"):
             gateway.invoke(row, profile, limits=RunLimits(), totals=dict(input=0, output=0), guard=guard)
-        assert not constructed and not provider.counts and not provider.submits
+        assert not constructed and not provider.submits
         return command, journal, journal.invocation(command.run_id, "revise-1"), gateway, provider
 
     command, journal, original, gateway, provider = blocked()
@@ -121,7 +118,7 @@ def test_exact_unsent_budget_retry_preserves_history_counts_tokens_and_keeps_all
     )
     with pytest.raises(RunFailure, match="role_input_token_budget_exceeded"):
         gateway.invoke(retry, profile, limits=RunLimits(), totals=dict(input=2000, output=100), guard=guard)
-    assert len(provider.counts) == 1 and not provider.submits
+    assert not provider.submits
     retry = journal.invocation(command.run_id, "revise-1")
     assert retry["input_tokens"] == 35000
     next_retry = authorize_recovery(
@@ -135,8 +132,8 @@ def test_exact_unsent_budget_retry_preserves_history_counts_tokens_and_keeps_all
         )
         == "{}"
     )
-    assert len(provider.counts) == 2 and len(provider.submits) == 1
-    assert provider.counts[0] == provider.counts[1]
+    assert len(provider.submits) == 1
+    assert journal.request(retry)["input"] == journal.request(next_retry)["input"]
     record = journal.record(dict(output={}))
     complete = journal.transition(
         journal.invocation(command.run_id, "revise-1"), "completed", output_ref=record
@@ -185,7 +182,7 @@ def test_exact_unsent_budget_retry_preserves_history_counts_tokens_and_keeps_all
             gateway.invoke(
                 retry, local_profile, limits=limits, totals=dict(input=2000, output=100), guard=guard
             )
-        assert len(provider.counts) == 1 and not provider.submits
+        assert not provider.submits
         with pytest.raises(RunFailure, match="input_budget_retry_not_eligible"):
             authorize_recovery(
                 journal, command, budget_target=retry["invocation_id"], max_input_tokens=70000, guard=guard
