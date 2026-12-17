@@ -16,7 +16,6 @@ from .context import WebContext, workspace_path
 from .contracts import DEFERRED
 from .http_security import ERRORS, BrowserBoundary, handlers
 from .identity.oidc import AuthorizationCode
-from .jobs.availability import available as worker_available
 from .schema import describe_browser
 from .service.metrics import HTTPMetrics
 from .service.requests import RequestGate
@@ -30,7 +29,7 @@ def _local(app, repo, config, voices, csrf):
     voices = voices or VoiceLibrary(authorize=store.check_access, store=store)
     auditions = Auditions(store)
     app.state.store, app.state.auditions = store, auditions
-    app.state.local = WebContext(store, config, voices, auditions, app.state.available)
+    app.state.local = WebContext(store, config, voices, auditions)
     app.add_middleware(BrowserBoundary, local_csrf=csrf)
     router = APIRouter(prefix="/api")
 
@@ -81,7 +80,7 @@ def hosted_openapi():
     return _application(hosted=True).openapi()
 
 
-def create_app(config, *, repository=None, voice_library=None, available=None, identity_transport=None):
+def create_app(config, *, repository=None, voice_library=None, identity_transport=None):
     if config.hosted and (repository is not None or voice_library is not None):
         raise ValueError("hosted_api_has_no_installation_actor")
     if repository:
@@ -116,7 +115,6 @@ def create_app(config, *, repository=None, voice_library=None, available=None, i
 
     app = _application(hosted=config.hosted, lifespan=lifespan)
     app.state.database, app.state.objects, app.state.config = database, objects, config
-    app.state.available = available or worker_available
     if config.hosted:
         app.state.identity = AuthorizationCode(
             config.provider, config.client_secret, transport=identity_transport

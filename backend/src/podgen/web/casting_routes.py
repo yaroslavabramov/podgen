@@ -100,7 +100,6 @@ def routes(*, hosted):
                 identity,
                 body.confirmation,
                 ctx.config.enable_paid_previews,
-                available=lambda tx: ctx.available(ctx.store, preview=True, tx=tx),
             )
         )
 

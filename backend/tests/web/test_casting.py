@@ -118,16 +118,12 @@ def test_voice_sample_consent_concurrency_native_reuse_and_audio(web, monkeypatc
         == row["audition_id"]
     )
     with pytest.raises(Conflict, match="audition_confirmation_changed"):
-        auditions.enqueue(row["audition_id"], "0" * 64, True, available=lambda tx: True)
+        auditions.enqueue(row["audition_id"], "0" * 64, True)
     with pytest.raises(Conflict, match="paid_previews_disabled"):
-        auditions.enqueue(
-            row["audition_id"], row["prepared"]["manifest_hash"], False, available=lambda tx: True
-        )
+        auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], False)
 
     def enqueue(_):
-        return auditions.enqueue(
-            row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True
-        )["status"]
+        return auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)["status"]
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert list(pool.map(enqueue, range(2))) == ["queued", "queued"]
@@ -159,7 +155,7 @@ def test_conversation_admission_native_recording_readings_audio_and_reuse(
     row = prepare(auditions, config, body, Voices())
     assert row["prepared"]["command"]["recording"]["hosts"]["hosts"][0]["speaker_id"] == "host-1"
     assert prepare(auditions, config, body, Voices())["audition_id"] == row["audition_id"]
-    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
     job = claim_preview(auditions)
     models, speech = ConversationProvider(), Speech()
     run_preview(auditions, job, model_provider=lambda _: models, audio_transport=speech)
@@ -214,7 +210,7 @@ def test_voice_unknown_outcome_never_resubmits(web):
     auditions = client.app.state.auditions
     p = config.presets["local"]
     row = prepare_voice(auditions, config, p.id, p.fingerprint, "fresh", Voices())
-    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
     job = claim_preview(auditions)
 
     class Unknown:
@@ -231,10 +227,8 @@ def test_voice_unknown_outcome_never_resubmits(web):
     assert first["status"] == "interrupted"
     assert claim_preview(auditions) is None
     with pytest.raises(Conflict, match="audition_confirmation_changed"):
-        auditions.enqueue(
-            row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True
-        )
-    auditions.enqueue(row["audition_id"], confirmation(first), True, available=lambda tx: True)
+        auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
+    auditions.enqueue(row["audition_id"], confirmation(first), True)
     retried = run_preview(auditions, claim_preview(auditions), audio_transport=transport)
     assert retried["status"] == "failed" and retried["error_code"] == "voice_sample_outcome_unknown"
     assert transport.calls == 1
@@ -248,7 +242,7 @@ def test_revocation_prevents_catalog_publication_and_queued_dispatch(web, monkey
     auditions = client.app.state.auditions
     p = config.presets["local"]
     row = prepare_voice(auditions, config, p.id, p.fingerprint, "fresh", Voices())
-    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
     job = claim_preview(auditions)
     with store.repo.database.transaction() as tx:
         query(

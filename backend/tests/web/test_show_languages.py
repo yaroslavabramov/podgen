@@ -150,7 +150,7 @@ def test_english_show_pins_language_and_native_conversation_synthesizes_english(
         ),
         Voices(),
     )
-    auditions.enqueue(job["audition_id"], job["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    auditions.enqueue(job["audition_id"], job["prepared"]["manifest_hash"], True)
     job = claim_preview(auditions)
     provider = EnglishProvider()
     speech = Speech()

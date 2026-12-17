@@ -20,7 +20,7 @@ from podgen.web.worker import Worker
 
 
 def prepare_search():
-    """Load both pinned networks once before advertising paid episode capacity."""
+    """Load both pinned networks once before starting episode consumers."""
     from podgen.retrieval import RetrievalUnavailable
     from podgen.retrieval.assets import cache_root
     from podgen.retrieval.onnx_models import models

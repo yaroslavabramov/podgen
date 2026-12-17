@@ -139,7 +139,7 @@ class Auditions:
             raise AccessDenied()
         return dict(row)
 
-    def enqueue(self, identity, approval, paid, *, available):
+    def enqueue(self, identity, approval, paid):
         with self.repo.database.transaction() as tx:
             self.web.authorize(tx, write=True)
             row = self._row(tx, identity, lock=True)
@@ -170,8 +170,6 @@ class Auditions:
                 self.offers.preset(row["request"]["preset_id"], row["request"]["preset_hash"])
                 limits.check_preview(tx, self.project, self.offers.limits, row)
                 control.require_enabled(tx, lock=True)
-            if not available(tx):
-                raise Conflict("worker_unavailable")
             queued = one(
                 tx,
                 """UPDATE web_auditions SET status='queued',error_code=NULL,result=NULL,

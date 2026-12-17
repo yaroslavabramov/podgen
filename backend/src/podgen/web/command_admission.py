@@ -28,7 +28,6 @@ class Action:
 class Admission:
     request_hash: str
     prepare: Callable
-    available: Callable
 
 
 def _replay(store, action, admission, previous):
@@ -83,8 +82,6 @@ def admit(store, action, admission):
             native = admission.prepare(tx)
             if store.hosted and paid:
                 control.require_enabled(tx, lock=True)
-            if not admission.available(store, tx=tx, paid=paid):
-                raise Conflict("worker_unavailable")
         # The latest command for the player and pause guard must follow
         # admission order, even when this transaction waited on another writer.
         return dict(

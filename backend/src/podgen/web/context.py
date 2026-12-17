@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Annotated, Callable
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, Request
@@ -25,7 +25,6 @@ class WebContext:
     config: WebConfig | WorkspaceSettings
     voices: VoiceLibrary
     auditions: Auditions
-    available: Callable
 
 
 def workspace_path(request: Request, project_id: UUID):
@@ -45,7 +44,7 @@ def _resolve(request, tx, *, presets):
     repo = Repository(state.database, state.objects, grant.actor_id, purpose="evaluation")
     store = WebStore(repo, grant.project_id, grant=grant)
     voices = VoiceLibrary(authorize=store.check_access, hosted=True, store=store)
-    return WebContext(store, settings, voices, Auditions(store, offers=settings), state.available)
+    return WebContext(store, settings, voices, Auditions(store, offers=settings))
 
 
 @contextmanager

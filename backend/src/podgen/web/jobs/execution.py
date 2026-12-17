@@ -64,7 +64,7 @@ class JobExecution:
         with lanes.transaction(self.database) as tx:
             recover(tx, self.local)
             for lane in (COMMANDS, AUDITIONS):
-                transitions.interrupt_orphans(tx, lane, self.local)
+                transitions.recover(tx, lane, self.local)
 
     def fence(self, tx, job, *, dispatch=False, production=False):
         claim = ownership.acquire(tx, job, dispatch=dispatch, production=production)

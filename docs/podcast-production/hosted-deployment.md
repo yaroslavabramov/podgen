@@ -311,12 +311,11 @@ and crash recovery.
   and research polling. A completed poll returns its original command to the
   production pool, including after a restart. Allow 12 requests and at most four
   simultaneous media responses per API process. Reserve 12 pooled connections
-  per default API. A fully enabled default worker has a ceiling of **10**
+  per default API. A fully enabled default worker has a ceiling of **9**
   PostgreSQL sessions. The application pool permits two per active slot
   (one for advisory locks, one for short transactions), plus two for recovery
   and health checks. It retains at most two idle sessions.
-  Procrastinate uses one connection for short statements and one for
-  advertising the enabled queues to the API. Count the control slot once
+  Procrastinate uses one connection for short statements. Count the control slot once
   whenever commands are enabled. Each additional execution slot adds two
   connections. Reserve headroom for migrations, monitoring and overlapping
   replicas. See the [worker measurements](../../evals/reports/hosted.md#worker-connections).

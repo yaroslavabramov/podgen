@@ -9,7 +9,6 @@ class Diagnostic(StrEnum):
     DATABASE_UNAVAILABLE = "database_unavailable"
     REQUEST_FAILED = "request_failed"
     METRICS_UNAVAILABLE = "metrics_unavailable"
-    AVAILABILITY_DISCONNECTED = "availability_disconnected"
     EXECUTION_FAILED = "execution_failed"
 
     def log(self, logger, level, error):

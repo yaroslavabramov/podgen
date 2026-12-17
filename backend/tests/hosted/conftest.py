@@ -43,6 +43,4 @@ def platform(repo, bundle, issuer, monkeypatch):
         registration="open",
     )
     monkeypatch.setattr(app, "open_store", lambda _: repo.objects)
-    return app.create_app(
-        settings, identity_transport=issuer.client._transport, available=lambda *a, **kw: True
-    )
+    return app.create_app(settings, identity_transport=issuer.client._transport)

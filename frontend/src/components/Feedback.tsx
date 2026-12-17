@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 const messages: Record<string, string> = {
   evaluation_run_busy: 'This preview is already being prepared.',
-  worker_unavailable: 'Generation is unavailable.',
   voice_library_credentials_missing: 'The voice library is not connected.',
   voice_library_unavailable: 'Could not load voices. Try again.',
   voice_not_available: 'This voice is unavailable. Choose another voice.',

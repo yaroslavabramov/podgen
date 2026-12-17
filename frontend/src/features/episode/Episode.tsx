@@ -71,7 +71,6 @@ export function Episode() {
     !ready &&
     !pending(e) &&
     !e.active &&
-    e.worker_available !== false &&
     session.data?.paid_actions;
   return (
     <div className="page">
@@ -112,11 +111,6 @@ export function Episode() {
           </button>
         ))}
       </nav>
-      {e.worker_available === false && (
-        <div className="note error" role="alert">
-          Generation is unavailable.
-        </div>
-      )}
       {tab === 'progress' && (
         <div className="cols">
           <div className="stack">

@@ -90,20 +90,26 @@ def reject(tx, lane, delivery_id, worker_id):
     )
 
 
-def interrupt_orphans(tx, lane, local):
-    """Recover a lost result or a failed admission whose acknowledgement already committed."""
+def recover(tx, lane, local):
+    """Only work that never started can be delivered again."""
     scope, params = scope_filter(local)
-    query(
-        tx,
-        f"""WITH lost AS (
-            SELECT q.delivery_id FROM {lane.table} q
-            WHERE q.status IN ('queued','running') AND {scope}
-            AND NOT EXISTS (SELECT FROM procrastinate_jobs d WHERE d.id=q.delivery_id
-                AND (q.status='queued' AND d.status IN ('todo','doing')
-                     OR d.status='doing' AND d.worker_id IS NOT NULL))
-            LIMIT 32 FOR UPDATE OF q SKIP LOCKED
+    # A new delivery ID keeps a late Procrastinate acknowledgement from
+    # touching the replacement. The admission trigger creates it atomically.
+    for status, changes in (
+        ("queued", "available_at=clock_timestamp()"),
+        ("running", f"status='interrupted',error_code='worker_interrupted',{_interruption(lane)}"),
+    ):
+        query(
+            tx,
+            f"""WITH lost AS (
+                SELECT q.delivery_id FROM {lane.table} q
+                WHERE q.status=:status AND {scope}
+                AND NOT EXISTS (SELECT FROM procrastinate_jobs d WHERE d.id=q.delivery_id
+                    AND (d.status='doing' OR (d.status='todo' AND q.status='queued')))
+                LIMIT 32 FOR UPDATE OF q SKIP LOCKED
+            )
+            UPDATE {lane.table} SET {changes}
+            WHERE delivery_id IN (SELECT delivery_id FROM lost)""",
+            status=status,
+            **params,
         )
-        UPDATE {lane.table} SET status='interrupted',error_code='worker_interrupted',{_interruption(lane)}
-        WHERE delivery_id IN (SELECT delivery_id FROM lost)""",
-        **params,
-    )

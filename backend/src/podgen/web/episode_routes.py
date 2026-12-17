@@ -16,7 +16,6 @@ from . import episode_views as views
 from .context import Configured, Scope, workspace_read
 from .contracts import ArchiveInput, CommandInput, EpisodeInput, HostedCommandInput, HostedEpisodeInput
 from .input_types import Input
-from .jobs.availability import episode_lanes
 from .route_types import audio_response
 
 
@@ -49,9 +48,7 @@ def _content(ctx, identity, projector):
 def _detail(request, identity):
     with workspace_read(request) as (ctx, tx):
         store = ctx.store
-        rows = library.page(
-            tx, store.project, store.repo.actor_id, identity=identity, limit=1, lanes=episode_lanes(store)
-        )
+        rows = library.page(tx, store.project, store.repo.actor_id, identity=identity, limit=1)
         if not rows:
             raise AccessDenied()
         row = rows[0]
@@ -108,7 +105,7 @@ def routes(*, hosted):
 
     @router.post("/start", status_code=202, response_model=episode_model)
     def start_episode(ctx: Configured, body: episode_input):
-        return episodes.start(ctx.store, ctx.config, body, available=ctx.available)
+        return episodes.start(ctx.store, ctx.config, body)
 
     @router.get("/{identity}", response_model=views.Detail if hosted else views.LocalDetail)
     def episode(request: Request, identity: UUID):
@@ -192,7 +189,7 @@ def routes(*, hosted):
         response_model=views.Command if hosted else views.LocalCommand,
     )
     def command(ctx: Configured, identity: UUID, body: command_input):
-        return episodes.submit_command(ctx.store, ctx.config, identity, body, available=ctx.available)
+        return episodes.submit_command(ctx.store, ctx.config, identity, body)
 
     @router.get("/{identity}/audio", **audio_response())
     @router.head("/{identity}/audio", **audio_response(head=True))

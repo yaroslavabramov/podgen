@@ -6,11 +6,11 @@ from collections import Counter
 from threading import Event
 from time import monotonic
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from .auditions import execution
 from .diagnostics import Diagnostic
 from .jobs import AUDITIONS, COMMANDS, CONTROL, delivery, production, runner
-from .jobs.availability import advertise
-from .jobs.availability import available as available
 
 log = logging.getLogger(__name__)
 
@@ -69,17 +69,27 @@ class Worker:
         return self.active[lane]
 
     async def _run(self):
-        app, self.consumers, conninfo = delivery.consumers(self)
+        app, self.consumers = delivery.consumers(self)
         async with app.open_async(), asyncio.TaskGroup() as tasks:
             if self.stopping.is_set():
                 return
+            await asyncio.to_thread(self.queue.recover)
             running = [tasks.create_task(consumer.run()) for consumer in self.consumers]
-            availability = tasks.create_task(advertise(self, conninfo))
             try:
-                await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+                while not self.stopping.is_set() and any(c.worker_id is None for c in self.consumers):
+                    await asyncio.sleep(0.05)
+                self.ready.set()
+                while not self.stopping.is_set():
+                    done, _ = await asyncio.wait(running, timeout=30, return_when=asyncio.FIRST_COMPLETED)
+                    if done:
+                        break
+                    try:
+                        await asyncio.to_thread(self.queue.recover)
+                    except SQLAlchemyError as error:
+                        Diagnostic.DATABASE_UNAVAILABLE.log(log, logging.WARNING, error)
             finally:
+                self.ready.clear()
                 self.stop()
-                availability.cancel()
 
     def run(self):
         asyncio.run(self._run())

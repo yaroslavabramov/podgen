@@ -23,7 +23,7 @@ def store(repo, scope):
 def preview(store):
     auditions = Auditions(store)
     row = auditions.insert(uuid4(), "test", "s", {}, {"manifest_hash": "m"})
-    return auditions.enqueue(row["audition_id"], "m", True, available=lambda tx: True)
+    return auditions.enqueue(row["audition_id"], "m", True)
 
 
 def test_locked_command_does_not_block_preview_completion(store):

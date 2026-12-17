@@ -105,8 +105,8 @@ Fetch `GET /episodes/{run_id}`. While `active` is true, poll with backoff and
 pause polling when the page is hidden. Use `phase` and `status` for production
 progress. `command_status`, `command_error` and `command_id` describe the most
 recent action. A worker may release its slot while waiting for research.
-`worker_available` is a point-in-time signal. A queued command can survive a
-worker restart. Do not infer completion from an idle worker.
+Commands and previews remain queued while workers restart. Display
+`command_status` until the task starts or the user cancels it.
 
 - `GET /episodes` accepts `category`, `show`, `search` and `before`. Pass
   `next_cursor` as `before` without changing filters. Archived items have

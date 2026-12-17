@@ -11,7 +11,7 @@ and [worker lifecycle](web-interface.md#worker-lifecycle).
 | Responsibility | Implementation |
 | --- | --- |
 | Screen state, playback, pending review answers | [Frontend](../../frontend/src). Server commands persist decisions. |
-| HTTP routing, worker availability and command admission | [Web](../../backend/src/podgen/web). Episode commands check access and revision in the enqueue transaction. |
+| HTTP routing and command admission | [Web](../../backend/src/podgen/web). Episode commands check access and revision in the enqueue transaction. |
 | Episode progress, child identity and restart | [Episode coordinator](../../backend/src/podgen/episodes/production). The CLI and HTTP worker use the same stages. |
 | Acquiring evidence and resolving follow-ups | [Sources](../../backend/src/podgen/sources), [research](../../backend/src/podgen/research) and [retrieval](../../backend/src/podgen/retrieval). Index reuse does not grant document access. |
 | Prompt composition and model requests | [Writing](../../backend/src/podgen/writing) defines role inputs. [Requests](../../backend/src/podgen/runtime/requests) compiles prompts and tool declarations without a database. [Provider adapters](../../backend/src/podgen/runtime/models) translate requests. [Invocation](../../backend/src/podgen/runtime/editorial/invocation) manages calls, recovery and tool turns. |

@@ -26,7 +26,7 @@ def test_preview_uses_only_recording_and_one_speech_request(
     client = web[0]
     assert row["prepared"]["version"] == "host-recording-preview/2"
     assert prepare(store, config, body, Voices())["audition_id"] == row["audition_id"]
-    store.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    store.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
     job = claim_preview(store)
     models = ConversationProvider() if dialogue else ReadingProvider()
     speech = Speech()
@@ -86,7 +86,7 @@ def test_lost_speech_receipt_never_repeats_text_or_synthesis(web, repo, scope, p
     from podgen.web.auditions.store import confirmation
 
     store, row, _, _ = admitted(web, repo, scope, producer, monkeypatch)
-    store.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True, available=lambda tx: True)
+    store.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
     models = ConversationProvider()
 
     class Lost(Speech):
@@ -98,7 +98,7 @@ def test_lost_speech_receipt_never_repeats_text_or_synthesis(web, repo, scope, p
     first = run_preview(store, claim_preview(store), model_provider=lambda _: models, audio_transport=speech)
     assert first["status"] == "interrupted"
     sent = len(models.requests)
-    store.enqueue(row["audition_id"], confirmation(first), True, available=lambda tx: True)
+    store.enqueue(row["audition_id"], confirmation(first), True)
     retried = run_preview(
         store, claim_preview(store), model_provider=lambda _: models, audio_transport=speech
     )

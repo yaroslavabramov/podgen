@@ -42,7 +42,6 @@ for status in (429, 503):
         "Retry-After": {"description": "Time to wait in seconds", "schema": {"type": "integer"}}
     }
 _UNAVAILABLE = {
-    "worker_unavailable",
     "media_storage_unavailable",
     "spending_control_unavailable",
     "new_spending_paused",

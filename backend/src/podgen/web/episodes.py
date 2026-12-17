@@ -29,7 +29,7 @@ def create(store, config, body):
     return store.episode_rows(identity=body.run_id)[0]
 
 
-def start(store, config, body, *, available):
+def start(store, config, body):
     identity = uuid5(body.run_id, "web-start-production/1")
     payload = dict(expected_revision=0, reason="Generate episode requested by the user.")
     prepared = prepare(store, config, body, start_id=identity)
@@ -44,7 +44,7 @@ def start(store, config, body, *, available):
         return payload
 
     request_hash = digest(dict(start=body.model_dump(mode="json")))
-    store.enqueue(identity, body.run_id, "run", payload, admission=Admission(request_hash, admit, available))
+    store.enqueue(identity, body.run_id, "run", payload, admission=Admission(request_hash, admit))
     return store.episode_rows(identity=body.run_id)[0]
 
 
@@ -87,7 +87,7 @@ def _budget_stop(store, journal, body):
     )
 
 
-def submit_command(store, config, identity, body, *, available):
+def submit_command(store, config, identity, body):
     request = body.model_dump(mode="json")
     # Preserve archived request hashes and fingerprints when no new delivery was authorized.
     for flag in ("retry_recognition", "retry_repair"):
@@ -132,6 +132,6 @@ def submit_command(store, config, identity, body, *, available):
         identity,
         body.operation,
         payload,
-        admission=Admission(request_hash, admit, available),
+        admission=Admission(request_hash, admit),
     )
     return {k: job[k] for k in ("command_id", "status", "operation", "error_code")}

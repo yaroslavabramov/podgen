@@ -60,7 +60,6 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
     app = create_app(
         WebConfig("unused", scope[0], repo.actor_id, repo.objects.root, enable_paid_actions=repair),
         repository=repo,
-        available=lambda *a, **kwargs: True,
     )
     with TestClient(app) as client:
         queue = local_queue(app.state.store, paid=repair)

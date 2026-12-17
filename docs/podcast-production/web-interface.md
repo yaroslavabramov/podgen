@@ -117,13 +117,10 @@ need a separate paginated catalog workflow.
 
 ## Worker lifecycle
 
-Run `podgen.web_worker_cli` separately from the HTTP process. Each worker
-advertises its enabled capabilities through shared advisory locks on a direct
-PostgreSQL session. Procrastinate registers worker IDs and heartbeats. The
-advisory locks identify which project and capabilities the worker serves.
-A disconnect releases the locks. Session pooling is compatible. Transaction
-pooling cannot preserve these locks. New admissions check the appropriate worker
-capability. Exact retries return the existing job even when workers are offline.
+Run `podgen.web_worker_cli` separately from the HTTP process. Commands and voice
+previews can enter the queue while workers are offline. The UI shows the
+queued state. A worker with the appropriate capability picks up the job when
+it returns. Workers register and send heartbeats through Procrastinate.
 
 Nested journals and concurrent document downloads in one command share an
 autocommit lock session. A duplicate key within the command still conflicts.
@@ -159,13 +156,10 @@ lock the native delivery and verify its worker ID in the writing transaction.
 Graceful shutdown lets Procrastinate drain the tasks and maintain its heartbeat.
 
 Every 30 seconds a worker asks Procrastinate to prune workers silent for
-30 seconds. For queued operations recovery calls Procrastinate's retry function.
-The ID stays the same and the attempt number advances. Each worker
-[acknowledgement](../../backend/src/podgen/web/jobs/acknowledgement.py)
-locks the matching delivery, worker ID and attempt in the same statement
-that finishes or retries the job. A late acknowledgement changes nothing.
-Drain all older consumers before deploying this change, since they can
-acknowledge by ID alone.
+30 seconds. Recovery releases abandoned deliveries. An operation still
+queued gets a new Procrastinate job ID in the same transaction. An old
+worker can only acknowledge its previous job. Procrastinate handles normal
+acknowledgements and retries directly.
 A started operation without a live delivery becomes interrupted. Restart
 requires explicit user action. A preview needs fresh confirmation. Reconcile
 uncertain provider submissions before any retry.

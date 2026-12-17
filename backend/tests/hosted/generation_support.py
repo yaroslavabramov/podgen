@@ -76,6 +76,6 @@ def submit(store, settings, journal, operation, **fields):
     body = HostedCommandInput(
         command_id=uuid4(), operation=operation, expected_revision=journal.read()["revision"], **fields
     )
-    result = episodes.submit_command(store, settings, journal.run_id, body, available=lambda *a, **kw: True)
+    result = episodes.submit_command(store, settings, journal.run_id, body)
     assert result["status"] == "queued"
     return body

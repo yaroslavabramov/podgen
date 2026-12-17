@@ -64,8 +64,8 @@ def admit_preview(store, preview):
     offers = WorkspaceSettings({"test": Preset("test", "Science", config)}, True, True, policy())
     auditions = Auditions(store, offers=offers)
     approval, identity = confirmation(preview), preview["audition_id"]
-    job = auditions.enqueue(identity, approval, True, available=lambda tx: True)
-    replay = auditions.enqueue(identity, approval, False, available=lambda tx: False)
+    job = auditions.enqueue(identity, approval, True)
+    replay = auditions.enqueue(identity, approval, False)
     assert replay == job
     return job
 
@@ -80,7 +80,7 @@ def test_preview_replay_cancel_and_fresh_confirmation(team):
     cancelled = audition.cancel(job["audition_id"], expected_confirmation=confirmation(initial))
     assert cancelled["status"] == "cancelled"
     with pytest.raises(Conflict, match="confirmation_changed"):
-        audition.enqueue(job["audition_id"], confirmation(initial), True, available=lambda tx: True)
+        audition.enqueue(job["audition_id"], confirmation(initial), True)
     next_job = admit_preview(owner, cancelled)
     assert confirmation(next_job) != confirmation(job)
     assert next_job["initiator_id"] == owner.initiator_id
@@ -163,7 +163,6 @@ def test_post_dispatch_revocation_retains_receipt_for_owner_without_second_submi
             settings,
             config.run_id,
             body,
-            available=lambda *a, **kw: True,
         )
 
     class Withdraw(Provider):

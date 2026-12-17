@@ -34,8 +34,8 @@ def test_repair_retry_requires_explicit_consent_for_this_operation():
 @pytest.mark.parametrize("stage", ["speech", "recognizer"])
 @pytest.mark.parametrize("result", ["retry", "unknown", "exhausted"])
 def test_repair_retry_only_reissues_a_known_refusal(database, reviewed_episode, monkeypatch, stage, result):
+
     from podgen.web import episodes, library
-    from podgen.web.jobs.availability import episode_lanes
 
     order = reviewed_episode
     store, queue, journal = order.store, order.queue, order.journal
@@ -81,7 +81,6 @@ def test_repair_retry_only_reissues_a_known_refusal(database, reviewed_episode, 
                     store.repo.actor_id,
                     identity=journal.run_id,
                     limit=1,
-                    lanes=episode_lanes(store),
                 )
                 assert detail["command_candidate_ids"] == [str(order.candidate)]
             with pytest.raises(Conflict, match="original_selection"):
@@ -109,7 +108,6 @@ def test_repair_retry_only_reissues_a_known_refusal(database, reviewed_episode, 
                 order.settings,
                 journal.run_id,
                 body,
-                available=lambda *args, **kwargs: False,
             )
             assert replay["status"] == "succeeded"
         assert queue.claim() is None

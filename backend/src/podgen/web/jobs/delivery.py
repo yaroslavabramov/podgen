@@ -11,7 +11,6 @@ from sqlalchemy.exc import TimeoutError as PoolTimeout
 from podgen.persistence.database import query
 
 from . import lanes
-from .acknowledgement import WorkerJobManager
 
 
 def transient(error):
@@ -52,7 +51,6 @@ def consumers(service):
             conninfo=conninfo, min_size=1, max_size=1, kwargs={"autocommit": True}
         )
     )
-    app.job_manager = WorkerJobManager(app.connector)
     routes = {lane: lanes.queues(jobs.local, lane, jobs.paid) for lane in service.slots}
     by_queue = {name: lane for lane, names in routes.items() for name in names}
 
@@ -91,11 +89,11 @@ def consumers(service):
         )
         for lane, names in routes.items()
     ]
-    return app, workers, conninfo
+    return app, workers
 
 
 def recover(tx, local):
-    """Return abandoned deliveries to Procrastinate. Running commands cannot start again."""
+    """Release the mutex of each abandoned delivery. Never reuse its ID."""
     names = [
         name
         for lane in (lanes.COMMANDS, lanes.CONTROL, lanes.AUDITIONS)
@@ -110,11 +108,7 @@ def recover(tx, local):
             AND queue_name=ANY(:names) AND task_name='podgen.deliver'
             LIMIT 32 FOR UPDATE SKIP LOCKED
         )
-        SELECT CASE WHEN EXISTS (SELECT FROM web_commands WHERE delivery_id=a.id AND status='queued')
-                      OR EXISTS (SELECT FROM web_auditions WHERE delivery_id=a.id AND status='queued')
-                    THEN procrastinate_retry_job_v2(a.id,now(),NULL,NULL,NULL)
-                    ELSE procrastinate_finish_job_v1(a.id,'aborted',true)
-               END FROM abandoned a
+        SELECT procrastinate_finish_job_v1(a.id,'aborted',true) FROM abandoned a
     """,
         names=names,
     )
