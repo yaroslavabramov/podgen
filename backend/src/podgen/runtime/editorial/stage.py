@@ -221,8 +221,7 @@ def execute_stage(
                 invocation_id=invocation["invocation_id"],
             ) from None
         break
-    just_completed = invocation["status"] != "completed"
-    if just_completed:
+    if invocation["status"] != "completed":
         previous = journal.output(journal.invocation(command.run_id, "draft")) if stage == "revise" else None
         record = dict(
             contract="writing-evaluation-output-v1",
@@ -249,9 +248,7 @@ def execute_stage(
         invocation = completion.accept(record)
     from .usage import attempt_usage
 
-    used = attempt_usage(
-        journal, invocation, profile.output_limit, manifest=manifest, just_completed=just_completed
-    )
+    used = attempt_usage(journal, invocation, profile.output_limit, manifest=manifest)
     return StageResult(
         record,
         RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),

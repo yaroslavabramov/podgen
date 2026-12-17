@@ -21,6 +21,7 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
     preset = Preset("budget", "Budget", production)
     config.presets[preset.id] = preset
     monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.85")
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     monkeypatch.setattr(providers, "credentials", lambda *args: None)
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: model)
@@ -74,11 +75,7 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
     assert len(planning) == 10
     assert not speech.calls
 
-    # Episodes stopped before the web projection was introduced still use their archived refusal.
-    current = saved.read()
-    assert current["progress"].pop(budget_recovery.SUMMARY)["details"] == details
-    saved.transition(current["epoch"], current["progress"], current["phase"], current["status"])
-    assert client.get(path).json()["budget_stop"] == row["budget_stop"]
+    assert saved.read()["progress"][budget_recovery.SUMMARY]["details"] == details
 
     row = client.post(f"{path}/pause").json()
     request = dict(

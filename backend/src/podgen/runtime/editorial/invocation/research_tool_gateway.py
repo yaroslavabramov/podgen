@@ -93,9 +93,8 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         )
         from podgen.runtime.editorial.turn_ledger import TurnLedger
 
-        ledger = TurnLedger(journal, root, profile.output_limit, history, first=first)
+        ledger = TurnLedger(journal, root, profile.output_limit, first=first)
         search_enabled = quick_search(contract, root["stage"], profile.provider)
-        search_version = contract.get(web_search.KEY, web_search.LEGACY)
         final = history.latest("source_tools_final_response")
         if final:
             from podgen.domain.contracts.common import BlobRef
@@ -217,16 +216,12 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 input_limits=input_policy.get(index, input_policy[None]),
             )
         except RunFailure as error:
-            account_usage(journal, root, profile, history, ledger=ledger)
+            account_usage(journal, root, ledger)
             current = model_turns.rows(journal, root)[-1]
             journal.transition(root, current["status"])
             raise RunFailure(error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]) from None
-        usage = account_usage(journal, root, profile, history, ledger=ledger)
-        failed_searches = (
-            web_search.record(journal, root, history, response, index, search_version)
-            if search_enabled
-            else []
-        )
+        usage = account_usage(journal, root, ledger)
+        failed_searches = web_search.record(journal, root, history, response, index) if search_enabled else []
         calls = parse_tool_calls(response, web_search=search_enabled)
         continuation_response = web_search.continuation_response(response, failed_searches)
         if not calls:

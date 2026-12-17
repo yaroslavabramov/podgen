@@ -42,7 +42,10 @@ class StageCompletion:
     def reject(self, **details):
         phase = self.response or self.journal.publication(self.invocation)
         phase.event("output_validation_error", data=details)
-        phase.transition("validation_failed")
+        code = details.get("code")
+        phase.transition(
+            "validation_failed", failure_code=code if code and code.isidentifier() else "invalid_output"
+        )
         return phase.commit()
 
     def persist(self):

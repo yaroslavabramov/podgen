@@ -8,7 +8,6 @@ from podgen.domain.errors import Conflict
 FIELDS = {
     "source_web_search": ("turn_index",),
     "source_context_segment": ("next_turn", "checkpoint_call_index"),
-    "submit_intent": ("source_turn_index",),
     "provider_response": ("source_turn_index",),
     "source_tool_call": ("turn_index", "call_index", "call_id", "name"),
     "source_tool_result": ("turn_index", "call_index", "call_id", "name"),

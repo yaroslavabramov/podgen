@@ -36,7 +36,7 @@ class SearchUsage:
                 and native.get("status") in ("completed", "failed", "incomplete", "cancelled")
                 and isinstance(native.get("output"), list)
             ):
-                rows, _ = web_search.outcomes(native, web_search.CURRENT)
+                rows, _ = web_search.outcomes(native)
                 for key, count in web_search.counts(rows).items():
                     self.counts[key] += count
         return self.counts

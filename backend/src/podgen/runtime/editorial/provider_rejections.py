@@ -67,3 +67,7 @@ def incoming(journal, invocation, fault, operation):
     except (ValueError, TypeError):
         return None
     return None
+
+
+def refused_without_generation(row):
+    return row["status"] == "failed" and row.get("failure_code") in ("credit_refusal", "schema_refusal")

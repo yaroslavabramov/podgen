@@ -14,7 +14,6 @@ from podgen.persistence.runtime_records import append_runtime
 from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import text_projections
 
-from .attempts import validate_lineage
 from .contracts import command_payload, run_manifest_ref
 
 
@@ -177,10 +176,7 @@ class WritingJournal:
         stages = tuple(dict.fromkeys(stages))
         if len(stages) > 64:
             raise ContractError("stage_read_batch_too_large")
-        grouped = project_attempts_many(self.repo, self.project, run_id, stages)
-        for stage, rows in grouped.items():
-            validate_lineage(rows, stage)
-        return grouped
+        return project_attempts_many(self.repo, self.project, run_id, stages)
 
     def invocation(self, run_id, stage, attempt_index=None):
         attempts = self.attempts(run_id, stage)

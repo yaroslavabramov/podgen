@@ -21,10 +21,3 @@ class LinearMetadataHistory(ResearchHistory):
             ),
             None,
         )
-
-    def submitted_turns(self):
-        return frozenset(
-            record["data"]["source_turn_index"]
-            for record in self.of_kind("submit_intent")
-            if "source_turn_index" in record["data"]
-        )

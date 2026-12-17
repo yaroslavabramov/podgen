@@ -240,7 +240,7 @@ def _record(journal, gateway, command, profile, conversation, root, request, tot
     )
     input_policy = turn_input_policy(journal, root, manifest=manifest)
     history = model_turns.EventHistory(journal, root)
-    ledger = TurnLedger(journal, root, profile.output_limit, history)
+    ledger = TurnLedger(journal, root, profile.output_limit)
     recovery = RecordingRecovery(journal, root)
     role = conversation.first_role
     for index in range(conversation.spec.max_turns):
@@ -279,10 +279,10 @@ def _record(journal, gateway, command, profile, conversation, root, request, tot
                 input_limits=input_policy.get(index, input_policy[None]),
             )
         except RunFailure as error:
-            account_usage(journal, root, profile, history, ledger=ledger)
+            account_usage(journal, root, ledger)
             journal.transition(root, model_turns.rows(journal, root)[-1]["status"])
             raise RunFailure(error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]) from None
-        usage = account_usage(journal, root, profile, history, ledger=ledger)
+        usage = account_usage(journal, root, ledger)
         role = _accept_turn(gateway, root, conversation, role, response)
         if conversation.finished:
             script = validate_output(

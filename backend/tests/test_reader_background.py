@@ -100,6 +100,7 @@ def test_resume_never_submits_a_second_reader_generation(repo, scope, result):
                 return resume_current(
                     reopened,
                     command,
+                    attempts=reopened.attempts(command.run_id, "reader-review"),
                     gateway=gateway,
                     load_profile=lambda *_: profile,
                     guard=lambda: None,

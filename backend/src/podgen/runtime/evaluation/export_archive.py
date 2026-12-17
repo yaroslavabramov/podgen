@@ -13,19 +13,6 @@ from .export_files import json_array, projection, staged_files, write
 from .export_web_search import SearchUsage
 
 
-class SubmittedTurns:
-    """Keep submission evidence alongside the per-turn event spool on disk."""
-
-    def __init__(self, spool):
-        self.spool = spool
-
-    def submitted_turns(self):
-        return self
-
-    def __contains__(self, index):
-        return (self.spool / f"submit-{index}").exists()
-
-
 def export_attempt(
     journal,
     invocation,
@@ -97,9 +84,6 @@ def _events(journal, invocation, directory, spool, *, recover_web_tail=False, se
                     value = dict(record_ref=reference.model_dump(mode="json"), **record)
                     all_events(value)
                     kind = event["event_kind"]
-                    submitted = event.get("source_turn_index")
-                    if kind == "submit_intent" and isinstance(submitted, int):
-                        (spool / f"submit-{submitted}").touch()
                     usage.observe(
                         kind,
                         record["data"],
@@ -162,9 +146,9 @@ def _turns(
         with journal.read_operation():
             records = journal.read_many(references)
             if account is not None:
-                from podgen.runtime.editorial.model_turns import charged_rows
+                from podgen.runtime.editorial.model_turns import charged
 
-                account(charged_rows(journal, invocation, history=SubmittedTurns(spool), all_rows=turns))
+                account([turn for turn in turns if charged(turn)])
             with staged_files(directory / base / "turns") as staged:
                 for turn, reference, stored in zip(turns, references, records, strict=True):
                     prefix = staged / f"{turn['turn_index']:03d}"

@@ -67,6 +67,7 @@ def test_hosted_duration_selects_effective_limits_and_binds_the_offer(platform, 
 @pytest.mark.parametrize("allowed", [False, True])
 def test_budget_retry_preserves_authorized_work(platform, issuer, database, repo, monkeypatch, allowed):
     monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.85")
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
     research = Provider(
@@ -113,17 +114,11 @@ def test_budget_retry_preserves_authorized_work(platform, issuer, database, repo
             assert result.status_code == 422 and result.json()["code"] == "episode_continuation_unavailable"
             assert queue.claim() is None and len(research.calls) == 1 and len(model.requests) == len(planned)
             limits.max_writing_total_usd = "3"
-            # Historical failures lack the internal price projection. Derive it
-            # from the archived request without rewriting a published revision.
-            current = journal.read()
-            del current["progress"][SUMMARY]["retry_cost"]
-            journal.transition(current["epoch"], current["progress"], current["phase"], current["status"])
+            monkeypatch.setattr(repo.objects, "read", lambda *a: pytest.fail("archive read from the API"))
             detail = browser.get(base).json()
             assert detail["budget_stop"]["can_continue"]
-            assert "retry_cost" not in journal.read()["progress"][SUMMARY]
             command["expected_revision"] = detail["revision"]
             assert browser.post(url, json=command).status_code == 202
-            monkeypatch.setattr(repo.objects, "read", lambda *a: pytest.fail("archive read on replay"))
             assert browser.post(url, json=command).status_code == 202
             assert queue.claim()["payload"]["max_total_usd"] == "3"
             return

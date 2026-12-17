@@ -9,7 +9,6 @@ import pytest
 
 from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.contracts import RunFailure, RunLimits
-from podgen.runtime.editorial.input_budget_evidence import unsent_evidence
 from podgen.runtime.editorial.input_budget_recovery import effective_limits
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
@@ -197,8 +196,6 @@ def test_exact_unsent_budget_retry_preserves_history_counts_tokens_and_keeps_all
     )
     phase.transition("submitting", input_tokens=35000)
     phase.commit()
-    with pytest.raises(RunFailure, match="input_budget_retry_not_eligible"):
-        unsent_evidence(journal, original)
     with pytest.raises(RunFailure, match="input_budget_retry_not_eligible"):
         authorize_recovery(
             journal,

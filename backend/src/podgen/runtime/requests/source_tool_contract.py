@@ -56,7 +56,7 @@ def batched(contract):
 # /8 added features independently. The last supported version is the one pinned on new runs.
 _FEATURES = {
     SEARCH_ARGUMENT_KEY: ((SEARCH_ARGUMENT_VERSION,), "unsupported_search_argument_policy"),
-    web_search.KEY: (web_search.VERSIONED, "unsupported_web_search_receipt_contract"),
+    web_search.KEY: ((web_search.CURRENT,), "unsupported_web_search_receipt_contract"),
     NAVIGATION_KEY: ((NAVIGATION_VERSION,), "unsupported_fact_research_navigation"),
     REPORT_DELIVERY_KEY: (REPORT_DELIVERY_VERSIONS, "unsupported_targeted_report_delivery"),
     ROLE_TOOL_KEY: ((ROLE_TOOL_VERSION,), "unsupported_role_tool_scope"),

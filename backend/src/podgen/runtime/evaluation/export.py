@@ -72,13 +72,10 @@ def _render(journal, row, directory, archive):
         unknown_usage_invocations=[],
     )
 
-    from podgen.runtime.models import web_search
-
     contract = manifest.get("source_tool_contract", {})
     if contract.get("version") == "frozen-corpus-tools/8":
         result["web_search"] = dict(tool_calls=0, search_calls=0, amount_usd=None, uncertain_turns=[])
-        if contract.get(web_search.KEY) in web_search.VERSIONED:
-            result["web_search"]["unsuccessful_tool_calls"] = 0
+        result["web_search"]["unsuccessful_tool_calls"] = 0
 
     def write_json(path, value):
         _write(directory / path, (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode())

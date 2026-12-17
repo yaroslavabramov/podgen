@@ -1,14 +1,11 @@
 """Late financial receipts and passive observations cannot reactivate an old owner."""
 
 import json
-from copy import deepcopy
 from types import SimpleNamespace
-from uuid import uuid5
 
 import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, VERSION
 from podgen.persistence.database import query
 from podgen.persistence.private_journal.contracts import operation_id
 from podgen.persistence.private_journal.state import head
@@ -16,7 +13,7 @@ from podgen.runtime.editorial import model_turns
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.technical_recovery import evidence, validate_retry
+from podgen.runtime.editorial.technical_recovery import resume_current
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from tests.support.model_step_publication import run, setup
 
@@ -61,30 +58,13 @@ def _case(repo, scope, child_status):
     parent = journal.invocation(root["run_id"], "draft")
 
     assert parent["status"] == "outcome_unknown"
-    child_id = uuid5(parent["invocation_id"], "technical-recovery:1")
-    child_body = deepcopy(body)
-    child_body["metadata"].update(
-        podgen_invocation_id=str(child_id),
-        podgen_attempt_index="1",
-        podgen_parent_invocation_id=str(parent["invocation_id"]),
-    )
-    child = journal.prepare(
-        parent["run_id"],
-        "draft",
-        child_body,
-        deepcopy(original["context"]),
-        attempt_index=1,
-        parent_invocation_id=parent["invocation_id"],
-        attempt_kind="technical_retry",
-        operation_kind="role",
-        authorization=dict(
-            kind=VERSION,
-            actor_id=str(repo.actor_id),
-            target_invocation_id=str(parent["invocation_id"]),
-            maximum_new_attempts=1,
-            maximum_stage_replacements=MAX_STAGE_REPLACEMENTS,
-            evidence=evidence(journal, parent),
-        ),
+    child = resume_current(
+        journal,
+        SimpleNamespace(run_id=parent["run_id"]),
+        attempts=[parent],
+        gateway=gateway,
+        load_profile=lambda *_: profile,
+        guard=lambda: None,
     )
     if child_status != "prepared":
 
@@ -172,7 +152,7 @@ def test_late_parent_receipts_settle_exact_charge_and_preserve_child(repo, scope
     assert rows[-1] == case.child
     assert rows[0]["status"] == "outcome_unknown" and rows[0]["provider_response_id"] is None
     assert rows[0]["input_tokens"] == 95 and rows[0]["output_tokens"] == 8
-    validate_retry(fresh, rows[-1], rows[0])
+    assert rows[-1]["parent_invocation_id"] == rows[0]["invocation_id"]
     operation = operation_id(parent["invocation_id"], "submit")
     with repo.database.read_transaction() as tx:
         receipts = list(

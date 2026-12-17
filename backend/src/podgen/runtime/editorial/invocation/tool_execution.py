@@ -8,16 +8,11 @@ from jsonschema import Draft202012Validator, ValidationError
 
 from podgen.domain.canonical import load_unique_json
 from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
-from podgen.runtime.editorial import model_turns
 from podgen.runtime.editorial.material_handoff import MaterialPending
 
 
-def account_usage(journal, root, profile, history, *, ledger=None):
-    value = (
-        ledger.usage()
-        if ledger is not None
-        else model_turns.usage(journal, root, profile.output_limit, history=history)
-    )
+def account_usage(journal, root, ledger):
+    value = ledger.usage()
     if value["input"] > 2**63 - 1 or value["known_output"] > 2**63 - 1:
         phase = journal.publication(root)
         phase.event("failure", data=dict(code="run_token_usage_overflow", status="validation_failed"))
@@ -26,10 +21,6 @@ def account_usage(journal, root, profile, history, *, ledger=None):
         raise RunFailure(
             "run_token_usage_overflow", run_id=root["run_id"], invocation_id=root["invocation_id"]
         )
-    if ledger is None or ledger.needs_reconciliation:
-        model_turns.aggregate(journal, root, value, "tool_running")
-        if ledger is not None:
-            ledger.needs_reconciliation = False
     return value
 
 

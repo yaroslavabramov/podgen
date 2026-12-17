@@ -1,47 +1,25 @@
 """Conservative input counts and known output usage/reservations across every physical attempt."""
 
-from .contracts import RunFailure
-from .credit_recovery import refusal_evidence
+from .provider_rejections import refused_without_generation
 
 
-def refused_without_generation(journal, row):
-    if (
-        row["status"] != "failed"
-        or row["provider_response_id"] is not None
-        or row["output_record_id"] is not None
-    ):
-        return False
-    try:
-        refusal_evidence(journal, row)
-        return True
-    except RunFailure:
-        from .schema_refusal import evidence as schema_refusal
-
-        return schema_refusal(journal, row) is not None
-
-
-def unsent_without_generation(journal, row):
-    from .input_budget_evidence import unsent_evidence
+def unsent_without_generation(row):
     from .local_readmission import KIND
 
-    if row.get("attempt_kind") == KIND:
-        return True
-    if row["status"] == "validation_failed":
-        try:
-            unsent_evidence(journal, row)
-        except RunFailure:
-            try:
-                unsent_evidence(journal, row, total_input=True)
-            except RunFailure:
-                pass
-            else:
-                return True
-        else:
-            return True
-    return False
+    return row.get("attempt_kind") == KIND or (
+        row["status"] == "validation_failed"
+        and not row.get("submitted")
+        and row.get("failure_code")
+        in (
+            "role_visible_byte_budget_exceeded",
+            "role_input_token_budget_exceeded",
+            "run_token_budget_exceeded",
+            "run_cost_budget_exceeded",
+        )
+    )
 
 
-def attempt_usage(journal, row, output_reservation, *, manifest=None, just_completed=False):
+def attempt_usage(journal, row, output_reservation, *, manifest=None):
     from podgen.runtime.requests.source_tool_contract import applies, from_manifest
 
     from .local_readmission import KIND
@@ -49,31 +27,20 @@ def attempt_usage(journal, row, output_reservation, *, manifest=None, just_compl
     if row.get("attempt_kind") == KIND:
         return dict(input=0, output=0)
 
+    if row["status"] == "completed" and row["input_tokens"] is not None and row["output_tokens"] is not None:
+        return dict(input=row["input_tokens"], output=row["output_tokens"])
     if row["operation_kind"] == "role" and applies(
         row["stage"], from_manifest(manifest if manifest is not None else journal.manifest(row["run_id"]))
     ):
-        # The live tool loop commits the charged ledger totals with its
-        # response. Cold and uncertain reads still reconcile exact receipts.
-        if (
-            just_completed
-            and row["status"] == "completed"
-            and row["input_tokens"] is not None
-            and row["output_tokens"] is not None
-        ):
-            return dict(input=row["input_tokens"], output=row["output_tokens"])
         from .model_turns import usage
 
         value = usage(journal, row, output_reservation)
         return dict(input=value["input"], output=value["output"])
-    if unsent_without_generation(journal, row):
+    if unsent_without_generation(row) or refused_without_generation(row):
         return dict(input=0, output=0)
     return dict(
         input=row["input_tokens"] or 0,
-        output=row["output_tokens"]
-        if row["output_tokens"] is not None
-        else 0
-        if refused_without_generation(journal, row)
-        else output_reservation,
+        output=row["output_tokens"] if row["output_tokens"] is not None else output_reservation,
     )
 
 

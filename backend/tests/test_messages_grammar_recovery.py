@@ -12,8 +12,8 @@ from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand, co
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import create_profile
-from podgen.runtime.editorial.schema_refusal import evidence
-from podgen.runtime.editorial.technical_recovery import authorize_technical_recovery, validate_retry
+from podgen.runtime.editorial.provider_rejections import incoming
+from podgen.runtime.editorial.technical_recovery import resume_current
 from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.contracts import ProviderFault, WireReply
@@ -62,29 +62,6 @@ def test_native_policy_only_changes_navigation_strictness(monkeypatch):
         messages_request(body)
 
 
-def rejected(monkeypatch):
-    _, _, _, _, body = request(monkeypatch)
-    journal = MemoryJournal({}, body)
-    row = journal.root
-    row.update(status="failed", input_tokens=100)
-    journal.event(row, "submit_intent", data=dict(client_request_id=str(row["invocation_id"])))
-    ref = journal.event(
-        row,
-        "provider_error",
-        data=dict(
-            operation="submit",
-            ambiguous=False,
-            code="provider_http_400",
-        ),
-        reply=WireReply(json.dumps(GRAMMAR_ERROR).encode(), 400),
-    )
-    record = journal.records[ref.record_id]
-    record["wire_request_blob"] = journal.blob(json.dumps(messages_request(body)).encode()).model_dump(
-        mode="json"
-    )
-    return journal, row, ref, record
-
-
 @pytest.mark.parametrize(
     "change",
     [
@@ -98,49 +75,33 @@ def rejected(monkeypatch):
         "missing_wire",
         "already_current",
         "no_navigation",
-        "response_event",
-        "duplicate_submit",
     ],
 )
-def test_only_exact_immutable_no_generation_evidence_is_eligible(monkeypatch, change):
-    journal, row, ref, record = rejected(monkeypatch)
-    if change == "ambiguous":
-        record["data"]["ambiguous"] = True
+def test_classify_schema_rejection_at_receipt(monkeypatch, change):
+    _, _, _, _, body = request(monkeypatch)
+    error = deepcopy(GRAMMAR_ERROR)
     if change == "other_400":
-        record["response_blob"] = journal.blob(
-            json.dumps(
-                dict(type="error", error=dict(type="invalid_request_error", message="Invalid max_tokens"))
-            ).encode()
-        ).model_dump(mode="json")
-    if change == "wrong_status":
-        record["provider_http_status"] = 500
+        error["error"]["message"] = "Invalid max_tokens"
     if change == "response_id":
-        row["provider_response_id"] = "msg_paid"
+        error["id"] = "msg_paid"
     if change == "output_usage":
-        row["output_tokens"] = 1
+        error["usage"] = {"output_tokens": 1}
+    if change == "already_current":
+        body["metadata"][KEY] = VERSION
+    if change == "no_navigation":
+        body["tools"] = [tool for tool in body["tools"] if tool["name"] not in NAVIGATION]
+    native = messages_request(body)
     if change == "request_changed":
-        native = messages_request(journal.request(row))
         native["system"] = "Changed"
-        record["wire_request_blob"] = journal.blob(json.dumps(native).encode()).model_dump(mode="json")
-    if change == "missing_wire":
-        record.pop("wire_request_blob")
-    if change in {"already_current", "no_navigation"}:
-        body = journal.request(row)
-        if change == "already_current":
-            body["metadata"][KEY] = VERSION
-        else:
-            body["tools"] = [tool for tool in body["tools"] if tool["name"] not in NAVIGATION]
-        row["request_record_id"] = journal.store_request(body)
-        for event in journal.events(row):
-            journal.records[event["record_id"]]["request_ref"]["record_id"] = str(row["request_record_id"])
-        record["wire_request_blob"] = journal.blob(json.dumps(messages_request(body)).encode()).model_dump(
-            mode="json"
-        )
-    if change == "response_event":
-        journal.event(row, "provider_response", data={})
-    if change == "duplicate_submit":
-        journal.event(row, "submit_intent", data=dict(client_request_id=str(row["invocation_id"])))
-    assert (evidence(journal, row) is not None) == (change == "valid")
+    journal = MemoryJournal({}, body)
+    reply = WireReply(
+        json.dumps(error).encode(),
+        500 if change == "wrong_status" else 400,
+        request_body=None if change == "missing_wire" else json.dumps(native).encode(),
+    )
+    fault = ProviderFault("provider_http_400", ambiguous=change == "ambiguous", reply=reply)
+    result = incoming(journal, journal.root, fault, "submit")
+    assert result == ("schema_refusal" if change == "valid" else None)
 
 
 def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(repo, scope, monkeypatch):
@@ -209,22 +170,21 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
         with pytest.raises(RunFailure, match="provider_http_400"):
             invoke(gateway, root, profile, limits)
         parent = journal.invocation(command.run_id, "draft")
-        from podgen.runtime.editorial.turn_evidence import retry_request
+        from podgen.runtime.editorial.retry import failed_request
 
         old_body = journal.request(parent)
-        failed_body = retry_request(journal, parent)
+        failed_body = journal.request(failed_request(journal, parent))
         old_events = journal.events(parent)
         paid = attempt_usage(journal, parent, profile.output_limit)
         assert paid == dict(input=100, output=10)
-        child = authorize_technical_recovery(
+        child = resume_current(
             journal,
             command,
-            parent["invocation_id"],
+            attempts=[parent],
             gateway=gateway,
             load_profile=lambda ref, stage: profile,
             guard=lambda: None,
         )
-        validate_retry(journal, child, parent)
         assert journal.request(child)["metadata"][KEY] == VERSION
         assert {k: v for k, v in journal.request(child).items() if k != "metadata"} == {
             k: v for k, v in failed_body.items() if k != "metadata"

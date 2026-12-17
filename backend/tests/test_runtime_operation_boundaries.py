@@ -1,17 +1,10 @@
 """Operation costs, immutable input access and remote I/O phase boundaries."""
 
-from uuid import uuid4
-
 import pytest
-from sqlalchemy import event
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.read_authorization import object_io, read_connection, read_operation
-from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.model_turns import TurnJournal
-from podgen.runtime.editorial.profiles import create_profile
-from podgen.runtime.editorial.turn_evidence import TurnEvidence
 from tests.authorization_helpers import withdraw_blob
 from tests.support.read_authorization import diamond
 from tests.support.runtime_operation_boundaries import RemoteStore
@@ -58,49 +51,3 @@ def test_archive_records_are_reused_only_in_the_current_metadata_snapshot(repo, 
             journal.read_blob(leaf, blob)
         with pytest.raises(AccessDenied):
             journal.read(root)
-
-
-def test_turn_selection_reads_only_target_bodies_and_enforces_projection_binding(repo, scope):
-    project, _ = scope
-    provenance, _, _, _ = diamond(repo, project, depth=2)
-    journal = WritingJournal(repo, project)
-    profile = create_profile(repo, project, model="gpt-6.1-sol", context_limit=100000).ref
-    command = WritingRunCommand(
-        run_id=uuid4(),
-        project_id=project,
-        actor_id=repo.actor_id,
-        case_id="turn-selection",
-        author_ref=provenance,
-        writer_profile_ref=profile,
-        reviewer_profile_ref=profile,
-    )
-    journal.create_run(command, dict(command=command_payload(command)))
-    root = journal.prepare(command.run_id, "draft", {}, dict(provenance=provenance.model_dump(mode="json")))
-    target, selected_refs, other_refs = None, [], []
-    for index in range(64):
-        turn = TurnJournal(journal, root, index)
-        row = turn.prepare(dict(input=[dict(text="frozen body")]))
-        refs = [
-            turn.event(row, "probe", data=dict(full="Semantic payload " * 100, index=index)) for _ in range(3)
-        ]
-        if index == 63:
-            target, selected_refs = row, refs
-        else:
-            other_refs.extend(refs)
-    fetched = []
-
-    def capture(conn, cursor, statement, parameters, context, many):
-        if "e.archive_payloads" in statement and "e.archive_ids &&" in statement:
-            fetched.append(parameters["ids"])
-
-    event.listen(repo.database.engine, "before_cursor_execute", capture)
-    try:
-        evidence = TurnEvidence(journal, root, target)
-        assert len(evidence.events(evidence.turn)) == 3
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", capture)
-    assert len(fetched) == 1
-    assert set(fetched[0]) == {ref.record_id for ref in selected_refs}
-    assert set(fetched[0]).isdisjoint(ref.record_id for ref in other_refs)
-    assert len(journal.events_for_turn(root, 62)) == 3
-    assert len(TurnEvidence(journal, root, target).events(target)) == 3

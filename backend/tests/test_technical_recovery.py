@@ -8,15 +8,11 @@ import httpx2
 import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.domain.errors import Conflict
 from podgen.runtime.editorial import model_turns
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.editorial.technical_recovery import (
-    authorize_technical_recovery,
-    resume_current,
-    validate_retry,
-)
+from podgen.runtime.editorial.technical_recovery import resume_current
+from podgen.runtime.editorial.total_input_recovery import attempt_snapshot
 from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.editorial.wire_budget import estimate_input
 from podgen.runtime.models.contracts import ProviderFault, WireReply
@@ -85,15 +81,14 @@ def plain(faults=1):
     return journal, provider, profile, limits, gateway
 
 
-def recover(journal, gateway, profile, row, **kwargs):
-    return authorize_technical_recovery(
+def recover(journal, gateway, profile, row):
+    return resume_current(
         journal,
         SimpleNamespace(run_id=row["run_id"]),
-        row["invocation_id"],
+        attempts=attempt_snapshot(journal, row["run_id"]),
         gateway=gateway,
         load_profile=lambda ref, stage: profile,
         guard=lambda: None,
-        **kwargs,
     )
 
 
@@ -106,7 +101,7 @@ def test_linked_replacement_retains_unknown_original_exact_inputs_and_budget():
     original_events = journal.events(parent)
     paid = attempt_usage(journal, parent, profile.output_limit)
     child = recover(journal, gateway, profile, parent)
-    assert recover(journal, gateway, profile, parent) == child
+    assert recover(journal, gateway, profile, parent) is None
     assert parent["status"] == "outcome_unknown" and journal.root == parent
     assert journal.events(parent) == original_events and journal.request(parent) == saved
     assert paid == dict(input=estimate_input(journal.request(journal.root)), output=1000)
@@ -161,7 +156,7 @@ def test_known_response_is_retrieved_before_any_replacement(error):
         if error is None:
             assert row["invocation_id"] == parent["invocation_id"]
             assert row["status"] == "response_completed"
-            assert recover(journal, gateway, profile, row) == row
+            assert recover(journal, gateway, profile, row) is None
             assert invoke(gateway, row, profile, limits) == '{"answer":"done"}'
             assert len(journal.roots) == 1
         else:
@@ -181,16 +176,18 @@ def test_retrieved_wrong_response_cannot_release_reservation_or_create_retry():
     assert journal.root["status"] == "outcome_unknown" and len(journal.roots) == 1
 
 
-def test_changed_request_or_authorization_cannot_submit():
+def test_saved_output_of_retry_needs_no_other_reads_or_submits(monkeypatch):
     journal, provider, profile, limits, gateway = plain()
     with pytest.raises(RunFailure):
         invoke(gateway, journal.root, profile, limits)
-    parent = journal.root.copy()
-    child = recover(journal, gateway, profile, parent)
-    journal.records[child["request_record_id"]]["authorization"]["maximum_stage_replacements"] = 9
-    with pytest.raises(Conflict, match="technical_recovery_authorization_mismatch"):
-        validate_retry(journal, child, parent)
-    assert len(provider.sent) == 1
+    child = recover(journal, gateway, profile, journal.root)
+    assert invoke(gateway, child, profile, limits) == '{"answer":"done"}'
+    saved = journal.transition(child, "completed")
+    monkeypatch.setattr(journal, "output", lambda row: {"output": {"answer": "done"}}, raising=False)
+    monkeypatch.setattr(journal, "attempts", lambda *_: pytest.fail("read attempt history"))
+    monkeypatch.setattr(journal, "events", lambda *_: pytest.fail("read event history"))
+    assert json.loads(invoke(gateway, saved, profile, limits)) == {"answer": "done"}
+    assert len(provider.sent) == 2
 
 
 @pytest.mark.parametrize("fault", ["timeout", "520"])
@@ -230,17 +227,9 @@ def test_ordinary_recovery_skips_absent_optional_stages_and_reuses_existing_chil
     journal.snapshot["stages"] = ["plan-revise", "plan-review-revised", "draft", "reader-review"]
     with pytest.raises(RunFailure):
         invoke(gateway, journal.root, profile, limits)
-    command = SimpleNamespace(run_id=journal.root["run_id"])
-    child = resume_current(
-        journal, command, gateway=gateway, load_profile=lambda ref, stage: profile, guard=lambda: None
-    )
+    child = recover(journal, gateway, profile, journal.root)
     assert child["attempt_kind"] == "technical_retry"
-    assert (
-        resume_current(
-            journal, command, gateway=gateway, load_profile=lambda ref, stage: profile, guard=lambda: None
-        )
-        is None
-    )
+    assert recover(journal, gateway, profile, journal.root) is None
     assert len(journal.roots) == 2 and len(provider.sent) == 1
 
 
@@ -364,6 +353,5 @@ def test_semantic_failure_or_finished_response_never_creates_technical_replaceme
     journal, provider, profile, limits, gateway = plain(faults=0)
     invoke(gateway, journal.root, profile, limits)
     journal.transition(journal.root, state)
-    with pytest.raises(RunFailure, match="technical_recovery_not_eligible"):
-        recover(journal, gateway, profile, journal.root.copy())
+    assert recover(journal, gateway, profile, journal.root.copy()) is None
     assert len(journal.roots) == len(provider.sent) == 1

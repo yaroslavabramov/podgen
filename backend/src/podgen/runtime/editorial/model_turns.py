@@ -1,7 +1,5 @@
 """Durable physical turns; the semantic stage and operational attempt lineage do not change."""
 
-from contextlib import nullcontext
-
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 
 
@@ -32,7 +30,6 @@ class EventHistory:
     """Invocation-local immutable event cache; each relevant receipt is loaded at most once."""
 
     KINDS = {
-        "submit_intent",
         "provider_response",
         "source_tool_call",
         "source_tool_result",
@@ -42,11 +39,6 @@ class EventHistory:
     def __init__(self, journal, root):
         self.journal = journal
         self.records = events(journal, root, kinds=self.KINDS)
-        self.submitted = {
-            record["data"]["source_turn_index"]
-            for record in self.records
-            if record["event_kind"] == "submit_intent" and "source_turn_index" in record["data"]
-        }
 
     def provider_response(self, turn_index):
         return next(
@@ -68,18 +60,10 @@ class EventHistory:
     def of_kind(self, kind):
         return [record for record in self.records if record["event_kind"] == kind]
 
-    def is_submitted(self, index):
-        return index in self.submitted
-
-    def submitted_turns(self):
-        return frozenset(self.submitted)
-
     def for_call(self, kind, index):
         return [row for row in self.of_kind(kind) if row["data"].get("call_index") == index]
 
     def appended(self, ref, kind, *, data=None, record=None):
-        if kind == "submit_intent" and data is not None and "source_turn_index" in data:
-            self.submitted.add(data["source_turn_index"])
         if kind in self.KINDS:
             self.records.append(
                 dict(record if record is not None else self.journal.read(ref), _record_id=ref.record_id)
@@ -160,63 +144,19 @@ class TurnJournal:
             return self.journal.read_blob(ref, BlobRef.model_validate(record["response_blob"]))
 
 
-def _submitted(journal, root, history):
-    if history is not None:
-        if hasattr(history, "submitted_turns"):
-            return history.submitted_turns()
-        return {
-            record["data"]["source_turn_index"]
-            for record in history.of_kind("submit_intent")
-            if "source_turn_index" in record["data"]
-        }
-    # Legacy event rows and private archive views project the same immutable
-    # turn index at publication. Authorize each receipt without reading its body.
-    intents = [event for event in journal.events(root) if event["event_kind"] == "submit_intent"]
-    journal.authorize_many(
-        [RuntimeRef(record_kind="tool_execution", record_id=event["record_id"]) for event in intents]
-    )
-    return {event["source_turn_index"] for event in intents if event["source_turn_index"] is not None}
+def charged(row):
+    from .provider_rejections import refused_without_generation
+
+    return row.get("submitted", False) and not refused_without_generation(row)
 
 
-def charged_rows(journal, root, *, history=None, all_rows=None):
-    with journal.read_operation() if history is None else nullcontext():
-        all_rows = rows(journal, root) if all_rows is None else all_rows
-        submitted = _submitted(journal, root, history)
-    charged = []
-    for row in all_rows:
-        if row["turn_index"] not in submitted:
-            continue
-        if row["status"] == "failed" and row["provider_response_id"] is None:
-            from .contracts import RunFailure
-            from .credit_recovery import refusal_evidence
-            from .turn_evidence import TurnEvidence
-
-            view = TurnEvidence(journal, root, row)
-            try:
-                refusal_evidence(view, view.turn)
-            except RunFailure:
-                from .schema_refusal import evidence as schema_refusal
-
-                if schema_refusal(view, view.turn) is not None:
-                    continue
-            else:
-                continue
-        charged.append(row)
-    return charged
-
-
-def usage(journal, root, output_limit, *, history=None):
-    charged = charged_rows(journal, root, history=history)
+def usage(journal, root, output_limit):
+    selected = [row for row in rows(journal, root) if charged(row)]
     return dict(
-        input=sum(row["input_tokens"] or 0 for row in charged),
+        input=sum(row["input_tokens"] or 0 for row in selected),
         output=sum(
-            row["output_tokens"] if row["output_tokens"] is not None else output_limit for row in charged
+            row["output_tokens"] if row["output_tokens"] is not None else output_limit for row in selected
         ),
-        known_output=sum(row["output_tokens"] or 0 for row in charged),
-        unknown=any(row["output_tokens"] is None for row in charged),
+        known_output=sum(row["output_tokens"] or 0 for row in selected),
+        unknown=any(row["output_tokens"] is None for row in selected),
     )
-
-
-def aggregate(journal, root, value, status):
-    # Aggregate accounting is a private head projection, never a legacy root UPDATE.
-    return value

@@ -49,7 +49,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
     history = model_turns.EventHistory(journal, root)
     from podgen.runtime.editorial.turn_ledger import TurnLedger
 
-    ledger = TurnLedger(journal, root, profile.output_limit, history)
+    ledger = TurnLedger(journal, root, profile.output_limit)
     call_ids = {record["data"]["call_id"] for record in prefix_receipts}
     call_index = len(prefix_receipts)
     for index in range(start_turn, contract["max_model_turns"]):
@@ -99,11 +99,11 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
                 input_limits=input_policy.get(index, input_policy[None]),
             )
         except RunFailure as error:
-            account_usage(journal, root, profile, history, ledger=ledger)
+            account_usage(journal, root, ledger)
             current = model_turns.rows(journal, root)[-1]
             journal.transition(root, current["status"])
             raise RunFailure(error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]) from None
-        usage = account_usage(journal, root, profile, history, ledger=ledger)
+        usage = account_usage(journal, root, ledger)
         calls = parse_tool_calls(response)
         if final_turn and calls:
             gateway._fail(root, "tool_call_after_tools_closed", status="validation_failed")

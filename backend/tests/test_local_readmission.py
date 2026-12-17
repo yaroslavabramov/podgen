@@ -93,5 +93,5 @@ def test_a_readmitted_selection_repair_has_no_generation_or_unknown_usage():
         input_tokens=None,
         output_tokens=None,
     )
-    assert unsent_without_generation(None, row)
+    assert unsent_without_generation(row)
     assert attempt_usage(None, row, 24576) == dict(input=0, output=0)

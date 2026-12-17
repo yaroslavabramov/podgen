@@ -1,28 +1,34 @@
-# Technical recovery of writing calls
+# Resuming writing
 
-The ordinary `resume` operation recovers the first submitted, technically interrupted stage in the same run. It skips absent optional planning stages and keeps completed plans, scripts and readings. No invocation UUID, additional permission or new run is required. The run advisory lock covers reconciliation, replacement admission and execution.
+Procrastinate owns the hosted job lock. The standalone CLI locks its run in
+PostgreSQL. Both read the saved attempts in stage order, skip optional stages
+with no attempts and continue from the first unfinished stage. A completed stage
+already has its output and usage. A prepared retry already has its request.
 
-Recovery first checks the locally archived completed response, validating its model, metadata and known `provider_response_id` through the same gateway path as the original response. A valid local completion requires no provider access. If the archive is incomplete, recovery retrieves the known response. A transient retrieve failure stops recovery without creating a replacement. A definitive unavailable response (404, 410 or a provider's explicit unsupported retrieval result) permits replacement. Submitted calls without an acknowledgement can also receive a linked replacement. Output validation failures, refusals and exhausted content budgets do not qualify as technical failures.
+The gateway saves the submission state, failure reason and usage changes in
+the same transaction. It classifies provider refusals when the reply arrives.
+The worker reads these fields on resume. It opens the archive for the actual
+response, conversation or tool results needed by the unfinished stage.
 
-The immutable replacement request records `technical-recovery/1`, the original request and invocation, physical-turn evidence, actor and a maximum of two technical replacements per stage. These replacements are separate from the two author revisions and any address repair. The original ambiguous attempt and its usage reservation remain intact. Every replacement is counted and checked against the existing context, role, run and elapsed budgets. Subsequent resumes reuse the admitted attempt; they do not create another child of the same parent.
+| Saved state | Action on resume |
+| --- | --- |
+| Complete local reply | Validate the saved reply against the request and continue. |
+| Known remote ID | Retrieve it if the local reply is incomplete. A transient retrieval error stops this attempt. |
+| Lost acknowledgement or unavailable response | Ordinary foreground calls allow up to two technical replacements per stage. A temporary background reader needs its original response. |
+| Explicit provider credit refusal | The CLI can retry the refused invocation after credit becomes available. |
+| Local spending limit reached | [Raise the limit](input-budget-recovery.md) before continuing. |
+| Rejected editorial output | Apply the relevant editorial repair rules. |
 
-A transient failure during input-token counting can also receive a linked replacement. Admission requires one count intent bound to the exact stored request, one transient count error, and no count acknowledgement, generation submit or response. The unsent turn has no generation usage or reservation; earlier completed turns remain charged once. Configuration, validation and budget failures do not qualify through this path.
+A process that stops after writing a submission intent may have sent the call.
+The intent alone cannot authorize an automatic replacement. If the provider
+processed an unacknowledged call, replacing it may incur a second charge.
+The original reservation remains until its outcome is known.
 
-For a tool-enabled stage, the replacement starts at the exact interrupted model turn. Its full stored conversation includes prior model output and completed tool results. Source receipts retain their E-identifiers; completed source reads are not executed again. Model-turn and tool-call limits continue from the original position.
-
-Existing manifests, prompts, schemas and outputs are not upgraded. The recovery policy is pinned in the appended authorization record. Export includes every attempt, its events and replacement authorization, with unknown usage still reported. Apply migration `0021_technical_recovery` before using this recovery path.
-
-After an extended operator stop, `resume --max-elapsed-seconds N` explicitly
-authorizes an absolute elapsed ceiling above the frozen original limit. Each
-increase is an immutable, actor/run/manifest-bound `resume-elapsed-authorization/1`
-record; repeating the same ceiling is idempotent. The original manifest and
-`created_at`, model configuration, token budgets and revision limits remain exact.
-Without a new flag, resume uses the last authorized ceiling, or the original
-ceiling if none exists. Export includes `elapsed-authorizations.json` and the
-effective ceiling. Migration `0029_elapsed_authorizations` indexes these records
-by project and run; guard checks do not reload them at every provider/tool call.
-
-Lightweight checks: `backend/tests/test_technical_recovery.py`, `backend/tests/test_source_tool_runtime.py`, `backend/tests/test_source_tool_recovery.py`. PostgreSQL integration checks: `backend/tests/test_technical_recovery_runtime.py`; run serially with the other Podgen database tests.
+The [retry function](../../backend/src/podgen/runtime/editorial/retry.py)
+derives the new invocation ID from its parent, copies the failed request and
+preserves the previous tool results. The stage may resume at a later model
+turn without issuing the earlier source reads again. The spending switch
+and the monetary limit apply to each new submission.
 
 ## Editorial recovery in a new episode
 

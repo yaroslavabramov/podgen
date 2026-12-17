@@ -4,21 +4,15 @@ from . import model_turns
 
 
 class TurnLedger:
-    def __init__(self, journal, root, output_limit, history, *, first=False):
-        self.journal, self.root, self.output_limit, self.history = journal, root, output_limit, history
+    def __init__(self, journal, root, output_limit, *, first=False):
+        self.output_limit = output_limit
         self.rows = {} if first else {row["turn_index"]: row for row in model_turns.rows(journal, root)}
-        self.charged = {
-            row["turn_index"]
-            for row in model_turns.charged_rows(
-                journal, root, history=history, all_rows=list(self.rows.values())
-            )
-        }
         self.prefix = [(0, 0)]
         self.prefix_end = 0
         self.totals = dict(input=0, output=0, known_output=0, unknown=0)
-        self.needs_reconciliation = False
-        for index in self.charged:
-            self._add(self.rows[index], 1)
+        for row in self.rows.values():
+            if model_turns.charged(row):
+                self._add(row, 1)
 
     def _add(self, row, sign):
         totals = self.totals
@@ -31,27 +25,21 @@ class TurnLedger:
 
     def committed(self, row):
         index = row["turn_index"]
-        if index in self.charged:
-            self._add(self.rows[index], -1)
+        previous = self.rows.get(index)
+        was_charged = previous is not None and model_turns.charged(previous)
+        if was_charged:
+            self._add(previous, -1)
         self.rows[index] = dict(row)
         self.prefix_end = min(self.prefix_end, index)
         del self.prefix[self.prefix_end + 1 :]
-        if self.history.is_submitted(index):
-            # Explicit non-ambiguous refusals retain the existing evidence policy.
-            if row["status"] == "failed" and row["provider_response_id"] is None:
-                selected = model_turns.charged_rows(
-                    self.journal, self.root, history=self.history, all_rows=[row]
-                )
-                if not selected:
-                    self.charged.discard(index)
-                    self.needs_reconciliation = True
-                    return
-            self.charged.add(index)
+        if model_turns.charged(row):
             self._add(row, 1)
 
     def before(self, index):
         while self.prefix_end < index:
             row = self.rows.get(self.prefix_end, {})
+            if not model_turns.charged(row):
+                row = {}
             previous = self.prefix[-1]
             self.prefix.append(
                 (

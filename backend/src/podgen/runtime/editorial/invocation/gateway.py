@@ -35,7 +35,7 @@ class ModelGateway:
     def _fail(self, invocation, code, *, status="failed", phase=None):
         phase = phase or self.journal.publication(invocation)
         phase.event("failure", data=dict(code=code, status=status))
-        phase.transition(status)
+        phase.transition(status, failure_code=code)
         phase.commit()
         raise RunFailure(code, run_id=invocation["run_id"], invocation_id=invocation["invocation_id"])
 
@@ -48,19 +48,24 @@ class ModelGateway:
         )
         from podgen.runtime.editorial.provider_rejections import incoming
 
-        if incoming(self.journal, invocation, fault, operation):
+        reason = incoming(self.journal, invocation, fault, operation)
+        if reason:
             call_usage.rejected(phase)
-        phase.transition("outcome_unknown" if fault.ambiguous else "failed")
+        elif operation == "submit" and (
+            fault.ambiguous
+            or fault.code in ("provider_transport_error", "provider_http_408")
+            or fault.code.startswith("provider_http_5")
+        ):
+            reason = "submission_acknowledgement_unknown"
+        phase.transition(
+            "outcome_unknown" if fault.ambiguous else "failed", failure_code=reason or fault.code
+        )
         phase.commit()
         raise RunFailure(
             fault.code, run_id=invocation["run_id"], invocation_id=invocation["invocation_id"]
         ) from None
 
     def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None, completion=None):
-        from podgen.runtime.editorial.technical_recovery import validate_stage
-
-        if invocation.get("attempt_index", 0):
-            validate_stage(self.journal, invocation)
         if invocation["status"] == "completed":
             return json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False)
         from podgen.runtime.requests.source_tool_contract import applies, from_manifest

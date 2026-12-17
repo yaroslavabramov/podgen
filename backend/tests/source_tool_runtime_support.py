@@ -15,6 +15,7 @@ from podgen.runtime.editorial.publication import Publication
 class MemoryJournal:
     def __init__(self, manifest, body, *, context=None):
         self.snapshot = manifest
+        self.snapshot.setdefault("stages", ["draft"])
         self.project = uuid4()
         self.records, self.blobs, self.receipts, self.turns = {}, {}, [], []
         self.read_count = 0
@@ -104,9 +105,10 @@ class MemoryJournal:
         )
 
     def request_snapshot(self, row):
-        return self.request(row), self.read(
-            RuntimeRef(record_kind="tool_execution", record_id=row["request_record_id"])
-        )
+        return self.request(row), self.request_record(row)
+
+    def request_record(self, row):
+        return self.read(RuntimeRef(record_kind="tool_execution", record_id=row["request_record_id"]))
 
     def manifest(self, run_id):
         return self.snapshot
@@ -209,7 +211,7 @@ class MemoryPublication(Publication):
         ledger = getattr(self.owner, "ledger", None)
         if ledger is not None:
             ledger.committed(result)
-            if ledger.history.is_submitted(result["turn_index"]):
+            if result.get("submitted"):
                 usage = ledger.usage()
                 journal.roots[self.owner.root["invocation_id"]].update(
                     status=result["status"]
@@ -282,13 +284,6 @@ def install_memory_turns(monkeypatch):
                 **kwargs,
             )
 
-    def aggregate(journal, root, value, status):
-        journal.roots[root["invocation_id"]].update(
-            status=status,
-            input_tokens=value["input"],
-            output_tokens=None if value["unknown"] else value["known_output"],
-        )
-
     monkeypatch.setattr(model_turns, "TurnJournal", MemoryTurnJournal)
     monkeypatch.setattr(
         state,
@@ -297,4 +292,3 @@ def install_memory_turns(monkeypatch):
             [row for row in journal.turns if row["root_invocation_id"] == root["invocation_id"]]
         ),
     )
-    monkeypatch.setattr(model_turns, "aggregate", aggregate)

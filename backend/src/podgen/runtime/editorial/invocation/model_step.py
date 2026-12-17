@@ -92,7 +92,7 @@ def submit(
     except RunFailure as error:
         if error.code != "run_cost_budget_exceeded":
             raise
-        phase.transition("validation_failed", input_tokens=size)
+        phase.transition("validation_failed", input_tokens=size, required_microusd=cost)
         gateway._fail(row, error.code, status="validation_failed", phase=phase)
     try:
         reply = provider.submit(body, client_request_id=identity)

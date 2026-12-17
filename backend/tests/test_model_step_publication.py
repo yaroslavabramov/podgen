@@ -103,7 +103,7 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
     assert [row["event_kind"] for row in journal.events(root)] == [
         "submit_intent",
     ]
-    assert len(history.of_kind("submit_intent")) == 1
+    assert model_turns.rows(journal, root)[0]["submitted"] is True
     assert history.of_kind("provider_response") == []
     view = attempted[0].views[0]
     ref = RuntimeRef(record_kind=view["record_kind"], record_id=view["record_id"])
@@ -357,7 +357,7 @@ def test_root_usage_overflow_does_not_roll_back_received_response(repo, scope):
     from podgen.runtime.editorial.turn_ledger import TurnLedger
 
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, history = setup(repo, scope)
-    ledger = TurnLedger(journal, root, profile.output_limit, history)
+    ledger = TurnLedger(journal, root, profile.output_limit)
     tj.ledger = ledger
     received = []
 

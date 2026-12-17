@@ -11,7 +11,7 @@ from podgen.persistence.database import query
 from podgen.persistence.editorial_staging import EditorialStaging
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
-from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.contracts import RunLimits, WritingRunCommand
 from podgen.runtime.editorial.profiles import create_profile
 from tests.support.writing_cli import ROOT
 
@@ -48,6 +48,8 @@ def _dataset(repo, project):
 def command_for(data, case="gps-clock", **changes):
     repo, project, report, writer, planner = data
     changes.setdefault("behavior_profile", "existing/1")
+    # These fixtures include the entire source archive in each synthetic model request.
+    changes.setdefault("limits", RunLimits(max_total_input_tokens=1_050_000))
     return WritingRunCommand(
         input_contract="legacy-author-materials/1",
         run_id=uuid4(),

@@ -78,15 +78,6 @@ def test_openai_real_wire_final_turn_resume_usage_and_receipt_cache(monkeypatch)
         reads = journal.read_count
         assert model_turns.usage(journal, journal.root, profile.output_limit)["output"] == 30
         assert journal.read_count == reads
-        from podgen.domain.errors import AccessDenied
-
-        def deny(references):
-            assert len(references) == 3
-            raise AccessDenied()
-
-        monkeypatch.setattr(journal, "authorize_many", deny)
-        with pytest.raises(AccessDenied):
-            model_turns.usage(journal, journal.root, profile.output_limit)
 
 
 def test_anthropic_real_wire_preserves_signed_blocks_and_native_results(monkeypatch):

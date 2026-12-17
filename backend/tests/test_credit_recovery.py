@@ -34,7 +34,7 @@ def test_explicit_stage_retry_preserves_input_and_is_idempotent(repo, setup_writ
     result = runner.run(command, retry_credit_refusal=original["invocation_id"])
     assert result["status"] == "completed_unaccepted"
     assert len(provider.requests) == 4
-    assert result["token_usage_or_reservation"] == dict(input=400, output=369)
+    assert result["token_usage_or_reservation"] == dict(input=300, output=369)
     assert len(provider.requests) > calls
     attempts = journal.attempts(command.run_id, stage)
     assert [row["attempt_kind"] for row in attempts] == ["role", "credit_retry"]
@@ -49,7 +49,7 @@ def test_explicit_stage_retry_preserves_input_and_is_idempotent(repo, setup_writ
     assert runner.run(command) == result
     assert len(provider.requests) == 4
     exported = export_run(repo, command.project_id, command.run_id, tmp_path / "export")
-    assert exported["input_tokens"] == 400 and exported["output_tokens_known"] == 369
+    assert exported["input_tokens"] == 300 and exported["output_tokens_known"] == 369
     assert not exported["unknown_usage_invocations"]
     assert len(exported["invocations"][stage]["attempts"]) == 2
     assert (tmp_path / f"export/archive/{stage}/attempt-1/request.json").is_file()
@@ -133,13 +133,14 @@ def test_credit_retry_preserves_one_semantic_anchor_repair(repo, setup_writer, r
     attempts = journal.attempts(command.run_id, "review")
     assert len(attempts) == 3
     assert sum(row["attempt_kind"] == "anchor_repair" for row in attempts) == 1
-    assert result["token_usage_or_reservation"] == dict(input=500, output=492)
+    assert result["token_usage_or_reservation"] == dict(input=400, output=492)
     assert len(provider.requests) == 5
     assert runner.run(command, retry_credit_refusal=target["invocation_id"]) == result
     assert len(provider.requests) == 5
 
 
-def test_retry_cannot_reset_input_budget(repo, setup_writer):
+def test_retry_cannot_reset_input_budget(repo, setup_writer, monkeypatch):
+    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
     command, loader, _ = setup_writer
     command = command.model_copy(update={"limits": RunLimits(max_total_input_tokens=250)})
     provider = CreditProvider(FakeProvider())
@@ -150,7 +151,8 @@ def test_retry_cannot_reset_input_budget(repo, setup_writer):
     target = journal.invocation(command.run_id, "review")
     with pytest.raises(RunFailure, match="run_token_budget_exceeded"):
         runner.run(command, retry_credit_refusal=target["invocation_id"])
-    assert len(provider.requests) == 2
+    # The retry fits, then the next stage exceeds the remaining allowance.
+    assert [body["metadata"]["podgen_stage"] for body in provider.requests] == ["draft", "review", "review"]
 
 
 def test_retry_cannot_reset_elapsed_limit(repo, setup_writer, monkeypatch):

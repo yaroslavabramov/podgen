@@ -41,7 +41,6 @@ class ResearchHistory:
         from podgen.runtime.editorial.source_tool_recovery import lineage
 
         self.segments = {}
-        self.submitted = set()
         self.responses = {}
         self.web_search_turns = set()
         self.ancestors = lineage(journal, root)
@@ -76,8 +75,6 @@ class ResearchHistory:
         self.references[kind].append(ref)
         if kind == "source_web_search":
             self.web_search_turns.add(data["turn_index"])
-        elif kind == "submit_intent" and "source_turn_index" in data:
-            self.submitted.add(data["source_turn_index"])
         elif kind == "provider_response" and "source_turn_index" in data:
             self.responses[data["source_turn_index"]] = ref
         elif kind == "source_context_segment":
@@ -100,12 +97,6 @@ class ResearchHistory:
 
     def context_segment(self, next_turn):
         return self.segments.get(next_turn)
-
-    def is_submitted(self, index):
-        return index in self.submitted
-
-    def submitted_turns(self):
-        return frozenset(self.submitted)
 
     def response_ref(self, turn_index):
         return self.responses.get(turn_index)

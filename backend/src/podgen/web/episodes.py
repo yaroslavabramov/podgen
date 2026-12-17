@@ -64,44 +64,14 @@ def _preset(tx, store, config, run_id):
     return config.preset(saved["preset_id"], saved["preset_hash"])
 
 
-def _budget_stop(store, journal, body):
-    """Finish legacy accounting before any locks. Admission rechecks the revision."""
-    with store.repo.database.read_transaction() as tx:
-        store.authorize(tx, write=True)
-        current = journal.read(tx=tx)
-        if current["revision"] != body.expected_revision or not budget_recovery.may_be_stopped(
-            current["phase"], current["progress"].get("error_code")
-        ):
-            return current["revision"], None
-        # Replays must remain available without the old provider request.
-        # The locked admission checks the command's identity and original payload.
-        if store.hosted and one(
-            tx,
-            "SELECT 1 FROM web_commands WHERE project_id=:p AND command_id=:id",
-            p=store.project,
-            id=body.command_id,
-        ):
-            return current["revision"], None
-    return current["revision"], budget_recovery.describe(
-        journal, current, include_retry_cost=store.hosted and body.operation == "continue_budget"
-    )
-
-
 def submit_command(store, config, identity, body):
     request = body.model_dump(mode="json")
-    # Preserve archived request hashes and fingerprints when no new delivery was authorized.
-    for flag in ("retry_recognition", "retry_repair"):
-        if not request.get(flag):
-            request.pop(flag, None)
     payload = {k: v for k, v in request.items() if k not in ("command_id", "operation") and v is not None}
     journal = ProductionJournal(store.repo, store.project, identity)
-    if body.operation in PRODUCTION_COMMANDS:
-        revision, stop = _budget_stop(store, journal, body)
 
     def admit(tx):
         row = journal.read(tx=tx, lock=True)
-        if body.operation in PRODUCTION_COMMANDS and row["revision"] != revision:
-            raise Conflict("episode_changed_reload_before_action")
+        stop = budget_recovery.describe(row, include_retry_cost=store.hosted)
         native = payload
         if store.hosted:
             if body.max_total_usd is not None:

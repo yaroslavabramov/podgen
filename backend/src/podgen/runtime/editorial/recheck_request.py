@@ -5,8 +5,6 @@ import json
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 
-from .attempts import validate_lineage
-
 
 def _ref(row):
     return RuntimeRef(record_kind="tool_execution", record_id=row["request_record_id"]).model_dump(
@@ -43,7 +41,6 @@ def semantic_request(journal, run_id, stage, invocation, context, script, output
     if invocation["operation_kind"] != "anchor_repair":
         raise Conflict("revision_verification_request_lineage_mismatch")
     rows = journal.attempts(run_id, stage)
-    validate_lineage(rows, stage)
     by_id = {row["invocation_id"]: row for row in rows}
     if (
         len(by_id) != len(rows)
@@ -79,9 +76,14 @@ def semantic_request(journal, run_id, stage, invocation, context, script, output
             if child["operation_kind"] == "role" and "source_tool_resume" in saved.get("authorization", {}):
                 # A source retry starts at its exact refused/unsent physical turn,
                 # retaining paid tool history rather than repeating the first request.
-                from .source_tool_recovery import continuation
+                from .retry import failed_request
 
-                continuation(journal, child)
+                request = failed_request(journal, parent)
+                resume = saved["authorization"]["source_tool_resume"]
+                if resume["turn_index"] != request["turn_index"] or {
+                    k: v for k, v in body.items() if k != "metadata"
+                } != {k: v for k, v in journal.request(request).items() if k != "metadata"}:
+                    raise Conflict("revision_verification_request_lineage_mismatch")
             elif {k: v for k, v in body.items() if k != "metadata"} != {
                 k: v for k, v in parent_body.items() if k != "metadata"
             }:

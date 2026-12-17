@@ -54,18 +54,11 @@ def _detail(request, identity):
         if not rows:
             raise AccessDenied()
         row = rows[0]
+        stop = None
         if not row["active"] and budget_recovery.may_be_stopped(row["phase"], row["error_code"]):
-            journal = _journal(store, identity)
-            head = journal.read(tx=tx)
-        else:
-            head = None
-    stop = (
-        budget_recovery.describe(journal, head, include_retry_cost=store.hosted) if head is not None else None
-    )
-    if head is not None and store.hosted:
-        with store.repo.database.read_transaction() as tx:
-            store.authorize(tx)
-            if stop is not None:
+            head = _journal(store, identity).read(tx=tx)
+            stop = budget_recovery.describe(head, include_retry_cost=store.hosted)
+            if stop is not None and store.hosted:
                 stop["can_continue"] = ctx.config.enable_paid_actions and limits.can_continue(
                     tx, store.grant, ctx.config.limits, stop
                 )

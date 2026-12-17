@@ -1,14 +1,9 @@
 """Explicit run-wide input ceiling, authorized by one archived, proven unsent refusal."""
 
-from copy import deepcopy
-from uuid import uuid5
-
 from podgen.domain.errors import Conflict
-from podgen.runtime.requests.source_tool_contract import applies, from_manifest
 
 from .contracts import RunFailure
-from .input_budget_evidence import request_record, unsent_evidence
-from .turn_evidence import evidence_target, resume_authorization, retry_request
+from .retry import failed_request, prepare_retry
 
 KIND = "total_input_retry"
 AUTHORIZATION = "total-input-budget-retry/1"
@@ -24,251 +19,103 @@ def attempt_snapshot(journal, run_id, *, manifest=None):
     return [row for stage in stages for row in rows[stage]]
 
 
-def _charged_before(journal, target, rows):
-    from .model_turns import usage
-    from .usage import refused_without_generation
+def _charged_before(journal, manifest, target, rows):
+    from .usage import attempt_usage
 
-    tools = from_manifest(journal.manifest(target["run_id"]))
-    charged = (
-        journal.manifest(target["run_id"])
-        .get("editorial_continuation", {})
-        .get("inherited_usage", {})
-        .get("input", 0)
-    )
+    total = manifest.get("editorial_continuation", {}).get("inherited_usage", {}).get("input", 0)
     for row in rows:
-        if row["operation_kind"] == "role" and applies(row["stage"], tools):
-            charged += usage(journal, row, 0)["input"]
-        elif any(
-            event["event_kind"] == "submit_intent" for event in journal.events(row)
-        ) and not refused_without_generation(journal, row):
-            charged += row["input_tokens"] or 0
+        total += attempt_usage(journal, row, 0, manifest=manifest)["input"]
         if row["invocation_id"] == target["invocation_id"]:
-            return charged
+            return total
     raise Conflict("total_input_retry_origin_missing")
 
 
-def _evidence(journal, target):
-    receipt, _ = unsent_evidence(journal, target, total_input=True)
-    physical = evidence_target(journal, target)
-    rejected = physical[1] if physical else target
-    return receipt, rejected["input_tokens"]
+def _limit(journal, run_id, manifest, attempts, field, initial):
+    rows = attempts if attempts is not None else attempt_snapshot(journal, run_id, manifest=manifest)
+    for row in reversed(rows):
+        if row["attempt_kind"] == KIND:
+            grant = journal.request_record(row)["authorization"]
+            if field in grant:
+                return grant[field]
+    return initial
 
 
 def effective_ceiling(journal, run_id, *, manifest=None, attempts=None):
-    """Validate every immutable grant against its original failure and exact request, in run order."""
     manifest = manifest if manifest is not None else journal.manifest(run_id)
-    ceiling = manifest["command"]["limits"]["max_total_input_tokens"]
-    rows = attempts if attempts is not None else attempt_snapshot(journal, run_id, manifest=manifest)
-    previous = {}
-    for row in rows:
-        if row["attempt_kind"] == KIND:
-            parent = previous.get(row["parent_invocation_id"])
-            if parent is None:
-                raise Conflict("total_input_retry_origin_missing")
-            record = request_record(journal, row)
-            auth = record.get("authorization") or {}
-            if auth.get("kind") == COST_AUTHORIZATION:
-                # Validated by effective_cost_limit; it does not change the token ceiling.
-                previous[row["invocation_id"]] = row
-                continue
-            receipt, count = _evidence(journal, parent)
-            charged = _charged_before(journal, parent, rows)
-            requested = auth.get("max_total_input_tokens")
-            if (
-                auth.get("kind") != AUTHORIZATION
-                or auth.get("actor_id") != str(journal.repo.actor_id)
-                or auth.get("target_invocation_id") != str(parent["invocation_id"])
-                or auth.get("failure_event_ref") != receipt.model_dump(mode="json")
-                or auth.get("previous_ceiling") != ceiling
-                or auth.get("charged_input_before") != charged
-                or auth.get("request_input_tokens") != count
-                or auth.get("maximum_new_attempts") != 1
-                or type(requested) is not int
-                or requested <= ceiling
-                or charged + count <= ceiling
-                or requested < charged + count
-                or record["context"] != request_record(journal, parent)["context"]
-                or {k: v for k, v in auth.items() if k == "source_tool_resume"}
-                != resume_authorization(journal, parent)
-            ):
-                raise Conflict("total_input_authorization_mismatch")
-            body, original = journal.request(row), retry_request(journal, parent)
-            if {k: v for k, v in body.items() if k != "metadata"} != {
-                k: v for k, v in original.items() if k != "metadata"
-            }:
-                raise Conflict("total_input_retry_request_changed")
-            ceiling = requested
-        previous[row["invocation_id"]] = row
-    return ceiling
-
-
-def _failure_code(journal, receipt):
-    return journal.read(receipt)["data"].get("code")
-
-
-def _same_request(journal, row, parent):
-    body, original = journal.request(row), retry_request(journal, parent)
-    return {k: v for k, v in body.items() if k != "metadata"} == {
-        k: v for k, v in original.items() if k != "metadata"
-    }
+    return _limit(
+        journal,
+        run_id,
+        manifest,
+        attempts,
+        "max_total_input_tokens",
+        manifest["command"]["limits"]["max_total_input_tokens"],
+    )
 
 
 def effective_cost_limit(journal, run_id, *, manifest=None, attempts=None):
-    """The pinned USD limit raised only by validated grants, in run order; None without a budget."""
     from podgen.domain import cost_budget
 
     manifest = manifest if manifest is not None else journal.manifest(run_id)
     budget = cost_budget.active(manifest)
     if budget is None:
         return None
-    limit, previous = budget["limit_microusd"], {}
-    for row in attempts if attempts is not None else attempt_snapshot(journal, run_id, manifest=manifest):
-        auth = (
-            (request_record(journal, row).get("authorization") or {}) if row["attempt_kind"] == KIND else {}
-        )
-        if auth.get("kind") == COST_AUTHORIZATION:
-            parent = previous.get(row["parent_invocation_id"])
-            if parent is None:
-                raise Conflict("total_input_retry_origin_missing")
-            receipt, count = _evidence(journal, parent)
-            requested = auth.get("max_limit_microusd")
-            if (
-                _failure_code(journal, receipt) != COST_FAILURE
-                or auth.get("actor_id") != str(journal.repo.actor_id)
-                or auth.get("target_invocation_id") != str(parent["invocation_id"])
-                or auth.get("failure_event_ref") != receipt.model_dump(mode="json")
-                or auth.get("previous_limit_microusd") != limit
-                or auth.get("request_input_tokens") != count
-                or auth.get("maximum_new_attempts") != 1
-                or type(requested) is not int
-                or requested <= limit
-                or request_record(journal, row)["context"] != request_record(journal, parent)["context"]
-                or {k: v for k, v in auth.items() if k == "source_tool_resume"}
-                != resume_authorization(journal, parent)
-            ):
-                raise Conflict("run_cost_authorization_mismatch")
-            if not _same_request(journal, row, parent):
-                raise Conflict("total_input_retry_request_changed")
-            limit = requested
-        previous[row["invocation_id"]] = row
-    return limit
+    return _limit(journal, run_id, manifest, attempts, "max_limit_microusd", budget["limit_microusd"])
 
 
 def authorize_total_input_retry(
     journal, command, target_id, ceiling, *, guard, allow_create=True, max_total_usd=None
 ):
-    rows = attempt_snapshot(journal, command.run_id)
-    target = next((row for row in rows if row["invocation_id"] == target_id), None)
-    if target is None:
-        raise RunFailure("total_input_retry_not_eligible", run_id=command.run_id)
-    receipt, count = _evidence(journal, target)
-    if _failure_code(journal, receipt) == COST_FAILURE or max_total_usd is not None:
-        return _authorize_cost(
-            journal, command, rows, target, receipt, count, max_total_usd, guard, allow_create
-        )
-    charged = _charged_before(journal, target, rows)
-    child = next(
-        (row for row in rows if row["attempt_kind"] == KIND and row["parent_invocation_id"] == target_id),
-        None,
-    )
-    if child is not None:
-        if request_record(journal, child)["authorization"]["max_total_input_tokens"] != ceiling:
-            raise Conflict("total_input_allowance_changed")
-        effective_ceiling(journal, command.run_id)
-        return child
-    previous = effective_ceiling(journal, command.run_id)
-    if (
-        type(ceiling) is not int
-        or ceiling <= previous
-        or charged + count <= previous
-        or ceiling < charged + count
-    ):
-        raise RunFailure("total_input_allowance_invalid", run_id=command.run_id, invocation_id=target_id)
-    if not allow_create or rows[-1]["invocation_id"] != target_id:
-        raise RunFailure("total_input_retry_not_current", run_id=command.run_id, invocation_id=target_id)
-    guard()
-    return _retry_attempt(
-        journal,
-        command,
-        target,
-        dict(
-            kind=AUTHORIZATION,
-            actor_id=str(journal.repo.actor_id),
-            target_invocation_id=str(target_id),
-            failure_event_ref=receipt.model_dump(mode="json"),
-            previous_ceiling=previous,
-            max_total_input_tokens=ceiling,
-            charged_input_before=charged,
-            request_input_tokens=count,
-            maximum_new_attempts=1,
-            **resume_authorization(journal, target),
-        ),
-    )
-
-
-def _retry_attempt(journal, command, target, authorization):
-    body = deepcopy(retry_request(journal, target))
-    new_id = uuid5(target["invocation_id"], "total-input-budget-retry:1")
-    index = target["attempt_index"] + 1
-    body["metadata"].update(
-        podgen_invocation_id=str(new_id),
-        podgen_attempt_index=str(index),
-        podgen_parent_invocation_id=str(target["invocation_id"]),
-    )
-    return journal.prepare(
-        command.run_id,
-        target["stage"],
-        body,
-        deepcopy(request_record(journal, target)["context"]),
-        attempt_index=index,
-        parent_invocation_id=target["invocation_id"],
-        attempt_kind=KIND,
-        operation_kind="role",
-        authorization=authorization,
-    )
-
-
-def _authorize_cost(journal, command, rows, target, receipt, count, max_total_usd, guard, allow_create):
     from podgen.domain import cost_budget
 
-    target_id = target["invocation_id"]
-    if _failure_code(journal, receipt) != COST_FAILURE or max_total_usd is None:
-        raise RunFailure("run_cost_retry_not_eligible", run_id=command.run_id, invocation_id=target_id)
-    requested = cost_budget.microusd(max_total_usd)
-    manifest = journal.manifest(command.run_id)
-    budget = cost_budget.active(manifest)
-    if command.episode_editorial_policy is not None and budget is not None:
-        requested -= budget["spent_before_microusd"]
-    child = next(
-        (row for row in rows if row["attempt_kind"] == KIND and row["parent_invocation_id"] == target_id),
-        None,
-    )
-    if child is not None:
-        if request_record(journal, child)["authorization"].get("max_limit_microusd") != requested:
-            raise Conflict("run_cost_allowance_changed")
-        effective_cost_limit(journal, command.run_id)
-        return child
-    previous = effective_cost_limit(journal, command.run_id, manifest=manifest, attempts=rows)
-    if previous is None or requested <= previous:
-        raise RunFailure("run_cost_allowance_invalid", run_id=command.run_id, invocation_id=target_id)
-    if not allow_create or rows[-1]["invocation_id"] != target_id:
-        raise RunFailure("total_input_retry_not_current", run_id=command.run_id, invocation_id=target_id)
+    run = command.run_id
+    manifest = journal.manifest(run)
+    rows = attempt_snapshot(journal, run, manifest=manifest)
+    target = next((row for row in rows if row["invocation_id"] == target_id), None)
+    if target is None:
+        raise RunFailure("total_input_retry_not_eligible", run_id=run)
+    request = failed_request(journal, target)
+    reason = request.get("failure_code")
+    if (
+        request["status"] != "validation_failed"
+        or request.get("submitted")
+        or reason not in (COST_FAILURE, "run_token_budget_exceeded")
+    ):
+        raise RunFailure("input_budget_retry_not_eligible", run_id=run, invocation_id=target_id)
+
+    cost = reason == COST_FAILURE
+    if cost != (max_total_usd is not None):
+        raise RunFailure("run_cost_retry_not_eligible", run_id=run, invocation_id=target_id)
+    if cost:
+        field, requested, error = "max_limit_microusd", cost_budget.microusd(max_total_usd), "run_cost"
+        budget = cost_budget.active(manifest)
+        if command.episode_editorial_policy is not None and budget is not None:
+            requested -= budget["spent_before_microusd"]
+    else:
+        field, requested, error = "max_total_input_tokens", ceiling, "total_input"
+    for row in rows:
+        if row["attempt_kind"] == KIND and row["parent_invocation_id"] == target_id:
+            if journal.request_record(row)["authorization"].get(field) != requested:
+                raise Conflict(error + "_allowance_changed")
+            return row
+    if not allow_create or rows[-1] != target:
+        raise RunFailure("total_input_retry_not_current", run_id=run, invocation_id=target_id)
+
+    limit = effective_cost_limit if cost else effective_ceiling
+    previous = limit(journal, run, manifest=manifest, attempts=rows)
+    if previous is None or type(requested) is not int or requested <= previous:
+        raise RunFailure(error + "_allowance_invalid", run_id=run, invocation_id=target_id)
+    if not cost:
+        needed = _charged_before(journal, manifest, target, rows) + request["input_tokens"]
+        if not previous < needed <= requested:
+            raise RunFailure("total_input_allowance_invalid", run_id=run, invocation_id=target_id)
     guard()
-    return _retry_attempt(
+    return prepare_retry(
         journal,
-        command,
         target,
-        dict(
-            kind=COST_AUTHORIZATION,
-            actor_id=str(journal.repo.actor_id),
-            target_invocation_id=str(target_id),
-            failure_event_ref=receipt.model_dump(mode="json"),
-            previous_limit_microusd=previous,
-            max_limit_microusd=requested,
-            request_input_tokens=count,
-            maximum_new_attempts=1,
-            **resume_authorization(journal, target),
-        ),
+        request,
+        KIND,
+        kind=COST_AUTHORIZATION if cost else AUTHORIZATION,
+        **{field: requested},
     )
 
 
@@ -295,7 +142,7 @@ def material_continuation(journal, command):
         if type(spent) is not int or spent < 0:
             raise ContractError("episode_writing_cost_accounting_missing")
         limit = effective_cost_limit(journal, parent, manifest=manifest)
-    # Keep a zero/exhausted balance so the ordinary exact-count refusal can be
+    # Keep a zero/exhausted balance so the ordinary budget refusal can be
     # authorized via the same USD recovery action as any other writing stage.
     return dict(
         budget,

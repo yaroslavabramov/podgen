@@ -21,7 +21,7 @@ def submit(phase, invocation, output_limit, reserved, estimate):
         "submit_intent",
         data=dict(client_request_id=str(invocation["invocation_id"]), output_reserved=output_limit),
     )
-    phase.transition("submitting", input_tokens=estimate)
+    phase.transition("submitting", input_tokens=estimate, submitted=True)
 
 
 def response(phase):

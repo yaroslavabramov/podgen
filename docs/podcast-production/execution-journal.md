@@ -52,6 +52,9 @@ Migration 0061 stops on pre-release writing history. Preserve such databases
 and object stores offline. Migration 0069 keeps current attempts and turns,
 copies the last amount per operation and removes the coordinator and its
 replay trigger. Migration 0070 interrupts jobs on workspace membership changes.
+Migration 0071 stores admitted inputs in `writing_bindings`. Submission flags,
+failure codes and required reservations are part of each new step descriptor.
+Start new runs after upgrading. Prior development runs lack this state.
 Stop old writers and back up the database before upgrading.
 Rollback requires restoring that backup with the previous application.
 Reapply the [service grants](../../backend/deploy/privileges.sql).

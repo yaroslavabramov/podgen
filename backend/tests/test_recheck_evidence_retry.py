@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import Conflict
-from podgen.runtime.editorial.attempts import validate_lineage, validate_preparation
+from podgen.runtime.editorial.attempts import validate_preparation
 from podgen.runtime.evaluation.recheck_evidence_recovery import KIND, replace_previous_evidence
 
 
@@ -26,7 +26,6 @@ def test_one_retry_over_an_unsent_recheck_and_only_for_a_factual_recheck():
     first = row(0)
     assert validate_preparation([first], "fact-review-1", 1, KIND, "role", first["invocation_id"]) == first
     retry = row(1, KIND, first, status="prepared")
-    validate_lineage([first, retry], "fact-review-1")
     with pytest.raises(Conflict):  # never a second one
         validate_preparation([first, retry], "fact-review-1", 2, KIND, "role", retry["invocation_id"])
     for stage in ("fact-review", "reader-review-1"):

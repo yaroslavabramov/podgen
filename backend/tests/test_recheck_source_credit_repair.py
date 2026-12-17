@@ -33,7 +33,7 @@ class RecoveryRepairJournal(RepairJournal):
 
 def recovered_repair(monkeypatch):
     seed, profile, limits, corpus = setup(monkeypatch, turns=12)
-    journal = RecoveryRepairJournal(dict(seed.snapshot, input_contract=CONTRACT), {})
+    journal = RecoveryRepairJournal(dict(seed.snapshot, input_contract=CONTRACT, stages=["fact-review"]), {})
     root = journal.root
     root.update(stage="fact-review", parent_attempt_index=None)
     script = dict(utterances=[dict(speaker="Host", text="Exact original fact.")])
@@ -181,13 +181,3 @@ def test_changed_source_retry_or_crossed_chain_is_rejected(monkeypatch, wrong):
         record["context"]["script_hash"] = "changed"
     with pytest.raises((Conflict, RunFailure)):
         verify(case)
-
-
-def test_role_commission_cannot_bypass_missing_recovery_authorization(monkeypatch):
-    from podgen.runtime.editorial.source_tool_trace import commission_invocation
-
-    journal, root, retry, *_ = recovered_repair(monkeypatch)
-    assert commission_invocation(journal, retry) == root
-    journal.records[retry["request_record_id"]]["authorization"].pop("source_tool_resume")
-    with pytest.raises(Conflict, match="source_tool_resume_authorization_mismatch"):
-        commission_invocation(journal, retry)

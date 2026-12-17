@@ -154,7 +154,7 @@ def test_native_local_repair_stays_in_one_episode_run(
 
 def budget_extension(runner, amount):
     row = runner.journal.read()
-    stop = budget_recovery.describe(runner.journal, row)
+    stop = budget_recovery.describe(row)
     return budget_recovery.Extension(row["revision"], stop["stop_id"], amount)
 
 
@@ -170,7 +170,7 @@ def test_local_repair_refusal_resumes_without_repeating_writing(repo, scope, pro
     with pytest.raises(RunFailure, match=COST_FAILURE):
         runner.run()
     row = runner.journal.read()
-    stop = budget_recovery.describe(runner.journal, row)
+    stop = budget_recovery.describe(row)
     assert stop["stage"] == "revise-3"
     assert stop["recorded_microusd"] == expected_cost(model)
     assert stop["limit_microusd"] == 1_000_000
@@ -214,8 +214,8 @@ def test_material_continuation_keeps_cumulative_authorization(repo, scope, produ
     policy = cost_budget.active(journal.manifest(child))
     assert policy["spent_before_microusd"] == billed
     assert effective_cost_limit(journal, child) == 1_000_000 - billed
-    assert budget_recovery.describe(runner.journal, row)["limit_microusd"] == 1_000_000
-    assert budget_recovery.describe(runner.journal, row)["recorded_microusd"] == billed
+    assert budget_recovery.describe(row)["limit_microusd"] == 1_000_000
+    assert budget_recovery.describe(row)["recorded_microusd"] == billed
     row = runner.run(budget_extension=budget_extension(runner, "3.00"))
     assert row["status"] == "assembled"
     assert effective_cost_limit(journal, child) == 3_000_000 - billed

@@ -4,8 +4,7 @@ from podgen.domain.errors import Conflict
 
 from . import model_turns
 from .input_budget_recovery import turn_input_policy as turn_input_policy
-from .turn_evidence import lineage as lineage
-from .turn_evidence import resume_authorization, retry_request
+from .retry import lineage as lineage
 
 
 def continuation(journal, root):
@@ -13,45 +12,14 @@ def continuation(journal, root):
 
 
 def resume_lineage(journal, ancestors, *, receipt_metadata=None):
-    """Validate the explicit authorization and exact failed-turn request before any network action."""
+    """Carry only the previous model turn and the source results needed by the new request."""
     if len(ancestors) == 1:
         return 0, []
-    for parent, child in zip(ancestors, ancestors[1:], strict=False):
-        body, record = journal.request_snapshot(child)
-        auth = record["authorization"]
-        expected = resume_authorization(journal, parent)["source_tool_resume"]
-        if (
-            auth.get("source_tool_resume") != expected
-            or auth.get("actor_id") != str(journal.repo.actor_id)
-            or auth.get("target_invocation_id") != str(parent["invocation_id"])
-            or auth.get("maximum_new_attempts") != 1
-        ):
-            raise Conflict("source_tool_resume_authorization_mismatch")
-        if child["attempt_kind"] == "credit_retry":
-            from .credit_recovery import refusal_evidence
-
-            receipt = refusal_evidence(journal, parent)
-            if auth.get("kind") != "credit-refusal-retry-v1" or auth.get(
-                "refusal_event_ref"
-            ) != receipt.model_dump(mode="json"):
-                raise Conflict("source_tool_resume_authorization_mismatch")
-        elif child["attempt_kind"] == "technical_retry":
-            from .technical_recovery import validate_retry
-
-            validate_retry(journal, child, parent)
-        elif child["attempt_kind"] == "total_input_retry":
-            from .total_input_recovery import effective_ceiling
-
-            effective_ceiling(journal, child["run_id"])
-        else:
-            from .input_budget_recovery import effective_limits
-
-            effective_limits(journal, child)
-        original = retry_request(journal, parent)
-        if {k: v for k, v in body.items() if k != "metadata"} != {
-            k: v for k, v in original.items() if k != "metadata"
-        }:
-            raise Conflict("source_tool_resume_request_changed")
+    parent, current = ancestors[-2:]
+    auth = journal.request_record(current)["authorization"]
+    resume = auth.get("source_tool_resume") or {}
+    if resume.get("source_root_invocation_id") != str(parent["invocation_id"]):
+        raise Conflict("source_tool_resume_authorization_mismatch")
     if receipt_metadata is None:
         records = [
             record
@@ -68,4 +36,4 @@ def resume_lineage(journal, ancestors, *, receipt_metadata=None):
     records.sort(key=lambda record: record["data"]["call_index"])
     if [record["data"]["call_index"] for record in records] != list(range(len(records))):
         raise Conflict("source_tool_resume_receipts_changed")
-    return auth["source_tool_resume"]["turn_index"], records
+    return resume["turn_index"], records

@@ -3,31 +3,24 @@
 from podgen.domain.errors import ContractError
 
 KEY = "web_search_receipt_contract"
-LEGACY = "responses-web-search-receipt/1"
-PARTIAL = "responses-web-search-receipt/2"
 CURRENT = "responses-web-search-receipt/3"
-VERSIONED = (PARTIAL, CURRENT)
 UNSUCCESSFUL = ("failed", "incomplete")
 ACTIONS = ("search", "open_page", "find_in_page")
 
 
-def _row(item, version):
+def _row(item):
     identity, status, action = item.get("id"), item.get("status"), item.get("action")
     if not isinstance(identity, str) or not identity:
         raise ContractError("provider_web_search_incomplete_or_invalid")
-    if version in VERSIONED and status in UNSUCCESSFUL:
-        return dict(call_id=identity, status=status, action=action)
-    if version == CURRENT and status == "completed" and action is None:
-        return dict(call_id=identity, status=status, action=action)
-    if status != "completed" or not isinstance(action, dict) or action.get("type") not in ACTIONS:
+    if status not in UNSUCCESSFUL and (
+        status != "completed"
+        or (action is not None and (not isinstance(action, dict) or action.get("type") not in ACTIONS))
+    ):
         raise ContractError("provider_web_search_incomplete_or_invalid")
-    row = dict(call_id=identity, action=action)
-    if version in VERSIONED:
-        row["status"] = status
-    return row
+    return dict(call_id=identity, status=status, action=action)
 
 
-def outcomes(response, version):
+def outcomes(response):
     rows, error = {}, None
     output = response.get("output")
     if not isinstance(output, list):
@@ -36,13 +29,11 @@ def outcomes(response, version):
         if not isinstance(item, dict) or item.get("type") != "web_search_call":
             continue
         try:
-            row = _row(item, version)
+            row = _row(item)
             if row["call_id"] in rows:
                 raise ContractError("duplicate_provider_web_search_call")
             rows[row["call_id"]] = row
         except ContractError as exc:
-            if version == LEGACY:
-                raise
             error = exc
     return list(rows.values()), error
 
@@ -57,14 +48,10 @@ def counts(rows):
     )
 
 
-def receipt(version, response_id, turn, rows):
+def receipt(response_id, turn, rows):
     usage = counts(rows)
-    if version != CURRENT:
-        del usage["unknown_action_calls"]
-    if version == LEGACY:
-        del usage["unsuccessful_tool_calls"]
     return dict(
-        contract=version,
+        contract=CURRENT,
         turn_index=turn,
         provider_response_id=response_id,
         calls=rows,
@@ -74,24 +61,13 @@ def receipt(version, response_id, turn, rows):
     )
 
 
-def record(journal, root, history, response, turn, version):
-    rows, error = outcomes(response, version)
-    if error and version == PARTIAL:
-        # A saved /2 rejection may have an explicit supplemental /3 receipt.
-        supplement = (history.latest("source_web_search") or {}).get("data", {})
-        if (
-            supplement.get("supplements") == PARTIAL
-            and supplement.get("provider_response_id") == response["id"]
-        ):
-            rows, error = outcomes(response, CURRENT)
-            missing = [r for r in rows if r["status"] == "completed" and r["action"] is None]
-            if supplement != dict(receipt(CURRENT, response["id"], turn, missing), supplements=PARTIAL):
-                raise ContractError("web_search_supplement_mismatch")
+def record(journal, root, history, response, turn):
+    rows, error = outcomes(response)
     if rows and turn not in history.web_search_turns:
         phase = journal.publication(root)
         phase.event(
             "source_web_search",
-            data=receipt(version, response["id"], turn, rows),
+            data=receipt(response["id"], turn, rows),
             history=history,
         )
         phase.commit()

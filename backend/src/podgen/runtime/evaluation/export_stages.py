@@ -6,8 +6,9 @@ from pathlib import Path
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.editorial import author_material
+from podgen.runtime.editorial.provider_rejections import refused_without_generation
 from podgen.runtime.editorial.reading_workflow import base_stage
-from podgen.runtime.editorial.usage import refused_without_generation, unsent_without_generation
+from podgen.runtime.editorial.usage import unsent_without_generation
 
 from .export_archive import export_attempt
 from .export_files import projection, write
@@ -76,12 +77,10 @@ def export_stages(journal, archive, result, write_json, directory):
                         result["web_search"][key] = result["web_search"].get(key, 0) + count
             if invocation["invocation_id"] in turn_roots:
                 continue
-            unsent = unsent_without_generation(journal, invocation)
+            unsent = unsent_without_generation(invocation) or refused_without_generation(invocation)
             if not unsent:
                 result["input_tokens"] += invocation["input_tokens"] or 0
-            if invocation["output_tokens"] is None and not (
-                unsent or refused_without_generation(journal, invocation)
-            ):
+            if invocation["output_tokens"] is None and not unsent:
                 result["unknown_usage_invocations"].append(str(invocation["invocation_id"]))
             else:
                 result["output_tokens_known"] += invocation["output_tokens"] or 0

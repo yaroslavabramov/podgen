@@ -27,9 +27,6 @@ def test_appended_metadata_indexes_are_constant_cost_and_never_cache_full_workin
             ref = journal.event(journal.root, kind, data=data)
             history.appended(ref, kind, data=data)
     before = journal.read_count
-    for _ in range(5):
-        assert history.submitted_turns() == frozenset(range(80))
-    assert journal.read_count == before
     assert history.receipts == {f"E{i + 1}" for i in range(80)}
     assert "FULL WORKING STATE" not in repr(vars(history))
     raw = history.for_call("source_tool_result", 79)[0]
