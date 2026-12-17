@@ -2,6 +2,8 @@
 
 from collections.abc import Iterable
 from contextlib import ExitStack
+from dataclasses import dataclass
+from uuid import UUID
 
 from podgen.domain.canonical import canonical_bytes
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
@@ -12,6 +14,19 @@ from podgen.persistence.project_access import EVALUATION_ROLES, LOCK_MEMBER, WRI
 
 from .database import json_text, one, query
 from .privacy_graph import HAS_RUNTIME_CONSUMERS
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """Sources and exact bindings selected by the journal in the current write snapshot."""
+
+    input_set_id: UUID
+    covered: frozenset[ArtifactRef | RuntimeRef]
+    entries: tuple[UUID, ...]
+
+
+_LINK = """INSERT INTO semantic_execution_links(project_id,runtime_record_id,entry_id)
+    SELECT :project,:r,unnest(CAST(:entries AS uuid[]))"""
 
 
 def publish_runtime(repo, project, ref, payload, audience, *, replay):
@@ -39,7 +54,18 @@ def publish_runtime(repo, project, ref, payload, audience, *, replay):
     return publish_with_refresh(repo, project, write, acquire=acquire)
 
 
-def append_runtime(repo, tx, project, ref, payload, audience="project", *, replay=False, existing=...):
+def append_runtime(
+    repo,
+    tx,
+    project,
+    ref,
+    payload,
+    audience="project",
+    *,
+    replay=False,
+    existing=...,
+    provenance: Provenance | None = None,
+):
     repo.authorize_project(tx, project, write=True)
     repo._lock(tx, project)
     if audience not in ("project", "evaluator"):
@@ -47,6 +73,9 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
     if audience == "evaluator":
         require_evaluation(repo, tx, project)
     canonical_bytes(payload)
+    entries = provenance.entries if provenance else ()
+    if provenance and audience != "evaluator":
+        raise ContractError("invalid_semantic_audience")
     if existing is ...:
         existing = one(
             tx,
@@ -65,17 +94,27 @@ def append_runtime(repo, tx, project, ref, payload, audience="project", *, repla
         # A previously public record can acquire private dependencies later.
         # Replaying it must pass the same audience checks as a new publication.
         validate_runtime_inputs(repo, tx, project, (ref,), audience)
+        if entries:
+            query(tx, _LINK, project=project, r=ref.record_id, entries=list(entries))
         return ref
     links = tuple(linked for _, _, linked in walk_values(payload))
-    validate_runtime_inputs(repo, tx, project, links, audience)
+    pending = links
+    if provenance:
+        from .execution.live import authorized_in_snapshot
+
+        if authorized_in_snapshot(repo, tx, project, provenance.input_set_id):
+            pending = (link for link in links if link not in provenance.covered)
+    validate_runtime_inputs(repo, tx, project, pending, audience)
     # INSERT sees pre-existing forward references under the project write fence.
     # An isolated metadata record has no bytes to classify or aliases to update.
     check_links = audience == "evaluator" and not any(isinstance(link, BlobRef) for link in links)
     result = query(
         tx,
-        "INSERT INTO runtime_records VALUES(:project,:r,:k,CAST(:body AS json),:a)"
+        (f"WITH linked AS ({_LINK}) " if entries else "")
+        + "INSERT INTO runtime_records VALUES(:project,:r,:k,CAST(:body AS json),:a)"
         + (f" RETURNING {HAS_RUNTIME_CONSUMERS}" if check_links else ""),
         project=project,
+        entries=list(entries),
         runtimes=[ref.record_id],
         r=ref.record_id,
         k=ref.record_kind,

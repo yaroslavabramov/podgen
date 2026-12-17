@@ -4,14 +4,15 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import event
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
 from podgen.persistence.dependencies import DependencyLedger
-from podgen.persistence.execution.inputs import bind
-from podgen.persistence.execution.live import authorize
+from podgen.persistence.execution.inputs import bind, refresh
+from podgen.persistence.execution.live import StaleInputs, authorize
 from podgen.persistence.private_journal import semantic
 from podgen.persistence.private_journal.contracts import HeadChange, SemanticResult
 from podgen.persistence.private_journal.objects import prepare
@@ -95,19 +96,20 @@ def test_semantic_result_preserves_archive_view_without_runtime_stub_or_byte_gra
         repo.read_runtime_blob(project, result, obj.reference)
 
 
-def test_semantic_link_failure_rolls_back_result_completion_and_entry(private, monkeypatch):
+def test_semantic_link_failure_rolls_back_result_completion_and_entry(private):
     repo, project, prepared, completed, result, _ = setup_result(private)
-    insert = semantic.insert_rows
 
-    def fail_link(tx, table, rows, **kwargs):
-        if table == "semantic_execution_links":
+    def fail_link(conn, cursor, statement, parameters, context, executemany):
+        if "INSERT INTO semantic_execution_links" in statement:
+            assert "INSERT INTO runtime_records" in statement
             raise RuntimeError("SYNTHETIC semantic link publication failure")
-        return insert(tx, table, rows, **kwargs)
 
-    with monkeypatch.context() as patch:
-        patch.setattr(semantic, "insert_rows", fail_link)
+    event.listen(repo.database.engine, "after_cursor_execute", fail_link)
+    try:
         with pytest.raises(RuntimeError, match="link publication failure"):
             commit(repo, project, completed)
+    finally:
+        event.remove(repo.database.engine, "after_cursor_execute", fail_link)
     with repo.database.read_transaction() as tx:
         head = one(
             tx,
@@ -180,6 +182,53 @@ def test_semantic_denial_is_fresh_with_warm_graph_and_flat_input_generation(priv
             repo.get_runtime(project, result)
         with pytest.raises(AccessDenied), repo.database.read_transaction() as tx:
             authorize(repo, tx, project, bound["set_id"])
+
+
+def test_only_exact_live_evaluation_bindings_discharge_result_edges(private, monkeypatch):
+    from podgen.persistence import runtime_records
+    from podgen.runtime.evaluation.journal import EvaluationJournal
+
+    repo, project, prepared, completed, _, _ = setup_result(private)
+    journal = EvaluationJournal(repo, project)
+    author = journal.manifest(prepared.run_id)["command"]["author_ref"]
+    extra = journal.record(dict(value="SYNTHETIC external"))
+    checked = []
+    validate = runtime_records.validate_runtime_inputs
+
+    def observe(repo, tx, project, references, audience):
+        refs = tuple(references)
+        checked.extend(refs)
+        return validate(repo, tx, project, refs, audience)
+
+    monkeypatch.setattr(runtime_records, "validate_runtime_inputs", observe)
+    payload = completed.semantic_result.payload
+    payload["input"] = dict(author, record_kind="tool_execution")
+    with pytest.raises(AccessDenied):
+        commit(repo, project, completed)
+    assert checked == [RuntimeRef.model_validate(payload["input"])]
+    checked.clear()
+    payload.update(input=author, extra=extra.model_dump(mode="json"))
+    commit(repo, project, completed)
+    assert checked == [extra]
+
+
+def test_late_provenance_invalidates_certified_readers(private):
+    repo, project, prepared, completed, result, _ = setup_result(private)
+    payload = dict(value="SYNTHETIC previously plain record")
+    repo.append_runtime(project, result, payload, audience="evaluator")
+    prior = bind(
+        repo, project, prepared.run_id, [dict(purpose="evaluation", ref=result.model_dump(mode="json"))]
+    )
+    commit(
+        repo, project, replace(completed, semantic_result=replace(completed.semantic_result, payload=payload))
+    )
+    with repo.database.read_transaction() as tx:
+        with pytest.raises(StaleInputs):
+            authorize(repo, tx, project, prior["set_id"])
+        assert authorize(repo, tx, project, prepared.input_set_id)
+    refresh(repo, project, prior["set_id"])
+    with repo.database.read_transaction() as tx:
+        assert authorize(repo, tx, project, prior["set_id"])
 
 
 def test_semantic_private_reference_requires_declared_provenance(private):

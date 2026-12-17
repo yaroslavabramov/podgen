@@ -6,12 +6,11 @@ from uuid import UUID
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
-from podgen.persistence.batch_insert import insert_rows
-from podgen.persistence.database import one
-from podgen.persistence.execution import live
+from podgen.persistence.database import one, query
+from podgen.persistence.execution import live, runtime_bindings
 from podgen.persistence.execution.entry_denials import ENTRY_DENIED, selected_entries_denied
 from podgen.persistence.read_authorization import invalidate_publication_facts
-from podgen.persistence.runtime_records import append_runtime
+from podgen.persistence.runtime_records import Provenance, append_runtime
 
 from .lineage import lineage
 
@@ -66,6 +65,11 @@ def _sources(repo, tx, project, command, sources, references):
     No alias confers access to its owner's bytes.
     """
     record = command.semantic_result.reference.record_id
+    candidates = runtime_bindings.candidates(references)
+    if len(candidates) > live.INPUT_BATCH:
+        candidates = ()
+    match = f"({runtime_bindings.COVERED})" if candidates else "NULL"
+    identities = {ref.record_id for ref in references if isinstance(ref, RuntimeRef)}
     owners = {command.run_id}
     aliases, existing = {}, set()
     # The attempt projection is current after the entry insert. Return it from
@@ -84,7 +88,7 @@ def _sources(repo, tx, project, command, sources, references):
               SELECT e.entry_id,e.run_id,e.input_set_id,({ENTRY_DENIED}) AS denied
               FROM execution_entries e WHERE e.project_id=:p AND e.entry_id=ANY(CAST(:ids AS uuid[]))
             )
-            SELECT (SELECT count(*) FROM selected) AS found,
+            SELECT (SELECT count(*) FROM selected) AS found, {match} AS covered,
               (SELECT row_to_json(r) FROM runtime_records r
                WHERE :first AND r.project_id=:p AND r.record_id=:record) AS existing_record,
               ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
@@ -106,7 +110,8 @@ def _sources(repo, tx, project, command, sources, references):
             run=command.run_id,
             stage=stage,
             first=index == 0,
-            refs=list(references | {record}) if index == 0 else [],
+            refs=list(identities | {record}) if index == 0 else [],
+            **runtime_bindings.match_params([command.input_set_id], candidates),
         )
         if row["found"] != len(batch):
             raise ContractError("semantic_execution_source_missing")
@@ -118,6 +123,8 @@ def _sources(repo, tx, project, command, sources, references):
             raise AccessDenied()
         live.authorize_many(repo, tx, project, [(item, False) for item in row["sets"]])
         if index == 0:
+            covered = frozenset(candidates[pos - 1] for pos in row["covered"] or ())
+            match = "NULL"
             existing = set(row["linked"])
             prior = row["existing_record"]
             descriptor = row["descriptor"]
@@ -132,7 +139,7 @@ def _sources(repo, tx, project, command, sources, references):
         raise ContractError("semantic_execution_reference_not_bound")
     if existing and existing != declared:
         raise Conflict("semantic_execution_sources_changed")
-    return aliases, existing, prior, descriptor
+    return aliases, existing, prior, descriptor, covered
 
 
 def publish(repo, tx, project, command):
@@ -151,22 +158,34 @@ def publish(repo, tx, project, command):
         raise ContractError("invalid_semantic_execution_sources")
     if command.entry_id not in sources:
         raise ContractError("semantic_result_missing_own_checkpoint")
-    references = {ref.record_id for _, _, ref in walk_values(result.payload) if isinstance(ref, RuntimeRef)}
-    aliases, existing, prior, descriptor = _sources(repo, tx, project, command, sources, references)
+    references = {ref for _, _, ref in walk_values(result.payload)}
+    aliases, existing, prior, descriptor, covered = _sources(repo, tx, project, command, sources, references)
     payload = _transform(result.payload, aliases)
     append_runtime(
-        repo, tx, project, result.reference, payload, audience="evaluator", replay=True, existing=prior
+        repo,
+        tx,
+        project,
+        result.reference,
+        payload,
+        audience="evaluator",
+        replay=True,
+        existing=prior,
+        provenance=Provenance(command.input_set_id, covered, () if existing else sources),
     )
-    if not existing:
-        for offset in range(0, len(sources), 128):
-            insert_rows(
-                tx,
-                "semantic_execution_links",
-                [
-                    dict(project_id=project, runtime_record_id=result.reference.record_id, entry_id=entry)
-                    for entry in sources[offset : offset + 128]
-                ],
-            )
+    if prior and not existing:
+        # An existing record acquired new ancestors. Its previous readers must
+        # recompile their inputs before relying on those projections again.
+        query(
+            tx,
+            """UPDATE execution_input_expansions x
+                SET owner_versions=x.owner_versions - CAST(:owner AS text)
+                FROM execution_input_resources r
+                WHERE (r.project_id,r.set_id)=(x.project_id,x.set_id)
+                  AND r.owner_project_id=:p AND r.resource_kind='runtime' AND r.identity=:identity""",
+            owner=str(project),
+            p=project,
+            identity=str(result.reference.record_id),
+        )
     from podgen.persistence.publication_scope import AccessChange
 
     invalidate_publication_facts(
