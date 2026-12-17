@@ -5,7 +5,8 @@ from uuid import uuid5
 
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.contracts import LINE_SYNTHESIS
-from podgen.research.hosted.corpus_acquisition import acquire_corpus, document_url, same_document
+from podgen.research.hosted.corpus_acquisition import acquire_corpus
+from podgen.research.hosted.urls import document_url, same_document
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import DocumentAdmissions, admit_report

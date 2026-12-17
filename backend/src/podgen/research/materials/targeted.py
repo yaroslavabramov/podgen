@@ -55,7 +55,7 @@ def handoff(answer, evidence):
 
 def validated_excerpts(answer, sources):
     """Keep literal matches separately from unresolved provider assertions."""
-    from podgen.research.hosted.corpus_acquisition import document_url, same_document
+    from podgen.research.hosted.urls import document_url, same_document
 
     evidence, rejected = [], []
     for index, row in enumerate(answer.evidence):

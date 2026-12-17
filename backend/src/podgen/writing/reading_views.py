@@ -182,7 +182,7 @@ def reading_payload(
                 packet, labels=packet.contract != "editorial-input/2", selected=selected
             )
         if compact:
-            from .source_tools import attach_task_passages
+            from .source_handoff import attach_task_passages
 
             payload["revision_tasks"] = edit_assignment.tasks(readings, payload["support"])
             attach_task_passages(payload, materials)

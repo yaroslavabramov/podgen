@@ -6,7 +6,7 @@ from uuid import uuid5
 from podgen.domain.acquisition import AcquisitionRequest
 from podgen.domain.canonical import digest
 from podgen.persistence.acquisition_contracts import JournalBinding
-from podgen.research.hosted.corpus_acquisition import canonical_url
+from podgen.research.hosted.urls import canonical_url
 from podgen.sources.acquisition.batch import download_documents
 from podgen.sources.material_requests import MaterialResolution
 

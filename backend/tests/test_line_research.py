@@ -407,7 +407,7 @@ def test_the_archive_holds_every_attempt_and_the_priced_status(line, tmp_path):
 
 
 def bound_question(repo, scope, producer, monkeypatch):
-    from podgen.research.materials.report_navigation import VERSION as DELIVERY
+    from podgen.research.materials.report_contract import VERSION as DELIVERY
     from podgen.research.materials.resolver import ResearchMaterialResolver
     from podgen.runtime.editorial.journal import WritingJournal
     from tests.support.bound_research_orders import request

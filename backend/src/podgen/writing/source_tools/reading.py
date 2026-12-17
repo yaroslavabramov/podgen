@@ -2,9 +2,9 @@
 
 from podgen.domain.errors import ContractError
 from podgen.persistence.source_reading import read_sources
+from podgen.writing.source_catalog import MAX_EXPLICIT_CHARS
 
 PAGE_CHARS = 2400
-MAX_EXPLICIT_CHARS = 9600
 
 
 def read_source(doc, args, read_id, max_read_chars, default_read_chars):

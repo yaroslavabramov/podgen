@@ -14,7 +14,7 @@ REPARSE_ERRORS = {
 
 
 def cached_result(store, key, name, arguments, *, delivery=None, saved=...):
-    from .report_navigation import KEY, validate
+    from .report_contract import KEY, validate
 
     validate(delivery)
     result_key = key + ":result"
@@ -55,7 +55,7 @@ def _derived(store, key, result_key, contract):
 
 
 def save_result(store, key, result_key, result):
-    from .report_navigation import KEY
+    from .report_contract import KEY
 
     if result_key != key + ":result":
         store.put(
@@ -112,7 +112,7 @@ def recover_saved(resolver, run_id, key, guard):
     """
     from podgen.domain.errors import ContractError
 
-    from .report_navigation import VERSIONS
+    from .report_contract import VERSIONS
 
     if resolver.report_delivery not in VERSIONS:
         raise ContractError("research_report_delivery_opt_in_required")

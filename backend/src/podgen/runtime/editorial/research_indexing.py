@@ -48,7 +48,7 @@ class RunIndexer:
     def add(self, admission):
         if admission.source_id in self.seen or admission.catalog.get("kind") == "research_report":
             return
-        from podgen.writing.source_tools.corpus import Source
+        from podgen.writing.source_catalog import Source
 
         self.seen.add(admission.source_id)
         self.index.access.admission_references.append(admission.reference)

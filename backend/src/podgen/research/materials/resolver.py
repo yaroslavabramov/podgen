@@ -22,7 +22,7 @@ class ResearchMaterialResolver:
     ):
         from podgen.research.line.pinning import validate as validate_backend
 
-        from .report_navigation import validate
+        from .report_contract import validate
 
         self.report_delivery = validate(report_delivery)
         self.research_backend = validate_backend(research_backend)

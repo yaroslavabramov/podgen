@@ -47,7 +47,7 @@ class ResearchTools:
 
     def model_result(self, name, result):
         if name == "request_research":
-            from podgen.research.materials.report_navigation import model_result
+            from podgen.research.materials.report_contract import model_result
 
             return model_result(result)
         if self.fact_navigation and name == "request_source":

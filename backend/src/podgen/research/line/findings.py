@@ -1,7 +1,7 @@
 """Collect a line's results. Only the script and historical profiles require evidence spans."""
 
 from podgen.research.hosted.contracts import LINE_SYNTHESIS
-from podgen.research.hosted.corpus_acquisition import canonical_url
+from podgen.research.hosted.urls import canonical_url
 
 from .quotations import verify
 

@@ -1,4 +1,4 @@
-"""Audio state is derived from immutable WP-01 records; no writing-run impersonation."""
+"""Read and publish immutable records for one recording."""
 
 from contextlib import contextmanager
 from uuid import uuid4, uuid5

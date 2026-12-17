@@ -1,1 +1,1 @@
-"""Evaluation masters with exact sources and maps; never canonical acceptance artifacts."""
+"""Assemble masters with source and timing maps before acceptance."""

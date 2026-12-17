@@ -13,7 +13,8 @@ from podgen.domain.errors import ContractError
 from podgen.research.materials import targeted_resolution
 from podgen.research.materials.admissions import admit_report
 from podgen.research.materials.catalog import AdmissionCatalog
-from podgen.research.materials.report_navigation import KEY, VERSION, reported_links, source_links
+from podgen.research.materials.report_contract import KEY, VERSION
+from podgen.research.materials.report_navigation import reported_links, source_links
 from podgen.research.materials.targeted_reparse import cached_result, save_result
 from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from podgen.runtime.models.research_catalog import citation_page
@@ -380,8 +381,8 @@ def test_model_view_keeps_order_identity_only_in_technical_result(monkeypatch):
 
 
 def test_saved_v1_terminal_decisions_reproduce_their_original_outcome():
+    from podgen.research.materials.report_contract import LEGACY
     from podgen.research.materials.report_delivery import terminal_result
-    from podgen.research.materials.report_navigation import LEGACY
 
     archive = {KEY: LEGACY, "status": "resolved", "report_id": "X1"}
     assert terminal_result(archive)["status"] == "resolved"

@@ -4,10 +4,8 @@ from podgen.domain.errors import ContractError
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import admit_report
+from .report_contract import KEY, LEGACY, VERSION
 from .report_navigation import (
-    KEY,
-    LEGACY,
-    VERSION,
     excerpt_range,
     passage_sources,
     reading_links,

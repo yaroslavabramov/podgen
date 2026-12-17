@@ -7,8 +7,8 @@ from uuid import uuid5
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.private_journal.state import facts, turn
-from podgen.research.hosted.corpus_acquisition import document_url
 from podgen.research.hosted.journal import ResearchJournal
+from podgen.research.hosted.urls import document_url
 from podgen.runtime.editorial.invocation.tool_execution import parse_tool_calls
 from podgen.runtime.editorial.validation import load_unique_json
 from podgen.runtime.requests.source_tool_contract import DURABLE_VERSIONS, from_manifest

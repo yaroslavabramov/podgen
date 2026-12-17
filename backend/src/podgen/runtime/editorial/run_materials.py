@@ -39,7 +39,7 @@ class RunMaterials:
         options = dict(acquire=self.material_acquirer) if self.material_acquirer is not None else {}
         journal = WritingJournal(self.repo, command.project_id)
         if manifest is not None:
-            from podgen.research.materials.report_navigation import KEY
+            from podgen.research.materials.report_contract import KEY
             from podgen.runtime.requests.source_tool_contract import from_manifest
 
             contract = from_manifest(manifest)

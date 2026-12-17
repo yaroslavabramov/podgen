@@ -39,7 +39,7 @@ class RunSourceReader:
         to this run. Without a readable page the read supports no finding.
         """
         from podgen.domain.errors import ContractError
-        from podgen.research.hosted.corpus_acquisition import document_url, same_document
+        from podgen.research.hosted.urls import document_url, same_document
 
         try:
             canonical = document_url(url)

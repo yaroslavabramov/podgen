@@ -125,7 +125,7 @@ def test_previous_runs_keep_serial_reads(reader, monkeypatch, version):
 
 
 def test_redirect_alias_and_partial_admission_resume_keep_ids(reader, monkeypatch):
-    from podgen.research.materials.report_navigation import VERSION
+    from podgen.research.materials.report_contract import VERSION
 
     reader.resolver.report_delivery = VERSION
     calls = []

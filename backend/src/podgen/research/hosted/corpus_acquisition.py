@@ -1,47 +1,22 @@
 """Acquire the complete reported corpus, retaining URL aliases and reusable outcomes."""
 
-from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 from pydantic import Field
 
 from podgen.domain.contracts.common import ArtifactRef, Contract
 from podgen.domain.contracts.evidence import SourceRights
-from podgen.domain.dispatch import is_hosted
 from podgen.domain.errors import ContractError
-from podgen.sources.acquisition.network import validate_destination
 from podgen.sources.acquisition.service import acquire_source
 
 from .corpus_documents import acquire_documents
+from .urls import document_url
 
 
 class CorpusAcquisition(Contract):
     profile_ref: ArtifactRef
     rights: SourceRights
     reuse_selection_ids: list[UUID] = Field(default_factory=list)
-
-
-def document_url(url):
-    """Only normalize transport-equivalent parts; preserve path, query and their case."""
-    if is_hosted():
-        validate_destination(url)
-    parsed = urlsplit(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
-        raise ContractError("research_invalid_source_url")
-    host = parsed.hostname.lower()
-    if ":" in host:
-        host = "[" + host + "]"
-    port = parsed.port
-    if port and (parsed.scheme, port) not in (("http", 80), ("https", 443)):
-        host += ":" + str(port)
-    return urlunsplit((parsed.scheme.lower(), host, parsed.path or "/", parsed.query, ""))
-
-
-def canonical_url(url):
-    try:
-        return document_url(url) if url else None
-    except (ValueError, ContractError):
-        return None
 
 
 def reusable_outcomes(journal, config):
@@ -133,10 +108,3 @@ async def acquire_corpus(journal, operation_id, config, *, acquire=acquire_sourc
         )
         journal.put(root + ":result", result)
         return result
-
-
-def same_document(reported_url, canonical):
-    try:
-        return document_url(reported_url) == canonical
-    except (ValueError, ContractError):
-        return False

@@ -8,7 +8,7 @@ import httpx
 
 from podgen.domain.acquisition import FetchedDocument
 from podgen.domain.dispatch import before_external, check_hosted_grant, is_hosted
-from podgen.research.hosted.corpus_acquisition import canonical_url
+from podgen.research.hosted.urls import canonical_url
 from podgen.sources.acquisition.http import HttpSourceFetcher
 from podgen.sources.acquisition.network import GuardedTransport, _check_ssrf, validate_destination
 from podgen.sources.extraction.contracts import ExtractedDocument

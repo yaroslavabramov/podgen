@@ -3,8 +3,8 @@
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
-from podgen.research.materials.report_navigation import KEY as REPORT_DELIVERY_KEY
-from podgen.research.materials.report_navigation import VERSIONS as REPORT_DELIVERY_VERSIONS
+from podgen.research.materials.report_contract import KEY as REPORT_DELIVERY_KEY
+from podgen.research.materials.report_contract import VERSIONS as REPORT_DELIVERY_VERSIONS
 from podgen.runtime.models import research_window, web_search
 from podgen.runtime.models.search_argument_errors import KEY as SEARCH_ARGUMENT_KEY
 from podgen.runtime.models.search_argument_errors import VERSION as SEARCH_ARGUMENT_VERSION
@@ -91,7 +91,7 @@ def create(behavior, materials=None):
     if behavior.name != "production/1":
         return None
     from podgen.retrieval.config import profile
-    from podgen.writing.source_tools import definitions
+    from podgen.writing.source_arguments import definitions
 
     if research:
         from podgen.retrieval.config import streaming_profile

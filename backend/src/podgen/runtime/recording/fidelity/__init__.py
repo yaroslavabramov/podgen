@@ -1,1 +1,1 @@
-"""Evaluation-only recognition and audio fidelity stages with immutable provenance."""
+"""Recognition and fidelity checks for recorded audio."""

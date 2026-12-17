@@ -5,14 +5,14 @@ from copy import deepcopy
 
 from podgen.domain.errors import ContractError
 
-from .corpus import SourceCorpus
+from .source_catalog import SourceCatalog
 
 
 def resolve_review_reads(output, successful_read_passages, materials):
     review = deepcopy(output)
     if not any(finding.get("source_read_ids") for finding in review["findings"]):
         return review
-    corpus = SourceCorpus(materials)
+    corpus = SourceCatalog(materials)
     delivered = {}
     for passage in successful_read_passages:
         alias = passage["read_id"]
@@ -36,7 +36,7 @@ def attach_task_passages(payload, materials):
     tasks = payload["revision_tasks"]
     if not any(task.get("source_read_ids") for task in tasks):
         return
-    corpus = SourceCorpus(materials)
+    corpus = SourceCatalog(materials)
     refs = {}
     passages = []
     for task in tasks:

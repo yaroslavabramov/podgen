@@ -64,6 +64,7 @@ def test_production_dependency_boundaries():
     """Deferred, conditional and type-only imports count as dependencies too."""
     modules = module_paths(Path(podgen.__file__).parent)
     graph = TopologicalSorter()
+    dependencies = {module: set() for module in modules}
     packages = TopologicalSorter()
     for module, path in modules.items():
         owner = package_name(module)
@@ -72,6 +73,7 @@ def test_production_dependency_boundaries():
             assert target.split(".")[0] not in {"evals", "benchmarks", "tests"}, edge
             if target not in modules:
                 continue
+            dependencies[module].add(target)
             dependency = package_name(target)
             add_package_edge(packages, modules, module, target)
             if owner == "persistence":
@@ -84,17 +86,27 @@ def test_production_dependency_boundaries():
                 assert owner == dependency or module.endswith("_cli"), edge
             if module.startswith("podgen.runtime.editorial."):
                 assert target != "podgen.runtime.editorial.service", edge
-            if module.startswith("podgen.runtime.requests."):
-                assert dependency != "persistence", edge
-                assert not target.startswith(("podgen.runtime.editorial", "podgen.runtime.recording")), edge
-            if target.startswith("podgen.runtime.evaluation"):
-                assert (
-                    module.startswith("podgen.runtime.evaluation")
-                    or module.endswith("_cli")
-                    or (module == "podgen.episodes.production.export")
-                ), edge
             graph.add(module, target)
-    graph.prepare()
+    # Track indirect imports too. The operator CLI may export an episode through
+    # the lab, while every API and worker entry point must stay independent.
+    uses_storage, uses_lab = set(), set()
+    for module in graph.static_order():
+        direct = dependencies[module]
+        if package_name(module) == "persistence" or direct & uses_storage:
+            uses_storage.add(module)
+        if module.startswith("podgen.runtime.evaluation") or direct & uses_lab:
+            uses_lab.add(module)
+        if module.startswith("podgen.runtime.requests."):
+            assert module not in uses_storage, (module, direct & uses_storage)
+        if module.startswith(
+            (
+                "podgen.web.",
+                "podgen.runtime.editorial.",
+                "podgen.runtime.recording.",
+                "podgen.runtime.requests.",
+            )
+        ) or (module == "podgen.episodes.production.service"):
+            assert module not in uses_lab, (module, direct & uses_lab)
     packages.prepare()
 
 

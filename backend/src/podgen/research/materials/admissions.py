@@ -23,7 +23,7 @@ class DocumentAdmissions:
     def register(self, url, source, ref):
         self.known.setdefault(url, ref)
         if self.aliases and source.get("resolved_url"):
-            from podgen.research.hosted.corpus_acquisition import canonical_url
+            from podgen.research.hosted.urls import canonical_url
 
             if resolved := canonical_url(source["resolved_url"]):
                 self.known.setdefault(resolved, ref)
@@ -87,7 +87,7 @@ def _publish(journal, materials, source, sha256, binding, url=None):
 
 
 def admit_report(journal, materials, child, title, source_map, *, delivery_contract=None, result=None):
-    from .report_navigation import KEY, validate
+    from .report_contract import KEY, validate
 
     catalog = journal.catalog.open()
     ref = child.ref("result").model_dump(mode="json")

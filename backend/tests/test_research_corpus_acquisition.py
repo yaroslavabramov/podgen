@@ -5,7 +5,8 @@ import pytest
 
 from podgen.domain.acquisition import AcquisitionResult
 from podgen.domain.errors import ContractError
-from podgen.research.hosted.corpus_acquisition import CorpusAcquisition, acquire_corpus, document_url
+from podgen.research.hosted.corpus_acquisition import CorpusAcquisition, acquire_corpus
+from podgen.research.hosted.urls import document_url
 from tests.hosted_research_support import MemoryJournal
 
 

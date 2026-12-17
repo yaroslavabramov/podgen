@@ -1,4 +1,4 @@
-"""SQL projection + immutable, evaluator-only full-payload records in WP-01 storage."""
+"""Persist writing attempts and read the private execution archive."""
 
 import json
 from contextlib import contextmanager

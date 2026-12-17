@@ -11,7 +11,7 @@ from podgen.retrieval.assets import prepare, verify
 from podgen.retrieval.config import profile
 from podgen.retrieval.hybrid import HybridSearch
 from podgen.writing.source_arguments import Search
-from podgen.writing.source_tools.corpus import Source
+from podgen.writing.source_catalog import Source
 from tests.source_search_support import TinyModels
 from tests.support.memory_index import MemoryIndex
 
