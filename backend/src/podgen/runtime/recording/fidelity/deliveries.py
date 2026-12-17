@@ -2,8 +2,6 @@
 
 from decimal import Decimal
 
-from pydantic import Field
-
 from podgen.domain.contracts.common import Contract, DecimalString, Text
 
 from .contracts import prefix
@@ -21,7 +19,6 @@ def rejected(receipt):
 
 class RetryPolicy(Contract):
     reason: Text
-    max_total_requests: int = Field(ge=2, le=3)
     max_total_cost_usd: DecimalString
 
 

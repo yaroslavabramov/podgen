@@ -45,7 +45,7 @@ def proposal_ledger(journal, proposal_id):
     }
     count, cost = 0, Decimal(0)
     for audio_hash in hashes:
-        submitted, reserved = ledger(journal, prefix(proposal_id) + ":localization:" + audio_hash)
+        submitted, reserved = ledger(attempts(journal, prefix(proposal_id) + ":localization:" + audio_hash))
         count += submitted
         cost += reserved
     return count, cost

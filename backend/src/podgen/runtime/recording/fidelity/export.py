@@ -7,7 +7,7 @@ from ..export_directory import bind_directory, write_json
 from ..immutable_export import write_bytes as immutable_bytes
 from ..immutable_export import write_json as immutable_json
 from .contracts import prefix
-from .deliveries import deliveries, latest, reserved
+from .deliveries import deliveries, totals
 from .export_results import export_results
 from .processing import revisions
 from .service import state
@@ -46,10 +46,10 @@ def export(journal, config, folder):
     immutable_bytes(
         folder / "private/wire-request.bin", journal.bytes(key + ":manifest", manifest["wire_blob"])
     )
-    delivery = latest(journal, config)
+    all_deliveries = deliveries(journal, config)
+    delivery = all_deliveries[-1]
     delivery_key = delivery["key"]
     intent, receipt = delivery["intent"], delivery["receipt"]
-    all_deliveries = deliveries(journal, config)
     write_json(folder / "private/deliveries.json", all_deliveries)
     for number, row in enumerate(all_deliveries, 1):
         place = folder / "private" / f"delivery-{number}"
@@ -85,17 +85,16 @@ def export(journal, config, folder):
                         journal.bytes(revision["key"] + ":result", candidate["clip_blob"]),
                     )
     pointer, active = export_results(journal, config, folder)
-    count, cost = reserved(journal, config)
+    count, cost = totals(all_deliveries)
     status = dict(
         contract="audio-fidelity-export/1",
         status=state(journal, config),
         manifest_ref=journal.ref(key + ":manifest").model_dump(mode="json"),
         requests_submitted=count,
-        max_requests=config.max_requests,
         current=pointer,
-        authorized_max_requests=delivery["authorization"]["policy"]["max_total_requests"]
+        max_cost_usd=delivery["authorization"]["policy"]["max_total_cost_usd"]
         if delivery["authorization"]
-        else config.max_requests,
+        else config.max_cost_usd,
         cost_or_reservation_usd=str(cost),
         cost_status="reservations_not_invoice",
         candidates=len(active["result"]["report"]["candidates"]) if active and active["result"] else 0,

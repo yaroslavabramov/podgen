@@ -49,7 +49,7 @@ def run(journal, proposal_id, transport, *, retry_reason=None, reprocess_reason=
         if reprocess_reason is not None and (not reprocess_reason.strip() or status != "receipt_saved"):
             raise ContractError("local_replacement_asr_reprocess_requires_saved_success")
         if status == "prepared":
-            count, cost = proposal_ledger(journal, proposal_id)
+            _, cost = proposal_ledger(journal, proposal_id)
             reservation = Decimal(budget.reservation_per_request_usd)
             price = Decimal(payload["localization"]["price"]["usd_per_audio_minute"])
             expected = (
@@ -58,11 +58,7 @@ def run(journal, proposal_id, transport, *, retry_reason=None, reprocess_reason=
                 / 60
                 * price
             )
-            if (
-                reservation < expected
-                or count >= budget.max_requests
-                or cost + reservation > Decimal(budget.max_cost_usd)
-            ):
+            if reservation < expected or cost + reservation > Decimal(budget.max_cost_usd):
                 return "asr_budget_exhausted"
             credential = os.environ.get(payload["localization"]["credential_env"])
             if not credential:

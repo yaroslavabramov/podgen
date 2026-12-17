@@ -26,7 +26,7 @@ from tests.audio_cases import response, signal
 
 
 def assert_native_assembly(repo, project, comparison, script, folder, monkeypatch):
-    raw = dict(comparison, run_id=str(uuid4()), max_attempts=2)
+    raw = dict(comparison, run_id=str(uuid4()))
     midpoint = len(script["utterances"]) // 2
     raw["fragments"] = [
         dict(

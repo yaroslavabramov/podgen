@@ -6,7 +6,7 @@ from uuid import UUID, uuid5
 from pydantic import Field
 
 from podgen.audio.synthesis import speech
-from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.contracts.common import DecimalString, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.reading_validation import read_descriptor
@@ -27,6 +27,7 @@ from .speech_parts import limits_for, partition
 
 class FullRenderConfig(TargetedComparisonConfig):
     contract: Literal["episode-audio-render/1"] = "episode-audio-render/1"
+    max_verification_usd: DecimalString | None = None
     fragments: list[Fragment] = Field(min_length=1, max_length=4096)
 
     @property
@@ -50,8 +51,6 @@ def configuration(config, outcome, script, *, speech_projection=None, partition_
         speech_projection=speech_projection,
         limits=limits_for(provider, partition_version),
     )
-    verification = config.settings.audio_verification
-    # A verified render may retake every part once per repair round.
     return FullRenderConfig(
         run_id=render_id(config),
         providers=[provider],
@@ -59,7 +58,9 @@ def configuration(config, outcome, script, *, speech_projection=None, partition_
         fragments=parts,
         expected_voices_per_provider={provider: 1},
         max_cost_usd=config.settings.audio_max_cost_usd,
-        max_attempts=len(parts) * (1 + verification.max_repair_rounds) if verification else len(parts),
+        max_verification_usd=config.settings.audio_verification.max_cost_usd
+        if config.settings.audio_verification
+        else None,
         request_timeout_seconds=900,
         blind_seed=0,
     )
@@ -95,13 +96,13 @@ def render(
             result = _sample(audio, manifest, cell, render_config, transport, ledger)
             refs.append(RuntimeRef.model_validate(result.result_ref))
             samples.append(result)
-    verification = config.settings.audio_verification
     assembly = AssemblyConfig(
         assembly_id=uuid5(config.run_id, "audio-assembly/1"),
         comparison_run_id=audio.run_id,
         part_result_refs=refs,
     )
     ref = build(audio, assembly, samples=samples, outcomes=[validated])
+    verification = config.settings.audio_verification
     if verification is None:
         return audio, assembly, ref, None
     # Review and finding-based repair need a recognition of exactly the master the user hears,

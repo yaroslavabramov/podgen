@@ -13,7 +13,7 @@ from tests.support.audio_fidelity_candidates import recognition, report
 from tests.support.audio_fidelity_evaluation import ASR, setup
 
 
-def test_explicit_retry_recovers_old_one_request_manifest_and_preserves_wire(monkeypatch):
+def test_explicit_retry_preserves_the_original_request_and_wire(monkeypatch):
     j, c = setup(monkeypatch)
     refused = ASR(HttpReceipt(503, {}, b"service unavailable", 5))
     assert run(j, c, refused) == "provider_rejected"
@@ -25,14 +25,25 @@ def test_explicit_retry_recovers_old_one_request_manifest_and_preserves_wire(mon
             j,
             c,
             recovered,
-            retry_policy=dict(reason="Provider recovered", max_total_requests=2, max_total_cost_usd="0.04"),
+            retry_policy=dict(reason="Provider recovered", max_total_cost_usd="0.04"),
         )
         == "candidates_generated"
     )
     assert all(j.records[k] == v for k, v in frozen.items())
     assert recovered.calls[0][1] == refused.calls[0][1]
-    assert len(deliveries(j, c)) == 2 and c.max_requests == 1
+    assert len(deliveries(j, c)) == 2
     assert run(j, c, recovered) == "candidates_generated" and len(recovered.calls) == 1
+
+
+def test_only_reservations_limit_separately_approved_recognition_retries(monkeypatch):
+    journal, config = setup(monkeypatch)
+    transport = ASR(HttpReceipt(429, {}, b"refused", 5))
+    approval = dict(reason="Explicit retry", max_total_cost_usd="0.08")
+    assert run(journal, config, transport) == "provider_rejected"
+    for _ in range(3):
+        assert run(journal, config, transport, retry_policy=approval) == "provider_rejected"
+    assert run(journal, config, transport, retry_policy=approval) == "budget_exhausted"
+    assert len(transport.calls) == len(deliveries(journal, config)) == 4
 
 
 def test_retry_rejects_unknown_and_enforces_total_reservations(monkeypatch):
@@ -40,15 +51,13 @@ def test_retry_rejects_unknown_and_enforces_total_reservations(monkeypatch):
     unknown = ASR(HttpReceipt(200, {}, b"partial", 5, False, "ReadTimeout"))
     run(j, c, unknown)
     with pytest.raises(ContractError):
-        run(j, c, ASR(), retry_policy=dict(reason="retry", max_total_requests=2, max_total_cost_usd="1"))
+        run(j, c, ASR(), retry_policy=dict(reason="retry", max_total_cost_usd="1"))
     assert len(deliveries(j, c)) == 1
     j, c = setup(monkeypatch)
     rejected = ASR(HttpReceipt(503, {}, b"rejected", 5))
     run(j, c, rejected)
     assert (
-        run(
-            j, c, rejected, retry_policy=dict(reason="retry", max_total_requests=2, max_total_cost_usd="0.02")
-        )
+        run(j, c, rejected, retry_policy=dict(reason="retry", max_total_cost_usd="0.02"))
         == "budget_exhausted"
     )
     assert len(rejected.calls) == 1

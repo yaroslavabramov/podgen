@@ -1,14 +1,12 @@
 """Master and retake recognition share the pinned budget of their production render."""
 
 from dataclasses import dataclass
-from decimal import Decimal
 from itertools import batched
 from uuid import uuid5
 
 from podgen.audio.http import RawAudioTransport
 from podgen.domain.errors import ContractError
-from podgen.runtime.recording.fidelity.budget import BUDGET_KEY, budget
-from podgen.runtime.recording.fidelity.contracts import FidelityConfigV2, FidelityConfigV3, prefix
+from podgen.runtime.recording.fidelity.contracts import FidelityConfigV3, prefix
 from podgen.runtime.recording.fidelity.service import run as recognize
 from podgen.runtime.recording.fidelity.service import run_with_report, state
 from podgen.runtime.recording.journal import AudioJournal
@@ -35,13 +33,8 @@ def render_id(config):
     return uuid5(config.run_id, "audio-render/1")
 
 
-def _retry_policy(settings, audit, reason):
-    limit = (
-        settings.max_cost_usd
-        if isinstance(audit, FidelityConfigV3)
-        else str(2 * Decimal(settings.reservation_usd))
-    )
-    return dict(reason=reason, max_total_requests=2, max_total_cost_usd=limit)
+def _retry_policy(settings, reason):
+    return dict(reason=reason, max_total_cost_usd=settings.max_cost_usd)
 
 
 @dataclass
@@ -51,19 +44,15 @@ class Retry:
     reason: str
     used: bool = False
 
-    def policy(self, settings, audit):
+    def policy(self, settings):
         if self.used:
             return None
         self.used = True
-        return _retry_policy(settings, audit, self.reason)
+        return _retry_policy(settings, self.reason)
 
 
 def audit_config(audio, config, settings, subject, name):
-    return _config(audio, config, settings, subject, name, shared=audio.get(BUDGET_KEY) is not None)
-
-
-def _config(audio, config, settings, subject, name, *, shared):
-    options = dict(
+    return FidelityConfigV3(
         audit_id=uuid5(config.run_id, name),
         comparison_run_id=audio.run_id,
         recognition=settings.recognition,
@@ -71,30 +60,18 @@ def _config(audio, config, settings, subject, name, *, shared):
         price=settings.price,
         max_cost_usd=settings.max_cost_usd,
         subject=subject,
-    )
-    if not shared:
-        return FidelityConfigV2(**options, reservation_usd=settings.reservation_usd)
-    return FidelityConfigV3(
-        **options,
         reservation_usd=settings.max_cost_usd,
-        delivery_budget_ref=audio.ref(BUDGET_KEY),
+        delivery_budget_ref=audio.ref("manifest"),
     )
 
 
 def verify(audio, config, settings, subject, name, transport, *, retry=None):
-    with audio.lock():
-        initial = prefix(uuid5(config.run_id, "audio-verification/1:0")) + ":manifest"
-        allowance, existing = audio.get_many([BUDGET_KEY, initial])
-        shared = allowance is not None
-        if not shared and existing is None:
-            audio.put(BUDGET_KEY, budget(settings.max_cost_usd))
-            shared = True
-        audit = _config(audio, config, settings, subject, name, shared=shared)
+    audit = audit_config(audio, config, settings, subject, name)
     status, report = run_with_report(
         audio,
         audit,
         transport or RawAudioTransport(timeout_seconds=settings.recognition.request_timeout_seconds),
-        retry_if_rejected=(lambda: retry.policy(settings, audit)) if retry else None,
+        retry_if_rejected=(lambda: retry.policy(settings)) if retry else None,
     )
     if status != "candidates_generated":
         raise ContractError("episode_audio_verification_" + status)
@@ -121,6 +98,6 @@ def retry_recognition(repo, project, row, reason):
             audit = audit_config(audio, config, settings, subject, name)
             if state(audio, audit) != "provider_rejected":
                 continue
-            policy = _retry_policy(settings, audit, reason)
+            policy = _retry_policy(settings, reason)
             return recognize(audio, audit, recognition_transport(config.settings), retry_policy=policy)
     raise ContractError("episode_recognition_retry_found_no_rejected_recognition")

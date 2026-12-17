@@ -149,8 +149,11 @@ There is no per-provider request counter.
 Before upgrading to 0068, drain workers, back up the database, and remove
 `max_dispatches` from the API configuration. Rebuild `worker.json` with just
 `mode` and `objects` as shown above. This migration drops the unused
-outbox and duplicate dispatch registry. Complete existing repair batches before
-the upgrade. Deploy matching services and reapply `deploy/privileges.sql`.
+outbox and duplicate dispatch registry. Finish open episodes and repair batches
+before the upgrade. Their frozen render configurations cannot resume on this
+version. Remove `max_attempts` and `max_requests` from standalone recording
+inputs. Recognition retries now take a reason and a total dollar ceiling.
+Deploy matching services and reapply `deploy/privileges.sql`.
 
 For the 0058 update stop the API and drain all workers before migrating.
 Back up the database and private objects. Replace the old configuration's

@@ -30,7 +30,6 @@ def parser():
         command.add_argument("--config", type=Path, required=True)
         command.add_argument("--export-dir", type=Path, required=True)
         if op == "retry":
-            command.add_argument("--max-total-requests", type=int, required=True)
             command.add_argument("--max-total-cost-usd", required=True)
         if op in ("retry", "reprocess"):
             command.add_argument("--reason", required=True)
@@ -62,7 +61,6 @@ def main(argv=None):
                 RawAudioTransport(timeout_seconds=config.recognition.request_timeout_seconds),
                 retry_policy=dict(
                     reason=args.reason,
-                    max_total_requests=args.max_total_requests,
                     max_total_cost_usd=args.max_total_cost_usd,
                 )
                 if args.operation == "retry"

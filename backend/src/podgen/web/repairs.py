@@ -61,8 +61,8 @@ def _receipts(tx, project, ids):
         """
         SELECT record_id, payload->>'contract' AS contract, payload->'complete' AS complete,
             payload->'error' AS error, payload->'status_code' AS status_code,
-            payload#>'{approval,max_requests}' AS replacement_limit,
-            payload#>'{approval,localization_budget,max_requests}' AS localization_limit
+            payload#>'{approval,max_cost_usd}' AS replacement_limit,
+            payload#>'{approval,localization_budget,max_cost_usd}' AS localization_limit
         FROM runtime_records
         WHERE project_id=:p AND record_id=ANY(CAST(:ids AS uuid[]))""",
         p=project,
@@ -107,7 +107,7 @@ def resolve(tx, project, row, payload, limits):
         target = attempt.target
         approval = facts.get(approvals[target], {})
         limit = approval.get("localization_limit" if action == "audio_localization" else "replacement_limit")
-        if attempt.number != 1 or limit != 2:
+        if attempt.number != 1 or limit is None or Decimal(limit) < rates[action] * 2:
             raise Conflict("episode_repair_retry_exhausted")
         exposure += rates[action]
         if attempt.retry_id not in issued:

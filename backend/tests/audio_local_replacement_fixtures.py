@@ -103,11 +103,8 @@ def allow(journal, config, **changes):
         reason="Human approves this exact preview.",
         reservation_per_request_usd="0.50",
         max_cost_usd="1",
-        max_requests=2,
     )
-    approval["localization_budget"] = dict(
-        reservation_per_request_usd="0.01", max_cost_usd="0.03", max_requests=3
-    )
+    approval["localization_budget"] = dict(reservation_per_request_usd="0.01", max_cost_usd="0.03")
     approval.update(changes)
     return approve(journal, config.proposal_id, approval)
 

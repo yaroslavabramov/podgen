@@ -217,7 +217,6 @@ def config(providers=None):
                 for i in (0, 1)
             ],
             max_cost_usd="2",
-            max_attempts=4,
             blind_seed=42,
         )
     )

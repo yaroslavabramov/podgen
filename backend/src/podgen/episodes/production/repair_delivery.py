@@ -54,7 +54,6 @@ def _budget(reservation, limit):
     return dict(
         reservation_per_request_usd=reservation,
         max_cost_usd=str(Decimal(reservation) * limit),
-        max_requests=limit,
     )
 
 

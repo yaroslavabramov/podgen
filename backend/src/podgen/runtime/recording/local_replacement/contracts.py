@@ -36,7 +36,6 @@ class Approval(Contract):
     reason: Text
     reservation_per_request_usd: DecimalString
     max_cost_usd: DecimalString
-    max_requests: int = Field(default=1, ge=1, le=3)
     request_timeout_seconds: float = Field(default=900, ge=1, le=1800)
 
     @model_validator(mode="after")
@@ -95,7 +94,6 @@ def load_proposal_config(value):
 class LocalizationBudget(Contract):
     reservation_per_request_usd: DecimalString
     max_cost_usd: DecimalString
-    max_requests: int = Field(default=1, ge=1, le=3)
     request_timeout_seconds: float = Field(default=900, ge=1, le=1800)
 
     @model_validator(mode="after")

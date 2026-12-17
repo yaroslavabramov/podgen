@@ -87,7 +87,7 @@ def test_asr_lost_ack_no_resubmit_and_known_rejection_budget(monkeypatch):
     allow(
         j,
         c,
-        localization_budget=dict(reservation_per_request_usd="0.01", max_cost_usd="0.02", max_requests=2),
+        localization_budget=dict(reservation_per_request_usd="0.01", max_cost_usd="0.02"),
     )
     synthesize(j, c.proposal_id, Synthesis())
     result, asr = localize(j, c, monkeypatch, receipt=HttpReceipt(429, {}, b"reject", 1))
@@ -203,7 +203,7 @@ def test_asr_budget_covers_new_pcm_hash_after_explicit_tts_reprocess(monkeypatch
     allow(
         j,
         c,
-        localization_budget=dict(reservation_per_request_usd="0.01", max_cost_usd="0.01", max_requests=1),
+        localization_budget=dict(reservation_per_request_usd="0.01", max_cost_usd="0.01"),
     )
     speech = Synthesis()
     assert synthesize(j, c.proposal_id, speech) == "synthesized"

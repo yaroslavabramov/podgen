@@ -23,7 +23,6 @@ class FidelityConfigBase(Contract):
     recognition: RecognitionProfile = Field(default_factory=RecognitionProfile)
     credential_env: Text = "FISH_API_KEY"
     price: RecognitionPrice
-    max_requests: Literal[1] = 1
     max_cost_usd: DecimalString = "0.25"
     reservation_usd: DecimalString
     clip_margin_seconds: float = Field(default=1.5, ge=0, le=10)

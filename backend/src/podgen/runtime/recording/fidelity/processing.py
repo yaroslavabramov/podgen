@@ -13,6 +13,7 @@ from podgen.audio.recognition.fish import parse
 from podgen.domain.errors import ContractError
 from podgen.runtime.recording.snapshots import schema_bytes
 
+from .. import exchange_history
 from .contracts import prefix
 
 DERIVED = "audio-fidelity-derived-processing/1"
@@ -25,19 +26,7 @@ def from_receipt(row, receipt_ref):
 
 
 def revisions(journal, audit_id):
-    values, number = [], 1
-    root = prefix(audit_id) + ":processing:"
-    with journal.read_operation():
-        prepared = journal.get(root + "1")
-        while prepared is not None:
-            key = root + str(number)
-            number += 1
-            result, failure, following = journal.get_many(
-                [key + ":result", key + ":failure", root + str(number)]
-            )
-            values.append(dict(key=key, prepared=prepared, result=result, failure=failure))
-            prepared = following
-    return values
+    return exchange_history.revisions(journal, prefix(audit_id))
 
 
 def _schemas(journal, manifest):

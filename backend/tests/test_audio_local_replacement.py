@@ -280,7 +280,7 @@ def test_batch_apply_two_approved_ranges_and_reversed_replay_are_one_version(mon
 
 def test_budget_and_parent_byte_hash_block_before_paid_call(monkeypatch):
     j, c, _ = fixture(monkeypatch)
-    allow(j, c, max_requests=1)
+    allow(j, c, max_cost_usd="0.50")
     denied = Synthesis(HttpReceipt(429, {}, b"refused", 1))
     synthesize(j, c.proposal_id, denied)
     assert synthesize(j, c.proposal_id, denied, retry_reason="Explicit attempt") == "budget_exhausted"

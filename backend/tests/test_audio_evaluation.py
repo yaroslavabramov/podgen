@@ -93,7 +93,7 @@ def test_paid_artistic_retake_does_not_replace_the_first_usable_blind_baseline(m
 
 def test_budget_exhaustion_cannot_send_a_second_attempt(monkeypatch):
     j, c, m, cell = fixture(monkeypatch)
-    c = c.model_copy(update=dict(max_attempts=1))
+    c = c.model_copy(update=dict(max_cost_usd="0.50"))
     transport = Transport()
     assert execute(j, m, cell, c, transport) == "completed"
     assert execute(j, m, cell, c, transport, retake_reason="Another performance") == "budget_exhausted"

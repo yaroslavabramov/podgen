@@ -296,12 +296,6 @@
       "title": "Max Cost Usd",
       "type": "string"
     },
-    "max_attempts": {
-      "default": 20,
-      "minimum": 1,
-      "title": "Max Attempts",
-      "type": "integer"
-    },
     "loudness_lufs": {
       "default": -20,
       "maximum": -14,

@@ -30,10 +30,8 @@ def synthesize(journal, proposal_id, transport, *, retry_reason=None, selection=
         if current == "prepared" and not contextual(payload):
             return "legacy_proposal_requires_contextual_revision"
         if current == "prepared":
-            count, cost = ledger(journal, root)
-            if count >= approval.max_requests or cost + Decimal(
-                approval.reservation_per_request_usd
-            ) > Decimal(approval.max_cost_usd):
+            _, cost = ledger(rows)
+            if cost + Decimal(approval.reservation_per_request_usd) > Decimal(approval.max_cost_usd):
                 return "budget_exhausted"
             credential = os.environ.get(payload["profile"]["credential_env"])
             if not credential:

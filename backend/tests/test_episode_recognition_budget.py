@@ -6,14 +6,16 @@ from podgen.audio.http import HttpReceipt
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.runtime.recording.fidelity import service
-from podgen.runtime.recording.fidelity.budget import BUDGET_KEY, budget
 from podgen.runtime.recording.fidelity.contracts import FidelityConfigV3, prefix
 from podgen.runtime.recording.journal import AudioJournal
 
 
 def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resume(repo, scope, monkeypatch):
     journal = AudioJournal(repo, scope[0], uuid4())
-    journal.put(BUDGET_KEY, budget("0.50"))
+    journal.put(
+        "manifest",
+        dict(contract="episode-audio-render-manifest/1", configuration=dict(max_verification_usd="0.50")),
+    )
     monkeypatch.setenv("FISH_API_KEY", "fixture")
     monkeypatch.setattr(service, "process", lambda *_: ("candidates_generated", {}))
 
@@ -24,7 +26,7 @@ def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resu
             audit_id=uuid4(),
             comparison_run_id=journal.run_id,
             subject=dict(kind=kind, ref=ref),
-            delivery_budget_ref=journal.ref(BUDGET_KEY),
+            delivery_budget_ref=journal.ref("manifest"),
             price=dict(usd_per_audio_minute="0.006", source_url="fixture", checked_at="2026-12-03"),
             max_cost_usd="0.50",
             reservation_usd="0.50",
@@ -59,7 +61,7 @@ def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resu
     assert service.run(journal, master, recognizer) == "candidates_generated"
     assert service.run(journal, master, recognizer) == "candidates_generated"
     assert service.run(journal, retake, recognizer) == "provider_rejected"
-    retry = dict(reason="Provider credit restored", max_total_requests=2, max_total_cost_usd="0.50")
+    retry = dict(reason="Provider credit restored", max_total_cost_usd="0.50")
     assert service.run(journal, retake, recognizer, retry_policy=retry) == "candidates_generated"
     assert service.run(journal, final, recognizer) == "budget_exhausted"
     assert service.run(journal, final, recognizer) == "budget_exhausted"

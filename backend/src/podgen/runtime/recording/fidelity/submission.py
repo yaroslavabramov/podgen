@@ -8,7 +8,7 @@ from .contracts import FidelityConfigV3, prefix
 
 
 def submit(
-    journal, config, manifest, delivery, submitted, policy, reservation, credential, transport, *, wire
+    journal, config, manifest, delivery, submitted, limit, reservation, credential, transport, *, wire
 ):
     root = prefix(config.audit_id)
     key = delivery["key"]
@@ -22,8 +22,7 @@ def submit(
         submitted_at=datetime.now(timezone.utc).isoformat(),
         reservation_usd=reservation,
         request_number=submitted + 1,
-        max_requests=policy["max_total_requests"],
-        max_cost_usd=policy["max_total_cost_usd"],
+        max_cost_usd=limit,
         retry_authorization_ref=journal.ref(key + ":authorization").model_dump(mode="json")
         if delivery["authorization"]
         else None,

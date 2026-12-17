@@ -120,7 +120,7 @@ def test_native_approved_runtime_input_cli_lossless_blind_export_and_resume(
         )
         assert saved["purpose"] == "evaluation" and not saved["production_ready"]
         assert set(saved["reading_refs"]) == {"reader", "fact"}
-    changed = settings.model_copy(update={"max_attempts": 99})
+    changed = settings.model_copy(update={"max_cost_usd": "99"})
     with pytest.raises(Conflict, match="configuration_changed"):
         prepare(journal, changed)
     transport = FakeAudioTransport()

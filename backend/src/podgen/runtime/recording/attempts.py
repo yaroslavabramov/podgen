@@ -106,15 +106,12 @@ def _execute(journal, manifest, cell, config, transport, operation, retake_reaso
     key, receipt = row["key"], row["receipt"]
     if receipt is None:
         count, committed = operation.totals(journal, manifest)
-        if count >= config.max_attempts or committed + Decimal(profile.reservation_usd) > Decimal(
-            config.max_cost_usd
-        ):
+        if committed + Decimal(profile.reservation_usd) > Decimal(config.max_cost_usd):
             budget = dict(
                 contract="audio-budget-block/1",
                 status="budget_exhausted",
                 attempts_submitted=count,
                 cost_or_reservation_usd=str(committed),
-                max_attempts=config.max_attempts,
                 max_cost_usd=config.max_cost_usd,
             )
             if row["budget"] is None:

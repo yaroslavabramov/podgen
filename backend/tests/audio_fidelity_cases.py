@@ -66,8 +66,6 @@ def assert_persisted_fidelity(repo, project, comparison, folder, monkeypatch):
                 *args,
                 "--reason",
                 "Explicit service recovery",
-                "--max-total-requests",
-                "2",
                 "--max-total-cost-usd",
                 "0.04",
             ]

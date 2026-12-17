@@ -166,7 +166,7 @@ def test_started_batch_keeps_its_unsubmitted_finding_and_accepts_reversed_retry(
         assert len(order.speech.calls) == initial + 2
 
 
-def test_old_approval_cannot_authorize_a_retry_even_on_a_new_order(database, reviewed_episode, monkeypatch):
+def test_new_order_cannot_exceed_approved_localization_amount(database, reviewed_episode, monkeypatch):
     from podgen.episodes.production import repair_delivery
 
     order = reviewed_episode
@@ -184,7 +184,7 @@ def test_old_approval_cannot_authorize_a_retry_even_on_a_new_order(database, rev
 
     deliver = repair_delivery.deliver
 
-    def legacy(*args):
+    def single_reservation(*args):
         return deliver(*args[:-1], None)
 
     def stop(*args, **kwargs):
@@ -192,16 +192,12 @@ def test_old_approval_cannot_authorize_a_retry_even_on_a_new_order(database, rev
 
     with isolate_queue(database):
         with monkeypatch.context() as older:
-            older.setattr(repair_delivery, "deliver", legacy)
+            older.setattr(repair_delivery, "deliver", single_reservation)
             older.setattr(repair_delivery.localization, "run", stop)
             reserve()
             assert order.worker.execute(order.queue.claim())["status"] == "interrupted"
-        assert (
-            order.audio.get(prefix(order.proposal) + ":approval")["approval"]["localization_budget"][
-                "max_requests"
-            ]
-            == 1
-        )
+        budget = order.audio.get(prefix(order.proposal) + ":approval")["approval"]["localization_budget"]
+        assert budget["max_cost_usd"] == budget["reservation_per_request_usd"]
         with monkeypatch.context() as refusal:
             refusal.setattr(order.recognizer, "submit", lambda *args: HttpReceipt(429, {}, b"{}", 10))
             reserve()

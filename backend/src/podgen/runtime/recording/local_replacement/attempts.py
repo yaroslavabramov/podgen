@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from podgen.domain.errors import ContractError
 
-from ..exchange_history import attempts, revisions
+from ..exchange_history import revisions
 from ..fidelity.deliveries import rejected as recognition_rejected
 
 
@@ -45,9 +45,9 @@ def state(journal, key):
     return "outcome_unknown" if journal.get(key + ":submit") else "prepared"
 
 
-def ledger(journal, key):
+def ledger(rows):
     count, cost = 0, Decimal(0)
-    for row in attempts(journal, key):
+    for row in rows:
         if row["intent"]:
             count += 1
             result = next((r["result"] for r in reversed(row["processing"]) if r["result"]), None)

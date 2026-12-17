@@ -2,36 +2,40 @@
 
 
 def revisions(journal, key):
-    rows = []
-    number = 1
-    while journal.get(f"{key}:processing:{number}") is not None:
-        where = f"{key}:processing:{number}"
-        rows.append(
-            dict(
-                key=where,
-                prepared=journal.get(where),
-                result=journal.get(where + ":result"),
-                failure=journal.get(where + ":failure"),
+    values, number = [], 1
+    root = key + ":processing:"
+    with journal.read_operation():
+        prepared = journal.get(root + "1")
+        while prepared is not None:
+            key = root + str(number)
+            number += 1
+            result, failure, following = journal.get_many(
+                [key + ":result", key + ":failure", root + str(number)]
             )
-        )
-        number += 1
-    return rows
+            values.append(dict(key=key, prepared=prepared, result=result, failure=failure))
+            prepared = following
+    return values
 
 
 def attempts(journal, key):
     rows = []
-    number = 1
-    while journal.get(f"{key}:attempt:{number}:prepared") is not None:
-        where = f"{key}:attempt:{number}"
-        rows.append(
-            dict(
-                key=where,
-                number=number,
-                prepared=journal.get(where + ":prepared"),
-                intent=journal.get(where + ":submit"),
-                receipt=journal.get(where + ":receipt"),
-                processing=revisions(journal, where),
+    with journal.read_operation():
+        prepared = journal.get(key + ":attempt:1:prepared")
+        while prepared is not None:
+            number = len(rows) + 1
+            where = f"{key}:attempt:{number}"
+            intent, receipt, following = journal.get_many(
+                [where + ":submit", where + ":receipt", f"{key}:attempt:{number + 1}:prepared"]
             )
-        )
-        number += 1
+            rows.append(
+                dict(
+                    key=where,
+                    number=number,
+                    prepared=prepared,
+                    intent=intent,
+                    receipt=receipt,
+                    processing=revisions(journal, where),
+                )
+            )
+            prepared = following
     return rows

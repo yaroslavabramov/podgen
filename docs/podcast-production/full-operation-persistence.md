@@ -30,7 +30,7 @@ provenance and withdrawals before returning a fresh copy. Eviction and restart
 both fall back to the same durable record. Rollback discards pending outputs.
 
 For a hosted model call, the journal writes the intent and checks its delivery,
-episode, grant and applicable request limit in one statement. Only a new,
+episode, grant and spending switch in one statement. Only a new,
 committed intent authorizes dispatch. A received count survives rejection of
 the next submission. Recording a response remains possible after a pause.
 

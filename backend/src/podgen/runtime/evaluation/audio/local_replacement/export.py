@@ -52,7 +52,7 @@ def export_proposal(journal, proposal_id, folder):
                     journal.bytes(revision["key"] + ":result", revision["result"]["decoded_pcm_blob"]),
                 )
     approved = journal.get(root + ":approval")
-    count, cost = ledger(journal, root)
+    count, cost = ledger(rows)
     status = dict(
         proposal_hash=proposal["proposal_hash"],
         approved=approved is not None,

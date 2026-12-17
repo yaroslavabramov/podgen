@@ -71,7 +71,6 @@ class ComparisonConfig(Contract):
     profiles: list[VoiceCandidate]
     fragments: list[Fragment] = Field(min_length=2, max_length=2)
     max_cost_usd: DecimalString
-    max_attempts: int = Field(default=20, ge=1)
     loudness_lufs: float = Field(default=-20, ge=-30, le=-14)
     true_peak_dbtp: float = Field(default=-1, ge=-3, le=-1)
     blind_seed: int = Field(ge=0)

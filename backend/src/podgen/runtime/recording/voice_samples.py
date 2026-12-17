@@ -25,7 +25,6 @@ class VoiceSampleConfig(Contract):
     profile: VoiceCandidate
     source: SynthesisInput
     max_cost_usd: DecimalString
-    max_attempts: Literal[1] = 1
     loudness_lufs: float = -20
     true_peak_dbtp: float = -1
 

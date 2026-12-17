@@ -15,7 +15,7 @@ def test_cli_preserves_operation_result_separately_without_new_network(
     tmp_path, monkeypatch, capsys, blocked
 ):
     j, c, _ = fixture(monkeypatch)
-    allow(j, c, max_requests=1)
+    allow(j, c, max_cost_usd="0.50")
     speech = Synthesis(HttpReceipt(429, {}, b"refused", 1))
     operation = "synthesize"
     extra = []

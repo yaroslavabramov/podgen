@@ -69,10 +69,8 @@ def parser():
             child.add_argument("--proposal-hash", required=True)
             child.add_argument("--reservation-usd", required=True)
             child.add_argument("--max-cost-usd", required=True)
-            child.add_argument("--max-requests", type=int, default=1)
             child.add_argument("--asr-reservation-usd")
             child.add_argument("--asr-max-cost-usd")
-            child.add_argument("--asr-max-requests", type=int, default=1)
         if op in ("retry", "reprocess"):
             child.add_argument("--stage", choices=("tts", "asr"), default="tts")
         if op in ("approve", "retry", "reprocess"):
@@ -132,13 +130,11 @@ def execute(journal, args):
             reason=args.reason,
             reservation_per_request_usd=args.reservation_usd,
             max_cost_usd=args.max_cost_usd,
-            max_requests=args.max_requests,
         )
         if contextual(proposal["payload"]):
             value["localization_budget"] = dict(
                 reservation_per_request_usd=args.asr_reservation_usd,
                 max_cost_usd=args.asr_max_cost_usd,
-                max_requests=args.asr_max_requests,
             )
         approve(journal, args.proposal_id, value)
     elif op in ("synthesize", "resume", "retry", "reprocess"):
