@@ -67,7 +67,7 @@ def test_wrong_repair_parent_root_request_or_result_is_rejected(monkeypatch, wro
     elif wrong == "cycle":
         leaf["parent_invocation_id"] = leaf["invocation_id"]
     elif wrong == "parent-index":
-        leaf["parent_attempt_index"] = leaf["attempt_index"]
+        root["attempt_index"] = leaf["attempt_index"]
     elif wrong == "root-run":
         root["run_id"] = uuid4()
     elif wrong == "root-stage":

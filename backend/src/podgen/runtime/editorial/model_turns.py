@@ -1,6 +1,6 @@
 """Durable physical turns; the semantic stage and operational attempt lineage do not change."""
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.contracts.common import RuntimeRef
 
 
 def rows(journal, root):
@@ -30,32 +30,13 @@ class EventHistory:
     """Invocation-local immutable event cache; each relevant receipt is loaded at most once."""
 
     KINDS = {
-        "provider_response",
         "source_tool_call",
         "source_tool_result",
-        "source_tools_final_response",
     }
 
     def __init__(self, journal, root):
         self.journal = journal
         self.records = events(journal, root, kinds=self.KINDS)
-
-    def provider_response(self, turn_index):
-        return next(
-            (
-                row
-                for row in reversed(self.records)
-                if row["event_kind"] == "provider_response"
-                and row["data"].get("source_turn_index") == turn_index
-            ),
-            None,
-        )
-
-    def response_ref(self, turn_index):
-        row = self.provider_response(turn_index)
-        if row:
-            return RuntimeRef(record_kind="tool_execution", record_id=row["_record_id"])
-        return None
 
     def of_kind(self, kind):
         return [record for record in self.records if record["event_kind"] == kind]
@@ -71,9 +52,9 @@ class EventHistory:
 
 
 class TurnJournal:
-    def __init__(self, journal, root, index, *, history=None, ledger=None):
+    def __init__(self, journal, root, index, *, saved=None):
         self.journal, self.root, self.index = journal, root, index
-        self.history, self.ledger = history, ledger
+        self.saved = saved
 
     def __getattr__(self, name):
         return getattr(self.journal, name)
@@ -129,20 +110,6 @@ class TurnJournal:
         phase.commit()
         return ref
 
-    def last_response(self, invocation):
-        with self.journal.read_operation():
-            if self.history is not None:
-                record = self.history.provider_response(self.index)
-            else:
-                records = events(self.journal, self.root, kinds={"provider_response"})
-                record = next(
-                    (r for r in reversed(records) if r["data"].get("source_turn_index") == self.index), None
-                )
-            if record is None:
-                return None
-            ref = RuntimeRef(record_kind="tool_execution", record_id=record["_record_id"])
-            return self.journal.read_blob(ref, BlobRef.model_validate(record["response_blob"]))
-
 
 def charged(row):
     from .provider_rejections import refused_without_generation
@@ -151,12 +118,20 @@ def charged(row):
 
 
 def usage(journal, root, output_limit):
-    selected = [row for row in rows(journal, root) if charged(row)]
-    return dict(
-        input=sum(row["input_tokens"] or 0 for row in selected),
-        output=sum(
-            row["output_tokens"] if row["output_tokens"] is not None else output_limit for row in selected
-        ),
-        known_output=sum(row["output_tokens"] or 0 for row in selected),
-        unknown=any(row["output_tokens"] is None for row in selected),
-    )
+    return summarize(rows(journal, root), output_limit)
+
+
+def summarize(turns, output_limit):
+    usage = dict(input=0, output=0, known_output=0, unknown=False)
+    for row in turns:
+        accumulate(usage, row, output_limit)
+    return usage
+
+
+def accumulate(usage, row, output_limit):
+    if charged(row):
+        output = row.get("output_tokens")
+        usage["input"] += row.get("input_tokens") or 0
+        usage["output"] += output if output is not None else output_limit
+        usage["known_output"] += output or 0
+        usage["unknown"] |= output is None

@@ -39,7 +39,7 @@ def test_validation_failure_preserves_paid_turn_and_archives_the_rejected_reply_
     before = journal.execution.current_head(root["run_id"])
     result = StageCompletion(journal, root)
     result.response = final_response(
-        journal, root, turn, response, {}, dict(input=100, known_output=10, unknown=False)
+        journal, root, model_turns.rows(journal, root)[0], dict(input=100, known_output=10, unknown=False)
     )
     result.reject(code="invalid_role_output")
     cold = WritingJournal(repo, scope[0])
@@ -49,8 +49,20 @@ def test_validation_failure_preserves_paid_turn_and_archives_the_rejected_reply_
     failed = cold.invocation(root["run_id"], "draft")
     assert failed["status"] == "validation_failed" and failed["output_record_id"] is None
     assert model_turns.rows(cold, failed)[0]["status"] == "response_completed"
-    assert json.loads(cold.last_response(failed))["id"] == response["id"]
+    assert json.loads(cold.last_response(failed)) == response
+    assert failed["response_record_id"] == str(cold.events(failed)[-2]["record_id"])
     assert [event["event_kind"] for event in cold.events(failed)][-2:] == [
-        "source_tools_final_response",
+        "provider_response",
         "output_validation_error",
     ]
+
+
+def test_restart_charges_known_usage_and_reserves_only_unresolved_calls():
+    completed = dict(status="response_completed", submitted=True, input_tokens=80, output_tokens=20)
+    pending = dict(
+        status="submitting", submitted=True, input_tokens=100, output_tokens=None, provider_response_id=None
+    )
+    refused = dict(pending, status="failed", failure_code="credit_refusal")
+    assert model_turns.summarize([completed, refused, pending], 1000) == dict(
+        input=180, output=1020, known_output=20, unknown=True
+    )

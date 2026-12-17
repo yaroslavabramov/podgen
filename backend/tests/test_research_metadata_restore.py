@@ -45,6 +45,10 @@ def test_cold_restore_reuses_provenance_discards_bodies_and_rechecks_withdrawal(
         memory.request(memory.root),
         dict(provenance=provenance.model_dump(mode="json"), profile_ref=profile.model_dump(mode="json")),
     )
+    # Exercise restoration of large results in a single window. The local
+    # tokenizer sees the complete transcript of twenty synthetic passages.
+    model.context_limit = 2_000_000
+    limits.max_total_input_tokens = 2_000_000
     full = "FULL DURABLE WORKING STATE " * 10000
     corpus._materials = SimpleNamespace(runtime_admissions=[])
     corpus.refresh = lambda: None

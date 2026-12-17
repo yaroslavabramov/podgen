@@ -1,31 +1,21 @@
 """One atomic semantic result and completion, recoverable without repeating inference."""
 
-import json
 from uuid import UUID
 
 from podgen.domain.errors import ContractError
 from podgen.persistence.private_journal.contracts import SemanticResult
-from podgen.runtime.models.contracts import WireReply
 
 
-def final_response(journal, root, turn, response, metadata, usage, *, archived=False):
-    """The provider receipt is already durable. Stage only the logical role reply."""
-    tokens = dict(
-        input_tokens=usage["input"], output_tokens=None if usage["unknown"] else usage["known_output"]
-    )
+def final_response(journal, root, turn, usage):
+    """A role points to the exact response of its last model turn."""
     phase = journal.publication(root)
-    if not archived:
-        final = dict(response, metadata=metadata, usage=tokens)
-        phase.event(
-            "source_tools_final_response",
-            reply=WireReply(json.dumps(final, ensure_ascii=False, allow_nan=False).encode()),
-            data=dict(
-                provider_response_id=response["id"],
-                turn_index=turn["turn_index"],
-                turn_id=str(turn["invocation_id"]),
-            ),
-        )
-    phase.transition("response_completed", provider_id=response["id"], **tokens)
+    phase.transition(
+        "response_completed",
+        provider_id=turn["provider_response_id"],
+        response_record_id=turn["response_record_id"],
+        input_tokens=usage["input"],
+        output_tokens=None if usage["unknown"] else usage["known_output"],
+    )
     return phase
 
 

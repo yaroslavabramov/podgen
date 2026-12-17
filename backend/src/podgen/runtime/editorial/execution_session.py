@@ -17,7 +17,6 @@ class ExecutionSession:
     def __init__(self, repo, project):
         self.repo, self.project = repo, project
         self.sets = {}
-        self._physical = None
         self._issued = None
         self._inputs = {}
         self._head_run, self._head = None, None
@@ -147,16 +146,6 @@ class ExecutionSession:
 
     def publish(self, operation):
         return archive_write(self.repo, self.project, operation)
-
-    def remember_physical(self, run_id, root_id, row, snapshot):
-        from .physical_turn import descriptor
-
-        self._physical = run_id, root_id, row["turn_index"], descriptor(row), snapshot
-
-    def current_physical(self, run_id, root_id, index):
-        if self._physical and self._physical[:3] == (run_id, root_id, index):
-            return self._physical[3:]
-        return None
 
     def remember_input_roots(self, run_id):
         self._inputs[run_id] = {

@@ -31,11 +31,6 @@ def test_appended_metadata_indexes_are_constant_cost_and_never_cache_full_workin
     assert "FULL WORKING STATE" not in repr(vars(history))
     raw = history.for_call("source_tool_result", 79)[0]
     assert raw["data"]["result"]["passage"]["text"] == full and journal.read_count == before + 1
-    before_response = journal.read_count
-    assert history.provider_response(79)["data"]["full"] == full
-    assert journal.read_count == before_response + 1
-    assert history.provider_response(80) is None
-    assert journal.read_count == before_response + 1
     restored = ResearchHistory(journal, journal.root)
     assert restored.receipts == history.receipts
     assert restored.for_call("source_tool_result", 79)[0] == raw

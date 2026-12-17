@@ -22,6 +22,16 @@ A rollback discards all of them. An event alone cannot change a role.
 The archive has no copy of the step update. Restoring the database requires
 the state tables as well as the evidence.
 
+## Role execution
+
+Research, tool calls and dialogue recording use the same model turn executor.
+Each turn stores its request and the ID of the provider response record. Tool
+calls reference that record directly. The role stores aggregate usage and
+points to the final turn’s original response, including its original metadata.
+If the worker stops before publishing the role result, the next worker loads
+the saved turns and resumes from the completed work. A late response can settle
+usage without reopening a superseded attempt.
+
 ## External calls
 
 1. Estimate the serialized request locally with tiktoken (o200k_base). This
@@ -58,7 +68,7 @@ and keeps request and response bodies separate from project storage.
 The API reads published results. Only workers and restore operators can read
 private writing records and provider bytes. Migration 0073 removes redundant
 validation certificates for published scripts. Submission flags,
-failure codes and required reservations are part of each new step descriptor.
+failure codes, response record IDs and required reservations are part of each new step descriptor.
 Start new runs after upgrading. Prior development runs lack this state.
 Stop old writers and back up the database before upgrading.
 Rollback requires restoring that backup with the previous application.

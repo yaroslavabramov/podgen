@@ -26,7 +26,6 @@ def _header(case, stage, index=0, parent=None):
         request_record_id=case.request.record_id,
         attempt_index=index,
         parent_invocation_id=parent,
-        parent_attempt_index=0 if parent else None,
         attempt_kind="input_budget_retry" if parent else "role",
         operation_kind="role",
         provider_response_id=None,

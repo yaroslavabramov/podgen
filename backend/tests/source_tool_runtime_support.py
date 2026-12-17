@@ -38,7 +38,6 @@ class MemoryJournal:
         self.roots = {self.root["invocation_id"]: self.root}
         self.repo = Repository(None, None, uuid4(), purpose="evaluation")
         self.execution = SimpleNamespace(
-            remember_physical=lambda *args: None,
             take_first_start=lambda _: None,
             invocation=lambda _: None,
             prepare=lambda *args, **kwargs: None,
@@ -133,6 +132,8 @@ class MemoryJournal:
             record["response_blob"] = self.blob(reply.body).model_dump(mode="json")
             record["provider_http_status"] = reply.status_code
         self.records[ref.record_id] = record
+        if kind == "provider_response":
+            root["response_record_id"] = str(ref.record_id)
         self.receipts.append(
             dict(
                 record_id=ref.record_id,
@@ -142,6 +143,10 @@ class MemoryJournal:
             )
         )
         return ref
+
+    from podgen.runtime.editorial.journal import WritingJournal
+
+    last_response = WritingJournal.last_response
 
     def transition(self, row, status, **kwargs):
         if row["invocation_id"] in self.roots:
@@ -208,11 +213,9 @@ class MemoryPublication(Publication):
         self.finished = True
         for callback in self.event_callbacks.values():
             callback()
-        ledger = getattr(self.owner, "ledger", None)
-        if ledger is not None:
-            ledger.committed(result)
+        if isinstance(self.owner, model_turns.TurnJournal):
             if result.get("submitted"):
-                usage = ledger.usage()
+                usage = model_turns.usage(journal, self.owner.root, 0)
                 journal.roots[self.owner.root["invocation_id"]].update(
                     status=result["status"]
                     if result["status"] in ("failed", "validation_failed", "outcome_unknown")
@@ -229,7 +232,7 @@ def install_memory_turns(monkeypatch):
         def publication(self, invocation):
             return MemoryPublication(self, invocation)
 
-        def stage_prepare(self, body, *, admission_refs=(), original_record=None):
+        def stage_prepare(self, body, *, admission_refs=(), original_record=None, retained=None):
             turn = self.prepare(body)
             phase = self.publication(turn)
             return (

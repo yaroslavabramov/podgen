@@ -11,13 +11,3 @@ class LinearMetadataHistory(ResearchHistory):
             if record["data"]["next_turn"] == next_turn:
                 return from_record(reference, record)
         return None
-
-    def provider_response(self, turn_index):
-        return next(
-            (
-                record
-                for record in reversed(self.of_kind("provider_response"))
-                if record["data"].get("source_turn_index") == turn_index
-            ),
-            None,
-        )

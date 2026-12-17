@@ -31,9 +31,23 @@ def test_reading_exceeds_old_turn_and_call_limits_and_recovers_final_publication
         gateway = ModelGateway(
             journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
         )
-        assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
+        from podgen.runtime.editorial.journal_completion import StageCompletion
+
+        pending = StageCompletion(journal, journal.root)
+        assert (
+            gateway.invoke(
+                journal.root.copy(),
+                profile,
+                limits=limits,
+                totals=dict(input=0, output=0),
+                guard=lambda: None,
+                completion=pending,
+            )
+            == '{"answer":"done"}'
+        )
         assert len(corpus.calls) == 26 and len(sent) == 27
-        journal.root["status"] = "tool_running"  # crash after final event, before aggregate/status
+        # Lose the pending role publication, keeping the committed provider reply.
+        assert journal.root["status"] == "tool_running" and "response_record_id" not in journal.root
         assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
         assert journal.root["status"] == "response_completed"
         assert len(sent) == 27 and len(corpus.calls) == 26
@@ -224,9 +238,7 @@ def test_pending_material_request_resumes_the_same_paid_response(monkeypatch):
         )
         with pytest.raises(RunFailure, match="source_material_handoff_pending"):
             invoke(gateway, journal.root, profile, limits)
-        assert len(sent) == 1 and not any(
-            event["event_kind"] == "source_tools_final_response" for event in journal.receipts
-        )
+        assert len(sent) == 1 and not journal.root.get("response_record_id")
         resolver.pending = False
         assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
     assert len(sent) == 2 and len(operations) == 2 and len(set(operations)) == 1

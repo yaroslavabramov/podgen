@@ -222,8 +222,6 @@ def test_empty_physical_observation_preserves_warm_and_cold_status(repo, scope, 
     row = phase.commit()
     assert row["status"] == status
     assert _coordinator(head(repo, scope[0], root["run_id"])) == _coordinator(before)
-    cached, _ = journal.execution.current_physical(root["run_id"], root["invocation_id"], 0)
-    assert cached["status"] == status
     fresh = WritingJournal(repo, scope[0])
     restored = fresh.invocation(root["run_id"], "draft")
     assert restored["status"] == status
@@ -240,3 +238,48 @@ def test_empty_physical_observation_preserves_warm_and_cold_status(repo, scope, 
             .one()
         )
     assert saved["checkpoint_kind"] == "observation"
+
+
+@pytest.mark.parametrize("delivered_late", [False, True])
+def test_recovery_points_to_one_completed_reply_after_reopening(repo, scope, delivered_late):
+    from tests.support.source_tool_runtime import final
+
+    journal, root, _, _, _, _, manifest, profile, limits, _ = setup(repo, scope)
+    body = journal.request(root)
+    first = dict(id="resp_recovered", model=body["model"], metadata=body["metadata"], status="in_progress")
+    completed = WireReply(
+        json.dumps(
+            dict(first, status="completed", output=[final()], usage=dict(input_tokens=75, output_tokens=9))
+        ).encode()
+    )
+    reads = []
+
+    def retrieve(identity):
+        reads.append(identity)
+        return completed
+
+    provider = SimpleNamespace(
+        submit=lambda *a, **kw: WireReply(json.dumps(first).encode()), retrieve=retrieve
+    )
+    gateway = ModelGateway(journal, lambda _: provider)
+    with pytest.raises(RunFailure, match="response_not_retrievable"):
+        run(gateway, root, profile, limits, manifest_snapshot=manifest)
+    current = journal.invocation(root["run_id"], root["stage"])
+    if delivered_late:
+        gateway._archive_reply(current, completed, body)
+        current = journal.invocation(root["run_id"], root["stage"])
+    recovered = resume_current(
+        journal,
+        SimpleNamespace(run_id=root["run_id"]),
+        attempts=[current],
+        gateway=gateway,
+        load_profile=lambda *_: profile,
+        guard=lambda: None,
+    )
+    fresh = WritingJournal(repo, scope[0])
+    saved = fresh.invocation(root["run_id"], root["stage"])
+    assert saved["status"] == recovered["status"] == "response_completed"
+    assert fresh.last_response(saved) == completed.body
+    assert saved["input_tokens"] == 75 and saved["output_tokens"] == 9
+    assert reads == ([] if delivered_late else ["resp_recovered"])
+    assert sum(e["event_kind"] == "provider_response" for e in fresh.events(saved)) == 2

@@ -29,6 +29,7 @@ def stage_candidate(phase, body, index, original, *, admission_refs=()):
         output_record_id=None,
         attempt_index=0,
     )
+    turn.pop("response_record_id", None)
     context = dict(
         original["context"],
         source_tool_turn=dict(root_invocation_id=str(root["invocation_id"]), turn_index=index),
@@ -54,24 +55,20 @@ def stage_candidate(phase, body, index, original, *, admission_refs=()):
         context_overrides=overrides,
     )
     phase.record(canonical, record_id=ref.record_id, replay=True)
-    phase.physical, phase.request_snapshot = descriptor(turn), (body, record)
+    phase.physical = descriptor(turn)
     return turn, (body, record)
 
 
-def stage_prepare(owner, body, *, admission_refs=(), original_record=None):
+def stage_prepare(owner, body, *, admission_refs=(), original_record=None, retained=None):
     execution = owner.journal.execution
-    cached = execution.current_physical(owner.root["run_id"], owner.root["invocation_id"], owner.index)
-    if cached:
-        previous = invocation(owner.root, cached[0])
-    elif owner.ledger is not None and owner.index not in owner.ledger.rows:
-        # The database enforces one submit per turn even for concurrent deliveries.
-        previous = None
-    else:
+    if owner.saved is None:
         previous = owner._row()
+    else:
+        saved = owner.saved.get(owner.index)
+        previous = invocation(owner.root, saved) if saved else None
     if previous is not None:
-        snapshot = cached[1] if cached else None
-        saved_body = snapshot[0] if snapshot else owner.journal.request(previous)
-        if saved_body != body:
+        snapshot = retained or owner.journal.request_snapshot(previous)
+        if snapshot[0] != body:
             raise Conflict("source_tool_turn_request_changed")
         return previous, None, snapshot
     execution.prepare(owner.root["run_id"], evaluation=admission_refs)

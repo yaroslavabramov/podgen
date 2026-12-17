@@ -18,7 +18,6 @@ def row(index, kind="role", parent=None, status="tool_running"):
         operation_kind="role",
         status=status,
         parent_invocation_id=parent["invocation_id"] if parent else None,
-        parent_attempt_index=parent["attempt_index"] if parent else None,
     )
 
 

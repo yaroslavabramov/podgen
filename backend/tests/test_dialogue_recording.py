@@ -216,7 +216,7 @@ def test_final_response_and_output_retry_as_one_checkpoint(repo, scope, producer
         if command.semantic_result.payload.get("stage") == "draft":
             attempt.append(command.attempt_id)
             assert command.kind == "attempt_output"
-            assert [v["payload"]["event_kind"] for v in command.views] == ["source_tools_final_response"]
+            assert not command.views and command.state["response_record_id"]
             raise RuntimeError("SYNTHETIC interrupted role publication")
         return publish(repository, tx, project, command)
 
@@ -251,6 +251,11 @@ def test_final_response_and_output_retry_as_one_checkpoint(repo, scope, producer
     journal = WritingJournal(repo, scope[0])
     draft = journal.invocation(UUID(runner.progress["writing_run_id"]), "draft")
     assert draft["status"] == "completed"
-    assert json.loads(journal.last_response(draft))["usage"] == dict(
-        input_tokens=draft["input_tokens"], output_tokens=draft["output_tokens"]
-    )
+    from podgen.runtime.editorial import model_turns
+
+    turns = model_turns.rows(journal, draft)
+    assert draft["response_record_id"] == turns[-1]["response_record_id"]
+    usage = json.loads(journal.last_response(draft))["usage"]
+    for key in ("input_tokens", "output_tokens"):
+        assert usage[key] == turns[-1][key]
+        assert draft[key] == sum(t[key] for t in turns)

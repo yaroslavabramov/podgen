@@ -27,7 +27,7 @@ def resolve_structured(
     response,
     profile,
     call_index,
-    turn,
+    step,
     guard,
     *,
     runtime_texts=None,
@@ -36,13 +36,14 @@ def resolve_structured(
 
     runtime_texts = runtime_texts if runtime_texts is not None else legacy()
 
+    turn = step["turn_index"]
     calls = [
         structured_call(request, turn, position, anchored=proxy.anchored)
         for position, request in enumerate(requests)
     ]
     results = []
     for request, call in zip(requests, calls, strict=True):
-        result = execute_tool(gateway.journal, root, proxy, contract, call, call_index, turn, guard, history)
+        result = execute_tool(gateway.journal, root, proxy, contract, call, call_index, step, guard, history)
         results.append(dict(request=request, result=result))
         if not any(
             row["data"].get("turn_index") == turn and row["data"].get("request_hash") == digest(request)

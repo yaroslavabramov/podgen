@@ -4,13 +4,24 @@ import json
 from copy import deepcopy
 from uuid import uuid5
 
-from podgen.domain.errors import Conflict, ContractError, RunFailure
+from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.editorial import model_turns
-from podgen.runtime.editorial.invocation.tool_execution import account_usage, execute_tool, parse_tool_calls
-from podgen.runtime.editorial.journal_completion import final_response
+from podgen.runtime.editorial.invocation.tool_execution import execute_tool, parse_tool_calls
 
 
 def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
+    journal = gateway.journal
+    if root["status"] in ("failed", "validation_failed", "outcome_unknown"):
+        gateway._fail(root, "invocation_requires_new_attempt_or_reconciliation", status=root["status"])
+    if root["status"] == "response_completed":
+        from podgen.runtime.requests.source_tool_contract import quick_search
+
+        response = json.loads(journal.last_response(root))
+        return gateway._output_text(
+            root, response, web_search=quick_search(contract, root["stage"], profile.provider)
+        ), None
+    if gateway.source_corpus is None:
+        raise ContractError("source_tool_corpus_missing")
     if contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8"):
         from podgen.runtime.editorial.invocation.research_tool_gateway import invoke
 
@@ -24,11 +35,6 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
             guard=guard,
             manifest_snapshot=manifest_snapshot,
         )
-    journal = gateway.journal
-    if root["status"] in ("failed", "validation_failed", "outcome_unknown"):
-        gateway._fail(root, "invocation_requires_new_attempt_or_reconciliation", status=root["status"])
-    if gateway.source_corpus is None:
-        raise ContractError("source_tool_corpus_missing")
     from podgen.runtime.editorial.source_tool_recovery import continuation, turn_input_policy
 
     start_turn, prefix_receipts = continuation(journal, root)
@@ -47,9 +53,19 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         raise Conflict("source_tool_request_contract_changed")
     conversation = deepcopy(original["input"])
     history = model_turns.EventHistory(journal, root)
-    from podgen.runtime.editorial.turn_ledger import TurnLedger
+    from .turns import ModelTurns
 
-    ledger = TurnLedger(journal, root, profile.output_limit)
+    turns = ModelTurns(
+        gateway,
+        root,
+        profile,
+        limits=limits,
+        totals=totals,
+        guard=guard,
+        manifest=manifest_snapshot,
+        input_policy=input_policy,
+        original_record=original_record,
+    )
     call_ids = {record["data"]["call_id"] for record in prefix_receipts}
     call_index = len(prefix_receipts)
     for index in range(start_turn, contract["max_model_turns"]):
@@ -67,57 +83,13 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         from podgen.runtime.models.research_cache_layout import mark_turn
 
         mark_turn(body)
-        turn_journal = model_turns.TurnJournal(journal, root, index, history=history, ledger=ledger)
-        turn, prepared_phase, request_snapshot = turn_journal.stage_prepare(
-            body,
-            original_record=original_record,
-            admission_refs=getattr(guard, "admission_refs", lambda: [])(),
-        )
-        # Current turn is not included twice when resuming an already submitted step.
-        prior = ledger.before(index)
-        physical = type(gateway)(
-            turn_journal,
-            gateway.provider_factory,
-            sleep=gateway.sleep,
-            poll_seconds=gateway.poll_seconds,
-            total_input_ceiling=gateway.total_input_ceiling,
-            cost_limit_microusd=gateway.cost_limit_microusd,
-        )
-        try:
-            response = physical.invoke_once(
-                turn,
-                profile,
-                limits=limits,
-                totals=dict(
-                    input=totals["input"] + prior["input"], output=totals["output"] + prior["output"]
-                ),
-                guard=guard,
-                full_response=True,
-                prepared_phase=prepared_phase,
-                request_snapshot=request_snapshot,
-                manifest_snapshot=manifest_snapshot,
-                input_limits=input_policy.get(index, input_policy[None]),
-            )
-        except RunFailure as error:
-            account_usage(journal, root, ledger)
-            current = model_turns.rows(journal, root)[-1]
-            journal.transition(root, current["status"])
-            raise RunFailure(error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]) from None
-        usage = account_usage(journal, root, ledger)
+        response = turns.invoke(index, body)
         calls = parse_tool_calls(response)
         if final_turn and calls:
             gateway._fail(root, "tool_call_after_tools_closed", status="validation_failed")
         if not calls:
             text = gateway._output_text(root, response)
-            return text, final_response(
-                journal,
-                root,
-                turn,
-                response,
-                original["metadata"],
-                usage,
-                archived=bool(history.of_kind("source_tools_final_response")),
-            )
+            return text, turns.finish()
         if call_index + len(calls) > contract["max_tool_calls"]:
             gateway._fail(root, "source_tool_call_limit_exceeded", status="validation_failed")
         if profile.provider == "anthropic":
@@ -133,7 +105,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
                 raise ContractError("duplicate_provider_tool_call_id")
             call_ids.add(call["call_id"])
             result = execute_tool(
-                journal, root, gateway.source_corpus, contract, call, call_index, index, guard, history
+                journal, root, gateway.source_corpus, contract, call, call_index, turns.last, guard, history
             )
             conversation.append(
                 dict(

@@ -6,9 +6,9 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 
 FIELDS = {
+    "source_context_deferred_exchange": (),
     "source_web_search": ("turn_index",),
     "source_context_segment": ("next_turn", "checkpoint_call_index"),
-    "provider_response": ("source_turn_index",),
     "source_tool_call": ("turn_index", "call_index", "call_id", "name"),
     "source_tool_result": ("turn_index", "call_index", "call_id", "name"),
     "source_structured_material_request": ("turn_index", "request_hash"),
@@ -53,7 +53,7 @@ def stream(journal, roots):
 
     fields = {field for values in FIELDS.values() for field in values}
     for root in roots:
-        for reference, kind, record in records(journal, root, fields):
+        for reference, kind, record in records(journal, root, fields, FIELDS):
             if (
                 record["event_kind"] != kind
                 or record["invocation_id"] != str(root["invocation_id"])

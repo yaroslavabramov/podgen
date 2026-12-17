@@ -22,7 +22,7 @@ def _private_projection(fields):
                 'search_delivery_identity',c.payload->'data'->'search_delivery_identity'))) AS record"""
 
 
-def records(journal, root, fields):
+def records(journal, root, fields, kinds):
     projection = _private_projection(fields)
     repo, project = journal.repo, journal.project
     cursor, position, end = 0, -1, None
@@ -37,7 +37,7 @@ def records(journal, root, fields):
                         WHERE project_id=:p AND run_id=:r AND attempt_id=:a)) AS last_revision,
                     {projection}""",
                 """e.run_id=:r AND e.attempt_id=:a AND (e.revision,c.position)>(:cursor,:position)
-                AND (CAST(:end AS bigint) IS NULL OR e.revision<=:end) AND c.event_kind IS NOT NULL
+                AND (CAST(:end AS bigint) IS NULL OR e.revision<=:end) AND c.event_kind=ANY(CAST(:kinds AS text[]))
                 ORDER BY e.revision,c.position LIMIT :batch""",
                 r=root["run_id"],
                 a=root["invocation_id"],
@@ -45,6 +45,7 @@ def records(journal, root, fields):
                 position=position,
                 end=end,
                 batch=BATCH,
+                kinds=list(kinds),
             )
             if not rows:
                 access.run_access(repo, tx, project, root["run_id"])

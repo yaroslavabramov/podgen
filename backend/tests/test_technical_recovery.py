@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import httpx2
 import pytest
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.runtime.editorial import model_turns
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
@@ -20,15 +19,6 @@ from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.source_tool_runtime_support import MemoryJournal
 from tests.support.source_tool_recovery import invoke, prepare
 from tests.support.source_tool_runtime import call, final
-
-
-class Journal(MemoryJournal):
-    def last_response(self, row):
-        for event in reversed(self.events(row)):
-            if event["event_kind"] == "provider_response":
-                ref = RuntimeRef(record_kind="tool_execution", record_id=event["record_id"])
-                return self.read_blob(ref, BlobRef.model_validate(self.read(ref)["response_blob"]))
-        return None
 
 
 class Provider:
@@ -63,7 +53,7 @@ def plain(faults=1):
     body = dict(
         model="test", instructions="Pinned instructions", input=[], metadata=dict(test="same"), store=False
     )
-    journal = Journal(dict(stages=["draft"]), body)
+    journal = MemoryJournal(dict(stages=["draft"]), body)
     journal.records[journal.root["request_record_id"]]["context"] = dict(profile_ref={"saved": "profile"})
     provider = Provider(faults)
     profile = SimpleNamespace(
@@ -247,6 +237,7 @@ def test_completed_archive_is_reused_after_lost_projection_update_without_provid
     assert row["status"] == "response_completed"
     assert invoke(gateway, row, profile, limits) == '{"answer":"done"}'
     assert len(provider.sent) == len(journal.roots) == 1 and not provider.reads
+    assert sum(e["event_kind"] == "provider_response" for e in journal.events(row)) == 1
 
 
 @pytest.mark.parametrize(

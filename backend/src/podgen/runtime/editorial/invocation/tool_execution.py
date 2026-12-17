@@ -7,21 +7,9 @@ from functools import partial
 from jsonschema import Draft202012Validator, ValidationError
 
 from podgen.domain.canonical import load_unique_json
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
 from podgen.runtime.editorial.material_handoff import MaterialPending
-
-
-def account_usage(journal, root, ledger):
-    value = ledger.usage()
-    if value["input"] > 2**63 - 1 or value["known_output"] > 2**63 - 1:
-        phase = journal.publication(root)
-        phase.event("failure", data=dict(code="run_token_usage_overflow", status="validation_failed"))
-        phase.transition("validation_failed")
-        phase.commit()
-        raise RunFailure(
-            "run_token_usage_overflow", run_id=root["run_id"], invocation_id=root["invocation_id"]
-        )
-    return value
 
 
 def valid_identifier(value, *, max_bytes):
@@ -71,7 +59,8 @@ def parse_tool_calls(response, *, web_search=False):
     return calls
 
 
-def execute_tool(journal, root, corpus, contract, call, index, turn, guard, history):
+def execute_tool(journal, root, corpus, contract, call, index, step, guard, history):
+    turn = step["turn_index"]
     saved = history.for_call("source_tool_result", index)
     if saved:
         data = saved[0]["data"]
@@ -96,9 +85,7 @@ def execute_tool(journal, root, corpus, contract, call, index, turn, guard, hist
         raw_arguments=call["arguments"],
         arguments=arguments,
     )
-    provider_ref = history.response_ref(turn)
-    if provider_ref is None:
-        raise ContractError("source_tool_provider_response_missing")
+    provider_ref = RuntimeRef(record_kind="tool_execution", record_id=step["response_record_id"])
     data.update(
         provider_response_ref=provider_ref.model_dump(mode="json"),
         arguments_hash=hashlib.sha256(call["arguments"].encode()).hexdigest(),
@@ -117,17 +104,7 @@ def execute_tool(journal, root, corpus, contract, call, index, turn, guard, hist
         phase.event("source_tool_call", data=data, history=history)
         phase.commit(guard=guard)
     elif intents:
-        saved_data = intents[0]["data"]
-        expected = (
-            data
-            if intents[0].get("journal_version")
-            else {
-                key: value
-                for key, value in data.items()
-                if key not in ("provider_response_ref", "arguments_hash")
-            }
-        )
-        if saved_data != expected:
+        if intents[0]["data"] != data:
             raise Conflict("source_tool_call_changed")
     definition = next((tool for tool in contract["definitions"] if tool.get("name") == call["name"]), None)
     if definition is None:

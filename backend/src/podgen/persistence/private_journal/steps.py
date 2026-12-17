@@ -61,12 +61,22 @@ def changes(project, step, revision):
                     ("outcome_unknown", "completed", "failed", "validation_failed")
                 )
                 totals = {k: v for k, v in change.items() if k in ("input_tokens", "output_tokens")}
+                pending = dict(totals)
+                if change.get("status") == "response_completed":
+                    pending["response_record_id"] = change["response_record_id"]
                 yield (
                     update(roles)
                     .where(*(roles.c[k] == v for k, v in attempt.items()))
                     .values(
                         descriptor=roles.c.descriptor.concat(
-                            case((locked, archive_json(totals)), else_=archive_json(change))
+                            case(
+                                (
+                                    roles.c.descriptor["status"].astext == "outcome_unknown",
+                                    archive_json(pending),
+                                ),
+                                (locked, archive_json(totals)),
+                                else_=archive_json(change),
+                            )
                         ),
                         revision=case((locked, roles.c.revision), else_=revision),
                     )

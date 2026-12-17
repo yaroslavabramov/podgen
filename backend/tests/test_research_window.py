@@ -36,6 +36,7 @@ def test_work_and_checkpoint_reservations_use_their_respective_windows():
 def test_actual_tool_result_fits_or_remains_reopenable_after_checkpoint(monkeypatch, oversized, retry):
     journal, profile, limits, corpus = research_setup(monkeypatch)
     journal.root["stage"] = "fact-review"
+    journal.snapshot["stages"] = ["fact-review"]
     profile.context_limit = 200000
     body = bind(
         journal.request(journal.root), "fact-review", profile, journal.snapshot["source_tool_contract"]
@@ -114,6 +115,7 @@ def test_actual_tool_result_fits_or_remains_reopenable_after_checkpoint(monkeypa
 def test_a_refused_state_save_is_returned_to_the_model_a_bounded_number_of_times(monkeypatch, refusals):
     journal, profile, limits, corpus = research_setup(monkeypatch)
     journal.root["stage"] = "fact-review"
+    journal.snapshot["stages"] = ["fact-review"]
     profile.context_limit = 200000
     body = bind(
         journal.request(journal.root), "fact-review", profile, journal.snapshot["source_tool_contract"]

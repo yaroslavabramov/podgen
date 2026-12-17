@@ -19,6 +19,7 @@ def descriptor(row):
 
 def invocation(root, row):
     result = dict(root)
+    result.pop("response_record_id", None)
     result.update(row)
     result.update(stage=root["stage"], attempt_index=0, output_record_id=None)
     return result

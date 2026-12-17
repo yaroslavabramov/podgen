@@ -12,7 +12,6 @@ from .retry import failed_request, prepare_retry
 
 
 def _recover(journal, rows, gateway, load_profile, guard):
-    from .model_turns import TurnJournal
 
     target = rows[-1]
     request = failed_request(journal, target)
@@ -38,20 +37,26 @@ def _recover(journal, rows, gateway, load_profile, guard):
         metadata[KEY] = TOOL_POLICY
     else:
         physical = "turn_index" in request
-        source = gateway
-        if physical:
-            view = TurnJournal(journal, target, request["turn_index"])
-            source = type(gateway)(
-                view, gateway.provider_factory, sleep=gateway.sleep, poll_seconds=gateway.poll_seconds
-            )
+        source = gateway.for_turn(target, request["turn_index"]) if physical else gateway
         profile = load_profile(journal.request_record(target)["context"]["profile_ref"], target["stage"])
-        if retrieve(source, request, profile, guard=guard, full_response=physical):
-            journal.event(
-                target,
+        recovered = retrieve(source, request, profile, guard=guard)
+        if recovered is not None:
+            phase = journal.publication(target)
+            phase.event(
                 "technical_reconciliation_completed",
                 data=dict(policy=VERSION, previous_status=target["status"]),
             )
-            return journal.transition(target, "tool_running" if physical else "response_completed")
+            if physical:
+                phase.transition("tool_running")
+            else:
+                phase.transition(
+                    "response_completed",
+                    provider_id=recovered.get("provider_response_id"),
+                    response_record_id=recovered.get("response_record_id"),
+                    input_tokens=recovered.get("input_tokens"),
+                    output_tokens=recovered.get("output_tokens"),
+                )
+            return phase.commit()
         if temporary_background(journal.request(request)):
             raise RunFailure(
                 "response_not_retrievable"

@@ -72,11 +72,14 @@ def test_full_private_submit_tool_cold_resume_and_semantic_completion(repo, scop
 
     corpus = Corpus()
     contract = dict(definitions=[dict(name=call["name"], parameters=dict(type="object"))])
-    result = execute_tool(journal, root, corpus, contract, call, 0, 0, lambda: None, history)
+    from podgen.runtime.editorial import model_turns
+
+    step = model_turns.rows(journal, root)[0]
+    result = execute_tool(journal, root, corpus, contract, call, 0, step, lambda: None, history)
     fresh = WritingJournal(repo, scope[0])
     restored = fresh.invocation(root["run_id"], "draft")
     replayed = execute_tool(
-        fresh, restored, corpus, contract, call, 0, 0, lambda: None, EventHistory(fresh, restored)
+        fresh, restored, corpus, contract, call, 0, step, lambda: None, EventHistory(fresh, restored)
     )
     assert replayed == result and calls == dict(submit=1, tool=1)
     from podgen.runtime.editorial.model_turns import rows

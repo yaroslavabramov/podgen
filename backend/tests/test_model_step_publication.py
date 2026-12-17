@@ -103,7 +103,7 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
         "submit_intent",
     ]
     assert model_turns.rows(journal, root)[0]["submitted"] is True
-    assert history.of_kind("provider_response") == []
+    assert not any(e["event_kind"] == "provider_response" for e in journal.events(root))
     with repo.database.read_transaction() as tx:
         assert not one(
             tx,
@@ -346,11 +346,7 @@ def test_checkpoint_checks_membership_after_building_the_event(repo, scope):
 
 
 def test_root_usage_overflow_does_not_roll_back_received_response(repo, scope):
-    from podgen.runtime.editorial.turn_ledger import TurnLedger
-
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, history = setup(repo, scope)
-    ledger = TurnLedger(journal, root, profile.output_limit)
-    tj.ledger = ledger
     received = []
 
     def submit(body, **kwargs):
@@ -379,7 +375,7 @@ def test_root_usage_overflow_does_not_roll_back_received_response(repo, scope):
         request_snapshot=snapshot,
         manifest_snapshot=manifest,
     )
-    second = model_turns.TurnJournal(journal, root, 1, history=history, ledger=ledger)
+    second = model_turns.TurnJournal(journal, root, 1)
     row, phase, snapshot = second.stage_prepare(snapshot[0])
     with pytest.raises(RunFailure, match="run_token_usage_overflow"):
         run(
@@ -392,7 +388,6 @@ def test_root_usage_overflow_does_not_roll_back_received_response(repo, scope):
             manifest_snapshot=manifest,
         )
     assert journal.invocation(root["run_id"], root["stage"])["status"] == "validation_failed"
-    assert ledger.rows[1]["status"] == "validation_failed"
     warm, pending, _ = second.stage_prepare(snapshot[0])
     assert warm["status"] == "validation_failed" and pending is None
     fresh = WritingJournal(repo, scope[0])

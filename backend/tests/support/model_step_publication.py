@@ -45,7 +45,7 @@ def setup(repo, scope, *, context=None, source_tool_contract=None):
         dict(context or {}, profile_ref=command.writer_profile_ref.model_dump(mode="json")),
     )
     history = model_turns.EventHistory(journal, root)
-    turn_journal = model_turns.TurnJournal(journal, root, 0, history=history)
+    turn_journal = model_turns.TurnJournal(journal, root, 0)
     turn, phase, snapshot = turn_journal.stage_prepare(body)
     profile = SimpleNamespace(
         provider="openai",
@@ -62,7 +62,7 @@ def setup(repo, scope, *, context=None, source_tool_contract=None):
 
 
 def run(gateway, turn, profile, limits, **options):
-    return gateway.invoke_once(
+    response, _ = gateway.invoke_once(
         turn,
         profile,
         limits=limits,
@@ -71,6 +71,7 @@ def run(gateway, turn, profile, limits, **options):
         full_response=True,
         **options,
     )
+    return response
 
 
 def priced_reader(repo, project):

@@ -78,7 +78,6 @@ def prepare(
         request_record_id=ref.record_id,
         attempt_index=attempt_index,
         parent_invocation_id=parent_invocation_id,
-        parent_attempt_index=parent["attempt_index"] if parent else None,
         attempt_kind=attempt_kind,
         operation_kind=operation_kind,
         provider_response_id=None,

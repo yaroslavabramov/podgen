@@ -168,6 +168,7 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
         from podgen.runtime.requests.source_tool_contract import bind
 
         journal.root["stage"] = "fact-review"
+        journal.snapshot["stages"] = ["fact-review"]
         body = bind(
             journal.request(journal.root), "fact-review", profile, journal.snapshot["source_tool_contract"]
         )
@@ -259,14 +260,13 @@ def test_cursor_reads_only_the_retained_request_and_fails_closed(fault):
     from podgen.domain.errors import AccessDenied, Conflict, ContractError
     from podgen.runtime.models.research_resume import retained_turn
 
-    root = dict(invocation_id=uuid4(), run_id=uuid4())
     latest = dict(
         invocation_id=uuid4(), turn_index=42, request_record_id=uuid4(), status="response_completed"
     )
     body = dict(metadata=dict(podgen_invocation_id=str(latest["invocation_id"]), podgen_source_turn="42"))
     if fault == "owner":
         body["metadata"]["podgen_source_turn"] = "41"
-    seen, cached = [], []
+    seen = []
 
     def read(reference):
         seen.append(reference.record_id)
@@ -288,20 +288,14 @@ def test_cursor_reads_only_the_retained_request_and_fails_closed(fault):
         read_operation=nullcontext,
         read=read,
         read_blob=blob,
-        execution=SimpleNamespace(remember_physical=lambda *a: cached.append(a)),
     )
-    history = SimpleNamespace(
-        responses={0: None, 42: None},
-        provider_response=lambda i: dict(
-            invocation_id=str(root["invocation_id"]), data=dict(source_turn_id=str(latest["invocation_id"]))
-        ),
-    )
-    ledger = SimpleNamespace(rows={0: dict(status="response_completed"), 42: latest})
+    from podgen.runtime.editorial.journal import WritingJournal
+
+    journal.request_snapshot = lambda row: WritingJournal.request_snapshot(journal, row)
+    saved = {0: dict(status="response_completed"), 42: latest}
     if fault:
         with pytest.raises((AccessDenied, Conflict, ContractError)):
-            retained_turn(journal, root, ledger, history, minimum=0)
-        assert not cached
+            retained_turn(journal, saved, minimum=0)
     else:
-        assert retained_turn(journal, root, ledger, history, minimum=0).index == 42
-        assert len(cached) == 1
+        assert retained_turn(journal, saved, minimum=0).index == 42
     assert seen == [latest["request_record_id"]]

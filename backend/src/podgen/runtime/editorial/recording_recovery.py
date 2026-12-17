@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict
 
 from . import model_turns
@@ -15,7 +14,6 @@ from .validation import load_unique_json
 class SavedTurn:
     owner_id: UUID
     row: dict
-    receipt: dict
 
 
 class RecordingRecovery:
@@ -45,24 +43,11 @@ class RecordingRecovery:
         if first == stop:
             return
         rows = {row["turn_index"]: row for row in model_turns.rows(self.journal, owner)}
-        receipts = {
-            row["data"]["source_turn_index"]: row
-            for row in model_turns.events(self.journal, owner, kinds={"provider_response"})
-        }
         for index in range(first, stop):
-            row, event = rows.get(index), receipts.get(index)
-            if (
-                not row
-                or row["status"] != "response_completed"
-                or not event
-                or event["invocation_id"] != str(owner["invocation_id"])
-                or event["request_ref"]["record_id"] != str(owner["request_record_id"])
-                or event["data"]["source_turn_id"] != str(row["invocation_id"])
-                or event["data"]["turn_request_ref"]["record_id"] != str(row["request_record_id"])
-                or event["data"]["turn_provider_response_id"] != row["provider_response_id"]
-            ):
-                raise Conflict("recording_recovery_receipt_owner_mismatch")
-            self.saved[index] = SavedTurn(owner["invocation_id"], row, event)
+            row = rows.get(index)
+            if not row or row["status"] != "response_completed" or not row.get("response_record_id"):
+                raise Conflict("recording_recovery_prefix_missing")
+            self.saved[index] = SavedTurn(owner["invocation_id"], row)
 
     def owner(self, index):
         saved = self.saved.get(index)
@@ -85,14 +70,11 @@ class RecordingRecovery:
         saved = self.saved.get(index)
         if saved is None:
             return None
-        event, row = saved.receipt, saved.row
+        row = saved.row
         with self.journal.read_operation():
             if self.journal.request(row) != body:
                 raise Conflict("recording_recovery_request_changed")
-            ref = RuntimeRef(record_kind="tool_execution", record_id=event["_record_id"])
-            response = load_unique_json(
-                self.journal.read_blob(ref, BlobRef.model_validate(event["response_blob"]))
-            )
+            response = load_unique_json(self.journal.last_response(row))
         if response.get("id") != row["provider_response_id"]:
             raise Conflict("recording_recovery_receipt_owner_mismatch")
         return response

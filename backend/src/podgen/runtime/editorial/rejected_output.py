@@ -7,7 +7,7 @@ from .contracts import RunFailure
 from .validation import load_unique_json
 
 
-def saved_text(journal, original, *, code, events=None):
+def saved_text(journal, original, *, code):
     """The exact output text of a completed, rejected role or anchor-selection response."""
     if (
         original["status"] != "validation_failed"
@@ -16,18 +16,20 @@ def saved_text(journal, original, *, code, events=None):
     ):
         raise RunFailure(code)
     request = journal.request(original)
-    events = journal.events(original) if events is None else events
-    event = next((e for e in reversed(events) if e["event_kind"] == "source_tools_final_response"), None)
-    if event is None:
-        event = next((e for e in reversed(events) if e["event_kind"] == "provider_response"), None)
-    if event is None:
+    identity = original.get("response_record_id")
+    if not identity:
         raise RunFailure(code)
-    ref = RuntimeRef(record_kind="tool_execution", record_id=event["record_id"])
+    ref = RuntimeRef(record_kind="tool_execution", record_id=identity)
     record = journal.read(ref)
+    # The response belongs to the physical tool request. A retry still uses
+    # the role's initial request, including its original tool declarations.
+    actual = request
+    if turn := record.get("data", {}).get("turn_request_ref"):
+        actual = journal.request(dict(request_record_id=RuntimeRef.model_validate(turn).record_id))
     try:
         response = load_unique_json(journal.read_blob(ref, BlobRef.model_validate(record["response_blob"])))
         if response["status"] != "completed" or binding_error(
-            response, request, original["provider_response_id"]
+            response, actual, original["provider_response_id"]
         ):
             raise ValueError()
         text = output_text(

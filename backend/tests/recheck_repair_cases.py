@@ -34,7 +34,6 @@ class RepairJournal(MemoryJournal):
             status="prepared",
             output_record_id=None,
             provider_response_id=None,
-            parent_attempt_index=parent["attempt_index"],
         )
         row.update({key: value for key, value in kwargs.items() if key != "authorization"})
         self.records[row["request_record_id"]].update(
@@ -72,7 +71,6 @@ def repaired_case(version, retry=False):
     root = journal.root
     root.update(
         stage="reader-review-1",
-        parent_attempt_index=None,
         status="validation_failed",
         provider_response_id="resp_reader",
         input_tokens=100,

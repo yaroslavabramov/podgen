@@ -15,7 +15,7 @@ class Publication:
         self.run_id = self.root["run_id"]
         self.views, self.blobs = [], {}
         self.event_callbacks = {}
-        self.state, self.physical, self.request_snapshot = None, None, None
+        self.state, self.physical = None, None
         self.finished = False
         self.turn_index = invocation.get("turn_index")
         self.kind = "observation"
@@ -85,9 +85,12 @@ class Publication:
         ref = self.record(payload)
         saved = self.views[-1]["payload"]
         provider = (data or {}).get("provider_response_id")
-        if provider:
-            self.transition(self.state[0] if self.state else self.invocation["status"], provider_id=provider)
-        history = history if history is not None else getattr(self.owner, "history", None)
+        if provider or kind == "provider_response":
+            self.transition(
+                self.state[0] if self.state else self.invocation["status"],
+                provider_id=provider,
+                response_record_id=str(ref.record_id) if kind == "provider_response" else None,
+            )
         if history is not None:
             self.event_callbacks[ref.record_id] = lambda: history.appended(
                 ref, kind, data=value, record=saved
@@ -129,25 +132,8 @@ class Publication:
         row = (
             identity_row(output) if output is not None else dict(self.invocation, **identity_row(step.state))
         )
-        if self.physical is not None:
-            physical = dict(self.physical)
-            physical.update(step.state)
-            self.journal.execution.remember_physical(
-                self.run_id, self.root["invocation_id"], physical, self.request_snapshot
-            )
-        elif self.invocation.get("turn_index") is not None:
-            cached = self.journal.execution.current_physical(
-                self.run_id, self.root["invocation_id"], self.invocation["turn_index"]
-            )
-            if cached:
-                self.journal.execution.remember_physical(
-                    self.run_id, self.root["invocation_id"], row, cached[1]
-                )
         for operation in self.event_callbacks.values():
             operation()
-        ledger = getattr(self.owner, "ledger", None)
-        if ledger is not None:
-            ledger.committed(row)
         self.blobs.clear()
         if failure:
             raise failure

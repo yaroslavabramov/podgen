@@ -44,8 +44,10 @@ def test_structured_result_keeps_original_response_without_a_second_decision(rep
         manifest_snapshot=manifest,
     )
     history = ResearchHistory(journal, root)
-    saved = history.provider_response(0)
-    reference = RuntimeRef(record_kind="tool_execution", record_id=saved["_record_id"])
+    from podgen.runtime.editorial import model_turns
+
+    saved = model_turns.rows(journal, root)[0]
+    reference = RuntimeRef(record_kind="tool_execution", record_id=saved["response_record_id"])
     original = journal.read(reference)
     requests = structured_requests(response, 0, history)
     assert requests == [request]

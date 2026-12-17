@@ -30,7 +30,6 @@ from podgen.writing.recording import (
 from podgen.writing.recording_opening import OPENING_ROLE, opening_messages
 from podgen.writing.recording_views import role_views
 
-from . import model_turns
 from .contracts import RunFailure, run_manifest_ref
 from .profiles import load_assignment
 from .recording_contract import (
@@ -229,18 +228,25 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
 
 
 def _record(journal, gateway, command, profile, conversation, root, request, totals, guard, manifest):
-    from podgen.runtime.editorial.invocation.tool_execution import account_usage
 
-    from .journal_completion import final_response
+    from .invocation.turns import ModelTurns
     from .source_tool_recovery import turn_input_policy
-    from .turn_ledger import TurnLedger
 
     original_record = journal.read(
         RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
     )
     input_policy = turn_input_policy(journal, root, manifest=manifest)
-    history = model_turns.EventHistory(journal, root)
-    ledger = TurnLedger(journal, root, profile.output_limit)
+    turns = ModelTurns(
+        gateway,
+        root,
+        profile,
+        limits=command.limits,
+        totals=totals,
+        guard=guard,
+        manifest=manifest,
+        input_policy=input_policy,
+        original_record=original_record,
+    )
     recovery = RecordingRecovery(journal, root)
     role = conversation.first_role
     for index in range(conversation.spec.max_turns):
@@ -252,37 +258,7 @@ def _record(journal, gateway, command, profile, conversation, root, request, tot
             if conversation.finished:
                 raise ContractError("recording_recovery_prefix_already_finished")
             continue
-        turn_journal = model_turns.TurnJournal(journal, root, index, history=history, ledger=ledger)
-        turn, prepared_phase, snapshot = turn_journal.stage_prepare(body, original_record=original_record)
-        prior = ledger.before(index)
-        physical = type(gateway)(
-            turn_journal,
-            gateway.provider_factory,
-            sleep=gateway.sleep,
-            poll_seconds=gateway.poll_seconds,
-            total_input_ceiling=gateway.total_input_ceiling,
-            cost_limit_microusd=gateway.cost_limit_microusd,
-        )
-        try:
-            response = physical.invoke_once(
-                turn,
-                profile,
-                limits=command.limits,
-                totals=dict(
-                    input=totals["input"] + prior["input"], output=totals["output"] + prior["output"]
-                ),
-                guard=guard,
-                full_response=True,
-                prepared_phase=prepared_phase,
-                request_snapshot=snapshot,
-                manifest_snapshot=manifest,
-                input_limits=input_policy.get(index, input_policy[None]),
-            )
-        except RunFailure as error:
-            account_usage(journal, root, ledger)
-            journal.transition(root, model_turns.rows(journal, root)[-1]["status"])
-            raise RunFailure(error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]) from None
-        usage = account_usage(journal, root, ledger)
+        response = turns.invoke(index, body)
         role = _accept_turn(gateway, root, conversation, role, response)
         if conversation.finished:
             script = validate_output(
@@ -290,15 +266,7 @@ def _record(journal, gateway, command, profile, conversation, root, request, tot
                 json.dumps(conversation.script(), ensure_ascii=False),
                 speaker_labels=[host.speaker_id for host in conversation.spec.hosts.hosts],
             )
-            return script, final_response(
-                journal,
-                root,
-                turn,
-                response,
-                journal.request(root)["metadata"],
-                usage,
-                archived=bool(history.of_kind("source_tools_final_response")),
-            )
+            return script, turns.finish()
     gateway._fail(root, "recording_turn_limit_exceeded", status="validation_failed")
 
 

@@ -41,7 +41,6 @@ class ResearchHistory:
         from podgen.runtime.editorial.source_tool_recovery import lineage
 
         self.segments = {}
-        self.responses = {}
         self.web_search_turns = set()
         self.ancestors = lineage(journal, root)
         if first:
@@ -75,8 +74,6 @@ class ResearchHistory:
         self.references[kind].append(ref)
         if kind == "source_web_search":
             self.web_search_turns.add(data["turn_index"])
-        elif kind == "provider_response" and "source_turn_index" in data:
-            self.responses[data["source_turn_index"]] = ref
         elif kind == "source_context_segment":
             self.segments.setdefault(data["next_turn"], entry)
             self.entries.append(("conversation", len(self.references[kind]) - 1))
@@ -97,13 +94,6 @@ class ResearchHistory:
 
     def context_segment(self, next_turn):
         return self.segments.get(next_turn)
-
-    def response_ref(self, turn_index):
-        return self.responses.get(turn_index)
-
-    def provider_response(self, turn_index):
-        ref = self.response_ref(turn_index)
-        return self.read(ref) if ref is not None else None
 
     def read(self, ref):
         return dict(self.journal.read(ref), _record_id=ref.record_id)

@@ -35,7 +35,7 @@ def recovered_repair(monkeypatch):
     seed, profile, limits, corpus = setup(monkeypatch, turns=12)
     journal = RecoveryRepairJournal(dict(seed.snapshot, input_contract=CONTRACT, stages=["fact-review"]), {})
     root = journal.root
-    root.update(stage="fact-review", parent_attempt_index=None)
+    root.update(stage="fact-review")
     script = dict(utterances=[dict(speaker="Host", text="Exact original fact.")])
     rejected = dict(
         reading_mode="informed",

@@ -4,9 +4,7 @@ import json
 from copy import deepcopy
 from itertools import count
 
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError, RunFailure
-from podgen.runtime.editorial import model_turns
 from podgen.runtime.editorial.invocation.research_context import ResearchContext
 from podgen.runtime.editorial.invocation.research_continuation import (
     append_response,
@@ -15,8 +13,7 @@ from podgen.runtime.editorial.invocation.research_continuation import (
 )
 from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from podgen.runtime.editorial.invocation.research_turn_request import normal_request, turn_request
-from podgen.runtime.editorial.invocation.tool_execution import account_usage, execute_tool, parse_tool_calls
-from podgen.runtime.editorial.journal_completion import final_response
+from podgen.runtime.editorial.invocation.tool_execution import execute_tool, parse_tool_calls
 from podgen.runtime.models import research_window, web_search
 from podgen.runtime.models.research_resume import retained_turn
 from podgen.runtime.models.research_tools import ResearchTools
@@ -63,11 +60,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
     from podgen.runtime.requests.source_tool_contract import batched
 
     journal = gateway.journal
-    if root["status"] in {"failed", "validation_failed", "outcome_unknown"}:
-        gateway._fail(root, "invocation_requires_new_attempt_or_reconciliation", status=root["status"])
     corpus = gateway.source_corpus
-    if corpus is None:
-        raise ContractError("source_tool_corpus_missing")
     from podgen.writing.research_materials.fact_source_mode import KEY
 
     if contract.get(KEY) != getattr(corpus, "fact_input_mode", None):
@@ -91,29 +84,23 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         input_policy = turn_input_policy(
             journal, root, manifest=manifest_snapshot, ancestors=history.ancestors
         )
-        from podgen.runtime.editorial.turn_ledger import TurnLedger
+        from .turns import ModelTurns
 
-        ledger = TurnLedger(journal, root, profile.output_limit, first=first)
         search_enabled = quick_search(contract, root["stage"], profile.provider)
-        final = history.latest("source_tools_final_response")
-        if final:
-            from podgen.domain.contracts.common import BlobRef
-
-            ref = RuntimeRef(record_kind="tool_execution", record_id=final["_record_id"])
-            response = json.loads(journal.read_blob(ref, BlobRef.model_validate(final["response_blob"])))
-            usage = ledger.usage()
-        else:
-            original, original_record = fresh if first else journal.request_snapshot(root)
-            task = original if len(history.ancestors) == 1 else journal.request(history.ancestors[0])
-    if final:
-        journal.transition(
+        original, original_record = fresh if first else journal.request_snapshot(root)
+        task = original if len(history.ancestors) == 1 else journal.request(history.ancestors[0])
+        turns = ModelTurns(
+            gateway,
             root,
-            "response_completed",
-            provider_id=response["id"],
-            input_tokens=usage["input"],
-            output_tokens=None if usage["unknown"] else usage["known_output"],
+            profile,
+            limits=limits,
+            totals=totals,
+            guard=guard,
+            manifest=manifest_snapshot,
+            input_policy=input_policy,
+            original_record=original_record,
+            first=first,
         )
-        return gateway._output_text(root, response, web_search=search_enabled), None
     execution_contract = dict(
         contract, definitions=role_definitions(contract, root["stage"], profile.provider)
     )
@@ -154,7 +141,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         restart_original = True
     else:
         restart_original = segment is None
-    retained = retained_turn(journal, root, ledger, history, minimum=segment_start)
+    retained = retained_turn(journal, turns.saved, minimum=segment_start)
     if retained:
         conversation = deepcopy(retained.body["input"])
         call_index = history.call_start(retained.index)
@@ -184,43 +171,12 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 body, index, segment_start, policy=policy, prior_input_items=prior_input_items
             )
         prior_input_items = len(body["input"])
-        turn_journal = model_turns.TurnJournal(journal, root, index, history=history, ledger=ledger)
-        turn, prepared_phase, request_snapshot = turn_journal.stage_prepare(
+        response = turns.invoke(
+            index,
             body,
-            original_record=original_record,
-            admission_refs=getattr(guard, "admission_refs", lambda: [])(),
+            estimated_input=estimate,
+            retained=(retained.body, retained.record) if restoring else None,
         )
-        prior = ledger.before(index)
-        physical = type(gateway)(
-            turn_journal,
-            gateway.provider_factory,
-            sleep=gateway.sleep,
-            poll_seconds=gateway.poll_seconds,
-            total_input_ceiling=gateway.total_input_ceiling,
-            cost_limit_microusd=gateway.cost_limit_microusd,
-        )
-        try:
-            response = physical.invoke_once(
-                turn,
-                profile,
-                limits=limits,
-                totals=dict(
-                    input=totals["input"] + prior["input"], output=totals["output"] + prior["output"]
-                ),
-                guard=guard,
-                full_response=True,
-                estimated_input=estimate,
-                prepared_phase=prepared_phase,
-                request_snapshot=request_snapshot,
-                manifest_snapshot=manifest_snapshot,
-                input_limits=input_policy.get(index, input_policy[None]),
-            )
-        except RunFailure as error:
-            account_usage(journal, root, ledger)
-            current = model_turns.rows(journal, root)[-1]
-            journal.transition(root, current["status"])
-            raise RunFailure(error.code, run_id=root["run_id"], invocation_id=root["invocation_id"]) from None
-        usage = account_usage(journal, root, ledger)
         failed_searches = web_search.record(journal, root, history, response, index) if search_enabled else []
         calls = parse_tool_calls(response, web_search=search_enabled)
         continuation_response = web_search.continuation_response(response, failed_searches)
@@ -250,13 +206,13 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                     continuation_response,
                     profile,
                     call_index,
-                    index,
+                    turns.last,
                     guard,
                     runtime_texts=context.runtime_texts,
                 )
                 continue
             text = gateway._output_text(root, response, web_search=search_enabled)
-            return text, final_response(journal, root, turn, response, original["metadata"], usage)
+            return text, turns.finish()
         checkpoints = [call for call in calls if call["name"] == "save_working_state"]
         # A batch may close with one state save after its reads; otherwise the save stands alone.
         alone = len(calls) == 1 or batched(execution_contract) and calls[-1] in checkpoints
@@ -275,7 +231,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             if call["call_id"] in history.call_ids and ("source_tool_call", call_index) not in history.calls:
                 raise ContractError("duplicate_provider_tool_call_id")
             result = execute_tool(
-                journal, root, proxy, execution_contract, call, call_index, index, guard, history
+                journal, root, proxy, execution_contract, call, call_index, turns.last, guard, history
             )
             conversation.append(
                 dict(

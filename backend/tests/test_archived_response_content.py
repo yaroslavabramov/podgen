@@ -26,10 +26,9 @@ def test_readmission_reuses_response_content_under_the_original_tool_contract(of
         ],
     )
     saved = json.dumps(response).encode()
-    event = dict(record_id=uuid4(), event_kind="source_tools_final_response")
+    row["response_record_id"] = str(uuid4())
     journal = SimpleNamespace(
         request=lambda row: body,
-        events=lambda row: [event],
         read=lambda ref: dict(
             response_blob=dict(
                 storage_key="body", sha256="0" * 64, byte_length=len(saved), media_type="application/json"

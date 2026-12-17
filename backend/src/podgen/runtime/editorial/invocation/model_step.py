@@ -98,7 +98,4 @@ def submit(
         reply = provider.submit(body, client_request_id=identity)
     except ProviderFault as fault:
         gateway._fault(sent, fault, "submit")
-    raw = gateway._archive_reply(
-        sent, reply, body, expected_id=sent.get("provider_response_id"), manifest_snapshot=manifest
-    )
-    return sent, provider, raw
+    return sent, provider, reply
