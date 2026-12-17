@@ -132,5 +132,5 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         recording = owner.get(base + f"/audio?revision={accepted['revision']}")
         assert recording.status_code == 200 and recording.content[:32] == first.content
         assert hashlib.sha256(recording.content).hexdigest() == media["audio_sha256"]
-    assert counts["statements"] <= 1080
-    assert counts["transactions"] <= 355
+    assert counts["statements"] <= 1025
+    assert counts["transactions"] <= 340

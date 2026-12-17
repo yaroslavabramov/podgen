@@ -12,6 +12,58 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Role publication and input history after ac3af592
+
+On local PostgreSQL 17 the [editor journey](../../backend/tests/hosted/test_order_lifecycle.py)
+used 1,004 statements across 20 HTTP requests and four job executions. Of these,
+388 came from evaluation outside audio, 233 from audio, 158 from research and 225
+from the remaining API, job and access paths. Attribution gives priority to audio
+and then research where call stacks overlap. The 51 saved statements all came
+from evaluation. Additional research returns and documents still increase work.
+
+| Operation | Application SQL | Transactions | Server execution ms | Wall seconds | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Warm editor order | 1,055 → 1,004 | 344 → 336 | 230 → 206 | 4.800 → 4.272 | 1,092 → 1,112 |
+| 1 document | 830 → 779 | 266 → 258 | 241 → 279 | 5.03 → 5.63 | 976 → 1,059 |
+| 8 documents | 960 → 909 | 327 → 319 | 264 → 377 | 5.48 → 7.34 | 1,166 → 1,067 |
+| 32 documents | 1,561 → 1,508 | 579 → 571 | 391 → 542 | 7.41 → 11.26 | 963 → 918 |
+| 0 research returns | 876 → 825 | 290 → 282 | 304 → 234 | 6.08 → 5.47 | 1,003 → 1,282 |
+| 1 return | 1,263 → 1,212 | 426 → 418 | 448 → 349 | 8.71 → 7.20 | 963 → 1,070 |
+| 2 returns | 1,600 → 1,549 | 549 → 541 | 420 → 368 | 7.71 → 7.29 | 1,043 → 1,017 |
+| 4 returns | 2,267 → 2,216 | 787 → 779 | 461 → 465 | 7.96 → 8.07 | 1,054 → 1,040 |
+
+**Method and limits.** Four orders ran per database in new, old, old, new order.
+Warm medians use runs 2–4 on each database. Production worker time was
+2.893 → 2.651 s, including 0.634 → 0.568 s in SQL cursor calls. Top-level
+PostgreSQL calls fell from about 1,913 to 1,845. A separate cold order took
+7.57 → 8.44 s. Document and return rows are single complete runs with export
+and resume. The first document runs slowed down. Repeating 32 documents on
+four fresh databases in old, new, new, old order took 9.90, 8.14, 8.23 and
+8.27 s. The same databases then ran one and eight documents in new, old, old,
+new order. One document took 5.87–6.36 s before and 5.32–6.36 s after. Eight
+took 6.21–6.54 s before and 5.94–6.88 s after. This sample does not establish
+a general speedup. Remote PostgreSQL, object storage, live providers and the
+retained 53-document case remain untested.
+
+**Decision.** Keep the physical receipt durable before interpreting content.
+Publish the logical reply with the role result or rejection. A simulated crash
+before publication resumed from the paid turns. The editor order now writes
+85 journal entries instead of 93. Of these, 51 protect counting and submission,
+24 prepare or finish roles and 10 record tool results. Exact local references
+can use the same transaction's live input decision. Nine generations retained
+33 typed roots instead of 248 copies. Root JSON took 4,894 instead of 38,015
+bytes before compression. An upgrade and downgrade reproduced all 36 cumulative
+manifests and their identities across four complete orders.
+
+All paired runs matched WAV hashes and provider calls. The editor journey
+returned 440,074 HTTP bytes, read 3,281,875 object bytes and published 1,691,963.
+At 32 documents object reads and publications stayed at 2,752,425 and 1,513,975
+bytes respectively. Completed resume used four statements in every return case.
+Two worker processes overlapped for 5.96 s. Each order made 17 counts, 17 model
+submissions, one research submission and poll, one synthesis and one transcription.
+Sampling every 100 ms observed up to ten sessions across the API and both workers,
+two active queries and no lock waits.
+
 ## One order and document growth after 59de0178
 
 PostgreSQL 17, local files and offline providers. The [editor journey](../../backend/tests/hosted/test_order_lifecycle.py) includes sign-in, member grant, duplicate submissions, research, production, playback, acceptance and download. Four fresh databases ran four orders each, in new, old, old, new version order. Warm rows use the median of orders 2–4 across the two databases per version. [Document](../../backend/benchmarks/test_episode_operation_scaling.py) and [return](../../backend/benchmarks/test_episode_handoffs.py) rows are single complete operations including export and completed resume, in matched sequences per version.

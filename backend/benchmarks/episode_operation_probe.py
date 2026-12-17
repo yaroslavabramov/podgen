@@ -47,15 +47,15 @@ def check_budgets(summary):
         [calls] = summary["provider_calls"]
         documents = calls["fetch"]
         total = phases["complete_episode_with_export_and_resume"]
-        assert total["sql_calls"] <= 850 + 23 * documents
-        assert sum(phase["transactions"] for phase in metrics.values()) <= 280 + 10 * documents
+        assert total["sql_calls"] <= 800 + 23 * documents
+        assert sum(phase["transactions"] for phase in metrics.values()) <= 270 + 10 * documents
         return
     # Include setup, export, completed resume and the unrelated policy control.
     returns = len(invocations) - 1
     total = phases["complete_episode_with_export_and_resume"]
     # The first return reopens the run. Further returns reuse the same admission.
-    statements = 900 if not returns else 1290 + 335 * (returns - 1)
-    transactions = 300 if not returns else 440 + 125 * (returns - 1)
+    statements = 850 if not returns else 1240 + 335 * (returns - 1)
+    transactions = 290 if not returns else 430 + 125 * (returns - 1)
     assert total["sql_calls"] <= statements
     assert sum(phase["transactions"] for phase in metrics.values()) <= transactions
     # Startup and final assembly can hide a regression in repeated research.
