@@ -12,6 +12,62 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Provider limits and production ownership
+
+Compared `62b68fc2` with `6ad58e96` using PostgreSQL 17.
+Admission pins dollar ceilings. Dispatch reads the live operator switch and
+checks the initiating member and delivery while saving the native intent.
+Migration 0068 removes the duplicate request registry and unread outbox.
+The render manifest owns the recognition budget across master and retakes.
+The research job allowance bounds distinct research assignments. Variable
+provider charges for deep research still have no guaranteed dollar ceiling.
+
+| Complete workload | Client SQL | Transactions | Server execution ms | Seconds | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Editor order | 876 → 853 | 316 → 308 | 260 → 236 | 5.967 → 5.005 | 243 → 242 |
+| Four research follow-ups | 2,039 → 2,018 | 734 → 717 | 469 → 458 | 5.357 → 5.056 | 218 → 219 |
+
+The table shows medians of three interleaved pairs per workload. The [editor order](../../backend/tests/hosted/test_order_lifecycle.py)
+includes 20 HTTP requests, four deliveries and a verified download.
+Both versions made 17 counts, 17 generations, a research submission and poll,
+one synthesis and one recognition. Object reads fell from 3,120,696 to 3,120,617
+bytes and writes from 1,691,963 to 1,691,884. Each comparison produced
+the same master hash.
+
+The [four follow-ups](../../backend/benchmarks/test_episode_handoffs.py) include
+export and a completed resume. Both versions used 25 counts, 25 generations,
+16 tool calls, one research job, four Exa submissions and polls, five content
+lookups and one synthesis. Reads and writes remained 2,483,833 and 1,384,092
+bytes. Completed resume used four queries and repeated no provider work.
+The seconds column sums the measured phases for this workload. The outer
+timer also includes [server statistics snapshots](../../backend/benchmarks/episode_sql.py)
+between phases. Its median was 14.1 → 13.67 seconds.
+
+Single runs with 1, 8 and 32 documents went from 723, 765 and 1,081 SQL calls
+to 713, 755 and 1,071. With 32 documents the process peaked at 187 MiB on
+both versions and read 2,704,787 bytes. With 0, 1, 2 and 4 follow-ups the
+first runs went from 770, 1,129, 1,435 and 2,039 calls to 760, 1,116, 1,419
+and 2,018. There is no material change to growth with history.
+
+Python function tracing during the editor order counted 142 distinct runtime
+files before and 144 after. The old order used 121 files under evaluation.
+The new order used 90 editorial files, 28 recording files and five request builders.
+Both orders used 21 model files. No laboratory code ran in the new order.
+The [import test](../../backend/tests/test_architecture.py) also checks indirect
+dependencies. This separates owners but leaves the private execution journal,
+input projections and access graph in production.
+
+The first comparison before the audio changes had an editor order median of
+4.978 → 5.978 seconds. The final comparison reversed direction. With three
+pairs and overlapping ranges, these data do not establish a speedup.
+The first four-follow-up run took 9.241 → 15.184 seconds including measurement,
+with 5.148 → 5.184 seconds inside the phases.
+
+Two worker processes completed two independent orders with 3.01 seconds
+of production overlap. Sampling found up to 10 database sessions including
+the API, two active queries and zero lock waits. This checks concurrent
+progress only. Sustained traffic and real provider latency remain untested.
+
 ## Production handoffs after 6d3d4047
 
 Compared `6d3d4047` with `b23e367d` on local PostgreSQL 17. The
@@ -957,7 +1013,7 @@ The operator paused spending and the worker verified all 1,349 objects
 (23,739,914 bytes) in the restored installation. Three legacy recognition
 forms produced MIME header warnings. Their stored media type lacked a
 boundary. Length and digest verification passed. The
-[new archive format](../../backend/src/podgen/runtime/evaluation/audio/fidelity/prepare.py)
+[new archive format](../../backend/src/podgen/runtime/recording/fidelity/prepare.py)
 stores those bytes as binary. Existing references were left intact.
 
 With both services running, the authorized script and acceptance downloads
