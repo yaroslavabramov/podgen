@@ -122,12 +122,11 @@ previews can enter the queue while workers are offline. The UI shows the
 queued state. A worker with the appropriate capability picks up the job when
 it returns. Workers register and send heartbeats through Procrastinate.
 
-Nested journals and concurrent document downloads in one command share an
-autocommit lock session. A duplicate key within the command still conflicts.
-Other commands have separate sessions. Short reads and writes use the
-application pool. Writing admission shares a read-only snapshot across
-evaluation and generation with independent authorization facts. Remote
-object I/O releases the snapshot and clears both sets of facts.
+Hosted commands rely on Procrastinate mutexes. A provider call releases the
+application connection. The poll worker checks the saved research cursor before
+the GET and commits the observation against the same revision. Local workers
+share an advisory lock session with their nested operations because the CLI
+can run separately.
 
 Procrastinate 3.12.0 owns delivery, scheduling, worker heartbeats
 and concurrency on the same PostgreSQL database. `web_commands` and
@@ -187,9 +186,8 @@ remaining limits. No live paid generation was used for interface validation.
 
 ## Product projections and media ownership
 
-The web layer owns presentation, never canonical production state. `active` means
-an actual queued/running web command or the coordinator's live advisory lease;
-a saved `running`/`needs_attention` head alone is not activity. Historical stopped
+Hosted episodes are active while their command is queued or running.
+The local library also recognizes a running CLI process. Historical stopped
 attempts do not enter Needs You. Only verified recordings awaiting acceptance and
 failed explicit web commands do. The API supplies `needs_attention` for both the
 list and its filters. A queued repair stays active until it settles. The browser

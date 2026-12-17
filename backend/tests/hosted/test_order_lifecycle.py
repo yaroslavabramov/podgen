@@ -88,6 +88,23 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         assert job["initiator_id"] == UUID(member)
         recognizer = ScriptRecognizer(queue.repository(job), project, job["run_id"])
         monkeypatch.setattr(providers, "recognition_transport", lambda _: recognizer)
+        # The fixture holds its own queue isolation transaction. No worker
+        # connection should stay checked out while a provider is handling I/O.
+        baseline = database.engine.pool.checkedout()
+        held = []
+
+        def observe_io(provider, method):
+            call = getattr(provider, method)
+
+            def run(*args, **kwargs):
+                held.append((type(provider).__name__, method, database.engine.pool.checkedout() - baseline))
+                return call(*args, **kwargs)
+
+            monkeypatch.setattr(provider, method, run)
+
+        for provider in (research, models, speech, recognizer):
+            observe_io(provider, "submit")
+        observe_io(research, "get")
         stack.enter_context(running(worker))
         for lane in (COMMANDS, CONTROL, COMMANDS):
             current, result = deliveries.get(timeout=45)
@@ -96,6 +113,7 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         episode = editor.get(base).json()
         assert episode["needs_attention"] and episode["verified_audio"] and not episode["active"]
         assert episode["status"] == "assembled"
+        assert held and not any(n for _, _, n in held), held
         assert [action for action, _ in research.calls] == ["submit", "get"]
         assert models.requests and len(speech.calls) == len(recognizer.calls) == 1
 

@@ -1,5 +1,6 @@
 """A pending provider job occupies a worker only for one observation."""
 
+from contextlib import nullcontext
 from uuid import UUID
 
 from podgen.domain.errors import ContractError
@@ -30,13 +31,14 @@ def poll(queue, job, repo):
     project, expected = job["project_id"], job["poll"]
     child = ResearchJournal(repo, project, UUID(expected["run_id"]))
     try:
-        result = observe(
-            child,
-            expected["provider_job_id"],
-            cursor=job["cursor"],
-            provider=providers.research_observer,
-            authorize=lambda tx: _current(queue, tx, job),
-        )
+        with child.lock() if queue.local is not None else nullcontext():
+            result = observe(
+                child,
+                expected["provider_job_id"],
+                cursor=job["cursor"],
+                provider=providers.research_observer,
+                authorize=lambda tx: _current(queue, tx, job),
+            )
         if result is not None and research.checked_state(result)["state"] == "in_progress":
             return dict(status="waiting", revision=job["resume_revision"])
         return dict(status="research_ready", revision=job["resume_revision"])

@@ -1,18 +1,15 @@
 """A read-only status request produces one atomic pair of archive records."""
 
-from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
 
 from podgen.domain.contracts.common import BlobRef
-from podgen.domain.errors import Conflict
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one
 from podgen.persistence.project_access import WRITE_ROLES
 from podgen.persistence.research_observations import append_observation
 from podgen.persistence.runtime_controls import CONTROL_SCOPE, controls
-from podgen.persistence.session_locks import release
 
 from .projection import CONTRACT
 
@@ -32,7 +29,7 @@ def _read(journal, tx, cursor):
         tx,
         f"""WITH {CONTROL_SCOPE}
         SELECT h.projection, m.payload AS manifest,a.payload AS approval,
-               r.payload->'raw_response_blob' AS previous_blob, pg_try_advisory_lock(hashtextextended(:lock_key,0)) AS held
+               r.payload->'raw_response_blob' AS previous_blob
         FROM hosted_research_heads h
         JOIN runtime_records m ON m.project_id=h.project_id AND m.record_id=h.manifest_record_id
         JOIN runtime_records a ON a.project_id=h.project_id AND a.record_id=:approval
@@ -50,7 +47,6 @@ def _read(journal, tx, cursor):
         contract=CONTRACT,
         actor=journal.repo.actor_id,
         writers=list(WRITE_ROLES),
-        lock_key=journal.lock_key,
         manifest=refs[0].record_id,
         approval=refs[1].record_id,
         receipt=refs[3].record_id,
@@ -58,41 +54,16 @@ def _read(journal, tx, cursor):
     return row
 
 
-@contextmanager
-def reservation(journal, cursor, authorize):
-    """Hold the same advisory lock as manual actions. No transaction spans the GET."""
-    with journal.repo.database.engine.connect() as tx:
-        held = False
-        try:
-            with tx.begin():
-                try:
-                    row = _read(journal, tx, cursor)
-                except BaseException:
-                    # The server may have acquired a session lock before the
-                    # client failed to decode the row. Never pool that session.
-                    tx.invalidate()
-                    raise
-                if row:
-                    held = row["held"]
-                    if not held:
-                        raise Conflict("hosted_research_run_busy")
-                    # A previous writer can release the lock during the first SELECT.
-                    # Read the authoritative queue and cursor again after acquiring it.
-                    authorize(tx)
-            yield (
-                Observation(
-                    row["projection"],
-                    row["manifest"],
-                    row["approval"],
-                    BlobRef.model_validate(row["previous_blob"]),
-                )
-                if row
-                else None
-            )
-        finally:
-            if held and not tx.invalidated:
-                with tx.begin():
-                    release(tx, [journal.lock_key])
+def prepare(journal, cursor, authorize):
+    """Read the current cursor and release the database before the provider GET."""
+    with journal.repo.database.transaction() as tx:
+        authorize(tx)
+        row = _read(journal, tx, cursor)
+        if not row:
+            return None
+        return Observation(
+            row["projection"], row["manifest"], row["approval"], BlobRef.model_validate(row["previous_blob"])
+        )
 
 
 def _append(journal, tx, exchange, receipt, previous, updated, *, existing):

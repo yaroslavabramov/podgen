@@ -157,6 +157,7 @@ class WebStore:
                 tx,
                 self.project,
                 self.repo.actor_id,
+                local=not self.hosted,
                 identity=identity,
                 limit=limit,
                 before=before,

@@ -48,7 +48,9 @@ def _content(ctx, identity, projector):
 def _detail(request, identity):
     with workspace_read(request) as (ctx, tx):
         store = ctx.store
-        rows = library.page(tx, store.project, store.repo.actor_id, identity=identity, limit=1)
+        rows = library.page(
+            tx, store.project, store.repo.actor_id, identity=identity, limit=1, local=not store.hosted
+        )
         if not rows:
             raise AccessDenied()
         row = rows[0]
@@ -91,6 +93,7 @@ def routes(*, hosted):
                 tx,
                 ctx.store.project,
                 ctx.store.repo.actor_id,
+                local=not ctx.store.hosted,
                 before=before,
                 limit=51,
                 show=show,

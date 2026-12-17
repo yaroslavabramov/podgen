@@ -1,6 +1,6 @@
 """Session-scoped exclusion across I/O. Never return an uncertain lock to the pool."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from threading import get_ident
 
@@ -10,17 +10,16 @@ _CURRENT = ContextVar("operation_locks", default=None)
 
 
 @contextmanager
-def operation_locks(database):
-    """One session for the exclusion keys of a single worker invocation.
-
-    Sibling downloads run on this same thread. Lock acquisition and release
-    are synchronous, and no transaction or authorization crosses an await.
-    """
-    with database.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+def operation_locks(database, *, hosted=False):
+    """Procrastinate serializes hosted work. Local workers can race the CLI."""
+    session = (
+        nullcontext() if hosted else database.engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+    )
+    with session as connection:
         token = _CURRENT.set((database, get_ident(), connection, set()))
         try:
             yield
-            if connection.invalidated:
+            if connection is not None and connection.invalidated:
                 raise RuntimeError("session_lock_lost")
         finally:
             _CURRENT.reset(token)
@@ -31,7 +30,7 @@ def _session(database):
     scope = _CURRENT.get()
     if scope and scope[0] is database and scope[1] == get_ident():
         _, _, connection, held = scope
-        if connection.invalidated or connection.closed:
+        if connection is not None and (connection.invalidated or connection.closed):
             raise RuntimeError("session_lock_lost")
         yield connection, held
     else:
@@ -60,12 +59,18 @@ def release(connection, keys):
 def session_locks(database, keys, *, busy, authorize=None):
     """Try a bounded set once. Callers that supply no busy error wait for ownership."""
     with _session(database) as (connection, active):
-        if authorize:
-            authorize(connection)
-        # PostgreSQL lets a session reacquire its own keys. Two concurrent
-        # downloads of the same operation must still conflict.
+        # Sibling downloads inside one invocation can still overlap.
         if not active.isdisjoint(keys):
             raise busy if busy is not None else RuntimeError("session_lock_reentry")
+        if connection is None:
+            active.update(keys)
+            try:
+                yield
+            finally:
+                active.difference_update(keys)
+            return
+        if authorize:
+            authorize(connection)
         lock = "pg_advisory_lock" if busy is None else "pg_try_advisory_lock"
         try:
             rows = query(

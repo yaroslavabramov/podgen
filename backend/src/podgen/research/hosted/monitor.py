@@ -41,19 +41,19 @@ def _request(journal, job_id, attempt):
 def observe(journal, job_id, *, cursor, provider, authorize):
     if cursor is None:
         return _recover(journal, job_id)
-    with observation.reservation(journal, cursor, authorize) as attempt:
-        if attempt is None:
-            return _recover(journal, job_id)
-        prepared = _request(journal, job_id, attempt)
-        if prepared is None:
-            return None
-        profile, request = prepared
-        exchange = Exchange.plan(journal, attempt.previous, "get")
-        transport, price = provider(profile, request)
-        captured, _, error = exchange.execute(
-            journal, transport, request, os.environ[profile.credential_env], price=price, observation=attempt
-        )
-        state = describe(journal, captured, approved=True)
-        if error:
-            state["operation_error"] = error
-        return state
+    attempt = observation.prepare(journal, cursor, authorize)
+    if attempt is None:
+        return _recover(journal, job_id)
+    prepared = _request(journal, job_id, attempt)
+    if prepared is None:
+        return None
+    profile, request = prepared
+    exchange = Exchange.plan(journal, attempt.previous, "get")
+    transport, price = provider(profile, request)
+    captured, _, error = exchange.execute(
+        journal, transport, request, os.environ[profile.credential_env], price=price, observation=attempt
+    )
+    state = describe(journal, captured, approved=True)
+    if error:
+        state["operation_error"] = error
+    return state

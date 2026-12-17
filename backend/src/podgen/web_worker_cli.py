@@ -34,14 +34,11 @@ def prepare_search():
 def worker_database(config, *, command_slots, preview_slots):
     if not config.hosted:
         return Database(config.database_url)
-    # One autocommit lock session and one short transaction per execution.
-    # Maintenance and a probe must progress even when every slot is occupied.
+    # One transaction per slot, with capacity for recovery and a health probe.
     episodes = command_slots if config.enable_paid_actions else 0
     previews = preview_slots if config.enable_paid_previews else 0
     slots = episodes + previews + int(command_slots > 0)
-    return Database.for_service(
-        config.database_url, "worker", connections=2 * slots + 2, retained_connections=2
-    )
+    return Database.for_service(config.database_url, "worker", connections=slots + 2, retained_connections=2)
 
 
 def build_worker(config, database, objects, *, command_slots, preview_slots):

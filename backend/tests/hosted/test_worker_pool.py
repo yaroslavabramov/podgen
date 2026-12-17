@@ -36,10 +36,10 @@ def service(repo, commands=1):
     return worker_database(config, command_slots=commands, preview_slots=1)
 
 
-def test_default_worker_uses_two_transport_sessions_across_three_lanes(repo, scope):
+def test_default_worker_shares_one_transport_and_one_idle_application_session(repo, scope):
     db = service(repo)
     try:
-        assert db.connection_limit == 8
+        assert db.connection_limit == 5
         queue = JobExecution(db, repo.objects, local=(scope[0], repo.actor_id), paid=True, previews=True)
         with running(Worker(queue)), repo.database.transaction() as tx:
             row = one(
@@ -47,7 +47,9 @@ def test_default_worker_uses_two_transport_sessions_across_three_lanes(repo, sco
                 "SELECT count(*) AS n FROM pg_stat_activity WHERE application_name=:name",
                 name=db.engine.url.query["application_name"],
             )
-            assert row["n"] == 2
+            # Only the transport inherits the test-specific application name.
+            assert row["n"] == 1
+            assert db.engine.pool.checkedin() == 1 and db.engine.pool.checkedout() == 0
     finally:
         db.engine.dispose()
 
@@ -84,7 +86,7 @@ def test_worker_can_progress_during_simultaneous_child_corpus_downloads(
 
     def run(tenant, parent):
         worker, project = tenant.repo, tenant.project
-        with operation_locks(db), WritingJournal(worker, project).lock(uuid4()):
+        with operation_locks(db, hosted=True), WritingJournal(worker, project).lock(uuid4()):
             if parent is None:
                 return write()
             with (
@@ -111,7 +113,7 @@ def test_worker_can_progress_during_simultaneous_child_corpus_downloads(
             futures = [threads.submit(run, *args) for args in runs]
             try:
                 occupied.wait()
-                assert pool.checkedout() == 2 * len(runs)
+                assert pool.checkedout() == len(runs)
                 with db.transaction() as maintenance:
                     assert one(maintenance, "SELECT 1 AS ok")["ok"]
                     assert pool.checkedout() == db.connection_limit - 1

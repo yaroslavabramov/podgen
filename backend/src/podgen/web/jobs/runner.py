@@ -39,7 +39,7 @@ def _produce(queue, job, repo, preview, command, audition):
             if not local_executor(tx, job["project_id"], job["actor_id"]):
                 raise JobStopped("job_grant_revoked")
     with (
-        operation_locks(queue.database),
+        operation_locks(queue.database, hosted=queue.local is None),
         text_projections(),
         bind(
             lambda kind, identity: queue.dispatch(None, job, kind, identity),
