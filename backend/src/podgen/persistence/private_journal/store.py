@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from podgen.domain.dispatch import is_hosted, pending_episode, record_intent_insert, write_checkpoint
 from podgen.domain.errors import AccessDenied, Conflict, RunFailure
 from podgen.persistence.archive_authorization import archive_write
-from podgen.persistence.execution.live import authorize_many
+from podgen.persistence.database import one
 from podgen.persistence.project_access import PIN_PROJECT
 
 from . import objects, privacy, semantic, steps, transaction_scope
@@ -130,7 +130,7 @@ def save(journal, step):
         return dict(role=rows[0]["member_role"]), rows
 
     def persist(tx, rows):
-        requested = transaction_scope.verify(repo, tx, project, step, rows, refs)
+        transaction_scope.verify(repo, tx, project, step, rows, refs)
         result = rows[0]
         if step.remaining_before_submit is not None and result["spent"] > step.remaining_before_submit:
             raise RunFailure("run_cost_budget_exceeded", run_id=step.run_id, invocation_id=step.step_id)
@@ -139,8 +139,18 @@ def save(journal, step):
         if result["collision"]:
             raise Conflict("private_archive_reference_already_owned")
         if result["aliases"]:
+            # Publishing a private response cannot hide an input of this very run.
+            if one(
+                tx,
+                """SELECT 1 FROM writing_bindings
+                WHERE project_id=:p AND owner_project_id=:p AND run_id=:r
+                AND resource_kind='blob' AND binding->>'sha256'=ANY(CAST(:aliases AS text[])) LIMIT 1""",
+                p=project,
+                r=step.run_id,
+                aliases=result["aliases"],
+            ):
+                raise AccessDenied()
             privacy.protect_private_owned(tx, project, step.entry_id, result["aliases"])
-            authorize_many(repo, tx, project, requested)
         if step.kind == "submit_intent":
             state = (result["episode_epoch"], result["desired_state"]) if status else None
             record_intent_insert(tx, episode_state=state)

@@ -76,4 +76,3 @@ def verify(repo, tx, project, command, rows, refs):
     live.verify_decision(repo, tx, project, requested, row)
     external = tuple(bindings.external(refs, command, parent_rows))
     bindings.validate(tx, project, command, external, row["sources"])
-    return requested
