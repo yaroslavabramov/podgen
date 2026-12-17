@@ -292,7 +292,7 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
                     worker=worker,
                     names=lanes.queues(None, lane, True),
                 )
-                lanes.activate(tx, lane, None, row["id"], worker)
+                lanes.activate(tx, lane, None, row["id"])
         query(
             tx,
             "UPDATE web_commands SET resume_revision=3,available_at=now()-interval '1 second' WHERE command_id=:id",
@@ -304,7 +304,7 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
             worker=worker,
             names=lanes.queues(None, CONTROL, True),
         )
-        assert lanes.activate(tx, CONTROL, None, row["id"], worker)["command_id"] == command
+        assert lanes.activate(tx, CONTROL, None, row["id"])["command_id"] == command
     assert q.claim(AUDITIONS)["audition_id"] == preview["audition_id"]
 
 

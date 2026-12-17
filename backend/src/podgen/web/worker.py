@@ -6,6 +6,7 @@ from collections import Counter
 from threading import Event
 from time import monotonic
 
+import psycopg
 from sqlalchemy.exc import SQLAlchemyError
 
 from .auditions import execution
@@ -65,6 +66,10 @@ class Worker:
                 except Exception as error:
                     Diagnostic.METRICS_UNAVAILABLE.log(log, logging.WARNING, error)
 
+    async def _recover(self, app):
+        await delivery.abort_stalled(app, self.queue.local)
+        await asyncio.to_thread(self.queue.recover)
+
     def occupied(self, lane):
         return self.active[lane]
 
@@ -73,7 +78,7 @@ class Worker:
         async with app.open_async(), asyncio.TaskGroup() as tasks:
             if self.stopping.is_set():
                 return
-            await asyncio.to_thread(self.queue.recover)
+            await self._recover(app)
             running = [tasks.create_task(consumer.run()) for consumer in self.consumers]
             try:
                 while not self.stopping.is_set() and any(c.worker_id is None for c in self.consumers):
@@ -84,8 +89,8 @@ class Worker:
                     if done:
                         break
                     try:
-                        await asyncio.to_thread(self.queue.recover)
-                    except SQLAlchemyError as error:
+                        await self._recover(app)
+                    except (SQLAlchemyError, psycopg.Error) as error:
                         Diagnostic.DATABASE_UNAVAILABLE.log(log, logging.WARNING, error)
             finally:
                 self.ready.clear()

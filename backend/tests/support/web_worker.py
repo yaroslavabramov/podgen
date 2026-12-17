@@ -52,8 +52,10 @@ def saved(queue, job):
 
 
 def expire(queue, job):
+    """Lose the worker heartbeat and let another worker's watchdog reclaim the delivery."""
     with queue.database.transaction() as tx:
         query(tx, "SELECT procrastinate_unregister_worker_v1(:worker)", worker=job["worker_id"])
+    queue.recover()
 
 
 @contextmanager

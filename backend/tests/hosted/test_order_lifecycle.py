@@ -34,7 +34,7 @@ def order_sql(*databases):
             counts["worker"] += 1
             if "project_members" in sql or "web_memberships" in sql:
                 counts["worker_memberships"] += 1
-        if "INSERT INTO execution_entries" in sql and "procrastinate_jobs" in sql:
+        if "INSERT INTO execution_entries" in sql and "FROM web_commands" in sql:
             action = "submit" if "FROM web_spend_control" in sql else "count"
             counts[action] += 1
 

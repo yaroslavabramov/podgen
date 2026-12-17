@@ -1,7 +1,9 @@
 """Step a native delivery manually when a test needs to interrupt execution."""
 
+import asyncio
+
 from podgen.persistence.database import one, query
-from podgen.web.jobs import COMMANDS, JobExecution, lanes
+from podgen.web.jobs import COMMANDS, JobExecution, delivery, lanes
 
 
 def acknowledge(tx, worker, delivery):
@@ -24,13 +26,22 @@ class DeliveryDriver(JobExecution):
                     worker=worker,
                 )["id"]
                 if delivery:
-                    job = lanes.activate(tx, lane, self.local, delivery, worker)
+                    job = lanes.activate(tx, lane, self.local, delivery)
                     if result := self._check_claim(tx, job):
-                        result["manual"] = True
+                        result["manual"], result["worker_id"] = True, worker
                         return result
                 acknowledge(tx, worker, delivery)
         except lanes.Paused:
             return None
+
+    def recover(self):
+        async def abort():
+            app = delivery.application(self.database)
+            async with app.open_async():
+                await delivery.abort_stalled(app, self.local)
+
+        asyncio.run(abort())
+        super().recover()
 
     def finish(self, job, *args, **kwargs):
         result = super().finish(job, *args, **kwargs)

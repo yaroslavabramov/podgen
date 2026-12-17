@@ -1,6 +1,5 @@
 """Real PostgreSQL lock waits across worker slots and delivery boundaries."""
 
-from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from time import monotonic, sleep
 from uuid import uuid4
@@ -9,7 +8,7 @@ import pytest
 
 from podgen.persistence.database import one
 from podgen.web.auditions.store import Auditions
-from podgen.web.jobs import AUDITIONS, COMMANDS, DeliveryLost
+from podgen.web.jobs import COMMANDS
 from podgen.web.store import WebStore
 from podgen.web.worker import Worker
 from tests.support.web_worker import local_queue, running, saved
@@ -59,44 +58,6 @@ def test_locked_command_does_not_block_preview_completion(store):
             release.set()
     assert saved(q, command)["status"] == "succeeded"
     assert saved(q, short)["status"] == "completed"
-
-
-@pytest.mark.parametrize("operation", ["progress", "completion", "fence"])
-def test_owner_cannot_publish_after_delivery_is_taken_away(store, operation):
-    q = local_queue(store)
-    preview(store)
-    job = q.claim(AUDITIONS)
-
-    def apply():
-        if operation == "completion":
-            return q.finish(job, "completed", result={"master": "late"})
-        if operation == "progress":
-            return q.progress(job, "recording")
-        with q.database.transaction() as tx:
-            return q.fence(tx, job)
-
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        with q.database.transaction() as tx:
-            one(
-                tx,
-                "SELECT 1 FROM procrastinate_jobs WHERE id=:id FOR UPDATE",
-                id=job["delivery_id"],
-            )
-            pending = pool.submit(apply)
-            # Withdraw the native worker while the writer waits for the delivery row.
-            deadline = monotonic() + 2
-            while not one(
-                tx,
-                """SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
-                   AND pg_backend_pid()=ANY(pg_blocking_pids(pid))""",
-            ):
-                assert monotonic() < deadline
-                sleep(0.01)
-            one(tx, "SELECT procrastinate_unregister_worker_v1(:worker)", worker=job["worker_id"])
-        with pytest.raises(DeliveryLost):
-            pending.result(2)
-    unchanged = saved(q, job)
-    assert unchanged["status"] == "running" and unchanged["result"] is None
 
 
 def test_acceptance_can_finish_during_another_workspaces_production(database, repo):

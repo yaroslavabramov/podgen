@@ -56,21 +56,19 @@ class JobExecution:
         self._handoff(tx, job, dict(status="research_ready", revision=job["resume_revision"]))
         return None
 
-    def start(self, lane, delivery_id, worker_id):
+    def start(self, lane, delivery_id):
         with lanes.transaction(self.database) as tx:
-            job = lanes.activate(tx, lane, self.local, delivery_id, worker_id)
+            job = lanes.activate(tx, lane, self.local, delivery_id)
             return self._check_claim(tx, job)
 
-    def reject(self, lane, delivery_id, worker_id):
+    def reject(self, lane, delivery_id):
         """A failed start may only settle its own still-pending delivery."""
         with lanes.transaction(self.database) as tx:
-            transitions.reject(tx, lane, delivery_id, worker_id)
+            transitions.reject(tx, lane, delivery_id)
 
     def recover(self):
-        from .delivery import recover
-
+        """Requeue never-started work and interrupt work whose delivery ended."""
         with lanes.transaction(self.database) as tx:
-            recover(tx, self.local)
             for lane in (COMMANDS, AUDITIONS):
                 transitions.recover(tx, lane, self.local)
 
@@ -96,7 +94,7 @@ class JobExecution:
             if not one(
                 tx,
                 f"""UPDATE web_auditions j SET result=CAST(:result AS jsonb),updated_at=now()
-                    WHERE {transitions.active(AUDITIONS)} AND {lanes.OWNER} RETURNING 1""",
+                    WHERE {transitions.active(AUDITIONS)} RETURNING 1""",
                 result=json_text(dict(phase=phase)),
                 **binding(job),
             ):

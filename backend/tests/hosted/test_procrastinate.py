@@ -116,13 +116,14 @@ async def test_crash_redelivers_only_unstarted_work(database, repo, scope, start
         claimed = await manager.fetch_job(queues, worker)
         assert claimed.id == row["delivery_id"]
         if started:
-            job = jobs.start(COMMANDS, claimed.id, worker)
+            job = jobs.start(COMMANDS, claimed.id)
         with database.transaction() as tx:
             query(
                 tx,
                 "UPDATE procrastinate_workers SET last_heartbeat=now()-interval '5 min' WHERE id=:id",
                 id=worker,
             )
+        await delivery.abort_stalled(app, local)
         await asyncio.gather(asyncio.to_thread(jobs.recover), asyncio.to_thread(jobs.recover))
         replacement = await manager.register_worker()
         try:
@@ -132,11 +133,11 @@ async def test_crash_redelivers_only_unstarted_work(database, repo, scope, start
                 assert saved(jobs, job)["status"] == "interrupted"
             else:
                 assert current.id != claimed.id
-                assert jobs.start(COMMANDS, claimed.id, worker) is None
-                recovered = jobs.start(COMMANDS, current.id, replacement)
+                assert jobs.start(COMMANDS, claimed.id) is None
+                recovered = jobs.start(COMMANDS, current.id)
                 assert recovered["command_id"] == row["command_id"]
                 jobs.finish(recovered, "succeeded")
-                assert jobs.start(COMMANDS, current.id, replacement) is None
+                assert jobs.start(COMMANDS, current.id) is None
                 await manager.finish_job(current, Status.SUCCEEDED, delete_job=True)
                 assert saved(jobs, row)["status"] == "succeeded"
             with database.read_transaction() as tx:
@@ -202,8 +203,7 @@ def test_acceptance_of_another_episode_does_not_wait_for_production(database, re
     assert all(saved(jobs, job)["status"] == "succeeded" for job in (first, other))
 
 
-def test_failed_acknowledgement_never_reopens_started_work(database, repo, scope):
-    from podgen.web.jobs import DeliveryLost
+def test_early_acknowledgement_keeps_the_started_result(database, repo, scope):
     from tests.support.delivery import DeliveryDriver, acknowledge
 
     local = scope[0], repo.actor_id
@@ -211,13 +211,13 @@ def test_failed_acknowledgement_never_reopens_started_work(database, repo, scope
     with database.transaction() as tx:
         insert(tx, local)
     job = jobs.claim()
-    # The library removed the delivery, but the application failed to commit its result.
+    # The library removed the delivery before the application committed its result.
     with database.transaction() as tx:
         acknowledge(tx, job["worker_id"], job["delivery_id"])
-    with pytest.raises(DeliveryLost):
-        jobs.finish(job, "succeeded")
+    job["manual"] = False
+    jobs.finish(job, "succeeded")
     jobs.recover()
-    assert saved(jobs, job)["status"] == "interrupted"
+    assert saved(jobs, job)["status"] == "succeeded"
     assert jobs.claim() is None
 
 

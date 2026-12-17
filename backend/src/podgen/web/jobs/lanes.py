@@ -64,25 +64,19 @@ def scope_filter(local):
     )
 
 
-# Lock only through the current database write, never through a provider call.
-OWNER = """EXISTS (SELECT FROM procrastinate_jobs WHERE id=:delivery
-                   AND status='doing' AND worker_id=:worker FOR SHARE)"""
-
-
 class Paused(Exception):
     """Retry admission after a lock conflict or a pause in spending."""
 
 
-def activate(tx, lane, local, delivery_id, worker_id):
+def activate(tx, lane, local, delivery_id):
     scope, params = scope_filter(local)
     row = one(
         tx,
         f"""
         UPDATE {lane.table} q SET status='running',claimed_at=clock_timestamp()
             {",updated_at=now()" if lane == AUDITIONS else ""}
-        WHERE q.delivery_id=:delivery AND q.status='queued' AND {lane.predicate} AND {scope} AND {OWNER}
+        WHERE q.delivery_id=:delivery AND q.status='queued' AND {lane.predicate} AND {scope}
         RETURNING q.*""",
-        worker=worker_id,
         delivery=delivery_id,
         **params,
     )
@@ -94,4 +88,4 @@ def activate(tx, lane, local, delivery_id, worker_id):
         and not one(tx, "SELECT 1 FROM web_spend_control WHERE singleton AND enabled FOR SHARE")
     ):
         raise Paused()
-    return dict(lane.job(row), worker_id=worker_id)
+    return lane.job(row)

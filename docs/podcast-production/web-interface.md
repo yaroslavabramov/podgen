@@ -150,16 +150,16 @@ Only a queued operation matching the current delivery can start work.
 Procrastinate waits two seconds between admission attempts during a spending
 pause. A transient database failure can retry up to three times within the
 delivery attempt budget. A permanent SQL error interrupts admission immediately.
-Progress, dispatch, production writes and settlement
-lock the native delivery and verify its worker ID in the writing transaction.
+`web_commands` and `web_auditions` own the operation status. Progress,
+dispatch, production writes and settlement require the row to be `running`
+with the same delivery ID. Procrastinate only delivers the job.
 Graceful shutdown lets Procrastinate drain the tasks and maintain its heartbeat.
 
-Every 30 seconds a worker asks Procrastinate to prune workers silent for
-30 seconds. Recovery releases abandoned deliveries. An operation still
-queued gets a new Procrastinate job ID in the same transaction. An old
-worker can only acknowledge its previous job. Procrastinate handles normal
-acknowledgements and retries directly.
-A started operation without a live delivery becomes interrupted. Restart
+Every 30 seconds a worker uses Procrastinate's API to prune workers silent for
+30 seconds and abort their deliveries. An operation still queued gets a new
+delivery in the same transaction. A started operation without a live delivery
+becomes interrupted, so a worker that lost its heartbeat cannot write after
+that point. Restart
 requires explicit user action. A preview needs fresh confirmation. Reconcile
 uncertain provider submissions before any retry.
 

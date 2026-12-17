@@ -4,7 +4,7 @@ from podgen.domain.dispatch import DispatchStopped
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import json_text, one, query
 
-from .lanes import AUDITIONS, OWNER, lane_for, scope_filter
+from .lanes import AUDITIONS, lane_for, scope_filter
 
 
 class JobStopped(DispatchStopped):
@@ -24,7 +24,6 @@ def binding(job):
         a=job["actor_id"],
         id=job[lane_for(job).key],
         delivery=job["delivery_id"],
-        worker=job.get("worker_id"),
     )
 
 
@@ -45,7 +44,7 @@ def owned(lane, *, episode=False, write=False, waiting=False):
     join = "JOIN episode_production_runs r USING(project_id,run_id,actor_id)" if episode else ""
     lock = "UPDATE" if write else "SHARE"
     return f"""SELECT true AS live{fields} FROM {lane.table} j {join}
-        WHERE {active(lane)} AND {OWNER} FOR {lock}"""
+        WHERE {active(lane)} FOR {lock}"""
 
 
 def finish(tx, job, status, code=None, result=None):
@@ -53,7 +52,7 @@ def finish(tx, job, status, code=None, result=None):
     if status == "cancelled":
         predicate = f"j.project_id=:p AND j.actor_id=:a AND j.{lane.key}=:id AND j.status='queued'"
     else:
-        predicate = f"{active(lane)} AND {OWNER}"
+        predicate = active(lane)
     fields = "finished_at=now()"
     if lane == AUDITIONS:
         fields = """updated_at=now(),result=CAST(:result AS jsonb),
@@ -80,13 +79,12 @@ def _interruption(lane):
     return "finished_at=now()"
 
 
-def reject(tx, lane, delivery_id, worker_id):
+def reject(tx, lane, delivery_id):
     query(
         tx,
         f"""UPDATE {lane.table} SET status='interrupted',error_code='job_admission_failed',{_interruption(lane)}
-            WHERE delivery_id=:delivery AND status='queued' AND {OWNER}""",
+            WHERE delivery_id=:delivery AND status='queued'""",
         delivery=delivery_id,
-        worker=worker_id,
     )
 
 

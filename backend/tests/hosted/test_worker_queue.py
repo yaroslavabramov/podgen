@@ -40,11 +40,10 @@ def test_dual_consumers_claim_once_and_only_reap_abandoned_deliveries(store, ope
     assert other.claim() is None
     other.recover()
     assert saved(q, first)["status"] == "running"
-    expire(q, first)
+    expire(other, first)
+    assert saved(q, first)["status"] == "interrupted"
     with pytest.raises(DeliveryLost):
         q.finish(first, "succeeded")
-    other.recover()
-    assert saved(q, first)["status"] == "interrupted"
     assert other.claim()["command_id"] == second["command_id"]
     with pytest.raises(DeliveryLost):
         q.finish(first, "failed")
@@ -221,7 +220,8 @@ def test_locked_abandoned_delivery_is_recoverable_but_never_a_timer(store, opera
     queue = local_queue(store)
     enqueue(store, prepare(store, operator))
     old = queue.claim()
-    expire(queue, old)
+    with queue.database.transaction() as tx:
+        query(tx, "SELECT procrastinate_unregister_worker_v1(:worker)", worker=old["worker_id"])
     _, upcoming = preview(store)
     with queue.database.transaction() as locked:
         query(
