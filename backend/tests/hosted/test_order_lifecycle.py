@@ -30,7 +30,7 @@ def order_sql(*databases):
     def statement(conn, cursor, sql, params, context, many):
         counts["statements"] += 1
         if "INSERT INTO execution_entries" in sql and "procrastinate_jobs" in sql:
-            action = "submit" if "INSERT INTO web_generation_requests" in sql else "count"
+            action = "submit" if "FROM web_spend_control" in sql else "count"
             counts[action] += 1
 
     def transaction(*args):

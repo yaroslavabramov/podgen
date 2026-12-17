@@ -1,4 +1,4 @@
-"""A remote blob read must not publish another batch member using stale authorization."""
+"""An export selection must not freeze authorization across revocation."""
 
 from io import BytesIO
 from uuid import uuid4
@@ -13,10 +13,9 @@ from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.models.contracts import WireReply
 from tests.authorization_helpers import withdraw_blob
-from tests.support.runtime_operation_boundaries import RemoteStore
 
 
-def test_remote_A_revoke_B_without_B_blob_field_discards_event_export(repo, scope, tmp_path):
+def test_revoke_dependency_after_selection_discards_event_export(repo, scope, tmp_path):
     from podgen.persistence.private_journal.archive_pages import snapshot
 
     project, _ = scope
@@ -44,8 +43,8 @@ def test_remote_A_revoke_B_without_B_blob_field_discards_event_export(repo, scop
     B = journal.event(invocation, "probe_B", data=dict(private_dependency=private.model_dump(mode="json")))
     assert "response_blob" not in journal.read(B)
     assert journal.read(A)["event_kind"] == "probe_A"
-    repo.objects = RemoteStore(repo, lambda: withdraw_blob(repo, project, private_blob))
     with snapshot(journal, command.run_id, [invocation]) as selected:
+        withdraw_blob(repo, project, private_blob)
         with pytest.raises(AccessDenied), journal.read_operation():
             export_archive._events(
                 journal,
@@ -54,5 +53,5 @@ def test_remote_A_revoke_B_without_B_blob_field_discards_event_export(repo, scop
                 tmp_path,
                 selection=selected[invocation["invocation_id"]],
             )
-    assert not list((tmp_path / "archive").iterdir())
+    assert not list((tmp_path / "archive").rglob("*"))
     assert repo._read_authorization.get() is None

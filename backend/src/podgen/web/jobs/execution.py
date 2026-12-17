@@ -106,7 +106,7 @@ class JobExecution:
         if self.local is not None:
             self.fence(tx, job, dispatch=True)
         else:
-            provider_dispatch.authorize(tx, job, kind, identity, self.limits)
+            provider_dispatch.authorize(tx, job, kind, identity)
 
     def progress(self, job, phase):
         if phase not in ("writing", "recording"):

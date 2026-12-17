@@ -29,7 +29,7 @@ GRANT SELECT ON
   execution_record_withdrawals, execution_entry_denials,
   execution_binding_exceptions, execution_unmatched_bindings, execution_dependency_changes,
   execution_state_inputs, web_workspaces, web_memberships, web_episodes, web_commands, web_auditions,
-  web_spend_control, web_generation_requests, alembic_version
+  web_spend_control, alembic_version
   TO podgen_api, podgen_worker, podgen_operator;
 
 -- API authorization needs the private content identity. Only workers and
@@ -40,7 +40,7 @@ GRANT SELECT ON execution_objects TO podgen_worker, podgen_operator;
 
 -- Provisioning and approved profile publication require the same immutable writer as generation.
 GRANT INSERT ON artifacts, artifact_revisions, revision_links, artifact_dependencies,
-  catalog_references, outbox
+  catalog_references
   TO podgen_api, podgen_worker, podgen_operator;
 GRANT UPDATE (validity_version) ON projects TO podgen_api, podgen_worker, podgen_operator, podgen_catalog;
 GRANT SELECT, INSERT ON web_workspace_presets TO podgen_api, podgen_operator;
@@ -55,7 +55,6 @@ GRANT UPDATE (revision) ON web_memberships TO podgen_worker, podgen_operator;
 GRANT UPDATE (created_at) ON web_workspaces TO podgen_api, podgen_operator;
 
 -- Both services can cancel or finish work. Only the worker can dispatch.
-GRANT INSERT ON web_generation_requests TO podgen_worker;
 -- Only workers can consume deliveries. API admission runs through web_deliver.
 GRANT SELECT, INSERT, UPDATE, DELETE ON procrastinate_jobs, procrastinate_workers,
   procrastinate_events, procrastinate_periodic_defers TO podgen_worker;

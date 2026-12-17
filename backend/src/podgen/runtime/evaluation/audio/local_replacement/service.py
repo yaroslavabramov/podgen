@@ -16,7 +16,7 @@ from .master import checked_parent
 from .processing import process
 
 
-def synthesize(journal, proposal_id, transport, *, retry_reason=None):
+def synthesize(journal, proposal_id, transport, *, retry_reason=None, selection=None):
     with journal.lock():
         proposal, approval = authorized(journal, proposal_id)
         payload, root = proposal["payload"], prefix(proposal_id)
@@ -62,6 +62,8 @@ def synthesize(journal, proposal_id, transport, *, retry_reason=None):
                     key + ":submit",
                     dict(
                         contract="audio-local-replacement-submit-intent/1",
+                        attempt_key=key,
+                        selection=selection or [str(proposal_id)],
                         approval_ref=journal.ref(root + ":approval").model_dump(mode="json"),
                         prepared_ref=journal.ref(key + ":prepared").model_dump(mode="json"),
                         submitted_at=datetime.now(timezone.utc).isoformat(),

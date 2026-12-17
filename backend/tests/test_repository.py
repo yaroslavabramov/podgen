@@ -108,7 +108,6 @@ def test_immutable_history_and_scoped_database_foreign_keys(factory):
     assert f.repo.get(f.project, old.ref).payload["answer_markdown"] == "Первый полный текст"
     for table, key, value in [
         ("artifact_revisions", "revision_id", old.ref.revision_id),
-        ("outbox", "project_id", f.project),
     ]:
         with pytest.raises(DBAPIError, match="immutable_history"):
             with f.repo.database.transaction() as tx:

@@ -77,7 +77,11 @@ def deliver(audio, proposal_id, proposal, settings, synthesis, recognition, reas
             ),
         )
     status = synthesize(
-        audio, proposal_id, synthesis, retry_reason=reason if retry == "audio_replacement" else None
+        audio,
+        proposal_id,
+        synthesis,
+        retry_reason=reason if retry == "audio_replacement" else None,
+        selection=sorted(delivery["targets"]) if delivery else None,
     )
     if status != "synthesized":
         raise ContractError("episode_repair_" + status)

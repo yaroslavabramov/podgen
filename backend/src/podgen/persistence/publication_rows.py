@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 from itertools import zip_longest
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from sqlalchemy import column, literal, table, update
 
@@ -28,7 +28,6 @@ TABLES = (
     "artifact_blobs",
     "runtime_links",
     "catalog_references",
-    "outbox",
 )
 
 
@@ -164,14 +163,6 @@ def compile_node(repo, tx, project, node, ref, payload, producer, inputs, prepar
                 privacy_required=True,
             )
         )
-    groups["outbox"].append(
-        dict(
-            event_id=uuid4(),
-            project_id=project,
-            event_kind="artifact_created",
-            payload=ref.model_dump(mode="json"),
-        )
-    )
     return row
 
 
@@ -179,7 +170,6 @@ def encoded(table, rows):
     columns = {
         "artifact_revisions": ("payload", "input_refs", "producer"),
         "artifact_dependencies": ("selector",),
-        "outbox": ("payload",),
     }.get(table, ())
     return [dict(row, **{key: json_text(row[key]) for key in columns}) for row in rows], columns
 
@@ -194,7 +184,7 @@ def _relation_pages(name, group):
 
 
 def publish_relations(tx, project, groups, count):
-    """All independent links and outbox rows reference already inserted parents."""
+    """All independent links reference already inserted parents."""
     projects = table("projects", column("project_id"), column("validity_version"))
     advance = (
         update(projects)
@@ -202,8 +192,10 @@ def publish_relations(tx, project, groups, count):
         .values(validity_version=projects.c.validity_version + count)
     )
     pages = [_relation_pages(name, groups[name]) for name in TABLES[2:] if groups[name]]
+    if not pages:
+        tx.execute(advance)
+        return
     for index, page in enumerate(zip_longest(*pages)):
         statements = [statement for statement in page if statement is not None]
-        # Every new revision emits one outbox event. Advance once per batch.
         main = advance if index == 0 else statements.pop()
         tx.execute(main.add_cte(*(statement.cte() for statement in statements)))

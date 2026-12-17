@@ -82,6 +82,7 @@ def run(journal, proposal_id, transport, *, retry_reason=None, reprocess_reason=
                     key + ":submit",
                     dict(
                         contract="audio-local-asr-submit/1",
+                        attempt_key=key,
                         approval_ref=journal.ref(prefix(proposal_id) + ":approval").model_dump(mode="json"),
                         reservation_usd=str(reservation),
                         submitted_at=datetime.now(timezone.utc).isoformat(),

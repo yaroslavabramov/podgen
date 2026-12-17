@@ -1,31 +1,19 @@
 """Operator ceilings for native generation. No customer pricing or account state."""
 
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import AfterValidator, Field
 
 from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production.contracts import ProductionConfig
-from podgen.persistence.database import one, query
+from podgen.persistence.database import query
 from podgen.sources.acquisition.profile import parse_profile
 
 from . import control
 from .input_types import Input
 from .profiles import require_acceptance_path
-
-PaidAction = Literal[
-    "model_submit",
-    "hosted_research_submit",
-    "exa_contents",
-    "line_research_submit",
-    "audio_submit",
-    "audio_recognition",
-    "audio_replacement",
-    "audio_localization",
-]
-DispatchLimit = Annotated[int, Field(strict=True, ge=1, le=100000)]
 
 
 def _positive(value):
@@ -46,7 +34,6 @@ class GenerationLimits(Input):
     max_preview_usd: USD
     max_repair_candidates: int = Field(strict=True, ge=1, le=50)
     max_repair_usd: USD
-    max_dispatches: dict[PaidAction, DispatchLimit]
 
     def repair_limit(self, config):
         settings = config.settings
@@ -56,8 +43,6 @@ class GenerationLimits(Input):
         unit = Decimal(settings.audio_profile.reservation_usd) + Decimal(verify.reservation_usd)
         return min(
             self.max_repair_candidates,
-            self.max_dispatches.get("audio_replacement", 0),
-            self.max_dispatches.get("audio_localization", 0),
             int(Decimal(self.max_repair_usd) / unit) if unit else self.max_repair_candidates,
         )
 
@@ -134,19 +119,6 @@ def check_episode(tx, project, limits, row, payload, preset):
     settings = config.settings
     if config.run_id != row["run_id"]:
         raise Conflict("episode_run_configuration_changed")
-    if payload.get("retry_recognition"):
-        requests = one(
-            tx,
-            """SELECT count(*) AS n,
-                    bool_or(c.status='interrupted' AND c.payload @> '{"retry_recognition": true}'::jsonb) AS recovering
-               FROM web_generation_requests g JOIN web_commands c
-                 ON c.project_id=g.project_id AND c.command_id=g.job_id
-               WHERE g.project_id=:p AND g.target_id=:r AND g.action='audio_recognition' """,
-            p=project,
-            r=config.run_id,
-        )
-        if not requests["recovering"] and requests["n"] >= limits.max_dispatches.get("audio_recognition", 0):
-            raise ContractError("provider_allowance_exceeded")
     if preset:
         validate_offer(preset, config)
     verify = settings.audio_verification

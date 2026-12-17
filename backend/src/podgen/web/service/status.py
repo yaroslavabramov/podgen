@@ -33,17 +33,15 @@ def database_ready(database):
                 tx,
                 """
             SELECT 1 FROM web_spend_control WHERE singleton
-            AND (SELECT array_agg(version_num::text) FROM alembic_version) = ARRAY['0067_input_roots']
+            AND (SELECT array_agg(version_num::text) FROM alembic_version) = ARRAY['0068_native_intents']
             AND has_table_privilege(to_regclass('retired_object_versions'),'SELECT')
             AND has_table_privilege(to_regclass('execution_input_points'),'SELECT')
             AND has_table_privilege(to_regclass('execution_series_resources'),'SELECT')
-            AND has_table_privilege(to_regclass('web_generation_requests'),'SELECT')
             AND has_table_privilege(to_regclass('web_commands'),'UPDATE')
             AND has_table_privilege(to_regclass('web_auditions'),'UPDATE')
             AND CASE CAST(:service AS text)
                 WHEN 'worker' THEN has_table_privilege(to_regclass('procrastinate_jobs'),'UPDATE')
                   AND has_table_privilege(to_regclass('procrastinate_workers'),'INSERT')
-                  AND has_table_privilege(to_regclass('web_generation_requests'),'INSERT')
                 WHEN 'api' THEN has_table_privilege(to_regclass('web_commands'),'INSERT')
                   AND has_table_privilege(to_regclass('web_auditions'),'INSERT')
                 ELSE true

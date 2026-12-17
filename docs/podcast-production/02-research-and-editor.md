@@ -154,7 +154,6 @@ transaction:
   persist DossierSnapshot D, EditorialDecision J, EditorialState H2
   record integration outcomes for R
   compare-and-swap head H -> H2
-  append outbox events
 ```
 
 ## Evaluation

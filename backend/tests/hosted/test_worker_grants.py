@@ -112,7 +112,11 @@ def test_preview_logout_keeps_consent_but_revocation_blocks_dispatch_and_complet
     after = saved(q, active)
     assert after["status"] == "interrupted" and after["result"] is None
     with q.database.read_transaction() as tx:
-        assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=owner.project)
+        assert not one(
+            tx,
+            "SELECT 1 FROM execution_entries WHERE project_id=:p AND checkpoint_kind LIKE '%submit_intent'",
+            p=owner.project,
+        )
     assert confirmation(admit_preview(owner, after)) != confirmation(active)
 
 
@@ -322,7 +326,11 @@ def test_lost_delivery_rolls_back_request_and_intent(team):
             journal.put(key, {"contract": "audio-submit-intent/1"})
     assert journal.get(key) is None
     with q.database.read_transaction() as tx:
-        assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=owner.project)
+        assert not one(
+            tx,
+            "SELECT 1 FROM execution_entries WHERE project_id=:p AND checkpoint_kind LIKE '%submit_intent'",
+            p=owner.project,
+        )
 
 
 def test_model_intent_checks_editor_grant_after_count_in_the_insert(team):
@@ -351,7 +359,7 @@ def test_model_intent_checks_editor_grant_after_count_in_the_insert(team):
         bind(
             lambda kind, identity: q.dispatch(None, job, kind, identity),
             hosted=True,
-            checkpoint=partial(checkpoint, job, q.limits),
+            checkpoint=partial(checkpoint, job),
         ),
         pytest.raises(JobStopped, match="job_grant_revoked"),
     ):
@@ -365,7 +373,11 @@ def test_model_intent_checks_editor_grant_after_count_in_the_insert(team):
             manifest_snapshot=manifest,
         )
     with q.database.read_transaction() as tx:
-        assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=owner.project)
+        assert not one(
+            tx,
+            "SELECT 1 FROM execution_entries WHERE project_id=:p AND checkpoint_kind LIKE '%submit_intent'",
+            p=owner.project,
+        )
         assert not one(
             tx,
             """SELECT 1 FROM execution_entries WHERE project_id=:p

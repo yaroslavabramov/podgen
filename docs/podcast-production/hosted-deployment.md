@@ -140,9 +140,14 @@ On both services, set the top-level field `limits` before enabling generation.
 The exact schema is [GenerationLimits](../../backend/src/podgen/web/limits.py).
 Set ceilings for duration, research jobs, writing, synthesis, verification,
 previews and repair batches. Dollar limits apply to provider operations.
-They are never presented as charges to a user. Missing actions in
-`max_dispatches` are disabled. Keep provider quotas enabled as an independent
-upper bound. Use the existing provider budgets when converting an installation.
+They are never presented as charges to a user. The operator switch blocks new
+paid submissions. Native intents and receipts determine which work may resume.
+There is no per-provider request counter.
+
+Before upgrading to 0068, drain workers, back up the database, and remove
+`max_dispatches` from both configurations. This migration drops the unused
+outbox and duplicate dispatch registry. Complete existing repair batches before
+the upgrade. Deploy matching services and reapply `deploy/privileges.sql`.
 
 For the 0058 update stop the API and drain all workers before migrating.
 Back up the database and private objects. Replace the old configuration's

@@ -77,7 +77,7 @@ def native_rows(preview):
                 (SELECT count(*) FROM artifact_revisions WHERE project_id=:p) profiles,
                 (SELECT count(*) FROM runtime_records WHERE project_id=:p) records,
                 (SELECT count(*) FROM evaluation_writing_runs WHERE project_id=:p) writing,
-                (SELECT count(*) FROM web_generation_requests WHERE project_id=:p) dispatches""",
+                (SELECT count(*) FROM execution_entries WHERE project_id=:p AND checkpoint_kind LIKE '%submit_intent') dispatches""",
             p=preview.project,
         )
 

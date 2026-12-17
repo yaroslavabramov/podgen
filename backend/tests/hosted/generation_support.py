@@ -1,10 +1,9 @@
 """Hosted generation fixtures with synthetic provider limits."""
 
-from typing import get_args
 from uuid import uuid4
 
 from podgen.episodes.production.contracts import AudioVerification
-from podgen.web.limits import GenerationLimits, PaidAction
+from podgen.web.limits import GenerationLimits
 from tests.episode_production_support import setup_episode
 
 from .support import sign_in, workspace
@@ -20,7 +19,6 @@ def policy(**limits):
         max_preview_usd="10",
         max_repair_candidates=12,
         max_repair_usd="20",
-        max_dispatches={name: 1000 for name in get_args(PaidAction)},
     )
     settings.update(limits)
     return GenerationLimits(**settings)

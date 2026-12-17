@@ -34,7 +34,7 @@ def test_more_than_64_nodes_remain_one_atomic_publication_with_bounded_statement
     def capture(conn, cursor, statement, parameters, context, many):
         if statement.startswith("INSERT INTO artifact_revisions"):
             counts.append(len(parameters))
-        if "INSERT INTO outbox" in statement:
+        if "INSERT INTO revision_links" in statement:
             pages.append(statement)
 
     event.listen(repo.database.engine, "before_cursor_execute", capture)
@@ -50,12 +50,12 @@ def test_more_than_64_nodes_remain_one_atomic_publication_with_bounded_statement
     ids = {item.ref.revision_id for item in first.values()}
     with repo.database.read_transaction() as tx:
         assert version(tx) == initial + len(nodes)
-        events = (
-            query(tx, "SELECT (payload->>'revision_id')::uuid FROM outbox WHERE project_id=:p", p=project)
+        revisions = (
+            query(tx, "SELECT revision_id FROM artifact_revisions WHERE project_id=:p", p=project)
             .scalars()
             .all()
         )
-        assert len(events) == len(ids) and set(events) == ids
+        assert len(revisions) == len(ids) and set(revisions) == ids
         expected = {(item, nodes[0].revision_id) for item in ids - {nodes[0].revision_id}}
         for table in ("revision_links", "artifact_dependencies"):
             rows = query(tx, f"SELECT consumer_id,input_id FROM {table} WHERE project_id=:p", p=project)

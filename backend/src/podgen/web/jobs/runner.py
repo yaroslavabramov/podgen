@@ -42,7 +42,7 @@ def _produce(queue, job, repo, preview, command, audition):
             lambda kind, identity: queue.dispatch(None, job, kind, identity),
             commit=lambda tx, kind, identity: queue.dispatch(tx, job, kind, identity),
             hosted=queue.local is None,
-            checkpoint=partial(checkpoint, job, queue.limits) if queue.local is None else None,
+            checkpoint=partial(checkpoint, job) if queue.local is None else None,
         ),
     ):
         if preview:

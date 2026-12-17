@@ -80,7 +80,8 @@ def test_fixed_plan_export_preserves_imported_bytes_and_verified_journal_origin(
     )
 
     def save_output(record):
-        journal.prepare(source.run_id, record["stage"], {"model": "synthetic-export-only"}, {})
+        saved = journal.prepare(source.run_id, record["stage"], {"model": "synthetic-export-only"}, {})
+        record["invocation_id"] = str(saved["invocation_id"])
         return journal.record(record)
 
     candidate_ref = save_output(candidate)

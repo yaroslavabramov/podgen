@@ -90,7 +90,11 @@ def test_new_order_requires_all_delivery_credentials_before_initial_research(
         Worker(queue).execute(job)
         assert saved(queue, job)["error_code"] == "episode_provider_credential_missing"
     with database.read_transaction() as tx:
-        assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=store.project)
+        assert not one(
+            tx,
+            "SELECT 1 FROM execution_entries WHERE project_id=:p AND checkpoint_kind LIKE '%submit_intent'",
+            p=store.project,
+        )
 
 
 @pytest.mark.parametrize("operation", ["run", "resume"])
@@ -118,7 +122,11 @@ def test_previously_queued_browser_profile_stops_before_spending(
         after = saved(queue, job)
     assert after["status"] == "failed" and after["error_code"] == "hosted_browser_acquisition_forbidden"
     with database.read_transaction() as tx:
-        assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=store.project)
+        assert not one(
+            tx,
+            "SELECT 1 FROM execution_entries WHERE project_id=:p AND checkpoint_kind LIKE '%submit_intent'",
+            p=store.project,
+        )
 
 
 def test_worker_revocation_blocks_redirect_before_dns(database, repo, producer, monkeypatch):

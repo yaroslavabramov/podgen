@@ -95,13 +95,15 @@ def test_recovery_reuses_existing_repair_receipt(database, reviewed_episode, mon
     assert len(order.speech.calls) == submitted and audio.get(attempt + ":processing:2:result")
     assert delivered["progress"]["audio_master"]["kind"] == "local_master"
     with database.read_transaction() as tx:
-        uses = {
-            r["action"]: r["n"]
-            for r in query(
+        uses = dict(
+            query(
                 tx,
-                "SELECT action,count(*) n FROM web_generation_requests WHERE project_id=:p GROUP BY action",
+                """
+            SELECT payload->>'contract',count(*) FROM runtime_records
+            WHERE project_id=:p AND payload->>'contract' IN (
+                'audio-local-replacement-submit-intent/1','audio-local-asr-submit/1')
+            GROUP BY 1""",
                 p=project,
-            ).mappings()
-        }
-    assert uses["model_submit"] == len(order.models.requests)
-    assert uses["audio_replacement"] == uses["audio_localization"] == 1
+            ).all()
+        )
+    assert uses == {"audio-local-replacement-submit-intent/1": 1, "audio-local-asr-submit/1": 1}

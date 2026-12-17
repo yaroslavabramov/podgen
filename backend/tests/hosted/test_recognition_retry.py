@@ -7,7 +7,6 @@ import pytest
 from podgen.audio.http import HttpReceipt
 from podgen.domain.dispatch import bind
 from podgen.episodes.production import providers
-from podgen.persistence.database import query
 from podgen.runtime.evaluation.audio.fidelity import service
 from podgen.runtime.evaluation.audio.fidelity.contracts import prefix as audit_prefix
 from podgen.runtime.evaluation.audio.journal import AudioJournal
@@ -134,7 +133,6 @@ def test_hosted_recognition_retry(platform, issuer, database, repo, monkeypatch,
     monkeypatch.setattr(providers, "model_provider", lambda _: models)
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
     queue = DeliveryDriver(database, repo.objects, limits=platform.state.config.limits, paid=True)
-    queue.limits.max_dispatches["audio_recognition"] = 2
     with isolate_queue(database), client(platform) as browser:
         session = login(browser, issuer)
         project = UUID(session["workspaces"][0]["project_id"])
@@ -157,10 +155,6 @@ def test_hosted_recognition_retry(platform, issuer, database, repo, monkeypatch,
             return
         detail = browser.get(base).json()
         assert detail["error_code"] == "episode_audio_verification_provider_rejected"
-        with monkeypatch.context() as limited:
-            limited.setitem(queue.limits.max_dispatches, "audio_recognition", 1)
-            denied = browser.post(url, json=_retry(detail["revision"]))
-            assert denied.status_code == 422 and denied.json()["code"] == "provider_allowance_exceeded"
         prior = len(models.requests), len(speech.calls)
         consent = _consent(browser, url, detail["revision"])
         retry = queue.claim()
@@ -176,15 +170,7 @@ def test_hosted_recognition_retry(platform, issuer, database, repo, monkeypatch,
         key = audit_prefix(uuid5(job["run_id"], "audio-verification/1:0"))
         approval = audio.get(key + ":retry:1:authorization")
         assert approval["policy"]["reason"] == consent["json"]["reason"]
-        with database.read_transaction() as tx:
-            physical = (
-                query(
-                    tx,
-                    """SELECT physical_id FROM web_generation_requests
-                   WHERE project_id=:p AND action='audio_recognition'""",
-                    p=project,
-                )
-                .scalars()
-                .all()
-            )
-        assert len(set(physical)) == 2
+        for attempt in (key, key + ":retry:1"):
+            assert audio.get(attempt + ":submit")
+            assert audio.get(attempt + ":receipt")
+        assert not audio.get(key + ":retry:2:submit")

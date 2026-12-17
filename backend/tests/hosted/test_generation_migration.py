@@ -1,4 +1,4 @@
-"""A real upgrade preserves dispatched requests without retaining live billing dependencies."""
+"""A real upgrade retires duplicate request counters without retaining live billing dependencies."""
 
 from uuid import uuid4
 
@@ -8,7 +8,7 @@ from podgen.web.service.status import database_ready
 from tests.support.migrations import migration_database  # noqa: F401
 
 
-def test_upgrade_preserves_dispatch_and_isolates_history(migration_database):  # noqa: F811
+def test_upgrade_removes_duplicate_tables_and_isolates_history(migration_database):  # noqa: F811
     database, migrate = migration_database
     migrate("0057_queue_notifications")
     assert not database_ready(database)
@@ -31,13 +31,8 @@ def test_upgrade_preserves_dispatch_and_isolates_history(migration_database):  #
     migrate("head")
     assert database_ready(database)
     with database.transaction() as tx:
-        assert tx.execute(text("SELECT * FROM web_generation_requests")).one() == (
-            ids["project"],
-            ids["target"],
-            ids["command"],
-            "model_submit",
-            "request",
-        )
+        for table in ("outbox", "web_generation_requests"):
+            assert tx.execute(text("SELECT to_regclass(:name)"), {"name": table}).scalar() is None
         assert tx.execute(text("SELECT to_regclass('web_purchases')")).scalar() is None
         assert (
             tx.execute(text("SELECT balance FROM podgen_legacy_billing.web_credit_accounts")).scalar() == 100

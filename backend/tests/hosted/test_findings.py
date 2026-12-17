@@ -34,12 +34,7 @@ def test_repair_limit_accounts_for_both_provider_actions_and_combined_exposure(o
     assert policy(max_repair_candidates=50, max_repair_usd="37.50").repair_limit(config) == 50
     assert policy(max_repair_usd="1.499999999").repair_limit(config) == 1
     assert policy(max_repair_usd="0.749999999").repair_limit(config) == 0
-    for action in ("audio_replacement", "audio_localization"):
-        terms = policy()
-        terms.max_dispatches[action] = 4
-        assert terms.repair_limit(config) == 4
-        del terms.max_dispatches[action]
-        assert terms.repair_limit(config) == 0
+    assert policy(max_repair_candidates=4).repair_limit(config) == 4
 
 
 def test_hosted_findings_bind_the_listening_revision(platform, issuer, database, producer, monkeypatch):

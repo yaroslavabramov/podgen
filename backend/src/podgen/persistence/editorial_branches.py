@@ -177,13 +177,6 @@ class EditorialBranches:
             )
             query(
                 tx,
-                "INSERT INTO outbox(event_id,project_id,event_kind,payload) VALUES(:id,:p,'editorial_integration',CAST(:body AS json))",
-                p=project_id,
-                id=event_id,
-                body=json_text(body),
-            )
-            query(
-                tx,
                 "INSERT INTO mutation_receipts VALUES(:p,'editorial_integrate',:op,:actor,:fp,CAST(:body AS json))",
                 p=project_id,
                 op=operation_id,

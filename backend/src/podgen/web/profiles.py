@@ -56,13 +56,7 @@ class Preset:
 
     def research_limit(self, minutes, *, policy=None):
         limit = (self.long_offer(minutes) or self.config.settings).max_research_jobs
-        if policy:
-            limit = min(
-                limit,
-                policy.max_research_jobs,
-                policy.max_dispatches.get("hosted_research_submit", 0),
-            )
-        return limit
+        return min(limit, policy.max_research_jobs) if policy else limit
 
     def max_minutes(self, policy):
         verify = self.config.settings.audio_verification

@@ -13,25 +13,44 @@ from podgen.runtime.evaluation.audio.local_replacement.attempts import receipt_s
 from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
 
 
-def _history(tx, project, run, targets):
-    # A partial batch retains even the targets that were never submitted.
-    return (
-        query(
-            tx,
-            """
-        SELECT d.action,d.physical_id,c.payload->'repair_delivery' AS delivery
-        FROM web_generation_requests d
-        JOIN web_commands c ON c.project_id=d.project_id AND c.command_id=d.job_id
-        WHERE d.project_id=:p AND d.target_id=:run AND c.operation='repair'
-          AND (c.payload#>'{repair_delivery,targets}') ?| CAST(:targets AS text[])
-        """,
-            p=project,
-            run=run,
-            targets=list(targets),
+def _submitted(tx, project, run, targets, render):
+    # A rejected batch may include proposals with no submission yet. A command
+    # alone never proves that anything was sent. Only its native intents do.
+    batches = query(
+        tx,
+        """SELECT DISTINCT jsonb_object_keys(payload#>'{repair_delivery,targets}')
+           FROM web_commands WHERE project_id=:p AND run_id=:run AND operation='repair'
+           AND (payload#>'{repair_delivery,targets}') ?| CAST(:targets AS text[])""",
+        p=project,
+        run=run,
+        targets=list(targets),
+    ).scalars()
+    approvals = [record_id(render, prefix(t) + ":approval") for t in batches]
+    if not approvals:
+        return {}
+    rows = query(
+        tx,
+        """SELECT r.payload->>'attempt_key' AS key, r.payload->'selection' AS selection,
+                  r.payload->>'contract' AS contract
+           FROM runtime_runtime_refs e JOIN runtime_records r USING(project_id,record_id)
+           WHERE e.project_id=:p AND e.target_record_id=ANY(CAST(:ids AS uuid[]))
+           AND r.payload->>'contract' IN ('audio-local-replacement-submit-intent/1','audio-local-asr-submit/1')""",
+        p=project,
+        ids=approvals,
+    ).mappings()
+    submitted = {}
+    for row in rows:
+        selection = row["selection"]
+        if selection and targets.keys() & set(selection) and targets.keys() != set(selection):
+            raise Conflict("repair_requires_original_selection")
+        action = (
+            "audio_localization" if row["contract"] == "audio-local-asr-submit/1" else "audio_replacement"
         )
-        .mappings()
-        .all()
-    )
+        identity = f"{render}:{row['key']}"
+        attempt = RepairAttempt.resolve(run, action, identity)
+        if attempt.target in targets:
+            submitted[identity] = (action, attempt)
+    return submitted
 
 
 def _receipts(tx, project, ids):
@@ -68,16 +87,10 @@ def resolve(tx, project, row, payload, limits):
         raise Conflict("episode_repair_requires_current_replacement")
     if len(targets) > limits.repair_limit(config):
         raise ContractError("generation_limit_exceeded")
-    history = _history(tx, project, run, targets)
     render = verified_render_id(run)
     approvals = {target: record_id(render, prefix(target) + ":approval") for target in targets}
-    issued = {}
-    for previous in history:
-        if previous["delivery"]["targets"].keys() != targets.keys():
-            raise Conflict("repair_requires_original_selection")
-        physical = previous["physical_id"]
-        issued[physical] = RepairAttempt.resolve(run, previous["action"], physical)
-    ids = [attempt.receipt_id for attempt in issued.values()]
+    issued = _submitted(tx, project, run, targets, render)
+    ids = [attempt.receipt_id for _, attempt in issued.values()]
     facts = _receipts(tx, project, [*ids, *approvals.values()]) if ids else {}
     settings = config.settings
     rates = {
@@ -85,21 +98,16 @@ def resolve(tx, project, row, payload, limits):
         "audio_replacement": Decimal(settings.audio_profile.reservation_usd),
     }
     exposure = len(targets) * sum(rates.values())
-    for previous in history:
-        physical = previous["physical_id"]
-        attempt = issued[physical]
+    for action, attempt in issued.values():
         state = receipt_state(facts.get(attempt.receipt_id))
         if state == "outcome_unknown":
             raise Conflict("episode_repair_outcome_unknown")
         if state != "provider_rejected":
             continue
-        action = previous["action"]
         target = attempt.target
-        if target not in targets:
-            raise Conflict("repair_requires_original_selection")
         approval = facts.get(approvals[target], {})
         limit = approval.get("localization_limit" if action == "audio_localization" else "replacement_limit")
-        if attempt.number != 1 or previous["delivery"]["version"] != VERSION or limit != 2:
+        if attempt.number != 1 or limit != 2:
             raise Conflict("episode_repair_retry_exhausted")
         exposure += rates[action]
         if attempt.retry_id not in issued:

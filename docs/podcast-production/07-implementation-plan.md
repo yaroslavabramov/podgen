@@ -229,7 +229,7 @@ Record the baseline, exact configuration, all attempts, relevant cost and resour
 | AC-11 | A long dialogue can exceed the output window, resume a partial act, reorder acts and recompute continuity without duplicating turns. |
 | AC-12 | A reported audio defect produces an exact proposal. Changing the source interval invalidates its prior approval. |
 | AC-13 | Splicing rejects a different master. A changed interval length updates the timeline, rejoins both sides and retains the original. |
-| AC-14 | Crashes around upload, transaction commit, outbox, integration and acceptance recover without dangling references or duplicate chapters. |
+| AC-14 | Crashes around upload, transaction commit, integration and acceptance recover without dangling references or duplicate chapters. |
 | AC-15 | Cancellation, UI reconnect and resume respect mutation identity and prevent late adoption. |
 | AC-16 | Editing the script or policy during release assembly cannot produce a mixed-version release. |
 | AC-17 | Withdrawing evaluator annotations or private originals also removes them from prompts, retrieval, exports and restored systems. |

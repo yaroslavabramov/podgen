@@ -27,6 +27,10 @@ def export_saved(journal, directory, monkeypatch):
     journal.authorize_many = lambda refs: None
     monkeypatch.setattr(exporting, "EvaluationJournal", lambda *args: journal)
     monkeypatch.setattr(
+        "podgen.runtime.evaluation.export_selection.ExecutionArchiveAdapter",
+        lambda repo, project, *, prefetch_bytes: journal,
+    )
+    monkeypatch.setattr(
         "podgen.runtime.evaluation.elapsed_budget.ElapsedBudget.load",
         lambda *args: SimpleNamespace(authorizations=()),
     )

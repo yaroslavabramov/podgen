@@ -46,7 +46,7 @@ def test_readiness_requires_permissions_for_the_current_service(restricted_roles
     with roles.worker.read_transaction() as tx:
         name = tx.exec_driver_sql("SELECT current_user").scalar_one()
     with roles.owner.transaction() as tx:
-        tx.exec_driver_sql(f"REVOKE INSERT ON web_generation_requests FROM {name}")
+        tx.exec_driver_sql(f"REVOKE INSERT ON procrastinate_workers FROM {name}")
     assert not database_ready(roles.worker)
     assert database_ready(roles.api)
 
@@ -83,7 +83,7 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
         control.require_enabled(tx, lock=True)
         _denied(tx, "UPDATE web_accounts SET suspended_at=now()")
         _denied(tx, "UPDATE web_spend_control SET enabled=false")
-        _denied(tx, "INSERT INTO web_generation_requests DEFAULT VALUES")
+        _denied(tx, "INSERT INTO procrastinate_workers DEFAULT VALUES")
         _denied(tx, "SELECT body FROM execution_objects")
         query(tx, "SELECT sha256 FROM execution_objects LIMIT 1")
 
@@ -102,7 +102,7 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
         _denied(tx, "SELECT subject FROM web_accounts")
         _denied(tx, "UPDATE web_memberships SET role='editor'")
         _denied(tx, "UPDATE web_spend_control SET enabled=true")
-        _denied(tx, "DELETE FROM web_generation_requests")
+        _denied(tx, "DELETE FROM execution_entries")
 
     assert sessions.purge_expired(roles.operator) == 0
     assert install(roles.operator, bundle, bundle.fingerprint) == 0
