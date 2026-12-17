@@ -32,6 +32,7 @@ class _Guard:
     commit: Callable | None
     hosted: bool
     episode: EpisodeFence | None
+    checkpoint: Callable | None
 
 
 @dataclass
@@ -40,6 +41,8 @@ class _Intent:
     identity: str
     checks: tuple
     episode: EpisodeFence | None
+    checkpoint: Callable | None = None
+    admitted: object | None = None
     writer: object | None = None
     committed: bool = False
 
@@ -48,9 +51,9 @@ class _Intent:
 
 
 @contextmanager
-def bind(callback, *, commit=None, hosted=False, episode=None):
+def bind(callback, *, commit=None, hosted=False, episode=None, checkpoint=None):
     """Check inner scopes first. A durable intent can use a transaction-aware check."""
-    token = _CURRENT.set((_Guard(callback, commit, hosted, episode), *_CURRENT.get()))
+    token = _CURRENT.set((_Guard(callback, commit, hosted, episode, checkpoint), *_CURRENT.get()))
     try:
         yield
     finally:
@@ -78,18 +81,20 @@ def before_external(kind, identity):
 @contextmanager
 def publishing(kind, identity, *, checkpoint=False):
     """Bracket only the intent write, never provider I/O or receipt capture."""
-    checks, episode = [], None
+    checks, episode, admission = [], None, None
     for guard in _CURRENT.get():
-        if guard.commit is not None:
+        if checkpoint and guard.checkpoint is not None and admission is None:
+            admission = guard.checkpoint
+        elif guard.commit is not None:
             checks.append(guard.commit)
         elif checkpoint and guard.episode is not None and episode is None:
             episode = guard.episode
         else:
             guard.before(kind, identity)
-    if not checks and episode is None:
+    if not checks and episode is None and admission is None:
         yield
         return
-    intent = _Intent(kind, identity, tuple(checks), episode)
+    intent = _Intent(kind, identity, tuple(checks), episode, admission)
     token = _PENDING.set(intent)
     try:
         yield
@@ -99,6 +104,16 @@ def publishing(kind, identity, *, checkpoint=False):
             raise DispatchStopped("dispatch_intent_not_inserted")
     finally:
         _PENDING.reset(token)
+
+
+def write_checkpoint(tx, write):
+    """The active delivery can admit a provider action in its intent statement."""
+    intent = _PENDING.get()
+    if intent is None or intent.checkpoint is None:
+        return write()
+    result = intent.checkpoint(intent.kind, intent.identity, write)
+    intent.admitted = tx
+    return result
 
 
 def pending_episode():
@@ -122,6 +137,8 @@ def authorize_intent(tx):
     intent = _PENDING.get()
     if intent is None or intent.writer is not tx:
         return None
+    if intent.checkpoint is not None and intent.admitted is not tx:
+        raise DispatchStopped("dispatch_checkpoint_not_checked")
     for check in intent.checks:
         check(tx, intent.kind, intent.identity)
     return intent.confirm

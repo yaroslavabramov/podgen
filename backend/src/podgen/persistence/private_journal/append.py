@@ -1,10 +1,11 @@
 """Atomic append of an execution entry, its bytes and the next coordinator revision."""
 
-from podgen.domain.dispatch import is_hosted, pending_episode
+from podgen.domain.dispatch import is_hosted, pending_episode, write_checkpoint
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import json_text, query
 
 from . import transaction_scope
+from .contracts import DISPATCH_INTENTS
 from .encoding import JSON_COLUMNS
 from .objects import catalog
 
@@ -71,11 +72,21 @@ def append(tx, repo, project, command, head, row):
     advance, fields = _advance(head, command.expected_revision == 0)
     tables, catalog_result, objects = catalog(project, command.objects.values())
     collision = _COLLISION if row["archive_ids"] else "false"
-    rows = (
-        query(
-            tx,
-            f"""
-        WITH {scope}, checked AS MATERIALIZED (
+
+    def write(ctes="WITH", decision=None, bindings=None):
+        # The delivery owns its grant and allowance SQL. The checkpoint owns
+        # the write, and never accepts a different project or actor.
+        if bindings is not None:
+            if any(params[k] != bindings[k] for k in params.keys() & bindings.keys()):
+                raise AccessDenied()
+            params.update(bindings)
+            ctes += ","
+        admission = f", (SELECT row_to_json(d) FROM ({decision}) d) AS dispatch" if decision else ""
+        return (
+            query(
+                tx,
+                f"""
+        {ctes} {scope}, checked AS MATERIALIZED (
             SELECT {status}({collision}) AS collision FROM (VALUES(1)) seed(n)
             {episode}
         ), admitted AS (
@@ -86,17 +97,19 @@ def append(tx, repo, project, command, head, row):
         ),
         appended AS ({entry}), advanced AS ({advance})
         {tables}
-        SELECT b.*,c.*,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}
+        SELECT b.*,c.*,(SELECT revision FROM advanced) AS saved_revision,{catalog_result}{admission}
         FROM basis b CROSS JOIN checked c""",
-            **params,
-            **values,
-            **fields,
-            **objects,
-            expected=command.expected_revision,
+                **params,
+                **values,
+                **fields,
+                **objects,
+                expected=command.expected_revision,
+            )
+            .mappings()
+            .all()
         )
-        .mappings()
-        .all()
-    )
+
+    rows = write_checkpoint(tx, write) if command.kind in DISPATCH_INTENTS else write()
     if not rows:
         raise AccessDenied()
     return dict(role=rows[0]["member_role"]), (rows, refs)

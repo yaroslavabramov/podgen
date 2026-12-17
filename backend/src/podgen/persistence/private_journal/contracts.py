@@ -9,6 +9,9 @@ from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
 
 NAMESPACE = UUID("43bd5901-a208-5b22-b26c-67292f18eaa0")
+DISPATCH_INTENTS = frozenset(
+    {"count_intent", "count_receipt_count_intent", "count_receipt_submit_intent", "submit_intent"}
+)
 ACCOUNTING_FIELDS = frozenset(
     {
         "count_calls",

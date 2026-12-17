@@ -11,7 +11,7 @@ from podgen.persistence.execution.live import authorize_many
 from . import control, privacy, state, transaction_scope
 from .accounting import changes, verify_previous
 from .append import append
-from .contracts import PrivateObjectUse
+from .contracts import DISPATCH_INTENTS, PrivateObjectUse
 from .encoding import encode, entry_row
 from .head import next_head, validate_transition
 from .validation import validate
@@ -97,12 +97,7 @@ def commit(repo, project, command, *, previous=None):
             from .semantic import publish
 
             descriptor = publish(repo, tx, project, command)
-        if command.kind in {
-            "count_intent",
-            "count_receipt_count_intent",
-            "count_receipt_submit_intent",
-            "submit_intent",
-        }:
+        if command.kind in DISPATCH_INTENTS:
             state = (result["episode_epoch"], result["desired_state"]) if "episode_epoch" in result else None
             record_intent_insert(tx, episode_state=state)
         return dict(

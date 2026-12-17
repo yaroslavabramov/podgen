@@ -323,3 +323,53 @@ def test_lost_delivery_rolls_back_request_and_intent(team):
     assert journal.get(key) is None
     with q.database.read_transaction() as tx:
         assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=owner.project)
+
+
+def test_model_intent_checks_editor_grant_after_count_in_the_insert(team):
+    from functools import partial
+    from types import SimpleNamespace
+
+    from podgen.domain.dispatch import bind
+    from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+    from podgen.runtime.models.contracts import WireReply
+    from podgen.web.jobs.dispatch import checkpoint
+    from tests.support.model_step_publication import run, setup
+
+    owner, editor, _, q, config = team
+    admit_preview(editor, prepare_preview(editor, config))
+    job = q.claim(AUDITIONS)
+    _, root, journal, turn, phase, snapshot, manifest, profile, limits, _ = setup(
+        q.repository(job), (owner.project, None)
+    )
+
+    def count(body):
+        revoke(owner, editor)
+        return WireReply(b'{"input_tokens":100}')
+
+    provider = SimpleNamespace(count=count, submit=lambda *a, **kw: pytest.fail("revoked submit"))
+    with (
+        bind(
+            lambda kind, identity: q.dispatch(None, job, kind, identity),
+            hosted=True,
+            checkpoint=partial(checkpoint, job, q.limits),
+        ),
+        pytest.raises(JobStopped, match="job_grant_revoked"),
+    ):
+        run(
+            ModelGateway(journal, lambda _: provider),
+            turn,
+            profile,
+            limits,
+            prepared_phase=phase,
+            request_snapshot=snapshot,
+            manifest_snapshot=manifest,
+        )
+    with q.database.read_transaction() as tx:
+        assert not one(tx, "SELECT 1 FROM web_generation_requests WHERE project_id=:p", p=owner.project)
+        assert not one(
+            tx,
+            """SELECT 1 FROM execution_entries WHERE project_id=:p
+            AND run_id=:r AND checkpoint_kind LIKE '%submit_intent'""",
+            p=owner.project,
+            r=root["run_id"],
+        )

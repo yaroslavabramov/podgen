@@ -12,6 +12,7 @@ from podgen.persistence.session_locks import operation_locks
 from podgen.persistence.text_source import text_projections
 
 from ..diagnostics import Diagnostic
+from .dispatch import checkpoint
 from .execution import JobExecution
 from .lanes import AUDITIONS, lane_for
 from .research import poll
@@ -41,6 +42,7 @@ def _produce(queue, job, repo, preview, command, audition):
             lambda kind, identity: queue.dispatch(None, job, kind, identity),
             commit=lambda tx, kind, identity: queue.dispatch(tx, job, kind, identity),
             hosted=queue.local is None,
+            checkpoint=partial(checkpoint, job, queue.limits) if queue.local is None else None,
         ),
     ):
         if preview:

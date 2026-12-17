@@ -36,13 +36,13 @@ _ALLOWED = {
 }
 
 
-def authorize(tx, job, kind, identity, limits):
+def admission(job, kind, identity, limits):
     operation = job["operation"]
     if operation not in _ALLOWED:
         raise JobStopped("external_action_not_permitted")
+    claim, params = ownership.claim(job, dispatch=True)
     if kind in OBSERVATIONS:
-        ownership.acquire(tx, job, dispatch=True)
-        return
+        return claim, "SELECT granted,live,paused FROM claim", params
     if kind == "line_research_unknown":
         raise JobStopped("research_outcome_unknown")
     if kind not in _ALLOWED[operation] or not isinstance(identity, str) or not 0 < len(identity) <= 512:
@@ -57,9 +57,7 @@ def authorize(tx, job, kind, identity, limits):
         maximum = min(1, maximum)
     # Job ownership serializes work on one target. A unique request identity
     # also prevents replay after a lost commit or a second delivery.
-    claim, params = ownership.claim(job, dispatch=True)
-    row = one(
-        tx,
+    ctes = (
         claim
         + """, gate AS MATERIALIZED (
             SELECT enabled FROM web_spend_control
@@ -71,18 +69,43 @@ def authorize(tx, job, kind, identity, limits):
                 WHERE project_id=:p AND target_id=:target AND action=:kind) < :maximum
             ON CONFLICT DO NOTHING RETURNING 1
         )
-        SELECT claim.*, (SELECT enabled FROM gate) AS enabled, EXISTS(SELECT FROM issued) AS issued
-        FROM claim
-    """,
-        **params,
-        target=job.get("run_id") or job.get("audition_id"),
-        job=job.get("command_id") or job.get("audition_id"),
-        kind=kind,
-        identity=identity,
-        maximum=maximum,
+    """
     )
+    decision = """SELECT granted,live,paused,(SELECT enabled FROM gate) AS enabled,
+        EXISTS(SELECT FROM issued) AS issued FROM claim"""
+    return (
+        ctes,
+        decision,
+        dict(
+            **params,
+            target=job.get("run_id") or job.get("audition_id"),
+            job=job.get("command_id") or job.get("audition_id"),
+            kind=kind,
+            identity=identity,
+            maximum=maximum,
+        ),
+    )
+
+
+def checked(row):
     ownership.checked(row)
+    if "enabled" not in row:
+        return
     if not row["enabled"]:
         raise JobStopped("new_spending_paused")
     if not row["issued"]:
         raise JobStopped("provider_allowance_exceeded")
+
+
+def authorize(tx, job, kind, identity, limits):
+    ctes, decision, params = admission(job, kind, identity, limits)
+    checked(one(tx, f"{ctes} {decision}", **params))
+
+
+def checkpoint(job, limits, kind, identity, write):
+    ctes, decision, params = admission(job, kind, identity, limits)
+    rows = write(ctes, decision, params)
+    # Replay or conflict rolls the statement back in the checkpoint writer.
+    if rows and rows[0]["saved_revision"] is not None:
+        checked(rows[0]["dispatch"])
+    return rows
