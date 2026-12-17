@@ -29,7 +29,7 @@ def _corpus(journal, run, materials, source, guard):
         # Bind provenance before the corpus can start lazy document/index preparation.
         if index is not None and guard.supports_publication_snapshot:
             index.access.run_id = command.run_id
-        corpus = SourceCorpus(materials, retrieval=retrieval, index=index)
+        corpus = SourceCorpus(materials, retrieval=retrieval, index=index, defer_indexing=True)
         if contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8"):
             corpus.material_resolver = source.resolver(command, materials, manifest=run.manifest)
         return corpus

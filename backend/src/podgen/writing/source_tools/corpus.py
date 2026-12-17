@@ -31,7 +31,7 @@ def _same_document(left, right):
 class SourceCorpus:
     """The invocation's admitted, immutable primary documents. Local paths never cross the boundary."""
 
-    def __init__(self, materials, *, retrieval=None, index=None, fact_input_mode=None):
+    def __init__(self, materials, *, retrieval=None, index=None, fact_input_mode=None, defer_indexing=False):
         from podgen.writing.research_materials.fact_source_mode import validate
 
         self._execution = None
@@ -90,15 +90,17 @@ class SourceCorpus:
 
             if index is None:
                 raise ContractError("source_search_index_required")
-            search_type = HybridSearch
             if retrieval.get("version") == "hybrid-local/2":
                 from podgen.retrieval.streaming import StreamingSearch
 
-                search_type = StreamingSearch
                 index.access.admission_references.extend(
                     row.reference for row in getattr(materials, "runtime_admissions", ())
                 )
-            self.retrieval = search_type(self.documents, self.cards, retrieval, index=index)
+                self.retrieval = StreamingSearch(
+                    self.documents, self.cards, retrieval, index=index, defer_indexing=defer_indexing
+                )
+            else:
+                self.retrieval = HybridSearch(self.documents, self.cards, retrieval, index=index)
 
     def admit(self, admission):
         admission.check_identity()

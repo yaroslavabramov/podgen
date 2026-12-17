@@ -15,11 +15,12 @@ from .preview import page
 
 
 class StreamingSearch(HybridSearch):
-    def __init__(self, documents, cards, profile, *, index, network=None):
+    def __init__(self, documents, cards, profile, *, index, network=None, defer_indexing=False):
         self.profile = validate(profile)
         self.documents, self.cards, self.index = documents, cards, index
         self._models = network
         self.results = OrderedDict()
+        self._deferred = defer_indexing
         self.refresh()
 
     @property
@@ -29,6 +30,14 @@ class StreamingSearch(HybridSearch):
         return self._models
 
     def refresh(self):
+        if self._deferred:
+            # Reading text and listing sources still require the complete live
+            # withdrawal check, even when the writer never asks for a ranking.
+            self.index.access.source_hashes.update(doc.digest for doc in self.documents.values())
+            return
+        self._prepare()
+
+    def _prepare(self):
         from .streaming_build import refresh
 
         revision = digest([[key, doc.digest] for key, doc in sorted(self.documents.items())])
@@ -83,6 +92,14 @@ class StreamingSearch(HybridSearch):
         if len(args.query) > 1000 or not words(args.query):
             self.index.check_access()
             raise QueryRejected("supply_a_search_question_up_to_1000_characters")
+        if self._deferred:
+            try:
+                self._prepare()
+            except ImportError as error:
+                from . import RetrievalUnavailable
+
+                raise RetrievalUnavailable("source_search_dependencies_missing") from error
+            self._deferred = False
         request = dict(query=args.query, within=args.within, revision=self.revision)
         if diverse(self.profile):
             request["retrieval_policy"] = self.profile["retrieval_policy"]

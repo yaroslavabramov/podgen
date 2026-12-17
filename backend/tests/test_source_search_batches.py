@@ -40,7 +40,7 @@ def capture(repo):
         event.remove(repo.database.engine, "before_cursor_execute", observe)
 
 
-def bound_corpus(repo, scope, monkeypatch, count):
+def bound_corpus(repo, scope, monkeypatch, count, *, defer_indexing=False):
     journal, command, _ = create_run(repo, scope)
     project, run = scope[0], command.run_id
     values = [
@@ -62,7 +62,7 @@ def bound_corpus(repo, scope, monkeypatch, count):
     models = TinyModels()
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: models)
     with capture(repo) as statements:
-        corpus = SourceCorpus(materials, retrieval=profile, index=index)
+        corpus = SourceCorpus(materials, retrieval=profile, index=index, defer_indexing=defer_indexing)
     corpus.bind_execution(journal.execution, run)
     return corpus, models, statements
 
@@ -95,8 +95,27 @@ def test_bounded_setup_and_tools_share_decisions_and_keep_separate_rankings(repo
     assert saved == hits and models.embedded == emitted
 
 
-def test_locked_read_releases_before_remote_io_and_rechecks_on_return(repo, scope, monkeypatch):
-    corpus, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
+def test_writer_indexes_once_on_first_ranked_query(repo, scope, monkeypatch):
+    corpus, models, startup = bound_corpus(repo, scope, monkeypatch, 3, defer_indexing=True)
+    assert not any("INSERT INTO source_search_documents" in sql for sql in startup)
+    args = dict(query="", within=None, offset=0, result_version=None)
+    assert corpus.execute("search_sources", args, read_id="E1")["total_hits"] == 3
+    assert corpus.execute("read_source", dict(source_id="S1", start=0, end=8), read_id="E2")["passage"]
+    corpus.refresh()
+    assert models.embedded == 0
+    hits = corpus.execute("search_sources", dict(args, query="bacteria"), read_id="E3")
+    assert hits["hits"] and models.embedded >= 3
+    count = models.embedded
+    replay = dict(args, query="bacteria", result_version=hits["result_version"])
+    assert corpus.execute("search_sources", replay, read_id="E4") == hits
+    assert models.embedded == count
+
+
+@pytest.mark.parametrize("defer_indexing", [True, False])
+def test_locked_read_releases_before_remote_io_and_rechecks_on_return(
+    repo, scope, monkeypatch, defer_indexing
+):
+    corpus, _, _ = bound_corpus(repo, scope, monkeypatch, 1, defer_indexing=defer_indexing)
 
     def revoke():
         with repo.database.transaction() as tx:
