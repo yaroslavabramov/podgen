@@ -56,11 +56,7 @@ def _binding(original, child, arguments, manifest):
 
 
 def open_job(resolver, store, key, arguments, operation_id, line):
-    """Resume the exact saved commission without preparing it again.
-
-    The caller owns the material journal lock. A crash before the handoff
-    leaves at most a prepared job, which prepare() reconciles by fixed ID.
-    """
+    """Publish the child and its parent binding together under both run locks."""
     original = ResearchJournal(store.repo, store.project, UUID(resolver.preparation["research_run_id"]))
     child = ResearchJournal(store.repo, store.project, uuid5(operation_id, "targeted-research"))
     request = store.ref(key + ":handoff")
@@ -78,7 +74,12 @@ def open_job(resolver, store, key, arguments, operation_id, line):
             return child, saved, persisted.get(result)
         parent = None if line else original.for_generation().get("manifest")["config"]
     config = configuration(child.run_id, resolver.materials, arguments, line, parent)
-    prepared = prepare(child, config)
-    handoff = _binding(original, child, arguments, prepared)
-    store.put(key + ":handoff", handoff)
-    return child, handoff, child.for_generation().get("result")
+
+    def handoff(value):
+        return request, _binding(original, child, arguments, value)
+
+    prepared = prepare(child, config, handoff=handoff)
+    # A pre-existing child can finish while its parent is being attached.
+    # A new commission cannot have a report yet.
+    report = child.for_generation().get("result") if manifest in persisted else None
+    return child, _binding(original, child, arguments, prepared), report

@@ -33,12 +33,18 @@ class MemoryJournal:
     def head(self):
         return self.projection
 
-    def create_manifest(self, value):
+    def publish_report(self, text, result):
+        return self.put("result", dict(result, report_text_blob=self.blob(text.encode(), "text/markdown")))
+
+    def create_manifest(self, value, *, handoff=None):
+        from podgen.domain.canonical import canonical_bytes
         from podgen.research.hosted.projection import empty
 
-        result = self.put("manifest", value)
+        assert handoff is None
+        manifest = dict(value, request_blob=self.blob(canonical_bytes(value["request"])))
+        self.put("manifest", manifest)
         self.projection = empty()
-        return result
+        return manifest
 
     def adopt_head(self, value):
         if self.projection is None:

@@ -2,7 +2,7 @@
 
 import os
 
-from podgen.domain.canonical import canonical_bytes, digest
+from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
 
 from .commission import LineResearchRequired, authorized, now
@@ -15,7 +15,7 @@ from .provider import prepare as prepare_request
 from .state import head, latest, status
 
 
-def prepare(journal, config):
+def prepare(journal, config, *, handoff=None):
     if journal.run_id != config.run_id:
         raise ContractError("hosted_research_run_mismatch")
     with journal.lock():
@@ -24,6 +24,8 @@ def prepare(journal, config):
         if existing:
             if existing["config"] != raw:
                 raise Conflict("hosted_research_run_input_changed")
+            if handoff is not None:
+                journal.repo.append_runtime(journal.project, *handoff(existing), replay=True)
             return existing
         episode = None
         if config.episode_spec_ref:
@@ -39,11 +41,9 @@ def prepare(journal, config):
             episode_spec=episode,
             request=request,
             request_hash=digest(request),
-            request_blob=journal.blob(canonical_bytes(request)),
             created_at=now(),
         )
-        journal.create_manifest(manifest)
-        return manifest
+        return journal.create_manifest(manifest, handoff=handoff(manifest) if handoff else None)
 
 
 def process(journal, current, *, projection=None):
@@ -55,15 +55,14 @@ def process(journal, current, *, projection=None):
         return status(journal, projection=projection)
     material = report(value)
     receipt = records[key + ":receipt"]
-    journal.put(
-        "result",
+    journal.publish_report(
+        material.pop("text"),
         dict(
             contract="hosted-research-result/1",
             provider_job_id=value["id"],
             manifest_ref=journal.ref("manifest").model_dump(mode="json"),
             receipt_ref=journal.ref(key + ":receipt").model_dump(mode="json"),
             raw_response_blob=receipt["raw_response_blob"],
-            report_text_blob=journal.blob(material.pop("text").encode(), "text/markdown"),
             material=material,
             usage=value.get("usage"),
             status="completed",

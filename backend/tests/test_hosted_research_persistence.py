@@ -83,7 +83,7 @@ def test_research_publication_retries_after_concurrent_demotion(repo, scope):
                     "SELECT pg_backend_pid() AS pid FROM projects WHERE project_id=:p FOR UPDATE",
                     p=project,
                 )
-                pending = pool.submit(journal.create_manifest, dict(assignment="synthetic"))
+                pending = pool.submit(journal.create_manifest, dict(request={"assignment": "synthetic"}))
                 assert started.wait(5)
                 deadline = monotonic() + 5
                 while (
@@ -134,8 +134,8 @@ def test_research_publication_locks_membership_and_rechecks_on_replay(repo, scop
 
     with repo.database.transaction() as tx:
         query(tx, "UPDATE project_members SET role='editor' WHERE project_id=:p AND actor_id=:a", **params)
-    manifest = journal.create_manifest(dict(assignment="synthetic"))
-    result = dict(manifest=manifest.model_dump(mode="json"))
+    journal.create_manifest(dict(request={"assignment": "synthetic"}))
+    result = dict(manifest=journal.ref("manifest").model_dump(mode="json"))
     event.listen(repo.database.engine, "before_cursor_execute", observe)
     try:
         journal.put("result", result)
@@ -163,3 +163,74 @@ def test_new_and_replayed_research_records_require_public_dependencies(repo, sco
         with pytest.raises(AccessDenied):
             journal.put(key, result)
     assert journal.get("another") is None
+
+
+def test_handoff_and_request_rollback_together(repo, scope, monkeypatch):
+    project = scope[0]
+    child = ResearchJournal(repo, project, uuid4())
+    parent = ResearchJournal(repo, project, uuid4())
+    link = (parent.ref("handoff"), dict(request_ref=child.ref("manifest").model_dump(mode="json")))
+    value = dict(request={"assignment": "synthetic"})
+
+    def interrupt(*args):
+        raise RuntimeError("interrupted before research head")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(child, "_insert_head", interrupt)
+        with pytest.raises(RuntimeError, match="interrupted before research head"):
+            child.create_manifest(value, handoff=link)
+    assert child.head() is None
+    assert child.get("manifest") is None
+    assert parent.get("handoff") is None
+
+    manifest = child.create_manifest(value, handoff=link)
+    assert child.get("manifest") == manifest
+    assert parent.get("handoff") == link[1]
+    assert child.head()["revision"] == 0
+
+
+def test_private_parent_blocks_entire_research_handoff(repo, scope):
+    project = scope[0]
+    child = ResearchJournal(repo, project, uuid4())
+    parent = ResearchJournal(repo, project, uuid4())
+    ref = parent.ref("private")
+    repo.append_runtime(project, ref, dict(assignment="private"), audience="evaluator")
+    handoff = dict(
+        request_ref=child.ref("manifest").model_dump(mode="json"),
+        parent_report_ref=ref.model_dump(mode="json"),
+    )
+    with pytest.raises(AccessDenied):
+        child.create_manifest(dict(request={"assignment": "test"}), handoff=(parent.ref("handoff"), handoff))
+    assert child.head() is None
+    assert child.get("manifest") is None and parent.get("handoff") is None
+
+
+def test_report_registration_rolls_back_with_interrupted_publication(repo, scope, monkeypatch):
+    from hashlib import sha256
+
+    project = scope[0]
+    journal = ResearchJournal(repo, project, uuid4())
+    append = journal._append
+    text = "report " + str(uuid4())
+
+    def interrupt(tx, records):
+        append(tx, records)
+        raise RuntimeError("report interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(journal, "_append", interrupt)
+        with pytest.raises(RuntimeError, match="report interrupted"):
+            journal.publish_report(text, dict(status="completed"))
+    assert journal.get("result") is None
+    with repo.database.read_transaction() as tx:
+        assert (
+            one(
+                tx,
+                "SELECT 1 FROM blobs WHERE project_id=:p AND sha256=:sha",
+                p=project,
+                sha=sha256(text.encode()).hexdigest(),
+            )
+            is None
+        )
+    journal.publish_report(text, dict(status="completed"))
+    assert journal.bytes("result", journal.get("result")["report_text_blob"]) == text.encode()

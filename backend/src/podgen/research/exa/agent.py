@@ -87,15 +87,14 @@ class Agent:
             if fee is None or pages["unpriced_batches"]
             else float(fee + Decimal(str(pages["known_usd"])))
         )
-        journal.put(
-            "result",
+        journal.publish_report(
+            text,
             dict(
                 contract="hosted-research-result/1",
                 provider_job_id=value["id"],
                 manifest_ref=journal.ref("manifest").model_dump(mode="json"),
                 receipt_ref=journal.ref(receipt_key).model_dump(mode="json"),
                 raw_response_blob=records[receipt_key]["raw_response_blob"],
-                report_text_blob=journal.blob(text.encode(), "text/markdown"),
                 material=material(LINE_SYNTHESIS, report.items),
                 usage=dict(
                     passes=[step],

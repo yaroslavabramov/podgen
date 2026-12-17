@@ -519,3 +519,60 @@ def test_maintenance_refusal_is_retried_by_a_later_request(repo, scope, producer
     fetched = len(fetcher.calls)
     assert request(2).result["status"] == "resolved"
     assert len(fetcher.calls) == fetched
+
+
+def test_temporary_refusal_replays_the_final_acquisition_attempt(repo, scope, producer, monkeypatch):
+    from podgen.domain.contracts.common import RuntimeRef
+    from podgen.research.materials.documents import TEMPORARY_RETRIES
+
+    materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
+    url = "https://example.com/new"
+    fetcher.documents[url] = document("Under maintenance", url=url, status=503)
+    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    run_id = uuid4()
+
+    def attempt():
+        result = resolver.resolve(
+            "request_source",
+            dict(url=url, reason="Read the account."),
+            operation_id=uuid4(),
+            run_id=run_id,
+            guard=lambda: None,
+        ).result
+        assert result["status"] == "unavailable"
+        ref = RuntimeRef.model_validate(result["attempt_ref"])
+        assert ref.record_kind == "acquisition_record"
+        assert repo.get_runtime(scope[0], ref)["sources"] == result["representations"]
+        return ref
+
+    attempts = [attempt() for _ in range(TEMPORARY_RETRIES + 1)]
+    assert len(set(attempts)) == len(attempts)
+    fetched = len(fetcher.calls)
+    assert attempt() == attempts[-1]
+    assert len(fetcher.calls) == fetched
+
+
+def test_completed_commission_attaches_to_a_second_writing_run(repo, scope, producer, monkeypatch):
+    materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
+    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    operation = uuid4()
+
+    def resolve(run):
+        return resolver.resolve(
+            "request_research",
+            dict(question="When was the trial?", reason="Confirm the date."),
+            run_id=run,
+            operation_id=operation,
+            guard=lambda: None,
+        )
+
+    pending = resolve(uuid4())
+    child = ResearchJournal(repo, scope[0], UUID(pending.result["child_run_id"]))
+    save_report(child, "# Targeted result\n\nThe trial happened in May.\n")
+    other = uuid4()
+    answer = resolve(other)
+    assert answer.result["status"] == "resolved"
+    key = f"material-request:{operation}:handoff"
+    link = ResearchJournal(repo, scope[0], other).get(key)
+    assert link["request_ref"] == child.ref("manifest").model_dump(mode="json")
+    assert resolve(other) == answer

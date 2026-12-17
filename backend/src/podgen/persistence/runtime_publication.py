@@ -14,6 +14,10 @@ MAX_RECORDS = 64
 
 
 def append_evaluation_batch(repo, tx, project, records):
+    append_runtime_batch(repo, tx, project, records, audience="evaluator")
+
+
+def append_runtime_batch(repo, tx, project, records, *, audience):
     """Validate the union before publishing any record, then classify the union.
 
     Internal references must point to an earlier record with the exact kind. Their
@@ -24,7 +28,10 @@ def append_evaluation_batch(repo, tx, project, records):
         raise ContractError("invalid_runtime_publication_size")
     repo.authorize_project(tx, project, write=True)
     repo._lock(tx, project)
-    require_evaluation(repo, tx, project)
+    if audience == "evaluator":
+        require_evaluation(repo, tx, project)
+    elif audience != "project":
+        raise ContractError("invalid_audience")
     identities = {ref.record_id: ref for ref, _, _ in records}
     if len(identities) != len(records):
         raise Conflict("duplicate_runtime_publication_identity")
@@ -45,7 +52,7 @@ def append_evaluation_batch(repo, tx, project, records):
             not replay
             or old["record_kind"] != ref.record_kind
             or old["payload"] != payload
-            or old["audience"] != "evaluator"
+            or old["audience"] != audience
         ):
             raise Conflict("runtime_id_reused_with_different_input")
         for _, _, linked in walk_values(payload):
@@ -62,10 +69,10 @@ def append_evaluation_batch(repo, tx, project, records):
                     record_id=ref.record_id,
                     record_kind=ref.record_kind,
                     payload=json_text(payload),
-                    audience="evaluator",
+                    audience=audience,
                 )
             )
-    validate_runtime_inputs(repo, tx, project, external, "evaluator")
+    validate_runtime_inputs(repo, tx, project, external, audience)
     if not pending:
         return
     insert_rows(tx, "runtime_records", pending, json_columns=("payload",))
@@ -77,6 +84,7 @@ def append_evaluation_batch(repo, tx, project, records):
     invalidate_publication_facts(
         repo, tx, effect=Append(runtimes=tuple((project, row["record_id"]) for row in pending))
     )
-    from .classification import classify_evaluator_batch
+    if audience == "evaluator":
+        from .classification import classify_evaluator_batch
 
-    classify_evaluator_batch(tx, project, [row["record_id"] for row in pending])
+        classify_evaluator_batch(tx, project, [row["record_id"] for row in pending])

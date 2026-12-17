@@ -342,13 +342,12 @@ def advance(
                 indexer.add(admission)
             indexer.drain()
         text = render(config, report.items, report.leads)
-        journal.put(
-            "result",
+        journal.publish_report(
+            text,
             dict(
                 contract=RESULT_CONTRACT,
                 provider_job_id=None,
                 manifest_ref=journal.ref("manifest").model_dump(mode="json"),
-                report_text_blob=journal.blob(text.encode(), "text/markdown"),
                 material=material(profile.version, report.items),
                 usage=dict(
                     passes=passes,
