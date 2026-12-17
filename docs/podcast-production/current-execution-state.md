@@ -35,5 +35,5 @@ the files referenced by that record. The same bytes can also exist as an
 independently uploaded project document. Withdrawing a document affects steps
 that used it, leaving unrelated replies and earlier inputs available.
 
-Use migration `0072_writing_records` and reapply [service privileges](../../backend/deploy/privileges.sql)
+Use migration `0073_published_outcome` and reapply [service privileges](../../backend/deploy/privileges.sql)
 with workers stopped. The API can read bindings. Only the worker can add them.

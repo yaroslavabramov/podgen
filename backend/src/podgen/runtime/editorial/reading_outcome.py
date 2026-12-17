@@ -4,9 +4,10 @@ from .reading_workflow import outcome_ref
 
 
 def read_outcome(journal, run_id):
-    from .reading_validation import read_validated
+    from .reading_validation import read_descriptor
 
-    return read_validated(journal, run_id)
+    descriptor = read_descriptor(journal, run_id)
+    return descriptor.outcome if descriptor else None
 
 
 def audit_outcome(journal, run_id):

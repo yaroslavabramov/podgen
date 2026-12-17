@@ -203,7 +203,7 @@ def test_api_reads_bound_inputs_but_only_worker_can_publish_them(restricted_role
         owner.repo.get_runtime(project, result)
 
 
-def test_api_can_read_but_never_certify_the_workers_script(restricted_roles, repo, producer, monkeypatch):
+def test_api_can_read_but_never_publish_the_workers_script(restricted_roles, repo, producer, monkeypatch):
     roles = restricted_roles
     owner = workspace(roles.api, repo.objects, sign_in(roles.api))
     worker = Repository(roles.worker, repo.objects, owner.repo.actor_id, purpose="evaluation")
@@ -213,9 +213,6 @@ def test_api_can_read_but_never_certify_the_workers_script(restricted_roles, rep
     assert script["checked"] and script["utterances"]
     assert editorial.script(owner.repo, owner.project, row) == script
     with roles.api.transaction() as tx:
-        assert tx.exec_driver_sql("SELECT count(*) FROM writing_outcome_validations").scalar_one() == 1
-        _denied(tx, "DELETE FROM writing_outcome_validations")
-        _denied(tx, "INSERT INTO writing_outcome_validations DEFAULT VALUES")
         _denied(tx, "INSERT INTO runtime_records DEFAULT VALUES")
 
 

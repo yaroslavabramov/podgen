@@ -11,7 +11,7 @@ from podgen.domain.errors import AccessDenied, Conflict
 from podgen.episodes.production.audio import FullRenderConfig
 from podgen.persistence.database import query
 from podgen.runtime.editorial.reading_cycle import outcome_ref
-from podgen.runtime.editorial.reading_validation import ValidatedOutcome, read_descriptor
+from podgen.runtime.editorial.reading_validation import read_descriptor
 from podgen.runtime.recording.contracts import ComparisonConfig
 from podgen.runtime.recording.journal import AudioJournal
 from podgen.runtime.recording.prepare import prepare
@@ -30,7 +30,7 @@ class FakeAudioTransport:
         return response(request.provider, signal())
 
 
-def test_fragment_groups_reauthorize_before_publish_and_resume_partial_preparation(
+def test_fragment_publication_checks_access_and_resumes_partial_preparation(
     own_dataset, tmp_path, monkeypatch
 ):
     repo, project, *_ = own_dataset
@@ -57,12 +57,8 @@ def test_fragment_groups_reauthorize_before_publish_and_resume_partial_preparati
             fragments=fragments,
         )
     )
-    checks, groups = [], []
-    authorize, publish = ValidatedOutcome.authorize, journal.put_many
-
-    def checked(value, base):
-        checks.append(value.run_id)
-        authorize(value, base)
+    groups = []
+    publish = journal.put_many
 
     def withdraw_before_second_group(entries):
         groups.append(len(entries))
@@ -81,7 +77,6 @@ def test_fragment_groups_reauthorize_before_publish_and_resume_partial_preparati
             with repo.database.transaction() as tx:
                 query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=repo.actor_id)
 
-    monkeypatch.setattr(ValidatedOutcome, "authorize", checked)
     monkeypatch.setattr(journal, "put_many", withdraw_before_second_group)
     with pytest.raises(AccessDenied):
         prepare(journal, settings, outcomes=[descriptor])
@@ -91,7 +86,6 @@ def test_fragment_groups_reauthorize_before_publish_and_resume_partial_preparati
     manifest = prepare(journal, settings, outcomes=[descriptor])
     assert len(manifest["cells"]) == len(fragments) and journal.get("source:0") == first
     assert groups == [journal.batch_size, 2] * 2  # Last source and manifest commit together.
-    assert checks == [descriptor.run_id] * 4
 
 
 def test_native_approved_runtime_input_cli_lossless_blind_export_and_resume(

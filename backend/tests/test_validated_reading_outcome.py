@@ -1,4 +1,4 @@
-"""Native structural proof, missing validation and fresh authorization; no paid transport."""
+"""Published scripts and explicit editorial audits."""
 
 from uuid import uuid4
 
@@ -7,22 +7,12 @@ from sqlalchemy import event
 
 from podgen.domain.contracts.common import BlobRef, CodeProducer
 from podgen.domain.errors import AccessDenied, Conflict
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 from podgen.persistence.privacy import withdraw_source
 from podgen.runtime.editorial import reading_audit_replay, reading_validation
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.reading_outcome import audit_outcome, read_outcome
 from tests.support.reading_outcome import native
-
-
-def count_proofs(repo, project, run_id):
-    with repo.database.read_transaction() as tx:
-        return one(
-            tx,
-            "SELECT count(*) n FROM writing_outcome_validations WHERE project_id=:p AND run_id=:r",
-            p=project,
-            r=run_id,
-        )["n"]
 
 
 def withdraw_blob(repo, project, blob):
@@ -46,7 +36,7 @@ def test_live_review_and_normal_cold_reads_do_not_replay_rounds(repo, scope, pro
         reading_audit_replay, "audit_outcome", lambda *args: (calls.append(1), replay(*args))[1]
     )
     journal, run_id = native(repo, scope, producer, monkeypatch)
-    assert not calls and count_proofs(repo, scope[0], run_id) == 1
+    assert not calls
     statements = []
 
     def record(conn, cursor, sql, parameters, context, many):
@@ -63,66 +53,40 @@ def test_live_review_and_normal_cold_reads_do_not_replay_rounds(repo, scope, pro
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", record)
     assert not calls
-    assert not any("data->'state' AS state" in sql for sql in statements)
+    assert not any("writing_records" in sql or "execution_objects" in sql for sql in statements)
     assert audit_outcome(journal, run_id) == expected and len(calls) == 1
 
 
-def test_interrupted_publication_rolls_back_outcome_and_proof(repo, scope, producer, monkeypatch):
+def test_interrupted_publication_rolls_back_both_result_and_terminal_review(
+    repo, scope, producer, monkeypatch
+):
     recorded = []
-    save = reading_validation._save
+    publish = reading_validation.append_evaluation_batch
 
-    def interrupt(tx, journal, result):
-        save(tx, journal, result)
-        recorded.append(result.run_id)
-        raise RuntimeError("interrupt_after_binding")
+    def interrupt(repo, tx, project, records):
+        publish(repo, tx, project, records)
+        recorded.extend(ref.record_id for ref, _, _ in records)
+        raise RuntimeError("after publishing result")
 
-    monkeypatch.setattr(reading_validation, "_save", interrupt)
-    with pytest.raises(RuntimeError, match="interrupt_after_binding"):
+    monkeypatch.setattr(reading_validation, "append_evaluation_batch", interrupt)
+    with pytest.raises(RuntimeError, match="after publishing result"):
         native(repo, scope, producer, monkeypatch)
-    (run_id,) = recorded
-    assert count_proofs(repo, scope[0], run_id) == 0
+    assert len(recorded) == 2
     with repo.database.read_transaction() as tx:
         assert not one(
             tx,
-            "SELECT 1 FROM runtime_records WHERE project_id=:p AND record_id=:r",
+            "SELECT 1 FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
             p=scope[0],
-            r=reading_validation.outcome_ref(run_id).record_id,
+            ids=recorded,
         )
 
 
-def test_uncertified_outcome_cannot_be_published_by_reading_it(repo, scope, producer, monkeypatch):
-    journal, run_id = native(repo, scope, producer, monkeypatch, legacy=True)
-    monkeypatch.setattr(reading_audit_replay, "audit_outcome", lambda *_: pytest.fail("implicit audit"))
-    with pytest.raises(Conflict, match="proof_missing"):
-        read_outcome(journal, run_id)
-    assert count_proofs(repo, scope[0], run_id) == 0
-
-
-def test_proof_never_caches_acl_or_grants_access_after_source_revocation(repo, scope, producer, monkeypatch):
+def test_reading_a_published_outcome_respects_withdrawal(repo, scope, producer, monkeypatch):
     journal, run_id = native(repo, scope, producer, monkeypatch)
-    descriptor = reading_validation.read_descriptor(journal, run_id)
+    assert read_outcome(journal, run_id)["status"] == "keep"
     blob = BlobRef.model_validate(journal.manifest(run_id)["materials_blob"])
     withdraw_blob(repo, scope[0], blob)
     with pytest.raises(AccessDenied):
-        descriptor.authorize(journal)
-    with pytest.raises(AccessDenied):
-        read_outcome(journal, run_id)
-    assert count_proofs(repo, scope[0], run_id) == 1
-
-
-def test_conflicting_proof_is_rejected_without_overwriting_it(repo, scope, producer, monkeypatch):
-    journal, run_id = native(repo, scope, producer, monkeypatch, legacy=True)
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            "INSERT INTO writing_outcome_validations VALUES(:p,:r,:v,'{}'::jsonb,now())",
-            p=scope[0],
-            r=run_id,
-            v=reading_validation.VERSION,
-        )
-    with pytest.raises(Conflict, match="binding_mismatch"):
-        read_outcome(journal, run_id)
-    with pytest.raises(Conflict, match="binding_mismatch"):
         read_outcome(journal, run_id)
 
 

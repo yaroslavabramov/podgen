@@ -154,7 +154,7 @@ def execute_reading_cycle(
             from .reading_validation import complete
 
             verify_terminal(manifest, index, round_record, outcome, script_record, status)
-            return complete(journal, command.run_id, manifest, outcome, script_record, reports, round_record)
+            return complete(journal, command.run_id, manifest, outcome, round_record)
         journal.record(round_record, record_id=ref.record_id)
         reviewed = ReviewedScript(script_ref, script_record, reports)
         script_record, script_ref, active = rewrite(index + 1, script, script_ref, readings, refs, reviewed)

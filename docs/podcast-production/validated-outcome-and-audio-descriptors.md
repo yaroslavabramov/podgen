@@ -2,9 +2,16 @@
 
 ## Reading outcomes
 
-`reading_outcome.audit_outcome` replays the exact scripts, both independent reviews from each round, edit assignments and rewrite results. The reading-cycle owner publishes the outcome and its proof together through `reading_validation.complete`. Its immutable `validated-reading-outcome/1` record binds versions and hashes for the outcome, manifest, final script and both final reviews. The certificate confirms the structure of the archived run. Editorial acceptance and production readiness are recorded independently.
+The reading cycle checks the reader and fact reviews against the selected
+script before publishing the last round and outcome in one transaction.
+The outcome has a stable ID derived from the run. The API can read that
+record and the run manifest without access to the private provider archive.
 
-An outcome without a matching certificate stops the read and resume. Only the worker can write a certificate. The API cannot read raw provider bytes or certify a result. Explicit audits remain available to authorized callers. Ordinary `read_outcome` resolves the certified records in a batch. Callers can pass the resulting immutable `ValidatedOutcome` between stages. At a new read or action boundary, `authorize` checks current access to each bound reference and verifies integrity. Publication rechecks the proof dependencies inside its transaction, so withdrawal between audit and commit takes effect. Evaluation access still requires an appropriate purpose and an owner, evaluator or operator role.
+Audio preparation resolves each selected outcome once and requires a keep
+decision. Each audio source stores the outcome, script and review references.
+Publication checks access to those references in its own transaction.
+For an explicit audit, `reading_outcome.audit_outcome` replays the archived
+scripts, reviews, assignments and rewrites.
 
 ## Audio
 

@@ -56,7 +56,8 @@ Migration 0071 stores admitted inputs in `writing_bindings`.
 Migration 0072 gives each private record its own project-scoped primary key
 and keeps request and response bodies separate from project storage.
 The API reads published results. Only workers and restore operators can read
-private writing records and provider bytes. Submission flags,
+private writing records and provider bytes. Migration 0073 removes redundant
+validation certificates for published scripts. Submission flags,
 failure codes and required reservations are part of each new step descriptor.
 Start new runs after upgrading. Prior development runs lack this state.
 Stop old writers and back up the database before upgrading.

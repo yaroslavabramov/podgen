@@ -21,7 +21,7 @@ GRANT SELECT ON
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   operational_records, task_input_heads,
   protected_byte_hashes, semantic_execution_links, episode_production_runs, episode_production_events,
-  episode_milestones, hosted_research_heads, evaluation_writing_runs, writing_outcome_validations,
+  episode_milestones, hosted_research_heads, evaluation_writing_runs,
   execution_entries, writing_usage, execution_attempt_states, execution_step_states,
   execution_input_sets, execution_input_resources, writing_bindings,
   execution_record_withdrawals, execution_entry_denials,
@@ -68,9 +68,6 @@ GRANT UPDATE (archived) ON web_episodes TO podgen_api;
 GRANT INSERT ON projects, project_members, web_memberships, web_workspaces, web_commands,
   web_episodes, web_auditions, episode_production_runs TO podgen_api;
 GRANT INSERT ON web_security_events TO podgen_api, podgen_operator;
-
--- Only the publisher can commit an outcome and its validation.
-GRANT INSERT ON writing_outcome_validations TO podgen_worker;
 
 -- Generation has no browser credentials, subject identifiers or membership management.
 GRANT INSERT ON blobs, artifact_blobs, media_block_hashes, runtime_records, runtime_links,

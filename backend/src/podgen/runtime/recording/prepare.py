@@ -7,15 +7,14 @@ from podgen.audio.synthesis.registry import adapter
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict
 
-from .source import approved_source, import_fragment, outcome_index
+from .source import approved_source, import_fragment
 
 
 def _sources(journal, fragments, outcomes):
     inputs, entries = {}, {}
-    descriptors = outcome_index(outcomes)
+    references = dict.fromkeys(fragment.outcome_ref for fragment in fragments)
+    approved = {ref: approved_source(journal, ref, outcomes) for ref in references}
     for group in batched(fragments, journal.batch_size):
-        references = dict.fromkeys(fragment.outcome_ref for fragment in group)
-        approved = {ref: approved_source(journal, ref, descriptors) for ref in references}
         entries = {}
         for fragment in group:
             key = "source:" + fragment.fragment_id
