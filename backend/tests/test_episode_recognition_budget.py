@@ -4,7 +4,7 @@ import pytest
 
 from podgen.audio.http import HttpReceipt
 from podgen.domain.canonical import digest
-from podgen.domain.errors import Conflict
+from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.recording.fidelity import service
 from podgen.runtime.recording.fidelity.contracts import FidelityConfigV3, prefix
 from podgen.runtime.recording.journal import AudioJournal
@@ -19,7 +19,7 @@ def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resu
     monkeypatch.setenv("FISH_API_KEY", "fixture")
     monkeypatch.setattr(service, "process", lambda *_: ("candidates_generated", {}))
 
-    def prepared_audit(subject, minutes):
+    def prepared_audit(subject, minutes, ceiling="0.50"):
         kind = "assembly" if subject == "master" else "comparison_result"
         ref = journal.put(subject, dict(kind=kind))
         audit = FidelityConfigV3(
@@ -28,7 +28,7 @@ def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resu
             subject=dict(kind=kind, ref=ref),
             delivery_budget_ref=journal.ref("manifest"),
             price=dict(usd_per_audio_minute="0.006", source_url="fixture", checked_at="2026-12-03"),
-            max_cost_usd="0.50",
+            max_cost_usd=ceiling,
             reservation_usd="0.50",
         )
         wire = journal.blob(subject.encode(), "multipart/form-data")
@@ -58,6 +58,9 @@ def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resu
             return HttpReceipt(status, {}, b"fixture", 20)
 
     recognizer = Recognizer()
+    with pytest.raises(ContractError, match="recognition_delivery_budget_binding_mismatch"):
+        service.run(journal, prepared_audit("unapproved", 1, ceiling="1.00"), recognizer)
+    assert not calls
     assert service.run(journal, master, recognizer) == "candidates_generated"
     assert service.run(journal, master, recognizer) == "candidates_generated"
     assert service.run(journal, retake, recognizer) == "provider_rejected"
