@@ -188,7 +188,9 @@ class EpisodeProduction:
             if following == "writing" and self.state.current is None:
                 journal = WritingJournal(self.repo, self.project)
                 self.state.register(writing.command(self.config, journal, self.progress))
-            self._save(following)
+            # A failed write must report the phase matching the already advanced progress.
+            self.phase = following
+            self._save(self.phase)
 
     def run(
         self,

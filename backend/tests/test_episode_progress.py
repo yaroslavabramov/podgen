@@ -95,3 +95,27 @@ def test_render_uses_live_descriptor_and_restores_after_process_loss(repo, scope
     assert handoffs[1:] == [None]
     assert len(models.requests) == requests
     assert len(hosted.calls) == len(speech.calls) == 1
+
+
+def test_failed_transition_reports_matching_phase_and_command(repo, scope, producer, monkeypatch):
+    config, runner, hosted, models, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
+    prepare(repo, scope[0], config)
+    transition = runner.journal.transition
+
+    def interrupt(epoch, progress, phase, status):
+        if phase == "writing" and status == "running":
+            raise OSError("write failed")
+        return transition(epoch, progress, phase, status)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runner.journal, "transition", interrupt)
+        with pytest.raises(OSError, match="write failed"):
+            runner.run()
+    row = runner.journal.read()
+    assert (row["status"], row["phase"]) == ("needs_attention", "writing")
+    identity = row["progress"]["writing_run_id"]
+    assert not models.requests
+    done = runner.run(resume_revision=row["revision"])
+    assert done["status"] == "assembled"
+    assert done["progress"]["writing_runs"] == [identity]
+    assert len(hosted.calls) == len(speech.calls) == 1
