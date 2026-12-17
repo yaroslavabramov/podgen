@@ -71,6 +71,8 @@ validation certificates for published scripts. Submission flags,
 failure codes, response record IDs and required reservations are part of each new step descriptor.
 Migration 0074 keeps one row per admitted resource, converts older runtime
 links and withdrawals to step references and removes the input set history.
+Migration 0075 keeps existing document links and removes the acquisition
+trigger, duplicate JSON references and redundant request hashes.
 Start new runs after upgrading. Prior development runs lack this state.
 Stop old writers and back up the database before upgrading.
 Rollback requires restoring that backup with the previous application.

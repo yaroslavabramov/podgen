@@ -45,9 +45,9 @@ Retry with the same request, including its operation ID. The runtime reuses the 
 
 ## HTTP transfer and recovery
 
-New operations store `source-acquisition-request/2`. A reconstructed request without an explicit version uses the original operation's stored version. An explicit version mismatch conflicts. Existing `/1` requests retain the single profile deadline and prior fallback rules.
+Acquisition uses `source-acquisition-request/2`. A retry must match the saved request. Start a new operation for documents from older formats.
 
-For `/2`, the initial HTTP request including redirects has up to 12 seconds to obtain response headers. Each nonempty chunk resets a 15-second idle timer. A shorter profile timeout limits both waits. The body has a separate five-minute ceiling that includes any range continuation. Byte limits apply to the declared size, received bytes and decoded content.
+The initial HTTP request including redirects has up to 12 seconds to obtain response headers. Each nonempty chunk resets a 15-second idle timer. A shorter profile timeout limits both waits. The body has a separate five-minute ceiling that includes any range continuation. Byte limits apply to the declared size, received bytes and decoded content.
 
 An interrupted 200 response with a known length and a nonempty prefix can continue once within the same operation. The client checks dispatch again and sends `Range` and `If-Range` to the final URL. It requires a strong ETag or, in the absence of an ETag, a Last-Modified date at least 60 seconds older than the response Date. The 206 response must match the validator, byte range, total length and content encoding. The original receipt records the continuation offset. Partial bytes stay in memory and do not survive process termination. They cannot be published or extracted on their own.
 
@@ -59,7 +59,7 @@ The original HTTP body and acquisition record are saved first. The record captur
 
 `SourceRevision` points to those exact bytes. The extractor receives the original directly or reads it from object storage on recovery. Its pinned `ProcessingProfile` records the extractor, version and configuration hash. The full extractor output is retained. Paragraph offsets address that text. DOM or PDF locations require an actual anchor from the extractor.
 
-`AcquisitionStore.publication` publishes the original revision and checkpoint atomically. A second short transaction publishes metadata, the extractor profile, representation and outcome. Extracted text survives rollback of that transaction, allowing retry without a second fetch or extraction. Legacy checkpoints are still readable. The underlying `archive_write` transaction uses repeatable read, a project fence and a shared membership lock. A serialization retry repeats only the rolled-back SQL work. Byte processing stays outside the transaction.
+The worker saves the downloaded bytes and extracted text separately. A retry can reuse either completed step. It publishes the source revision, metadata, extractor profile, representation and outcome together. A failed publication leaves the downloaded bytes and extracted text available for a retry. Explicit re-extraction reads the saved original without a network request.
 
 The artifact writer batches distinct dependency references and verifies subtype, lineage, current access, withdrawal and publication policy. Replaying an immutable revision leaves its links intact. Blob and selector checks are prepared outside SQL. A byte descriptor establishes content identity. Authorization is checked again at publication. [Blob publication](blob-publication.md)
 

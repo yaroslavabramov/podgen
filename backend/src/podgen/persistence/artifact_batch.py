@@ -13,7 +13,7 @@ from podgen.persistence.project_access import allows_evaluation
 
 from .artifact_policy import HIDDEN_KINDS
 from .batch_insert import insert_rows
-from .database import bounded_rows, json_text
+from .database import bounded_rows
 from .publication_identity import resolve, runtime_inputs
 from .publication_inputs import BatchInputs
 from .publication_rows import TABLES, compile_node, encoded, publish_relations
@@ -64,8 +64,10 @@ def publish(repo, tx, project, batch, *, identities=None):
                 payload=body,
                 audience=node.audience,
             )
-        from . import acquisition_controls
-        from .acquisition_policy import VERSION, JournalBinding, fingerprint, projection, semantic_inputs
+        from . import acquisition_controls, acquisition_policy
+        from .acquisition_contracts import JournalBinding
+
+        source_refs = {}
 
         for node in batch.runtimes:
             body = batch.body(node.payload, refs, runtimes)
@@ -83,12 +85,11 @@ def publish(repo, tx, project, batch, *, identities=None):
                     raise ContractError("acquisition_journal_binding_invalid")
                 row = records[node.ref.record_id]
                 row.update(
-                    reference_policy=VERSION,
+                    reference_policy=acquisition_policy.VERSION,
                     journal_binding=node.journal.wire(),
-                    reference_manifest=projection(node.journal, node.ref, row["payload"]),
-                    journal_fingerprint=fingerprint(node.journal, node.ref, row["payload"]),
                 )
-        controls, roots = acquisition_controls.dependencies(batch, bodies)
+                source_refs[node.ref.record_id] = acquisition_policy.references(node.journal, node.ref, body)
+        controls, roots = acquisition_controls.dependencies(batch, bodies, source_refs)
         runtime_old, journal_rows = runtime_inputs(
             repo, tx, project, batch.runtimes, records, roots, identities
         )
@@ -113,11 +114,12 @@ def publish(repo, tx, project, batch, *, identities=None):
                 )
             )
         for node in batch.runtimes:
-            references = (
-                semantic_inputs(node.journal, bodies[node.key])
-                if node.journal is not None
-                else [ref for _, _, ref in walk_values(bodies[node.key])]
-            )
+            if node.journal is None:
+                references = [ref for _, _, ref in walk_values(bodies[node.key])]
+            else:
+                references, links = source_refs[node.ref.record_id]
+                if node.ref.record_id not in runtime_old:
+                    acquisition_policy.add_relations(groups, project, node.ref.record_id, node.journal, links)
             occurrences.append((node.audience, references))
         if rights:
             # Rights belong to the project-audience journal/source contract,
@@ -179,16 +181,7 @@ def publish(repo, tx, project, batch, *, identities=None):
             insert_rows(tx, "artifacts", groups["artifacts"])
             rows, columns = encoded("artifact_revisions", groups["artifact_revisions"])
             inserted = insert_rows(tx, "artifact_revisions", rows, json_columns=columns, returning=True) or []
-            for policy in (False, True):
-                columns = ("payload", "reference_manifest", "journal_binding") if policy else ("payload",)
-                runtime_group = [
-                    {**row, **{key: json_text(row[key]) for key in columns}}
-                    for row in pending_runtime
-                    if ("reference_policy" in row) == policy
-                ]
-                insert_rows(tx, "runtime_records", runtime_group, json_columns=columns)
-            if inserted:
-                publish_relations(tx, groups)
+            publish_relations(tx, groups, pending_runtime)
             from .publication_scope import AccessChange, Append
 
             invalidate_publication_facts(

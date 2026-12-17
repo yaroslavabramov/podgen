@@ -1,5 +1,6 @@
 """Joined or locked memberships stay in their own snapshot, never across withdrawals."""
 
+from io import BytesIO
 from uuid import uuid4
 
 import pytest
@@ -57,6 +58,7 @@ def test_locked_role_is_not_selected_again_in_same_transaction(repo, scope, boun
     journal = WritingJournal(repo, project)
     ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
     repo.append_runtime(project, ref, dict(synthetic=True))
+    blob = repo.save_blob(project, BytesIO(b"private attachment"), "text/plain")
     roles = []
 
     def capture(conn, cursor, sql, parameters, context, many):
@@ -76,13 +78,12 @@ def test_locked_role_is_not_selected_again_in_same_transaction(repo, scope, boun
             [
                 (
                     RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
-                    dict(parent=ref.model_dump(mode="json")),
+                    dict(parent=ref.model_dump(mode="json"), blob=blob.model_dump(mode="json")),
                     False,
                 )
             ],
         )
-        # Both publication invalidations preserve only role facts. Fresh access
-        # checks remain necessary for all refs, blobs and classifications.
+        # Publishing private bytes changes access while the project role stays locked.
         journal.authorize(tx)
         facts = access_facts(repo, tx)
         assert facts.roles == {project: dict(role="owner")}

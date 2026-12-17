@@ -2,7 +2,6 @@
 
 import asyncio
 import io
-import json
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -121,6 +120,26 @@ def test_document_owner_serializes_acl_changes(repo, scope, producer, monkeypatc
         store.put("after:withdrawal", dict(complete=True))
 
 
+def fail_publication_once(monkeypatch, checkpoint, error):
+    from podgen.persistence import artifact_batch
+
+    publish = artifact_batch.publish_relations
+    failed = []
+
+    def interrupt(tx, groups, records):
+        final = any(row["kind"] == "SourceRepresentation" for row in groups["artifact_revisions"])
+        if not final or failed:
+            return publish(tx, groups, records)
+        if checkpoint == "outcome":
+            assert any(row.get("journal_binding", {}).get("stage") == "outcome" for row in records)
+            publish(tx, groups, records)
+        failed.append(checkpoint)
+        raise error
+
+    monkeypatch.setattr(artifact_batch, "publish_relations", interrupt)
+    return failed
+
+
 @pytest.mark.parametrize("checkpoint", ["source", "outcome"])
 @pytest.mark.asyncio
 async def test_serialization_retry_repeats_only_rolled_back_document_sql(
@@ -128,25 +147,14 @@ async def test_serialization_retry_repeats_only_rolled_back_document_sql(
 ):
     request, _ = setup(repo, scope, producer)
     fetcher, extractor = Fetcher(), Extractor()
-    from podgen.persistence import artifact_batch
-
-    original, rolled_back = artifact_batch.insert_rows, []
-
-    def retry(tx, table, rows, **options):
-        value = original(tx, table, rows, **options)
-        final = table == "artifact_revisions" and any(row["kind"] == "SourceRepresentation" for row in rows)
-        outcome = table == "runtime_records" and any(
-            json.loads(row.get("journal_binding", "{}")).get("stage") == "outcome" for row in rows
-        )
-        if (final if checkpoint == "source" else outcome) and not rolled_back:
-            rolled_back.append(True)
-            raise DBAPIError("synthetic serialization retry", {}, SerializationFailure("fixture"))
-        return value
-
-    monkeypatch.setattr(artifact_batch, "insert_rows", retry)
+    rolled_back = fail_publication_once(
+        monkeypatch,
+        checkpoint,
+        DBAPIError("synthetic serialization retry", {}, SerializationFailure("fixture")),
+    )
     result = await service.acquire_source(repo, scope[0], request, fetcher=fetcher, extractors=extractor)
     assert result.status == "available" and len(fetcher.calls) == extractor.calls == 1
-    assert rolled_back == [True]
+    assert rolled_back == [checkpoint]
     with repo.database.read_transaction() as tx:
         assert (
             query(
@@ -170,21 +178,7 @@ async def test_artifacts_and_document_checkpoint_commit_together(
 ):
     request, _ = setup(repo, scope, producer)
     fetcher, extractor = Fetcher(), Extractor()
-    from podgen.persistence import artifact_batch
-
-    original = artifact_batch.insert_rows
-
-    def interrupt(tx, table, rows, **options):
-        value = original(tx, table, rows, **options)
-        final = table == "artifact_revisions" and any(row["kind"] == "SourceRepresentation" for row in rows)
-        outcome = table == "runtime_records" and any(
-            json.loads(row.get("journal_binding", "{}")).get("stage") == "outcome" for row in rows
-        )
-        if final if checkpoint == "source" else outcome:
-            raise Interrupted()
-        return value
-
-    monkeypatch.setattr(artifact_batch, "insert_rows", interrupt)
+    fail_publication_once(monkeypatch, checkpoint, Interrupted())
     with pytest.raises(Interrupted):
         await service.acquire_source(repo, scope[0], request, fetcher=fetcher, extractors=extractor)
     store = AcquisitionStore(repo, scope[0], request.operation_id)
@@ -200,7 +194,6 @@ async def test_artifacts_and_document_checkpoint_commit_together(
             ).scalar_one()
             == 0
         )
-    monkeypatch.setattr(artifact_batch, "insert_rows", original)
     result = await service.acquire_source(repo, scope[0], request, fetcher=fetcher, extractors=extractor)
     assert result.status == "available" and len(fetcher.calls) == extractor.calls == 1
     assert (

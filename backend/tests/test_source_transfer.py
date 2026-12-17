@@ -6,9 +6,8 @@ import gzip
 import httpx
 import pytest
 
-from podgen.domain.acquisition import CURRENT_REQUEST, LEGACY_REQUEST, AcquisitionProfile
+from podgen.domain.acquisition import AcquisitionProfile
 from podgen.domain.dispatch import DispatchStopped, bind
-from podgen.domain.errors import Conflict
 from podgen.sources.acquisition import network, service
 from podgen.sources.acquisition.http import HttpSourceFetcher
 from podgen.sources.acquisition.store import AcquisitionStore
@@ -45,17 +44,15 @@ class Stream(httpx.AsyncByteStream):
 
 @pytest.mark.asyncio
 async def test_slow_progress_outlives_initial_deadline_but_idle_and_trickle_are_bounded(monkeypatch):
-    def fetch(stream, legacy=False):
+    def fetch(stream):
         return HttpSourceFetcher(
-            legacy=legacy, transport=httpx.MockTransport(lambda _: httpx.Response(200, stream=stream))
+            transport=httpx.MockTransport(lambda _: httpx.Response(200, stream=stream))
         ).fetch(URL, AcquisitionProfile(timeout_seconds=0.12))
 
     def slow():
         return Stream(*([0.04, b"abc"] * 5))
 
     assert (await fetch(slow())).body == b"abc" * 5
-    with pytest.raises(TimeoutError):
-        await fetch(slow(), legacy=True)
     with pytest.raises(IncompleteTransfer, match="received=3"):
         await fetch(Stream(b"abc", 1.0))
     monkeypatch.setattr("podgen.sources.acquisition.http.MAX_TRANSFER_SECONDS", 0.12)
@@ -158,22 +155,6 @@ async def test_terminal_transfer_does_not_refetch_through_browser_or_reader(
     assert result.status in ("failed", "unavailable")
     assert await run() == result
     assert len(fetcher.calls) == 1 and not browser.calls
-
-
-@pytest.mark.asyncio
-async def test_resume_keeps_legacy_timeout_fallback_and_checks_explicit_version(repo, scope, producer):
-    from tests.source_acquisition_support import setup
-
-    request, _ = setup(repo, scope, producer)
-    store = AcquisitionStore(repo, scope[0], request.operation_id)
-    store.put("request", dict(request.model_dump(mode="json"), contract=LEGACY_REQUEST))
-    browser = Fetcher()
-    result = await service.acquire_source(
-        repo, scope[0], request, fetcher=Fetcher({URL: TimeoutError()}), browser_fetcher=browser
-    )
-    assert result.status == "available" and len(browser.calls) == 1
-    with pytest.raises(Conflict, match="record_changed"):
-        await service.acquire_source(repo, scope[0], request.model_copy(update={"contract": CURRENT_REQUEST}))
 
 
 @pytest.mark.asyncio

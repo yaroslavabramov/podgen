@@ -1,6 +1,6 @@
 """Acquire saved versions of research URLs without rerunning successful fetches."""
 
-from podgen.domain.acquisition import LEGACY_REQUEST, AcquisitionRequest, AcquisitionResult
+from podgen.domain.acquisition import AcquisitionRequest, AcquisitionResult
 from podgen.domain.dispatch import is_hosted
 from podgen.persistence.publication_plan import PublicationBatch
 from podgen.sources.extraction.extract import DocumentExtractors
@@ -39,8 +39,6 @@ async def acquire_locked(
 ):
     if saved is not None:
         return AcquisitionResult.model_validate(saved)
-    if store.initial["request"] is not None:
-        request = AcquisitionRequest.model_validate(store.initial["request"])
     try:
         # Hosted DNS belongs to the authorized fetch. Recovery from saved
         # bytes and a provider's already captured page need no live lookup.
@@ -64,9 +62,7 @@ async def acquire_locked(
         if step.role == "browser":
             transport = browser_fetcher or BrowserSourceFetcher()
         else:
-            transport = fetcher or HttpSourceFetcher(
-                legacy=request.contract == LEGACY_REQUEST, identity=f"{request.operation_id}:{step.role}"
-            )
+            transport = fetcher or HttpSourceFetcher(identity=f"{request.operation_id}:{step.role}")
         source = await acquire_document(
             store,
             request,

@@ -107,42 +107,6 @@ def validate(binding, payload):
             raise ValueError("original role mismatch")
         if binding.stage == "outcome" and value.source is not None and value.source.role != binding.role:
             raise ValueError("outcome role mismatch")
+        return value
     except (ValidationError, KeyError, ValueError, TypeError) as error:
         raise ContractError("acquisition_journal_payload_invalid", str(error)) from error
-
-
-def extraction_receipt(repo, tx, project, row, original_ref, original):
-    """Adopt a legacy receipt without rewriting its missing v2 control fields."""
-    if row.get("reference_policy", "legacy/1") == "legacy/1":
-        from uuid import UUID
-
-        request = original.request_ref
-        # Historical stage IDs are bound to the original's operation, not to a
-        # guessed operation from arbitrary metadata or the new reprocess run.
-        from .database import one
-
-        owner = one(
-            tx,
-            "SELECT payload FROM runtime_records WHERE project_id=:p AND record_id=:r",
-            p=project,
-            r=request.record_id,
-        )
-        if owner is None:
-            raise ContractError("source_extraction_receipt_mismatch")
-        expected = JournalBinding(
-            UUID(owner["payload"]["operation_id"]), "extracted", original.role
-        ).reference()
-        actual = RuntimeRef(record_kind=row["record_kind"], record_id=row["record_id"])
-        if actual != expected:
-            raise ContractError("source_extraction_receipt_mismatch")
-        repo._runtime(tx, project, actual)  # Preserve all legacy read obligations.
-        payload = row["payload"]
-        if set(payload) != {"text_blob", "metadata"}:
-            raise ContractError("source_extraction_receipt_mismatch")
-        return ExtractedReceipt.model_validate(
-            payload
-            | dict(
-                request_ref=request.model_dump(mode="json"), original_ref=original_ref.model_dump(mode="json")
-            )
-        )
-    return ExtractedReceipt.model_validate(row["payload"])

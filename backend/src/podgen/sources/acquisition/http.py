@@ -19,8 +19,8 @@ def origin(url):
 
 
 class HttpSourceFetcher:
-    def __init__(self, *, transport=None, legacy=False, identity="http-range"):
-        self.legacy, self.identity = legacy, identity
+    def __init__(self, *, transport=None, identity="http-range"):
+        self.identity = identity
         self.transport = transport
 
     async def fetch(self, url, profile, *, headers=None):
@@ -31,7 +31,7 @@ class HttpSourceFetcher:
             "Accept": "text/html,application/pdf,*/*;q=0.8",
         }
         request_headers.update(headers or {})
-        initial = profile.timeout_seconds if self.legacy else min(profile.timeout_seconds, MAX_HEADER_SECONDS)
+        initial = min(profile.timeout_seconds, MAX_HEADER_SECONDS)
         async with asyncio.timeout(initial) as deadline:
             async with httpx.AsyncClient(
                 timeout=profile.timeout_seconds,
@@ -80,11 +80,8 @@ class HttpSourceFetcher:
                                 client.cookies.clear()
                             current = target
                             continue
-                        if not self.legacy:
-                            deadline.reschedule(asyncio.get_running_loop().time() + MAX_TRANSFER_SECONDS)
-                        body, limitations = await receive(
-                            client, response, profile, legacy=self.legacy, identity=self.identity
-                        )
+                        deadline.reschedule(asyncio.get_running_loop().time() + MAX_TRANSFER_SECONDS)
+                        body, limitations = await receive(client, response, profile, identity=self.identity)
                         return FetchedDocument(
                             url,
                             str(response.url),

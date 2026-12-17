@@ -32,12 +32,11 @@ class AcquisitionProfile(Contract):
     prefer_mediawiki: bool = True
 
 
-LEGACY_REQUEST = "source-acquisition-request/1"
 CURRENT_REQUEST = "source-acquisition-request/2"
 
 
 class AcquisitionRequest(Contract):
-    contract: Literal["source-acquisition-request/1", "source-acquisition-request/2"] = CURRENT_REQUEST
+    contract: Literal["source-acquisition-request/2"] = CURRENT_REQUEST
     operation_id: UUID
     source_id: UUID
     url: Text

@@ -86,7 +86,7 @@ def runtime_inputs(repo, tx, project, nodes, records, roots, identities):
             continue
         fields = ("record_kind", "payload", "audience")
         if node.journal is not None:
-            fields += ("reference_policy", "journal_binding", "journal_fingerprint")
+            fields += ("reference_policy", "journal_binding")
         if not node.replay or any(prior[key].get(field) != records[key][field] for field in fields):
             raise Conflict("runtime_id_reused_with_different_input")
     return prior, found | records

@@ -4,12 +4,12 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.domain.references import walk_values
 
-from .acquisition_contracts import OriginalReceipt, extraction_receipt
+from .acquisition_contracts import ExtractedReceipt, OriginalReceipt
 from .acquisition_policy import SOURCE, JournalBinding
 from .database import bounded_rows
 
 
-def dependencies(batch, bodies):
+def dependencies(batch, bodies, source_refs):
     bindings = [node.journal for node in batch.runtimes if node.journal is not None]
     roots = {binding.reference().record_id for binding in bindings}
     roots.update(
@@ -29,11 +29,8 @@ def dependencies(batch, bodies):
                         raise ContractError("source_extraction_receipt_mismatch")
                     controls[node.key].add(linked)
                     roots.add(linked.record_id)
-    for node in batch.runtimes:
-        if node.journal is not None:
-            for _, _, ref in walk_values(bodies[node.key]):
-                if isinstance(ref, RuntimeRef):
-                    roots.add(ref.record_id)
+    for _, links in source_refs.values():
+        roots.update(ref.record_id for ref in links if isinstance(ref, RuntimeRef))
     return controls, roots
 
 
@@ -83,10 +80,6 @@ def prepare(repo, tx, project, batch, bodies, rows, controls):
             reprocess_sources[binding.operation_id] = row["payload"]
         else:
             raise ContractError("acquisition_request_contract_invalid")
-        if binding.stage == "original":
-            payload = bodies[next(node.key for node in batch.runtimes if node.journal == binding)]
-            if payload.get("role") != binding.role:
-                raise ContractError("acquisition_original_role_mismatch")
         if binding.stage == "extracted":
             payload = bodies[next(node.key for node in batch.runtimes if node.journal == binding)]
             original = RuntimeRef.model_validate(payload["original_ref"])
@@ -163,7 +156,7 @@ def prepare(repo, tx, project, batch, bodies, rows, controls):
             ):
                 raise AccessDenied()
             try:
-                extracted_receipt = extraction_receipt(repo, tx, project, extraction, ref, receipt)
+                extracted_receipt = ExtractedReceipt.model_validate(extraction["payload"])
             except ValueError as error:
                 raise ContractError("source_extraction_receipt_mismatch") from error
             if extracted_receipt.original_ref != ref:

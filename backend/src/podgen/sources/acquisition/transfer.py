@@ -45,8 +45,7 @@ async def consume(response, output, maximum, idle):
             if output.tell() + len(chunk) > maximum:
                 raise ByteLimitExceeded("source_streaming_byte_limit")
             output.write(chunk)
-            if idle is not None:
-                timer.reschedule(asyncio.get_running_loop().time() + idle)
+            timer.reschedule(asyncio.get_running_loop().time() + idle)
 
 
 INTERRUPTIONS = (OSError, httpx.TransportError)
@@ -68,15 +67,12 @@ async def remaining(client, response, offset, value, timeout):
         await tail.aclose()
 
 
-async def receive(client, response, profile, *, legacy, identity):
+async def receive(client, response, profile, *, identity):
     length = response.headers.get("content-length")
     total = int(length) if length is not None else None
     if total is not None and total > profile.max_bytes:
         raise ByteLimitExceeded("source_declared_byte_limit")
     output = io.BytesIO()
-    if legacy:
-        await consume(response, output, profile.max_bytes, None)
-        return output.getvalue(), []
     if response.status_code == 206:
         raise IncompleteTransfer("source_unsolicited_partial_response")
     idle = min(profile.timeout_seconds, MAX_IDLE_SECONDS)

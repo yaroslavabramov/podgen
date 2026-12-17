@@ -136,11 +136,11 @@ async def test_resume_after_extractor_save_uses_same_output(repo, scope, produce
     class Interrupted(BaseException):
         pass
 
-    original = stages.save_representation
-    monkeypatch.setattr(stages, "save_representation", lambda *args: (_ for _ in ()).throw(Interrupted()))
+    original = stages.publish_document
+    monkeypatch.setattr(stages, "publish_document", lambda *args: (_ for _ in ()).throw(Interrupted()))
     with pytest.raises(Interrupted):
         await service.acquire_source(repo, scope[0], request, fetcher=fetcher)
-    monkeypatch.setattr(stages, "save_representation", original)
+    monkeypatch.setattr(stages, "publish_document", original)
 
     class NeverExtract:
         async def extract(self, *args, **kwargs):

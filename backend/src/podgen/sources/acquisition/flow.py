@@ -2,8 +2,6 @@
 
 from dataclasses import dataclass
 
-from podgen.domain.acquisition import LEGACY_REQUEST
-
 from .fallbacks import jina_request, mediawiki_url, promoted_pdf
 
 
@@ -35,7 +33,7 @@ class AcquisitionFlow:
         diagnostics = [
             item for value in outcomes.values() if value["source"] is None for item in value["diagnostics"]
         ]
-        terminal = self.request.contract != LEGACY_REQUEST and outcomes["original"].get("transfer_failure")
+        terminal = outcomes["original"].get("transfer_failure")
         if not terminal and not prior_available and self.profile.enable_jina:
             if self.jina is None:
                 diagnostics.append("jina_credential_missing")

@@ -5,9 +5,7 @@ from bisect import bisect_right
 from dataclasses import replace
 from uuid import uuid5
 
-from podgen.domain.acquisition import AcquiredSource
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import ArtifactRef
 from podgen.persistence.artifact_preparation import prepare
 from podgen.sources.extraction.quality import assess_web_fetch_health
 from podgen.sources.extraction.quality.patterns import _HTTP_ERROR_MAX_CHARS
@@ -47,49 +45,6 @@ def availability(document, extracted, profile):
         # A short error body is a service page; a substantive document behind an error stays visible.
         state = "unavailable"
     return state, reasons
-
-
-def save_representation(
-    store,
-    request,
-    role,
-    source,
-    document,
-    extracted,
-    profile,
-    text_proof,
-    original_proof,
-    acquisition_ref,
-    saved,
-):
-    if saved:
-        previous = store.repo.get(store.project, ArtifactRef.model_validate(saved["representation_ref"]))
-        result = AcquiredSource(
-            source_revision_ref=previous.payload["source_revision_ref"],
-            representation_refs=[previous.ref],
-            role=role,
-            acquisition_record_ref=acquisition_ref,
-            status=saved.get("status", availability(document, extracted, profile)[0]),
-            diagnostics=saved.get("diagnostics", previous.payload["extraction_report"]["warnings"]),
-        )
-        value = dict(source=result.model_dump(mode="json"))
-        store.put(role + ":outcome", value)
-        return value
-    state, reasons = availability(document, extracted, profile)
-    return publish_document(
-        store,
-        request,
-        role,
-        source,
-        document,
-        extracted,
-        profile,
-        text_proof,
-        original_proof,
-        acquisition_ref,
-        state,
-        reasons,
-    )
 
 
 def publish_document(

@@ -26,6 +26,9 @@ TABLES = (
     "artifact_blobs",
     "runtime_links",
     "catalog_references",
+    "runtime_runtime_refs",
+    "runtime_blob_refs",
+    "runtime_artifact_refs",
 )
 
 
@@ -147,9 +150,27 @@ def _relation_pages(name, group):
     yield from insert_pages(name, values, json_columns=columns)
 
 
-def publish_relations(tx, groups):
-    """All independent links reference already inserted parents."""
+def _record_pages(records):
+    for journal in (False, True):
+        columns = ("payload", "journal_binding") if journal else ("payload",)
+        rows = (
+            dict(row, **{key: json_text(row[key]) for key in columns})
+            for row in records
+            if ("journal_binding" in row) == journal
+        )
+        yield from insert_pages("runtime_records", rows, json_columns=columns)
+
+
+def publish_relations(tx, groups, records):
+    """PostgreSQL checks foreign keys at statement end. Finish parent inserts
+    before the first page of links, or in the same statement as that page.
+    """
     pages = [_relation_pages(name, groups[name]) for name in TABLES[2:] if groups[name]]
+    parents = list(_record_pages(records))
+    for page in parents[:-1]:
+        tx.execute(page)
+    if parents:
+        pages.insert(0, parents[-1:])
     for page in zip_longest(*pages):
         main, *others = [statement for statement in page if statement is not None]
         tx.execute(main.add_cte(*(statement.cte() for statement in others)))

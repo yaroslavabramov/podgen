@@ -313,3 +313,34 @@ def test_user_contract_string_does_not_select_the_technical_reference_policy(rep
     )
     with pytest.raises(AccessDenied):
         publish_batch(repo, scope[0], PublicationBatch(runtimes=(node,)))
+
+
+def test_request_links_span_multiple_insert_pages_and_survive_replay(repo, scope, producer):
+    request, _ = setup(repo, scope, producer)
+    project = scope[0]
+    nodes = []
+    for _ in range(65):
+        operation = uuid4()
+        binding = JournalBinding(operation, "request")
+        nodes.append(
+            RuntimeNode(
+                str(operation),
+                binding.reference(),
+                request.model_copy(update=dict(operation_id=operation)).model_dump(mode="json"),
+                journal=binding,
+            )
+        )
+    batch = PublicationBatch(runtimes=tuple(nodes))
+    publish_batch(repo, project, batch)
+    publish_batch(repo, project, batch)
+    with repo.database.read_transaction() as tx:
+        rows = query(
+            tx,
+            """SELECT record_id,revision_id,read_required,privacy_required FROM runtime_artifact_refs
+             WHERE project_id=:p AND record_id=ANY(:ids)""",
+            p=project,
+            ids=[n.ref.record_id for n in nodes],
+        )
+        assert set(rows) == {
+            (n.ref.record_id, request.rights.storage_policy_ref.revision_id, False, True) for n in nodes
+        }

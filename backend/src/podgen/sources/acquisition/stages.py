@@ -16,7 +16,7 @@ from podgen.sources.extraction.contracts import ExtractedDocument
 from .network import _check_ssrf
 from .persistence import load_original, save_original
 from .receipts import RestrictedSourceBytes
-from .representation import save_representation
+from .representation import availability, publish_document
 from .transfer import ByteLimitExceeded, IncompleteTransfer
 
 
@@ -24,12 +24,11 @@ async def acquire_document(
     store, request, profile, role, url, fetcher, extractors, *, headers=None, local_slot=None
 ):
     key = role + ":outcome"
-    records = store.stages(role, ("outcome", "original", "source", "extracted", "representation"))
-    saved = records[key]
+    saved = store.initial[key]
     if saved is not None:
         store.outcomes[role] = saved
         return AcquiredSource.model_validate(saved["source"]) if saved["source"] else None
-    original = load_original(store, role, records[role + ":original"])
+    original = load_original(store, role, store.initial[role + ":original"])
     if original is None:
         async with local_slot if local_slot is not None and role == "browser" else nullcontext():
             before_external("source_fetch", f"{request.operation_id}:{role}")
@@ -44,24 +43,15 @@ async def acquire_document(
             original = await save_original(store, request, role, document)
         except RestrictedSourceBytes as error:
             return unavailable_document(store, role, error)
-    from podgen.domain.contracts.common import ArtifactRef
-
-    prior = records[role + ":source"]
-    source = (
-        store.repo.get(store.project, ArtifactRef.model_validate(prior["source_revision_ref"]))
-        if prior
-        else None
-    )
     return await extract_document(
         store,
         request,
         profile,
         role,
         original.document,
-        source,
+        None,
         extractors,
         acquisition_ref=store.ref(role + ":original"),
-        records=records,
         original_proof=original.verified,
         local_slot=local_slot,
     )
@@ -77,20 +67,15 @@ async def extract_document(
     extractors,
     *,
     acquisition_ref,
-    records=None,
     original_proof=None,
     local_slot=None,
 ):
     key = role + ":outcome"
-    if records is None:
-        records = store.get_many(
-            [role + ":" + suffix for suffix in ("outcome", "extracted", "representation")]
-        )
-    saved = records[key]
+    saved = store.initial[key]
     if saved is not None:
         store.outcomes[role] = saved
         return AcquiredSource.model_validate(saved["source"])
-    extracted_record = records[role + ":extracted"]
+    extracted_record = store.initial[role + ":extracted"]
     if extracted_record is None:
         async with local_slot if local_slot is not None else nullcontext():
             before_external("source_extract", f"{request.operation_id}:{role}")
@@ -151,7 +136,7 @@ async def extract_document(
     store.texts[role] = extracted.text
     text_blob = BlobRef.model_validate(extracted_record["text_blob"])
     text_proof = verified_bytes(store.repo, store.project, text_blob, extracted.text.encode("utf-8"))
-    represented = save_representation(
+    represented = publish_document(
         store,
         request,
         role,
@@ -162,7 +147,7 @@ async def extract_document(
         text_proof,
         original_proof,
         acquisition_ref,
-        records[role + ":representation"],
+        *availability(document, extracted, profile),
     )
     return _outcome(store, role, represented)
 
@@ -177,8 +162,6 @@ def saved_extracted_text(store, source):
 def extraction_failure(
     store, request, role, source, document, profile, original_proof, acquisition_ref, error
 ):
-    from .representation import publish_document
-
     value = publish_document(
         store,
         request,

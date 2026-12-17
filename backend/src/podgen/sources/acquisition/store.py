@@ -25,12 +25,6 @@ class AcquisitionStore:
 
         return start(self.repo, self.project, [(self, request)])[0]
 
-    def stages(self, role, suffixes):
-        keys = [role + ":" + suffix for suffix in suffixes]
-        if all(key in self.initial for key in keys):
-            return {key: self.initial.pop(key) for key in keys}
-        return self.get_many(keys)
-
     def _binding(self, key):
         role, _, stage = key.rpartition(":")
         return JournalBinding(self.operation, stage, role)
@@ -39,18 +33,11 @@ class AcquisitionStore:
         return self._binding(key).reference()
 
     def get(self, key):
-        return self.get_many([key])[key]
-
-    def get_many(self, keys):
-        if len(keys) > 64:
-            raise ValueError("acquisition_read_batch_too_large")
-        if not keys:
-            return {}
         from podgen.persistence.acquisition_reads import load
 
-        refs = {key: self.ref(key) for key in dict.fromkeys(keys)}
-        found = load(self.repo, self.project, tuple(refs.values()))
-        return {key: found.get(ref.record_id) for key, ref in refs.items()}
+        ref = self.ref(key)
+        saved = load(self.repo, self.project, [ref]).get(ref.record_id)
+        return saved["payload"] if saved else None
 
     def put(self, key, payload):
         return archive_write(self.repo, self.project, lambda tx: self._put(tx, key, payload))

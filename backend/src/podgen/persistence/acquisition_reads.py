@@ -1,6 +1,5 @@
 """Direct bounded journal reads; technical control does not load its parent graph."""
 
-from itertools import batched
 from uuid import UUID
 
 from podgen.domain.contracts.common import ArtifactRef
@@ -15,12 +14,12 @@ from .read_authorization import read_connection, read_operation
 
 
 def load(repo, project, references):
-    """Legacy records retain full reads. New receipts check only their own data."""
+    """Load acquisition records and validate any published outputs."""
     if not references:
         return {}
     with read_operation(repo):
         with read_connection(repo) as tx:
-            repo.authorize_project(tx, project)
+            role = repo.authorize_project(tx, project)
             rows = list(
                 query(
                     tx,
@@ -34,20 +33,18 @@ def load(repo, project, references):
                     ids=[ref.record_id for ref in references],
                 ).mappings()
             )
-            result, legacy, outputs = {}, [], []
+            outputs = []
             for row in rows:
                 if row["reference_policy"] != VERSION:
-                    legacy.append(next(ref for ref in references if ref.record_id == row["record_id"]))
-                    continue
+                    raise AccessDenied()
                 validate_identity(
                     evaluator_only=row["protected"],
                     access_revoked=row["denied"],
                     purpose=repo.purpose,
-                    role=repo.authorize_project(tx, project),
+                    role=role,
                 )
                 if row["audience"] != "project" or row["record_kind"] != "acquisition_record":
                     raise AccessDenied()
-                result[row["record_id"]] = row["payload"]
                 if row["journal_binding"]["stage"] in ("outcome", "result"):
                     outputs.extend(
                         ref for _, _, ref in walk_values(row["payload"]) if isinstance(ref, ArtifactRef)
@@ -56,17 +53,7 @@ def load(repo, project, references):
                 from .runtime_records import validate_runtime_inputs
 
                 validate_runtime_inputs(repo, tx, project, outputs, "project")
-        for batch in batched(legacy, 64):
-            result.update(
-                zip((ref.record_id for ref in batch), repo.get_runtime_many(project, batch), strict=True)
-            )
-        return JournalRead(result, rows)
-
-
-class JournalRead(dict):
-    def __init__(self, payloads, rows):
-        super().__init__(payloads)
-        self.rows = rows
+            return {row["record_id"]: row for row in rows}
 
 
 # A batch of documents often shares one policy. Return its graph once per

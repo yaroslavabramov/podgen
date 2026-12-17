@@ -1,113 +1,95 @@
-"""Closed acquisition journal v2 references; JSON cannot choose permission flags."""
+"""Derive document inputs and storage relations from validated acquisition models."""
 
-from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
+from podgen.domain.acquisition import AcquisitionRequest, AcquisitionResult, ReExtractionRequest
+from podgen.domain.contracts.common import ArtifactRef, BlobRef
 from podgen.domain.errors import ContractError
 from podgen.domain.references import walk_values
 
-from .acquisition_contracts import JournalBinding as JournalBinding
+from .acquisition_contracts import (
+    DocumentOutcome,
+    ExtractedReceipt,
+    JournalBinding,
+    OriginalReceipt,
+    validate,
+)
 
 VERSION = "acquisition-journal/2"
 SOURCE = "source-document/2"
 
 
-def projection(binding, ref, payload):
-    if not isinstance(binding, JournalBinding) or ref != binding.reference():
-        raise ContractError("acquisition_journal_identity_mismatch")
-    if binding.stage not in ("request", "original", "extracted", "outcome", "result"):
-        raise ContractError("acquisition_journal_stage_unknown")
-    from .acquisition_contracts import validate
+def request_inputs(request):
+    if request.profile_ref.kind != "ProcessingProfile":
+        raise ContractError("acquisition_profile_kind_mismatch")
+    if isinstance(request, ReExtractionRequest):
+        if request.source_revision_ref.kind != "SourceRevision":
+            raise ContractError("acquisition_source_kind_mismatch")
+        return [request.profile_ref, request.source_revision_ref]
+    policies = request.rights.storage_policy_ref, request.rights.publication_policy_ref
+    if any(ref.kind != "Policy" for ref in policies):
+        raise ContractError("acquisition_policy_kind_mismatch")
+    return [request.profile_ref, *policies]
 
-    validate(binding, payload)
-    values = []
-    for _, path, linked in walk_values(payload):
-        read, privacy, owned = False, False, False
-        if binding.stage == "request":
-            if (
-                path == "/profile_ref"
-                and isinstance(linked, ArtifactRef)
-                and linked.kind == "ProcessingProfile"
-            ):
-                pass
-            elif (
-                path in ("/rights/storage_policy_ref", "/rights/publication_policy_ref")
-                and isinstance(linked, ArtifactRef)
-                and linked.kind == "Policy"
-            ):
-                privacy = True
-            elif (
-                path == "/source_revision_ref"
-                and isinstance(linked, ArtifactRef)
-                and linked.kind == "SourceRevision"
-            ):
-                privacy = True  # Explicit re-extraction retains original content provenance.
-            else:
-                raise ContractError("acquisition_journal_reference_unknown", path)
-        elif binding.stage in ("original", "extracted"):
-            if path in (
-                ("/request_ref",) if binding.stage == "original" else ("/original_ref", "/request_ref")
-            ) and isinstance(linked, RuntimeRef):
-                expected = JournalBinding(binding.operation_id, "request")
-                if path == "/request_ref" and linked != expected.reference():
-                    raise ContractError("acquisition_journal_parent_mismatch")
-                privacy = True
-            elif path == ("/original_blob" if binding.stage == "original" else "/text_blob") and isinstance(
-                linked, BlobRef
-            ):
-                read = privacy = owned = True
-            else:
-                raise ContractError("acquisition_journal_reference_unknown", path)
+
+def references(binding, ref, payload):
+    """Return inputs required to read or publish this record, and its withdrawal links."""
+    if ref != binding.reference():
+        raise ContractError("acquisition_journal_identity_mismatch")
+    value = validate(binding, payload)
+    if isinstance(value, (AcquisitionRequest, ReExtractionRequest)):
+        inputs = request_inputs(value)
+        return inputs, inputs[1:]
+    if isinstance(value, (OriginalReceipt, ExtractedReceipt)):
+        if value.request_ref != JournalBinding(binding.operation_id, "request").reference():
+            raise ContractError("acquisition_journal_parent_mismatch")
+        if isinstance(value, OriginalReceipt):
+            metadata = value.redirect_chain
+            blob, parents = value.original_blob, [value.request_ref]
         else:
-            prefix = "/source/" if binding.stage == "outcome" else "/sources/"
-            if (
-                isinstance(linked, ArtifactRef)
-                and path.startswith(prefix)
-                and (path.endswith("/source_revision_ref") or "/representation_refs/" in path)
-            ):
-                expected = (
-                    "SourceRevision" if path.endswith("/source_revision_ref") else "SourceRepresentation"
-                )
-                if linked.kind != expected:
-                    raise ContractError("acquisition_journal_output_kind_mismatch", path)
-                read = privacy = True
-            elif isinstance(linked, RuntimeRef) and (
-                path == "/acquisition_record_ref"
-                or path.startswith(prefix)
-                and path.endswith("/acquisition_record_ref")
-            ):
-                privacy = True
-            else:
-                raise ContractError("acquisition_journal_reference_unknown", path)
-        if read or privacy:
-            values.append(
+            metadata = value.metadata.blocks
+            blob, parents = value.text_blob, [value.original_ref, value.request_ref]
+        if any(walk_values(metadata)):
+            raise ContractError("acquisition_journal_reference_unknown")
+        return [blob], [blob, *parents]
+
+    inputs, links = [], []
+    if isinstance(value, DocumentOutcome):
+        sources = [value.source] if value.source else []
+    elif isinstance(value, AcquisitionResult):
+        sources = value.sources
+        links.append(value.acquisition_record_ref)
+    else:
+        raise ContractError("acquisition_journal_stage_unknown")
+    for source in sources:
+        if source.source_revision_ref.kind != "SourceRevision" or any(
+            item.kind != "SourceRepresentation" for item in source.representation_refs
+        ):
+            raise ContractError("acquisition_journal_output_kind_mismatch")
+        inputs.extend((source.source_revision_ref, *source.representation_refs))
+        links.append(source.acquisition_record_ref)
+    return inputs, [*inputs, *links]
+
+
+def add_relations(groups, project, record_id, binding, links):
+    for ref in set(links):
+        row = dict(project_id=project, record_id=record_id)
+        if isinstance(ref, BlobRef):
+            groups["runtime_blob_refs"].append(dict(row, **ref.model_dump(), is_owned=True))
+        elif isinstance(ref, ArtifactRef):
+            groups["runtime_artifact_refs"].append(
                 dict(
-                    kind="artifact"
-                    if isinstance(linked, ArtifactRef)
-                    else "runtime"
-                    if isinstance(linked, RuntimeRef)
-                    else "blob",
-                    ref=linked.model_dump(mode="json"),
-                    read=read,
-                    privacy=privacy,
-                    owned=owned,
+                    row,
+                    **ref.model_dump(),
+                    read_required=binding.stage in ("result", "outcome"),
+                    privacy_required=True,
                 )
             )
-    return values
-
-
-def fingerprint(binding, ref, payload):
-    return digest(
-        dict(policy=VERSION, binding=binding.wire(), ref=ref.model_dump(mode="json"), payload=payload)
-    )
-
-
-def semantic_inputs(binding, payload):
-    """Request inputs govern execution; control parents have direct ownership checks."""
-    if binding.stage == "request":
-        return [ref for _, _, ref in walk_values(payload)]
-    return [
-        linked
-        for item in projection(binding, binding.reference(), payload)
-        if item["read"]
-        for _, _, linked in walk_values(item["ref"])
-    ]
+        else:
+            groups["runtime_runtime_refs"].append(
+                dict(
+                    row,
+                    target_record_id=ref.record_id,
+                    record_kind=ref.record_kind,
+                    read_required=False,
+                    privacy_required=True,
+                )
+            )

@@ -2,10 +2,10 @@
 
 from dataclasses import replace
 
-from podgen.domain.acquisition import AcquisitionRequest
 from podgen.domain.errors import Conflict
 from podgen.persistence import artifact_batch
-from podgen.persistence.acquisition_policy import JournalBinding, semantic_inputs
+from podgen.persistence.acquisition_contracts import ROLES
+from podgen.persistence.acquisition_policy import request_inputs
 from podgen.persistence.acquisition_reads import load
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.publication_plan import PublicationBatch, PublicationIdentities
@@ -17,22 +17,8 @@ from .profile import load_profile
 KEYS = (
     "request",
     "result",
-    *(
-        role + ":" + suffix
-        for role in ("original", "mediawiki", "jina", "promoted_pdf", "browser")
-        for suffix in ("outcome", "original", "source", "extracted", "representation")
-    ),
+    *(role + ":" + suffix for role in ROLES for suffix in ("outcome", "original", "extracted")),
 )
-
-
-def _request(request, saved):
-    raw = request.model_dump(mode="json")
-    if saved is not None:
-        if isinstance(request, AcquisitionRequest) and "contract" not in request.model_fields_set:
-            raw["contract"] = saved["contract"]
-        if saved != raw:
-            raise Conflict("source_acquisition_record_changed")
-    return raw
 
 
 def start(repo, project, jobs):
@@ -42,24 +28,24 @@ def start(repo, project, jobs):
     targets = tuple(ref for group in refs for ref in group.values())
 
     def initialize(tx):
-        loaded = load(repo, project, targets)
-        rows = {row["record_id"]: row for row in loaded.rows}
+        rows = load(repo, project, targets)
         pending, required, initial = [], [], []
         for (store, request), keys in zip(jobs, refs, strict=True):
-            records = {key: loaded.get(ref.record_id) for key, ref in keys.items()}
+            records = {
+                key: rows[ref.record_id]["payload"] if ref.record_id in rows else None
+                for key, ref in keys.items()
+            }
             initial.append(records)
-            raw = _request(request, records["request"])
+            raw = request.model_dump(mode="json")
+            if records["request"] is not None and records["request"] != raw:
+                raise Conflict("source_acquisition_record_changed")
             if records["result"] is not None:
                 continue
             if records["request"] is None:
                 node = store.node("request", raw)
                 pending.append(replace(node, key=str(store.operation)))
             else:
-                required.extend(semantic_inputs(JournalBinding(store.operation, "request"), raw))
-                if rows[keys["request"].record_id]["reference_policy"] == "legacy/1":
-                    from .legacy_recovery import decode
-
-                    initial[-1] = decode(tx, project, store.operation, records)
+                required.extend(request_inputs(request))
         if pending:
             identities = PublicationIdentities(
                 tx,
@@ -94,7 +80,7 @@ def start(repo, project, jobs):
 
 def authorize_queued(store, request, *, source_ref=None):
     """A later download may start after other documents have crossed a network boundary."""
-    refs = semantic_inputs(JournalBinding(store.operation, "request"), request.model_dump(mode="json"))
+    refs = request_inputs(request)
     with read_operation(store.repo, fresh=True):
         if source_ref is not None:
             # This read also establishes current membership and execution parents.
