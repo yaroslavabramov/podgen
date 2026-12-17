@@ -12,13 +12,11 @@ from storage_audit import verify as verify_storage
 from traffic import Traffic
 
 from podgen.domain.canonical import digest
-from podgen.persistence import classification, privacy_graph, runtime_publication
 from podgen.persistence.database import Database, query
-from podgen.persistence.private_journal import transaction_scope
-from podgen.persistence.private_journal import writer as private_writer
 from podgen.persistence.repository import Repository
 from podgen.persistence.text_source import VerifiedText
 from podgen.retrieval.onnx_models import Models
+from podgen.runtime.editorial.execution_session import ExecutionSession
 from podgen.runtime.editorial.invocation.research_context import ResearchContext
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.model_turns import TurnJournal
@@ -84,8 +82,7 @@ for cls, method in [
     (TurnJournal, "transition"),
     (Repository, "save_blob"),
     (OperationGuard, "__call__"),
-    (ResearchContext, "measured"),
-    (ResearchContext, "receipt"),
+    (ExecutionSession, "prepare"),
 ]:
     metrics.wrap(cls, method)
 metrics.wrap(
@@ -105,23 +102,6 @@ metrics.wrap(
 )
 
 
-def instrument_function(module, name, tag):
-    original = getattr(module, name)
-
-    def wrapped(*args, **kwargs):
-        with metrics.operation(tag):
-            return original(*args, **kwargs)
-
-    setattr(module, name, wrapped)
-
-
-instrument_function(runtime_publication, "validate_runtime_inputs", "legacy_input_union")
-instrument_function(private_writer, "preflight", "private_upload_preflight")
-instrument_function(private_writer, "authorize_command", "private_checkpoint_authorization")
-instrument_function(private_writer, "register", "private_object_registration")
-instrument_function(transaction_scope, "load", "private_transaction_metadata")
-instrument_function(privacy_graph, "privacy_closure", "privacy_alias_closure")
-instrument_function(classification, "classify_evaluator_batch", "classification_union")
 metrics.wrap(Models, "embed", lambda self, texts, **kw: "embedding:" + kw.get("prefix", "passage: ").strip())
 metrics.wrap(WritingJournal, "event", lambda self, invocation, kind, **kw: "event:" + kind)
 metrics.wrap(SourceCorpus, "execute", lambda self, name, *args, **kw: "tool:" + name)
@@ -129,11 +109,11 @@ metrics.wrap(SourceCorpus, "execute", lambda self, name, *args, **kw: "tool:" + 
 original_request = ResearchContext.request
 
 
-def context_request(self, body, index, segment_start):
+def context_request(self, body, index, segment_start, **options):
     metrics.turn = index
     if index % 10 == 0:
         print("turn", index, flush=True)
-    return original_request(self, body, index, segment_start)
+    return original_request(self, body, index, segment_start, **options)
 
 
 ResearchContext.request = context_request
