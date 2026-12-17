@@ -97,14 +97,16 @@ async def acquire_requests(repo, project, requests, process, *, transport=None, 
             jobs[index] = admissions[index] = None
             if guard is not None:
                 guard()
+            page = transport(request.url) if transport else None
             if index >= DOCUMENT_WORKERS and saved is None:
                 authorize_queued(store, request, source_ref=source_ref)
             else:
-                if source_ref is not None:
+                # The connector already authorized its delivered text. A native
+                # fetch needs the report again before disclosing the URL.
+                if source_ref is not None and page is None:
                     sources.authorize_runtime(project, source_ref)
                 if index >= DOCUMENT_WORKERS:
                     saved = store.get("result")
-            page = transport(request.url) if transport else None
             results[request.operation_id] = await acquire_locked(
                 store, request, profile, saved, local_slot=local_slot, fetcher=page, extractors=page
             )
