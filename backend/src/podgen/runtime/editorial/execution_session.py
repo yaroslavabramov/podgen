@@ -62,7 +62,6 @@ class ExecutionSession:
                 self.project,
                 "e.run_id,e.input_set_id,c.record_id,c.record_kind",
                 "c.record_id = ANY(CAST(:ids AS uuid[]))",
-                records=True,
                 ids=candidates,
             )
             owners = {row["run_id"] for row in rows}

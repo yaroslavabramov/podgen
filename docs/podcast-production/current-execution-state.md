@@ -34,6 +34,9 @@ Private provider bytes live in PostgreSQL. Each row of `writing_records` names
 the files referenced by that record. The same bytes can also exist as an
 independently uploaded project document. Withdrawing a document affects steps
 that used it, leaving unrelated replies and earlier inputs available.
+The worker checks withdrawals before starting model and tool calls and
+publishing results. A reply already in flight can be stored after a source
+withdrawal. Reading it still requires access to the sources used by its step.
 
 Use migration `0073_published_outcome` and reapply [service privileges](../../backend/deploy/privileges.sql)
 with workers stopped. The API can read bindings. Only the worker can add them.

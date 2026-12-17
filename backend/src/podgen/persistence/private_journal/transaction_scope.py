@@ -2,7 +2,6 @@
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import json_text
-from podgen.persistence.execution import live
 from podgen.persistence.execution.live_query import authorization_for
 from podgen.persistence.project_access import MEMBER, allows_evaluation
 
@@ -25,10 +24,14 @@ def selection(repo, project, command, references):
                   AND c.record_kind=ref->>'record_kind'
             )
         )"""
-    decision = authorization_for("SELECT CAST(:set_id AS uuid) AS set_id")
-    if command.kind == "submit_intent":
+    # A response is evidence of work already done. Check withdrawals before
+    # external actions and when publishing results, never while recording a reply.
+    decision = "true"
+    if command.kind in ("submit_intent", "tool_intent"):
         params["dispatch_attempt"] = command.attempt_id
-        decision = f"""SELECT ({decision}) AND NOT EXISTS(SELECT FROM execution_entry_denials d JOIN execution_entries e USING(project_id,entry_id)
+        allowed = authorization_for("SELECT CAST(:set_id AS uuid) AS set_id")
+        decision = f"""({allowed}) AND NOT EXISTS(
+            SELECT FROM execution_entry_denials d JOIN execution_entries e USING(project_id,entry_id)
             WHERE d.project_id=:p AND e.run_id=:r AND e.attempt_id=:dispatch_attempt)"""
     sql = f"""{MEMBER}, basis AS (
         SELECT m.role AS member_role, ({decision}) AS allowed, {bound} AS bound
@@ -40,9 +43,8 @@ def selection(repo, project, command, references):
     return sql, params
 
 
-def verify(repo, tx, project, command, row):
-    if not allows_evaluation(repo.purpose, row["member_role"]):
+def verify(repo, row):
+    if not row["allowed"] or not allows_evaluation(repo.purpose, row["member_role"]):
         raise AccessDenied()
-    live.verify_decision(repo, tx, project, [command.input_set_id], row)
     if not row["bound"]:
         raise ContractError("unbound_private_checkpoint_source")

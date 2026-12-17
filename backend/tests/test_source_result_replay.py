@@ -38,17 +38,16 @@ def published(monkeypatch):
         request_hash="saved-hash",
         tool_result_ref=ref(result),
     )
-    fact = dict(
-        archive_views=[
-            dict(
-                record_kind="tool_execution",
-                record_id=str(event_id),
-                event=dict(kind="source_material_result_recovered"),
-            ),
-            dict(record_id=str(candidate)),
-            dict(record_id=str(result)),
-        ]
-    )
+    entry = uuid4()
+    rows = [
+        dict(
+            record_id=identity,
+            record_kind="tool_execution",
+            entry_id=entry,
+            event_kind="source_material_result_recovered" if identity == event_id else None,
+        )
+        for identity in (event_id, candidate, result)
+    ]
     head = dict(active_attempt_id=invocation, active_step_id=step, step_index=86, phase="tool_running")
     reads = []
 
@@ -59,7 +58,7 @@ def published(monkeypatch):
     journal = SimpleNamespace(
         repo=None, project=uuid4(), execution=SimpleNamespace(current_head=lambda *a: head), read=read
     )
-    monkeypatch.setattr(replay, "facts", lambda *a, **kw: [fact])
+    monkeypatch.setattr(replay, "step_records", lambda *a, **kw: rows)
     return SimpleNamespace(**locals())
 
 
@@ -78,7 +77,7 @@ def test_existing_result_remains_bound_to_its_operation(published, changed):
     elif changed == "call":
         call = "foreign_call"
     elif changed == "ownership":
-        p.fact["archive_views"][1]["record_id"] = str(uuid4())
+        p.rows[1]["entry_id"] = uuid4()
     elif changed == "hash":
         p.prepared["request_hash"] = "changed"
     else:

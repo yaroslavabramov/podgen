@@ -6,7 +6,7 @@ from uuid import uuid5
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.persistence.private_journal.state import facts, turn
+from podgen.persistence.private_journal.state import step_records, turn
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.urls import document_url
 from podgen.runtime.editorial.invocation.tool_execution import parse_tool_calls
@@ -38,11 +38,10 @@ class Evidence:
 def step_events(journal, root, step_id):
     references = [
         RuntimeRef(record_kind=view["record_kind"], record_id=view["record_id"])
-        for fact in facts(
+        for view in step_records(
             journal.repo, journal.project, root["run_id"], attempt_id=root["invocation_id"], step_id=step_id
         )
-        for view in fact["archive_views"]
-        if "event" in view
+        if view["event_kind"] is not None
     ]
     records = []
     with journal.read_operation():

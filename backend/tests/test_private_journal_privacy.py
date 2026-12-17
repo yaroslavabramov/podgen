@@ -27,7 +27,7 @@ def _reply(case, bound, *bodies):
         Step(
             run_id=case.run_id,
             attempt_id=uuid4(),
-            kind="observation",
+            kind="provider_receipt",
             input_set_id=bound["set_id"],
             views=views,
             objects=objects,
@@ -70,3 +70,37 @@ def test_withdrawal_only_affects_steps_using_the_source_even_with_identical_repl
         journal.read_blob(*late)
     assert journal.read_blob(*early) == b"same reply"
     assert case.repo.read_blob(case.project, case.source.ref, case.source_blob)
+
+
+def test_withdrawal_during_call_preserves_the_reply_but_stops_the_next_call(private_scope):
+    from podgen.persistence.database import one
+
+    case = private_scope
+    journal = WritingJournal(case.repo, case.project)
+
+    def start():
+        save(
+            journal,
+            Step(
+                run_id=case.run_id,
+                attempt_id=uuid4(),
+                kind="submit_intent",
+                input_set_id=case.bound["set_id"],
+            ),
+        )
+
+    start()
+    withdraw_source(case.repo, case.project, case.source.ref, reason="removed during provider call")
+    (receipt,) = _reply(case, case.bound, b"already received")
+    with case.repo.database.read_transaction() as tx:
+        saved = one(
+            tx,
+            "SELECT body FROM execution_objects WHERE project_id=:p AND storage_key=:key",
+            p=case.project,
+            key=receipt[1].storage_key,
+        )
+        assert saved["body"] == b"already received"
+    with pytest.raises(AccessDenied):
+        journal.read_blob(*receipt)
+    with pytest.raises(AccessDenied):
+        start()

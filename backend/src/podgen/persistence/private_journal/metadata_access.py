@@ -102,17 +102,17 @@ def _entries(repo, tx, project, include_payload, selector, *, prefetch_bytes, **
             LEFT JOIN execution_objects o ON o.project_id=c.project_id AND o.storage_key=k.key
             ORDER BY k.n
         ) AS wire_bytes"""
-    return read_entries(repo, tx, project, columns, selector, records=True, **params)
+    return read_entries(repo, tx, project, columns, selector, **params)
 
 
-def read_entries(repo, tx, project, columns, selector, *, records=False, **params):
-    join = "JOIN writing_records c USING(project_id,entry_id)" if records else ""
+def read_entries(repo, tx, project, columns, selector, **params):
     rows = list(
         query(
             tx,
             f"""SELECT {columns},w.actor_id AS run_actor,
         m.role AS reader_role,({ENTRY_DENIED}) AS denied
-        FROM execution_entries e {join} JOIN evaluation_writing_runs w USING(project_id,run_id)
+        FROM execution_entries e JOIN writing_records c USING(project_id,entry_id)
+        JOIN evaluation_writing_runs w USING(project_id,run_id)
         LEFT JOIN project_members m ON m.project_id=e.project_id AND m.actor_id=:actor
         WHERE e.project_id=:p AND {selector}""",
             p=project,

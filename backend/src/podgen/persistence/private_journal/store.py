@@ -105,7 +105,7 @@ def save(journal, step):
             # the state, evidence, exact bytes and usage together.
             checks = (
                 text(f"""{ctes} {scope}
-                SELECT {status} {spent} {overflow} b.*, saved.revision AS saved_revision,
+                SELECT {status} {spent} {overflow} b.*,
                     EXISTS(SELECT FROM runtime_records WHERE project_id=:p
                        AND record_id=ANY(CAST(:ids_in_page AS uuid[]))) AS collision
                     {permission}
@@ -122,7 +122,7 @@ def save(journal, step):
         return dict(role=result["member_role"]), result
 
     def persist(tx, result):
-        transaction_scope.verify(repo, tx, project, step, result)
+        transaction_scope.verify(repo, result)
         if step.remaining_before_submit is not None and result["spent"] > step.remaining_before_submit:
             raise RunFailure("run_cost_budget_exceeded", run_id=step.run_id, invocation_id=step.step_id)
         if overflow and result["overflow"]:

@@ -1,5 +1,7 @@
 """Read the current writing status, usage totals and immutable events."""
 
+from uuid import uuid5
+
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
 from podgen.persistence.execution import live
@@ -49,32 +51,24 @@ def head(repo, project, run_id):
         return {key: value for key, value in row.items() if key not in ("reader_role", "denied")}
 
 
-def facts(repo, project, run_id, *, attempt_id=None, step_id=None):
+def step_records(repo, project, run_id, *, attempt_id, step_id):
+    restriction = " AND e.step_id=:step" if step_id is not None else ""
     with read_connection(repo) as tx:
-        restriction = " AND e.step_id=:step" if step_id is not None else ""
-        columns = "e.entry_id,e.run_id,e.revision,e.checkpoint_kind,e.attempt_id,e.step_id,e.step_index,e.input_set_id"
-        columns += """,ARRAY(SELECT json_build_object('record_id',record_id,'record_kind',record_kind,
-           'event',CASE WHEN event_kind IS NOT NULL THEN json_build_object('kind',event_kind,'source_turn_index',source_turn_index) END)
-           FROM writing_records c WHERE c.project_id=e.project_id AND c.entry_id=e.entry_id
-           ORDER BY c.position) AS archive_views"""
         rows = metadata_access.read_entries(
             repo,
             tx,
             project,
-            columns,
-            """e.run_id=:r AND (CAST(:attempt AS uuid) IS NULL OR e.attempt_id=:attempt)"""
-            + restriction
-            + " ORDER BY e.revision",
+            """e.entry_id,e.run_id,e.input_set_id,e.revision,c.position,c.record_id,c.record_kind,
+               c.event_kind,c.source_turn_index""",
+            f"""e.run_id=:r AND e.attempt_id=:attempt{restriction}
+               ORDER BY e.revision,c.position""",
             r=run_id,
             attempt=attempt_id,
             step=step_id,
         )
         if not rows:
             access.run_access(repo, tx, project, run_id)
-        return [
-            {k: v for k, v in row.items() if k not in ("run_id", "reader_role", "run_actor", "denied")}
-            for row in rows
-        ]
+        return rows
 
 
 def turns(journal, root):
@@ -84,13 +78,20 @@ def turns(journal, root):
 
 
 def events(journal, root, *, turn_index=None):
-    from .archive_pages import event_pages
+    from .archive_pages import event_row
 
+    attempt = root["invocation_id"]
+    rows = step_records(
+        journal.repo,
+        journal.project,
+        root["run_id"],
+        attempt_id=attempt,
+        step_id=uuid5(attempt, f"source-turn:{turn_index}") if turn_index is not None else None,
+    )
     return [
-        event
-        for page in event_pages(journal, root)
-        for event in page
-        if turn_index is None or event["source_turn_index"] == turn_index
+        event_row(journal.project, root, row)
+        for row in rows
+        if row["event_kind"] is not None and (turn_index is None or row["source_turn_index"] == turn_index)
     ]
 
 

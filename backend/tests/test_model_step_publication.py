@@ -59,18 +59,17 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
     from podgen.persistence.private_journal import store as writer
 
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, history = setup(repo, scope)
-    attempted = []
+    from podgen.persistence.database import one
+
+    sent = []
     original = writer.transaction_scope.verify
 
-    def insert_then_crash(repo, tx, project, command, rows):
-        outcome = original(repo, tx, project, command, rows)
-        if command.kind == "provider_receipt":
-            attempted.append(command)
+    def insert_then_crash(repo, result):
+        original(repo, result)
+        if sent:
             raise RuntimeError("crash before commit")
-        return outcome
 
     monkeypatch.setattr(writer.transaction_scope, "verify", insert_then_crash)
-    sent = []
 
     def submit(body, **options):
         sent.append(body)
@@ -98,17 +97,19 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
             request_snapshot=snapshot,
             manifest_snapshot=manifest,
         )
-    assert len(sent) == 1 and len(attempted) == 1
+    assert len(sent) == 1
     assert model_turns.rows(journal, root)[0]["status"] == "submitting"
     assert [row["event_kind"] for row in journal.events(root)] == [
         "submit_intent",
     ]
     assert model_turns.rows(journal, root)[0]["submitted"] is True
     assert history.of_kind("provider_response") == []
-    view = attempted[0].views[0]
-    ref = RuntimeRef(record_kind=view["record_kind"], record_id=view["record_id"])
-    with pytest.raises(AccessDenied):
-        journal.read(ref)
+    with repo.database.read_transaction() as tx:
+        assert not one(
+            tx,
+            "SELECT 1 FROM writing_records WHERE project_id=:p AND event_kind='provider_response'",
+            p=scope[0],
+        )
 
 
 @pytest.mark.parametrize("field", ["input_tokens", "output_tokens"])

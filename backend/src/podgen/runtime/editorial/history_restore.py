@@ -39,7 +39,6 @@ def records(journal, root, fields):
                 """e.run_id=:r AND e.attempt_id=:a AND (e.revision,c.position)>(:cursor,:position)
                 AND (CAST(:end AS bigint) IS NULL OR e.revision<=:end) AND c.event_kind IS NOT NULL
                 ORDER BY e.revision,c.position LIMIT :batch""",
-                records=True,
                 r=root["run_id"],
                 a=root["invocation_id"],
                 cursor=cursor,
