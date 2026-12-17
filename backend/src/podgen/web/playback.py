@@ -56,7 +56,7 @@ def audition(request, store, auditions, identity):
     graph = RuntimeGraph()
     with graph.bind(repo), read_operation(repo):
         if result.get("kind") in ("voice", "preview"):
-            saved = journal.base.read(ref)
+            saved = journal.read(ref)
             if saved.get("contract") != "audio-sample-result/1":
                 raise Conflict("audition_audio_binding_changed")
             blob = BlobRef.model_validate(saved["blind_audio_blob"])

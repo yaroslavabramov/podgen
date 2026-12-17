@@ -14,7 +14,7 @@ def test_saved_whole_fragment_part_remains_readable_without_old_generator(monkey
     repair_id = uuid4()
     root = "fragment-repair:" + str(repair_id)
     source_ref = journal.ref("source").model_dump(mode="json")
-    audio = journal.base.read(config.parent_subject.ref)["master_pcm_blob"]
+    audio = journal.read(config.parent_subject.ref)["master_pcm_blob"]
     decoded_ref = journal.put(
         "legacy-decoded", dict(pcm_blob=audio, metrics=dict(full_decode=True))
     ).model_dump(mode="json")

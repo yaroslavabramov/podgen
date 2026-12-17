@@ -23,6 +23,14 @@ class ExecutionArchiveAdapter:
         self.prefetch_bytes = prefetch_bytes
         self.repo, self.project = repo, project
 
+    def authorize(self, tx):
+        from podgen.persistence.project_access import require_evaluation
+
+        require_evaluation(self.repo, tx, self.project)
+
+    def read_operation(self):
+        return read_operation(self.repo)
+
     def _private_many(self, references, *, include_payload=True):
         return _private_many(self.repo, self, references, include_payload=include_payload)
 

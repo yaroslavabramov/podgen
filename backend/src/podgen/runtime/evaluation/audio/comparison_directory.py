@@ -28,7 +28,7 @@ def check_legacy(journal, folder, manifest):
         for entry in sources.iterdir():
             if entry.name not in expected or not entry.is_file() or entry.is_symlink():
                 raise Conflict("audio_legacy_export_contains_foreign_sources")
-            source = journal.base.read(RuntimeRef.model_validate(expected[entry.name]))
+            source = journal.read(RuntimeRef.model_validate(expected[entry.name]))
             if not read_exact(entry, source):
                 raise Conflict("audio_legacy_export_source_content_mismatch")
     random.Random(manifest["configuration"]["blind_seed"]).shuffle(cells)

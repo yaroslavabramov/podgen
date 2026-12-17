@@ -41,7 +41,9 @@ def test_fragment_groups_reauthorize_before_publish_and_resume_partial_preparati
     raw = config().model_dump(mode="json")
     journal = AudioJournal(repo, project, uuid4())
     ref = outcome_ref(options["run_id"])
-    descriptor = read_descriptor(journal.base, options["run_id"])
+    from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
+
+    descriptor = read_descriptor(ExecutionArchiveAdapter(repo, project), options["run_id"])
     fragments = [
         dict(raw["fragments"][i % 2], fragment_id=str(i), outcome_ref=ref.model_dump(mode="json"))
         for i in range(journal.batch_size + 1)

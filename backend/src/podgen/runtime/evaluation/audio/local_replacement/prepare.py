@@ -48,7 +48,7 @@ def prepare_batch(journal, configs, *, reuse_proposal_reason=False):
         if not isinstance(config, ProposalConfigV2):
             raise ContractError("local_replacement_legacy_prepare_requires_contextual_revision")
         if config.parent_proposal_ref:
-            previous = journal.base.read(config.parent_proposal_ref)
+            previous = journal.read(config.parent_proposal_ref)
             old_id = previous["payload"]["configuration"]["proposal_id"]
             if journal.ref(prefix(old_id) + ":proposal") != config.parent_proposal_ref:
                 raise ContractError("local_replacement_invalid_proposal_parent")

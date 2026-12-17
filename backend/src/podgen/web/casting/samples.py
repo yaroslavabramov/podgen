@@ -159,7 +159,7 @@ class VoiceSamples:
         ):
             raise ContractError("voice_sample_request_binding_mismatch")
         ref = RuntimeRef.model_validate(result.result_ref)
-        value = audio.base.read(ref)
+        value = audio.read(ref)
         if (
             value.get("contract") != "audio-sample-result/1"
             or value["cell_id"] != manifest["cells"][0]["cell_id"]

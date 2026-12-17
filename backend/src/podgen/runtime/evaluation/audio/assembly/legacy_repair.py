@@ -9,7 +9,7 @@ from ..exchange_history import attempts
 
 
 def resolve(journal, ref):
-    result = journal.base.read(ref)
+    result = journal.read(ref)
     if result.get("contract") != "audio-evaluation-repair-part/1":
         raise ContractError("assembly_subject_is_not_repair_part")
     key = "fragment-repair:" + str(UUID(result["repair_id"]))
@@ -23,8 +23,8 @@ def resolve(journal, ref):
     )
     if not found or manifest["configuration"]["comparison_run_id"] != str(journal.run_id):
         raise ContractError("repair_part_outside_comparison")
-    source = journal.base.read(RuntimeRef.model_validate(manifest["source_ref"]))
-    decoded = journal.base.read(RuntimeRef.model_validate(result["decoded_ref"]))
+    source = journal.read(RuntimeRef.model_validate(manifest["source_ref"]))
+    decoded = journal.read(RuntimeRef.model_validate(result["decoded_ref"]))
     if (
         decoded["pcm_blob"] != result["decoded_pcm_blob"]
         or not decoded["metrics"]["full_decode"]

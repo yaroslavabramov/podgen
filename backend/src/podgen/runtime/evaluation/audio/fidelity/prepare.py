@@ -33,7 +33,7 @@ def prepare_delivery(journal, config):
                 raise Conflict("fidelity_configuration_changed")
             return saved, None
         subject = resolve(journal, config.subject_ref, kind=config.subject_kind)
-        audio = journal.base.read_blob(config.subject_ref, BlobRef.model_validate(subject["audio_blob"]))
+        audio = journal.read_blob(config.subject_ref, BlobRef.model_validate(subject["audio_blob"]))
     transport, proof = lossless_flac(audio)
     del audio
     duration = Decimal(proof["sample_frames"]) / Decimal(proof["sample_rate_hz"])

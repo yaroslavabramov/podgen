@@ -88,8 +88,8 @@ def assert_native_local_replacement(journal, project, parent_ref, fidelity, fold
         == 0
     )
     result = json.loads((master_dir / "result.json").read_text())
-    parent = journal.base.read(parent_ref)
-    parent_audio = journal.base.read_blob(parent_ref, BlobRef.model_validate(parent["master_pcm_blob"]))
+    parent = journal.read(parent_ref)
+    parent_audio = journal.read_blob(parent_ref, BlobRef.model_validate(parent["master_pcm_blob"]))
     master = (master_dir / "master.wav").read_bytes()
     params, _, pcm = read(master)
     _, _, old = read(parent_audio)

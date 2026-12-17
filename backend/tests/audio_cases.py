@@ -93,7 +93,6 @@ class MemoryJournal:
         self.records = {}
         self.blobs = {}
         self.repo = SimpleNamespace(actor_id=uuid4())
-        self.base = self
 
     def ref(self, key):
         return RuntimeRef(record_kind="tool_execution", record_id=uuid5(self.run_id, key))

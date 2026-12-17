@@ -24,7 +24,7 @@ def export(journal, folder):
     for ref in manifest["source_refs"].values():
         from podgen.domain.contracts.common import RuntimeRef
 
-        source = journal.base.read(RuntimeRef.model_validate(ref))
+        source = journal.read(RuntimeRef.model_validate(ref))
         write_json(private / "sources" / (str(RuntimeRef.model_validate(ref).record_id) + ".json"), source)
     cells = list(manifest["cells"])
     random.Random(manifest["configuration"]["blind_seed"]).shuffle(cells)
@@ -91,7 +91,7 @@ def export(journal, folder):
             (blind / filename).write_bytes(
                 journal.bytes(selected["processing_key"] + ":result", selected["result"]["blind_audio_blob"])
             )
-            source_record = journal.base.read(RuntimeRef.model_validate(cell["source_ref"]))
+            source_record = journal.read(RuntimeRef.model_validate(cell["source_ref"]))
             transcript = "\n".join(u["text"] for u in source_record["source"]["utterances"])
             items.append(
                 dict(sample=label, file=filename, fragment=cell["fragment_id"], transcript=transcript)

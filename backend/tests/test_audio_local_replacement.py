@@ -114,8 +114,8 @@ def test_apply_preserves_outside_pcm_and_shifts_timeline_then_repairs_new_group(
     assert synthesize(j, config.proposal_id, speech) == "synthesized" and len(speech.calls) == 1
     assert localize(j, config, monkeypatch)[0] == "extraction_ready"
     ref = RuntimeRef.model_validate(apply(j, [config.proposal_id]))
-    result = j.base.read(ref)
-    master = j.base.read_blob(ref, BlobRef.model_validate(result["master_pcm_blob"]))
+    result = j.read(ref)
+    master = j.read_blob(ref, BlobRef.model_validate(result["master_pcm_blob"]))
     params, frames, pcm = read(master)
     _, original_frames, old_pcm = read(original)
     a, b = proposal["payload"]["frame_range"]["start_frame"], proposal["payload"]["frame_range"]["end_frame"]
@@ -124,7 +124,7 @@ def test_apply_preserves_outside_pcm_and_shifts_timeline_then_repairs_new_group(
     assert pcm[edit["new_end_frame"] * params[1] :] == old_pcm[b * params[1] :]
     assert frames == original_frames + edit["delta_frames"]
     assert all(j.records[k] == v for k, v in frozen.items())
-    timeline = json.loads(j.base.read_blob(ref, BlobRef.model_validate(result["timeline_blob"])))
+    timeline = json.loads(j.read_blob(ref, BlobRef.model_validate(result["timeline_blob"])))
     prior = json.loads(
         j.bytes(prefix(config.proposal_id) + ":proposal", proposal["payload"]["timeline_blob"])
     )
@@ -155,7 +155,7 @@ def test_apply_preserves_outside_pcm_and_shifts_timeline_then_repairs_new_group(
     allow(j, follow)
     assert synthesize(j, follow.proposal_id, Synthesis(seconds=1)) == "synthesized"
     assert localize(j, follow, monkeypatch, seconds=1)[0] == "extraction_ready"
-    second = j.base.read(RuntimeRef.model_validate(apply(j, [follow.proposal_id])))
+    second = j.read(RuntimeRef.model_validate(apply(j, [follow.proposal_id])))
     assert second["parent_subject"] == follow.parent_subject.model_dump(mode="json")
     assert second["parent_audio_sha256"] == result["master_pcm_blob"]["sha256"]
 
@@ -247,7 +247,7 @@ def test_batch_apply_two_approved_ranges_and_reversed_replay_are_one_version(mon
     monkeypatch.setattr(Path, "read_bytes", read_small_files)
     ref = apply(j, [last.proposal_id, first.proposal_id])
     assert apply(j, [first.proposal_id, last.proposal_id]) == ref
-    result = j.base.read(RuntimeRef.model_validate(ref))
+    result = j.read(RuntimeRef.model_validate(ref))
     published = [
         result["master_pcm_blob"],
         result["timeline_blob"],
@@ -256,9 +256,7 @@ def test_batch_apply_two_approved_ranges_and_reversed_replay_are_one_version(mon
     ]
     assert Counter(writes) == Counter(item["storage_key"] for item in published)
     assert result["metrics"]["full_decode"]
-    master = j.base.read_blob(
-        RuntimeRef.model_validate(ref), BlobRef.model_validate(result["master_pcm_blob"])
-    )
+    master = j.read_blob(RuntimeRef.model_validate(ref), BlobRef.model_validate(result["master_pcm_blob"]))
     params, frames, pcm = read(master)
     original = read(old)[2]
     stride = params[1]
@@ -272,7 +270,7 @@ def test_batch_apply_two_approved_ranges_and_reversed_replay_are_one_version(mon
     assert len(result["edits"]) == 2 and len(result["joins"]) == 4
     for row in result["frame_map"]:
         if row["kind"] == "replacement_audio":
-            inserted = j.base.read(RuntimeRef.model_validate(row["source_audio_ref"]))
+            inserted = j.read(RuntimeRef.model_validate(row["source_audio_ref"]))
             assert inserted["sample_rate_hz"] == 48000
             assert inserted["sample_frames"] == row["source_end_frame"]
             assert inserted["audio_blob"] == row["source_audio_blob"]

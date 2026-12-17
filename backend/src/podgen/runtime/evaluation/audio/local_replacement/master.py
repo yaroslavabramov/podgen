@@ -42,7 +42,7 @@ def checked_parent(journal, payload, *, mismatch):
     blob = BlobRef.model_validate(subject["audio_blob"])
     if blob.sha256 != payload["parent_audio_sha256"]:
         raise ContractError(mismatch)
-    audio = journal.base.read_blob(binding.ref, blob)
+    audio = journal.read_blob(binding.ref, blob)
     if hashlib.sha256(audio).hexdigest() != payload["parent_audio_sha256"]:
         raise ContractError(mismatch)
     return binding, audio
@@ -81,11 +81,11 @@ def load(journal, config):
         elif parent["kind"] != "local_master":
             raise ContractError("local_replacement_requires_saved_master_recognition")
     ref = config.parent_subject.ref
-    audio = journal.base.read_blob(ref, BlobRef.model_validate(parent["audio_blob"]))
+    audio = journal.read_blob(ref, BlobRef.model_validate(parent["audio_blob"]))
     params, frames, pcm = view(audio)
     if config.recognition_audit_id is None:
         timeline = json.loads(
-            journal.base.read_blob(ref, BlobRef.model_validate(parent["result"]["timeline_blob"]))
+            journal.read_blob(ref, BlobRef.model_validate(parent["result"]["timeline_blob"]))
         )
         origin, report = parent["result"].get("recognition_origin"), None
     else:

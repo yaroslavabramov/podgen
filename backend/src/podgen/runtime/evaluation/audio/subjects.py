@@ -96,7 +96,7 @@ def _comparison_results(journal, result_refs, *, samples):
 def _read_many(journal, references):
     values = []
     for offset in range(0, len(references), 64):
-        values.extend(journal.base.read_many(references[offset : offset + 64]))
+        values.extend(journal.read_many(references[offset : offset + 64]))
     return values
 
 

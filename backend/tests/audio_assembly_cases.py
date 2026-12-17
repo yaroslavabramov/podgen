@@ -91,13 +91,13 @@ def assert_native_assembly(repo, project, comparison, script, folder, monkeypatc
     assert not result["production_ready"] and result["acoustic_verdict"] == "pending"
     joined = (folder / "assembly/private/assembly-pcm-before-gain.wav").read_bytes()
     chunks = [
-        journal.base.read_blob(ref, BlobRef.model_validate(journal.base.read(ref)["decoded_pcm_blob"]))
+        journal.read_blob(ref, BlobRef.model_validate(journal.read(ref)["decoded_pcm_blob"]))
         for ref in part_refs
     ]
     assert read(joined)[2] == b"".join(read(p)[2] for p in chunks)
     ref = journal.ref(prefix(config.assembly_id) + ":result")
     assert resolve(journal, ref)["audio_blob"] == result["master_pcm_blob"]
-    forged = journal.base.record(result)
+    forged = journal.record(result)
     with pytest.raises(ContractError):
         resolve(journal, forged)
     fidelity = FidelityConfigV2(

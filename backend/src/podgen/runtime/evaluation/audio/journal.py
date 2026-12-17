@@ -1,17 +1,19 @@
 """Audio state is derived from immutable WP-01 records; no writing-run impersonation."""
 
 from contextlib import contextmanager
-from uuid import uuid5
+from uuid import uuid4, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import ContractError
+from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import publish_with_refresh
+from podgen.persistence.project_access import require_evaluation
 from podgen.persistence.read_authorization import read_connection, read_operation
+from podgen.persistence.runtime_graph import runtime_graph
 from podgen.persistence.runtime_publication import MAX_RECORDS, append_evaluation_batch
-
-from ..journal import EvaluationJournal
+from podgen.persistence.runtime_reads import read_many
+from podgen.persistence.session_locks import session_locks
 
 
 def record_id(run_id, key):
@@ -22,7 +24,6 @@ class AudioJournal:
     batch_size = MAX_RECORDS
 
     def __init__(self, repo, project, run_id):
-        self.base = EvaluationJournal(repo, project)
         self.repo, self.project, self.run_id = repo, project, run_id
 
     def ref(self, key):
@@ -32,32 +33,34 @@ class AudioJournal:
         return self.get_many([key])[0]
 
     def read_operation(self):
-        return self.base.read_operation()
+        return read_operation(self.repo)
+
+    def authorize(self, tx):
+        require_evaluation(self.repo, tx, self.project)
 
     def read(self, ref):
         return self.read_many((ref,))[0]
 
     def read_many(self, refs):
         """Audio records are immutable runtime roots, never private writing aliases."""
-        with read_operation(self.repo):
-            with read_connection(self.repo) as tx:
-                self.base.authorize(tx)
-            return self.repo.get_runtime_many(self.project, refs)
+        refs = tuple(refs)
+        values = read_many(self.repo, self.project, refs, evaluation=True)
+        return [values[ref] for ref in refs]
 
     def get_many(self, keys):
-        keys = tuple(keys)
-        if len(keys) > 64:
+        references = tuple(self.ref(key) for key in keys)
+        if len(references) > self.batch_size:
             raise ContractError("audio_read_batch_too_large")
-        references = [self.ref(key) for key in keys]
-        with read_operation(self.repo):
-            with read_connection(self.repo) as tx:
-                self.base.authorize(tx)
-            found = self.repo.get_existing_runtimes(self.project, references)
-            return [found.get(ref) for ref in references]
+        found = read_many(self.repo, self.project, references, existing_only=True, evaluation=True)
+        return [found.get(ref) for ref in references]
+
+    def record(self, value, *, ref=None):
+        ref = ref or RuntimeRef(record_kind="tool_execution", record_id=uuid4())
+        self.repo.append_runtime(self.project, ref, value, "evaluator", replay=True)
+        return ref
 
     def put(self, key, value):
-        # The immutable append already compares an existing record atomically.
-        return self.base.record(value, record_id=self.ref(key).record_id)
+        return self.record(value, ref=self.ref(key))
 
     def put_many(self, entries):
         """Commit one ordered set of related, replayable records under a fresh project lock."""
@@ -95,7 +98,7 @@ class AudioJournal:
         result = {cell["cell_id"]: [] for cell in cells}
         sources = [RuntimeRef.model_validate(cell["source_ref"]).record_id for cell in cells]
         with read_connection(self.repo) as tx:
-            self.base.authorize(tx)
+            self.authorize(tx)
             rows = list(
                 query(
                     tx,
@@ -124,7 +127,7 @@ class AudioJournal:
         receipts = {self.ref(key + ":receipt").record_id: key for key in attempt_keys}
         grouped = {key: set() for key in attempt_keys}
         with read_connection(self.repo) as tx:
-            self.base.authorize(tx)
+            self.authorize(tx)
             rows = list(
                 query(
                     tx,
@@ -147,10 +150,13 @@ class AudioJournal:
         return result
 
     def blob(self, body, media):
-        return self.base.blob(body, media).model_dump(mode="json")
+        return self.blob_many([(body, media)])[0]
 
     def blob_many(self, values):
-        return [ref.model_dump(mode="json") for ref in self.base.blob_many(values)]
+        return [ref.model_dump(mode="json") for ref in save_blobs(self.repo, self.project, values)]
+
+    def read_blob(self, ref, blob):
+        return self.repo.read_runtime_blob(self.project, ref, blob)
 
     def bytes(self, key, blob):
         from podgen.domain.contracts.common import BlobRef
@@ -159,5 +165,13 @@ class AudioJournal:
 
     @contextmanager
     def lock(self):
-        with self.base.lock(uuid5(self.run_id, "audio-comparison-lock")), self.base.runtime_graph():
+        with (
+            session_locks(
+                self.repo.database,
+                [f"audio:{self.project}:{self.run_id}"],
+                busy=Conflict("audio_run_busy"),
+                authorize=self.authorize,
+            ),
+            runtime_graph(self.repo),
+        ):
             yield

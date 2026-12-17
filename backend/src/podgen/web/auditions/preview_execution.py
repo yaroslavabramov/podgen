@@ -132,7 +132,7 @@ def execute(store, job, model_provider=None, audio_transport=None):
             if version == preview_native.HOSTED_VERSION and rendered.status == "not_configured":
                 raise JobStopped("audition_audio_not_configured")
             raise ContractError("audition_audio_" + rendered.status)
-        saved = audio.base.read(RuntimeRef.model_validate(rendered.result_ref))
+        saved = audio.read(RuntimeRef.model_validate(rendered.result_ref))
         names = {h.speaker_id: h.display_name for h in production.hosts.hosts} if production.hosts else {}
         return dict(
             kind="preview",

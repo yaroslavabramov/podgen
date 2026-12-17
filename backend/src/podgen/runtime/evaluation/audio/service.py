@@ -47,5 +47,5 @@ def run(journal, config, transport, *, progress=lambda value: None, retake_cell=
             samples=statuses,
             production_ready=False,
         )
-        journal.base.record(result)
+        journal.record(result)
         return result

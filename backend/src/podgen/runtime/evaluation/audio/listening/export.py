@@ -35,7 +35,7 @@ def export_batch(journal, batch_id, folder):
         blind = folder / "blind"
         blind.mkdir(parents=True, exist_ok=True)
         (blind / filename).write_bytes(journal.bytes(result_key, result["blind_audio_blob"]))
-        source = journal.base.read(RuntimeRef.model_validate(cell["source_ref"]))
+        source = journal.read(RuntimeRef.model_validate(cell["source_ref"]))
         items.append(
             dict(
                 sample=label,

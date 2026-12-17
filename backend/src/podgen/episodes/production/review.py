@@ -143,7 +143,7 @@ def _write_master(audio, master, path):
     binding = AudioSubject.model_validate(master)
     subject = audio_subject(audio, binding)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(audio.base.read_blob(binding.ref, BlobRef.model_validate(subject["audio_blob"])))
+    path.write_bytes(audio.read_blob(binding.ref, BlobRef.model_validate(subject["audio_blob"])))
 
 
 def export_package(repo, project, row, folder):
@@ -160,7 +160,7 @@ def export_package(repo, project, row, folder):
     _, audio, _, master = context(repo, project, row)
     binding = AudioSubject.model_validate(master)
     subject = audio_subject(audio, binding)
-    wav = audio.base.read_blob(binding.ref, BlobRef.model_validate(subject["audio_blob"]))
+    wav = audio.read_blob(binding.ref, BlobRef.model_validate(subject["audio_blob"]))
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "master.wav").write_bytes(wav)

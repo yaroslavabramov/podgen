@@ -24,7 +24,7 @@ def describe(store, identity, revision):
     timeline_ref = subject["result"].get("timeline_blob")
     if timeline_ref:
         timeline = json.loads(
-            recording.journal.base.read_blob(source.reference, BlobRef.model_validate(timeline_ref))
+            recording.journal.read_blob(source.reference, BlobRef.model_validate(timeline_ref))
         )
         for unit in timeline["units"]:
             for span in unit["script_ranges"]:

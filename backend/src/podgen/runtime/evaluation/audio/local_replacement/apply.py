@@ -153,7 +153,7 @@ def _render_insert(journal, version_id, params, proposal, take):
     if payload["tool_versions"] != tools():
         raise ContractError("local_replacement_render_tools_changed")
     blob = result["extracted_audio_blob"] if contextual(payload) else result["decoded_pcm_blob"]
-    decoded = journal.base.read_blob(take_ref, BlobRef.model_validate(blob))
+    decoded = journal.read_blob(take_ref, BlobRef.model_validate(blob))
     rendered, transform = render(decoded, params, payload["parent_normalization"])
     frames = layout(rendered)[1]
     rendered_blob = journal.blob(rendered, "audio/wav")

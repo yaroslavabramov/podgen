@@ -35,7 +35,7 @@ def admits(journal, config, amount):
     # The audio journal lock serializes this read with all submit intents for this scope.
     # Intent counts include rejected and uncertain outcomes, since payment is unconfirmed.
     with read_connection(journal.repo) as tx:
-        journal.base.authorize(tx)
+        journal.authorize(tx)
         row = (
             query(
                 tx,

@@ -54,7 +54,7 @@ def execute(store, job, transport=None):
     result = run(audio, config, transport or providers.audio_transport())
     if result.result_ref is None:
         raise ContractError("voice_sample_" + result.status)
-    value = audio.base.read(RuntimeRef.model_validate(result.result_ref))
+    value = audio.read(RuntimeRef.model_validate(result.result_ref))
     return dict(
         kind="voice",
         master=result.result_ref,

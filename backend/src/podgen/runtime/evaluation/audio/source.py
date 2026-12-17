@@ -7,6 +7,7 @@ from podgen.audio.synthesis.speech import spoken_text
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
 
 from ..reading_validation import read_descriptor
 from ..reading_workflow import outcome_ref
@@ -18,18 +19,19 @@ def outcome_index(outcomes):
 
 def approved_source(journal, reference, descriptors):
     """Authorize a single approved script for one bounded group of selections."""
+    writing = ExecutionArchiveAdapter(journal.repo, journal.project)
     descriptor = descriptors.get(reference)
-    outcome = descriptor.outcome if descriptor is not None else journal.base.read(reference)
+    outcome = descriptor.outcome if descriptor is not None else writing.read(reference)
     if outcome.get("contract") != "independent-reading-outcome/1":
         raise ContractError("audio_source_is_not_native_outcome")
     run_id = UUID(outcome["run_id"])
     if reference != outcome_ref(run_id):
         raise ContractError("audio_source_is_not_native_outcome")
     if descriptor is None:
-        descriptor = read_descriptor(journal.base, run_id, outcome=outcome)
+        descriptor = read_descriptor(writing, run_id, outcome=outcome)
     if descriptor is None or descriptor.outcome != outcome or outcome["status"] != "keep":
         raise ContractError("audio_source_not_evaluation_approved")
-    descriptor.authorize(journal.base)
+    descriptor.authorize(writing)
     if digest(outcome["output"]) != outcome["script_hash"]:
         raise ContractError("audio_source_script_hash_mismatch")
     return descriptor

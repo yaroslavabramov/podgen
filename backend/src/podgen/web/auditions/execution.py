@@ -54,7 +54,7 @@ def execute(store, job, *, paid, model_provider=None, audio_transport=None):
             ),
             audio_transport or providers.audio_transport(),
         )
-        saved = audio.base.read(RuntimeRef.model_validate(ref))
+        saved = audio.read(RuntimeRef.model_validate(ref))
         from podgen.runtime.evaluation.audio.accounting import OperationLedger
 
         manifest = audio.get("manifest")

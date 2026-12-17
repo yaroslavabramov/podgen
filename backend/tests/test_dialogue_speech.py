@@ -69,7 +69,7 @@ def test_dialogue_keeps_editorial_text_and_assembles_spoken_words(repo, scope, p
     audio, _, result = master(repo, scope[0], row)
     source = result["source"]
     assert source[speech.KEY] == speech.DIALOGUE
-    outcome = audio.base.read(RuntimeRef.model_validate(source["outcome_ref"]))
+    outcome = audio.read(RuntimeRef.model_validate(source["outcome_ref"]))
     approved = [u["text"] for u in outcome["output"]["utterances"]]
     silent = approved.index("*(после паузы)*")
     assert 0 < silent < len(approved) - 1
