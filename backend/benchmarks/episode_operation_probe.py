@@ -43,25 +43,26 @@ def check_budgets(summary):
         return
     invocations = [key for key in phases if key.startswith("run_")]
     if not invocations:
-        # Document scaling keeps the writing and recording turns fixed.
+        # The fixture returns all three active downloads in the same event-loop turn.
+        # Real, staggered downloads may need independent receipt transactions.
         [calls] = summary["provider_calls"]
         documents = calls["fetch"]
         total = phases["complete_episode_with_export_and_resume"]
-        assert total["sql_calls"] <= 800 + 23 * documents
-        assert sum(phase["transactions"] for phase in metrics.values()) <= 270 + 10 * documents
+        assert total["sql_calls"] <= 780 + 14 * documents
+        assert sum(phase["transactions"] for phase in metrics.values()) <= 260 + 7 * documents
         return
     # Include setup, export, completed resume and the unrelated policy control.
     returns = len(invocations) - 1
     total = phases["complete_episode_with_export_and_resume"]
     # The first return reopens the run. Further returns reuse the same admission.
-    statements = 850 if not returns else 1240 + 335 * (returns - 1)
-    transactions = 290 if not returns else 430 + 125 * (returns - 1)
+    statements = 820 if not returns else 1180 + 310 * (returns - 1)
+    transactions = 280 if not returns else 410 + 113 * (returns - 1)
     assert total["sql_calls"] <= statements
     assert sum(phase["transactions"] for phase in metrics.values()) <= transactions
     # Startup and final assembly can hide a regression in repeated research.
     for n in range(1, returns):
-        assert phases[f"run_{n}"]["sql_calls"] <= 325
-        assert metrics[f"run_{n}"]["transactions"] <= 122
+        assert phases[f"run_{n}"]["sql_calls"] <= 300
+        assert metrics[f"run_{n}"]["transactions"] <= 113
     assert phases["completed_resume"]["sql_calls"] <= 4
     for key in ("control_before", "control_after"):
         assert not metrics[key].get("expansion_replacements")

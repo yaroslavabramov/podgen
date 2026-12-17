@@ -12,6 +12,64 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Documents and research returns after 887ef715
+
+The [document case](../../backend/benchmarks/test_episode_operation_scaling.py)
+grew by 444 application statements from one to 32 documents, down from 729.
+With staggered downloads it grew by 653. The [research case](../../backend/benchmarks/test_episode_handoffs.py)
+added 913 statements from one to four returns, down from 1,004. Of the 913,
+420 covered research and source intake, 409 covered writing and tool execution,
+30 covered research export and 54 covered other work.
+
+| Complete operation | Application SQL | Transactions | PostgreSQL execution ms | Seconds | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Editor order | 1,004 → 985 | 336 → 329 | 282 → 237 | 8.73 → 5.55 | 1,037 → 243 |
+| 1 document | 779 → 760 | 258 → 250 | 261 → 255 | 5.55 → 3.37 | 980 → 173 |
+| 8 documents | 909 → 820 | 319 → 291 | 344 → 240 | 6.98 → 3.26 | 910 → 185 |
+| 32 documents | 1,508 → 1,204 | 571 → 479 | 450 → 393 | 9.21 → 4.50 | 1,028 → 187 |
+| 32 staggered downloads | 1,508 → 1,413 | 571 → 555 | 436 → 422 | 8.91 → 5.27 | 985 → 194 |
+| 32 documents with ranked search | 1,518 → 1,241 | 578 → 500 | 428 → 439 | 9.58 → 9.93 | 1,085 → 1,075 |
+| 0 returns | 825 → 806 | 282 → 274 | 259 → 258 | 7.39 → 5.68 | 1,004 → 204 |
+| 1 return | 1,212 → 1,163 | 418 → 401 | 287 → 287 | 7.57 → 5.87 | 1,153 → 221 |
+| 2 returns | 1,549 → 1,470 | 541 → 515 | 334 → 360 | 8.03 → 6.66 | 1,028 → 217 |
+| 4 returns | 2,216 → 2,076 | 779 → 735 | 441 → 525 | 8.81 → 9.17 | 985 → 221 |
+
+Each row pairs fresh processes on local PostgreSQL 17 with file storage and
+offline providers. The editor order includes 20 HTTP requests and four worker
+executions. Document and return cases include export and completed resume.
+Repeats on four fresh databases in old, new, new, old order took 7.98, 4.43,
+4.44 and 8.03 s for 32 documents and 10.90, 7.65, 8.61 and 11.24 s for four
+returns. The first four-return pair was slower. Timing varies across runs.
+
+**Storage and recovery.** Each download retains its original before extraction
+and its extracted text before final publication. Three active downloads can
+commit ready receipts together. Staggering the fixture by 18–96 ms produced
+32 independent original commits instead of 13. Workers never wait for a slow
+peer to fill a batch. A material request refers to the final acquisition
+attempt. A child commission and its handoff commit together, as do each
+report and its blob registration. Published bytes stayed at 1,513,975 for
+32 documents and 1,384,092 for four returns. Reads fell from 2,752,425 to
+2,704,787 and from 2,488,378 to 2,483,833 bytes respectively.
+
+**Retrieval.** The writer starts local indexing on the first ranked query.
+Direct reads, listings and resumed research still check current access.
+Inserting one ranked lookup immediately after attaching the writer to the
+corpus returned identical results. The first lookup itself took 0.56 → 4.93 s.
+A second pair measured 3.36 → 3.72 s from opening the corpus through the
+first result, including 0.40 → 3.71 s inside the lookup. Complete episodes
+in that pair took 7.76 → 8.60 s. Both search pairs were slower. Keep the
+change for runs that only read or list sources. A run that ranks documents
+still needs the model and its memory. These small samples give no evidence of
+a speedup for ranked retrieval.
+
+**Verification.** Paired WAV hashes and provider counts matched. Four returns
+used four submissions, four polls, five contents requests and 25 count and
+generation pairs. Two worker processes overlapped production by 3.33 s and
+delivered both recordings with 17 count and generation pairs apiece.
+Sampling every 100 ms saw up to ten database sessions across the API and both
+workers, two active queries and no lock waits. Live network latency, remote
+storage and sustained load remain unmeasured.
+
 ## Role publication and input history after ac3af592
 
 On local PostgreSQL 17 the [editor journey](../../backend/tests/hosted/test_order_lifecycle.py)
