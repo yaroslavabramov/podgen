@@ -75,7 +75,7 @@ def execute(queue, job, command, audition):
     except (ContractError, RunFailure) as error:
         status, code = "failed", error.code
     except Exception as error:
-        log.error(Diagnostic.EXECUTION_FAILED, exc_info=error)
+        Diagnostic.EXECUTION_FAILED.log(log, logging.ERROR, error)
         status, code = "interrupted", "worker_interrupted"
     try:
         return queue.finish(job, status, code, result)
