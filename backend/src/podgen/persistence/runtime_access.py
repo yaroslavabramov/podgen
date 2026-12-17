@@ -103,10 +103,7 @@ class RuntimeFacts:
                     self.references[key] = node.references
                     loaded.add(identity)
                     cached.add(identity)
-                    if node.execution_input_set_id is None:
-                        pending.update(
-                            ref.record_id for ref in node.references if isinstance(ref, RuntimeRef)
-                        )
+                    pending.update(ref.record_id for ref in node.references if isinstance(ref, RuntimeRef))
             if not unknown:
                 continue
             known = {identity for owner, identity in self.rows if owner == project}
@@ -118,8 +115,7 @@ class RuntimeFacts:
                 self._accept(row)
                 header, references = self.rows[key], self.references[key]
                 found.add(row["record_id"])
-                if header["execution_input_set_id"] is None:
-                    pending.update(ref.record_id for ref in references if isinstance(ref, RuntimeRef))
+                pending.update(ref.record_id for ref in references if isinstance(ref, RuntimeRef))
                 if graph is not None and self.cache_writes:
                     graph.remember(header, references)
             loaded.update(found)
@@ -149,14 +145,11 @@ class RuntimeFacts:
                 "record_id",
                 "record_kind",
                 "audience",
-                "execution_run_id",
-                "execution_input_set_id",
                 "reference_policy",
             )
         }
         refs = [ArtifactRef.model_validate(value) for value in row["artifact_references"]]
-        if row["execution_input_set_id"] is None:
-            refs.extend(RuntimeRef.model_validate(value) for value in row["runtime_references"])
+        refs.extend(RuntimeRef.model_validate(value) for value in row["runtime_references"])
         # Only immutable references enter RuntimeGraph. Actual registrations
         # and semantic denials belong to this transaction alone.
         for item in row["blob_references"]:
@@ -189,7 +182,7 @@ class RuntimeFacts:
             ):
                 if row["runtime_record_id"] is not None:
                     self.semantic_sources[project, row["runtime_record_id"]].append(
-                        {field: row[field] for field in ("runtime_record_id", "input_set_id", "denied")}
+                        {field: row[field] for field in ("runtime_record_id", "last_input_id", "denied")}
                     )
                 else:
                     self.blobs.rows[project, row["storage_key"]] = row

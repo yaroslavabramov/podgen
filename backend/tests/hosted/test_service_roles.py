@@ -186,17 +186,17 @@ def test_api_reads_bound_inputs_but_only_worker_can_publish_them(restricted_role
         )
     assert owner.repo.get_runtime(project, result) == {"result": "ok"}
     with roles.api.transaction() as tx:
-        _denied(tx, "UPDATE execution_input_sets SET roots='[]'")
-        _denied(tx, "INSERT INTO writing_bindings DEFAULT VALUES")
-        _denied(tx, "DELETE FROM writing_bindings")
+        _denied(tx, "UPDATE writing_inputs SET binding='{}'")
+        _denied(tx, "INSERT INTO writing_inputs DEFAULT VALUES")
+        _denied(tx, "DELETE FROM writing_inputs")
         _denied(tx, "INSERT INTO execution_entries DEFAULT VALUES")
-        _denied(tx, "DELETE FROM execution_record_withdrawals")
+        _denied(tx, "DELETE FROM execution_entry_denials")
     with roles.owner.transaction() as tx:
         query(
             tx,
-            """INSERT INTO execution_record_withdrawals
-               SELECT project_id,identity::uuid,:event,'withdrawn' FROM execution_input_resources
-               WHERE resource_kind='runtime'""",
+            "INSERT INTO execution_entry_denials VALUES(:p,:entry,:event,'withdrawn')",
+            p=project,
+            entry=command.entry_id,
             event=uuid4(),
         )
     with pytest.raises(AccessDenied):

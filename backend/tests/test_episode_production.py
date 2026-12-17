@@ -31,7 +31,7 @@ def test_real_topic_to_native_reviews_audio_assembly_and_idempotent_export(
         if index is not None:
             # The constructor starts retrieval preparation, so binding after
             # this call is too late for the first document's index writes.
-            assert index.access.run_id in index.journal.execution.sets
+            assert index.access.run_id in index.journal.execution.last_input
             prepared_searches.append(index.access.run_id)
         return original(corpus, materials, **kwargs)
 

@@ -29,7 +29,7 @@ class Step:
 
     run_id: UUID
     attempt_id: UUID
-    input_set_id: UUID
+    last_input_id: int
     kind: str
     attempt: dict | None = None
     physical: dict | None = None

@@ -14,21 +14,17 @@ and uses provider usage to settle the dollar budget.
 
 ## Execution input ownership
 
-The [binder](../../backend/src/podgen/persistence/execution/inputs.py) checks new
-sources against the project and their intended use. It appends their typed
-references to the run in the same transaction as the new input set. Adding the
-same inputs again returns the existing set.
+The worker resolves each new source in the requesting workspace and stores
+its references in `writing_inputs`. Each resource appears once per run.
+PostgreSQL serializes additions under the project write lock. Retrying the
+same admission leaves the saved rows unchanged.
 
-- `execution_input_sets` records each addition to a run. An earlier step keeps
-  its original input set. Sources added later are visible to later steps only.
-- `writing_bindings` stores each resolved source once per run, including which
-  document owns each text blob. The first generation controls when a binding
-  becomes visible. `execution_input_resources` is a SQL view of these bindings.
-- A source withdrawn from the project or its catalog becomes unavailable to
-  readers. [The withdrawal query](../../backend/src/podgen/persistence/execution/live_query.py)
-  checks only the selected run and generations. Reading never writes access data.
-- Artifact revisions store their immutable inputs. `revision_links` indexes local
-  relationships. A different set of inputs requires a new revision.
+Each writing step stores the last input ID it used. A composite foreign key
+ties that ID to the same project and run. A step includes only inputs up to
+that ID. Withdrawing a later source leaves earlier steps readable.
+The [withdrawal query](../../backend/src/podgen/persistence/execution/live_query.py)
+checks the requested range. The existing `artifact_blobs` and `runtime_blob_refs`
+tables identify the files belonging to each document.
 
 Private provider bytes live in PostgreSQL. Each row of `writing_records` names
 the files referenced by that record. The same bytes can also exist as an
@@ -38,5 +34,5 @@ The worker checks withdrawals before starting model and tool calls and
 publishing results. A reply already in flight can be stored after a source
 withdrawal. Reading it still requires access to the sources used by its step.
 
-Use migration `0073_published_outcome` and reapply [service privileges](../../backend/deploy/privileges.sql)
+Use migration `0074_writing_inputs` and reapply [service privileges](../../backend/deploy/privileges.sql)
 with workers stopped. The API can read bindings. Only the worker can add them.

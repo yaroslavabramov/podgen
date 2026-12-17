@@ -45,7 +45,7 @@ def test_1_20_100_batch_records_authorize_each_external_closure_once(repo, scope
         for kind, fragment in (
             ("artifact_frontier", "AS access_graph"),
             ("runtime_frontier", "WITH RECURSIVE runtime_reach"),
-            ("provenance", "SELECT l.runtime_record_id,e.input_set_id"),
+            ("provenance", "SELECT l.runtime_record_id,e.last_input_id"),
             ("blob_frontier", "FROM blobs b WHERE project_id="),
             ("membership", "SELECT role FROM project_members"),
             ("artifact_body", "SELECT * FROM artifact_revisions"),

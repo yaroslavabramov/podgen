@@ -23,9 +23,9 @@ archive = table(
             "operation_id",
             "attempt_id",
             "step_id",
-            "input_set_id",
         )
     ),
+    column("last_input_id", BigInteger),
     column("revision", BigInteger),
     column("step_index", Integer),
     column("checkpoint_kind", Text),
@@ -139,6 +139,8 @@ def save(journal, step):
         output = archive_write(repo, project, persist, acquire=acquire)
     except IntegrityError as exc:
         journal.execution.invalidate()
+        if exc.orig.diag.constraint_name == "writing_step_input":
+            raise AccessDenied() from exc
         if exc.orig.sqlstate == "23505":
             raise Conflict("writing_step_already_saved") from exc
         raise

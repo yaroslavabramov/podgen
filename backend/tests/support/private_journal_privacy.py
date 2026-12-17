@@ -8,7 +8,7 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import query
-from podgen.persistence.execution.inputs import bind
+from podgen.persistence.private_journal.inputs import bind
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def private_scope(repo, scope, producer):
             actor=repo.actor_id,
             manifest=manifest.record_id,
         )
-    row = bind(repo, project, run_id, [dict(purpose="generation", ref=source.ref.model_dump(mode="json"))])
+    row = bind(repo, project, run_id, generation=[source.ref])
     return SimpleNamespace(
         repo=repo,
         project=project,

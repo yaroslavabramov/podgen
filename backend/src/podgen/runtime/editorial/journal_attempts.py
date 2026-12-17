@@ -88,7 +88,7 @@ def prepare(
     step = Step(
         run_id=run_id,
         attempt_id=identity,
-        input_set_id=bound["set_id"],
+        last_input_id=bound,
         kind="attempt_prepared",
         attempt=invocation,
         objects=(obj,),

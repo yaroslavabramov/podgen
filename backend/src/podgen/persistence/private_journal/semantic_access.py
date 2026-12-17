@@ -9,7 +9,7 @@ from podgen.persistence.execution.runtime_bindings import authorize_with_artifac
 def authorize_closure(repo, facts, project, references, *, artifacts=None):
     """Follow only required runtime edges. Speculative metadata grants no access."""
     pending = [ref.record_id for ref in references]
-    visited, sets, semantic = set(), set(), set()
+    visited, sets = set(), set()
     while pending:
         identity = pending.pop()
         key = project, identity
@@ -19,20 +19,11 @@ def authorize_closure(repo, facts, project, references, *, artifacts=None):
         for source in facts.semantic_sources.get(key, ()):
             if source["denied"]:
                 raise AccessDenied()
-            semantic.add(source["input_set_id"])
-        row = facts.rows.get(key)
-        if row is not None and row["execution_input_set_id"] is not None:
-            sets.add(row["execution_input_set_id"])
-        else:
-            pending.extend(
-                ref.record_id for ref in facts.references.get(key, ()) if isinstance(ref, RuntimeRef)
-            )
-    sets.update(semantic)
+            sets.add(source["last_input_id"])
+        pending.extend(ref.record_id for ref in facts.references.get(key, ()) if isinstance(ref, RuntimeRef))
     if sets:
-        if semantic and artifacts and max(len(artifacts), len(sets)) <= INPUT_BATCH:
-            facts.bound_artifacts.update(
-                authorize_with_artifacts(repo, facts.tx, project, sets, semantic, artifacts)
-            )
+        if artifacts and max(len(artifacts), len(sets)) <= INPUT_BATCH:
+            facts.bound_artifacts.update(authorize_with_artifacts(repo, facts.tx, project, sets, artifacts))
         else:
             authorize_many(repo, facts.tx, project, sets)
     facts.checked_provenance.update(key for key in visited if key in facts.rows)

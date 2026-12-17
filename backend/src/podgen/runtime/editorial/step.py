@@ -24,7 +24,7 @@ def writing_step(phase):
         operation_id=phase.operation_id or uuid4(),
         usage=phase.usage,
         remaining_before_submit=phase.remaining_before_submit,
-        input_set_id=phase.journal.execution.prepare(phase.run_id)["set_id"],
+        last_input_id=phase.journal.execution.prepare(phase.run_id),
         views=tuple(phase.views),
         objects=tuple(phase.blobs.values()),
         state=state,

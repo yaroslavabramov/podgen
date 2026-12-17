@@ -85,19 +85,19 @@ def test_provenance_reads_only_the_linked_entries_with_unrelated_history(private
         query(
             tx,
             """INSERT INTO execution_entries(project_id,run_id,entry_id,revision,
-                   checkpoint_kind,operation_id,attempt_id,input_set_id)
+                   checkpoint_kind,operation_id,attempt_id,last_input_id)
                SELECT :p,:r,gen_random_uuid(),n,
                    'observation',gen_random_uuid(),:attempt,:s
                FROM generate_series(2,4097) n""",
             p=project,
             r=prepared.run_id,
             attempt=prepared.attempt_id,
-            s=prepared.input_set_id,
+            s=prepared.last_input_id,
         )
         query(tx, "ANALYZE execution_entries")
         params = dict(p=project, records=[result.record_id])
         row = query(tx, _SOURCES, **params).mappings().one()
-        assert row["input_set_id"] == prepared.input_set_id and not row["denied"]
+        assert row["last_input_id"] == prepared.last_input_id and not row["denied"]
         plan = query(tx, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + _SOURCES, **params).scalar_one()[0]
         reads = [n for n in nodes(plan["Plan"]) if n.get("Relation Name") == "execution_entries"]
         assert (

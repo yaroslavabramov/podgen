@@ -74,7 +74,7 @@ def _sources(repo, tx, project, command, references):
             SELECT attempt_id,descriptor FROM execution_attempt_states
             WHERE project_id=:p AND run_id=:run AND stage=:stage
         ), selected AS (
-            SELECT e.entry_id,e.run_id,e.input_set_id,({ENTRY_DENIED}) AS denied
+            SELECT e.entry_id,e.run_id,e.last_input_id,({ENTRY_DENIED}) AS denied
             FROM execution_entries e WHERE e.project_id=:p AND (
                 e.entry_id=:entry OR e.entry_id IN (SELECT entry_id FROM cited)
                 OR (e.run_id=:run AND e.attempt_id IN (SELECT attempt_id FROM attempts))
@@ -84,7 +84,7 @@ def _sources(repo, tx, project, command, references):
             (SELECT row_to_json(r) FROM runtime_records r
              WHERE r.project_id=:p AND r.record_id=:record) AS existing_record,
             ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
-            ARRAY(SELECT DISTINCT input_set_id FROM selected) AS sets,
+            ARRAY(SELECT DISTINCT last_input_id FROM selected) AS sets,
             EXISTS(SELECT FROM selected WHERE denied) AS denied,
             (SELECT descriptor FROM attempts ORDER BY (descriptor->>'attempt_index')::integer DESC LIMIT 1) AS descriptor,
             ARRAY(SELECT entry_id FROM semantic_execution_links
@@ -96,7 +96,7 @@ def _sources(repo, tx, project, command, references):
         run=command.run_id,
         stage=stage,
         refs=list(ids | {record}),
-        **runtime_bindings.match_params([command.input_set_id], candidates),
+        **runtime_bindings.match_params([command.last_input_id], candidates),
     )
     if row["denied"]:
         raise AccessDenied()
@@ -115,7 +115,7 @@ def _sources(repo, tx, project, command, references):
     if row["linked"] and set(row["linked"]) != entries:
         raise Conflict("semantic_execution_sources_changed")
     covered = frozenset(candidates[pos - 1] for pos in row["covered"])
-    provenance = Provenance(command.input_set_id, covered, () if row["linked"] else tuple(entries))
+    provenance = Provenance(command.last_input_id, covered, () if row["linked"] else tuple(entries))
     return aliases, provenance, row["existing_record"], descriptor
 
 

@@ -36,7 +36,7 @@ def withdraw_source(repo, project_id, ref, *, reason):
 @access_mutation
 def revoke_content(tx, project_id, revision_id, event_id, reason):
     # UNION terminates shared and circular paths. Only files in project storage
-    # participate here. A writing record is affected through its actual input set.
+    # participate here. A writing record is affected through the sources used by its step.
     query(
         tx,
         """
@@ -66,13 +66,11 @@ def revoke_content(tx, project_id, revision_id, event_id, reason):
                         jsonb_build_array(jsonb_build_object('blob_ref',jsonb_build_object('sha256',a.sha)))
                 UNION ALL SELECT 'runtime',record_id,NULL FROM runtime_blob_refs
                     WHERE project_id=:p AND sha256=a.sha
-                UNION ALL SELECT 'input',set_id,NULL FROM execution_input_resources
-                    WHERE project_id=:p AND owner_project_id=:p AND resource_kind=a.kind
-                      AND (identity=a.id::text OR binding->>'sha256'=a.sha)
-                UNION ALL SELECT 'runtime',record_id,NULL FROM runtime_records
-                    WHERE project_id=:p AND a.kind='input' AND execution_input_set_id=a.id
-                UNION ALL SELECT 'entry',entry_id,NULL FROM execution_entries
-                    WHERE project_id=:p AND a.kind='input' AND input_set_id=a.id
+                UNION ALL SELECT 'entry',e.entry_id,NULL FROM writing_inputs i
+                    JOIN execution_entries e ON e.project_id=i.project_id AND e.run_id=i.run_id
+                        AND e.last_input_id>=i.id
+                    WHERE i.project_id=:p AND i.owner_project_id=:p AND i.resource_kind=a.kind
+                        AND (i.identity=a.id::text OR i.binding->>'sha256'=a.sha)
                 UNION ALL SELECT 'runtime',runtime_record_id,NULL FROM semantic_execution_links
                     WHERE project_id=:p AND a.kind='entry' AND entry_id=a.id AND runtime_record_id IS NOT NULL
                 UNION ALL SELECT 'artifact',artifact_revision_id,NULL FROM semantic_execution_links
@@ -81,10 +79,6 @@ def revoke_content(tx, project_id, revision_id, event_id, reason):
         ), files AS (
             INSERT INTO blob_access_revocations(project_id,sha256,event_id,reason)
             SELECT :p,sha,:event,:reason FROM affected WHERE kind='blob' ON CONFLICT DO NOTHING
-        ), records AS (
-            INSERT INTO execution_record_withdrawals(project_id,record_id,event_id,reason)
-            SELECT :p,id,:event,:reason FROM affected JOIN runtime_records ON project_id=:p AND record_id=id
-              WHERE kind='runtime' AND execution_input_set_id IS NOT NULL ON CONFLICT DO NOTHING
         )
         INSERT INTO execution_entry_denials(project_id,entry_id,event_id,reason)
         SELECT :p,id,:event,:reason FROM affected WHERE kind='entry' ON CONFLICT DO NOTHING

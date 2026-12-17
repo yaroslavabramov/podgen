@@ -23,8 +23,8 @@ GRANT SELECT ON
   protected_byte_hashes, semantic_execution_links, episode_production_runs, episode_production_events,
   episode_milestones, hosted_research_heads, evaluation_writing_runs,
   execution_entries, writing_usage, execution_attempt_states, execution_step_states,
-  execution_input_sets, execution_input_resources, writing_bindings,
-  execution_record_withdrawals, execution_entry_denials,
+  writing_inputs,
+  execution_entry_denials,
   web_workspaces, web_episodes, web_commands, web_auditions,
   web_spend_control, alembic_version
   TO podgen_api, podgen_worker, podgen_operator;
@@ -74,7 +74,7 @@ GRANT INSERT ON blobs, artifact_blobs, media_block_hashes, runtime_records, runt
   runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, semantic_execution_links,
   hosted_research_heads, evaluation_writing_runs, execution_entries, writing_usage,
   execution_objects, writing_records, execution_attempt_states, execution_step_states,
-  execution_input_sets, writing_bindings TO podgen_worker;
+  writing_inputs TO podgen_worker;
 GRANT UPDATE ON hosted_research_heads, evaluation_writing_runs, writing_usage, execution_attempt_states,
   execution_step_states TO podgen_worker;
 GRANT SELECT, INSERT ON source_search_documents, source_search_document_chunks,
@@ -98,8 +98,8 @@ GRANT SELECT (project_id,run_id,actor_id) ON evaluation_writing_runs TO podgen_c
 GRANT SELECT ON projects, project_members, blobs, blob_access_revocations, media_block_hashes,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   semantic_execution_links,
-  protected_byte_hashes, execution_record_withdrawals, execution_entry_denials, revision_links,
-  artifact_blobs, catalog_publications, execution_entries, execution_input_resources TO podgen_catalog;
+  protected_byte_hashes, execution_entry_denials, revision_links,
+  artifact_blobs, catalog_publications, execution_entries, writing_inputs TO podgen_catalog;
 GRANT INSERT ON runtime_records, runtime_links, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs,
   blobs, media_block_hashes TO podgen_catalog;
 GRANT SELECT, INSERT ON web_voice_samples, web_voice_catalog, web_voice_catalog_revocations TO podgen_catalog;

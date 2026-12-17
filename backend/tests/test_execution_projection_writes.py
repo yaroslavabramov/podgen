@@ -3,13 +3,13 @@
 from uuid import uuid4
 
 from podgen.persistence.database import one, query
-from podgen.persistence.execution.inputs import bind
+from podgen.persistence.private_journal.inputs import bind
 from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.private_journal_core import private as private
 
 
 def _keys(project, command):
-    return dict(p=project, r=command.run_id, a=command.attempt_id, s=uuid4(), inputs=command.input_set_id)
+    return dict(p=project, r=command.run_id, a=command.attempt_id, s=uuid4(), inputs=command.last_input_id)
 
 
 def _append(tx, keys, revision, *, root=False, **data):
@@ -28,7 +28,7 @@ def _append(tx, keys, revision, *, root=False, **data):
     query(
         tx,
         """INSERT INTO execution_entries(project_id,run_id,entry_id,revision,checkpoint_kind,
-        operation_id,attempt_id,step_id,step_index,input_set_id)
+        operation_id,attempt_id,step_id,step_index,last_input_id)
         VALUES(:p,:r,:id,:revision,'observation',:op,:a,:step,:idx,:inputs)""",
         **keys,
         id=step.entry_id,
@@ -58,9 +58,7 @@ def test_unchanged_descriptors_keep_the_same_tuples_and_all_input_generations(pr
     repo, project, command = private
     keys = _keys(project, command)
     extra = WritingJournal(repo, project).record(dict(extra=True), kind="user_input")
-    later = bind(
-        repo, project, command.run_id, [dict(purpose="evaluation", ref=extra.model_dump(mode="json"))]
-    )
+    later = bind(repo, project, command.run_id, evaluation=[extra])
     with repo.database.transaction() as tx:
         _append(tx, keys, 1, root=True, attempt=dict(stage="draft", status="prepared"))
         # A pooled backend can still have unflushed updates from a prior transaction.
@@ -79,15 +77,15 @@ def test_unchanged_descriptors_keep_the_same_tuples_and_all_input_generations(pr
         assert received["step_row"] != submitted["step_row"]
         assert received["step"] == dict(status="response_completed", input_tokens=8, output_tokens=12)
         _append(tx, keys, 4, state=dict(status="response_completed"))
-        _append(tx, dict(keys, inputs=later["set_id"]), 5)
+        _append(tx, dict(keys, inputs=later), 5)
         assert _state(tx, keys) == received
         sets = query(
             tx,
-            """SELECT DISTINCT input_set_id FROM execution_entries
+            """SELECT DISTINCT last_input_id FROM execution_entries
             WHERE project_id=:p AND run_id=:r AND attempt_id=:a AND step_id=:s""",
             **keys,
         ).scalars()
-        assert set(sets) == {keys["inputs"], later["set_id"]}
+        assert set(sets) == {keys["inputs"], later}
 
 
 def test_late_turn_update_cannot_reset_completed_role(private):

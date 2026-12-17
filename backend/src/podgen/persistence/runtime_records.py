@@ -21,7 +21,7 @@ from .publication_scope import owner_for
 class Provenance:
     """Sources and exact bindings selected by the journal in the current write snapshot."""
 
-    input_set_id: UUID
+    last_input_id: int
     covered: frozenset[ArtifactRef | RuntimeRef]
     entries: tuple[UUID, ...]
 
@@ -107,7 +107,7 @@ def append_runtime(
     if provenance:
         from .execution.live import authorized_in_snapshot
 
-        if authorized_in_snapshot(repo, tx, project, provenance.input_set_id):
+        if authorized_in_snapshot(repo, tx, project, provenance.last_input_id):
             pending = (link for link in links if link not in provenance.covered)
     validate_runtime_inputs(repo, tx, project, pending, audience)
     entries = next(pages, ())

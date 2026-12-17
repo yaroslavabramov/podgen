@@ -32,7 +32,7 @@ def records(journal, root, fields, kinds):
                 repo,
                 tx,
                 project,
-                f"""e.run_id,e.input_set_id,e.revision,c.record_kind,c.record_id,c.event_kind,c.position,
+                f"""e.run_id,e.last_input_id,e.revision,c.record_kind,c.record_id,c.event_kind,c.position,
                     COALESCE(CAST(:end AS bigint), (SELECT max(revision) FROM execution_entries
                         WHERE project_id=:p AND run_id=:r AND attempt_id=:a)) AS last_revision,
                     {projection}""",

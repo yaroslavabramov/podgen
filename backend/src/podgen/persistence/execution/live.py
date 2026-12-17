@@ -12,8 +12,8 @@ from .live_query import authorization_sql
 INPUT_BATCH = 64
 
 
-def authorize(repo, tx, project, set_id):
-    return authorize_many(repo, tx, project, [set_id])
+def authorize(repo, tx, project, last_input_id):
+    return authorize_many(repo, tx, project, [last_input_id])
 
 
 def principal(repo, project):
@@ -21,7 +21,7 @@ def principal(repo, project):
 
 
 def decision(repo, project, requests):
-    return authorization_sql(), dict(p=project, actor=repo.actor_id, sets=list(requests))
+    return authorization_sql(), dict(p=project, actor=repo.actor_id, bounds=list(requests))
 
 
 def check_result(row):
@@ -31,18 +31,18 @@ def check_result(row):
 
 def verify_decision(repo, tx, project, requests, row):
     check_result(row)
-    for set_id in requests:
-        checked_node(repo, tx, ("execution_inputs", project, set_id), lambda: True)
+    for last_input_id in requests:
+        checked_node(repo, tx, ("execution_inputs", project, last_input_id), lambda: True)
 
 
-def authorized_in_snapshot(repo, tx, project, set_id):
+def authorized_in_snapshot(repo, tx, project, last_input_id):
     state = authorization_state(repo, tx)
     return (
         state is not None
         and state.transaction is tx
         and state.actor == repo.actor_id
         and state.purpose == repo.purpose
-        and ("execution_inputs", project, set_id) in state.completed
+        and ("execution_inputs", project, last_input_id) in state.completed
     )
 
 

@@ -12,8 +12,8 @@ SELECT ARRAY(
     SELECT wanted.ordinality
     FROM jsonb_array_elements(CAST(:wanted_refs AS jsonb)) WITH ORDINALITY AS wanted(ref,ordinality)
     WHERE EXISTS (
-        SELECT 1 FROM execution_input_resources r
-        WHERE r.project_id=:p AND r.owner_project_id=:p AND r.set_id=ANY(CAST(:requested_sets AS uuid[]))
+        SELECT 1 FROM writing_inputs r JOIN writing_inputs boundary USING(project_id,run_id)
+        WHERE r.project_id=:p AND r.owner_project_id=:p AND boundary.id=ANY(CAST(:bounds_for_refs AS bigint[])) AND r.id<=boundary.id
           AND r.resource_kind=CASE WHEN wanted.ref ? 'revision_id' THEN 'artifact' ELSE 'runtime' END
           AND r.identity=coalesce(wanted.ref->>'revision_id',wanted.ref->>'record_id')
           AND r.binding=wanted.ref
@@ -24,7 +24,7 @@ SELECT ARRAY(
 
 def match_params(sets, refs):
     return dict(
-        requested_sets=list(sets),
+        bounds_for_refs=list(sets),
         wanted_refs=json_text([ref.model_dump(mode="json") for ref in refs]),
     )
 
@@ -34,7 +34,7 @@ def candidates(refs):
     return tuple(ref for ref in refs if isinstance(ref, (ArtifactRef, RuntimeRef)))
 
 
-def authorize_with_artifacts(repo, tx, project, requests, semantic, references):
+def authorize_with_artifacts(repo, tx, project, requests, references):
     """A live decision suffices only for matching edges, never speculative data."""
     pending = [req for req in requests if not authorized_in_snapshot(repo, tx, project, req)]
     refs = tuple(references)
@@ -46,7 +46,7 @@ def authorize_with_artifacts(repo, tx, project, requests, semantic, references):
         tx,
         sql,
         **params,
-        **match_params(semantic, refs),
+        **match_params(requests, refs),
     )
     if pending:
         verify_decision(repo, tx, project, pending, row)

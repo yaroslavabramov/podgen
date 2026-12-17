@@ -40,7 +40,7 @@ class ResearchMaterials:
         Frozen packet identity and run-local admission containers are shared.
         This value carries an input owner, never an authorization snapshot.
         """
-        if run_id not in store.sets:
+        if run_id not in store.last_input:
             raise ContractError("execution_material_inputs_not_prepared")
         return replace(self, authorize=lambda: store.authorize_inputs(run_id))
 

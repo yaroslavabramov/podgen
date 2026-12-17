@@ -31,7 +31,7 @@ def entry_row(project, step):
         attempt_id=step.attempt_id,
         step_id=step.step_id,
         step_index=step.step_index,
-        input_set_id=step.input_set_id,
+        last_input_id=step.last_input_id,
     )
 
 

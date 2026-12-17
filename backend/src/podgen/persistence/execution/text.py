@@ -2,38 +2,34 @@
 
 from itertools import batched
 
-from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.persistence.read_authorization import authorization_state, checked_node, read_connection
 
 from .live import authorized_in_snapshot, decision, verify_decision
 
-_BINDINGS = """SELECT identity,binding,owner_project_id
-    FROM execution_input_resources WHERE project_id=:p AND set_id=:s
-    AND resource_kind='binding' AND identity=ANY(CAST(:ids AS text[]))"""
+# The artifact and runtime projections already own the reference-to-file edges.
+_BINDINGS = """
+SELECT requested.n, i.owner_project_id
+FROM jsonb_array_elements(CAST(:pairs AS jsonb)) WITH ORDINALITY AS requested(pair,n)
+JOIN writing_inputs boundary ON boundary.id=:last AND boundary.project_id=:p
+JOIN writing_inputs i ON i.project_id=:p AND i.run_id=boundary.run_id AND i.id<=boundary.id
+    AND i.identity=coalesce(pair->0->>'revision_id',pair->0->>'record_id')
+    AND i.binding=pair->0
+JOIN blobs b ON b.project_id=i.owner_project_id AND b.storage_key=pair->1->>'storage_key'
+    AND b.sha256=pair->1->>'sha256' AND b.byte_length=(pair->1->>'byte_length')::bigint
+    AND b.media_type=pair->1->>'media_type'
+WHERE (i.resource_kind='artifact' AND EXISTS(
+    SELECT FROM artifact_blobs a WHERE a.project_id=b.project_id AND a.storage_key=b.storage_key
+    AND a.revision_id=(pair->0->>'revision_id')::uuid))
+OR (i.resource_kind='runtime' AND EXISTS(
+    SELECT FROM runtime_blob_refs r WHERE r.project_id=b.project_id AND r.storage_key=b.storage_key
+    AND r.record_id=(pair->0->>'record_id')::uuid))
+"""
 
 
-def _key(project, set_id, reference, blob):
-    return ("execution_text_binding", project, set_id, reference, blob)
-
-
-def _binding(reference, blob):
-    return dict(ref=reference.model_dump(mode="json"), blob=blob.model_dump(mode="json"))
-
-
-def _remember(repo, tx, project, set_id, requested, rows):
-    found = {row["identity"]: row for row in rows}
-    for identity, (reference, blob) in requested:
-        binding = found.get(identity)
-        if binding is None or binding["binding"] != _binding(reference, blob):
-            raise AccessDenied()
-        checked_node(
-            repo,
-            tx,
-            _key(project, set_id, reference, blob),
-            lambda binding=binding: binding["owner_project_id"],
-        )
+def _key(project, last_input_id, reference, blob):
+    return ("execution_text_binding", project, last_input_id, reference, blob)
 
 
 def source_decision(repo, project, requests, source_hashes):
@@ -47,42 +43,47 @@ def source_decision(repo, project, requests, source_hashes):
     return sql, params
 
 
-def check_bindings(repo, tx, project, set_id, bindings, *, source_hashes=()):
-    """A run check, optional index revocations and the first text batch share one SQL snapshot."""
+def check_bindings(repo, tx, project, last_input_id, bindings, *, source_hashes=()):
+    from podgen.persistence.database import json_text
+
     state = authorization_state(repo, tx)
-    pending = {
-        digest(_binding(reference, blob)): (reference, blob)
-        for reference, blob in dict.fromkeys(bindings)
-        if state is None or _key(project, set_id, reference, blob) not in state.completed
-    }
-    groups = iter(batched(pending.items(), 64))
-    if source_hashes or not authorized_in_snapshot(repo, tx, project, set_id):
-        requests = [set_id]
-        sql, params = source_decision(repo, project, requests, source_hashes)
-        first = next(groups, ())
-        if first:
-            sql = f"SELECT a.*,b.* FROM ({sql}) a LEFT JOIN ({_BINDINGS}) b ON true"
-            params.update(s=set_id, ids=[identity for identity, _ in first])
-        rows = query(tx, sql, **params).mappings().all()
-        verify_decision(repo, tx, project, requests, rows[0])
-        if first:
-            _remember(repo, tx, project, set_id, first, rows)
-    for group in groups:
-        rows = query(tx, _BINDINGS, p=project, s=set_id, ids=[identity for identity, _ in group]).mappings()
-        _remember(repo, tx, project, set_id, group, rows)
+    pending = [
+        pair
+        for pair in dict.fromkeys(bindings)
+        if state is None or _key(project, last_input_id, *pair) not in state.completed
+    ]
+    check = source_hashes or not authorized_in_snapshot(repo, tx, project, last_input_id)
+    if check and not pending:
+        sql, params = source_decision(repo, project, [last_input_id], source_hashes)
+        verify_decision(repo, tx, project, [last_input_id], query(tx, sql, **params).mappings().one())
+    for group in batched(pending, 64):
+        pairs = [[item.model_dump(mode="json") for item in pair] for pair in group]
+        sql, params = _BINDINGS, dict(p=project)
+        if check:
+            decision_sql, params = source_decision(repo, project, [last_input_id], source_hashes)
+            sql = f"SELECT a.*,b.* FROM ({decision_sql}) a LEFT JOIN ({sql}) b ON true"
+        rows = query(tx, sql, **params, last=last_input_id, pairs=json_text(pairs)).mappings().all()
+        if check:
+            verify_decision(repo, tx, project, [last_input_id], rows[0])
+            check = False
+        owners = {row["n"]: row["owner_project_id"] for row in rows}
+        for n, pair in enumerate(group, 1):
+            if n not in owners:
+                raise AccessDenied()
+            checked_node(repo, tx, _key(project, last_input_id, *pair), lambda value=owners[n]: value)
 
 
 def authorize_texts(repo, store, run_id, project, bindings):
-    set_id = store.sets[run_id]["set_id"]
+    last_input_id = store.last_input[run_id]
     with read_connection(repo) as tx:
         bindings = tuple(bindings)
-        check_bindings(repo, tx, project, set_id, bindings)
+        check_bindings(repo, tx, project, last_input_id, bindings)
 
         def missing():
             raise AccessDenied()
 
         return {
-            (reference, blob): checked_node(repo, tx, _key(project, set_id, reference, blob), missing)
+            (reference, blob): checked_node(repo, tx, _key(project, last_input_id, reference, blob), missing)
             for reference, blob in bindings
         }
 

@@ -93,10 +93,7 @@ class Scope:
             identities = {
                 key: value
                 for key, value in state.completed.items()
-                if preserve_identity
-                and isinstance(key, tuple)
-                and key
-                and key[0] in ("private_run_owner", "private_input_owner")
+                if preserve_identity and isinstance(key, tuple) and key and key[0] == "private_run_owner"
             }
             if facts is not None:
                 facts.reset(preserve_roles=preserve_identity)

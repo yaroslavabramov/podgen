@@ -19,6 +19,8 @@ def test_step_records_survive_upgrade_with_exact_bodies_and_independent_files(mi
     migrate("0071_run_inputs")
     project, actor = uuid4(), uuid4()
     params = dict(p=project, actor=actor, run=uuid4(), manifest=uuid4(), entry=uuid4(), inputs=uuid4())
+    withdrawn = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
+    saved = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
     refs = [RuntimeRef(record_kind="tool_execution", record_id=uuid4()) for _ in range(2)]
     views = [ref.model_dump(mode="json") for ref in refs]
     views[1]["event"] = dict(kind="reply", source_turn_index=7)
@@ -49,6 +51,12 @@ def test_step_records_survive_upgrade_with_exact_bodies_and_independent_files(mi
         )
         query(
             tx,
+            """INSERT INTO writing_bindings(project_id,run_id,generation,owner_project_id,resource_kind,identity,binding)
+             VALUES(:p,:run,0,:p,'runtime',CAST(:manifest AS text),jsonb_build_object('record_id',CAST(:manifest AS text),'record_kind','context_assembly'))""",
+            **params,
+        )
+        query(
+            tx,
             """INSERT INTO execution_entries(project_id,run_id,entry_id,revision,checkpoint_kind,operation_id,
             attempt_id,input_set_id,archive_views,archive_payloads,archive_ids,owned_objects)
             VALUES(:p,:run,:entry,1,'observation',:op,:attempt,:inputs,
@@ -69,6 +77,23 @@ def test_step_records_survive_upgrade_with_exact_bodies_and_independent_files(mi
             **obj.reference.model_dump(),
             body=obj.body,
         )
+        for source in (saved, withdrawn):
+            query(
+                tx,
+                """INSERT INTO runtime_records(project_id,record_id,record_kind,payload,audience,
+                            execution_run_id,execution_input_set_id)
+                   VALUES(:p,:record,'tool_execution',CAST(:payload AS jsonb),'evaluator',:run,:inputs)""",
+                **params,
+                record=source.record_id,
+                payload=json_text(dict(saved=True)),
+            )
+        query(
+            tx,
+            "INSERT INTO execution_record_withdrawals VALUES(:p,:record,:event,'withdrawn')",
+            **params,
+            record=withdrawn.record_id,
+            event=uuid4(),
+        )
     migrate("head")
     repo = Repository(db, FileObjectStore(tmp_path / "store"), actor, purpose="evaluation")
     journal = WritingJournal(repo, project)
@@ -76,3 +101,6 @@ def test_step_records_survive_upgrade_with_exact_bodies_and_independent_files(mi
     assert journal.read_blob(refs[1], obj.reference) == obj.body
     with pytest.raises(AccessDenied):
         journal.read_blob(refs[0], obj.reference)
+    assert repo.get_runtime(project, saved) == dict(saved=True)
+    with pytest.raises(AccessDenied):
+        repo.get_runtime(project, withdrawn)

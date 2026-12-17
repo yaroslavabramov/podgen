@@ -11,8 +11,8 @@ covers decisions and checks that require a real deployment.
 ### A. Storage, authorization and SQL
 
 - [x] Store role and turn state with their results and reported usage.
-- [x] Bind sources when admitted to a run. Use the saved input set when
-  resuming. Keep withdrawal checks scoped to the requested work.
+- [x] Bind sources when admitted to a run. Resume from the last input
+  saved for each step. Keep withdrawal checks scoped to the requested work.
 - [x] Authenticate workspace actions in the API. Keep worker input references
   and private storage scoped to the admitted job.
 - [ ] Verify a complete order with real providers and the deployment's object

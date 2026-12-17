@@ -2,7 +2,6 @@
 
 from itertools import batched
 
-from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, query
@@ -42,31 +41,28 @@ def _references(reader, tx, project, roots):
         else:
             continue
         for blob in blobs:
-            binding = dict(ref=ref.model_dump(mode="json"), blob=blob.model_dump(mode="json"))
-            yield str(owner), "binding", digest(binding), binding
-            yield str(owner), "blob", blob.storage_key, binding["blob"]
+            yield str(owner), "blob", blob.storage_key, blob.model_dump(mode="json")
 
 
-def bind_references(repo, tx, row, additions):
-
-    for purpose in ("generation", "evaluation"):
-        roots = [r.ref for r in additions if r.purpose == purpose]
-        if not roots:
-            continue
-        reader = repo.for_purpose(purpose)
-        with authorized_read(reader, tx):
-            for batch in batched(_references(reader, tx, row["project_id"], roots), 512):
+def bind_references(reader, tx, project, run_id, roots):
+    last = None
+    with authorized_read(reader, tx):
+        for batch in batched(_references(reader, tx, project, roots), 512):
+            last = (
                 query(
                     tx,
                     """
-                    INSERT INTO writing_bindings
-                        (project_id,run_id,generation,owner_project_id,resource_kind,identity,binding)
-                    SELECT :p,:r,:generation,(item->>0)::uuid,item->>1,item->>2,item->3
+                WITH added AS (
+                    INSERT INTO writing_inputs(project_id,run_id,owner_project_id,resource_kind,identity,binding)
+                    SELECT :p,:r,(item->>0)::uuid,item->>1,item->>2,item->3
                     FROM jsonb_array_elements(CAST(:batch AS jsonb)) item
-                    ON CONFLICT DO NOTHING
-                """,
-                    p=row["project_id"],
-                    r=row["run_id"],
-                    generation=row["generation"],
+                    ON CONFLICT DO NOTHING RETURNING id
+                ) SELECT max(id) FROM added
+            """,
+                    p=project,
+                    r=run_id,
                     batch=json_text(batch),
-                )
+                ).scalar_one()
+                or last
+            )
+    return last

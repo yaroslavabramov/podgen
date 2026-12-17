@@ -109,16 +109,6 @@ class ScopeAccess:
         from .private_journal.semantic_access import authorize_closure
 
         authorize_closure(self.repo, facts.runtimes, project_id, [ref])
-        if row.get("execution_input_set_id") is not None:
-            from .execution.parents import authorize_parents
-
-            authorize_parents(self.repo, tx, project_id, [ref.record_id])
-            from podgen.domain.contracts.common import BlobRef
-
-            for linked in facts.runtimes.references[project_id, ref.record_id]:
-                if isinstance(linked, BlobRef):
-                    facts.blobs.check(project_id, linked)
-            return dict(row)
         references = facts.runtimes.references[project_id, ref.record_id]
         for linked in references:
             if isinstance(linked, ArtifactRef):

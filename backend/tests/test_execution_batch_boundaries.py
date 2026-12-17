@@ -131,7 +131,7 @@ def test_text_bindings_batch_and_scalar_helper_recheck_fresh_membership(repo, sc
     lookups = []
 
     def capture(conn, cursor, sql, params, context, many):
-        if "SELECT identity,binding,owner_project_id" in sql:
+        if "SELECT requested.n, i.owner_project_id" in sql:
             lookups.append(sql)
 
     event.listen(repo.database.engine, "before_cursor_execute", capture)
@@ -228,3 +228,16 @@ def test_private_evaluation_alias_cannot_satisfy_a_generation_input(repo, scope)
     journal.execution.prepare(root["run_id"], evaluation=[alias])
     with pytest.raises(AccessDenied):
         journal.execution.prepare(root["run_id"], evaluation=[alias], generation=[alias])
+
+
+def test_two_admitted_documents_cannot_exchange_files(repo, scope):
+    journal, root, *_ = setup(repo, scope)
+    project, run = scope[0], root["run_id"]
+    docs = [RuntimeRef(record_kind="user_input", record_id=uuid4()) for _ in range(2)]
+    blobs = save_blobs(repo, project, [(b"first", "text/plain"), (b"second", "text/plain")])
+    for doc, blob in zip(docs, blobs, strict=True):
+        repo.append_runtime(project, doc, dict(blob=blob.model_dump(mode="json")))
+    journal.execution.prepare(run, generation=docs)
+    assert authorize_text(repo, journal.execution, run, project, docs[0], blobs[0]) == project
+    with pytest.raises(AccessDenied):
+        authorize_text(repo, journal.execution, run, project, docs[0], blobs[1])

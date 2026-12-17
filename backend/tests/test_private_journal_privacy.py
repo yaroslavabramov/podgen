@@ -6,9 +6,9 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
-from podgen.persistence.execution.inputs import bind
 from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal.contracts import Step
+from podgen.persistence.private_journal.inputs import bind
 from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.store import save
 from podgen.runtime.editorial.journal import WritingJournal
@@ -28,7 +28,7 @@ def _reply(case, bound, *bodies):
             run_id=case.run_id,
             attempt_id=uuid4(),
             kind="provider_receipt",
-            input_set_id=bound["set_id"],
+            last_input_id=bound,
             views=views,
             objects=objects,
         ),
@@ -61,7 +61,7 @@ def test_withdrawal_only_affects_steps_using_the_source_even_with_identical_repl
         case.repo,
         case.project,
         case.run_id,
-        [dict(purpose="generation", ref=source.ref.model_dump(mode="json"))],
+        generation=[source.ref],
     )
     (late,) = _reply(case, late_bound, b"same reply")
     assert journal.read_blob(*late) == b"same reply"
@@ -85,7 +85,7 @@ def test_withdrawal_during_call_preserves_the_reply_but_stops_the_next_call(priv
                 run_id=case.run_id,
                 attempt_id=uuid4(),
                 kind="submit_intent",
-                input_set_id=case.bound["set_id"],
+                last_input_id=case.bound,
             ),
         )
 

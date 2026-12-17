@@ -10,13 +10,13 @@ from .execution.entry_denials import ENTRY_DENIED
 
 
 def sources(predicate):
-    """One live decision per producing input set, regardless of its receipt count."""
+    """Group steps that used the same sources and keep any explicit denial."""
     return f"""
-    SELECT l.runtime_record_id,e.input_set_id,
+    SELECT l.runtime_record_id,e.last_input_id,
         bool_or({ENTRY_DENIED}) AS denied
     FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
     WHERE l.project_id=:p AND {predicate}
-    GROUP BY l.runtime_record_id,e.input_set_id
+    GROUP BY l.runtime_record_id,e.last_input_id
     """
 
 
@@ -35,12 +35,10 @@ WITH RECURSIVE runtime_reach(record_id) AS (
         SELECT a.target_record_id FROM runtime_runtime_refs a
         WHERE a.project_id=:p AND a.record_id=parent.record_id AND a.read_required
           AND NOT(a.target_record_id=ANY(CAST(:known AS uuid[])))
-          AND EXISTS (SELECT 1 FROM runtime_records owner WHERE owner.project_id=:p
-            AND owner.record_id=parent.record_id AND owner.execution_input_set_id IS NULL OFFSET 0)
         OFFSET 0
     ) edge
 )
-SELECT r.project_id,r.record_id,r.record_kind,r.audience,r.execution_run_id,r.execution_input_set_id,r.reference_policy,
+SELECT r.project_id,r.record_id,r.record_kind,r.audience,r.reference_policy,
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'artifact_id',a.artifact_id,'revision_id',a.revision_id,'kind',a.kind))
         FROM runtime_artifact_refs a WHERE a.project_id=r.project_id AND a.record_id=r.record_id AND a.read_required),
@@ -48,7 +46,7 @@ SELECT r.project_id,r.record_id,r.record_kind,r.audience,r.execution_run_id,r.ex
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'record_id',a.target_record_id,'record_kind',a.record_kind))
         FROM runtime_runtime_refs a WHERE a.project_id=r.project_id AND a.record_id=r.record_id
-          AND a.read_required AND r.execution_input_set_id IS NULL),
+          AND a.read_required),
         '[]'::jsonb) AS runtime_references,
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'reference',jsonb_build_object('storage_key',a.storage_key,'sha256',a.sha256,
@@ -64,7 +62,7 @@ SELECT r.project_id,r.record_id,r.record_kind,r.audience,r.execution_run_id,r.ex
             {sources("l.runtime_record_id=r.record_id")}
         ) origin), '[]'::jsonb) END AS semantic_sources
 FROM runtime_reach n CROSS JOIN LATERAL (
-    SELECT project_id,record_id,record_kind,audience,execution_run_id,execution_input_set_id,reference_policy
+    SELECT project_id,record_id,record_kind,audience,reference_policy
     FROM runtime_records WHERE project_id=:p AND record_id=n.record_id LIMIT 1
 ) r
 WHERE NOT(n.record_id=ANY(CAST(:known AS uuid[])))
@@ -99,6 +97,5 @@ def visible_rows(tx, project, reader, sql, **params):
 def load(tx, project, identities, known, *, reader=None):
     for row in visible_rows(tx, project, reader, SQL, ids=list(identities), known=list(known)):
         for source in row["semantic_sources"]:
-            for field in ("runtime_record_id", "input_set_id"):
-                source[field] = UUID(source[field])
+            source["runtime_record_id"] = UUID(source["runtime_record_id"])
         yield row

@@ -79,7 +79,7 @@ class OperationGuard:
                 bind_text = getattr(getattr(document, "text", None), "bind_execution", None)
                 if bind_text is not None:
                     bind_text(self.journal.execution, self.command.run_id)
-        return self.journal.execution.sets[self.command.run_id]
+        return self.journal.execution.last_input[self.command.run_id]
 
     def prepare_publication(self):
         """Validate in-memory ownership; the typed writer owns fresh SQL authorization."""
@@ -96,8 +96,12 @@ class OperationGuard:
         self.prepare_publication()
         from podgen.persistence.execution.live import authorize
 
-        row = self.journal.execution.sets[self.command.run_id]
-        authorize(self.journal.repo, tx, self.command.project_id, row["set_id"])
+        authorize(
+            self.journal.repo,
+            tx,
+            self.command.project_id,
+            self.journal.execution.last_input[self.command.run_id],
+        )
 
     def prepare_stage(self):
         """Verify local inputs. Attempt insertion owns the live action check."""

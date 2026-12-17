@@ -43,7 +43,7 @@ def _fact(case, index, revision, *, physical=False, event_views=()):
         attempt_id=case.root["invocation_id"],
         step_id=uuid5(case.root["invocation_id"], f"source-turn:{index}"),
         step_index=index,
-        input_set_id=case.bound["set_id"],
+        last_input_id=case.bound,
         descriptor=json_text(row | data["state"]) if physical else None,
         records=event_views,
     )

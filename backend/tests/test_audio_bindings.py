@@ -8,8 +8,8 @@ from sqlalchemy import event
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
-from podgen.persistence.execution.inputs import bind
 from podgen.persistence.privacy import withdraw_source
+from podgen.persistence.private_journal.inputs import bind
 from podgen.persistence.private_journal.store import save
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.recording.journal import AudioJournal
@@ -33,10 +33,8 @@ def _source(private, producer, *, extra=False):
     repo, project, command = private
     leaf = _policy(repo, project, producer)
     root = _policy(repo, project, producer, _policy(repo, project, producer, leaf))
-    bound = bind(
-        repo, project, command.run_id, [dict(purpose="evaluation", ref=root.model_dump(mode="json"))]
-    )
-    checkpoint = replace(command, input_set_id=bound["set_id"], kind="observation")
+    bound = bind(repo, project, command.run_id, evaluation=[root])
+    checkpoint = replace(command, last_input_id=bound, kind="observation")
     save(WritingJournal(repo, project), checkpoint)
     journal = AudioJournal(repo, project, uuid4())
     payload = dict(root=root.model_dump(mode="json"))
@@ -52,7 +50,7 @@ def _source(private, producer, *, extra=False):
             r=result.record_id,
             e=checkpoint.entry_id,
         )
-    return journal, payload, leaf, bound["set_id"]
+    return journal, payload, leaf, bound
 
 
 @pytest.mark.parametrize("extra", [False, True])

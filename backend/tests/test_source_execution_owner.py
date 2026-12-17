@@ -30,7 +30,7 @@ def test_execution_source_views_keep_identity_and_fresh_authorization(research_m
             raise AccessDenied()
 
     original = replace(research_materials, authorize=public)
-    bound = original.for_execution(SimpleNamespace(sets={run: {}}, authorize_inputs=authorize), run)
+    bound = original.for_execution(SimpleNamespace(last_input={run: 1}, authorize_inputs=authorize), run)
     assert bound.as_payload() == original.as_payload()
     assert bound.runtime_admissions is original.runtime_admissions
     corpus = SourceCorpus(bound)

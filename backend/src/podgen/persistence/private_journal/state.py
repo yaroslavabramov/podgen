@@ -18,7 +18,7 @@ def head(repo, project, run_id):
             tx,
             f"""
             SELECT m.role AS reader_role, ({ENTRY_DENIED}) AS denied,
-                e.revision, e.entry_id AS last_entry_id, e.input_set_id,
+                e.revision, e.entry_id AS last_entry_id, e.last_input_id,
                 a.attempt_id AS active_attempt_id, coalesce(s.step_id,a.attempt_id) AS active_step_id,
                 s.step_index, a.descriptor->>'status' AS phase,
                 (SELECT coalesce(jsonb_object_agg(metric,total),'{{}}'::jsonb)
@@ -44,7 +44,7 @@ def head(repo, project, run_id):
         metadata_access.remember_role(repo, tx, project, row["reader_role"])
         if row["last_entry_id"] is None:
             return None
-        live.authorize(repo, tx, project, row["input_set_id"])
+        live.authorize(repo, tx, project, row["last_input_id"])
         if "generation_calls" in row["accounting"]:
             row["accounting"].setdefault("output_reserved", 0)
         row["accounting"].setdefault("uncertain_calls", 0)
@@ -58,7 +58,7 @@ def step_records(repo, project, run_id, *, attempt_id, step_id):
             repo,
             tx,
             project,
-            """e.entry_id,e.run_id,e.input_set_id,e.revision,c.position,c.record_id,c.record_kind,
+            """e.entry_id,e.run_id,e.last_input_id,e.revision,c.position,c.record_id,c.record_kind,
                c.event_kind,c.source_turn_index""",
             f"""e.run_id=:r AND e.attempt_id=:attempt{restriction}
                ORDER BY e.revision,c.position""",

@@ -72,11 +72,8 @@ class EpisodeSQL:
                 metrics["repeated_reads"] += 1
                 self.repeats[(stack, sql)] += 1
             seen.add(key)
-        elif (
-            "UPDATE execution_input_points SET active=false " in sql
-            or "DELETE FROM execution_input_resources " in sql
-        ):
-            metrics["expansion_replacements"] += 1
+        elif "INSERT INTO writing_inputs" in sql:
+            metrics["input_batches"] += 1
         elif "INSERT INTO execution_entries " in sql:
             metrics["checkpoints"] += 1
 

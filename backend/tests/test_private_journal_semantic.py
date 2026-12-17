@@ -10,10 +10,10 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
-from podgen.persistence.execution.inputs import bind
 from podgen.persistence.execution.live import authorize
 from podgen.persistence.private_journal import semantic
 from podgen.persistence.private_journal.contracts import SemanticResult
+from podgen.persistence.private_journal.inputs import bind
 from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.store import save
 from podgen.persistence.runtime_graph import runtime_graph
@@ -142,9 +142,7 @@ def test_semantic_link_failure_rolls_back_result_completion_and_entry(private):
 def test_semantic_denial_is_fresh_with_warm_graph_and_flat_input_generation(private):
     repo, project, prepared, completed, result, _ = setup_result(private)
     save(WritingJournal(repo, project), completed)
-    bound = bind(
-        repo, project, prepared.run_id, [dict(purpose="evaluation", ref=result.model_dump(mode="json"))]
-    )
+    bound = bind(repo, project, prepared.run_id, evaluation=[result])
     with runtime_graph(repo):
         assert repo.get_runtime(project, result)["output"] == completed.semantic_result.payload["output"]
         with repo.database.transaction() as tx:
@@ -158,7 +156,7 @@ def test_semantic_denial_is_fresh_with_warm_graph_and_flat_input_generation(priv
         with pytest.raises(AccessDenied):
             repo.get_runtime(project, result)
         with pytest.raises(AccessDenied), repo.database.read_transaction() as tx:
-            authorize(repo, tx, project, bound["set_id"])
+            authorize(repo, tx, project, bound)
 
 
 def test_only_exact_live_evaluation_bindings_discharge_result_edges(private, monkeypatch):
@@ -217,9 +215,7 @@ def test_semantic_provenance_includes_cited_ancestor(private):
     child = command.model_copy(update={"run_id": uuid4(), "material_parent_run_id": parent.run_id})
     journal.create_run(child, dict(command=command_payload(child)))
     source = journal.record(dict(synthetic="child inputs"), kind="user_input")
-    bound = bind(
-        repo, project, child.run_id, [dict(purpose="evaluation", ref=source.model_dump(mode="json"))]
-    )
+    bound = bind(repo, project, child.run_id, evaluation=[source])
     child_attempt = uuid4()
     current = replace(
         parent,
@@ -228,7 +224,7 @@ def test_semantic_provenance_includes_cited_ancestor(private):
         attempt_id=child_attempt,
         attempt=dict(parent.attempt, invocation_id=child_attempt),
         operation_id=uuid4(),
-        input_set_id=bound["set_id"],
+        last_input_id=bound,
         objects=(),
         views=(),
     )

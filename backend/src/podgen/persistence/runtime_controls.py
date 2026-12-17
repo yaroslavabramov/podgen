@@ -19,7 +19,6 @@ expected AS MATERIALIZED (
     SELECT r.record_id
     FROM expected e JOIN runtime_records r USING(record_id,record_kind)
     WHERE r.project_id=:p AND r.audience='project'
-      AND r.execution_input_set_id IS NULL
       AND NOT EXISTS (SELECT FROM semantic_execution_links x
                       WHERE x.project_id=:p AND x.runtime_record_id=e.record_id)
       AND NOT EXISTS (SELECT FROM runtime_artifact_refs a

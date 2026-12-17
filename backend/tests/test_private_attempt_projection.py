@@ -8,9 +8,9 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
-from podgen.persistence.execution.inputs import bind
 from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal import current_state as attempt_projection
+from podgen.persistence.private_journal.inputs import bind
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.usage import attempt_usage
 from tests.support.private_journal_privacy import private_scope as private_scope
@@ -47,7 +47,7 @@ def _fact(case, attempt, data, *, step=None, bound=None):
         attempt_id=attempt,
         step_index=step,
         step_id=uuid5(attempt, f"step:{step}") if step is not None else None,
-        input_set_id=(bound or case.bound)["set_id"],
+        last_input_id=(bound or case.bound),
     )
 
 
@@ -75,7 +75,7 @@ def attempts_case(private_scope):
         case.repo,
         case.project,
         case.run_id,
-        [dict(purpose="evaluation", ref=late_source.ref.model_dump(mode="json"))],
+        evaluation=[late_source.ref],
     )
     rows = [
         _fact(case, selected["invocation_id"], dict(attempt=_wire(selected))),
@@ -267,7 +267,7 @@ def test_projection_storage_is_per_attempt_and_transactional(attempts_case):
             step = Step(
                 case.run_id,
                 case.selected["invocation_id"],
-                case.bound["set_id"],
+                case.bound,
                 "observation",
                 state=dict(status="failed"),
             )

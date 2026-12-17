@@ -37,7 +37,7 @@ def authorize_history(repo, tx, project, run_id, attempts):
     check = selected_entries_denied("e.run_id=:r AND e.attempt_id=ANY(CAST(:ids AS uuid[]))")
     row = one(
         tx,
-        f"""SELECT ARRAY(SELECT DISTINCT input_set_id FROM execution_entries
+        f"""SELECT ARRAY(SELECT DISTINCT last_input_id FROM execution_entries
           WHERE project_id=:p AND run_id=:r AND attempt_id=ANY(CAST(:ids AS uuid[]))) AS sets,
           {check} AS denied""",
         p=project,
@@ -64,7 +64,7 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
         raise AccessDenied()
     selector = f"e.run_id=:r AND e.attempt_id={attempts}" + (f" AND e.step_id={step}" if step else "")
     decision = authorization_for(
-        f"""SELECT DISTINCT input_set_id AS set_id FROM execution_entries
+        f"""SELECT DISTINCT last_input_id FROM execution_entries
         WHERE project_id=:p AND run_id=:r AND attempt_id={attempts}"""
         + (f" AND step_id={step}" if step else "")
     )

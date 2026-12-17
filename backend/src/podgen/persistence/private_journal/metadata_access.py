@@ -7,8 +7,6 @@ from podgen.persistence.execution.entry_denials import ENTRY_DENIED
 from podgen.persistence.project_access import allows_evaluation
 from podgen.persistence.read_authorization import authorization_state, checked_node
 
-from . import access
-
 
 def remember_role(repo, tx, project, role):
     if not allows_evaluation(repo.purpose, role):
@@ -90,7 +88,7 @@ def attempt_entries(repo, tx, project, run_id, attempt, cursor, end, limit, *, i
 
 
 def _entries(repo, tx, project, include_payload, selector, *, prefetch_bytes, **params):
-    columns = """e.entry_id,e.run_id,e.input_set_id,e.revision,c.record_id,c.record_kind,
+    columns = """e.entry_id,e.run_id,e.last_input_id,e.revision,c.record_id,c.record_kind,
         c.position,c.event_kind,c.source_turn_index"""
     if include_payload:
         columns += ",c.file_keys,c.payload"
@@ -125,13 +123,9 @@ def read_entries(repo, tx, project, columns, selector, **params):
     remember_role(repo, tx, project, rows[0]["reader_role"])
     if any(row["denied"] for row in rows):
         raise AccessDenied()
-    runs = {}
+    from podgen.persistence.execution.live import authorize_many
+
     for row in rows:
-        run_id, set_id = row["run_id"], row["input_set_id"]
-        _run(repo, tx, project, run_id, row["run_actor"])
-        # execution_entries has a non-deferrable exact (project,run,input) FK.
-        checked_node(repo, tx, ("private_input_owner", project, run_id, set_id), lambda: True)
-        runs.setdefault(run_id, set()).add(set_id)
-    for run_id, sets in runs.items():
-        access.input_sets(repo, tx, project, run_id, sets)
+        _run(repo, tx, project, row["run_id"], row["run_actor"])
+    authorize_many(repo, tx, project, {row["last_input_id"] for row in rows})
     return rows

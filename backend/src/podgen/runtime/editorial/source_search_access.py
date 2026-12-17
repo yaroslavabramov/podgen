@@ -54,7 +54,7 @@ class IndexAccess:
                 return hashes, query(tx, sql, **params).mappings().all()
             journal = self.journal
             hashes = set(self.source_hashes)
-            requests = [journal.execution.sets[self.run_id]["set_id"]]
+            requests = [journal.execution.last_input[self.run_id]]
             permission, values = source_decision(journal.repo, journal.project, requests, hashes)
             sql = f"""WITH permission AS MATERIALIZED ({permission}),
                     granted AS MATERIALIZED (
@@ -129,12 +129,12 @@ class IndexAccess:
             from podgen.persistence.execution.text import check_bindings
 
             hashes = set(self.source_hashes)
-            bound = journal.execution.sets[self.run_id]
+            bound = journal.execution.last_input[self.run_id]
             check_bindings(
                 journal.repo,
                 tx,
                 journal.project,
-                bound["set_id"],
+                bound,
                 bindings,
                 source_hashes=hashes,
             )

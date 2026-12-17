@@ -213,7 +213,7 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
         attempt_id=case.run_id,
         operation_id=uuid4(),
         kind="observation",
-        input_set_id=case.bound["set_id"],
+        last_input_id=case.bound,
     )
     save(WritingJournal(case.repo, case.project), command)
     result, payload = reference(), dict(output="SYNTHETIC semantic result")
@@ -236,6 +236,6 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
         publish_semantic(case.repo, tx, case.project, publication)
         checks.clear()
         case.repo._runtime(tx, case.project, result)
-        assert checks == [case.bound["set_id"]]
+        assert checks == [case.bound]
 
     archive_write(case.repo, case.project, write)

@@ -10,6 +10,7 @@ There is no task per model call.
 | Stored data | Owner | How it is used |
 | --- | --- | --- |
 | Run, pinned inputs and overall status | `evaluation_writing_runs` | Resume the episode with the same configuration. |
+| Writing inputs | `writing_inputs` | Each step points to its last admitted input in the same run. |
 | Role attempt | `execution_attempt_states` | Read the stage directly by run, stage and attempt index. A completed attempt points to its result. |
 | Individual model turn | `execution_step_states` | Continue the tool conversation from the current request and response. |
 | Provider usage | `writing_usage` | Keep a single amount per operation. Sum the current amounts for the run. |
@@ -62,13 +63,14 @@ Migration 0061 stops on pre-release writing history. Preserve such databases
 and object stores offline. Migration 0069 keeps current attempts and turns,
 copies the last amount per operation and removes the coordinator and its
 replay trigger. Migration 0070 interrupts jobs on workspace membership changes.
-Migration 0071 stores admitted inputs in `writing_bindings`.
 Migration 0072 gives each private record its own project-scoped primary key
 and keeps request and response bodies separate from project storage.
 The API reads published results. Only workers and restore operators can read
 private writing records and provider bytes. Migration 0073 removes redundant
 validation certificates for published scripts. Submission flags,
 failure codes, response record IDs and required reservations are part of each new step descriptor.
+Migration 0074 keeps one row per admitted resource, converts older runtime
+links and withdrawals to step references and removes the input set history.
 Start new runs after upgrading. Prior development runs lack this state.
 Stop old writers and back up the database before upgrading.
 Rollback requires restoring that backup with the previous application.

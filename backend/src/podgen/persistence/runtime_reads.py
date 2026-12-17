@@ -4,7 +4,6 @@ from podgen.domain.errors import ContractError
 
 from .access_facts import access_facts
 from .database import bounded_rows
-from .execution.parents import authorize_parents
 from .read_authorization import read_connection
 
 
@@ -17,16 +16,6 @@ def require_in_snapshot(repo, tx, project, references, *, existing_only=False):
         # Absence comes from the metadata query. A present row with the wrong
         # kind or an inaccessible dependency must fail the entire read.
         references = [ref for ref in references if (project, ref.record_id) not in facts.missing]
-    authorize_parents(
-        repo,
-        tx,
-        project,
-        [
-            ref.record_id
-            for ref in references
-            if facts.rows.get((project, ref.record_id), {}).get("execution_input_set_id") is not None
-        ],
-    )
     for ref in references:
         repo._runtime(tx, project, ref)
     return references

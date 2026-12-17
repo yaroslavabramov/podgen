@@ -10,7 +10,7 @@ from sqlalchemy import event
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
-from podgen.persistence.execution.inputs import bind
+from podgen.persistence.private_journal.inputs import bind
 from podgen.persistence.private_journal.store import save
 from podgen.persistence.read_authorization import read_operation
 from podgen.runtime.editorial.journal import WritingJournal
@@ -28,14 +28,12 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
     for revision in range(generations):
         source = RuntimeRef(record_kind="user_input", record_id=uuid4())
         repo.append_runtime(project, source, {"step": revision})
-        bound = bind(
-            repo, project, command.run_id, [dict(purpose="evaluation", ref=source.model_dump(mode="json"))]
-        )
+        bound = bind(repo, project, command.run_id, evaluation=[source])
         checkpoint = replace(
             command,
             kind="observation",
             operation_id=uuid4(),
-            input_set_id=bound["set_id"],
+            last_input_id=bound,
             entry_id=uuid4(),
             attempt=None,
         )
@@ -62,9 +60,9 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
     checks, frontiers = [], []
 
     def observe(connection, cursor, sql, parameters, context, many):
-        if "SELECT l.runtime_record_id,e.input_set_id" in sql or "FROM blobs b WHERE project_id=" in sql:
+        if "SELECT l.runtime_record_id,e.last_input_id" in sql or "FROM blobs b WHERE project_id=" in sql:
             frontiers.append(parameters)
-        if "AS allowed" in sql and "writing_bindings" in sql:
+        if "AS allowed" in sql and "writing_inputs" in sql:
             checks.append(parameters)
 
     event.listen(repo.database.engine, "before_cursor_execute", observe)
@@ -76,22 +74,22 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
             assert frontiers[0]["ids"] == [subject.record_id]
             expected_batches = (generations + 63) // 64
             assert len(checks) == expected_batches
-            requested = [identity for check in checks for identity in check["sets"]]
+            requested = [identity for check in checks for identity in check["bounds"]]
             assert len(set(requested)) == len(requested) == generations
             # A separate transaction commits a withdrawal while this local reader still owns its snapshot.
             with repo.database.transaction() as tx:
                 query(
                     tx,
-                    """INSERT INTO execution_record_withdrawals VALUES(:p,:r,:event,'withdrawn')""",
+                    """INSERT INTO execution_entry_denials VALUES(:p,:r,:event,'withdrawn')""",
                     p=project,
-                    r=source.record_id,
+                    r=checkpoint.entry_id,
                     event=uuid4(),
                 )
             assert repo.get_runtime(project, subject) == payload
             assert len(checks) == expected_batches
         with pytest.raises(AccessDenied):
             repo.get_runtime(project, subject)
-        assert expected_batches < len(checks) <= 2 * expected_batches
+        assert len(checks) == expected_batches
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", observe)
 
@@ -108,18 +106,16 @@ def test_prepared_foreign_catalog_binding_observes_revocation(private, catalog):
     reference = ArtifactRef.model_validate(owner.policies["source"])
     resolver = ConfigRefResolver(repo)
     publication = resolver.publish(owner.project, reference, [project])
-    bound = bind(
-        repo, project, command.run_id, [dict(purpose="generation", ref=reference.model_dump(mode="json"))]
-    )
+    bound = bind(repo, project, command.run_id, generation=[reference])
     with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        assert authorize(repo, tx, project, bound["set_id"])
+        assert authorize(repo, tx, project, bound)
     # Insert the live denial without changing the expansion version. The negative lookup must see it.
     with repo.database.transaction() as tx:
         query(
             tx, "INSERT INTO catalog_revocations VALUES(:id,'withdrawn',now())", id=publication.publication_id
         )
     with pytest.raises(AccessDenied), repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        authorize(repo, tx, project, bound["set_id"])
+        authorize(repo, tx, project, bound)
 
 
 def test_private_entry_denial_closes_legacy_artifact_links_like_a_full_graph_read(private, producer):
@@ -141,9 +137,7 @@ def test_private_entry_denial_closes_legacy_artifact_links_like_a_full_graph_rea
             a=artifact.ref.revision_id,
             e=command.entry_id,
         )
-    bound = bind(
-        repo, project, command.run_id, [dict(purpose="generation", ref=artifact.ref.model_dump(mode="json"))]
-    )
+    bound = bind(repo, project, command.run_id, generation=[artifact.ref])
     with repo.database.transaction() as tx:
         query(
             tx,
@@ -157,7 +151,7 @@ def test_private_entry_denial_closes_legacy_artifact_links_like_a_full_graph_rea
     from podgen.persistence.execution.live import authorize
 
     with repo.database.read_transaction() as tx, pytest.raises(AccessDenied):
-        authorize(repo, tx, project, bound["set_id"])
+        authorize(repo, tx, project, bound)
 
 
 @pytest.mark.parametrize("cached", [False, True])

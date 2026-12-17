@@ -92,4 +92,4 @@ def test_manifest_reuses_bound_profile_and_rejects_substitution(repo, scope):
     with pytest.raises(ContractError, match="unbound_private_checkpoint_source"):
         prepare(unrelated)
     prepare(command.writer_profile_ref)
-    assert journal.execution.sets[run_id]["set_id"] == bound["set_id"]
+    assert journal.execution.last_input[run_id] == bound

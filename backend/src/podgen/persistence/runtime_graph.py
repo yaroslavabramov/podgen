@@ -14,8 +14,6 @@ class RuntimeNode:
     audience: str
     references: tuple
     reference_policy: str = "legacy/1"
-    execution_run_id: object | None = None
-    execution_input_set_id: object | None = None
 
     def header(self):
         return {
@@ -25,8 +23,6 @@ class RuntimeNode:
                 "record_id",
                 "record_kind",
                 "audience",
-                "execution_run_id",
-                "execution_input_set_id",
                 "reference_policy",
             )
         }

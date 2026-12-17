@@ -69,8 +69,6 @@ def test_only_topology_survives_fresh_public_reads(repo, scope, revocation):
                     "record_kind",
                     "audience",
                     "references",
-                    "execution_run_id",
-                    "execution_input_set_id",
                     "reference_policy",
                 }
                 for node in owner.nodes.values()

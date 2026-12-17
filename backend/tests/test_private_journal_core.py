@@ -78,9 +78,9 @@ def test_archive_full_payload_and_owned_bytes_are_private(private):
 @pytest.mark.parametrize(
     ("mutation", "error", "reason"),
     [
-        ("DELETE FROM writing_bindings", ContractError, "unbound_private_checkpoint_source"),
+        ("DELETE FROM writing_inputs", AccessDenied, None),
         (
-            "UPDATE writing_bindings SET binding='{}'::jsonb",
+            "UPDATE writing_inputs SET binding='{}'::jsonb",
             ContractError,
             "unbound_private_checkpoint_source",
         ),
@@ -92,10 +92,10 @@ def test_source_binding_is_checked_at_commit(private, mutation, error, reason):
     with repo.database.read_transaction() as tx:
         source = one(
             tx,
-            """SELECT binding FROM execution_input_resources
-            WHERE project_id=:p AND set_id=:s AND resource_kind='runtime'""",
+            """SELECT binding FROM writing_inputs
+            WHERE project_id=:p AND id=:s AND resource_kind='runtime'""",
             p=project,
-            s=command.input_set_id,
+            s=command.last_input_id,
         )["binding"]
     obj = prepare(b"synthetic local content", project)
     view = dict(
@@ -126,13 +126,13 @@ def test_source_binding_is_checked_at_commit(private, mutation, error, reason):
 
 
 def test_checkpoint_rejects_any_unbound_external_source(private):
-    from podgen.persistence.execution.inputs import bind
+    from podgen.persistence.private_journal.inputs import bind
     from podgen.runtime.editorial.journal import WritingJournal
 
     repo, project, command = private
     journal = WritingJournal(repo, project)
     refs = [journal.record(dict(number=n), kind="user_input").model_dump(mode="json") for n in range(3)]
-    bound = bind(repo, project, command.run_id, [dict(purpose="evaluation", ref=r) for r in refs[:2]])
+    bound = bind(repo, project, command.run_id, evaluation=[RuntimeRef.model_validate(r) for r in refs[:2]])
 
     def checkpoint(sources):
         view = dict(
@@ -140,7 +140,7 @@ def test_checkpoint_rejects_any_unbound_external_source(private):
             record_kind="tool_execution",
             payload=dict(sources=sources),
         )
-        return replace(command, views=(view,), input_set_id=bound["set_id"])
+        return replace(command, views=(view,), last_input_id=bound)
 
     with pytest.raises(ContractError, match="unbound_private_checkpoint_source"):
         save(WritingJournal(repo, project), checkpoint(refs))

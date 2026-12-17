@@ -7,15 +7,15 @@ from podgen.persistence.project_access import MEMBER, allows_evaluation
 
 
 def selection(repo, project, command, references):
-    params = dict(p=project, actor=repo.actor_id, r=command.run_id, set_id=command.input_set_id)
+    params = dict(p=project, actor=repo.actor_id, r=command.run_id, last_input_id=command.last_input_id)
     bound = "true"
     if references:
         params["sources"] = json_text([ref.model_dump(mode="json") for ref in references])
         bound = """NOT EXISTS (
             SELECT FROM jsonb_array_elements(CAST(:sources AS jsonb)) AS requested(ref)
             WHERE NOT EXISTS (
-                SELECT FROM writing_bindings b
-                WHERE b.project_id=:p AND b.run_id=:r AND b.generation<=s.generation
+                SELECT FROM writing_inputs b
+                WHERE b.project_id=:p AND b.run_id=:r AND b.id<=s.id
                   AND b.identity=coalesce(ref->>'record_id',ref->>'revision_id',ref->>'storage_key')
                   AND b.binding=ref
             ) AND NOT EXISTS (
@@ -29,16 +29,16 @@ def selection(repo, project, command, references):
     decision = "true"
     if command.kind in ("submit_intent", "tool_intent"):
         params["dispatch_attempt"] = command.attempt_id
-        allowed = authorization_for("SELECT CAST(:set_id AS uuid) AS set_id")
+        allowed = authorization_for("SELECT CAST(:last_input_id AS bigint) AS last_input_id")
         decision = f"""({allowed}) AND NOT EXISTS(
             SELECT FROM execution_entry_denials d JOIN execution_entries e USING(project_id,entry_id)
             WHERE d.project_id=:p AND e.run_id=:r AND e.attempt_id=:dispatch_attempt)"""
     sql = f"""{MEMBER}, basis AS (
         SELECT m.role AS member_role, ({decision}) AS allowed, {bound} AS bound
         FROM evaluation_writing_runs r
-        JOIN execution_input_sets s USING(project_id,run_id)
+        JOIN writing_inputs s USING(project_id,run_id)
         CROSS JOIN member m
-        WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor AND s.set_id=:set_id
+        WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor AND s.id=:last_input_id
         FOR UPDATE OF r)"""
     return sql, params
 

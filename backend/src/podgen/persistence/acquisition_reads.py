@@ -26,9 +26,7 @@ def load(repo, project, references):
                     tx,
                     """SELECT r.*,
                 EXISTS(SELECT 1 FROM runtime_blob_refs b JOIN blob_access_revocations v
-                    USING(project_id,sha256) WHERE b.project_id=r.project_id AND b.record_id=r.record_id)
-                OR EXISTS(SELECT 1 FROM execution_record_withdrawals w
-                    WHERE w.project_id=r.project_id AND w.record_id=r.record_id) AS denied,
+                    USING(project_id,sha256) WHERE b.project_id=r.project_id AND b.record_id=r.record_id) AS denied,
                 EXISTS(SELECT 1 FROM runtime_blob_refs b JOIN protected_byte_hashes h
                     USING(project_id,sha256) WHERE b.project_id=r.project_id AND b.record_id=r.record_id) AS protected
                 FROM runtime_records r WHERE project_id=:p AND record_id=ANY(:ids)""",
