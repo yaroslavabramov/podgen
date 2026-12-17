@@ -48,6 +48,7 @@ def archive_write(repo, project, write, *, acquire=None):
                 committing = True
             if confirm is not None:
                 confirm()
+            publication.committed()
             return result
         except DBAPIError as error:
             remaining = deadline - monotonic()

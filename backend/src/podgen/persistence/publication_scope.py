@@ -49,6 +49,19 @@ class Scope:
         self.locked_roles = {actor: {project: member}}
         self.scope = self.identity()
         self.root = self.scope[0]
+        self.inserts = {}
+
+    def inserted(self, repo, project, ref, audience, links, body):
+        graph = repo._runtime_graph.get()
+        if graph is None or self.tx.get_nested_transaction() is not None:
+            return
+        if graph not in self.inserts:
+            self.inserts[graph] = graph.pending()
+        self.inserts[graph].inserted(project, ref, audience, links, body)
+
+    def committed(self):
+        for graph, inserts in self.inserts.items():
+            inserts.publish_to(graph)
 
     def roles_for(self, actor):
         return dict(self.locked_roles.get(actor, {}))
@@ -113,7 +126,8 @@ class Scope:
         self.reset_states(preserve_identity=isinstance(effect, (Append, AccessChange)))
 
     def evict_runtime_graphs(self, identities=None):
-        for graph in {repo._runtime_graph.get() for _, repo in self.states} - {None}:
+        graphs = {repo._runtime_graph.get() for _, repo in self.states} - {None}
+        for graph in graphs.union(self.inserts.values()):
             if identities is None:
                 graph.clear()
             else:

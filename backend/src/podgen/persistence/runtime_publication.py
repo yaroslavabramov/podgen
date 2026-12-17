@@ -8,6 +8,7 @@ from podgen.persistence.project_access import require_evaluation
 
 from .batch_insert import insert_rows
 from .database import json_text, query
+from .publication_scope import owner_for
 from .runtime_records import validate_runtime_inputs
 
 MAX_RECORDS = 64
@@ -45,6 +46,7 @@ def append_runtime_batch(repo, tx, project, records, *, audience):
         ).mappings()
     }
     external, earlier, pending = {identities[key]: None for key in existing}, set(), []
+    dependencies = {}
     for ref, payload, replay in records:
         canonical_bytes(payload)
         old = existing.get(ref.record_id)
@@ -55,7 +57,8 @@ def append_runtime_batch(repo, tx, project, records, *, audience):
             or old["audience"] != audience
         ):
             raise Conflict("runtime_id_reused_with_different_input")
-        for _, _, linked in walk_values(payload):
+        dependencies[ref] = tuple(linked for _, _, linked in walk_values(payload))
+        for linked in dependencies[ref]:
             if isinstance(linked, RuntimeRef) and linked.record_id in identities:
                 if linked.record_id not in earlier or identities[linked.record_id] != linked:
                     raise ContractError("invalid_runtime_publication_dependency")
@@ -88,3 +91,7 @@ def append_runtime_batch(repo, tx, project, records, *, audience):
         from .classification import classify_evaluator_batch
 
         classify_evaluator_batch(tx, project, [row["record_id"] for row in pending])
+    if owner := owner_for(tx):
+        for row in pending:
+            ref = identities[row["record_id"]]
+            owner.inserted(repo, project, ref, audience, dependencies[ref], row["payload"])

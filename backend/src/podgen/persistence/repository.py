@@ -40,7 +40,11 @@ class Repository:
 
     def for_purpose(self, purpose):
         """Create an independent access context for this actor on the same stores."""
-        return Repository(self.database, self.objects, self.actor_id, purpose=purpose)
+        reader = Repository(self.database, self.objects, self.actor_id, purpose=purpose)
+        # Both readers see the same committed identities in this invocation.
+        # SQL snapshots and all purpose-specific decisions stay independent.
+        reader._runtime_graph = self._runtime_graph
+        return reader
 
     @contextmanager
     def _reading(self, kind, identity):

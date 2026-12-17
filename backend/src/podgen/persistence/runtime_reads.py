@@ -57,12 +57,17 @@ def read_many(repo, project, references, *, existing_only=False):
             batch = references[offset : offset + 64]
             checked = require_in_snapshot(repo, tx, project, batch, existing_only=existing_only)
             selected.update((ref.record_id, ref) for ref in checked)
-        return {
-            selected[row["record_id"]]: row["payload"]
-            for row in bounded_rows(
-                tx,
-                "SELECT record_id,payload FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
-                selected,
-                p=project,
-            )
-        }
+        # Authorize the whole batch first, including committed local outputs.
+        values = {}
+        if graph := repo._runtime_graph.get():
+            for ref in selected.values():
+                if (payload := graph.payload(project, ref)) is not None:
+                    values[ref] = payload
+        for row in bounded_rows(
+            tx,
+            "SELECT record_id,payload FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
+            [identity for identity, ref in selected.items() if ref not in values],
+            p=project,
+        ):
+            values[selected[row["record_id"]]] = row["payload"]
+        return {ref: values[ref] for ref in selected.values()}

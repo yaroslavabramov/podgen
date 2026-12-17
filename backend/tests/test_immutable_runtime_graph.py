@@ -131,3 +131,54 @@ def test_classification_changes_access_without_tainting_referenced_primary_input
         with pytest.raises(AccessDenied):
             public.get_runtime(project, root)
         assert repo.get_runtime(project, root)
+
+
+def test_committed_output_is_isolated_and_authorized_on_each_read(repo, scope):
+    project, _ = scope
+    ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
+    value = {"items": ["original"]}
+    with runtime_graph(repo):
+        repo.append_runtime(project, ref, value)
+        owner = repo._runtime_graph.get()
+        value["items"].clear()
+        assert owner.payload(project, ref) == {"items": ["original"]}
+        reader = repo.for_purpose("generation")
+        reader.get_runtime(project, ref)["items"].append("changed")
+        assert reader.get_runtime(project, ref) == {"items": ["original"]}
+        with repo.database.transaction() as tx:
+            query(
+                tx,
+                "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a",
+                p=project,
+                a=repo.actor_id,
+            )
+        with pytest.raises(AccessDenied):
+            reader.get_runtime(project, ref)
+    assert owner.byte_count == 0 and not owner.written
+
+
+def test_rolled_back_savepoint_never_supplies_a_committed_body(repo, scope):
+    project, _ = scope
+    ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
+
+    def write(tx):
+        nested = tx.begin_nested()
+        append_runtime(repo, tx, project, ref, {"text": "discard"})
+        nested.rollback()
+
+    with runtime_graph(repo):
+        archive_write(repo, project, write)
+        owner = repo._runtime_graph.get()
+        assert (project, ref.record_id) not in owner.nodes
+        with pytest.raises(AccessDenied):
+            repo.get_runtime(project, ref)
+
+
+def test_output_byte_limit_preserves_complete_metadata():
+    graph = RuntimeGraph(max_bytes=6)
+    refs = [RuntimeRef(record_kind="user_input", record_id=uuid4()) for _ in range(3)]
+    for ref, body in zip(refs, ('"a"', '"яя"', '"яяя"'), strict=True):
+        graph.inserted("p", ref, "project", (), body)
+        assert graph.byte_count <= graph.max_bytes
+    assert [graph.payload("p", ref) for ref in refs] == [None, "яя", None]
+    assert len(graph.nodes) == 3

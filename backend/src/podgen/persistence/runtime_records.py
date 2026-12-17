@@ -15,6 +15,7 @@ from podgen.persistence.project_access import EVALUATION_ROLES, LOCK_MEMBER, WRI
 
 from .database import json_text, one, query
 from .privacy_graph import HAS_RUNTIME_CONSUMERS
+from .publication_scope import owner_for
 
 
 @dataclass(frozen=True)
@@ -114,6 +115,7 @@ def append_runtime(
     # An isolated metadata record has no bytes to classify or aliases to update.
     check_links = audience == "evaluator" and not any(isinstance(link, BlobRef) for link in links)
     entries = next(pages, ())
+    body = json_text(payload)
     result = query(
         tx,
         (f"WITH linked AS ({_LINK}) " if entries else "")
@@ -124,7 +126,7 @@ def append_runtime(
         runtimes=[ref.record_id],
         r=ref.record_id,
         k=ref.record_kind,
-        body=json_text(payload),
+        body=body,
         a=audience,
     )
     _link_pages(tx, project, ref, pages)
@@ -138,6 +140,8 @@ def append_runtime(
         from .classification import classify_evaluator_batch
 
         classify_evaluator_batch(tx, project, [ref.record_id])
+    if owner := owner_for(tx):
+        owner.inserted(repo, project, ref, audience, links, body)
     record_intent_insert(tx)
     return ref
 

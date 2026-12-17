@@ -188,7 +188,7 @@ def publish(repo, tx, project, command):
         )
     from podgen.persistence.publication_scope import AccessChange
 
-    invalidate_publication_facts(
-        repo, tx, effect=AccessChange(runtimes=((project, result.reference.record_id),))
-    )
+    # Provenance is read live. Attaching it never changes the immutable body
+    # or the typed references projected at INSERT.
+    invalidate_publication_facts(repo, tx, effect=AccessChange())
     return descriptor
