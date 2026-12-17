@@ -12,6 +12,48 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Source receipts and first ranked result after 2e971db1
+
+Compared `2e971db1` with `cfde12b9` on fresh PostgreSQL 17 databases. The
+[document fixture](../../backend/benchmarks/test_episode_operation_scaling.py)
+includes export and completed resume. The editor order includes 20 HTTP
+requests and four jobs. Each row shows one pair.
+
+| Operation | Client SQL | Transactions | PostgreSQL execution ms | Seconds | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Editor order | 985 → 982 | 329 | 270 → 230 | 5.66 → 4.70 | 239 → 241 |
+| 1 document | 760 → 757 | 250 | 284 → 218 | 3.83 → 2.92 | 171 → 181 |
+| 8 documents | 820 → 811 | 291 | 316 → 232 | 4.20 → 3.15 | 176 → 184 |
+| 32 documents | 1,204 → 1,165 | 479 | 403 → 410 | 4.71 → 4.75 | 184 → 196 |
+| 32 staggered downloads | 1,413 → 1,317 | 555 | 350 → 354 | 4.58 → 4.66 | 192 → 192 |
+| 32 documents with ranked search | 1,241 → 1,202 | 500 | 390 → 365 | 8.01 → 7.39 | 1,067 → 961 |
+
+**Receipts.** Reading journal parents, direct policy metadata and byte bindings
+together cut the cost of persisting an independent original and its extraction
+from 11 to 8 statements. Each publication still checks current access. Tests
+withdraw the original or its policy during extraction and verify that no text
+or result is published. The staggered pair above committed all 32 originals
+separately. Top-level server calls fell from 2,597 to 2,501, rows from 13,996
+to 13,864 and buffer hits from 161,842 to 161,233. Nested calls stayed at
+5,159 and WAL near 4.11 MB. A repeat with one shared commit took 4.67 → 4.73 s
+and 1,413 → 1,309 statements. Keep the smaller number of round trips. Both
+local staggered runs were slightly slower.
+
+**Search.** Reusing the encoder tokenizer removed 0.31–0.43 s of initialization
+in the final pairs. The first result after opening the corpus took 3.44 → 3.30
+and 3.59 → 3.04 s. Complete episodes took 7.68 → 7.64 and 8.01 → 7.39 s.
+Earlier tokenizer-only pairs took 10.77 → 9.73 and 9.70 → 8.55 s. Offsets,
+embedding bytes, reranker scores and results matched. Peak RSS varied in
+both directions. The first query still loads both networks in a fresh process.
+
+**Controls.** WAV hashes and provider call counts matched. The 32-download
+case kept 32 fetches, 17 count and generation pairs, 10 tool calls, 2,704,787
+bytes read and 1,513,975 published. Ranked search read 2,752,425 bytes.
+Two workers delivered both orders with 3.07 s of overlap. Sampling every
+100 ms found up to ten database sessions including the API, two active queries
+and no lock waits. Remote services and sustained load remain unmeasured.
+The retained 53-document episode still lacks its pre-writing database dump.
+
 ## Documents and research returns after 887ef715
 
 The [document case](../../backend/benchmarks/test_episode_operation_scaling.py)
