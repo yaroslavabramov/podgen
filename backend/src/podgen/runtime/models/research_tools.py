@@ -204,14 +204,8 @@ class ResearchTools:
         added = admissions[len(current) :]
         if not added:
             return
+        self.journal.execution.admit_sources(self.root["run_id"], added)
         current.extend(added)
-        prepare = getattr(self.guard, "prepare_inputs", None)
-        if prepare is not None:
-            prepare()
-        else:
-            self.journal.execution.prepare(
-                self.root["run_id"], evaluation=[admission.reference for admission in admissions]
-            )
         self.guard()
         for admission in added:
             self.corpus.admit(admission)

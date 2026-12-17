@@ -75,7 +75,6 @@ for cls, method in [
     (TurnJournal, "prepare"),
     (TurnJournal, "stage_prepare"),
     (WritingJournal, "blob_many"),
-    (OperationGuard, "authorize_publication"),
     (TurnJournal, "transition"),
     (Repository, "save_blob"),
     (OperationGuard, "__call__"),

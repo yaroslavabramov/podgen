@@ -236,20 +236,21 @@ def test_provider_id_does_not_overwrite_staged_status(repo, scope, monkeypatch, 
     assert model_turns.rows(journal, root)[0]["status"] == "response_completed"
 
 
-def test_dynamic_admissions_are_technical_inputs_of_new_request(repo, scope):
+def test_turn_uses_new_sources_without_changing_earlier_requests(repo, scope):
+    from io import BytesIO
+
+    from tests.authorization_helpers import withdraw_blob
+
     journal, root, tj, turn, _, snapshot, manifest, profile, limits, _ = setup(repo, scope)
-    admission = journal.record(dict(contract="synthetic-runtime-admission/1"))
+    blob = repo.save_blob(scope[0], BytesIO(b"SYNTHETIC later admission"), "text/plain")
+    admission = RuntimeRef(record_kind="user_input", record_id=uuid4())
+    repo.append_runtime(scope[0], admission, dict(blob=blob.model_dump(mode="json")))
+    journal.execution.admit_sources(
+        root["run_id"],
+        [SimpleNamespace(text="source", catalog=dict(admission_ref=admission.model_dump(mode="json")))],
+    )
     body = snapshot[0]
-    turn, phase, snapshot = tj.stage_prepare(body, admission_refs=[admission])
-
-    class Guard:
-        def __call__(self):
-            pass
-
-        def admission_refs(self):
-            return [admission]
-
-    guard = Guard()
+    turn, phase, snapshot = tj.stage_prepare(body)
     provider = SimpleNamespace(
         submit=lambda body, **kwargs: WireReply(
             json.dumps(
@@ -270,17 +271,20 @@ def test_dynamic_admissions_are_technical_inputs_of_new_request(repo, scope):
         profile,
         limits=limits,
         totals=dict(input=0, output=0),
-        guard=guard,
+        guard=lambda: None,
         full_response=True,
         prepared_phase=phase,
         request_snapshot=snapshot,
         manifest_snapshot=manifest,
     )
     record = journal.read(RuntimeRef(record_kind="tool_execution", record_id=turn["request_record_id"]))
-    assert record["context"]["runtime_admission_refs"] == [admission.model_dump(mode="json")]
+    assert "runtime_admission_refs" not in record["context"]
     assert tj.request(turn) == body
-    original = journal.read(RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"]))
-    assert "runtime_admission_refs" not in original["context"]
+    withdraw_blob(repo, scope[0], blob)
+    reader = WritingJournal(repo, scope[0])
+    with pytest.raises(AccessDenied):
+        reader.read(RuntimeRef(record_kind="tool_execution", record_id=turn["request_record_id"]))
+    assert reader.read(RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"]))
 
 
 def test_same_bytes_can_be_a_source_and_a_private_response(repo, scope):

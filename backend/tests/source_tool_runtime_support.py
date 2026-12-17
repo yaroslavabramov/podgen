@@ -214,7 +214,7 @@ class MemoryPublication(Publication):
         for callback in self.event_callbacks.values():
             callback()
         if isinstance(self.owner, model_turns.TurnJournal):
-            if result.get("submitted"):
+            if self.state is not None:
                 usage = model_turns.usage(journal, self.owner.root, 0)
                 journal.roots[self.owner.root["invocation_id"]].update(
                     status=result["status"]
@@ -232,7 +232,7 @@ def install_memory_turns(monkeypatch):
         def publication(self, invocation):
             return MemoryPublication(self, invocation)
 
-        def stage_prepare(self, body, *, admission_refs=(), original_record=None, retained=None):
+        def stage_prepare(self, body, *, original_record=None, retained=None):
             turn = self.prepare(body)
             phase = self.publication(turn)
             return (

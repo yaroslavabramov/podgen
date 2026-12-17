@@ -41,7 +41,6 @@ class ModelTurns:
         turn, phase, snapshot = gateway.journal.stage_prepare(
             body,
             original_record=self.original_record,
-            admission_refs=getattr(self.guard, "admission_refs", lambda: [])(),
             retained=retained,
         )
         try:

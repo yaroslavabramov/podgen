@@ -9,7 +9,7 @@ from podgen.domain.errors import Conflict
 from .physical_turn import descriptor, invocation
 
 
-def stage_candidate(phase, body, index, original, *, admission_refs=()):
+def stage_candidate(phase, body, index, original):
     phase.turn_index = index
     root = phase.root
     identity = uuid5(root["invocation_id"], f"source-turn:{index}")
@@ -44,9 +44,6 @@ def stage_candidate(phase, body, index, original, *, admission_refs=()):
         context=context,
     )
     overrides = dict(source_tool_turn=context["source_tool_turn"])
-    if admission_refs:
-        overrides["runtime_admission_refs"] = [ref.model_dump(mode="json") for ref in admission_refs]
-        record["context"].update(overrides)
     canonical = {key: value for key, value in record.items() if key != "context"}
     canonical.update(
         context_parent_ref=RuntimeRef(
@@ -59,8 +56,7 @@ def stage_candidate(phase, body, index, original, *, admission_refs=()):
     return turn, (body, record)
 
 
-def stage_prepare(owner, body, *, admission_refs=(), original_record=None, retained=None):
-    execution = owner.journal.execution
+def stage_prepare(owner, body, *, original_record=None, retained=None):
     if owner.saved is None:
         previous = owner._row()
     else:
@@ -71,7 +67,6 @@ def stage_prepare(owner, body, *, admission_refs=(), original_record=None, retai
         if snapshot[0] != body:
             raise Conflict("source_tool_turn_request_changed")
         return previous, None, snapshot
-    execution.prepare(owner.root["run_id"], evaluation=admission_refs)
     phase = owner.publication(owner.root)
     original = (
         original_record
@@ -80,6 +75,6 @@ def stage_prepare(owner, body, *, admission_refs=(), original_record=None, retai
             RuntimeRef(record_kind="tool_execution", record_id=owner.root["request_record_id"])
         )
     )
-    turn, snapshot = stage_candidate(phase, body, owner.index, original, admission_refs=admission_refs)
+    turn, snapshot = stage_candidate(phase, body, owner.index, original)
     phase.invocation = turn
     return turn, phase, snapshot

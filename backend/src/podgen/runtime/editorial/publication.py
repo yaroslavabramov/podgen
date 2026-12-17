@@ -107,8 +107,8 @@ class Publication:
         if self.finished:
             raise RuntimeError("publication_already_committed")
         if guard is not None:
-            prepare_guard = getattr(guard, "prepare_publication", None)
-            (prepare_guard if prepare_guard is not None else guard)()
+            # The step write checks its recorded inputs in the same transaction.
+            getattr(guard, "checkpoint", guard)()
         from podgen.persistence.private_journal.current_state import identity_row
 
         from .step import writing_step

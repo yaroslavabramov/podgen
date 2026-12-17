@@ -46,6 +46,22 @@ class ExecutionSession:
         seen.update(additions)
         return bound
 
+    def admit_sources(self, run_id, admissions, *, documents=(), generation=(), evaluation=()):
+        from podgen.domain.contracts.common import RuntimeRef
+        from podgen.domain.errors import Conflict
+        from podgen.persistence.text_source import VerifiedText
+
+        refs = list(evaluation)
+        for admission in admissions:
+            ref = admission.catalog.get("admission_ref")
+            if ref is None:
+                raise Conflict("runtime_admission_reference_missing")
+            refs.append(RuntimeRef.model_validate(ref))
+        self.prepare(run_id, generation=generation, evaluation=refs)
+        for item in (*documents, *admissions):
+            if isinstance(item.text, VerifiedText):
+                item.text.bind_execution(self, run_id)
+
     def prepare_context(self, run_id, context):
         refs = list(dict.fromkeys(ref for _, _, ref in walk_values(context)))
         if run_manifest_ref(run_id) in refs:

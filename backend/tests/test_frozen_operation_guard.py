@@ -47,12 +47,9 @@ def test_boundary_reauthorizes_frozen_references_without_rebuilding_materials(
     journal.create_run(command, manifest)
     checks = []
     guard = OperationGuard(
-        generation=repo,
         journal=journal,
         command=command,
-        manifest=manifest,
         materials=materials,
-        loader=lambda _: pytest.fail("rebuilding frozen materials"),
         checkpoint=lambda: checks.append(True),
     )
     guard()

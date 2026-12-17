@@ -85,7 +85,7 @@ def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_se
     command = production_command(command, frozen_manifest=manifest)
     checkpoint = PlanningCheckpoint(command.run_id)
 
-    # Share only the synchronous admission read. OperationGuard reloads at later boundaries.
+    # Validate one material set for this invocation, including on resume.
     loaded = None
 
     def materials():

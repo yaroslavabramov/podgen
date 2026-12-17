@@ -195,12 +195,9 @@ class Trial:
                     raise Conflict("fact_scope_run_elapsed")
 
             guard = OperationGuard(
-                generation=self.generation,
                 journal=journal,
                 command=command,
-                manifest=manifest,
                 materials=case.materials,
-                loader=None,
                 checkpoint=checkpoint,
             )
             guard()

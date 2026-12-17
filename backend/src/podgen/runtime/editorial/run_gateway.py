@@ -16,7 +16,7 @@ def _index(journal, run, shared_ref, retrieval):
     return StreamingSearchIndex(journal, shared_ref, retrieval, run_id=run.command.run_id, reopen=run.resumed)
 
 
-def _corpus(journal, run, materials, source, guard):
+def _corpus(journal, run, materials, source):
     contract = (
         source_tool_contract.from_manifest(run.manifest)
         if run.resumed
@@ -31,7 +31,7 @@ def _corpus(journal, run, materials, source, guard):
         retrieval = contract.get("retrieval")
         index = _index(journal, run, materials.shared_ref, retrieval) if retrieval is not None else None
         # Bind provenance before the corpus can start lazy document/index preparation.
-        if index is not None and guard.supports_publication_snapshot:
+        if index is not None:
             index.access.run_id = command.run_id
         corpus = SourceCorpus(materials, retrieval=retrieval, index=index, defer_indexing=True)
         if contract["version"] == source_tool_contract.CURRENT_RESEARCH_VERSION:
@@ -76,9 +76,9 @@ def _resume(journal, run, source, guard, recovery, gateway):
 
 def bind(journal, run, materials, source, guard, recovery, factory, options):
     command, manifest = run.command, run.manifest
-    corpus = _corpus(journal, run, materials, source, guard)
+    corpus = _corpus(journal, run, materials, source)
     gateway = ModelGateway(journal, factory, source_corpus=corpus, **options)
-    if corpus is not None and guard.supports_publication_snapshot:
+    if corpus is not None:
         corpus.bind_execution(journal.execution, command.run_id)
     budget_attempts = _resume(journal, run, source, guard, recovery, gateway)
     gateway.total_input_ceiling = effective_ceiling(

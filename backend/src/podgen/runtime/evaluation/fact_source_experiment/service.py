@@ -10,7 +10,6 @@ from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.operation_guard import OperationGuard
 from podgen.runtime.editorial.reading_stage import execute_reading_stage
-from podgen.runtime.editorial.run_materials import RunMaterials
 from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.writing.research_materials.fact_source_mode import VERSION
 from podgen.writing.source_tools import SourceCorpus
@@ -57,14 +56,10 @@ def run(
                     if elapsed > command.limits.max_elapsed_seconds:
                         raise RunFailure("run_elapsed_budget_exceeded", run_id=run_id)
 
-                loader = RunMaterials(repo, generation)
                 guard = OperationGuard(
-                    generation=generation,
                     journal=journal,
                     command=command,
-                    manifest=manifest,
                     materials=materials,
-                    loader=loader.load,
                     checkpoint=checkpoint,
                 )
                 guard()

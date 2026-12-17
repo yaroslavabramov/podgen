@@ -128,16 +128,15 @@ class WritingService:
             from .operation_guard import OperationGuard
 
             guard = OperationGuard(
-                generation=self.generation,
                 journal=journal,
                 command=command,
-                manifest=manifest,
                 materials=materials,
-                loader=source.load,
                 checkpoint=checkpoint_guard,
             )
 
-            if guard.supports_publication_snapshot:
+            from .research_inputs import ResearchMaterials
+
+            if isinstance(materials, ResearchMaterials):
                 materials = materials.for_execution(journal.execution, command.run_id)
 
             gateway = run_gateway.bind(
@@ -223,7 +222,7 @@ class WritingService:
                 return finished
             finalization = None
             for stage in STAGES:
-                guard.prepare_stage()
+                guard.checkpoint()
                 if stage == "revise" and command.input_contract == "editorial-role-packets/1":
                     from .finalization import finalization_view, finalize_keep, review_action
 

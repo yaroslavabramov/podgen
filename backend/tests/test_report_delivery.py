@@ -316,9 +316,8 @@ def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch
     assert snapshot["source_tool_contract"][KEY] == VERSION
     monkeypatch.setattr(WritingJournal, "run", lambda *a: pytest.fail("hot path reread run"))
     monkeypatch.setattr(WritingJournal, "manifest", lambda *a: pytest.fail("hot path reread manifest"))
-    monkeypatch.setattr(
-        "podgen.research.materials.resolver.ResearchMaterialResolver", lambda *a, **kw: NS(**kw)
-    )
+    inputs = materials()
+    inputs.preparation = {}
     source = RunMaterials(NS(), NS())
     command = NS(
         project_id=uuid4(),
@@ -327,12 +326,12 @@ def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch
         editorial_parent_run_id=None,
         material_parent_run_id=None,
     )
-    assert source.resolver(command, materials(), manifest=snapshot).report_delivery == VERSION
+    assert source.resolver(command, inputs, manifest=snapshot).report_delivery == VERSION
     snapshot["source_tool_contract"].pop(KEY)
-    assert source.resolver(command, materials(), manifest=snapshot).report_delivery is None
+    assert source.resolver(command, inputs, manifest=snapshot).report_delivery is None
     snapshot["source_tool_contract"][KEY] = "unknown"
     with pytest.raises(ContractError, match="unsupported_targeted_report_delivery"):
-        source.resolver(command, materials(), manifest=snapshot)
+        source.resolver(command, inputs, manifest=snapshot)
 
 
 def test_concurrent_local_recovery_interprets_saved_child_once(monkeypatch):

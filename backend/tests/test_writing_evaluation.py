@@ -36,10 +36,15 @@ def test_output_language_comes_from_assignment_and_is_pinned_for_all_roles(repo,
 def test_normal_full_three_stage_entry_and_idempotency(repo, setup_writer, tmp_path):
     command, loader, text = setup_writer
     provider = FakeProvider()
-    result = run(repo, command, loader, provider)
+    from unittest.mock import Mock
+
+    load = Mock(wraps=loader)
+    result = run(repo, command, load, provider)
     assert result["status"] == "completed_unaccepted"
     assert len(provider.requests) == 3
-    assert run(repo, command, loader, provider) == result
+    load.assert_called_once()
+    assert run(repo, command, load, provider) == result
+    load.assert_called_once()
     assert len(provider.requests) == 3
     payloads = [json.loads(body["input"][0]["content"][0]["text"]) for body in provider.requests]
     assert all(p["author_materials"] == payloads[0]["author_materials"] for p in payloads)
