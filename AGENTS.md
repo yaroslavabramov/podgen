@@ -2,48 +2,35 @@
 
 Be concise and direct. Write review findings as plain text, not inline comments.
 
-Build a complete, reliable product. Do not use an MVP mindset or leave a workaround
-where the task requires a proper solution. Follow the [architecture](docs/podcast-production/README.md).
-For storage, SQL, authorization and platform work, resume from the
-[backend release checklist](docs/podcast-production/07-implementation-plan.md#backend-release-work-order).
+Build a complete, reliable product. Ask about product decisions before implementing
+them. Existing code, architecture notes and release checklists describe past choices.
+Update them when the design changes.
 
-## Engineering decisions and review
+## Product architecture
 
-- Define ownership, invariants, failure handling, and data lifetimes before changing
-  a subsystem. Fix the underlying operation; do not hide repeated work behind an
-  unbounded cache or add a parallel implementation of the same responsibility.
-- Keep cohesive modules and explicit interfaces. Split growing modules when the
-  responsibility becomes unclear, rather than stacking special-case branches.
-- Review the entire execution path, including database queries, dependency walks,
-  object storage, indexing, provider requests, recovery, and model-facing context.
-  Passing isolated tests is not evidence that the complete operation is efficient.
-- For changes to these paths, measure a complete operation on representative data:
-  SQL and network calls, repeated computation, bytes read/written, and peak memory
-  where relevant. Check how work grows with documents and history. Record the
-  baseline, resulting measurements, and what remains unverified.
-- Reuse immutable results by content and configuration identity. Keep reusable
-  computation separate from run-specific names, membership, and authorization.
-- Batch related reads within a bounded operation. Preserve fresh authorization at
-  external-action and public-read boundaries; never hold an authorization snapshot
-  across network waits or replace access checks with a process-wide cache.
-- Persist an exact provider count receipt once and reuse it only for its bound
-  request and provider configuration. Distinguish counting, generation, cached
-  input, rejected requests, and uncertain outcomes in accounting and reports.
-- Verify retries and concurrent execution explicitly. Completed paid work must not
-  be repeated accidentally; incomplete work must not be published as complete.
-- Inspect changes before merging, and commit completed work in coherent units.
-  Preserve unrelated changes. Report known defects instead of declaring readiness
-  merely because tests pass.
-- Write full evaluation exports and raw provider responses to `tmp/`. Keep
-  concise English conclusions in the relevant `evals/reports/` guide. Record the
-  comparison, evidence, decision and limits. Keep one-off scripts and settings in
-  `tmp/`. Automated tests must run from a clean checkout without the reports.
-  Put product regression inputs in `backend/tests/fixtures/` and shared evaluation
-  cases alongside their operator or in `evals/editorial-inputs/`.
+- Use PostgreSQL and SQLAlchemy for application state. Each step has an
+  idempotency key and a saved result. Resume completed work from that result.
+- Use Procrastinate as the only queue. Let it own scheduling, claims and retries.
+  Keep editorial, research and audio decisions in product code.
+- Authenticate users and check workspace roles at the API. Owners and editors
+  can start generation. Scope worker inputs to the authorized job and workspace.
+- Keep dollar limits and the global stop switch. Use model output limits and
+  provider-reported usage. Avoid routine remote token counts and per-service
+  request quotas. Do not build user billing.
+- Prefer maintained libraries. Remove superseded code, obsolete compatibility
+  paths and tests of their internals. This product has no production installations.
+- Keep private files isolated between workspaces. Protect URL fetching against
+  SSRF. Keep credentials and provider bodies out of logs.
 
-Run only one heavy Podgen test suite on this machine at a time. Coordinate the slot
-with other agents and chats. Do not resume paid generation unless the current user
-request authorizes it.
+## Working practices
+
+Keep modules cohesive. Verify product behavior, including failures and retries,
+with tests appropriate to the change. Put temporary scripts, raw responses and
+large exports in `tmp/`. Keep regression inputs in `backend/tests/fixtures/`.
+Commit completed work in coherent units and preserve unrelated changes.
+
+Run one heavy Podgen test suite at a time on this machine. Coordinate the slot
+with other chats. Do not run paid generation without the user's authorization.
 
 ## Agent contracts
 
@@ -71,8 +58,6 @@ request authorizes it.
   even a dialogue is planned, reviewed and revised for one narrator. Host characters
   enter at recording. Keep the same planning format for duration comparisons. For
   plan-only runs use `stop_after_plan=True`.
-- Preserve reproducibility of saved requests. Version changed model-facing or
-  transport behavior explicitly; do not silently alter archived preview or resume.
 
 ## Interface prototype
 
