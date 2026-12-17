@@ -184,7 +184,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
                 invocation_id=root["invocation_id"],
             )
         available_totals = {key: value + prior.get(key, 0) for key, value in totals.items()}
-        output = _record(
+        output, response = _record(
             journal,
             gateway,
             command,
@@ -215,7 +215,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             semantic_acceptance=False,
             production_ready=False,
         )
-        root = journal.complete(record)
+        root = journal.complete(record, response=response)
     else:
         record = journal.output(root)
     used = attempt_usage(journal, root, profile.output_limit, manifest=manifest)
@@ -229,8 +229,8 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
 
 def _record(journal, gateway, command, profile, conversation, root, request, totals, guard, manifest):
     from podgen.runtime.evaluation.invocation.tool_execution import account_usage
-    from podgen.runtime.models.contracts import WireReply
 
+    from .journal_completion import final_response
     from .source_tool_recovery import turn_input_policy
     from .turn_ledger import TurnLedger
 
@@ -289,28 +289,15 @@ def _record(journal, gateway, command, profile, conversation, root, request, tot
                 json.dumps(conversation.script(), ensure_ascii=False),
                 speaker_labels=[host.speaker_id for host in conversation.spec.hosts.hosts],
             )
-            final = deepcopy(response)
-            final["metadata"] = journal.request(root)["metadata"]
-            final["usage"] = dict(
-                input_tokens=usage["input"], output_tokens=None if usage["unknown"] else usage["known_output"]
+            return script, final_response(
+                journal,
+                root,
+                turn,
+                response,
+                journal.request(root)["metadata"],
+                usage,
+                archived=bool(history.of_kind("source_tools_final_response")),
             )
-            phase = journal.publication(root)
-            if not history.of_kind("source_tools_final_response"):
-                phase.event(
-                    "source_tools_final_response",
-                    reply=WireReply(json.dumps(final, ensure_ascii=False, allow_nan=False).encode()),
-                    data=dict(
-                        provider_response_id=final["id"], turn_index=index, turn_id=str(turn["invocation_id"])
-                    ),
-                )
-            phase.transition(
-                "response_completed",
-                provider_id=final["id"],
-                input_tokens=usage["input"],
-                output_tokens=None if usage["unknown"] else usage["known_output"],
-            )
-            phase.commit()
-            return script
     gateway._fail(root, "recording_turn_limit_exceeded", status="validation_failed")
 
 

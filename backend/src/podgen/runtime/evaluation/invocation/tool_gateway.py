@@ -7,7 +7,7 @@ from uuid import uuid5
 from podgen.domain.errors import Conflict, ContractError, RunFailure
 from podgen.runtime.evaluation import model_turns
 from podgen.runtime.evaluation.invocation.tool_execution import account_usage, execute_tool, parse_tool_calls
-from podgen.runtime.models.contracts import WireReply
+from podgen.runtime.evaluation.journal_completion import final_response
 
 
 def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
@@ -109,29 +109,15 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
             gateway._fail(root, "tool_call_after_tools_closed", status="validation_failed")
         if not calls:
             text = gateway._output_text(root, response)
-            final = deepcopy(response)
-            final["metadata"] = original["metadata"]
-            final["usage"] = dict(
-                input_tokens=usage["input"], output_tokens=None if usage["unknown"] else usage["known_output"]
+            return text, final_response(
+                journal,
+                root,
+                turn,
+                response,
+                original["metadata"],
+                usage,
+                archived=bool(history.of_kind("source_tools_final_response")),
             )
-            existing = history.of_kind("source_tools_final_response")
-            phase = journal.publication(root)
-            if not existing:
-                phase.event(
-                    "source_tools_final_response",
-                    reply=WireReply(json.dumps(final, ensure_ascii=False, allow_nan=False).encode()),
-                    data=dict(
-                        provider_response_id=final["id"], turn_index=index, turn_id=str(turn["invocation_id"])
-                    ),
-                )
-            phase.transition(
-                "response_completed",
-                provider_id=final["id"],
-                input_tokens=usage["input"],
-                output_tokens=None if usage["unknown"] else usage["known_output"],
-            )
-            phase.commit()
-            return text
         if call_index + len(calls) > contract["max_tool_calls"]:
             gateway._fail(root, "source_tool_call_limit_exceeded", status="validation_failed")
         if profile.provider == "anthropic":

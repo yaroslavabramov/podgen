@@ -13,17 +13,24 @@ from podgen.persistence.read_authorization import read_connection
 def resolve(phase, kind, data, by_kind):
     journal = phase.journal
     payloads = [view["payload"] for view in phase.views]
-    if getattr(phase, "semantic_result", None) is not None:
-        payloads.append(phase.semantic_result.payload)
     local_aliases = {view["record_id"] for view in phase.views}
-    references = {
-        ref.record_id
-        for payload in payloads
-        for _, _, ref in walk_values(payload)
-        if isinstance(ref, RuntimeRef)
-        and str(ref.record_id) not in local_aliases
-        and not journal.execution.generic_input(phase.run_id, ref)
-    }
+
+    def external(values):
+        return {
+            ref.record_id
+            for payload in values
+            for _, _, ref in walk_values(payload)
+            if isinstance(ref, RuntimeRef)
+            and str(ref.record_id) not in local_aliases
+            and not journal.execution.generic_input(phase.run_id, ref)
+        }
+
+    # Control parents belong to archive events. The result can separately
+    # cite any number of authorized sources without growing the control head.
+    controls = external(payloads)
+    references = controls.copy()
+    if getattr(phase, "semantic_result", None) is not None:
+        references.update(external([phase.semantic_result.payload]))
     references.update(owner.record_id for _, owner in phase.private_uses)
     by_alias = {str(identity): journal.execution.reference_owner(str(identity)) for identity in references}
     missing = [identity for identity in references if by_alias[str(identity)] is None]
@@ -39,7 +46,7 @@ def resolve(phase, kind, data, by_kind):
             ).mappings()
             by_alias.update({str(alias): row["entry_id"] for row in rows for alias in row["archive_ids"]})
     sources = {entry for entry in by_alias.values() if entry is not None}
-    parents = set(sources) if not getattr(phase, "semantic_result", None) else set()
+    parents = {by_alias[str(alias)] for alias in controls if by_alias.get(str(alias)) is not None}
     continuation = journal.execution.continuation(phase.run_id, phase.root["invocation_id"])
     if continuation:
         parents.add(continuation)

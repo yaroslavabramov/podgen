@@ -65,7 +65,7 @@ class EvaluationJournal:
 
         return save_blobs(self.repo, self.project, values)
 
-    def complete(self, payload, *, reference=None):
+    def complete(self, payload, *, reference=None, response=None):
         """Return the descriptor committed atomically with this semantic output."""
         from .journal_completion import complete
 
@@ -73,7 +73,7 @@ class EvaluationJournal:
             reference = RuntimeRef(
                 record_kind="tool_execution", record_id=uuid5(UUID(payload["invocation_id"]), "output")
             )
-        return complete(self, payload, reference)
+        return complete(self, payload, reference, response)
 
     def record(self, payload, *, record_id=None, kind="tool_execution"):
         ref = RuntimeRef(record_kind=kind, record_id=record_id or uuid4())

@@ -250,3 +250,59 @@ def test_recording_recovers_two_failed_counts_without_repeating_paid_turns(
         dict(input=200, output=40),
     ]
     assert runner.run() == result and len(studio.recorded()) == 4
+
+
+def test_final_response_and_output_retry_as_one_checkpoint(repo, scope, producer, monkeypatch):
+    from podgen.persistence.database import query
+    from podgen.persistence.private_journal import semantic
+
+    studio = Studio()
+    config, runner, *_ = setup_episode(
+        repo, scope, producer, monkeypatch, hosts=ShowHosts.model_validate(HOSTS), models=studio
+    )
+    prepare(repo, scope[0], config)
+    publish = semantic.publish
+    attempt = []
+
+    def stop_before_result(repository, tx, project, command):
+        if command.semantic_result.payload.get("stage") == "draft":
+            attempt.append(command.attempt_id)
+            assert command.kind == "attempt_output"
+            assert [v["payload"]["event_kind"] for v in command.views] == ["source_tools_final_response"]
+            raise RuntimeError("SYNTHETIC interrupted role publication")
+        return publish(repository, tx, project, command)
+
+    def checkpoints():
+        with repo.database.read_transaction() as tx:
+            return (
+                query(
+                    tx,
+                    """SELECT checkpoint_kind FROM execution_entries
+                WHERE project_id=:p AND attempt_id=:a ORDER BY revision""",
+                    p=scope[0],
+                    a=attempt[0],
+                )
+                .scalars()
+                .all()
+            )
+
+    def recordings():
+        return [body for body in studio.requests if body["metadata"].get("podgen_recording_role")]
+
+    with monkeypatch.context() as interrupt:
+        interrupt.setattr(semantic, "publish", stop_before_result)
+        with pytest.raises(RuntimeError, match="interrupted role publication"):
+            runner.run()
+    receipts = checkpoints()
+    assert receipts[-1] == "provider_receipt" and "attempt_response" not in receipts
+    sent = recordings()
+    assert sent and len(sent) == receipts.count("provider_receipt")
+    assert runner.run()["status"] == "assembled"
+    assert recordings() == sent
+    assert checkpoints() == [*receipts, "attempt_output"]
+    journal = EvaluationJournal(repo, scope[0])
+    draft = journal.invocation(UUID(runner.progress["writing_run_id"]), "draft")
+    assert draft["status"] == "completed"
+    assert json.loads(journal.last_response(draft))["usage"] == dict(
+        input_tokens=draft["input_tokens"], output_tokens=draft["output_tokens"]
+    )

@@ -53,7 +53,7 @@ class ModelGateway:
             fault.code, run_id=invocation["run_id"], invocation_id=invocation["invocation_id"]
         ) from None
 
-    def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None):
+    def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None, completion=None):
         from podgen.runtime.evaluation.technical_recovery import validate_stage
 
         if invocation.get("attempt_index", 0):
@@ -77,7 +77,7 @@ class ModelGateway:
             from podgen.runtime.evaluation.invocation.tool_gateway import invoke_tools
 
             try:
-                return invoke_tools(
+                text, response = invoke_tools(
                     self,
                     invocation,
                     profile,
@@ -87,6 +87,11 @@ class ModelGateway:
                     guard=guard,
                     manifest_snapshot=manifest_snapshot,
                 )
+                if completion is not None:
+                    completion.response = response
+                elif response is not None:
+                    response.commit()
+                return text
             except ContractError as error:
                 self._fail(invocation, error.code, status="validation_failed")
         return self.invoke_once(

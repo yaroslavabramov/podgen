@@ -17,6 +17,7 @@ from podgen.writing.projection_versions import manifest_version, script_handoff
 from . import author_material, source_tool_contract
 from .compiler import COMPILER_VERSION, compile_request
 from .contracts import RunFailure, run_manifest_ref
+from .journal_completion import StageCompletion
 from .profiles import stage_assignment
 from .review_repair import apply_anchor_repair, prepare_anchor_repair
 from .scripts import script_view
@@ -161,6 +162,7 @@ def execute_stage(
             record = journal.output(invocation)
             output = record["output"]
             break
+        completion = StageCompletion(journal, invocation)
         raw = gateway.invoke(
             invocation,
             profile,
@@ -168,6 +170,7 @@ def execute_stage(
             totals=charged,
             guard=guard,
             manifest_snapshot=manifest,
+            completion=completion,
         )
         repair_choices = None
         try:
@@ -178,6 +181,7 @@ def execute_stage(
             else:
                 raw = author_material.unwrap(raw, stage, manifest.get("role_projection_version"))
                 if isinstance(raw, author_material.MaterialRequest):
+                    completion.persist()
                     author_material.pause(
                         journal,
                         command,
@@ -198,8 +202,7 @@ def execute_stage(
                 if isinstance(error, RoleOutputError)
                 else [{"code": getattr(error, "code", "invalid_anchor_choices")}]
             )
-            journal.event(invocation, "output_validation_error", data={"details": details})
-            invocation = journal.transition(invocation, "validation_failed")
+            invocation = completion.reject(details=details)
             if stage == "review" and invocation["operation_kind"] == "role" and repair_review_anchors:
                 invocation = prepare_anchor_repair(
                     journal,
@@ -241,7 +244,7 @@ def execute_stage(
             semantic_acceptance=False,
             production_ready=False,
         )
-        invocation = journal.complete(record)
+        invocation = completion.accept(record)
     from .usage import attempt_usage
 
     used = attempt_usage(

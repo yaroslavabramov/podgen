@@ -16,6 +16,7 @@ from podgen.writing.projection_versions import manifest_version
 from . import source_tool_contract
 from .compiler import response_request
 from .contracts import RunFailure, run_manifest_ref
+from .journal_completion import StageCompletion
 from .plan_editing import stage as editing
 from .plan_target_recovery import apply_plan_target_repair
 from .planning_response import interpret_response, validate_planning
@@ -165,6 +166,7 @@ def execute_planning_stage(
     prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
     charged = {key: totals[key] + prior[key] for key in ("input", "output")}
     if invocation["status"] != "completed":
+        completion = StageCompletion(journal, invocation)
         raw = gateway.invoke(
             invocation,
             profile,
@@ -172,6 +174,7 @@ def execute_planning_stage(
             totals=charged,
             guard=guard,
             manifest_snapshot=manifest,
+            completion=completion,
         )
         repair_choices = None
         try:
@@ -185,12 +188,7 @@ def execute_planning_stage(
                 stage, reply, command, manifest, materials, references, candidate, editorial_inputs
             )
         except (ValidationError, ValueError, ContractError) as error:
-            journal.event(
-                invocation,
-                "output_validation_error",
-                data={"code": getattr(error, "code", "planning_output_validation_failed")},
-            )
-            journal.transition(invocation, "validation_failed")
+            completion.reject(code=getattr(error, "code", "planning_output_validation_failed"))
             raise RunFailure(
                 getattr(error, "code", "planning_output_validation_failed"),
                 run_id=command.run_id,
@@ -221,7 +219,7 @@ def execute_planning_stage(
             record["editorial_reply"] = reply
         if references is not None:
             record["wire_output"] = wire_output
-        invocation = journal.complete(record)
+        invocation = completion.accept(record)
     else:
         record = journal.output(invocation)
         if (

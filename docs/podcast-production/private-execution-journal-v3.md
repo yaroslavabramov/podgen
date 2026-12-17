@@ -151,11 +151,17 @@ per result and input set. The first denial blocks the entire result. A writer ma
 reuse the input decision of its checkpoint inside the same transaction until a
 privacy change invalidates it. Earlier or foreign sets still need their own check.
 
-A validated role result is published once as a complete semantic result, with an
-explicit execution provenance link. Draft import, accepted plan and finalization
-consume that result, not technical entry stubs. Publication is idempotent and can
-retry without repeating provider work. A failed semantic publication leaves the
-captured private result recoverable and does not mark it published/accepted.
+A physical provider receipt always commits before interpreting a turn. For a
+role using tools or dialogue, its logical reply carries the original role
+metadata and aggregate usage. A successful stage archives that view in the
+output checkpoint with the result and its provenance. A validation failure
+archives the view, reason and failed role together. The physical turn keeps its
+successful status. Standalone calls and material requests can still commit a
+reply before an output is available.
+
+If publication fails, recovery can reconstruct the role from the durable
+physical replies and tool results. No incomplete output becomes visible.
+Draft import, plan selection and finalization consume the committed result.
 
 ## Writing journal ownership
 

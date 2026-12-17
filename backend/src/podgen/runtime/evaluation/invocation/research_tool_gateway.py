@@ -16,6 +16,7 @@ from podgen.runtime.evaluation.invocation.research_continuation import (
 from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
 from podgen.runtime.evaluation.invocation.research_turn_request import normal_request, turn_request
 from podgen.runtime.evaluation.invocation.tool_execution import account_usage, execute_tool, parse_tool_calls
+from podgen.runtime.evaluation.journal_completion import final_response
 from podgen.runtime.evaluation.source_tool_contract import (
     anchored_research,
     quick_search,
@@ -23,7 +24,6 @@ from podgen.runtime.evaluation.source_tool_contract import (
     window_policy,
 )
 from podgen.runtime.models import research_window, web_search
-from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.research_resume import retained_turn
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.runtime.models.search_argument_errors import KEY as SEARCH_ARGUMENT_KEY
@@ -114,7 +114,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             input_tokens=usage["input"],
             output_tokens=None if usage["unknown"] else usage["known_output"],
         )
-        return gateway._output_text(root, response, web_search=search_enabled)
+        return gateway._output_text(root, response, web_search=search_enabled), None
     execution_contract = dict(
         contract, definitions=role_definitions(contract, root["stage"], profile.provider)
     )
@@ -267,27 +267,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 )
                 continue
             text = gateway._output_text(root, response, web_search=search_enabled)
-            final = deepcopy(response)
-            final["metadata"] = original["metadata"]
-            final["usage"] = dict(
-                input_tokens=usage["input"], output_tokens=None if usage["unknown"] else usage["known_output"]
-            )
-            phase = journal.publication(root)
-            phase.event(
-                "source_tools_final_response",
-                reply=WireReply(json.dumps(final, ensure_ascii=False, allow_nan=False).encode()),
-                data=dict(
-                    provider_response_id=final["id"], turn_index=index, turn_id=str(turn["invocation_id"])
-                ),
-            )
-            phase.transition(
-                "response_completed",
-                provider_id=final["id"],
-                input_tokens=usage["input"],
-                output_tokens=None if usage["unknown"] else usage["known_output"],
-            )
-            phase.commit()
-            return text
+            return text, final_response(journal, root, turn, response, original["metadata"], usage)
         checkpoints = [call for call in calls if call["name"] == "save_working_state"]
         # A batch may close with one state save after its reads; otherwise the save stands alone.
         alone = len(calls) == 1 or batched(execution_contract) and calls[-1] in checkpoints

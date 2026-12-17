@@ -9,6 +9,7 @@ from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation import author_material, local_readmission
 
 from .contracts import RunFailure
+from .journal_completion import StageCompletion
 from .reading_commission import ReadingInput, prepare
 from .reading_history import Revision
 from .reading_response import record_output, verify_record
@@ -64,6 +65,7 @@ def execute_reading_stage(
         if invocation["status"] == "completed":
             record = journal.output(invocation)
             break
+        completion = StageCompletion(journal, invocation)
         if invocation["attempt_kind"] == local_readmission.KIND:
             raw = local_readmission.saved_output(journal, invocation)
         else:
@@ -74,12 +76,14 @@ def execute_reading_stage(
                 totals={key: totals[key] + prior[key] for key in totals},
                 guard=guard,
                 manifest_snapshot=manifest,
+                completion=completion,
             )
         try:
             raw = author_material.unwrap(raw, stage, manifest.get("role_projection_version"))
             if isinstance(raw, author_material.MaterialRequest):
                 if command.editorial_terminal_cut:
                     raise ValueError("terminal_cut_requires_delete_or_decline")
+                completion.persist()
                 author_material.pause(
                     journal,
                     command,
@@ -94,8 +98,7 @@ def execute_reading_stage(
 
             record = record_output(journal, command, invocation, raw, manifest, materials, assignment)
         except (ValidationError, ValueError, ContractError) as error:
-            journal.event(invocation, "output_validation_error", data={"code": str(error)})
-            invocation = journal.transition(invocation, "validation_failed")
+            invocation = completion.reject(code=str(error))
 
             audit_failure = (
                 assignment.audit is not None
@@ -110,7 +113,7 @@ def execute_reading_stage(
                 run_id=command.run_id,
                 invocation_id=invocation["invocation_id"],
             ) from None
-        invocation = journal.complete(record)
+        invocation = completion.accept(record)
         break
 
     issued = verify_record(

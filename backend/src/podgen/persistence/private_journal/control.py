@@ -44,7 +44,10 @@ def validate(repo, tx, project, command, previous, rows):
             or state["provider_response_id"] != command.data.get("provider_response_id")
         ):
             raise Conflict("private_tool_reconciliation_mismatch")
-    if command.kind == "attempt_response" and (
+    logical_response = any(
+        view["payload"].get("event_kind") == "source_tools_final_response" for view in command.views
+    )
+    if (command.kind == "attempt_response" or logical_response) and (
         not previous
         or previous["active_attempt_id"] != command.attempt_id
         or previous["phase"] not in ("response_completed", "tool_running")

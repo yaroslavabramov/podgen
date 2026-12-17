@@ -70,6 +70,10 @@ def compile_checkpoint(phase, *, action):
     elif getattr(phase, "semantic_result", None) is not None:
         kind, status, step_id, index = "attempt_output", "completed", None, None
         operation = operation_id(phase.root["invocation_id"], "output")
+    elif "output_validation_error" in kinds and status == "validation_failed":
+        # The role rejected the content. The physical turn still succeeded.
+        kind, step_id, index = "attempt_failed", None, None
+        operation = operation_id(phase.root["invocation_id"], "output_validation_error")
     elif "source_tools_final_response" in kinds or (
         phase.owner is phase.journal
         and phase.state is not None
