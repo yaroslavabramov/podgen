@@ -24,7 +24,6 @@ REQUIRED = {
     "review": {"draft"},
     "revise": {"draft", "feedback"},
     "anchor-repair": {"draft", "feedback"},
-    "plan-target-repair": {"candidate", "plan_review"},
 }
 REQUIRED.update(
     {
@@ -99,12 +98,9 @@ def validate_preview_snapshots(
         candidate = planning_snapshot(
             candidate_view(inputs["candidate"], projection_version=projection_version)
         )
-        if stage == "plan-target-repair":
-            review.validate_context(candidate, material_locators=materials.material_catalog)
-        else:
-            review.validate_against(candidate, material_locators=materials.material_catalog)
-            if review.decision != "revise":
-                raise ContractError("preview_plan_revision_not_required")
+        review.validate_against(candidate, material_locators=materials.material_catalog)
+        if review.decision != "revise":
+            raise ContractError("preview_plan_revision_not_required")
     if inputs.get("feedback") is not None:
         from podgen.writing.fact_review import FactFeedback
 

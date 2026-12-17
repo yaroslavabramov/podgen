@@ -12,7 +12,7 @@ file; related source variants remain conditional sections in that file.
 | Listener / factual reading | `listener-review.md` / `fact-review.md` |
 | Repeated listener / factual reading | `revision-verification.md` / `fact-verification.md` |
 | Single-editor historical workflow | `script-editor.md` / `script-revision.md` |
-| Script / plan address repair | `anchor-repair.md` / `plan-target-repair.md` |
+| Script address repair | `anchor-repair.md` |
 
 `common.md`, `solo.md`, `dialogue.md` and the three substantial research blocks
 are shared only where explicitly included. `durable-tools.md` owns operational

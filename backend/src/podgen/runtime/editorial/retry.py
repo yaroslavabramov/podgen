@@ -57,7 +57,7 @@ def prepare_retry(journal, parent, request, attempt_kind, *, metadata=None, **de
 def lineage(journal, root):
     """Operational parents supply receipts only; independent editorial repairs use their own origin."""
     result, seen = [root], {root["invocation_id"]}
-    retries = {"credit_retry", "input_budget_retry", "total_input_retry", "technical_retry"}
+    retries = {"total_input_retry", "technical_retry"}
     if root["attempt_kind"] not in retries:
         return result
     rows = {row["invocation_id"]: row for row in journal.attempts(root["run_id"], root["stage"])}

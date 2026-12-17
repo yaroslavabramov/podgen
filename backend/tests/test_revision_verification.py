@@ -10,7 +10,7 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
 from podgen.runtime.editorial.role_schema import response_schema
-from podgen.runtime.editorial.wire_budget import check_visible, visible_sizes
+from podgen.runtime.editorial.wire_budget import visible_sizes
 from podgen.runtime.requests.role_request import compile_reading_request
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.projections import CONTRACT
@@ -60,7 +60,6 @@ def test_native_snow_recheck_contains_a_reconstructable_script_and_actual_editor
         audience=edit["audience"],
         revision_comparison=comparison,
     )
-    check_visible(request, CONTRACT)
     visible = payload(request)
     assert [r["text"] for r in visible["script"]["utterances"]] == [r["text"] for r in current["utterances"]]
     result = visible.pop("revision_check")

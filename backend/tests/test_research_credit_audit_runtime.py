@@ -215,10 +215,10 @@ def test_research_credit_resume_persists_full_audit_and_replays_without_provider
             run("credit_refusal")
         root = journal.invocation(command.run_id, target_stage)
         assert refused and root["status"] == "failed"
-        run("credit_recovery_and_recheck", retry_credit_refusal=root["invocation_id"])
+        run("credit_recovery_and_recheck")
         retry = journal.invocation(command.run_id, target_stage)
         assert retry["status"] == "completed"
-        assert retry["attempt_kind"] == "credit_retry"
+        assert retry["attempt_kind"] == "technical_retry"
         with pytest.raises(ContractError, match="invalid_multipart_user_payload"):
             request_payload(journal.request(retry))
         if target_stage == "fact-review":

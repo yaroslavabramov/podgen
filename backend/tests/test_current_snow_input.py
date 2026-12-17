@@ -8,11 +8,9 @@ from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.editorial.profiles import create_profile, load_profile
-from podgen.runtime.editorial.wire_budget import check_visible
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences
-from podgen.writing.projections import CONTRACT
 from tests.historical_preview import replay_preview as preview_request
 from tests.independent_planner_provider import IndependentPlannerProvider
 from tests.support.current_snow_input import ROOT, source_file
@@ -191,7 +189,6 @@ def test_current_snow_informed_cli_and_every_role_receive_the_assignment(repo, s
             .instructions("plan-review" if stage == "plan-review-revised" else stage, materials.format)
             .body
         )
-        check_visible(body, CONTRACT)
     for stage in ("reader-review", "fact-review"):
         body = preview_request(uuid4(), stage, parsed_profile, materials, draft=provider.script)
         visible = payload(body)
@@ -215,4 +212,3 @@ def test_current_snow_informed_cli_and_every_role_receive_the_assignment(repo, s
             assert [card["claim"] for card in visible["support"]] == [
                 card["claim"] for card in data["dossier"]["knowledge_cards"]
             ]
-        check_visible(body, CONTRACT)

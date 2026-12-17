@@ -18,7 +18,7 @@ from tests.support.own_plan import own_dataset as own_dataset
 from tests.support.v5_recovery import RecoveryProvider
 
 
-@pytest.mark.parametrize("mode", ["pending", "target", "anchor", "credit"])
+@pytest.mark.parametrize("mode", ["pending", "anchor", "credit"])
 def test_exact_v5_wire_survives_every_recovery_boundary(own_dataset, tmp_path, monkeypatch, mode):
     prefix, _, options, _, data, _, _, _, _, _ = admitted(legacy(), own_dataset, tmp_path, monkeypatch)
     create = WritingJournal.create_run
@@ -44,18 +44,14 @@ def test_exact_v5_wire_survives_every_recovery_boundary(own_dataset, tmp_path, m
             invoke(prefix, "run", **options)
         pending = journal.request(journal.invocation(options["run_id"], "plan-revise"))
     else:
-        assert invoke(prefix, "run", **options) == (2 if mode in ("target", "credit") else 0)
+        assert invoke(prefix, "run", **options) == (2 if mode == "credit" else 0)
     saved_manifest = deepcopy(journal.manifest(options["run_id"]))
     assert saved_manifest["role_projection_version"] == V5
     assert "writer_response_contract" not in saved_manifest
     assert saved_manifest[CATALOG_KEY] == refs.as_payload()
     resume = dict(run_id=options["run_id"], export_dir=tmp_path / "export")
-    if mode == "target":
-        resume["repair_plan_targets"] = journal.invocation(options["run_id"], "plan-review")["invocation_id"]
     if mode == "credit":
-        failed = journal.invocation(options["run_id"], "plan-revise")
-        pending = journal.request(failed)
-        resume["retry_credit_refusal"] = failed["invocation_id"]
+        pending = journal.request(journal.invocation(options["run_id"], "plan-revise"))
     assert invoke(prefix, "resume", **resume) == 0
     assert journal.manifest(options["run_id"]) == saved_manifest
     if pending:

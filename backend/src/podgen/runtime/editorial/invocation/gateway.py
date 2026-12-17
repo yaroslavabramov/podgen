@@ -133,7 +133,6 @@ class ModelGateway:
         prepared_phase=None,
         request_snapshot=None,
         manifest_snapshot=None,
-        input_limits=None,
         estimated_input=None,
     ):
         from .model_step import submit
@@ -168,7 +167,6 @@ class ModelGateway:
                 limits=limits,
                 totals=totals,
                 guard=guard,
-                input_limits=input_limits,
                 estimated_input=estimated_input,
             )
             receipt = self._archive_reply(invocation, reply, request[0], manifest_snapshot=manifest)

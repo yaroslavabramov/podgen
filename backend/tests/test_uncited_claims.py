@@ -119,21 +119,11 @@ class UncitedProvider(AuditProvider):
         return WireReply(json.dumps(envelope, ensure_ascii=False).encode())
 
 
-@pytest.mark.parametrize("version", [DELTA_VERSION, EVIDENCE_VERSION])
-def test_missing_evidence_reuse_recheck_and_replay(own_dataset, tmp_path, monkeypatch, version):
-    monkeypatch.setattr("podgen.runtime.editorial.manifest.CONSISTENCY_VERSION", version)
+def test_missing_evidence_reuse_recheck_and_replay(own_dataset, tmp_path, monkeypatch):
+    monkeypatch.setattr("podgen.runtime.editorial.manifest.CONSISTENCY_VERSION", EVIDENCE_VERSION)
     prefix, options, provider, journal = start(own_dataset, tmp_path, monkeypatch, UncitedProvider)
     run = options["run_id"]
-    result = invoke(prefix, "run", **options)
-    if version == DELTA_VERSION:
-        assert result == 2
-        parent = journal.invocation(run, "fact-review")
-        assert parent["status"] == "validation_failed"
-        previous = stages(provider)
-        assert resume(prefix, run, tmp_path, "--readmit-reading", str(parent["invocation_id"])) == 0
-        assert stages(provider)[len(previous)] == "revise-1"
-    else:
-        assert result == 0
+    assert invoke(prefix, "run", **options) == 0
     assert stages(provider).count("fact-review") == 2  # tool request and final response
     saved = journal.output(journal.invocation(run, "fact-review"))
     assert saved["wire_output"]["audit"]["claim_checks"][-1]["verdict"] == "supported"

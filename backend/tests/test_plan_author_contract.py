@@ -5,8 +5,6 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
-import pytest
-
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.contracts.writing import ActPlan, Ending
@@ -184,9 +182,8 @@ def test_actual_six_act_snow_author_and_dual_revision_wires_keep_support_not_rec
     assert plan == original and reader["important_limits"] == common["important_limits"]
 
 
-@pytest.mark.parametrize("repair_target", [False, True])
 def test_ordinary_new_plan_review_revision_author_and_dual_revision_without_obligation_fields(
-    own_dataset, tmp_path, monkeypatch, repair_target
+    own_dataset, tmp_path, monkeypatch
 ):
     prefix, _, own, _, _ = prepare(own_dataset, "snow-pump", tmp_path, monkeypatch)
     own["review_mode"] = "independent-readings/1"
@@ -194,27 +191,9 @@ def test_ordinary_new_plan_review_revision_author_and_dual_revision_without_obli
     initial = current_planner_reply(old)
     script = json.loads((FIXTURES / "scripts/snow-draft.json").read_text())
     provider = CurrentPlanProvider(("revise", "keep"))
-    provider.break_target = repair_target
     provider.upstream = QuestionFlowProvider(initial, script, "Как проверить основания решения?")
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
-    assert invoke(prefix, "run", **own) == (2 if repair_target else 0)
-    if repair_target:
-        journal = WritingJournal(own_dataset[0], own_dataset[1])
-        failed = journal.invocation(own["run_id"], "plan-review")
-        assert (
-            invoke(
-                prefix,
-                "resume",
-                run_id=own["run_id"],
-                repair_plan_targets=failed["invocation_id"],
-                export_dir=tmp_path / "export",
-            )
-            == 0
-        )
-        assert [attempt["attempt_kind"] for attempt in journal.attempts(own["run_id"], "plan-review")] == [
-            "role",
-            "plan_target_repair",
-        ]
+    assert invoke(prefix, "run", **own) == 0
     views = {body["metadata"]["podgen_stage"]: payload(body) for body in provider.requests}
     assert {"plan-revise", "plan-review-revised", "revise-1", "fact-review-1"} <= set(views)
     assert "limitations_to_voice" not in views["plan"]["assignment"]

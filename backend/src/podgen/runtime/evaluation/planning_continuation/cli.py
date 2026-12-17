@@ -13,7 +13,7 @@ from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.planning_continuation.manifest import create
 from podgen.runtime.editorial.planning_continuation.source import build_command, verify
 from podgen.runtime.editorial.profiles import load_profile
-from podgen.runtime.editorial.wire_budget import check_visible, visible_sizes
+from podgen.runtime.editorial.wire_budget import visible_sizes
 
 from ..export import export_run
 from ..preview import preview_request
@@ -74,7 +74,6 @@ def prepare(repo, command, directory):
             candidate=candidate["output"],
             plan_review=review["output"],
         )
-        check_visible(body, command.input_contract)
         result = export_run(repo, command.project_id, command.run_id, directory)
         path = Path(directory) / "plan-revise-preview.json"
         path.write_text(

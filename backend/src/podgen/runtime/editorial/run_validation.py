@@ -24,12 +24,11 @@ from .workflow import stages_for
 
 
 def validate(command, manifest, materials, *, compiler_version):
-    if command.input_contract == "editorial-role-packets/1":
-        from .wire_budget import validate_manifest_budget
-
-        if manifest.get("input_contract") != command.input_contract:
-            raise ContractError("role_input_contract_changed")
-        validate_manifest_budget(manifest)
+    if (
+        command.input_contract == "editorial-role-packets/1"
+        and manifest.get("input_contract") != command.input_contract
+    ):
+        raise ContractError("role_input_contract_changed")
 
     author_plan.from_manifest(manifest)
     prompt_cache.from_manifest(manifest)

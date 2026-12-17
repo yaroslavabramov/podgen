@@ -23,7 +23,6 @@ def test_production_model_registration_requires_its_provider_and_the_canonical_e
         ("reader-review", "gpt-6.1-terra", "openai"),
         ("fact-review", "gpt-6.1-terra", "openai"),
         ("anchor-repair", "gpt-6.1-terra", "openai"),
-        ("plan-target-repair", "gpt-6.1-terra", "openai"),
     ):
         profile = copy(template)
         profile.model_revision_or_alias = model

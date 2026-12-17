@@ -115,7 +115,7 @@ class BehaviorProfile:
     def instructions(self, role, format, *, sources="cards"):
         if self.prompt_source == "current":
             return load_role(role, format, sources=sources)
-        if role in ("anchor-repair", "plan-target-repair"):
+        if role == "anchor-repair":
             entry = self.resources["repairs"][role]
         elif role in (
             "reader-review",
@@ -166,9 +166,7 @@ class BehaviorProfile:
             provider = "anthropic" if model == "claude-opus-5-5" else "openai"
             if profile.provider != provider:
                 raise ContractError("behavior_model_profile_mismatch", stage)
-            validation_stage = {"anchor-repair": "review", "plan-target-repair": "plan-review"}.get(
-                stage, stage
-            )
+            validation_stage = "review" if stage == "anchor-repair" else stage
             validate_profile(profile, validation_stage)
         if (
             profile.model_revision_or_alias != model

@@ -9,7 +9,6 @@ import pytest
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial import planning_stage, script_revision
 from podgen.runtime.editorial.request_payload import request_payload
-from podgen.runtime.editorial.wire_budget import check_visible, visible_sizes
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.requests.cache_layout import BREAKPOINT
@@ -186,10 +185,6 @@ def test_all_parts_are_visible_to_budget_and_counting_and_duplicates_fail_explic
         prompt_cache_layout=prompt_cache.VERSION,
     )
     assert request_payload(body) == semantic
-    size = visible_sizes(body)["total"]
-    with pytest.raises(ContractError, match="role_visible_byte_budget_exceeded"):
-        check_visible(body, "editorial-role-packets/1", max_visible_bytes=size - 1)
-    check_visible(body, "editorial-role-packets/1", max_visible_bytes=size)
     bad = deepcopy(body)
     bad["input"][0]["content"].append(dict(type="input_text", text='{"output_language":"en"}'))
     with pytest.raises(ContractError, match="duplicate_multipart_payload_field"):

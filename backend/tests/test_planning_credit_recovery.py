@@ -50,8 +50,6 @@ def test_cli_planning_retry_keeps_paid_plan_and_exact_frozen_inputs(
         "resume",
         "--run-id",
         str(command.run_id),
-        "--retry-credit-refusal",
-        str(target["invocation_id"]),
         "--export-dir",
         str(tmp_path / "export"),
     ]

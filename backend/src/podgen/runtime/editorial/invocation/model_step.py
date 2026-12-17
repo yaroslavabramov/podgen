@@ -8,10 +8,10 @@ from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.web_search import context_limit
 from podgen.writing.projections import CONTRACT
 
-from .. import call_usage, input_budget_recovery, wire_budget
+from .. import call_usage, wire_budget
 
 
-def _prepare(phase, profile, manifest, request, input_limits, estimated_input):
+def _prepare(phase, profile, manifest, request, estimated_input):
     row = phase.invocation
     body, record = request
     stage = body["metadata"].get("podgen_stage", row.get("stage"))
@@ -27,20 +27,9 @@ def _prepare(phase, profile, manifest, request, input_limits, estimated_input):
             and context.get("role_projection_version") != manifest["role_projection_version"]
         ):
             raise ContractError("role_projection_version_mismatch")
-    if input_limits is None:
-        input_limits = input_budget_recovery.effective_limits(phase.owner, row, manifest=manifest)
-    local = wire_budget.resolved_limits(input_limits, profile)
-    if contract == CONTRACT:
-        sizes = wire_budget.visible_sizes(body)
-        phase.event("role_input_measurement", data=dict(visible_bytes=sizes, limits=local))
-        if local["visible_bytes"] is not None and sizes["total"] > local["visible_bytes"]:
-            raise ContractError("role_visible_byte_budget_exceeded")
-    elif contract is not None:
+    if contract not in (None, CONTRACT):
         raise ContractError("unknown_role_input_contract")
     size = estimated_input if estimated_input is not None else wire_budget.estimate_input(body)
-    if contract == CONTRACT and size > local["input_tokens"]:
-        phase.transition("validation_failed", input_tokens=size)
-        raise ContractError("role_input_token_budget_exceeded")
     if size + profile.output_limit > context_limit(body, profile):
         raise ContractError("context_capacity_exceeded")
     return size, stage
@@ -62,13 +51,11 @@ def _reserve(gateway, body, manifest, stage, limits, totals, size, output):
     return cost, ceiling - cost
 
 
-def submit(
-    gateway, phase, profile, request, manifest, *, limits, totals, guard, input_limits, estimated_input
-):
+def submit(gateway, phase, profile, request, manifest, *, limits, totals, guard, estimated_input):
     row, body = phase.invocation, request[0]
     size = None
     try:
-        size, stage = _prepare(phase, profile, manifest, request, input_limits, estimated_input)
+        size, stage = _prepare(phase, profile, manifest, request, estimated_input)
         cost, remaining = _reserve(gateway, body, manifest, stage, limits, totals, size, profile.output_limit)
         provider = gateway.provider_factory(profile)
     except AccessDenied:

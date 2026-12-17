@@ -32,9 +32,6 @@ def test_every_actual_role_request_has_only_supported_reference_nodes(tmp_path, 
     broken_reader = deepcopy(reader)
     broken_reader["findings"][0]["anchors"][0]["utterance_index"] = 999
     values["anchor-repair"] = dict(draft=script, feedback=broken_reader)
-    broken_plan_review = deepcopy(review)
-    broken_plan_review["findings"][0]["targets"] = ["/missing/path"]
-    values["plan-target-repair"] = dict(candidate=plan, plan_review=broken_plan_review)
     for stage, inputs in values.items():
         body = preview_request(uuid4(), stage, profile, materials, **inputs)
         assert_reference_nodes(body["text"]["format"]["schema"])

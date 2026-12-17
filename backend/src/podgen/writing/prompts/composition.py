@@ -20,10 +20,9 @@ ROLES = {
     "revision-verification": "revision-verification",
     "fact-verification": "fact-verification",
     "anchor-repair": "anchor-repair",
-    "plan-target-repair": "plan-target-repair",
 }
 ORDINARY = {"draft", "review", "revise", "plan", "plan-review", "plan-revise"}
-PASSTHROUGH = {"reader-review", "revision-verification", "anchor-repair", "plan-target-repair"}
+PASSTHROUGH = {"reader-review", "revision-verification", "anchor-repair"}
 
 
 def read(path, *, historical=False):

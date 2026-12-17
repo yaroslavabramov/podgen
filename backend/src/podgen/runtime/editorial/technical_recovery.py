@@ -20,6 +20,7 @@ def _recover(journal, rows, gateway, load_profile, guard):
         if not request.get("provider_response_id"):
             return None
     elif reason not in {
+        "credit_refusal",
         "schema_refusal",
         "submission_acknowledgement_unknown",
         "response_not_retrievable",
@@ -75,16 +76,11 @@ def _recover(journal, rows, gateway, load_profile, guard):
 
 
 def resume_current(journal, command, *, gateway, load_profile, guard, attempts):
-    from .local_readmission import authorize as readmit
-    from .local_readmission import readmissible_access_refusal
-
     for _, group in groupby(attempts, key=itemgetter("stage")):
         rows = list(group)
         current = rows[-1]
         if current["status"] == "completed":
             continue
-        if readmissible_access_refusal(current):
-            return readmit(journal, command, current["invocation_id"], guard=guard)
         if current["status"] not in STATES:
             return None
         try:

@@ -10,7 +10,6 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.recheck_request import semantic_request
 from podgen.runtime.editorial.request_payload import request_payload
@@ -19,6 +18,7 @@ from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.writing.fact_review import FactFeedback
 from podgen.writing.projections import CONTRACT, indexed_draft
 from tests.recheck_repair_cases import RepairJournal, ref
+from tests.support.source_tool_recovery import retry_refused
 from tests.support.source_tool_runtime import call, setup
 
 
@@ -125,7 +125,7 @@ def recovered_repair(monkeypatch):
 
         with pytest.raises(RunFailure):
             invoke(root)
-        retry = authorize_credit_retry(journal, root["run_id"], root["invocation_id"], guard=lambda: None)
+        retry = retry_refused(journal, root)
         assert json.loads(invoke(retry)) == rejected
     assert [int(x["metadata"]["podgen_source_turn"]) for x in sent] == [*range(10), 9]
     assert len(corpus.calls) == 9

@@ -35,13 +35,12 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
             guard=guard,
             manifest_snapshot=manifest_snapshot,
         )
-    from podgen.runtime.editorial.source_tool_recovery import continuation, turn_input_policy
+    from podgen.runtime.editorial.source_tool_recovery import continuation
 
     start_turn, prefix_receipts = continuation(journal, root)
     manifest_snapshot = (
         manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
     )
-    input_policy = turn_input_policy(journal, root, manifest=manifest_snapshot)
     original, original_record = journal.execution.take_first_start(root) or journal.request_snapshot(root)
     allowed_choices = {"auto"}
     if (
@@ -63,7 +62,6 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         totals=totals,
         guard=guard,
         manifest=manifest_snapshot,
-        input_policy=input_policy,
         original_record=original_record,
     )
     call_ids = {record["data"]["call_id"] for record in prefix_receipts}

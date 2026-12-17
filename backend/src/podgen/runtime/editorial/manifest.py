@@ -44,7 +44,6 @@ from .reading_workflow import VERSION, base_stage, independent
 from .role_schema import stage_schema
 from .script_revision import schemas as revision_schemas
 from .script_revision import supports as supports_revision
-from .wire_budget import input_budget_for_profile
 from .workflow import profile_for, prompt_stage, stages_for
 
 
@@ -286,12 +285,8 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             manifest[SELECTION_KEY] = selection
         if offered("draft", behavior.projection):
             manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
-        manifest["role_input_budget"] = input_budget_for_profile(behavior.name, model_window=bool(research))
     if command.plan_mode == "own-plan":
         manifest["plan_review_target_catalog"] = "planning-output-pointers-v1"
-        manifest["plan_target_repair_instructions"] = asdict(
-            behavior.instructions("plan-target-repair", materials.format)
-        )
     saved = journal.create_run(command, manifest)
     if assignments is not None and saved is manifest:
         # Only a newly inserted manifest owns empty stages. A resumed run uses

@@ -37,7 +37,7 @@ class CurrentResources(Mapping):
                 )
             }
         if key == "repairs":
-            return {role: entry(role) for role in ("anchor-repair", "plan-target-repair")}
+            return {role: entry(role) for role in ("anchor-repair",)}
         if key == "craft_ru":
             return hashlib.sha256(composition.read("style-reference-ru.md").encode()).hexdigest()
         raise KeyError(key)

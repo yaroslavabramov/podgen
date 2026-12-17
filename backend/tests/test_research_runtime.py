@@ -7,12 +7,12 @@ import httpx2
 import pytest
 
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.source_tool_trace import successful_read_passages
 from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_recovery import retry_refused
 from tests.support.source_tool_runtime import call, final
 
 
@@ -156,7 +156,7 @@ def test_credit_retry_after_two_reads_preserves_exact_failed_request_and_receipt
         parent = journal.root.copy()
         paid = attempt_usage(journal, parent, profile.output_limit)
         assert paid == dict(input=200, output=20)
-        child = authorize_credit_retry(journal, parent["run_id"], parent["invocation_id"], guard=lambda: None)
+        child = retry_refused(journal, parent)
         assert invoke(gateway, child, profile, limits, totals=paid) == '{"answer":"done"}'
     assert [int(body["metadata"]["podgen_source_turn"]) for body in sent] == [0, 1, 2, 2, 3]
     assert {k: v for k, v in sent[2].items() if k != "metadata"} == {
@@ -299,7 +299,7 @@ def test_real_database_operational_retry_keeps_parent_receipts_and_exact_request
             invoke(gateway, root, profile, limits)
         parent = journal.invocation(command.run_id, "draft")
         paid = attempt_usage(journal, parent, profile.output_limit)
-        child = authorize_credit_retry(journal, command.run_id, parent["invocation_id"], guard=lambda: None)
+        child = retry_refused(journal, parent)
         from podgen.runtime.models.responses_wire import responses_request
 
         failed_request = responses_request(journal.request(child))

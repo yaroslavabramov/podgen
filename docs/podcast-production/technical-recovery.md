@@ -15,7 +15,7 @@ response, conversation or tool results needed by the unfinished stage.
 | Complete local reply | Validate the saved reply against the request and continue. |
 | Known remote ID | Retrieve it if the local reply is incomplete. A transient retrieval error stops this attempt. |
 | Lost acknowledgement or unavailable response | Ordinary foreground calls allow up to two technical replacements per stage. A temporary background reader needs its original response. |
-| Explicit provider credit refusal | The CLI can retry the refused invocation after credit becomes available. |
+| Explicit provider credit refusal | Resume replaces the refused request once credit is available. This counts as a technical replacement. |
 | Local spending limit reached | [Raise the limit](input-budget-recovery.md) before continuing. |
 | Rejected editorial output | Apply the relevant editorial repair rules. |
 

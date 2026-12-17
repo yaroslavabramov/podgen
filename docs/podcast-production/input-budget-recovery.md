@@ -25,16 +25,10 @@ For a local run, a larger limit can be supplied with the refused invocation ID.
 resume --run-id RUN_UUID --retry-total-input-budget REFUSED_INVOCATION_UUID --max-total-usd 8
 ```
 
-## Local input limits
+## Request size
 
-The CLI can raise a per-request input limit after local refusal. The allowance
-applies to the blocked request and its retries. The next tool turn uses its
-own limits. Model capacity and output limits still apply.
-
-```sh
-resume --run-id RUN_UUID --retry-input-budget REFUSED_INVOCATION_UUID \
-  --max-visible-bytes 262144 --max-input-tokens 65536
-```
+Each request must fit the model's context window together with its output
+allowance. There is no separate local limit on request bytes or tokens.
 
 Unpriced local runs use token ceilings. The corresponding CLI option is
 `--retry-total-input-budget REFUSED_INVOCATION_UUID --max-total-input-tokens N`.

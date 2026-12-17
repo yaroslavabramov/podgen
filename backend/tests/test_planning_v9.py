@@ -10,13 +10,7 @@ from pydantic import ValidationError
 from podgen.domain.canonical import digest
 from podgen.runtime.editorial import script_revision
 from podgen.runtime.editorial.role_schema import response_schema
-from podgen.writing.plan_targets import (
-    PlanTargetChoice,
-    PlanTargetChoices,
-    PlanTargetRepair,
-    allowed_review_targets,
-)
-from podgen.writing.planning_roles import PlanReviewOutput
+from podgen.writing.plan_targets import allowed_review_targets
 from podgen.writing.planning_v9 import PlanningOutputV9
 from podgen.writing.planning_versions import planning_model, planning_snapshot
 from podgen.writing.projection_versions import V8, V9
@@ -63,25 +57,9 @@ def test_both_plan_shapes_roundtrip_without_slicing_or_filling_legacy_fields():
         planning_snapshot(ambiguous)
 
 
-def test_final_moment_is_addressable_and_selection_repair_preserves_the_judgment():
-    data = fixture()
-    candidate = planning_snapshot(selected(data[2]))
-    review = deepcopy(data[-1])
-    review["findings"][0]["targets"] = ["/plan/ending/nonexistent"]
-    parsed = PlanReviewOutput.model_validate(review)
-    repair = PlanTargetRepair.build(candidate, parsed, data[0].material_catalog)
+def test_final_moment_is_addressable():
+    candidate = planning_snapshot(selected(fixture()[2]))
     assert "/plan/ending/last_moment" in allowed_review_targets(candidate.model_dump(mode="json"))
-    fixed = repair.apply(
-        PlanTargetChoices(
-            choices=[
-                PlanTargetChoice(
-                    target_id=repair.invalid[0].target_id, selected_path="/plan/ending/last_moment"
-                )
-            ]
-        )
-    )
-    assert fixed.findings[0].observation == parsed.findings[0].observation
-    assert fixed.findings[0].targets == ["/plan/ending/last_moment"]
 
 
 def test_writer_handoff_separates_whole_answer_and_selected_final_moment():

@@ -112,7 +112,7 @@ def preview_request(
         messages_tool_policy=messages_tool_policy,
         verification_pin=verification_pin,
     )
-    if stage in ("anchor-repair", "plan-target-repair"):
+    if stage == "anchor-repair":
         return compile_repair(context, inputs)
     if stage in ALL_READING_STAGES:
         return compile_reading(context, inputs, reader_response_transport)

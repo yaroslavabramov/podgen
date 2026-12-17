@@ -29,14 +29,13 @@ class RecoveryProvider(CurrentPlanProvider):
             ]
         )
         self.upstream = QuestionFlowProvider(initial, script, "The accepted question remains whole?")
-        self.break_target = mode == "target"
         self.responses = {}
 
     def submit(self, body, *, client_request_id):
         reply = super().submit(body, client_request_id=client_request_id)
         stage = body["metadata"]["podgen_stage"]
         # Include actual short material refs in the review and its repaired version.
-        if stage.startswith("plan-review") and body["text"]["format"]["name"] != "plan_target_choices":
+        if stage.startswith("plan-review"):
             response = json.loads(reply.body)
             content = response["output"][0]["content"][0]
             review = json.loads(content["text"])

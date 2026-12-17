@@ -120,33 +120,6 @@ raw `wire_output` keeps the reviewer's own citations, and
 repeats the same deterministic normalization. Under `/2` a retained decision that
 omits frozen evidence is rejected with `audit_retained_evidence_missing`.
 
-#### Local readmission of a saved `/2` rejection
-
-`resume --readmit-reading INVOCATION_UUID` admits the rejected current reading
-again under its successor contract without a provider call. It is eligible only
-for the latest attempt of a reading stage, in `validation_failed`, with a complete
-saved provider response and exactly one `output_validation_error` whose code and
-the run's pin have a declared successor. The only one declared is
-`audit_retained_evidence_missing` under `decision-findings/2`, readmitted under
-`decision-findings/3`. Another reported error, a missing or incomplete response,
-or a non-current attempt is refused with `local_readmission_not_eligible` or
-`local_readmission_not_current`.
-
-The grant is a new attempt `local_readmission` (`local-readmission/1`) of the
-parent's operation kind. Its request record repeats the parent's request and
-context with new identity metadata and stores the actor, target, failure event,
-pinned and successor contracts, and a single-use limit. The parent attempt, its
-paid usage and its rejection stay unchanged, as does the manifest pin. The
-readmission reuses the parent's exact saved response text; an anchor-selection
-parent replays its saved choices against the original rejected review. Its own
-usage is zero. Commission, current evidence and source reads belong to the
-parent lineage. The completed report records `reading_audit.admission_contract`.
-Every replay re-derives the grant from the parent before trusting the report. A
-second readmission or another failure of the readmitted response is not retried.
-
-Offline checks: `backend/tests/test_fact_admissibility.py` and the PostgreSQL run
-`backend/tests/test_local_readmission.py`.
-
 ## Shared packet memory projection
 
 The first shared projection is pinned as `reading_audit_memory_projection=shared-packet-evidence/1`. A previous packet-evidence reference is projected to `from_review=current` and the matching current `B` alias only when full canonical content (including supports), its hash, and all frozen source selectors (document identity, ref, hash and exact ranges) match. Evidence numbering alone or equal text alone is insufficient. A shared packet excerpt is not repeated in model-facing `previous_evidence`. The complete previous report, evidence and original provenance remain immutable; the new binding records the prior-report hash, exact old-reference-to-current-B mapping, and current packet fingerprint. Actual delivered packet evidence is checked against that fingerprint before persistence and on replay.
@@ -223,12 +196,6 @@ It must reassess the decision or retire it with grounds. Blanket confirmation
 cannot clear it. This recovery never approves a script, invents a citation,
 changes a finding's basis or excuses a missing reference for a contradiction.
 
-A saved `/4` first fact review rejected with `audit_verdict_evidence_missing`
-can use `resume --readmit-reading INVOCATION_UUID` under the same conditions.
-The grant binds the original response to the new admission rules. The run keeps
-its original prompts, provider schemas and rejection history. A completed
-readmission replays locally and the subsequent review receives the outstanding
-decision. Tests live in `backend/tests/test_uncited_claims.py`.
 
 ## Bounded recheck evidence
 

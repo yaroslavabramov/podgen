@@ -10,13 +10,11 @@ from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial import reading_stage, stage
 from podgen.runtime.editorial.reading_cycle import combine
-from podgen.runtime.editorial.wire_budget import check_visible
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.writing import source_passages
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projection_versions import V8, V9
-from podgen.writing.projections import CONTRACT
 from tests.revision_cases import composition, scope
 from tests.source_excerpt_cases import (
     Captured,
@@ -102,7 +100,6 @@ def test_actual_release_and_first_draft_keep_all_selected_sources_and_replay_an_
     )
     assert preview == live
     assert_sources(live, materials, chosen)
-    check_visible(live, CONTRACT, max_visible_bytes=manifest["role_input_budget"]["visible_bytes"])
     old = deepcopy(manifest)
     old.pop(source_passages.KEY)
     replay = preview_request(
@@ -218,7 +215,6 @@ def test_actual_initial_and_later_rewrites_match_preview_and_keep_the_same_fact_
                 task.pop("support_refs", None)
         assert view == previous
         assert live["text"] == legacy["text"] and live["instructions"] == legacy["instructions"]
-        check_visible(live, CONTRACT, max_visible_bytes=manifest["role_input_budget"]["visible_bytes"])
     assert (plan, script, reader, fact) == before
 
 

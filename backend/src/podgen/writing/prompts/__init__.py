@@ -34,10 +34,6 @@ def load_anchor_repair_instructions():
     return load_role("anchor-repair")
 
 
-def load_plan_target_repair_instructions():
-    return load_role("plan-target-repair")
-
-
 def role_instructions(stage: Stage, format: Format):
     return load_role(stage, format).body
 

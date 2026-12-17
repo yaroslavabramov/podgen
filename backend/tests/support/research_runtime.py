@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import httpx2
 
-from podgen.runtime.editorial.wire_budget import MODEL_WINDOW_BUDGET
 from podgen.runtime.requests.source_tool_contract import create
 from tests.support.source_tool_runtime import call as call
 from tests.support.source_tool_runtime import final as final
@@ -21,7 +20,7 @@ def research_setup(monkeypatch):
     body["tools"] = contract["definitions"]
     body["metadata"]["podgen_prompt_cache_layout"] = "research-role-prefix/2"
     journal.root["request_record_id"] = journal.store_request(body)
-    journal.snapshot.update(source_tool_contract=contract, role_input_budget=MODEL_WINDOW_BUDGET)
+    journal.snapshot.update(source_tool_contract=contract)
     corpus.material_resolver = None
     return journal, profile, limits, corpus
 

@@ -24,7 +24,7 @@ class CreditProvider:
         self.requests = inner.requests
 
     def submit(self, body, *, client_request_id):
-        operation = {"anchor_choices": "anchor_repair", "plan_target_choices": "plan_target_repair"}.get(
+        operation = {"anchor_choices": "anchor_repair"}.get(
             body["text"]["format"]["name"], "role"
         )
         if body["metadata"]["podgen_stage"] == self.stage and operation == self.operation and self.remaining:

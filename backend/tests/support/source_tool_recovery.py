@@ -38,9 +38,7 @@ class Server:
 def prepare(monkeypatch, mode):
     journal, profile, limits, corpus = setup(monkeypatch)
     if mode == "budget":
-        journal.snapshot.update(
-            input_contract=CONTRACT, role_input_budget=dict(visible_bytes=1000000, input_tokens=200)
-        )
+        journal.snapshot.update(input_contract=CONTRACT)
         journal.records[journal.root["request_record_id"]]["context"] = {"role_input_contract": CONTRACT}
     server = Server(mode)
 
@@ -55,3 +53,9 @@ def invoke(gateway, row, profile, limits, totals=None):
     return gateway.invoke(
         row.copy(), profile, limits=limits, totals=totals or dict(input=0, output=0), guard=lambda: None
     )
+
+
+def retry_refused(journal, row):
+    from podgen.runtime.editorial.retry import failed_request, prepare_retry
+
+    return prepare_retry(journal, row, failed_request(journal, row), "technical_retry")

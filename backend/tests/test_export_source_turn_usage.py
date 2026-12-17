@@ -5,18 +5,16 @@ import pytest
 
 from podgen.runtime.editorial import model_turns
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.support.export_source_turn_usage import export_saved
-from tests.support.source_tool_recovery import invoke, prepare
+from tests.support.source_tool_recovery import invoke, prepare, retry_refused
 
 
 @pytest.mark.parametrize(
     "mode,expected_input,expected_output,unknown",
     [
         ("complete", 550, 30, False),
-        ("budget", 100, 10, False),
         ("credit", 100, 10, False),
         ("unknown", 450, 10, True),
     ],
@@ -64,9 +62,7 @@ def test_actual_export_credit_retry_counts_parent_paid_turn_once(monkeypatch, tm
         original = journal.root.copy()
         before = export_saved(journal, tmp_path / "before", monkeypatch)
         assert (before["input_tokens"], before["output_tokens_known"]) == (100, 10)
-        retry = authorize_credit_retry(
-            journal, original["run_id"], original["invocation_id"], guard=lambda: None
-        )
+        retry = retry_refused(journal, original)
         assert invoke(gateway, retry, profile, limits, dict(input=100, output=10)) == '{"answer":"done"}'
     result = export_saved(journal, tmp_path / "after", monkeypatch)
     assert (result["input_tokens"], result["output_tokens_known"]) == (550, 30)

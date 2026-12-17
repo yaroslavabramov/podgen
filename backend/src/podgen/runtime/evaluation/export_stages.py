@@ -41,15 +41,6 @@ def export_stages(journal, archive, result, write_json, directory):
         if not attempts:
             continue
         for invocation in attempts:
-            if invocation["attempt_kind"] == "plan_target_repair":
-                result["additional_conditions"].append(
-                    dict(
-                        kind="plan-target-repair-v1",
-                        stage=stage,
-                        invocation_id=str(invocation["invocation_id"]),
-                        source_invocation_id=str(invocation["parent_invocation_id"]),
-                    )
-                )
             base = Path("archive") / stage
             if invocation["attempt_index"]:
                 base /= f"attempt-{invocation['attempt_index']}"

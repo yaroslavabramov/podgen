@@ -207,71 +207,6 @@ def test_default_real_runtime_and_resume_are_projected(repo, editorial):
     )
 
 
-def test_token_guard_refuses_before_submission(repo, editorial, monkeypatch):
-    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 32769)
-    project, data, _, shared, fixed, _ = editorial
-    profile = create_profile(repo, project, model="local-double", context_limit=1050000, output_limit=32768)
-    command = WritingRunCommand(
-        behavior_profile="existing/1",
-        review_mode="informed-v1",
-        run_id=uuid4(),
-        project_id=project,
-        actor_id=repo.actor_id,
-        case_id=data["assignment"]["key"],
-        author_ref=shared,
-        fixed_plan_input_ref=fixed,
-        writer_profile_ref=profile.ref,
-        reviewer_profile_ref=profile.ref,
-    )
-    provider = LocalProvider(tokens=32769)
-    from podgen.runtime.editorial.contracts import RunFailure
-
-    with pytest.raises(RunFailure, match="role_input_token_budget_exceeded"):
-        WritingService(repo, lambda _: provider).run(command)
-    assert not provider.requests
-
-
-def test_byte_guard_before_provider_construction(repo, editorial):
-    project, data, mapping, _, _, plan = editorial
-    data = deepcopy(data)
-    data["assignment"]["style_guidance"] = ["Осмысленный полный текст без усечения. " * 6000]
-    shared = import_shared(repo, project, data, mapping)
-    profile = create_profile(
-        repo,
-        project,
-        model="local-double",
-        context_limit=1050000,
-        output_limit=32768,
-        roles=["planner", "plan_reviewer"],
-    )
-    writer = create_profile(repo, project, model="local-double", context_limit=1050000, output_limit=32768)
-    command = WritingRunCommand(
-        behavior_profile="existing/1",
-        review_mode="informed-v1",
-        run_id=uuid4(),
-        project_id=project,
-        actor_id=repo.actor_id,
-        case_id=data["assignment"]["key"],
-        author_ref=shared,
-        writer_profile_ref=writer.ref,
-        reviewer_profile_ref=writer.ref,
-        plan_mode="own-plan",
-        planner_profile_ref=profile.ref,
-        plan_reviewer_profile_ref=profile.ref,
-    )
-    from podgen.runtime.editorial.contracts import RunFailure
-
-    constructed = []
-    with pytest.raises(RunFailure, match="role_visible_byte_budget_exceeded"):
-        WritingService(repo, lambda _: constructed.append(True)).run(command)
-    assert not constructed
-    journal = WritingJournal(repo, project)
-    invocation = journal.invocation(command.run_id, "plan")
-    assert invocation["status"] == "validation_failed"
-    payload = json.loads(journal.request(invocation)["input"][0]["content"][0]["text"])
-    assert payload["assignment"]["style_guidance"] == data["assignment"]["style_guidance"]
-
-
 def test_own_plan_uses_only_shared_packet_and_structured_creative_decisions(repo, editorial):
     project, data, _, shared, fixed, _ = editorial
     from tests.own_plan_provider import proposal
@@ -562,7 +497,7 @@ def test_pending_raw_resume_is_disabled_but_archive_preserved(repo, setup_writer
 def test_real_editorial_packets_bind_every_exact_source_and_fit(repo, scope, case):
     from podgen.persistence.editorial_staging import EditorialStaging
     from podgen.runtime.editorial.profiles import load_profile
-    from podgen.runtime.editorial.wire_budget import check_visible, visible_sizes
+    from podgen.runtime.editorial.wire_budget import visible_sizes
     from tests.historical_preview import replay_preview as preview_request
     from tests.support.writing_cli import ROOT as CORPUS
 
@@ -624,7 +559,6 @@ def test_real_editorial_packets_bind_every_exact_source_and_fit(repo, scope, cas
                 ],
             )
         body = preview_request(uuid4(), stage, parsed_profile, materials, **values)
-        check_visible(body, "editorial-role-packets/1")
         assert visible_sizes(body)["total"] < 128 * 1024
     plan = preview_request(uuid4(), "plan", parsed_profile, own)
     wire = json.dumps(plan, ensure_ascii=False)
@@ -710,10 +644,6 @@ def test_informed_cli_preview_and_keep_run_need_no_real_provider(repo, editorial
     journal = WritingJournal(repo, project)
     assert journal.manifest(run_id)["command"]["input_contract"] == "editorial-role-packets/1"
     assert journal.manifest(run_id)["command"]["limits"]["max_total_input_tokens"] == 196608
-    assert any(
-        event["event_kind"] == "role_input_measurement"
-        for event in journal.events(journal.invocation(run_id, "draft"))
-    )
 
 
 @pytest.mark.parametrize(
@@ -731,14 +661,6 @@ def test_informed_cli_preview_and_keep_run_need_no_real_provider(repo, editorial
                 fixed_ref="unread-fixed",
                 draft=Path("/unread-draft.json"),
                 feedback=Path("/unread-review.json"),
-            ),
-        ),
-        (
-            "plan-target-repair",
-            dict(
-                fixed_ref="unread-fixed",
-                candidate=Path("/unread-candidate.json"),
-                plan_review=Path("/unread-review.json"),
             ),
         ),
     ],

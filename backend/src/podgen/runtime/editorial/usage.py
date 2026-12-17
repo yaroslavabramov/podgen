@@ -4,29 +4,16 @@ from .provider_rejections import refused_without_generation
 
 
 def unsent_without_generation(row):
-    from .local_readmission import KIND
-
-    return row.get("attempt_kind") == KIND or (
+    return (
         row["status"] == "validation_failed"
         and not row.get("submitted")
-        and row.get("failure_code")
-        in (
-            "role_visible_byte_budget_exceeded",
-            "role_input_token_budget_exceeded",
-            "run_token_budget_exceeded",
-            "run_cost_budget_exceeded",
-        )
+        and row.get("failure_code") in ("run_token_budget_exceeded", "run_cost_budget_exceeded")
     )
 
 
 def attempt_usage(journal, row, output_reservation, *, manifest=None):
     from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
     from podgen.runtime.requests.source_tool_contract import applies
-
-    from .local_readmission import KIND
-
-    if row.get("attempt_kind") == KIND:
-        return dict(input=0, output=0)
 
     if row["status"] == "completed" and row["input_tokens"] is not None and row["output_tokens"] is not None:
         return dict(input=row["input_tokens"], output=row["output_tokens"])

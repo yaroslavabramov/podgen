@@ -67,7 +67,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         raise ContractError("fact_review_corpus_mode_mismatch")
     if contract.get(KEY) is not None and root["stage"] != "fact-review":
         raise ContractError("fact_source_only_requires_initial_fact_review")
-    from podgen.runtime.editorial.source_tool_recovery import resume_lineage, turn_input_policy
+    from podgen.runtime.editorial.source_tool_recovery import resume_lineage
 
     # The first local start cannot have older receipts. After any interruption
     # restore from the journal. The database enforces one submission per turn.
@@ -80,9 +80,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         )
         manifest_snapshot = (
             manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
-        )
-        input_policy = turn_input_policy(
-            journal, root, manifest=manifest_snapshot, ancestors=history.ancestors
         )
         from .turns import ModelTurns
 
@@ -97,7 +94,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
             totals=totals,
             guard=guard,
             manifest=manifest_snapshot,
-            input_policy=input_policy,
             original_record=original_record,
             first=first,
         )

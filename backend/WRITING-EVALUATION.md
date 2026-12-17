@@ -89,14 +89,12 @@ pgwrite inspect --run-id "$RUN_UUID" --export-dir "$RUN_DIR"
 
 Read `review-result.md` for the episode decision, then compare `draft.txt` and `revise-1.txt` with the reader and factual reviews for those exact versions. Successful independent readings publish `final.txt` and `final.json`. The run records `review_status=keep` and `status=completed_unaccepted`. The episode coordinator can then synthesize audio; release approval is a separate decision. A request for more material or an exhausted revision allowance retains the candidate and the reason in `review-outcome.json`. Private exports carry the exact manifest, inputs, model responses and attempt history. Export directories are bound to one project and run.
 
-`resume` can perform paid work. A completed run reuses its saved result. For an interrupted run, inspect `run.json` and the failed invocation first. A confirmed unsent refusal can qualify for a targeted retry. An uncertain submission remains blocked until the existing result is recovered or its fate is established. Existing recoveries include:
+`resume` can perform paid work. A completed run reuses its saved result. For an interrupted run, inspect `run.json` and the failed invocation first. A confirmed unsent refusal is retried on resume. An uncertain submission remains blocked until the existing result is recovered or its fate is established. Existing recoveries include:
 
 ```sh
 pgwrite resume --run-id "$RUN_UUID" --export-dir "$RUN_DIR"
-pgwrite resume --run-id "$RUN_UUID" --retry-credit-refusal "$FAILED_INVOCATION_UUID" \
-  --export-dir "$RUN_DIR"
 ```
 
-Choose the command matching the saved state. An anchor repair selects from supplied passages only; a plan-target repair selects an existing plan address. Both preserve the original review and rejected response. For grants after a proven input or dollar refusal, use the limit and invocation specified in the [budget recovery guide](../docs/podcast-production/input-budget-recovery.md). See [technical recovery](../docs/podcast-production/technical-recovery.md) for paid submissions and [editorial continuation](../docs/podcast-production/editorial-continuation.md) for explicitly extending a finished evaluation.
+Resume replaces a refused or unacknowledged request automatically within the technical recovery limit. An anchor repair selects from supplied passages only and preserves the original review and rejected response. For grants after a proven dollar refusal, use the limit and invocation specified in the [budget recovery guide](../docs/podcast-production/input-budget-recovery.md). See [technical recovery](../docs/podcast-production/technical-recovery.md) for paid submissions and [editorial continuation](../docs/podcast-production/editorial-continuation.md) for explicitly extending a finished evaluation.
 
 Archived `informed-v1` runs retain their single informed review and original schema and request fingerprints. Earlier raw-input runs remain inspectable; `legacy_outbound_disabled_start_compact_run` identifies a raw-input run whose unfinished work requires a fresh supported evaluation.

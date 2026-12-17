@@ -4,7 +4,6 @@ from uuid import uuid5
 
 from podgen.domain.errors import Conflict
 from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, STATES
-from podgen.writing.plan_editing import ORDINARY as PLAN_READINGS
 
 from .reading_workflow import is_reading
 
@@ -16,18 +15,11 @@ def attempt_identity(run_id, stage, index, kind, parent):
         return uuid5(run_id, "invocation:" + stage + ":anchor-repair:1")
     if kind == "total_input_retry":
         return uuid5(parent["invocation_id"], "total-input-budget-retry:1")
-    if kind == "input_budget_retry":
-        return uuid5(parent["invocation_id"], "input-budget-retry:1")
     if kind == "technical_retry":
         return uuid5(parent["invocation_id"], "technical-recovery:1")
-    if kind == "local_readmission":
-        return uuid5(parent["invocation_id"], "local-readmission:1")
     if kind == "recheck_evidence_retry":
         return uuid5(parent["invocation_id"], "recheck-evidence-retry:1")
-    return uuid5(
-        parent["invocation_id"],
-        "plan-target-repair:1" if kind == "plan_target_repair" else "credit-refusal-retry:1",
-    )
+    raise Conflict("unknown_attempt_kind")
 
 
 def validate_preparation(rows, stage, index, kind, operation, parent_id):
@@ -43,15 +35,7 @@ def validate_preparation(rows, stage, index, kind, operation, parent_id):
                 and parent["status"] == "validation_failed"
                 and not any(row["attempt_kind"] == "anchor_repair" for row in rows)
             )
-        elif kind == "plan_target_repair":
-            valid = (
-                stage in PLAN_READINGS
-                and operation == "plan_target_repair"
-                and parent["operation_kind"] == "role"
-                and parent["status"] == "validation_failed"
-                and not any(row["attempt_kind"] == "plan_target_repair" for row in rows)
-            )
-        elif kind in ("input_budget_retry", "total_input_retry"):
+        elif kind == "total_input_retry":
             valid = (
                 operation == parent["operation_kind"] == "role" and parent["status"] == "validation_failed"
             )
@@ -68,19 +52,8 @@ def validate_preparation(rows, stage, index, kind, operation, parent_id):
                 and parent["status"] in ("tool_running", "prepared")
                 and not any(row["attempt_kind"] == "recheck_evidence_retry" for row in rows)
             )
-        elif kind == "local_readmission":
-            valid = (
-                is_reading(stage)
-                and operation == parent["operation_kind"]
-                and parent["status"] == "validation_failed"
-                and not any(row["attempt_kind"] == "local_readmission" for row in rows)
-            )
         else:
-            valid = (
-                kind == "credit_retry"
-                and operation == parent["operation_kind"]
-                and parent["status"] == "failed"
-            )
+            valid = False
     else:
         valid = False
     if not valid:

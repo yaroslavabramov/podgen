@@ -200,8 +200,8 @@ def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
 @pytest.mark.parametrize("mode", ["credit", "unknown"])
 def test_search_accounting_and_recovery_preserve_paid_search(monkeypatch, tmp_path, mode):
     from podgen.runtime.editorial.contracts import RunFailure
-    from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
     from tests.support.export_source_turn_usage import export_saved
+    from tests.support.source_tool_recovery import retry_refused
 
     journal, profile, limits, corpus = research_setup(monkeypatch)
     journal.root["stage"] = "fact-review"
@@ -237,9 +237,7 @@ def test_search_accounting_and_recovery_preserve_paid_search(monkeypatch, tmp_pa
         assert before["web_search"]["amount_usd"] is None
         assert bool(before["web_search"]["uncertain_turns"]) == (mode == "unknown")
         if mode == "credit":
-            retry = authorize_credit_retry(
-                journal, journal.root["run_id"], journal.root["invocation_id"], guard=lambda: None
-            )
+            retry = retry_refused(journal, journal.root)
             assert (
                 invoke(gateway, retry, profile, limits, totals=dict(input=100, output=10))
                 == '{"answer":"done"}'

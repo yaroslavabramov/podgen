@@ -65,7 +65,7 @@ def test_exact_preview_and_different_quote_remain_distinct_after_checkpoint_and_
     retry = dict(
         journal.root,
         invocation_id=uuid4(),
-        attempt_kind="credit_retry",
+        attempt_kind="technical_retry",
         parent_invocation_id=journal.root["invocation_id"],
     )
     journal.roots[retry["invocation_id"]] = retry

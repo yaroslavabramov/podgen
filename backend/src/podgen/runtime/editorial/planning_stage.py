@@ -18,7 +18,6 @@ from podgen.writing.projection_versions import manifest_version
 from .contracts import RunFailure, run_manifest_ref
 from .journal_completion import StageCompletion
 from .plan_editing import stage as editing
-from .plan_target_recovery import apply_plan_target_repair
 from .planning_response import interpret_response, validate_planning
 from .profiles import stage_assignment
 from .stage import StageResult
@@ -176,14 +175,8 @@ def execute_planning_stage(
             manifest_snapshot=manifest,
             completion=completion,
         )
-        repair_choices = None
         try:
             reply = load_unique_json(raw)
-            if invocation["operation_kind"] == "plan_target_repair":
-                parsed, repair_choices = apply_plan_target_repair(
-                    journal, invocation, raw, candidate=candidate, candidate_ref=candidate_ref
-                )
-                reply = parsed.model_dump(mode="json")
             wire_output, output = interpret_response(
                 stage, reply, command, manifest, materials, references, candidate, editorial_inputs
             )
@@ -203,7 +196,6 @@ def execute_planning_stage(
                 record_kind="tool_execution", record_id=invocation["request_record_id"]
             ).model_dump(mode="json"),
             output=output,
-            repair_choices=repair_choices,
             candidate_plan_ref=candidate_ref,
             candidate_plan_hash=candidate_hash,
             plan_review_ref=review_ref,

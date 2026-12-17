@@ -8,12 +8,12 @@ import httpx2
 import pytest
 
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.research_history_support import LinearMetadataHistory
 from tests.support.research_runtime import answer, call, final, invoke, research_setup
+from tests.support.source_tool_recovery import retry_refused
 
 
 @pytest.mark.parametrize("scenario", ["ordinary", "checkpoint", "credit", "pending", "paused"])
@@ -145,9 +145,7 @@ def test_indexed_and_linear_runtime_send_exactly_the_same_native_bytes(monkeypat
                 if scenario == "credit":
                     parent = journal.root.copy()
                     paid = attempt_usage(journal, parent, profile.output_limit)
-                    root = authorize_credit_retry(
-                        journal, parent["run_id"], parent["invocation_id"], guard=lambda: None
-                    )
+                    root = retry_refused(journal, parent)
                 else:
                     resolver.pending = False
                     root, paid = journal.root, None

@@ -9,14 +9,8 @@ import pytest
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.runtime.editorial.contracts import RunFailure, RunLimits, WritingRunCommand, command_payload
-from podgen.runtime.editorial.input_budget_recovery import effective_limits
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.editorial.wire_budget import (
-    PRODUCTION_INPUT_BUDGET,
-    PRODUCTION_RUN_LIMITS,
-    input_budget_for_profile,
-    validate_manifest_budget,
-)
+from podgen.runtime.editorial.wire_budget import PRODUCTION_RUN_LIMITS
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.behavior import DEFAULT, PRODUCTION, resolve_behavior
 from podgen.writing_cli import parser
@@ -67,7 +61,7 @@ def test_normal_cli_uses_production_own_plan_and_keeps_research_options_out_of_r
         [*args, "--behavior-profile", "narrative-rebuild/1", "--editorial-pass", "1"]
     )
     assert research.behavior_profile == "narrative-rebuild/1" and research.editorial_pass == 1
-    assert ordinary.max_total_input_tokens >= 13 * PRODUCTION_INPUT_BUDGET["input_tokens"]
+    assert ordinary.max_total_input_tokens >= 13 * 65536
     assert ordinary.max_total_output_tokens >= 13 * 24576
 
 
@@ -89,7 +83,7 @@ def test_released_production_is_one_catalog_and_old_missing_command_fields_keep_
                 draft.body.partition("# Write the episode")[0]
                 == original.body.partition("# Write the episode")[0]
             )
-        for role in ("anchor-repair", "plan-target-repair"):
+        for role in ("anchor-repair",):
             assert production.instructions(role, fmt) == base.instructions(role, fmt)
         for role in ("reader-review", "fact-review"):
             assert production.instructions(role, fmt) != base.instructions(role, fmt)
@@ -101,7 +95,6 @@ def test_released_production_is_one_catalog_and_old_missing_command_fields_keep_
         "editorial-candidate/2",
     ):
         assert resolve_behavior(name).author_plan_handoff is None
-        assert input_budget_for_profile(name) == dict(visible_bytes=131072, input_tokens=32768)
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     old = WritingRunCommand(
         run_id=uuid4(),
@@ -118,11 +111,6 @@ def test_released_production_is_one_catalog_and_old_missing_command_fields_keep_
     assert restored.plan_mode == "fixed-plan" and restored.behavior_profile is None
     assert command_payload(restored) == saved
     assert restored.limits.max_total_input_tokens == 196608
-    for name in (None, "narrative-rebuild/1", PRODUCTION):
-        manifest = dict(role_input_budget=input_budget_for_profile(name))
-        if name:
-            manifest["behavior_profile"] = name
-        assert validate_manifest_budget(manifest) == input_budget_for_profile(name)
 
 
 class CountedProvider:
@@ -147,7 +135,7 @@ class CountedProvider:
         )
 
 
-def test_production_reserves_input_and_output_within_local_and_run_limits(monkeypatch):
+def test_production_reserves_input_and_output_within_context_and_run_limits(monkeypatch):
     monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 35737)
     body = dict(
         model="synthetic",
@@ -163,27 +151,11 @@ def test_production_reserves_input_and_output_within_local_and_run_limits(monkey
         generation_parameters=dict(store=False),
         timeout_policy=dict(poll_deadline_seconds=10),
     )
-    for code, budget, context_limit, limits in [
-        (None, PRODUCTION_INPUT_BUDGET, 200000, RunLimits(**PRODUCTION_RUN_LIMITS)),
-        (
-            "role_visible_byte_budget_exceeded",
-            input_budget_for_profile("narrative-rebuild/1"),
-            200000,
-            RunLimits(),
-        ),
-        ("context_capacity_exceeded", PRODUCTION_INPUT_BUDGET, 40000, RunLimits(**PRODUCTION_RUN_LIMITS)),
-        (
-            "run_token_budget_exceeded",
-            PRODUCTION_INPUT_BUDGET,
-            200000,
-            RunLimits(max_total_input_tokens=35736),
-        ),
-        (
-            "run_token_budget_exceeded",
-            PRODUCTION_INPUT_BUDGET,
-            200000,
-            RunLimits(max_total_output_tokens=24575),
-        ),
+    for code, context_limit, limits in [
+        (None, 200000, RunLimits(**PRODUCTION_RUN_LIMITS)),
+        ("context_capacity_exceeded", 40000, RunLimits(**PRODUCTION_RUN_LIMITS)),
+        ("run_token_budget_exceeded", 200000, RunLimits(max_total_input_tokens=35736)),
+        ("run_token_budget_exceeded", 200000, RunLimits(max_total_output_tokens=24575)),
     ]:
         context = dict(
             role_input_contract="editorial-role-packets/1",
@@ -192,13 +164,11 @@ def test_production_reserves_input_and_output_within_local_and_run_limits(monkey
         manifest = dict(
             input_contract=context["role_input_contract"],
             role_projection_version=context["role_projection_version"],
-            role_input_budget=budget,
         )
         journal, provider = MemoryJournal(manifest, body, context=context), CountedProvider()
         row = journal.root
         profile.context_limit = context_limit
         gateway = ModelGateway(journal, lambda _, current=provider: current)
-        assert effective_limits(journal, row) == budget
         if code:
             with pytest.raises(RunFailure, match=code):
                 gateway.invoke(

@@ -12,7 +12,7 @@ from podgen.runtime.editorial.editorial_inputs import (
 )
 from podgen.runtime.editorial.profiles import load_profile
 from podgen.runtime.editorial.validation import load_unique_json
-from podgen.runtime.editorial.wire_budget import check_visible, input_budget_for_profile, visible_sizes
+from podgen.runtime.editorial.wire_budget import visible_sizes
 from podgen.writing.projections import CONTRACT
 
 
@@ -76,7 +76,6 @@ def add_commands(sub, *, research=False):
             "review",
             "revise",
             "anchor-repair",
-            "plan-target-repair",
         ],
         required=True,
     )
@@ -185,9 +184,7 @@ def execute(args, repo, wire_ref):
         from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
         from podgen.runtime.models.reader_transport import pin as reader_transport_pin
 
-        role_stage = {"anchor-repair": "review", "plan-target-repair": "plan-review"}.get(
-            args.stage, args.stage
-        )
+        role_stage = "review" if args.stage == "anchor-repair" else args.stage
         profile = load_profile(generation, args.project, wire_ref(args.profile, ArtifactRef), role_stage)
         snapshot = load_preview_snapshot(
             WritingJournal(repo, args.project), generation, args.run_id, args.stage, materials
@@ -227,14 +224,4 @@ def execute(args, repo, wire_ref):
             result[CATALOG_KEY] = references.as_payload()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
-    if args.command == "preview":
-        budget = (
-            snapshot.manifest.get("role_input_budget", input_budget_for_profile("existing/1"))
-            if snapshot
-            else input_budget_for_profile(
-                selected_behavior or "production/1",
-                model_window=bool(result["request"].get("metadata", {}).get("podgen_context_policy")),
-            )
-        )
-        check_visible(result["request"], CONTRACT, max_visible_bytes=budget["visible_bytes"])
     return {key: value for key, value in result.items() if key != "request"}

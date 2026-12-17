@@ -10,7 +10,7 @@ import pytest
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.editorial.recovery import authorize_recovery
+from podgen.runtime.editorial.recovery import RecoveryRequest
 from podgen.runtime.editorial.source_tool_trace import successful_read_passages
 from podgen.runtime.editorial.total_input_recovery import authorize_total_input_retry, effective_ceiling
 from podgen.runtime.editorial.usage import attempt_usage
@@ -21,7 +21,6 @@ from tests.support.source_tool_recovery import invoke, prepare
 
 def case(monkeypatch):
     journal, profile, limits, corpus, server, handler = prepare(monkeypatch, "budget")
-    journal.snapshot["role_input_budget"]["input_tokens"] = 1000
     limits.max_total_input_tokens = 199
     journal.snapshot.update(
         stages=["draft"],
@@ -124,31 +123,15 @@ def test_ceiling_must_explicitly_cover_proven_total_input_refusal(monkeypatch, c
     assert len(journal.roots) == 1 and len(server.sent) == 1
 
 
-def test_local_input_refusal_is_not_a_total_input_authorization(monkeypatch):
-    journal, profile, limits, corpus, server, handler, command = case(monkeypatch)
-    journal.snapshot["role_input_budget"]["input_tokens"] = 200
-    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
-        gateway = ModelGateway(
-            journal, lambda _: OpenAIProvider("test-secret", http_client=client), source_corpus=corpus
-        )
-        with pytest.raises(RunFailure, match="role_input_token_budget_exceeded"):
-            invoke(gateway, journal.root, profile, limits)
-        with pytest.raises(RunFailure, match="input_budget_retry_not_eligible"):
-            authorize_total_input_retry(
-                journal, command, journal.root["invocation_id"], 700, guard=lambda: None
-            )
-    assert len(journal.roots) == 1
-
-
 def test_total_input_action_requires_both_target_and_ceiling():
     command = SimpleNamespace(run_id=uuid4())
     for kwargs in (
         {"total_input_target": uuid4()},
         {"max_total_input_tokens": 700},
-        {"total_input_target": uuid4(), "max_total_input_tokens": 700, "credit_target": uuid4()},
+        {"total_input_target": uuid4(), "max_total_input_tokens": 700, "max_total_usd": "8"},
     ):
         with pytest.raises(ContractError):
-            authorize_recovery(None, command, guard=lambda: None, **kwargs)
+            RecoveryRequest(**kwargs).authorize(None, command, guard=lambda: None)
     args = parser().parse_args(
         [
             "--project",

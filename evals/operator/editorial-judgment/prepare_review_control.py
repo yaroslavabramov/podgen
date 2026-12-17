@@ -11,11 +11,9 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.contracts.configuration import ModelProfile
 from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview import preview_request
-from podgen.runtime.editorial.wire_budget import check_visible
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences
 from podgen.writing.projection_versions import CURRENT
-from podgen.writing.projections import CONTRACT
 from podgen.writing.prompts import load_instruction_set
 
 
@@ -53,7 +51,6 @@ def prepare(profile_path, output):
         body = preview_request(
             run_id, "plan-review", profile, materials, candidate=refs.translate(candidate, inbound=True)
         )
-        check_visible(body, CONTRACT)
         visible = json.loads(body["input"][0]["content"][0]["text"])
         assert body["instructions"] == prompt.body
         assert visible["dossier"]["knowledge_cards"] and visible["evidence"]

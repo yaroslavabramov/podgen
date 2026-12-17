@@ -13,10 +13,9 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
-from podgen.runtime.editorial.wire_budget import check_visible
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.projection_versions import V5, V6, V7, V8, V9
-from podgen.writing.projections import CONTRACT, creative_knowledge_view, role_payload
+from podgen.writing.projections import creative_knowledge_view, role_payload
 from podgen.writing.reading_views import reading_payload
 from podgen.writing.source_passages import card_source_passages
 from tests.historical_preview import replay_preview as preview_request
@@ -317,7 +316,6 @@ def test_import_helper_and_real_planner_writer_compilation_need_no_provider(
     profile = fixture()[3]
     for stage, options in (("plan", {}), ("draft", dict(approved_plan=plan))):
         body = preview_request(uuid4(), stage, profile, materials, **options)
-        check_visible(body, CONTRACT)
         visible = payload(body)
         if stage == "plan":
             cards = visible["dossier"]["knowledge_cards"]

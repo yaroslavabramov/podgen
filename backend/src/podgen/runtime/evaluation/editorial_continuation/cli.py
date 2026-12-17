@@ -12,7 +12,7 @@ from podgen.runtime.editorial.editorial_continuation.source import build_command
 from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import load_profile
-from podgen.runtime.editorial.wire_budget import check_visible, visible_sizes
+from podgen.runtime.editorial.wire_budget import visible_sizes
 
 from ..export import export_run
 from ..preview import preview_request
@@ -73,9 +73,6 @@ def prepare(repo, command, directory):
             "revise-1",
         )
         body = preview_request(command.run_id, "revise-1", profile, materials, snapshot=snapshot)
-        check_visible(
-            body, command.input_contract, max_visible_bytes=manifest["role_input_budget"]["visible_bytes"]
-        )
         result = export_run(repo, command.project_id, command.run_id, directory)
         path = Path(directory) / "revise-1-preview.json"
         path.write_text(

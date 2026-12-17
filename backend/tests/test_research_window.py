@@ -8,13 +8,13 @@ import pytest
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from podgen.runtime.models import research_window
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.requests.source_tool_contract import bind
 from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_recovery import retry_refused
 from tests.support.source_tool_runtime import call, final
 
 
@@ -95,7 +95,7 @@ def test_actual_tool_result_fits_or_remains_reopenable_after_checkpoint(monkeypa
         if retry:
             with pytest.raises(RunFailure, match="provider_http_429"):
                 invoke(gateway, root, profile, limits)
-            root = authorize_credit_retry(journal, root["run_id"], root["invocation_id"], guard=lambda: None)
+            root = retry_refused(journal, root)
         assert invoke(gateway, root, profile, limits) == '{"answer":"done"}'
         initial_calls = len(sent)
         root["status"] = "tool_running"

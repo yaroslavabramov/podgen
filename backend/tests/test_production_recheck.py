@@ -12,7 +12,6 @@ from podgen.runtime.editorial import reading_stage, recheck_source
 from podgen.runtime.editorial.reading_cycle import combine
 from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.editorial.role_schema import response_schema
-from podgen.runtime.editorial.wire_budget import PRODUCTION_INPUT_BUDGET, check_visible
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.writing.projections import CONTRACT
@@ -124,7 +123,6 @@ def test_actual_writer_assignment_reaches_runtime_preview_and_saved_verification
             preview_request(command.run_id, stage, profile(stage), materials, snapshot=snapshot, draft=script)
             == body
         )
-        check_visible(body, CONTRACT, max_visible_bytes=PRODUCTION_INPUT_BUDGET["visible_bytes"])
         exposed = request_payload(body)
         assert set(exposed) == {
             "script",

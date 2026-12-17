@@ -46,27 +46,15 @@ class WritingService:
         command: WritingRunCommand,
         *,
         repair_review_anchors=False,
-        retry_credit_refusal=None,
-        repair_plan_targets=None,
-        retry_input_budget=None,
-        max_visible_bytes=None,
-        max_input_tokens=None,
         retry_total_input_budget=None,
         max_total_input_tokens=None,
         max_total_usd=None,
-        readmit_reading=None,
         max_elapsed_seconds=None,
         stop_after_plan=False,
     ):
         """Standalone operator options are resolved before entering production."""
         recovery = RecoveryRequest(
-            credit_target=retry_credit_refusal,
-            plan_target=repair_plan_targets,
-            budget_target=retry_input_budget,
             total_input_target=retry_total_input_budget,
-            readmission_target=readmit_reading,
-            max_visible_bytes=max_visible_bytes,
-            max_input_tokens=max_input_tokens,
             max_total_input_tokens=max_total_input_tokens,
             max_total_usd=max_total_usd,
         )

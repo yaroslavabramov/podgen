@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial import author_material, local_readmission
+from podgen.runtime.editorial import author_material
 
 from .contracts import RunFailure
 from .journal_completion import StageCompletion
@@ -66,18 +66,15 @@ def execute_reading_stage(
             record = journal.output(invocation)
             break
         completion = StageCompletion(journal, invocation)
-        if invocation["attempt_kind"] == local_readmission.KIND:
-            raw = local_readmission.saved_output(journal, invocation)
-        else:
-            raw = gateway.invoke(
-                invocation,
-                profile,
-                limits=command.limits,
-                totals={key: totals[key] + prior[key] for key in totals},
-                guard=guard,
-                manifest_snapshot=manifest,
-                completion=completion,
-            )
+        raw = gateway.invoke(
+            invocation,
+            profile,
+            limits=command.limits,
+            totals={key: totals[key] + prior[key] for key in totals},
+            guard=guard,
+            manifest_snapshot=manifest,
+            completion=completion,
+        )
         try:
             raw = author_material.unwrap(raw, stage, manifest.get("role_projection_version"))
             if isinstance(raw, author_material.MaterialRequest):

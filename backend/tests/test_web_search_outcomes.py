@@ -6,7 +6,6 @@ import httpx2
 import pytest
 
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.source_tool_trace import successful_read_passages
 from podgen.runtime.models import web_search
@@ -15,6 +14,7 @@ from podgen.runtime.requests.source_tool_contract import bind
 from tests.support.export_source_turn_usage import export_saved
 from tests.support.fact_quick_search import search
 from tests.support.research_runtime import answer, invoke, research_setup
+from tests.support.source_tool_recovery import retry_refused
 from tests.support.source_tool_runtime import call, final
 
 
@@ -91,9 +91,7 @@ def test_search_failure_reaches_next_turn_and_survives_credit_retry(monkeypatch,
         )
         with pytest.raises(RunFailure, match="provider_http_429"):
             invoke(gateway, journal.root, profile, limits)
-        retry = authorize_credit_retry(
-            journal, journal.root["run_id"], journal.root["invocation_id"], guard=lambda: None
-        )
+        retry = retry_refused(journal, journal.root)
         assert (
             invoke(gateway, retry, profile, limits, totals=dict(input=100, output=10)) == '{"answer":"done"}'
         )

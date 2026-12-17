@@ -14,7 +14,7 @@ from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
 from podgen.persistence.text_projections import text_projections
 from podgen.runtime.editorial.contracts import RunFailure, RunLimits, WritingRunCommand
-from podgen.runtime.editorial.credit_recovery import recovery_hint
+from podgen.runtime.editorial.hints import recovery_hint
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.editorial.service import WritingService
@@ -145,17 +145,7 @@ def parser(*, research=False):
                 help="Explicit absolute elapsed ceiling for this saved run; token and revision limits remain unchanged",
             )
             command_parser.add_argument("--repair-review-anchors", action="store_true")
-            action = command_parser.add_mutually_exclusive_group()
-            action.add_argument("--retry-credit-refusal", type=UUID, metavar="INVOCATION_UUID")
-            action.add_argument("--repair-plan-targets", type=UUID, metavar="INVOCATION_UUID")
-            action.add_argument("--retry-input-budget", type=UUID, metavar="INVOCATION_UUID")
-            action.add_argument("--retry-total-input-budget", type=UUID, metavar="INVOCATION_UUID")
-            action.add_argument(
-                "--readmit-reading",
-                type=UUID,
-                metavar="INVOCATION_UUID",
-                help="Admit a rejected saved reading again under its successor admission contract; no model call",
-            )
+            command_parser.add_argument("--retry-total-input-budget", type=UUID, metavar="INVOCATION_UUID")
             command_parser.add_argument(
                 "--max-total-usd",
                 help="Explicit USD limit for a run-cost-budget/1 run after its proven unsent cost refusal",
@@ -164,16 +154,6 @@ def parser(*, research=False):
                 "--max-total-input-tokens",
                 type=int,
                 help="Explicit run-wide input ceiling after a proven unsent total-input refusal",
-            )
-            command_parser.add_argument(
-                "--max-input-tokens",
-                type=int,
-                help="Local token allowance for the exact unsent request; context and total run limits still apply",
-            )
-            command_parser.add_argument(
-                "--max-visible-bytes",
-                type=int,
-                help="Local byte allowance for the exact unsent request; token/context/run limits still apply",
             )
     from podgen.editorial_cli import add_commands
     from podgen.runtime.evaluation.planning_continuation.cli import add_command
@@ -360,13 +340,7 @@ def main(argv=None, *, research=False):
                 command,
                 stop_after_plan=args.stop_after_plan,
                 repair_review_anchors=getattr(args, "repair_review_anchors", False),
-                retry_credit_refusal=getattr(args, "retry_credit_refusal", None),
-                repair_plan_targets=getattr(args, "repair_plan_targets", None),
-                retry_input_budget=getattr(args, "retry_input_budget", None),
-                max_visible_bytes=getattr(args, "max_visible_bytes", None),
-                max_input_tokens=getattr(args, "max_input_tokens", None),
                 retry_total_input_budget=getattr(args, "retry_total_input_budget", None),
-                readmit_reading=getattr(args, "readmit_reading", None),
                 max_total_input_tokens=getattr(args, "max_total_input_tokens", None)
                 if args.command == "resume"
                 else None,

@@ -1,7 +1,5 @@
 """Only the unresolved addresses and their exact selectable targets enter repair calls."""
 
-from copy import deepcopy
-
 
 def replace_input(body, instructions, payload):
     import json
@@ -44,8 +42,3 @@ def anchor_payload(plan):
         invalid_anchors=original["invalid_anchors"],
         selectors=[row for row in original["selectors"] if row["selector_id"] in selected],
     )
-
-
-def target_payload(plan):
-    # The complete candidate occurs once; its address catalog contains no repeated field values.
-    return dict(candidate_plan=plan.candidate.model_dump(mode="json"), **deepcopy(plan.as_payload()))

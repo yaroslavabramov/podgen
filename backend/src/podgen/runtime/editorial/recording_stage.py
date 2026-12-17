@@ -230,12 +230,10 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
 def _record(journal, gateway, command, profile, conversation, root, request, totals, guard, manifest):
 
     from .invocation.turns import ModelTurns
-    from .source_tool_recovery import turn_input_policy
 
     original_record = journal.read(
         RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
     )
-    input_policy = turn_input_policy(journal, root, manifest=manifest)
     turns = ModelTurns(
         gateway,
         root,
@@ -244,7 +242,6 @@ def _record(journal, gateway, command, profile, conversation, root, request, tot
         totals=totals,
         guard=guard,
         manifest=manifest,
-        input_policy=input_policy,
         original_record=original_record,
     )
     recovery = RecordingRecovery(journal, root)

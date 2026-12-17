@@ -38,8 +38,6 @@ from .story_views import (
 )
 
 CONTRACT = "editorial-role-packets/1"
-VISIBLE_BYTES_LIMIT = 128 * 1024
-SINGLE_INPUT_TOKEN_LIMIT = 32768
 
 
 def validate_editorial_content(packet):

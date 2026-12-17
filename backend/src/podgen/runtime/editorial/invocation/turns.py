@@ -17,7 +17,6 @@ class ModelTurns:
         totals,
         guard,
         manifest,
-        input_policy,
         original_record,
         first=False,
     ):
@@ -25,7 +24,7 @@ class ModelTurns:
         self.root, self.profile = root, profile
         self.limits, self.totals, self.guard = limits, totals, guard
         self.manifest = manifest
-        self.policy, self.original_record = input_policy, original_record
+        self.original_record = original_record
         self.saved = (
             {} if first else {row["turn_index"]: row for row in model_turns.rows(gateway.journal, root)}
         )
@@ -54,7 +53,6 @@ class ModelTurns:
                 prepared_phase=phase,
                 request_snapshot=snapshot,
                 manifest_snapshot=self.manifest,
-                input_limits=self.policy.get(index, self.policy[None]),
                 estimated_input=estimated_input,
             )
         except RunFailure as error:

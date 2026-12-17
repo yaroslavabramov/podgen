@@ -30,7 +30,6 @@ def identity(preset, settings):
         "revision-verification",
         "fact-verification",
         "anchor-repair",
-        "plan-target-repair",
     )
     from podgen.writing import plan_editing
     from podgen.writing.plan_editing.contract import instructions as plan_instructions

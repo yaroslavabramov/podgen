@@ -154,8 +154,8 @@ def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structur
 
 @pytest.mark.parametrize("credit", [False, True])
 def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeypatch, credit):
-    from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
     from podgen.runtime.editorial.invocation.research_context import ResearchContext
+    from tests.support.source_tool_recovery import retry_refused
 
     class LocalCrash(BaseException):
         pass
@@ -227,9 +227,7 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
             if credit:
                 with pytest.raises(RunFailure, match="provider_http_429"):
                     invoke(ModelGateway(journal, provider, source_corpus=corpus), root, profile, limits)
-                root = authorize_credit_retry(
-                    journal, root["run_id"], root["invocation_id"], guard=lambda: None
-                )
+                root = retry_refused(journal, root)
             with monkeypatch.context() as patch:
                 from podgen.runtime.editorial import model_turns
 

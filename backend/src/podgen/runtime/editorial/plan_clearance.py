@@ -35,15 +35,6 @@ def record(journal, command, records, candidate, candidate_ref, review, review_r
     )
     if command.plan_editorial_policy:
         proof["plan_editorial_policy"] = command.plan_editorial_policy
-    attempts = journal.attempts_many(command.run_id, list(records))
-    target_repairs = [
-        row for rows in attempts.values() for row in rows if row["attempt_kind"] == "plan_target_repair"
-    ]
-    if target_repairs:
-        proof["additional_conditions"] = [
-            dict(kind="plan-target-repair-v1", invocation_id=str(row["invocation_id"]), stage=row["stage"])
-            for row in target_repairs
-        ]
     journal.record(proof, record_id=clearance_ref(command.run_id).record_id)
     return proof
 

@@ -2,11 +2,10 @@
 
 from uuid import uuid4
 
-from podgen.runtime.editorial.plan_target_recovery import request_candidate
 from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.evaluation.material_names import AliasedNames, display_materials
 from podgen.runtime.requests.role_request import compile_role_request
-from podgen.writing.model_references import CATALOG_KEY, ModelReferences
+from podgen.writing.model_references import ModelReferences
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.projection_versions import V4, V5
 from tests.historical_preview import replay_preview as preview_request
@@ -85,7 +84,7 @@ def test_current_roles_use_their_creative_or_checker_view_without_losing_questio
     assert materials.packet.model_dump(mode="json") == frozen
 
 
-def test_v4_compiler_remains_native_and_pending_repair_candidate_uses_pinned_map():
+def test_v4_compiler_remains_native():
     materials, refs, plan, profile, _, _, _, _ = fixture()
     body = compile_role_request(
         uuid4(),
@@ -100,15 +99,6 @@ def test_v4_compiler_remains_native_and_pending_repair_candidate_uses_pinned_map
     assert old["material_catalog"] == list(materials.material_catalog)
     assert "threads" in old["dossier"]
     assert all("limitations" in c and "story_facts" not in c for c in old["dossier"]["knowledge_cards"])
-    assert request_candidate(
-        plan, dict(role_input_contract="editorial-role-packets/1", role_projection_version=V4)
-    ) == candidate_view(plan, projection_version=V4)
-    context = dict(
-        role_input_contract="editorial-role-packets/1",
-        role_projection_version=V5,
-        **{CATALOG_KEY: refs.as_payload()},
-    )
-    assert request_candidate(plan, context) == refs.translate(candidate_view(plan, projection_version=V5))
 
 
 def test_human_names_use_aliases_only_to_disambiguate_and_legacy_export_stays_exact():
@@ -120,12 +110,6 @@ def test_human_names_use_aliases_only_to_disambiguate_and_legacy_export_stays_ex
 
 def test_dedicated_repair_previews_use_the_same_wire_and_preserve_literal_quotes():
     materials, refs, plan, profile, script, _, fact, review = fixture()
-    review["findings"][0]["targets"] = ["/missing/field"]
-    wire = payload(
-        preview_request(uuid4(), "plan-target-repair", profile, materials, candidate=plan, plan_review=review)
-    )
-    assert wire["candidate_plan"] == refs.translate(candidate_view(plan, projection_version=V5))
-    assert wire["invalid_targets"] and wire["allowed_review_targets"]
     fact["findings"][0]["anchors"][0]["utterance_index"] = 999
     repair = preview_request(uuid4(), "anchor-repair", profile, materials, draft=script, feedback=fact)
     assert repair["metadata"]["podgen_stage"] == "fact-review"

@@ -16,18 +16,13 @@ from podgen.runtime.models.contracts import ProviderFault, WireReply
 from tests.support.model_step_publication import run, setup
 
 
-@pytest.mark.parametrize("failure", ["provider_contract", "effective_limits", "provider_factory"])
+@pytest.mark.parametrize("failure", ["provider_contract", "provider_factory"])
 def test_preflight_failure_preserves_staged_request_(repo, scope, monkeypatch, failure):
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     if failure == "provider_contract":
         monkeypatch.setattr(
             "podgen.runtime.models.provider_contracts.validate",
             lambda *args: (_ for _ in ()).throw(ContractError("bad_contract")),
-        )
-    elif failure == "effective_limits":
-        monkeypatch.setattr(
-            "podgen.runtime.editorial.input_budget_recovery.effective_limits",
-            lambda *args, **kwargs: (_ for _ in ()).throw(RunFailure("bad_limits")),
         )
 
     def factory(_):
