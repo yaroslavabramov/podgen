@@ -40,11 +40,8 @@ with database.read_transaction() as tx:
         query(
             tx,
             """SELECT count(*) AS documents,coalesce(sum(i.chunk_count),0) AS chunks
-        FROM source_search_memberships m JOIN source_search_documents i
-        USING(project_id,document_key)
-        WHERE m.project_id=:p AND m.shared_input_record_id=:r AND i.completed""",
+        FROM source_search_documents i WHERE i.project_id=:p AND i.completed""",
             p=journal.project,
-            r=uuid5(UUID(state["run_id"]), "source-search-scope/1"),
         )
         .mappings()
         .one()
@@ -176,7 +173,7 @@ try:
                     dict(
                         metrics.snapshot(),
                         rss_scope="cumulative process high-water, not an independent per-pass peak",
-                        input_index=input_index,
+                        project_index=input_index,
                         passage_embedding_calls=sum(
                             v.get("calls", 0)
                             for k, v in metrics.operations.items()

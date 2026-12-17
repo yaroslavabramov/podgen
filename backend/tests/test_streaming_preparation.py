@@ -65,7 +65,7 @@ def test_completed_preparation_never_loads_inference_models(monkeypatch):
     search = StreamingSearch(documents, {}, streaming_profile(), index=Ready())
     search.refresh()
     assert [len(group) for group in groups] == [64, 64, 2]
-    assert access_checks == [True]
+    assert access_checks == [True, True]
 
 
 def test_source_snapshots_end_before_embedding_and_passages_are_not_read_again(monkeypatch):
@@ -100,6 +100,9 @@ def test_source_snapshots_end_before_embedding_and_passages_are_not_read_again(m
             return super().embed(texts)
 
     class Index:
+        def refresh_dependencies(self):
+            assert not state["active"]
+
         @contextmanager
         def document(self, *args):
             assert not state["active"]

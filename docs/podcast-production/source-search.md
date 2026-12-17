@@ -22,7 +22,7 @@ The bundled PostgreSQL 17 service includes pgvector. An external database needs 
 
 An ordinary run with this contract checks project access and model installation, then prepares the index before submitting to the writing provider. Preview shows the tool declarations without downloading models or building the index. Resume reuses the original manifest and completed tool results. Missing dependencies or an incomplete index produce a technical error. After the cause is resolved, resume continues the unfinished operation.
 
-All profiles use one project-scoped index keyed by source digest, length, language and storage profile. A separate membership maps the run's source labels to those documents. Readers see only complete documents. A failed build resumes from the last committed cursor. Blob withdrawal removes affected documents and results and blocks republication. Inference runs outside the withdrawal lock.
+All profiles use one project-scoped index keyed by source digest, length, language and storage profile. The worker maps source labels to document keys from the admitted corpus and passes the requested pairs directly to PostgreSQL. Reopening a run reuses completed vectors by content. Readers see only complete documents. A failed build resumes from the last committed cursor. Withdrawing source bytes removes their indexed chunks and dependent results. Withdrawing a parent clears its cached rankings while independently authorized runs can still reuse identical text. Inference runs outside the withdrawal lock.
 
 ## Search contract
 

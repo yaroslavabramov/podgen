@@ -137,8 +137,8 @@ def main():
             (r["source_id"], r["start_offset"], r["end_offset"])
             for r in query(
                 tx,
-                """SELECT m.source_id,c.start_offset,c.end_offset FROM source_search_memberships m JOIN source_search_document_chunks c USING(project_id,document_key) WHERE m.project_id=:p AND m.shared_input_record_id=:r AND m.profile_sha256=:h""",
-                **new.index.params,
+                """SELECT m.source_id,c.start_offset,c.end_offset FROM unnest(CAST(:labels AS text[]),CAST(:keys AS text[])) AS m(source_id,document_key) JOIN source_search_document_chunks c USING(document_key) WHERE c.project_id=:p""",
+                **new.index.scope(new.index.document_keys),
             ).mappings()
         }
     for number, case in enumerate(cases, 1):

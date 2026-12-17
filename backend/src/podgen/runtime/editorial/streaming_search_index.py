@@ -13,8 +13,9 @@ from podgen.retrieval.config import storage_profile
 
 from .document_projection import DocumentProjection, identity
 from .source_search_access import IndexAccess
-from .source_search_membership import WHERE, bind, register_dependencies
 from .source_search_publication import append, publications
+
+WHERE = "project_id=:p AND shared_input_record_id=:r AND profile_sha256=:h"
 
 
 class StreamingSearchIndex:
@@ -111,10 +112,9 @@ class StreamingSearchIndex:
         return self._begin(*self._identities([(source_id, doc, language)]))[source_id]
 
     def _begin(self, labels, unique):
-        states, hashes = self.projections.begin(unique, labels)
+        states = self.projections.begin(unique)
         # Registration is valid only after commit. All aliases are now bound,
         # but a shared projection needs exactly one active builder.
-        self.registered_dependencies.update(hashes)
         self.document_keys.update(labels)
         return {source: states.pop(key, None) for source, key in labels.items()}
 
@@ -136,13 +136,11 @@ class StreamingSearchIndex:
             return set()
         identities = {name: doc.digest for name, doc in sources.items()}
         self.access.source_hashes.update(identities.values())
-        with self.transaction() as (tx, hashes):
+        with self.transaction() as (tx, _):
             with read_sources(sources.values(), prefetch_all=True):
                 for doc in sources.values():
                     doc.text.authorize()
             ready = self.projections.restored(tx, identities)
-            register_dependencies(self, tx, hashes)
-        self.registered_dependencies.update(hashes)
         self.document_keys.update(ready)
         return set(ready)
 
@@ -153,7 +151,7 @@ class StreamingSearchIndex:
         keys, unique = {}, {}
         for source_id, doc, language in documents:
             key = identity(doc, self.profile, language)
-            if keys.setdefault(source_id, key) != key:
+            if self.document_keys.get(source_id, key) != key or keys.setdefault(source_id, key) != key:
                 raise Conflict("source_search_document_binding_changed")
             unique[key] = doc, language
         return keys, unique
@@ -161,20 +159,29 @@ class StreamingSearchIndex:
     def prepare_documents(self, documents):
         """Bind one bounded metadata batch, reusing completed work before inference."""
         keys, unique = self._identities(documents)
-        with self.transaction() as (tx, hashes):
+        with self.transaction() as (tx, _):
             completed = self.projections.prepared(tx, unique)
             ready = {source: key for source, key in keys.items() if key in completed}
-            register_dependencies(self, tx, hashes)
-            bind(self, tx, ready, expected=keys)
-        self.registered_dependencies.update(hashes)
         self.document_keys.update(ready)
         return set(ready)
 
     def refresh_dependencies(self):
-        """Bind fresh provenance even when document/ranking identity is unchanged."""
+        # Additional provenance for identical text can invalidate earlier pages.
         with self.transaction() as (tx, hashes):
-            register_dependencies(self, tx, hashes)
+            self._remember_dependencies(tx, hashes)
         self.registered_dependencies.update(hashes)
+
+    def _remember_dependencies(self, tx, hashes):
+        if missing := hashes - self.registered_dependencies:
+            from podgen.persistence.database import query
+
+            query(
+                tx,
+                """INSERT INTO source_search_scope_dependencies
+                SELECT :p,:r,unnest(CAST(:hashes AS text[])) ON CONFLICT DO NOTHING""",
+                **self.params,
+                hashes=sorted(missing),
+            )
 
     def append_batch(self, source_id, doc, ranges, language, vectors, *, previous, cursor, texts=None):
         from podgen.retrieval.streaming_build import InferenceBatch
@@ -201,16 +208,9 @@ class StreamingSearchIndex:
     def finish_empty(self, source_id):
         self.projections.finish_empty(self.document_keys[source_id])
 
-    def permitted(self):
-        # Exhaustive branches operate over this run's labels and completed data.
-        # Shared vectors never imply that another run may search a document.
-        return (
-            "WITH permitted AS NOT MATERIALIZED (SELECT m.source_id,c.start_offset,c.end_offset,c.language,c.lexical,c.exact_terms,c.phrase_text,c.embedding,c.passage_sha256 "
-            "FROM source_search_memberships m JOIN source_search_documents d ON d.project_id=m.project_id AND d.document_key=m.document_key "
-            "JOIN source_search_document_chunks c ON c.project_id=d.project_id AND c.document_key=d.document_key WHERE "
-            + " AND ".join("m." + part for part in WHERE.split(" AND "))
-            + " AND m.source_id=ANY(:scope) AND d.completed) "
-        )
+    def scope(self, allowed):
+        labels = sorted(self.document_keys.keys() & allowed)
+        return dict(self.params, labels=labels, keys=[self.document_keys[name] for name in labels])
 
     def _saved(self, key):
         rows = self.access.select(
@@ -245,7 +245,7 @@ class StreamingSearchIndex:
             raise Conflict("source_search_result_binding_changed")
         return saved["results"] if saved is not None else None
 
-    def result_version(self, key, text, within):
+    def result_version(self, key, text, within, documents):
         row = self._saved(key)
         if (
             row is None
@@ -254,6 +254,11 @@ class StreamingSearchIndex:
             or row["request"].get("retrieval_policy") != self.profile.get("retrieval_policy")
         ):
             raise Conflict("source_search_result_version_mismatch")
+        from podgen.retrieval.streaming import revision
+
+        request = row["request"]
+        if request["revision"] != revision(documents, request.get("document_count")):
+            raise Conflict("source_search_document_binding_changed")
         return row["results"]
 
     def candidates(self, text, vector, allowed, limit, *, group_exact=False):

@@ -131,7 +131,7 @@ def test_second_run_reuses_document_vectors_but_not_local_source_labels(repo, sc
     assert network.embedded == emitted > 0
     assert table_count(repo, scope[0], "source_search_documents") == 1
     assert table_count(repo, scope[0], "source_search_document_chunks") == chunks
-    assert table_count(repo, scope[0], "source_search_memberships") == 2
+    assert first.index.document_keys["S63"] == second.index.document_keys["S7"]
     assert first.index.params["r"] != second.index.params["r"]
     assert all(hit["source_id"] == "S7" for hit in second.search(search_args())["hits"])
     assert not any(second.index.candidates("bacteria", network.query("q"), {"S63"}, 6).values())
@@ -152,8 +152,12 @@ def test_identical_added_ids_in_two_runs_never_alias_different_documents(repo, s
     for current, word, absent in ((first, "Alpha", "Beta"), (second, "Beta", "Alpha")):
         hits = current.search(search_args(word))["hits"]
         assert hits and all(word in h["preview"] and absent not in h["preview"] for h in hits)
+    version = first.search(search_args("Alpha"))["result_version"]
+    changed = build(journal, ref, {"S63": document("Changed in-place")}, network, run_id=first_run)
+    args = search_args("Alpha")
+    args.result_version = version
     with pytest.raises(Conflict, match="document_binding_changed"):
-        build(journal, ref, {"S63": document("Changed in-place")}, network, run_id=first_run)
+        changed.search(args)
 
 
 @pytest.mark.parametrize("setting", ["chunking", "weights", "tokenizer", "pooling", "prefix", "text"])
@@ -244,7 +248,7 @@ def test_persisted_pages_survive_corpus_growth_and_document_reuse(repo, scope):
 
 
 @pytest.mark.parametrize("withdrawn_dependency", ["document", "scope"])
-def test_withdrawal_purges_shared_chunks_and_blocks_every_run_and_stale_builder(
+def test_withdrawal_purges_affected_content_and_blocks_stale_builders(
     repo, scope, producer, withdrawn_dependency
 ):
     from podgen.persistence.privacy import withdraw_source
@@ -262,13 +266,14 @@ def test_withdrawal_purges_shared_chunks_and_blocks_every_run_and_stale_builder(
     second = build(journal, ref, {"S4": doc}, network)
     saved = second.search(search_args())
     withdraw_source(repo, scope[0], source.ref, reason="withdraw original")
-    for table in (
-        "source_search_documents",
-        "source_search_document_chunks",
-        "source_search_memberships",
-        "source_search_results",
-    ):
-        assert table_count(repo, scope[0], table) == 0
+    assert table_count(repo, scope[0], "source_search_results") == 0
+    for table in ("source_search_documents", "source_search_document_chunks"):
+        assert bool(table_count(repo, scope[0], table)) == (withdrawn_dependency == "scope")
+    if withdrawn_dependency == "scope":
+        _, independent = admitted(repo, scope[0])
+        before = network.embedded
+        build(journal, independent, {"S5": doc}, network)
+        assert network.embedded == before
     for current in (first, second):
         with pytest.raises(AccessDenied):
             current.search(

@@ -14,6 +14,11 @@ from .onnx_models import models
 from .preview import page
 
 
+def revision(documents, count=None):
+    # A saved page may predate the admission of additional documents.
+    return digest(sorted([key, doc.digest] for key, doc in islice(documents.items(), count)))
+
+
 class StreamingSearch(HybridSearch):
     def __init__(self, documents, cards, profile, *, index, network=None, defer_indexing=False):
         self.profile = validate(profile)
@@ -40,15 +45,14 @@ class StreamingSearch(HybridSearch):
     def _prepare(self):
         from .streaming_build import refresh
 
-        revision = digest([[key, doc.digest] for key, doc in sorted(self.documents.items())])
-        if getattr(self, "revision", None) == revision:
-            # Ranking identity excludes provenance. Bind newly admitted access
-            # dependencies without repeating completed document computation.
-            self.index.refresh_dependencies()
-            return
-        refresh(self)
-        self.revision = revision
-        self.results.clear()
+        current = revision(self.documents)
+        if getattr(self, "revision", None) != current:
+            refresh(self)
+            self.revision = current
+            self.results.clear()
+        # New sources may refer to the same text. Only ranking pages depend
+        # on the scope, so record that dependency once per corpus update.
+        self.index.refresh_dependencies()
 
     def _valid_chunk(self, chunk, allowed):
         return chunk.source_id in allowed and 0 <= chunk.start < chunk.end <= len(
@@ -100,12 +104,14 @@ class StreamingSearch(HybridSearch):
 
                 raise RetrievalUnavailable("source_search_dependencies_missing") from error
             self._deferred = False
-        request = dict(query=args.query, within=args.within, revision=self.revision)
+        request = dict(
+            query=args.query, within=args.within, revision=self.revision, document_count=len(self.documents)
+        )
         if diverse(self.profile):
             request["retrieval_policy"] = self.profile["retrieval_policy"]
         key = getattr(args, "result_version", None) or digest(request)
         if getattr(args, "result_version", None):
-            rows = self.index.result_version(key, args.query, args.within)
+            rows = self.index.result_version(key, args.query, args.within, self.documents)
         else:
             rows = self.index.result(key, request)
             if rows is None:

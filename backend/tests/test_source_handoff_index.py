@@ -67,7 +67,7 @@ def test_background_and_writing_handoffs_authorize_one_batch_of_owners(repo, sco
     monkeypatch.setattr(VerifiedText, "_ensure", forbidden)
     with capture(repo) as calls:
         reader.drain()
-    assert sum("source_search_memberships" in sql for sql in calls) == 1
+    assert sum("FROM source_search_documents" in sql for sql in calls) == 1
     assert sum("AS access_graph" in sql for sql in calls) == 1
     assert not reader.diagnostics and reader.index.document_keys == dict.fromkeys(docs, key)
     writing = StreamingSearchIndex(journal, shared, profile, run_id=run, reopen=True)
@@ -92,8 +92,6 @@ def test_reopening_rebuilds_missing_data_but_rejects_changed_or_withdrawn_inputs
     keys = reopen()
     emitted = network.embedded
     assert emitted > 0
-    with repo.database.transaction() as tx:
-        query(tx, "DELETE FROM source_search_memberships WHERE project_id=:p", p=project)
     assert reopen() == keys
     assert network.embedded == emitted
     with repo.database.transaction() as tx:

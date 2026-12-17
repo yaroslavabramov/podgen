@@ -49,14 +49,19 @@ def _selection(name, group_exact):
         GROUP BY passage_sha256"""
 
 
-def _statement(index, group_exact):
+def _statement(group_exact):
     scores = ",".join(f"{expr} AS {name}_value" for name, expr in BRANCHES.items())
     branches = " UNION ALL ".join(_selection(name, group_exact) for name in BRANCHES)
     # Parse once per supported configuration, even with a generic plan. Matching
     # and ranking select the same tsquery for each passage's stored language.
-    return (
-        index.permitted()
-        + f""", question AS MATERIALIZED (
+    return f"""WITH permitted AS NOT MATERIALIZED (
+            SELECT m.source_id,c.start_offset,c.end_offset,c.language,c.lexical,c.exact_terms,
+                c.phrase_text,c.embedding,c.passage_sha256
+            FROM unnest(CAST(:labels AS text[]),CAST(:keys AS text[])) AS m(source_id,document_key)
+            JOIN source_search_documents d ON d.project_id=:p AND d.document_key=m.document_key
+            JOIN source_search_document_chunks c ON c.project_id=d.project_id AND c.document_key=d.document_key
+            WHERE d.profile_sha256=:h AND d.completed
+        ), question AS MATERIALIZED (
         SELECT websearch_to_tsquery('english'::regconfig,:lexical_query) AS en,
                websearch_to_tsquery('russian'::regconfig,:lexical_query) AS ru,
                websearch_to_tsquery('simple'::regconfig,:lexical_query) AS other,
@@ -65,7 +70,6 @@ def _statement(index, group_exact):
         SELECT source_id,start_offset,end_offset,passage_sha256,{scores}
         FROM question CROSS JOIN permitted
     ) SELECT * FROM ({branches}) ranked"""
-    )
 
 
 def _grouped_candidate(row):
@@ -76,8 +80,7 @@ def _grouped_candidate(row):
 def candidates(index, text, vector, allowed, limit, *, group_exact):
     tokens = words(text)
     params = dict(
-        index.params,
-        scope=sorted(allowed),
+        index.scope(allowed),
         vector=json.dumps(vector.tolist()),
         limit=limit,
         lexical_query=" OR ".join('"' + word + '"' for word in tokens),
@@ -91,7 +94,7 @@ def candidates(index, text, vector, allowed, limit, *, group_exact):
         ),
     )
     result = {name: [] for name in BRANCHES}
-    rows = index.access.select(_statement(index, group_exact), params)
+    rows = index.access.select(_statement(group_exact), params)
     # Preserve each branch's explicit order even when joined to an access decision.
     for row in sorted(rows, key=lambda row: row["position"]):
         candidate = (

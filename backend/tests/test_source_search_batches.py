@@ -71,7 +71,7 @@ def test_bounded_setup_and_tools_share_decisions_and_keep_separate_rankings(repo
     corpus, models, startup = bound_corpus(repo, scope, monkeypatch, 16)
     assert models.embedded == 16
     claims = [sql for sql in startup if "INSERT INTO source_search_documents" in sql]
-    assert len(claims) == 1 and "INSERT INTO source_search_memberships" in claims[0]
+    assert len(claims) == 1
     commits = [sql for sql in startup if "INSERT INTO source_search_document_chunks" in sql]
     assert len(commits) == 2
     assert all("AS allowed" in sql for sql in [*claims, *commits])
@@ -83,7 +83,7 @@ def test_bounded_setup_and_tools_share_decisions_and_keep_separate_rankings(repo
     arguments = dict(query="bacteria", within=None, offset=0, result_version=None)
     with capture(repo) as searching:
         hits = corpus.execute("search_sources", arguments, read_id="E2")
-    assert sum("FROM source_search_memberships" in sql for sql in searching) == 1
+    assert sum("JOIN source_search_document_chunks" in sql for sql in searching) == 1
     assert len(searching) <= 10
     assert hits["hits"] and hits["result_version"]
     ranked = corpus.last_search_diagnostics["ranked"]
@@ -226,9 +226,7 @@ def test_prepared_scope_checks_project_hash_denial_before_every_write(repo, scop
         index.result("b" * 64, dict(query="revoked"), [])
     with repo.database.read_transaction() as tx:
         assert not query(tx, "SELECT 1 FROM source_search_results WHERE project_id=:p", p=scope[0]).first()
-        assert not query(
-            tx, "SELECT 1 FROM source_search_memberships WHERE project_id=:p AND source_id='S3'", p=scope[0]
-        ).first()
+    assert "S3" not in index.document_keys
 
 
 def test_competing_result_publications_return_the_same_saved_json(repo, scope, monkeypatch):

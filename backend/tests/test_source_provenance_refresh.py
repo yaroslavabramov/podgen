@@ -51,16 +51,14 @@ def test_same_source_new_admission_binds_dependencies_without_reindexing(repo, s
                 sha=dependency.sha256,
             )["n"]
 
-    from podgen.runtime.editorial import streaming_search_index
-
-    register = streaming_search_index.register_dependencies
+    register = index._remember_dependencies
 
     def fail_after_insert(*args):
         register(*args)
         raise RuntimeError("rollback new provenance")
 
     with monkeypatch.context() as patch:
-        patch.setattr(streaming_search_index, "register_dependencies", fail_after_insert)
+        patch.setattr(index, "_remember_dependencies", fail_after_insert)
         with pytest.raises(RuntimeError, match="rollback new provenance"):
             corpus.refresh()
     assert dependency.sha256 not in index.registered_dependencies
@@ -74,7 +72,7 @@ def test_same_source_new_admission_binds_dependencies_without_reindexing(repo, s
 
     withdraw_blob(repo, project, dependency)
     assert table_count(repo, project, "source_search_results") == 0
-    assert table_count(repo, project, "source_search_documents") == 0
-    assert table_count(repo, project, "source_search_document_chunks") == 0
+    assert table_count(repo, project, "source_search_documents") == 1
+    assert table_count(repo, project, "source_search_document_chunks") > 0
     with pytest.raises(AccessDenied):
         corpus.retrieval.search(search_args())

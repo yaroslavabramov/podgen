@@ -78,8 +78,9 @@ def test_real_sql_batch_resume_publishes_only_complete_documents_and_keeps_resul
     with repo.database.transaction() as tx:
         row = one(
             tx,
-            "SELECT d.chunk_count,(SELECT count(*) FROM source_search_document_chunks c WHERE c.project_id=d.project_id AND c.document_key=d.document_key) AS actual FROM source_search_memberships m JOIN source_search_documents d USING(project_id,document_key) WHERE m.shared_input_record_id=:r",
-            r=index.params["r"],
+            "SELECT d.chunk_count,(SELECT count(*) FROM source_search_document_chunks c WHERE c.project_id=d.project_id AND c.document_key=d.document_key) AS actual FROM source_search_documents d WHERE d.project_id=:p AND d.document_key=:k",
+            p=scope[0],
+            k=index.document_keys["S1"],
         )
         assert row["chunk_count"] == row["actual"] > 32
 
@@ -135,8 +136,9 @@ def test_real_sql_search_retrieves_and_pages_a_needle_beyond_every_old_corpus_li
     with repo.database.transaction() as tx:
         count = one(
             tx,
-            "SELECT count(*) AS n FROM source_search_document_chunks c JOIN source_search_memberships m USING(project_id,document_key) WHERE m.shared_input_record_id=:r",
-            r=index.params["r"],
+            "SELECT count(*) AS n FROM source_search_document_chunks WHERE project_id=:p AND document_key=ANY(:keys)",
+            p=scope[0],
+            keys=list(index.document_keys.values()),
         )["n"]
     assert count > 12000
     args = SimpleNamespace(query="UNIQUE_TERMINAL_RECORD_2026", within=None, offset=0, result_version=None)
@@ -174,8 +176,8 @@ def test_real_sql_search_retrieves_and_pages_a_needle_beyond_every_old_corpus_li
             indexed = list(
                 query(
                     tx,
-                    "SELECT m.source_id,c.start_offset AS start,c.end_offset AS end,c.passage_sha256 FROM source_search_memberships m JOIN source_search_document_chunks c USING(project_id,document_key) WHERE m.project_id=:p AND m.shared_input_record_id=:r AND m.profile_sha256=:h",
-                    **index.params,
+                    "SELECT m.source_id,c.start_offset AS start,c.end_offset AS end,c.passage_sha256 FROM unnest(CAST(:labels AS text[]),CAST(:keys AS text[])) AS m(source_id,document_key) JOIN source_search_document_chunks c USING(document_key) WHERE c.project_id=:p",
+                    **index.scope(index.document_keys),
                 ).mappings()
             )
         largest = Counter(row["passage_sha256"] for row in indexed).most_common(1)[0][0]

@@ -150,7 +150,6 @@ def test_blob_withdrawal_deletes_vectors_and_blocks_cached_results_and_rebuild(
         for table in (
             "source_search_documents",
             "source_search_document_chunks",
-            "source_search_memberships",
         ):
             assert (
                 one(tx, f"SELECT count(*) AS n FROM {table} WHERE project_id=:p", p=factory.project)["n"] == 0

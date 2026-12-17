@@ -46,5 +46,5 @@ The worker checks withdrawals before starting model and tool calls and
 publishing results. A reply already in flight can be stored after a source
 withdrawal. Reading it still requires access to the sources used by its step.
 
-Use migration `0075_source_links` and reapply [service privileges](../../backend/deploy/privileges.sql)
+Use migration `0076_search_documents` and reapply [service privileges](../../backend/deploy/privileges.sql)
 with workers stopped. The API can read bindings. Only the worker can add them.

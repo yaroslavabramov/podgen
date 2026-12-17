@@ -78,9 +78,8 @@ GRANT INSERT ON blobs, artifact_blobs, media_block_hashes, runtime_records, runt
 GRANT UPDATE ON hosted_research_heads, evaluation_writing_runs, writing_usage, execution_attempt_states,
   execution_step_states TO podgen_worker;
 GRANT SELECT, INSERT ON source_search_documents, source_search_document_chunks,
-  source_search_memberships, source_search_results, source_search_scope_dependencies TO podgen_worker;
+  source_search_results, source_search_scope_dependencies TO podgen_worker;
 GRANT UPDATE ON source_search_documents TO podgen_worker;
-GRANT UPDATE (project_id) ON source_search_memberships TO podgen_worker;
 
 -- Operators own account suspension and emergency provider controls.
 GRANT SELECT ON web_security_events, web_accounts, web_sessions, web_login_attempts TO podgen_operator;
