@@ -3,6 +3,7 @@
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 
 from .access_facts import access_facts
+from .read_authorization import authorization_state
 
 
 def prefetch_sources(repo, tx, project, roots):
@@ -15,36 +16,28 @@ def prefetch_sources(repo, tx, project, roots):
     return facts
 
 
-def authorized_source_hashes(repo, tx, project, roots):
-    """Walk each reference once within the caller's authorized read."""
+def resolved_inputs(repo, tx, project, roots):
+    """Yield the exact resources authorized in a fresh source read, excluding prefetched rows."""
     facts = prefetch_sources(repo, tx, project, roots)
-    hashes = set()
-    seen = set()
-
-    def visit(reference):
-        identity = project, reference.model_dump_json()
-        if identity in seen:
-            return
-        seen.add(identity)
-        if isinstance(reference, BlobRef):
-            facts.blobs.check(project, reference)
-            hashes.add(reference.sha256)
-            return
-        if isinstance(reference, RuntimeRef):
-            repo._runtime(tx, project, reference)
-            references = facts.runtimes.references[project, reference.record_id]
+    for ref in roots:
+        if isinstance(ref, ArtifactRef):
+            repo._authorize_artifact(tx, project, ref)
+        elif isinstance(ref, RuntimeRef):
+            repo._runtime(tx, project, ref)
         else:
-            row = repo._authorize_artifact(tx, project, reference)
-            if row["project_id"] != project:
-                # Catalog configurations are fully authorized by
-                # ScopeAccess, including their owner-scoped blobs and
-                # publication grants. Their bytes are not local source
-                # text and cannot enter a tenant's purge registry.
-                return
-            references = facts.artifacts.access_references(row)
-        for linked in references:
-            visit(linked)
+            facts.blobs.check(project, ref)
+            yield project, ref
 
-    for root in roots:
-        visit(root)
-    return hashes
+    for key, row in tuple(authorization_state(repo, tx).completed.items()):
+        if key[0] == "artifact":
+            owner = row["project_id"]
+            ref = ArtifactRef(**{k: row[k] for k in ("artifact_id", "revision_id", "kind")})
+            yield owner, ref
+            for blob in facts.artifacts.bindings[ref.revision_id]:
+                yield owner, blob
+        elif key[0] == "runtime":
+            _, owner, kind, identity = key
+            yield owner, RuntimeRef(record_id=identity, record_kind=kind)
+            for linked in facts.runtimes.references[owner, identity]:
+                if isinstance(linked, BlobRef):
+                    yield owner, linked

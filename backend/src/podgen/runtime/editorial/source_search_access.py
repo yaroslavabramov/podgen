@@ -4,11 +4,12 @@ from contextlib import contextmanager
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
 from podgen.persistence.read_authorization import authorized_read, read_connection, read_operation
-from podgen.persistence.source_access import authorized_source_hashes
+from podgen.persistence.source_access import resolved_inputs
 from podgen.retrieval import RetrievalUnavailable
 
 
@@ -48,7 +49,7 @@ class IndexAccess:
             from podgen.persistence.execution.text import source_decision
 
             if self.run_id is None:
-                # Older scopes resolve their root graph on this transaction.
+                # Line research can prepare documents before writing starts.
                 hashes = self._authorize(tx)
                 sql = f"WITH granted AS (SELECT true),{ctes} SELECT * FROM outcome"
                 return hashes, query(tx, sql, **params).mappings().all()
@@ -144,7 +145,11 @@ class IndexAccess:
             )
             return hashes
         roots = [self.reference, *self.admission_references]
-        hashes = self.source_hashes | authorized_source_hashes(journal.repo, tx, journal.project, roots)
+        hashes = self.source_hashes | {
+            ref.sha256
+            for owner, ref in resolved_inputs(journal.repo, tx, journal.project, roots)
+            if owner == journal.project and isinstance(ref, BlobRef)
+        }
         if hashes and one(
             tx,
             "SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=ANY(:hashes)",

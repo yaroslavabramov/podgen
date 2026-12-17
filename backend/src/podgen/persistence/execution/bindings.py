@@ -2,46 +2,26 @@
 
 from itertools import batched
 
-from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
+from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, query
-from podgen.persistence.read_authorization import authorization_state, authorized_read
+from podgen.persistence.read_authorization import authorized_read
+from podgen.persistence.source_access import resolved_inputs
 
 
 def _references(reader, tx, project, roots):
-    facts = access_facts(reader, tx)
-    facts.artifacts.expand(ref.revision_id for ref in roots if isinstance(ref, ArtifactRef))
-    facts.runtimes.require(reader, project, [ref for ref in roots if isinstance(ref, RuntimeRef)])
-    for ref in roots:
+    for owner, ref in resolved_inputs(reader, tx, project, roots):
         if isinstance(ref, ArtifactRef):
-            reader._authorize_artifact(tx, project, ref)
-        elif isinstance(ref, RuntimeRef):
-            reader._runtime(tx, project, ref)
-        else:
-            facts.blobs.check(project, ref)
-            yield str(project), "blob", ref.storage_key, ref.model_dump(mode="json")
-
-    # Only the typed references actually resolved above belong to the run.
-    for key, row in tuple(authorization_state(reader, tx).completed.items()):
-        if key[0] == "artifact":
-            owner = row["project_id"]
-            ref = ArtifactRef(**{k: row[k] for k in ("artifact_id", "revision_id", "kind")})
-            yield str(owner), "artifact", str(ref.revision_id), ref.model_dump(mode="json")
             if owner != project:
+                row = access_facts(reader, tx).artifacts.rows[ref.revision_id]
                 publication = reader._publication(tx, project, row)
                 yield str(owner), "catalog", str(publication["publication_id"]), {}
-            blobs = facts.artifacts.bindings[ref.revision_id]
-        elif key[0] == "runtime":
-            _, owner, kind, identity = key
-            ref = RuntimeRef(record_id=identity, record_kind=kind)
-            yield str(owner), "runtime", str(identity), ref.model_dump(mode="json")
-            blobs = (
-                r for r in facts.runtimes.references.get((owner, identity), ()) if isinstance(r, BlobRef)
-            )
+            kind, identity = "artifact", str(ref.revision_id)
+        elif isinstance(ref, RuntimeRef):
+            kind, identity = "runtime", str(ref.record_id)
         else:
-            continue
-        for blob in blobs:
-            yield str(owner), "blob", blob.storage_key, blob.model_dump(mode="json")
+            kind, identity = "blob", ref.storage_key
+        yield str(owner), kind, identity, ref.model_dump(mode="json")
 
 
 def bind_references(reader, tx, project, run_id, roots):

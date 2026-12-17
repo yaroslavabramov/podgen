@@ -85,17 +85,9 @@ class AccessFacts:
         New runtime frontiers can discover more artifacts; each artifact's links
         enter the queue once in this snapshot.
         """
-        from collections import defaultdict
-
-        from podgen.domain.contracts.common import RuntimeRef
-
         while self.artifacts.runtime_frontiers:
-            groups = defaultdict(set)
-            while self.artifacts.runtime_frontiers:
-                owner, links = self.artifacts.runtime_frontiers.popleft()
-                groups[owner].update(RuntimeRef(**link) for link in links)
-            for owner, references in groups.items():
-                self.runtimes.prefetch(owner, references)
+            owner, references = self.artifacts.runtime_frontiers.popitem()
+            self.runtimes.prefetch(owner, references)
 
     def role(self, project):
         if self.repo.in_workspace(project):

@@ -1,6 +1,5 @@
 """Permission checks never fetch/cache semantic artifact bodies or rescan loaded IDs."""
 
-from collections import defaultdict
 from io import BytesIO
 from uuid import uuid4
 
@@ -44,35 +43,32 @@ def test_cached_lookup_work_depends_on_requested_keys_not_loaded_width(width):
     assert artifact_work <= 4 and Key.hashes <= 4
 
 
-def test_completed_closure_visits_are_linear_and_new_parents_propagate_denial():
-    facts = ArtifactFacts(None, None)
-    nodes = list(range(128))
-    facts.rows = {node: dict(project_id="p") for node in nodes}
-    facts.children = {node: {node + 1} if node < 127 else set() for node in nodes}
-    facts.local_children = dict(facts.children)
-    facts.parents = defaultdict(set)
-    for parent, children in facts.children.items():
-        for child in children:
-            facts.parents[child].add(parent)
-    visits = []
-    original = facts.load
+def test_shared_withdrawn_input_denies_each_consumer_in_the_same_read(repo, scope, producer):
+    from podgen.persistence.privacy import withdraw_source
 
-    def load(identities):
-        visits.extend(identities)
-        original(identities)
+    project, _ = scope
 
-    facts.load = load
-    for node in nodes:
-        facts.expand([node])
-    assert len(visits) == len(nodes)
-    assert facts.expanded == set(nodes)
-    facts._block([127])
-    facts._propagate()
-    facts.rows[128] = dict(project_id="p")
-    facts.children[128] = facts.local_children[128] = {127}
-    facts.parents[127].add(128)
-    facts.expand([128])
-    assert facts.blocked == set(range(129))
+    def policy(name, *inputs):
+        return repo.create(
+            project,
+            "Policy",
+            dict(policy_kind="data", rules=dict(name=name)),
+            input_refs=list(inputs),
+            producer=producer,
+            operation_id=uuid4(),
+        ).ref
+
+    leaf = policy("withdrawn")
+    shared = policy("shared", leaf)
+    independent = policy("independent")
+    first = policy("first", independent, shared)
+    second = policy("second", shared)
+    withdraw_source(repo, project, leaf, reason="SYNTHETIC withdrawal")
+    with read_operation(repo):
+        for ref in (leaf, first, second):
+            with pytest.raises(AccessDenied):
+                repo.get(project, ref)
+        assert repo.get(project, independent).ref == independent
 
 
 def test_authorization_has_no_payload_and_explicit_full_reads_retain_hash_and_body(repo, scope, producer):

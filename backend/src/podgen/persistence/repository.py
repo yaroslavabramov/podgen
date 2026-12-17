@@ -116,20 +116,15 @@ class Repository:
 
         return ScopeAccess(self).publication(tx, consumer_project, row)
 
-    def _access_invalid(self, tx, row):
-        from .scope import ScopeAccess
-
-        return ScopeAccess(self).access_invalid(tx, row)
-
-    def _authorize_artifact(self, tx, project_id, ref, seen=None):
+    def _authorize_artifact(self, tx, project_id, ref):
         from .scope import ScopeAccess
 
         with authorized_read(self, tx), self._reading("artifact", (project_id, ref.revision_id)):
             key = ("artifact", project_id, ref.kind, ref.artifact_id, ref.revision_id)
-            return checked_node(self, tx, key, lambda: ScopeAccess(self).resolve(tx, project_id, ref, seen))
+            return checked_node(self, tx, key, lambda: ScopeAccess(self).resolve(tx, project_id, ref))
 
-    def _resolve(self, tx, project_id, ref, seen=None):
-        self._authorize_artifact(tx, project_id, ref, seen)
+    def _resolve(self, tx, project_id, ref):
+        self._authorize_artifact(tx, project_id, ref)
         return self._row(tx, ref)
 
     def _envelope(self, row):

@@ -26,6 +26,10 @@ and uses provider usage to settle the dollar budget.
 
 ## Execution input ownership
 
+Writing and search use the same source reader. It loads metadata in batches,
+checks each referenced input, and returns only the resources actually used.
+A withdrawn input blocks reads through any of its consumers.
+
 The worker resolves each new source in the requesting workspace and stores
 its references in `writing_inputs`. Each resource appears once per run.
 PostgreSQL serializes additions under the project write lock. Retrying the

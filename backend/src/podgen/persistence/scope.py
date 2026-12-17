@@ -23,11 +23,6 @@ class ScopeAccess:
             k=ref.kind,
         )
 
-    def metadata(self, tx, ref):
-        from .access_facts import access_facts
-
-        return access_facts(self.repo, tx).artifacts.row(ref)
-
     def publication(self, tx, consumer_project, row):
         if row["kind"] not in CONFIG_KINDS:
             raise AccessDenied()
@@ -54,45 +49,26 @@ class ScopeAccess:
             raise AccessDenied()
         return publication
 
-    def access_invalid(self, tx, row):
-        from .access_facts import AccessFacts, access_facts
+    def resolve(self, tx, project_id, ref):
+        from .access_facts import access_facts
 
-        # One complete-graph privacy rule. Callers without an operation own a
-        # short-lived fact set; bounded operations share their existing set.
-        facts = access_facts(self.repo, tx)
-        if facts is None:
-            facts = AccessFacts(self.repo, tx)
-        return facts.artifacts.invalid(row)
-
-    def resolve(self, tx, project_id, ref, seen=None):
         self.repo.authorize_project(tx, project_id)
-        row = self.metadata(tx, ref)
+        facts = access_facts(self.repo, tx)
+        row = facts.artifacts.row(ref)
         if row is None:
             raise AccessDenied()
         if row["project_id"] != project_id:
             self.repo._publication(tx, project_id, row)
         if row["audience"] == "evaluator" or row["kind"] in HIDDEN_KINDS:
             require_evaluation(self.repo, tx, row["project_id"])
-        if seen is None and self.repo._access_invalid(tx, row):
-            raise AccessDenied()
-        from .access_facts import access_facts
-
-        facts = access_facts(self.repo, tx)
+        facts.artifacts.expand([ref.revision_id])
         facts.prefetch_runtime_links()
         for blob in facts.artifacts.bindings[row["revision_id"]]:
             facts.blobs.check(row["project_id"], blob)
-        # A pinned grant does not confer perpetual catalog access, including nested inputs.
-        seen = set() if seen is None else seen
-        if row["revision_id"] not in seen:
-            seen.add(row["revision_id"])
-            for value in row["input_refs"]:
-                self.repo._authorize_artifact(tx, project_id, ArtifactRef.model_validate(value), seen)
-        for link in facts.artifacts.runtime_links[row["revision_id"]]:
-            self.repo._runtime(
-                tx,
-                row["project_id"],
-                RuntimeRef(record_id=link["record_id"], record_kind=link["record_kind"]),
-            )
+        for child in row["input_refs"]:
+            self.repo._authorize_artifact(tx, project_id, child)
+        for link in row["runtimes"]:
+            self.repo._runtime(tx, row["project_id"], link)
         return row
 
     def runtime(self, tx, project_id, ref):
