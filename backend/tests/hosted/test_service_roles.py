@@ -89,15 +89,8 @@ def test_service_credentials_at_real_access_boundaries(restricted_roles, bundle)
         query(tx, "SELECT sha256 FROM execution_objects LIMIT 1")
 
     with roles.worker.transaction() as tx:
-        access.authorize_job(
-            tx,
-            owner.project,
-            owner.repo.actor_id,
-            owner.initiator_id,
-            "run",
-            grant_revision=owner.grant_revision,
-            lock=True,
-        )
+        _denied(tx, "SELECT account_id FROM web_accounts")
+        _denied(tx, "SELECT role FROM web_memberships")
         control.require_enabled(tx, lock=True)
         _denied(tx, "SELECT token_hash FROM web_sessions")
         _denied(tx, "SELECT subject FROM web_accounts")

@@ -164,30 +164,3 @@ def local_executor(tx, project_id, actor_id, *, lock=False, episode_id=None):
         actor=actor_id,
         roles=list(EVALUATION_ROLES),
     )
-
-
-def job_grant(project_id, actor_id, initiator_id, operation, *, grant_revision, lock):
-    """The original grant must still exist, even after the browser session expires."""
-    if operation != "accept" and operation not in PAID_OPERATIONS:
-        raise PermissionError
-    params = dict(p=project_id, actor=actor_id, roles=list(EVALUATION_ROLES))
-    if initiator_id is None:
-        if grant_revision is not None:
-            raise PermissionError
-        return _local(None, lock), params
-    return (
-        f"""SELECT x.role AS executor_role {_MEMBERS}
-        WHERE {_CURRENT} AND m.project_id=:p AND w.actor_id=:actor
-        AND m.account_id=:account AND m.revision=:grant_revision
-        AND m.role IN ('owner','editor')"""
-        + (" FOR SHARE OF a,o,m,x" if lock else ""),
-        dict(params, account=initiator_id, grant_revision=grant_revision),
-    )
-
-
-def authorize_job(tx, project_id, actor_id, initiator_id, operation, *, grant_revision, lock=False):
-    sql, params = job_grant(
-        project_id, actor_id, initiator_id, operation, grant_revision=grant_revision, lock=lock
-    )
-    if not one(tx, sql, **params):
-        raise PermissionError

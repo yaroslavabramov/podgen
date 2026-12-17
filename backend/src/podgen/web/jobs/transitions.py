@@ -45,7 +45,7 @@ def owned(lane, *, episode=False, write=False, waiting=False):
     join = "JOIN episode_production_runs r USING(project_id,run_id,actor_id)" if episode else ""
     lock = "UPDATE" if write else "SHARE"
     return f"""SELECT true AS live{fields} FROM {lane.table} j {join}
-        WHERE {active(lane)} AND EXISTS (SELECT FROM permitted) AND {OWNER} FOR {lock}"""
+        WHERE {active(lane)} AND {OWNER} FOR {lock}"""
 
 
 def finish(tx, job, status, code=None, result=None):

@@ -28,7 +28,7 @@ GRANT SELECT ON
   execution_unmatched_series_bindings,
   execution_record_withdrawals, execution_entry_denials,
   execution_binding_exceptions, execution_unmatched_bindings, execution_dependency_changes,
-  web_workspaces, web_memberships, web_episodes, web_commands, web_auditions,
+  web_workspaces, web_episodes, web_commands, web_auditions,
   web_spend_control, alembic_version
   TO podgen_api, podgen_worker, podgen_operator;
 
@@ -49,9 +49,9 @@ GRANT SELECT, INSERT ON web_workspace_presets TO podgen_api, podgen_operator;
 -- The singleton CHECK prevents a runtime role from changing the key of the spending gate.
 GRANT UPDATE (singleton) ON web_spend_control TO podgen_api, podgen_worker;
 GRANT UPDATE (project_id) ON project_members TO podgen_api, podgen_worker, podgen_operator, podgen_catalog;
-GRANT UPDATE (created_at) ON web_accounts TO podgen_api, podgen_worker;
-GRANT SELECT (account_id,suspended_at) ON web_accounts TO podgen_worker;
-GRANT UPDATE (revision) ON web_memberships TO podgen_worker, podgen_operator;
+GRANT UPDATE (created_at) ON web_accounts TO podgen_api;
+GRANT SELECT ON web_memberships TO podgen_api, podgen_operator;
+GRANT UPDATE (revision) ON web_memberships TO podgen_operator;
 GRANT UPDATE (created_at) ON web_workspaces TO podgen_api, podgen_operator;
 
 -- Both services can cancel or finish work. Only the worker can dispatch.

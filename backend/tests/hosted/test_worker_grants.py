@@ -76,7 +76,6 @@ def test_preview_replay_cancel_and_fresh_confirmation(team):
     job = admit_preview(editor, initial)
     assert job["prepared_by"] == job["initiator_id"] == editor.initiator_id
     assert job["grant_revision"] == editor.grant_revision
-    revoke(owner, editor)
     audition = Auditions(owner)
     cancelled = audition.cancel(job["audition_id"], expected_confirmation=confirmation(initial))
     assert cancelled["status"] == "cancelled"
@@ -104,11 +103,13 @@ def test_preview_logout_keeps_consent_but_revocation_blocks_dispatch_and_complet
     sessions.logout(q.database, secret)
     active = q.claim(AUDITIONS)
     assert active["audition_id"] == queued["audition_id"]
-    q.dispatch(None, active, "model_count", "request")
+    q.dispatch(None, active, "model_submit", "request")
     revoke(owner, editor)
-    with pytest.raises(JobStopped, match="grant_revoked"):
+    assert saved(q, active)["status"] == "interrupted"
+    with pytest.raises(JobStopped, match="delivery_lost"):
         q.dispatch(None, active, "model_submit", "request")
-    q.finish(active, "completed", result=dict(master="late"))
+    with pytest.raises(JobStopped, match="delivery_lost"):
+        q.finish(active, "completed", result=dict(master="late"))
     after = saved(q, active)
     assert after["status"] == "interrupted" and after["result"] is None
     with q.database.read_transaction() as tx:
@@ -178,6 +179,12 @@ def test_post_dispatch_revocation_retains_receipt_for_owner_without_second_submi
     admit(editor, "run")
     initial = q.claim()
     worker.execute(initial)
+    # This test drives a single delivery manually. In production Procrastinate
+    # releases the queue lock when the interrupted task returns.
+    from tests.support.delivery import acknowledge
+
+    with q.database.transaction() as tx:
+        acknowledge(tx, initial["worker_id"], initial["delivery_id"])
     interrupted = saved(q, initial)
     assert interrupted["status"] == "interrupted" and interrupted["error_code"] == "job_grant_revoked"
     assert child.get("exchange:1:receipt") and not child.get("exchange:2:intent")
@@ -219,7 +226,7 @@ def test_equal_priority_deliveries_follow_submission_order(contenders):
     assert q.claim(AUDITIONS) is None
 
 
-def test_busy_grant_yields_to_other_workspaces_without_rejecting_the_job(contenders):
+def test_admitted_work_does_not_read_or_lock_browser_memberships(contenders):
     from podgen.web.worker import Worker
 
     q, owner, config, other, second = contenders
@@ -238,12 +245,10 @@ def test_busy_grant_yields_to_other_workspaces_without_rejecting_the_job(contend
         with running(Worker(q, command_slots=0, audition_executor=execute)):
             try:
                 assert started[other.project].wait(3)
-                assert not started[owner.project].is_set()
-                assert saved(q, first)["status"] == "queued"
+                assert started[owner.project].wait(3)
             finally:
                 tx.rollback()
-            assert started[owner.project].wait(3)
-    assert calls == [next_job["audition_id"], first["audition_id"]]
+    assert sorted(calls) == sorted([next_job["audition_id"], first["audition_id"]])
 
 
 def test_expired_job_recovery_does_not_enter_another_projects_work(contenders):
@@ -333,13 +338,12 @@ def test_lost_delivery_rolls_back_request_and_intent(team):
         )
 
 
-def test_model_intent_checks_editor_grant_after_count_in_the_insert(team):
+def test_revocation_interrupts_the_job_before_submission(team):
     from functools import partial
     from types import SimpleNamespace
 
     from podgen.domain.dispatch import bind
     from podgen.runtime.editorial.invocation.gateway import ModelGateway
-    from podgen.runtime.models.contracts import WireReply
     from podgen.web.jobs.dispatch import checkpoint
     from tests.support.model_step_publication import run, setup
 
@@ -350,18 +354,15 @@ def test_model_intent_checks_editor_grant_after_count_in_the_insert(team):
         q.repository(job), (owner.project, None)
     )
 
-    def count(body):
-        revoke(owner, editor)
-        return WireReply(b'{"input_tokens":100}')
-
-    provider = SimpleNamespace(count=count, submit=lambda *a, **kw: pytest.fail("revoked submit"))
+    revoke(owner, editor)
+    provider = SimpleNamespace(submit=lambda *a, **kw: pytest.fail("revoked submit"))
     with (
         bind(
             lambda kind, identity: q.dispatch(None, job, kind, identity),
             hosted=True,
             checkpoint=partial(checkpoint, job),
         ),
-        pytest.raises(JobStopped, match="job_grant_revoked"),
+        pytest.raises(JobStopped, match="delivery_lost"),
     ):
         run(
             ModelGateway(journal, lambda _: provider),

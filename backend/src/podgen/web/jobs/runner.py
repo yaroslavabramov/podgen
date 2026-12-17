@@ -32,9 +32,12 @@ class AuditionRun:
 
 
 def _produce(queue, job, repo, preview, command, audition):
-    # A delayed task or duplicate delivery must not even start native work.
-    with queue.database.transaction() as tx:
-        queue.fence(tx, job)
+    if queue.local is not None:
+        from ..identity.access import local_executor
+
+        with queue.database.read_transaction() as tx:
+            if not local_executor(tx, job["project_id"], job["actor_id"]):
+                raise JobStopped("job_grant_revoked")
     with (
         operation_locks(queue.database),
         text_projections(),

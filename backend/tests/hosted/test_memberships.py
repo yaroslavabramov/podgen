@@ -7,7 +7,7 @@ import pytest
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one, query
 from podgen.web.identity import memberships, sessions
-from podgen.web.identity.access import LoginRequired, authorize_job
+from podgen.web.identity.access import LoginRequired
 from podgen.web.identity.memberships import MemberChange
 from podgen.web.store import WebStore
 
@@ -59,19 +59,6 @@ def test_failed_provision_leaves_no_account(database):
     assert sessions.describe(database, sign_in(database, subject=subject))["workspaces"]
 
 
-def job(store, operation="run"):
-    with store.repo.database.transaction() as tx:
-        authorize_job(
-            tx,
-            store.project,
-            store.repo.actor_id,
-            store.initiator_id,
-            operation,
-            grant_revision=store.grant_revision,
-            lock=True,
-        )
-
-
 def test_grants_cross_tenant_read_write_and_spending(repo):
     db = repo.database
     owner = workspace(db, repo.objects, sign_in(db))
@@ -81,8 +68,6 @@ def test_grants_cross_tenant_read_write_and_spending(repo):
         workspace(db, repo.objects, key, owner.project)
     with pytest.raises(AccessDenied):
         WebStore(owner.repo, owner.project).check_access()
-    with pytest.raises(PermissionError):
-        job(WebStore(owner.repo, owner.project))
     assert guest.project != owner.project
     item = owner.save_show({"name": "Personal"})
     assert guest.episode_rows() == []
@@ -100,7 +85,7 @@ def test_grants_cross_tenant_read_write_and_spending(repo):
     with pytest.raises(PermissionError):
         memberships.members(viewer)
     with pytest.raises(PermissionError):
-        job(viewer, "accept")
+        viewer.check_access(write=True)
     assert grant("editor", 1).revision == 2
     with pytest.raises(AccessDenied):
         viewer.check_access()
@@ -110,24 +95,19 @@ def test_grants_cross_tenant_read_write_and_spending(repo):
     assert owner.save_show({"name": "Personal"}, item["id"]) == item
     with pytest.raises(Conflict):
         editor.save_show({"name": "Personal"}, item["id"])
-    job(editor, "accept")
-    for op in ("run", "resume", "repair", "preview", "continue_budget"):
-        job(editor, op)
-    with pytest.raises(PermissionError):
-        job(editor, "unknown")
+    editor.check_access(write=True)
     with pytest.raises(Conflict):
         grant("viewer", 1)
     assert grant(None, 2).revision == 3
     with pytest.raises(AccessDenied):
         editor.episode_rows()
     assert grant("editor", 3).revision == 4
-    with pytest.raises(PermissionError):
-        job(editor)
+    with pytest.raises(AccessDenied):
+        editor.check_access(write=True)
     current = workspace(db, repo.objects, key, owner.project)
     sessions.logout(db, key)
     with pytest.raises(AccessDenied):
         current.check_access()
-    job(current)
     with db.read_transaction() as tx:
         assert not one(tx, "SELECT 1 FROM project_members WHERE actor_id=:a", a=current.initiator_id)
         assert (
@@ -166,14 +146,14 @@ def test_owner_suspension_expires_sessions_and_outstanding_delegations(repo):
         sign_in(db, subject=subject)
     with pytest.raises(AccessDenied):
         payer.episode_rows()
-    with pytest.raises(PermissionError):
-        job(payer)
+    with pytest.raises(AccessDenied):
+        payer.check_access(write=True)
     assert suspend(False)
     with pytest.raises(LoginRequired):
         sessions.describe(db, primary)
-    with pytest.raises(PermissionError):
-        job(payer)
-    job(workspace(db, repo.objects, second, owner.project))
+    with pytest.raises(AccessDenied):
+        payer.check_access(write=True)
+    workspace(db, repo.objects, second, owner.project).check_access(write=True)
     with db.transaction() as tx:
         query(
             tx,

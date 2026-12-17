@@ -42,7 +42,7 @@ def admission(job, kind, identity):
         raise JobStopped("external_action_not_permitted")
     claim, params = ownership.claim(job, dispatch=True)
     if kind in OBSERVATIONS:
-        return claim, "SELECT granted,live,paused FROM claim", params
+        return claim, "SELECT live,paused FROM claim", params
     if kind == "line_research_unknown":
         raise JobStopped("research_outcome_unknown")
     if kind not in _ALLOWED[operation] or not isinstance(identity, str) or not 0 < len(identity) <= 512:
@@ -52,7 +52,7 @@ def admission(job, kind, identity):
 
         if not permits(job["run_id"], kind, identity, job["payload"].get("repair_delivery")):
             raise JobStopped("repair_dispatch_not_authorized")
-    decision = """SELECT granted, live, paused,
+    decision = """SELECT live, paused,
         (SELECT enabled FROM web_spend_control WHERE singleton FOR SHARE) AS enabled FROM claim"""
     return claim, decision, params
 

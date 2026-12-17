@@ -36,8 +36,7 @@ class WebStore:
             )
             if manage or not row:
                 raise AccessDenied()
-        # The membership join already returned the internal actor's role. The
-        # browser grant itself must still be checked at each delivery boundary.
+        # The API membership join already returned the internal actor's role.
         facts = access_facts(self.repo, tx, owned_read_only=True)
         if facts is not None:
             facts.roles[self.project] = dict(role=row["executor_role"])

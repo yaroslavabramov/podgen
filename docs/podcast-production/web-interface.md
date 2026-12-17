@@ -178,10 +178,12 @@ same transaction. Only a production slot can consume it. Pause atomically cancel
 next dispatch boundary. A later pause also invalidates a claimed resume that
 has yet to enter the production coordinator.
 
-The worker checks its initiating grant on claim, before each provider action and
-at publication of mutable results. A durable dispatch intent and its unique
-request identity share a transaction. Provider I/O starts after commit. An arriving
-receipt remains recordable even if the original delivery or grant has ended.
+The API checks workspace membership when it accepts work. Changing a member's
+role or suspending an account advances the affected membership revisions. In
+that transaction PostgreSQL interrupts the previous revision's active commands
+and auditions. Procrastinate cancels queued deliveries. A running delivery loses
+permission to start the next action or publish a result. A request already sent
+can still return a receipt. Session logout alone leaves accepted jobs intact.
 
 ## Verification
 
