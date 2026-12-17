@@ -63,6 +63,18 @@ class AudioJournal:
         """Commit one ordered set of related, replayable records under a fresh project lock."""
         publish_with_refresh(self.repo, self.project, lambda tx: self._append(tx, entries))
 
+    def put_intent(self, key, value, *, preceding):
+        """A repeated claim is valid. Only a new intent permits a provider call."""
+        from podgen.domain.dispatch import record_intent_insert
+
+        def write(tx):
+            records = [(self.ref(name), item, True) for name, item in preceding.items()]
+            records.append((self.ref(key), value, False))
+            append_evaluation_batch(self.repo, tx, self.project, records)
+            record_intent_insert(tx)
+
+        publish_with_refresh(self.repo, self.project, write)
+
     def put_media(self, values, build):
         """Stage bytes once. The SQL-only builder may run again with the winning blob references."""
 
@@ -143,7 +155,7 @@ class AudioJournal:
     def bytes(self, key, blob):
         from podgen.domain.contracts.common import BlobRef
 
-        return self.base.read_blob(self.ref(key), BlobRef.model_validate(blob))
+        return self.repo.read_runtime_blob(self.project, self.ref(key), BlobRef.model_validate(blob))
 
     @contextmanager
     def lock(self):

@@ -9,9 +9,8 @@ from podgen.audio.http import RawAudioTransport
 from podgen.domain.errors import ContractError
 from podgen.runtime.evaluation.audio.fidelity.budget import BUDGET_KEY, budget
 from podgen.runtime.evaluation.audio.fidelity.contracts import FidelityConfigV2, FidelityConfigV3, prefix
-from podgen.runtime.evaluation.audio.fidelity.processing import revisions
 from podgen.runtime.evaluation.audio.fidelity.service import run as recognize
-from podgen.runtime.evaluation.audio.fidelity.service import state
+from podgen.runtime.evaluation.audio.fidelity.service import run_with_report, state
 from podgen.runtime.evaluation.audio.journal import AudioJournal
 
 from .contracts import ProductionConfig
@@ -84,13 +83,14 @@ def _config(audio, config, settings, subject, name, *, shared):
 
 def verify(audio, config, settings, subject, name, transport, *, retry=None):
     with audio.lock():
-        shared = audio.get(BUDGET_KEY) is not None
         initial = prefix(uuid5(config.run_id, "audio-verification/1:0")) + ":manifest"
-        if not shared and audio.get(initial) is None:
+        allowance, existing = audio.get_many([BUDGET_KEY, initial])
+        shared = allowance is not None
+        if not shared and existing is None:
             audio.put(BUDGET_KEY, budget(settings.max_cost_usd))
             shared = True
         audit = _config(audio, config, settings, subject, name, shared=shared)
-    status = recognize(
+    status, report = run_with_report(
         audio,
         audit,
         transport or RawAudioTransport(timeout_seconds=settings.recognition.request_timeout_seconds),
@@ -98,7 +98,7 @@ def verify(audio, config, settings, subject, name, transport, *, retry=None):
     )
     if status != "candidates_generated":
         raise ContractError("episode_audio_verification_" + status)
-    return audit.audit_id, revisions(audio, audit.audit_id)[-1]["result"]["report"]
+    return audit.audit_id, report
 
 
 def retry_recognition(repo, project, row, reason):

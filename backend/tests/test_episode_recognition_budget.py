@@ -15,7 +15,7 @@ def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resu
     journal = AudioJournal(repo, scope[0], uuid4())
     journal.put(BUDGET_KEY, budget("0.50"))
     monkeypatch.setenv("FISH_API_KEY", "fixture")
-    monkeypatch.setattr(service, "process", lambda *_: "candidates_generated")
+    monkeypatch.setattr(service, "process", lambda *_: ("candidates_generated", {}))
 
     def prepared_audit(subject, minutes):
         kind = "assembly" if subject == "master" else "comparison_result"

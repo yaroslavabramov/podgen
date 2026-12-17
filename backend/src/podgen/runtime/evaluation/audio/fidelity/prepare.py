@@ -16,19 +16,26 @@ from .subject import resolve
 
 
 def prepare(journal, config):
+    manifest, _ = prepare_delivery(journal, config)
+    return manifest
+
+
+def prepare_delivery(journal, config):
+    """Return the exact wire for a freshly committed manifest. Resume reads storage."""
     if config.comparison_run_id != journal.run_id:
         raise ContractError("fidelity_wrong_comparison_run")
     key = prefix(config.audit_id)
     raw = config.model_dump(mode="json")
-    saved = journal.get(key + ":manifest")
-    if saved:
-        if saved["configuration_hash"] != digest(raw):
-            raise Conflict("fidelity_configuration_changed")
-        return saved
-    subject = resolve(journal, config.subject_ref, kind=config.subject_kind)
-    transport, proof = lossless_flac(
-        journal.base.read_blob(config.subject_ref, BlobRef.model_validate(subject["audio_blob"]))
-    )
+    with journal.read_operation():
+        saved = journal.get(key + ":manifest")
+        if saved:
+            if saved["configuration_hash"] != digest(raw):
+                raise Conflict("fidelity_configuration_changed")
+            return saved, None
+        subject = resolve(journal, config.subject_ref, kind=config.subject_kind)
+        audio = journal.base.read_blob(config.subject_ref, BlobRef.model_validate(subject["audio_blob"]))
+    transport, proof = lossless_flac(audio)
+    del audio
     duration = Decimal(proof["sample_frames"]) / Decimal(proof["sample_rate_hz"])
     estimated = duration / 60 * Decimal(config.price.usd_per_audio_minute)
     if not isinstance(config, FidelityConfigV3) and estimated > Decimal(config.reservation_usd):
@@ -76,6 +83,7 @@ def prepare(journal, config):
         "candidates_schema_blob": schema_bytes(CandidateReportV7),
     }
     name = key + ":manifest"
-    return journal.put_media(
+    saved = journal.put_media(
         list(files.values()), lambda refs: {name: dict(value, **dict(zip(files, refs, strict=True)))}
     )[name]
+    return saved, wire

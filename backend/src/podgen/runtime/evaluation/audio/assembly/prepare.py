@@ -12,14 +12,14 @@ def prepare(journal, config, *, samples=None, outcomes=()):
         raise ContractError("assembly_wrong_comparison_run")
     key = prefix(config.assembly_id)
     raw = config.model_dump(mode="json")
-    saved, result = journal.get_many([key + ":manifest", key + ":result"])
-    if saved:
-        if saved["configuration_hash"] != digest(raw):
-            raise Conflict("assembly_configuration_changed")
-        return saved, result is not None
-    if result is not None:
-        raise ContractError("assembly_missing_manifest")
     with journal.read_operation():
+        saved, result = journal.get_many([key + ":manifest", key + ":result"])
+        if saved:
+            if saved["configuration_hash"] != digest(raw):
+                raise Conflict("assembly_configuration_changed")
+            return saved, result is not None
+        if result is not None:
+            raise ContractError("assembly_missing_manifest")
         full, parts = prepare_sources(journal, config, samples=samples, outcomes=outcomes)
     source_ref = journal.ref(key + ":source")
     bindings = config.bindings

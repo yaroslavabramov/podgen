@@ -158,6 +158,10 @@ class MemoryJournal:
         for key, value in entries.items():
             self.put(key, value)
 
+    def put_intent(self, key, value, *, preceding):
+        assert self.get(key) is None
+        self.put_many({**preceding, key: value})
+
     def put_media(self, values, build):
         entries = build(self.blob_many(values))
         self.put_many(entries)

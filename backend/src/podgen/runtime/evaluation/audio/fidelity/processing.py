@@ -59,9 +59,8 @@ def process(journal, config, manifest, delivery, previous, *, reason=None):
     receipt_key = delivery["key"]
     output_key = f"{key}:processing:{len(previous) + 1}"
     routing = rule_for(config.recognition.language)
-    journal.put(
-        output_key,
-        dict(
+    records = {
+        output_key: dict(
             contract="audio-fidelity-processing/1",
             source_receipt_ref=journal.ref(receipt_key + ":receipt").model_dump(mode="json"),
             parent_processing_ref=journal.ref(previous[-1]["key"]).model_dump(mode="json")
@@ -74,38 +73,38 @@ def process(journal, config, manifest, delivery, previous, *, reason=None):
             normalization_contract=NORMALIZATION,
             alignment=provenance(config.recognition.language),
             **_schemas(journal, manifest),
-        ),
-    )
+        )
+    }
+    body = delivery.get("body")
+    if body is None:
+        body = journal.bytes(receipt_key + ":receipt", delivery["receipt"]["raw_response_blob"])
     try:
-        receipt = delivery["receipt"]
-        parsed = parse(journal.bytes(receipt_key + ":receipt", receipt["raw_response_blob"]))
-        journal.put(
-            output_key + ":recognition",
-            dict(
-                contract="audio-independent-recognition/1",
-                output=parsed.model_dump(mode="json"),
-                receipt_ref=journal.ref(receipt_key + ":receipt").model_dump(mode="json"),
-                submitted_audio_ref=journal.ref(key + ":manifest").model_dump(mode="json"),
-                submitted_audio_sha256=manifest["transport_proof"]["source_audio_sha256"],
-                submitted_range=manifest["transport_proof"]["submitted_range"],
-            ),
+        parsed = parse(body)
+        records[output_key + ":recognition"] = dict(
+            contract="audio-independent-recognition/1",
+            output=parsed.model_dump(mode="json"),
+            receipt_ref=journal.ref(receipt_key + ":receipt").model_dump(mode="json"),
+            submitted_audio_ref=journal.ref(key + ":manifest").model_dump(mode="json"),
+            submitted_audio_sha256=manifest["transport_proof"]["source_audio_sha256"],
+            submitted_range=manifest["transport_proof"]["submitted_range"],
         )
-        _publish(journal, config, manifest, output_key, parsed, routing)
-        return "candidates_generated"
+        result = _result(journal, config, manifest, output_key, parsed, routing)
     except (ValueError, KeyError, TypeError, ValidationError, ContractError) as error:
-        journal.put(
-            output_key + ":failure",
-            dict(
-                contract="audio-fidelity-processing-failure/1",
-                status="response_invalid",
-                reason=str(error),
-                receipt_ref=journal.ref(receipt_key + ":receipt").model_dump(mode="json"),
-            ),
+        records[output_key + ":failure"] = dict(
+            contract="audio-fidelity-processing-failure/1",
+            status="response_invalid",
+            reason=str(error),
+            receipt_ref=journal.ref(receipt_key + ":receipt").model_dump(mode="json"),
         )
-        return "response_invalid"
+        journal.put_many(records)
+        return "response_invalid", None
+    # Processing is local. Publish one revision or retry it from the durable receipt.
+    records[output_key + ":result"] = result
+    journal.put_many(records)
+    return "candidates_generated", result["report"]
 
 
-def _publish(journal, config, manifest, output_key, parsed, routing):
+def _result(journal, config, manifest, output_key, parsed, routing):
     """Candidates and clips of one recognition of this subject."""
     key = prefix(config.audit_id)
     proof = manifest["transport_proof"]
@@ -131,25 +130,22 @@ def _publish(journal, config, manifest, output_key, parsed, routing):
             clip_blob=journal.blob(body, "audio/wav"), extraction=extraction, clip_status="extracted"
         )
     CandidateReportV7.model_validate(report)
-    journal.put(
-        output_key + ":result",
-        dict(
-            contract="audio-fidelity-candidate-result/1",
-            recognition_ref=journal.ref(output_key + ":recognition").model_dump(mode="json"),
-            subject_manifest_ref=journal.ref(key + ":manifest").model_dump(mode="json"),
-            report=report,
-            checked_audio=dict(
-                variant=manifest["audio_variant"],
-                subject_ref=manifest.get("subject_ref", manifest.get("subject_result_ref")),
-                subject_kind=manifest.get("subject_kind", "comparison_result"),
-                audio_sha256=manifest["audio_blob"]["sha256"],
-                decoded_ref=manifest["decoded_ref"],
-                playback_audio_sha256=manifest["playback_audio_blob"]["sha256"],
-                playback_normalization=manifest["playback_normalization"],
-            ),
-            audio_review_status="pending",
-            production_ready=False,
+    return dict(
+        contract="audio-fidelity-candidate-result/1",
+        recognition_ref=journal.ref(output_key + ":recognition").model_dump(mode="json"),
+        subject_manifest_ref=journal.ref(key + ":manifest").model_dump(mode="json"),
+        report=report,
+        checked_audio=dict(
+            variant=manifest["audio_variant"],
+            subject_ref=manifest.get("subject_ref", manifest.get("subject_result_ref")),
+            subject_kind=manifest.get("subject_kind", "comparison_result"),
+            audio_sha256=manifest["audio_blob"]["sha256"],
+            decoded_ref=manifest["decoded_ref"],
+            playback_audio_sha256=manifest["playback_audio_blob"]["sha256"],
+            playback_normalization=manifest["playback_normalization"],
         ),
+        audio_review_status="pending",
+        production_ready=False,
     )
 
 
@@ -169,29 +165,26 @@ def derive(journal, config, composed, sources):
             return "candidates_generated"
         output_key = f"{key}:processing:{len(previous) + 1}"
         routing = rule_for(config.recognition.language)
-        journal.put(
-            output_key,
-            dict(
-                contract=DERIVED,
-                sources=sources,
-                recognition_contract=VERSION,
-                candidates_contract=VERSION_CANDIDATES,
-                review_routing=routing,
-                normalization_contract=NORMALIZATION,
-                alignment=provenance(config.recognition.language),
-                **_schemas(journal, manifest),
-            ),
+        prepared = dict(
+            contract=DERIVED,
+            sources=sources,
+            recognition_contract=VERSION,
+            candidates_contract=VERSION_CANDIDATES,
+            review_routing=routing,
+            normalization_contract=NORMALIZATION,
+            alignment=provenance(config.recognition.language),
+            **_schemas(journal, manifest),
         )
-        journal.put(
-            output_key + ":recognition",
-            dict(
-                contract="audio-derived-recognition/1",
-                output=composed.model_dump(mode="json"),
-                sources=sources,
-                submitted_audio_ref=journal.ref(key + ":manifest").model_dump(mode="json"),
-                submitted_audio_sha256=manifest["transport_proof"]["source_audio_sha256"],
-                submitted_range=manifest["transport_proof"]["submitted_range"],
-            ),
+        recognition = dict(
+            contract="audio-derived-recognition/1",
+            output=composed.model_dump(mode="json"),
+            sources=sources,
+            submitted_audio_ref=journal.ref(key + ":manifest").model_dump(mode="json"),
+            submitted_audio_sha256=manifest["transport_proof"]["source_audio_sha256"],
+            submitted_range=manifest["transport_proof"]["submitted_range"],
         )
-        _publish(journal, config, manifest, output_key, composed, routing)
+        result = _result(journal, config, manifest, output_key, composed, routing)
+        journal.put_many(
+            {output_key: prepared, output_key + ":recognition": recognition, output_key + ":result": result}
+        )
         return "candidates_generated"

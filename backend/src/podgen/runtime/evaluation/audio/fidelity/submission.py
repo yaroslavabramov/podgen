@@ -7,14 +7,15 @@ from .budget import INTENT
 from .contracts import FidelityConfigV3, prefix
 
 
-def submit(journal, config, manifest, delivery, submitted, policy, reservation, credential, transport):
+def submit(
+    journal, config, manifest, delivery, submitted, policy, reservation, credential, transport, *, wire
+):
     root = prefix(config.audit_id)
     key = delivery["key"]
     claim_key = "recognition-subject:" + str(config.subject_ref.record_id)
     claim = dict(audit_manifest_ref=journal.ref(root + ":manifest").model_dump(mode="json"))
     if journal.get(claim_key) not in (None, claim):
         raise Conflict("recognition_subject_already_requested_use_original_audit")
-    journal.put(claim_key, claim)
     intent = dict(
         contract=INTENT,
         manifest_ref=claim["audit_manifest_ref"],
@@ -29,9 +30,10 @@ def submit(journal, config, manifest, delivery, submitted, policy, reservation, 
     )
     if isinstance(config, FidelityConfigV3):
         intent["delivery_budget_ref"] = config.delivery_budget_ref.model_dump(mode="json")
-    wire = journal.bytes(root + ":manifest", manifest["wire_blob"])
+    if wire is None:
+        wire = journal.bytes(root + ":manifest", manifest["wire_blob"])
     with publishing("audio_recognition", f"{journal.run_id}:{key}"):
-        journal.put(key + ":submit", intent)
+        journal.put_intent(key + ":submit", intent, preceding={claim_key: claim})
     response = transport.submit(manifest["request"], wire, credential)
     name = key + ":receipt"
     media = response.headers.get("content-type", "application/octet-stream")
@@ -50,4 +52,4 @@ def submit(journal, config, manifest, delivery, submitted, policy, reservation, 
             )
         },
     )
-    return dict(delivery, intent=intent, receipt=saved[name])
+    return dict(delivery, intent=intent, receipt=saved[name], body=response.body)

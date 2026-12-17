@@ -191,3 +191,36 @@ def test_reprocessing_reuses_matching_schemas_and_publishes_only_changes(monkeyp
     current = processing.revisions(journal, config.audit_id)[-1]["prepared"]
     assert current["recognition_schema_blob"] != original["recognition_schema_blob"]
     assert current["candidates_schema_blob"] == original["candidates_schema_blob"]
+
+
+def test_receipt_survives_interrupted_processing_without_rereading_fresh_media(monkeypatch):
+    from podgen.runtime.evaluation.audio.fidelity.service import run_with_report
+
+    journal, config = setup(monkeypatch)
+    provider = ASR()
+    reads = []
+    original, publish = journal.bytes, journal.put_many
+
+    def read(key, blob):
+        if key.endswith(":receipt") or blob == journal.get(key)["wire_blob"]:
+            reads.append(key)
+        return original(key, blob)
+
+    def interrupt(entries):
+        if any(key.endswith(":result") for key in entries):
+            raise RuntimeError("lost_worker")
+        publish(entries)
+
+    monkeypatch.setattr(journal, "bytes", read)
+    with monkeypatch.context() as patch:
+        patch.setattr(journal, "put_many", interrupt)
+        with pytest.raises(RuntimeError, match="lost_worker"):
+            run(journal, config, provider)
+    assert not reads
+    assert processing.revisions(journal, config.audit_id) == []
+    status, recovered = run_with_report(journal, config, provider)
+    assert status == "candidates_generated" and recovered
+    assert len(reads) == 1 and reads[0].endswith(":receipt")
+    assert len(provider.calls) == 1
+    assert run_with_report(journal, config, provider) == (status, recovered)
+    assert len(reads) == len(provider.calls) == 1
