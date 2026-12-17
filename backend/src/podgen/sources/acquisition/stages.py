@@ -15,8 +15,8 @@ from podgen.sources.extraction.contracts import ExtractedDocument
 
 from .network import _check_ssrf
 from .persistence import load_original, save_original
+from .receipts import RestrictedSourceBytes
 from .representation import save_representation
-from .store import RestrictedSourceBytes
 from .transfer import ByteLimitExceeded, IncompleteTransfer
 
 
@@ -41,7 +41,7 @@ async def acquire_document(
             except (ValueError, RuntimeError, OSError, TimeoutError, ImportError, httpx.HTTPError) as error:
                 return unavailable_document(store, role, error)
         try:
-            original = save_original(store, request, role, document)
+            original = await save_original(store, request, role, document)
         except RestrictedSourceBytes as error:
             return unavailable_document(store, role, error)
     from podgen.domain.contracts.common import ArtifactRef
@@ -123,7 +123,7 @@ async def extract_document(
             return extracted_record
 
         try:
-            store.receipt(
+            await store.receipt(
                 role + ":extracted",
                 extracted.text.encode("utf-8"),
                 "text/plain; charset=utf-8",

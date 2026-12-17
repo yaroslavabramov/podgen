@@ -71,13 +71,15 @@ async def acquire_requests(repo, project, requests, process, *, transport=None, 
     """One admission per download window, independent receipts after each await."""
     from .admission import authorize_queued, start
     from .completion import finish
+    from .receipts import ReceiptBatch
     from .service import acquire_locked
     from .store import AcquisitionStore, lock_sources
 
     local_slot = asyncio.Lock()
 
     async def window(group):
-        jobs = [(AcquisitionStore(repo, project, r.operation_id), r) for r in group]
+        receipts = ReceiptBatch(repo, project, shared=len(group) > 1)
+        jobs = [(AcquisitionStore(repo, project, r.operation_id, receipts=receipts), r) for r in group]
         admissions = start(repo, project, jobs)
         results = {}
 

@@ -14,7 +14,7 @@ class ReceivedOriginal:
     verified: VerifiedBlob
 
 
-def save_original(store, request, role, document):
+async def save_original(store, request, role, document):
     key = role + ":original"
     saved = {}
 
@@ -30,7 +30,9 @@ def save_original(store, request, role, document):
         )
         return saved
 
-    store.receipt(key, document.body, document.headers.get("content-type", "application/octet-stream"), build)
+    await store.receipt(
+        key, document.body, document.headers.get("content-type", "application/octet-stream"), build
+    )
     blob = BlobRef.model_validate(saved["original_blob"])
     return ReceivedOriginal(document, saved, verified_bytes(store.repo, store.project, blob, document.body))
 

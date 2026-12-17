@@ -9,6 +9,7 @@ from podgen.persistence.acquisition_policy import JournalBinding, semantic_input
 from podgen.persistence.acquisition_reads import load
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.publication_plan import PublicationBatch, PublicationIdentities
+from podgen.persistence.read_authorization import read_connection, read_operation
 from podgen.persistence.runtime_records import validate_runtime_inputs
 
 from .profile import load_profile
@@ -94,6 +95,6 @@ def start(repo, project, jobs):
 def authorize_queued(store, request):
     """A later download may start after other documents have crossed a network boundary."""
     refs = semantic_inputs(JournalBinding(store.operation, "request"), request.model_dump(mode="json"))
-    with store.repo.database.read_transaction() as tx:
+    with read_operation(store.repo, fresh=True), read_connection(store.repo) as tx:
         store.repo.authorize_project(tx, store.project, write=True)
         validate_runtime_inputs(store.repo, tx, store.project, refs, "project")

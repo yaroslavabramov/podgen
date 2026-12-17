@@ -335,10 +335,13 @@ async def test_document_window_retries_publication_without_repeating_external_wo
         for i in range(3)
     ]
     calls, extractions, results, publications = [], [], {}, []
+    receipts = []
     publish, extract = artifact_batch.publish, service.DocumentExtractors.extract
 
     def interrupted(repo, tx, project, batch, **kwargs):
         values = publish(repo, tx, project, batch, **kwargs)
+        if not batch.artifacts:
+            receipts.append([node.journal.stage for node in batch.runtimes])
         if batch.artifacts:
             publications.append([node.kind for node in batch.artifacts])
             if len(publications) == 1:
@@ -365,6 +368,7 @@ async def test_document_window_retries_publication_without_repeating_external_wo
         assert store.get("result") is None and store.get("original:outcome") is None
     await acquire_requests(repo, project, requests, results.__setitem__)
     assert sorted(calls) == sorted(extractions) == [r.url for r in requests]
+    assert receipts == [[stage] * 3 for stage in ("request", "original", "extracted")]
     assert len(publications) == 2
     for kinds in publications:
         assert kinds.count("ProcessingProfile") == 1
@@ -376,3 +380,39 @@ async def test_document_window_retries_publication_without_repeating_external_wo
         assert representation.payload["source_revision_ref"] == source.source_revision_ref.model_dump(
             mode="json"
         )
+
+
+@pytest.mark.asyncio
+async def test_cancelled_download_keeps_received_original_before_releasing_lock(
+    repo, scope, producer, monkeypatch
+):
+    from podgen.sources.acquisition import service
+    from podgen.sources.acquisition.batch import acquire_requests
+    from podgen.sources.acquisition.store import AcquisitionStore
+    from tests.source_acquisition_support import document, setup
+
+    request, _ = setup(repo, scope, producer)
+    jobs = [
+        request.model_copy(
+            update=dict(operation_id=uuid4(), source_id=uuid4(), url=f"https://example.org/{i}")
+        )
+        for i in range(3)
+    ]
+    calls, results = [], {}
+
+    async def fetch(self, url, profile, **kwargs):
+        calls.append(url)
+        if url == jobs[0].url:
+            asyncio.current_task().cancel()
+        return document(url=url)
+
+    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+    with pytest.raises(asyncio.CancelledError):
+        await acquire_requests(repo, scope[0], jobs, results.__setitem__)
+    assert not results
+    for job in jobs:
+        store = AcquisitionStore(repo, scope[0], job.operation_id)
+        assert store.get("original:original") is not None and store.get("result") is None
+    await acquire_requests(repo, scope[0], jobs, results.__setitem__)
+    assert sorted(calls) == sorted(results) == sorted(job.url for job in jobs)

@@ -1,6 +1,5 @@
 """Production project-audience journal over Repository and immutable runtime records."""
 
-import io
 from uuid import uuid5
 
 from podgen.domain.acquisition import VERSION
@@ -10,15 +9,13 @@ from podgen.persistence.acquisition_contracts import JournalBinding
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.session_locks import session_locks
 
-
-class RestrictedSourceBytes(ValueError):
-    def __init__(self):
-        super().__init__("source_bytes_private")
+from .receipts import ReceiptBatch
 
 
 class AcquisitionStore:
-    def __init__(self, repo, project_id, operation_id):
+    def __init__(self, repo, project_id, operation_id, *, receipts=None):
         self.repo, self.project, self.operation = repo, project_id, operation_id
+        self.receipts = receipts or ReceiptBatch(repo, project_id)
         self.completion = None
         self.outcomes, self.texts = {}, {}
         self.initial = {}
@@ -77,20 +74,8 @@ class AcquisitionStore:
         binding = self._binding(key)
         return RuntimeNode(key, binding.reference(), payload, journal=binding)
 
-    def receipt(self, key, body, media_type, build):
-        from podgen.persistence.blob_publication import publish_staged
-        from podgen.persistence.blob_registration import PrivateBlob
-
-        def publish(tx, refs):
-            return self._put(tx, key, build(refs[0]))
-
-        # Staging is local. Registration checks both membership and public
-        # provenance before object I/O and again under the publication lock.
-        with self.repo.objects.stage(self.project, io.BytesIO(body), media_type) as staged:
-            try:
-                return publish_staged(self.repo, self.project, [staged], publish=publish, public_only=True)
-            except PrivateBlob as error:
-                raise RestrictedSourceBytes() from error
+    async def receipt(self, key, body, media_type, build):
+        await self.receipts.save(self._binding(key), body, media_type, build)
 
     def bytes(self, key, blob):
         return self.repo.read_runtime_blob(self.project, self.ref(key), blob)

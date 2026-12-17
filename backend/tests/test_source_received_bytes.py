@@ -118,3 +118,40 @@ def test_complete_material_preparation_handles_all_unpublishable_stages(repo, sc
     assert len(materials.packet.documents) == 2  # Full report and the readable source.
     assert asyncio.run(prepare_complete_materials(repo, scope[0], config, acquire=acquire)) == ref
     assert len(fetcher.calls) == 5
+
+
+@pytest.mark.asyncio
+async def test_one_private_body_does_not_discard_sibling_receipts(repo, scope, producer, monkeypatch):
+    from podgen.sources.acquisition.batch import acquire_requests
+
+    project = scope[0]
+    private = b"private content"
+    blob = repo.save_blob(project, io.BytesIO(private), "text/plain")
+    repo.append_runtime(
+        project,
+        RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
+        dict(private_blob=blob.model_dump(mode="json")),
+        audience="evaluator",
+    )
+    request, _ = setup(repo, scope, producer, enable_browser=False)
+    jobs = [
+        request.model_copy(
+            update=dict(operation_id=uuid4(), source_id=uuid4(), url=f"https://example.org/item-{i}")
+        )
+        for i in range(3)
+    ]
+    calls = []
+
+    async def fetch(self, url, profile, **kwargs):
+        calls.append(url)
+        return document(private if url == jobs[1].url else ARTICLE, url=url)
+
+    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+    results = {}
+    for _ in range(2):
+        await acquire_requests(repo, project, jobs, results.__setitem__)
+        assert [results[j.url].status for j in jobs] == ["available", "failed", "available"]
+        assert results[jobs[1].url].diagnostics == ["RestrictedSourceBytes:source_bytes_private"]
+    assert sorted(calls) == sorted(j.url for j in jobs)
+    assert AcquisitionStore(repo, project, jobs[1].operation_id).get("original:original") is None
