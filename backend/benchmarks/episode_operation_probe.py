@@ -48,7 +48,7 @@ def check_budgets(summary):
         [calls] = summary["provider_calls"]
         documents = calls["fetch"]
         total = phases["complete_episode_with_export_and_resume"]
-        assert total["sql_calls"] <= 780 + 14 * documents
+        assert total["sql_calls"] <= 780 + 13 * documents
         assert sum(phase["transactions"] for phase in metrics.values()) <= 260 + 7 * documents
         return
     # Include setup, export, completed resume and the unrelated policy control.

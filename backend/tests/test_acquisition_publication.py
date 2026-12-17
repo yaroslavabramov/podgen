@@ -229,6 +229,38 @@ async def test_source_pipeline_storage_never_holds_a_transaction(repo, scope, pr
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("withdraw", ["original", "policy"])
+async def test_extraction_cannot_publish_after_input_withdrawal(repo, scope, producer, withdraw):
+    from podgen.domain.contracts.common import BlobRef
+    from podgen.persistence.dependencies import DependencyLedger
+    from tests.authorization_helpers import withdraw_blob
+
+    request, _ = setup(repo, scope, producer)
+    store = AcquisitionStore(repo, scope[0], request.operation_id)
+
+    class RevokingExtractor(Extractor):
+        async def extract(self, document, profile, *, role):
+            original = store.get("original:original")
+            if withdraw == "original":
+                withdraw_blob(repo, scope[0], BlobRef.model_validate(original["original_blob"]))
+            else:
+                DependencyLedger(repo).invalidate(
+                    scope[0],
+                    request.rights.storage_policy_ref,
+                    reason="SYNTHETIC withdrawal",
+                    category="access",
+                )
+            return ExtractedDocument("Different extracted bytes", "saved-text", "1")
+
+    with pytest.raises(AccessDenied):
+        await service.acquire_source(
+            repo, scope[0], request, fetcher=Fetcher(), extractors=RevokingExtractor()
+        )
+    assert store.get("original:extracted") is None
+    assert store.get("result") is None
+
+
+@pytest.mark.asyncio
 async def test_finished_document_transition_work(repo, scope, producer, monkeypatch, record_property):
     from podgen.persistence.repository import Repository
 
@@ -299,6 +331,9 @@ async def test_finished_document_transition_work(repo, scope, producer, monkeypa
     assert phases["final-document"]["revision_inserts"] == 1
     assert phases["final-document"]["version_bumps"] == 1
     assert work["journal_reads"] == 3  # Original bytes, extracted text and final result.
+    # One snapshot for all publication inputs, then the receipt insert.
+    for stage in ("receipt:original", "receipt:extracted"):
+        assert phases[stage]["sql"] <= 2
     assert phases["final-document"]["sql"] <= 10
     assert (
         work["artifact_bodies"] == work["dependency_body_batches"] + 2

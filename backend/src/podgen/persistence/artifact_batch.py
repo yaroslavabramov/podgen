@@ -89,7 +89,9 @@ def publish(repo, tx, project, batch, *, identities=None):
                     journal_fingerprint=fingerprint(node.journal, node.ref, row["payload"]),
                 )
         controls, roots = acquisition_controls.dependencies(batch, bodies)
-        runtime_old, journal_rows = runtime_inputs(tx, project, batch.runtimes, records, roots, identities)
+        runtime_old, journal_rows = runtime_inputs(
+            repo, tx, project, batch.runtimes, records, roots, identities
+        )
         rights = acquisition_controls.prepare(repo, tx, project, batch, bodies, journal_rows, controls)
         inputs = BatchInputs(repo, tx, project, local, records, groups)
         occurrences, node_inputs = [], {}

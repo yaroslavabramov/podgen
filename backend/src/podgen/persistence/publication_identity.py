@@ -60,19 +60,24 @@ def resolve(tx, project, batch):
     return previous, artifacts, runtimes
 
 
-def runtime_inputs(tx, project, nodes, records, roots, identities):
+def runtime_inputs(repo, tx, project, nodes, records, roots, identities):
     """Load existing outputs and their journal parents in the same bounded read."""
     prior = identities.require(tx, project, records) if identities is not None else {}
     pending = roots - records.keys() if identities is not None else roots | records.keys()
-    found = {
-        row["record_id"]: row
-        for row in bounded_rows(
-            tx,
-            "SELECT * FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
-            pending,
-            p=project,
-        )
-    }
+    if roots and pending:
+        from .acquisition_reads import publication_inputs
+
+        found = publication_inputs(repo, tx, project, pending)
+    else:
+        found = {
+            row["record_id"]: row
+            for row in bounded_rows(
+                tx,
+                "SELECT * FROM runtime_records WHERE project_id=:p AND record_id=ANY(:ids)",
+                pending,
+                p=project,
+            )
+        }
     if identities is None:
         prior = {key: row for key, row in found.items() if key in records}
     for node in nodes:

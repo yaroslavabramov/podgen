@@ -49,6 +49,10 @@ class ArtifactFacts:
         # A warm snapshot may already own some of the inputs. Never fetch them twice.
         remaining = 0 if self.rows or self.missing else FRONTIER - len(identities)
         loaded = list(load(self.tx, identities, remaining=remaining))
+        self.accept_frontier(loaded, identities)
+
+    def accept_frontier(self, loaded, identities=()):
+        """Consume metadata read on this snapshot, including prefetched policy rows."""
         missing = set(identities) - {row["revision_id"] for row in loaded}
         self.missing.update(missing)
         self._block(missing)
@@ -56,6 +60,8 @@ class ArtifactFacts:
             row = dict(value)
             graph = row.pop("access_graph")
             identity = row["revision_id"]
+            if identity in self.rows:
+                continue
             self.rows[identity] = row
             edges = [
                 dict(edge, **{key: UUID(edge[key]) for key in ("project_id", "consumer_id", "input_id")})
