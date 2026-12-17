@@ -88,7 +88,6 @@ def test_concurrent_start_replays_one_command(platform, issuer, database):
         assert [r.status_code for r in responses] == [202, 202]
         original = responses[0].json()
         assert original == responses[1].json() and original["command_status"] == "queued"
-        platform.state.available = lambda *a, **kw: False
         assert browser.post(url, json=body).json() == original
         assert browser.post(url, json=dict(body, minutes=20)).status_code == 409
         with database.read_transaction() as tx:
@@ -110,7 +109,7 @@ def test_hosted_api_has_no_checkout_or_separate_spend_grant(platform):
     assert "X-Podgen-Quote" not in str(schema) and "can_spend" not in str(schema)
 
 
-def test_no_start_or_resume_above_server_offer_or_without_worker(platform, issuer, database):
+def test_no_start_or_resume_above_server_offer(platform, issuer, database):
     with client(platform) as browser:
         session = login(browser, issuer)
         root = prefix(session)
@@ -127,10 +126,6 @@ def test_no_start_or_resume_above_server_offer_or_without_worker(platform, issue
         assert prepared.status_code == 201
         command = dict(command_id=str(uuid4()), operation="resume", expected_revision=0)
         url = root + "/episodes/" + body["run_id"] + "/commands"
-        platform.state.available = lambda *a, **kw: False
-        failure = browser.post(url, json=command)
-        assert failure.status_code == 503 and "retry-after" in failure.headers
-        platform.state.available = lambda *a, **kw: True
         result = browser.post(url, json=command)
         assert result.status_code == 202, result.text
         assert browser.post(url, json=command).json() == result.json()

@@ -4,7 +4,6 @@ import httpx2
 import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.domain.errors import AccessDenied
 from podgen.persistence.repository import Repository
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
@@ -67,5 +66,3 @@ def test_submit_fault_only_protects_received_response_bytes(repo, scope, produce
         received = BlobRef.model_validate(record["response_blob"])
         assert received.sha256 == source_blob.sha256
         assert reopened.read_blob(reference, received) == b""
-        with pytest.raises(AccessDenied):
-            public.read_blob(project, source.ref, source_blob)

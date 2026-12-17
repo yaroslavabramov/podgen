@@ -71,7 +71,6 @@ def test_replay_preserves_existing_commands_but_new_work_requires_an_active_pres
         assert [p["id"] for p in options["presets"]] == (["new-offer"] if installed else [])
         assert browser.post(other + "/start", json=pending).status_code == denied
         assert browser.post(start, json=episode_body(show)).status_code == denied
-        platform.state.available = lambda *a, **kw: False
         for sale, request, original in admissions:
             replay = browser.post(sale, json=request)
             assert replay.status_code == 202 and replay.json() == original

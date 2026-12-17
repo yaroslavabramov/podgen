@@ -87,15 +87,6 @@ private journal's atomic current descriptors and fresh historical authorization.
 
 A new document, corrected script or changed policy affects specific dependents. Preserve historical lineage separately from active semantic dependencies. The subject owner decides how a replacement changes the material. Runtime access rules and publication eligibility still apply even when an editorial dependency is removed.
 
-```text
-DependencyRevalidationEvent = {
-  event_id, subject_ref:ArtifactRef, assessment_ref:ArtifactRef,
-  authority:{kind:acceptance_record|integration_event, record_id:UUID},
-  dispositions:DependencyDisposition[],
-  expected_validity_version, policy_ref, created_at
-}
-```
-
 A search index can share immutable computations by content and configuration. Its project memberships and authorization must remain independent. Batch reads inside a bounded operation; preserve fresh authorization at public reads and external actions. [Reusable source index](reusable-source-index.md) and [full-operation persistence](full-operation-persistence.md) specify the boundaries.
 
 ## Deployment and acceptance

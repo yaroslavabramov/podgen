@@ -129,8 +129,6 @@ def test_parent_planning_continuation_keeps_clearance_and_earlier_costs(own_data
     editor.legacy = True
 
     class Provider:
-        count = editor.count
-
         def submit(self, body, *, client_request_id):
             provider = planner if body["metadata"]["podgen_stage"].startswith("plan") else editor
             return provider.submit(body, client_request_id=client_request_id)

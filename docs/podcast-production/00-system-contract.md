@@ -131,12 +131,6 @@ DependencyDisposition = {
   disposition: retained|replaced|removed|lineage_only,
   subject_selectors: SubjectSelector[], basis: string
 }
-DependencyRevalidationEvent = {
-  event_id: UUID, subject_ref: ArtifactRef, assessment_ref: ArtifactRef,
-  authority: {kind: acceptance_record|integration_event, record_id: UUID},
-  dispositions: DependencyDisposition[], expected_validity_version: integer,
-  policy_ref: ArtifactRef, created_at: Timestamp
-}
 ```
 
 ## Run and release
