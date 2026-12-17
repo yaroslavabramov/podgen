@@ -21,16 +21,12 @@ class ResearchTools:
         history,
         guard,
         *,
-        history_view=None,
         anchored=False,
         search_argument_policy=None,
         fact_navigation=False,
     ):
         self.journal, self.root, self.corpus = journal, root, corpus
         self.history, self.guard = history, guard
-        if history_view not in (None, research_history_view.VERSION):
-            raise ContractError("unsupported_research_history_view")
-        self.history_view = history_view
         self.anchored = anchored
         from podgen.research.materials.orders import policy
 
@@ -156,8 +152,6 @@ class ResearchTools:
                         research_history_view.tool_result(data),
                         result=self.model_result(data["name"], data["result"]),
                     )
-                    if self.history_view
-                    else data
                 )
             elif args["kind"] == "conversation":
                 refs = self.history.references["source_context_segment"]
@@ -165,14 +159,10 @@ class ResearchTools:
                     return dict(error="unknown_work_history_entry")
                 ref = refs[args["index"]]
                 segment = self.journal.read(ref)["data"]
-                if self.history_view:
-                    if segment.get("history_view") != self.history_view:
-                        raise ContractError("research_history_view_missing")
-                    blob = BlobRef.model_validate(segment["history_blob"])
-                    text = self.journal.text_blob(ref, blob)
-                else:
-                    blob = BlobRef.model_validate(segment["conversation_blob"])
-                    text = self.journal.read_blob(ref, blob).decode()
+                if segment.get("history_view") != research_history_view.VERSION:
+                    raise ContractError("research_history_view_missing")
+                blob = BlobRef.model_validate(segment["history_blob"])
+                text = self.journal.text_blob(ref, blob)
             else:
                 return dict(error="unknown_work_history_kind")
             from .fact_navigation import history_page

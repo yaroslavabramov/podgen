@@ -22,7 +22,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         ), None
     if gateway.source_corpus is None:
         raise ContractError("source_tool_corpus_missing")
-    if contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8"):
+    if contract["version"] == "frozen-corpus-tools/8":
         from podgen.runtime.editorial.invocation.research_tool_gateway import invoke
 
         return invoke(

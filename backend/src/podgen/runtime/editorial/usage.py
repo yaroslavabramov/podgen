@@ -20,7 +20,8 @@ def unsent_without_generation(row):
 
 
 def attempt_usage(journal, row, output_reservation, *, manifest=None):
-    from podgen.runtime.requests.source_tool_contract import applies, from_manifest
+    from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
+    from podgen.runtime.requests.source_tool_contract import applies
 
     from .local_readmission import KIND
 
@@ -30,7 +31,7 @@ def attempt_usage(journal, row, output_reservation, *, manifest=None):
     if row["status"] == "completed" and row["input_tokens"] is not None and row["output_tokens"] is not None:
         return dict(input=row["input_tokens"], output=row["output_tokens"])
     if row["operation_kind"] == "role" and applies(
-        row["stage"], from_manifest(manifest if manifest is not None else journal.manifest(row["run_id"]))
+        row["stage"], (manifest if manifest is not None else journal.manifest(row["run_id"])).get(TOOL_KEY)
     ):
         from .model_turns import usage
 

@@ -110,7 +110,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         corpus,
         history,
         guard,
-        history_view=contract.get("history_view"),
         anchored=anchored_research(contract, root["stage"]),
         search_argument_policy=(
             contract.get(SEARCH_ARGUMENT_KEY) if anchored_research(contract, root["stage"]) else None
@@ -125,7 +124,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         profile,
         task,
         history,
-        history_view=contract.get("history_view"),
         runtime_texts=runtime_texts(manifest_snapshot),
     )
     segment = history.latest("source_context_segment")

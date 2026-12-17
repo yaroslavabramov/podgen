@@ -12,6 +12,7 @@ import pytest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.runtime.evaluation import export_archive
 from podgen.runtime.evaluation.export_files import json_array
+from podgen.runtime.requests.source_tool_contract import create as create_tools
 
 
 def encoded(value):
@@ -161,12 +162,7 @@ def test_turn_exports_preserve_filtered_event_order_and_empty_turns(tmp_path, mo
         )
     manifest = dict(
         behavior_profile="production/1",
-        source_tool_contract=dict(
-            version="frozen-corpus-tools/1",
-            definitions=[dict(type="function", name="read_source", parameters={})],
-            max_model_turns=12,
-            max_tool_calls=24,
-        ),
+        source_tool_contract=create_tools(SimpleNamespace(name="production/1")),
     )
 
     def authorize_many(references):

@@ -4,7 +4,7 @@ from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
 from podgen.retrieval import RetrievalUnavailable
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.requests.source_tool_contract import from_manifest as source_contract
+from podgen.runtime.requests import source_tool_contract
 
 from .contracts import RunFailure
 from .total_input_recovery import attempt_snapshot, effective_ceiling, effective_cost_limit
@@ -17,7 +17,11 @@ def _index(journal, run, shared_ref, retrieval):
 
 
 def _corpus(journal, run, materials, source, guard):
-    contract = source_contract(run.manifest)
+    contract = (
+        source_tool_contract.from_manifest(run.manifest)
+        if run.resumed
+        else run.manifest.get(source_tool_contract.KEY)
+    )
     if contract is None:
         return None
     command = run.command
@@ -30,7 +34,7 @@ def _corpus(journal, run, materials, source, guard):
         if index is not None and guard.supports_publication_snapshot:
             index.access.run_id = command.run_id
         corpus = SourceCorpus(materials, retrieval=retrieval, index=index, defer_indexing=True)
-        if contract["version"] in ("frozen-corpus-tools/7", "frozen-corpus-tools/8"):
+        if contract["version"] == source_tool_contract.CURRENT_RESEARCH_VERSION:
             corpus.material_resolver = source.resolver(command, materials, manifest=run.manifest)
         return corpus
     except (ImportError, RetrievalUnavailable) as error:

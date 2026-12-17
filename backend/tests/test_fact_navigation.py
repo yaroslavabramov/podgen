@@ -30,7 +30,6 @@ def setup(monkeypatch, *, enabled=True):
         corpus,
         history,
         lambda: None,
-        history_view="research-work-history/1",
         fact_navigation=enabled,
     )
     return journal, corpus, history, proxy

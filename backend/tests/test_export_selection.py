@@ -1,6 +1,7 @@
 """Read a real private archive without provider requests or a model replay."""
 
 import json
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -15,6 +16,7 @@ from podgen.runtime.editorial.physical_turn import FIELDS
 from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.models.contracts import WireReply
+from podgen.runtime.requests.source_tool_contract import create as create_tools
 
 
 @pytest.fixture
@@ -40,12 +42,7 @@ def archive(repo, scope):
             created_at="2026-01-10T00:00:00+00:00",
             behavior_profile="production/1",
             materials_blob=journal.blob(b'{"exact":"materials"}').model_dump(mode="json"),
-            source_tool_contract=dict(
-                version="frozen-corpus-tools/1",
-                definitions=[dict(type="function", name="read_source", parameters={})],
-                max_model_turns=12,
-                max_tool_calls=24,
-            ),
+            source_tool_contract=create_tools(SimpleNamespace(name="production/1")),
         ),
     )
     for stage in stages:

@@ -1,7 +1,6 @@
 """Native run compilers and immutable previews advertise the pinned retrieval contract only."""
 
 import json
-from copy import deepcopy
 
 import httpx
 
@@ -10,18 +9,14 @@ from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.requests.source_tool_contract import from_manifest
-from podgen.writing.source_tools import definitions
 from tests.source_excerpt_cases import data_and_profile, release
 from tests.support.source_tool_runtime import final, setup
 
 
-def test_current_preview_and_legacy_replay_differ_only_in_pinned_tool_declarations(monkeypatch):
+def test_preview_uses_saved_document_tools(monkeypatch):
     materials, plan, *_rest, profile = data_and_profile()
     store, _, command, manifest = release(monkeypatch, materials, profile)
     assert from_manifest(manifest)["version"] == "frozen-corpus-tools/4"
-    old = deepcopy(manifest)
-    old["source_tool_contract"].update(version="frozen-corpus-tools/3", definitions=definitions())
-    old["source_tool_contract"].pop("retrieval")
     from podgen.domain.contracts.common import ArtifactRef
 
     instructions = store.get(
@@ -35,17 +30,7 @@ def test_current_preview_and_legacy_replay_differ_only_in_pinned_tool_declaratio
         snapshot=PreviewSnapshot(manifest, instructions),
         approved_plan=plan,
     )
-    frozen = preview_request(
-        command.run_id,
-        "draft",
-        profile("draft"),
-        materials,
-        snapshot=PreviewSnapshot(old, instructions),
-        approved_plan=plan,
-    )
-    assert current["tools"] != frozen["tools"]
-    current["tools"] = frozen["tools"]
-    assert current == frozen
+    assert current["tools"] == manifest["source_tool_contract"]["definitions"]
 
 
 def test_search_diagnostics_are_archived_but_never_sent_to_model(monkeypatch):

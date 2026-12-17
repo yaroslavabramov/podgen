@@ -40,9 +40,9 @@ class RunMaterials:
         journal = WritingJournal(self.repo, command.project_id)
         if manifest is not None:
             from podgen.research.materials.report_contract import KEY
-            from podgen.runtime.requests.source_tool_contract import from_manifest
+            from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
 
-            contract = from_manifest(manifest)
+            contract = manifest.get(TOOL_KEY)
             options["report_delivery"] = contract.get(KEY) if contract else None
             from podgen.research.line.pinning import from_manifest as research_backend
 

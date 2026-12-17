@@ -1,4 +1,4 @@
-"""Pinned v6 uses the full existing read budget; v5 and source text remain exact."""
+"""Research paging preserves complete sections within the read budget."""
 
 from types import SimpleNamespace
 
@@ -28,32 +28,19 @@ def test_read_source_default_is_explicitly_pinned_not_inferred_from_maximum():
     assert new["passage"]["text"] + last["passage"]["text"] == text
 
 
-def test_contract_v5_stays_valid_and_v6_default_cannot_be_changed_silently():
-    import json
-
-    from tests import FIXTURES
-
-    new = create(SimpleNamespace(name="production/1"))
-    new.update(
-        version="frozen-corpus-tools/6",
-        default_read_chars=9600,
-        definitions=json.loads((FIXTURES / "research-navigation" / "plan.json").read_text())["tools"],
+def test_research_pages_use_the_full_read_budget():
+    new = create(
+        SimpleNamespace(name="production/1"),
+        SimpleNamespace(packet=SimpleNamespace(contract="research-editorial-input/1")),
     )
-    assert (
-        new["version"] == "frozen-corpus-tools/6"
-        and new["default_read_chars"] == new["max_read_chars"] == 9600
-    )
-    old = {k: v for k, v in new.items() if k != "default_read_chars"}
-    old["version"] = "frozen-corpus-tools/5"
-    for contract in (old, new):
-        assert from_manifest(dict(behavior_profile="production/1", source_tool_contract=contract)) == contract
+    assert new["default_read_chars"] == new["max_read_chars"] == 9600
     with pytest.raises(ContractError):
         from_manifest(
             dict(behavior_profile="production/1", source_tool_contract=dict(new, default_read_chars=2400))
         )
 
 
-def test_five_sections_fit_v6_and_need_eleven_v5_reads():
+def test_five_sections_fit_five_full_pages_and_eleven_short_pages():
     from podgen.research.materials.sections import partition
     from podgen.writing.research_materials.tools import read
 

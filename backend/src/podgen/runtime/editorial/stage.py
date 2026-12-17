@@ -71,7 +71,7 @@ def execute_stage(
 
         from .research_annex import restore as restore_annex
 
-        contract = source_tool_contract.from_manifest(manifest)
+        contract = manifest.get(source_tool_contract.KEY)
         if stage == "draft" and source_tool_contract.catalog_view(contract):
             restore_annex(journal, command.run_id, materials, manifest)
         body = compile_role_request(

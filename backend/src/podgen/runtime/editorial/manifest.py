@@ -169,7 +169,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         role_instructions_versions=prompt_versions,
         **(
             {research_runtime.KEY: research_runtime.pin()}
-            if tools and tools["version"] in source_tool_contract.DURABLE_VERSIONS
+            if tools and tools["version"] == source_tool_contract.CURRENT_RESEARCH_VERSION
             else {}
         ),
         **({SOURCE_INSTRUCTIONS_KEY: source_variants} if source_variants else {}),
@@ -215,11 +215,15 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         manifest[PRESERVE_KEY] = behavior.plan_review_schema
     if tools is not None:
         manifest[source_tool_contract.KEY] = tools
-        if tools["version"] == "frozen-corpus-tools/8":
+        if tools["version"] == source_tool_contract.CURRENT_RESEARCH_VERSION:
             from podgen.research.materials.orders import KEY as RESEARCH_REQUEST_KEY
             from podgen.research.materials.orders import VERSION as RESEARCH_REQUEST_VERSION
 
             manifest[RESEARCH_REQUEST_KEY] = RESEARCH_REQUEST_VERSION
+            if behavior.supplemental_research is not None:
+                from podgen.research.line import pinning as supplemental
+
+                manifest[supplemental.KEY] = behavior.supplemental_research
     if editorial and behavior.planning_ending_guidance is not None:
         manifest[ending_guidance.KEY] = behavior.planning_ending_guidance
     if behavior.verification:
@@ -231,11 +235,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         manifest[DURATION_KEY] = planning_duration
     if story is not None:
         manifest[story_planning.KEY] = story
-    if editorial and tools and tools["version"] in source_tool_contract.DURABLE_VERSIONS:
-        from podgen.research.line import pinning as supplemental
-
-        if behavior.supplemental_research is not None:
-            manifest[supplemental.KEY] = behavior.supplemental_research
     if reference is not None:
         manifest["craft_reference"] = reference
     if references is not None:

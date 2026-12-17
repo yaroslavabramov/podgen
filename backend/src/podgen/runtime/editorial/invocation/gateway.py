@@ -76,14 +76,15 @@ class ModelGateway:
     def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None, completion=None):
         if invocation["status"] == "completed":
             return json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False)
-        from podgen.runtime.requests.source_tool_contract import applies, from_manifest
+        from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
+        from podgen.runtime.requests.source_tool_contract import applies
 
         manifest_snapshot = (
             manifest_snapshot
             if manifest_snapshot is not None
             else self.journal.manifest(invocation["run_id"])
         )
-        contract = from_manifest(manifest_snapshot)
+        contract = manifest_snapshot.get(TOOL_KEY)
         if (
             contract is not None
             and invocation["operation_kind"] == "role"

@@ -7,41 +7,20 @@ from uuid import uuid4
 import httpx2
 import pytest
 
-from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from podgen.runtime.models import research_history_view as view
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_tools import ResearchTools
-from podgen.runtime.requests.legacy_source_tools import declarations
 from podgen.runtime.requests.source_tool_contract import from_manifest
 from tests.support.research_runtime import answer, invoke, research_setup
 from tests.support.source_tool_runtime import call, final
 
 
-@pytest.mark.parametrize("legacy", [False, True])
-def test_checkpoint_history_is_semantic_for_new_runs_and_exact_for_existing_runs(monkeypatch, legacy):
+def test_checkpoint_history_excludes_provider_transport(monkeypatch):
     journal, profile, limits, corpus = research_setup(monkeypatch)
     contract = journal.snapshot["source_tool_contract"]
-    if legacy:
-        contract["version"] = "frozen-corpus-tools/7"
-        contract.pop("fact_research_navigation")
-        contract.pop("targeted_report_delivery")
-        contract.pop("role_tool_scope")
-        contract.pop("fact_context_policy")
-        contract.pop("fact_request_research")
-        contract.pop("web_search_receipt_contract")
-        contract.pop("search_argument_policy", None)
-        contract.pop("web_search_definition")
-        contract.pop("history_view")
-        contract.pop("tool_call_batching")
-        contract.pop("tool_instructions")
-        contract.pop("fact_search_sources")
-        contract.update(declarations(contract))
-        original = journal.request(journal.root)
-        original["tools"] = contract["definitions"]
-        journal.root["request_record_id"] = journal.store_request(original)
     assert from_manifest(journal.snapshot) == contract
     state = "Полные заметки с E1, S1 и цитатой «вода». " * 400
     sent = []
@@ -89,13 +68,12 @@ def test_checkpoint_history_is_semantic_for_new_runs_and_exact_for_existing_runs
 
     history = ResearchHistory(journal, journal.root)
     segment = history.latest("source_context_segment")
-    raw = journal.read_blob(None, BlobRef.model_validate(segment["data"]["conversation_blob"])).decode()
-    assert "secret-wire" in raw and "checkpoint-wire-id" in raw
+    assert "conversation_blob" not in segment["data"]
+    assert b"secret-wire" in journal.last_response(journal.turns[0])
+    assert b"checkpoint-wire-id" in journal.last_response(journal.turns[1])
     delivered = json.loads(sent[-1]["input"][-1]["output"][0]["text"])["text"]
-    assert ("secret-wire" in delivered) is legacy
-    proxy = ResearchTools(
-        journal, journal.root, corpus, history, lambda: None, history_view=contract.get("history_view")
-    )
+    assert "secret-wire" not in delivered
+    proxy = ResearchTools(journal, journal.root, corpus, history, lambda: None)
 
     def all_pages(kind, index):
         text, cursor = "", 0
@@ -111,16 +89,13 @@ def test_checkpoint_history_is_semantic_for_new_runs_and_exact_for_existing_runs
     archived = all_pages("conversation", 0)
     notes = json.loads(all_pages("tool_result", 1))
     assert notes["arguments"]["state"] == state
-    if legacy:
-        assert archived == raw and "raw_arguments" in notes
-    else:
-        assert set(notes) == {"action", "arguments", "result"}
-        semantic = json.loads(archived)
-        assert semantic[-1]["arguments"]["state"] == state
-        assert semantic[1]["result"]["passage"]["read_id"] == "E1"
-        assert "Full exact source passage" in archived
-        for technical in ("secret-wire", "checkpoint-wire-id", "raw_arguments", "turn_index", "call_index"):
-            assert technical not in archived
+    assert set(notes) == {"action", "arguments", "result"}
+    semantic = json.loads(archived)
+    assert semantic[-1]["arguments"]["state"] == state
+    assert semantic[1]["result"]["passage"]["read_id"] == "E1"
+    assert "Full exact source passage" in archived
+    for technical in ("secret-wire", "checkpoint-wire-id", "raw_arguments", "turn_index", "call_index"):
+        assert technical not in archived
 
 
 def test_anthropic_messages_and_errors_keep_meaning_without_transport():
@@ -182,18 +157,16 @@ def test_persisted_history_pages_stream_once_and_reauthorize_cached_content(repo
     journal = WritingJournal(repo, scope[0])
     text = view.encoded([dict(speaker="assistant", text=f"Exact notes {scope[0]} 🚀. " * 1000)])
     blob = journal.blob(text.encode())
-    raw = journal.blob(b"Raw provider transcript stays in the archive")
     ref = journal.record(
         dict(
             data=dict(
                 history_view=view.VERSION,
                 history_blob=blob.model_dump(mode="json"),
-                conversation_blob=raw.model_dump(mode="json"),
             )
         )
     )
     history = SimpleNamespace(references={"source_context_segment": [ref]})
-    proxy = ResearchTools(journal, {}, None, history, lambda: None, history_view=view.VERSION)
+    proxy = ResearchTools(journal, {}, None, history, lambda: None)
     streamed = []
     original = repo.objects.iter_read
 

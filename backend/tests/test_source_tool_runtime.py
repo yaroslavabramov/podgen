@@ -150,23 +150,12 @@ def test_unknown_submission_never_retries_and_reserves_output(monkeypatch):
     )
 
 
-def test_tool_pin_versions_keep_old_read_and_final_turn_policy():
+def test_document_contract_rejects_unknown_format_and_invalid_read_size():
     current = create(SimpleNamespace(name="production/1"))
-    for version in (
-        "frozen-corpus-tools/1",
-        "frozen-corpus-tools/2",
-        "frozen-corpus-tools/3",
-        "frozen-corpus-tools/4",
-    ):
-        value = deepcopy(current)
-        value["version"] = version
-        if not version.endswith("/4"):
-            value.pop("retrieval")
-        if version.endswith(("/1", "/2")):
-            value.pop("max_read_chars")
-        if version.endswith("/1"):
-            value.pop("final_turn")
-        assert from_manifest(dict(behavior_profile="production/1", source_tool_contract=value)) == value
+    with pytest.raises(ContractError, match="unsupported_source_tool_contract"):
+        from_manifest(
+            dict(behavior_profile="production/1", source_tool_contract=dict(current, version="unknown"))
+        )
     current["max_read_chars"] = True
     with pytest.raises(ContractError):
         from_manifest(dict(behavior_profile="production/1", source_tool_contract=current))

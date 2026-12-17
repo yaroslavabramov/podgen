@@ -5,22 +5,19 @@ from copy import deepcopy
 from dataclasses import replace
 from hashlib import sha256
 from types import SimpleNamespace
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.retrieval.config import profile as legacy_retrieval_profile
 from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.preview import preview_request
-from podgen.runtime.requests.compiler import response_request
-from podgen.runtime.requests.source_tool_contract import bind, create, from_manifest
+from podgen.runtime.requests.source_tool_contract import create
 from podgen.sources.material_requests import MaterialResolution, SourceAdmission
 from podgen.writing.prompts import composition
 from podgen.writing.source_tools import SourceCorpus, attach_task_passages, resolve_review_reads
 from tests.support.research_navigation_contract import (
-    BASELINE,
     REPORT,
     SOURCE_NUMBERS,
     SOURCE_TEXT,
@@ -30,48 +27,8 @@ from tests.support.research_navigation_contract import (
 )
 from tests.support.research_navigation_contract import research_materials as research_materials
 
-INSTRUCTION_HASHES = {
-    "plan": "c279a4c862ff2f93549e3500204eb63e679037a245eb2e3a08127282a6785d5a",
-    "draft": "7fb9a9a074c709c39c58f3520f1bbd4cd89b85d3e38a6e37ec3c5afb79428ffb",
-    "reader-review": "7c2227a7947e77b60a6ec22584305ebfa7f24d9f36cd59d8fafdbb2df3893b77",
-    "fact-review": "8df84e08233b73328c1390897f17b91dfe8c4b6a3d0cc54fe5ed127ca31b0cde",
-}
 
-
-@pytest.mark.parametrize("version", ["frozen-corpus-tools/5", "frozen-corpus-tools/6"])
-@pytest.mark.parametrize("stage", list(INSTRUCTION_HASHES))
-def test_historical_research_request_replay_keeps_full_instructions_and_wire(version, stage):
-    """V6 changes the default read size, never the captured v5 instructions/payload."""
-    archived = json.loads((BASELINE / f"{stage}.json").read_text())
-    assert sha256(archived["instructions"].encode()).hexdigest() == INSTRUCTION_HASHES[stage]
-    source_tools = json.loads((BASELINE / "plan.json").read_text())["tools"]
-    contract = dict(
-        version=version,
-        definitions=deepcopy(source_tools),
-        retrieval=legacy_retrieval_profile(),
-        max_model_turns=12,
-        max_tool_calls=24,
-        final_turn="structured_without_tools",
-        max_read_chars=9600,
-    )
-    if version.endswith("/6"):
-        contract["default_read_chars"] = 9600
-    frozen = deepcopy(contract)
-    restored = from_manifest(dict(behavior_profile="production/1", source_tool_contract=contract))
-    body = response_request(
-        UUID(archived["metadata"]["podgen_run_id"]),
-        stage,
-        _profile(stage),
-        request_payload(archived),
-        archived["instructions"],
-        archived["text"]["format"]["schema"],
-        prompt_cache_layout=archived["metadata"]["podgen_prompt_cache_layout"],
-    )
-    assert bind(body, stage, _profile(stage), restored) == archived
-    assert contract == frozen
-
-
-def test_v7_plan_has_catalog_navigation_and_keeps_the_literary_instructions(research_materials):
+def test_plan_has_catalog_navigation_and_keeps_the_literary_instructions(research_materials):
     body = preview_request(uuid4(), "plan", _profile("plan"), research_materials)
     payload = request_payload(body)
     assert isinstance(payload["source_catalog"], dict)
@@ -91,7 +48,7 @@ def test_v7_plan_has_catalog_navigation_and_keeps_the_literary_instructions(rese
     assert not {"max_model_turns", "max_tool_calls", "final_turn"} & contract.keys()
 
 
-def test_v7_writer_receives_the_full_selected_section_and_story(research_materials):
+def test_writer_receives_the_full_selected_section_and_story(research_materials):
     plan = _plan(research_materials)
     body = preview_request(uuid4(), "draft", _profile("draft"), research_materials, approved_plan=plan)
     payload = request_payload(body)
@@ -320,33 +277,6 @@ def test_admitted_url_alias_is_searchable_within_its_original_material(
     assert corpus.admission_catalog["S64"] == catalog
 
 
-@pytest.mark.parametrize("stage", ["plan", "draft"])
-def test_v8_preserves_complete_non_fact_request(research_materials, monkeypatch, stage):
-    from podgen.runtime.requests import source_tool_contract
-
-    run = uuid4()
-    inputs = dict(approved_plan=_plan(research_materials)) if stage == "draft" else {}
-    current = json.loads((BASELINE / "contract-v8.json").read_text())
-    # Compare the two released contracts before the explicit planning-tool scoping change.
-    current.pop("role_tool_scope")
-    original = deepcopy(current)
-    original["version"] = "frozen-corpus-tools/7"
-    original.pop("fact_research_navigation")
-    original.pop("targeted_report_delivery")
-    original.pop("fact_context_policy")
-    original.pop("fact_request_research")
-    original.pop("web_search_receipt_contract")
-    original.pop("search_argument_policy", None)
-    original.pop("web_search_definition")
-    monkeypatch.setattr(source_tool_contract, "create", lambda *args: current)
-    after = preview_request(run, stage, _profile(stage), research_materials, **inputs)
-    monkeypatch.setattr(source_tool_contract, "create", lambda *args: original)
-    before = preview_request(run, stage, _profile(stage), research_materials, **inputs)
-    assert after == before
-    tool = next(row for row in after["tools"] if row["name"] == "request_research")
-    assert set(tool["parameters"]["properties"]) == {"question", "reason"}
-
-
 @pytest.mark.parametrize(
     "stage",
     [
@@ -362,7 +292,6 @@ def test_v8_preserves_complete_non_fact_request(research_materials, monkeypatch,
 )
 def test_selection_instructions_match_tools_executable_by_the_role(stage):
     from podgen.runtime.requests import source_tool_contract as contract
-    from podgen.writing.research_materials.runtime_tools import ROLE_TOOL_KEY
 
     policy = contract.create(
         SimpleNamespace(name="production/1"),
@@ -376,10 +305,3 @@ def test_selection_instructions_match_tools_executable_by_the_role(stage):
 
     assert ("select_research_result" in offered(policy)) == selects
     assert ("select_research_result" in contract.instructions("Task", stage, policy)) == selects
-    historical = json.loads((BASELINE / "contract-v8.json").read_text())
-    historical.pop(ROLE_TOOL_KEY)
-    assert "select_research_result" in offered(historical)
-    assert "select_research_result" in contract.instructions("Task", stage, historical)
-    assert offered(policy) == (
-        offered(historical) if selects else offered(historical) - {"select_research_result"}
-    )

@@ -118,9 +118,10 @@ def test_full_window_rotates_full_transcript_and_compact_state_then_resumes(monk
     segment_event = next(
         event for event in journal.receipts if event["event_kind"] == "source_context_segment"
     )
-    archived = journal.records[segment_event["record_id"]]["data"]["conversation_blob"]
+    archived = journal.records[segment_event["record_id"]]["data"]["history_blob"]
     transcript = json.loads(journal.blobs[archived["sha256"]])
-    assert transcript[1]["encrypted_content"] == "opaque-exact"
+    assert b"opaque-exact" in journal.last_response(journal.turns[0])
+    assert "opaque-exact" not in json.dumps(transcript)
     assert "Full exact source passage" in json.dumps(transcript)
     state = next(
         journal.records[event["record_id"]]["data"]["arguments"]["state"]

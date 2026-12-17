@@ -6,7 +6,7 @@ The preparer merges transport-equivalent URLs by hostname case, default port and
 
 ## Reading beyond the first context window
 
-`frozen-corpus-tools/7` introduced continuation by context window for the research-capable roles. The provider's native count determines whether the actual request fits with room for the response. Time and spending limits can still stop a run.
+Research roles continue across context windows. A local token estimate leaves room for the response. Time and spending limits can still stop a run.
 
 Before switching windows, the agent stores its full notes and a compact continuation state. The next request receives the assignment, continuation state and references to reopen earlier material. Full messages, readings and notes remain in the journal. R and E receipts survive a change of window. A technical stop leaves the review open.
 

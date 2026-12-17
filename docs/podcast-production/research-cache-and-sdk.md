@@ -30,7 +30,7 @@ Prepared requests are journaled before transmission. Resume reconstructs the sam
 
 ## Pinned research readers v6 and technical input headroom
 
-`frozen-corpus-tools/6` explicitly records `default_read_chars=9600`. Both readers use that existing permitted budget for `end=null`; R reserves its surrounding-context budget within the same 9600 characters. Existing v1–v5 defaults remain 2400. Explicit ranges, Unicode offsets, continuation, original-source evidence receipts and complete persisted text keep their meanings.
+Research runs set `default_read_chars=9600`. Both readers use that budget for `end=null`. The report reader includes surrounding context in the same budget.
 
 The actual longitude plan review used 11 report reads (M6 three times; M5/M7/M8/M3 twice each), leaving no original-source read before the forced final turn. These sections require five v6 reads. The subsequent factual review likewise used eleven source pages (S27 four, S56 three, S49 three, S36 one) before reaching S11. Larger default pages leave room for source coverage; they do not establish that an agent will perform a sufficient factual audit.
 
@@ -38,7 +38,7 @@ New production runs have an input ceiling of 4,194,304 tokens. The observed perm
 
 ## Validation boundary
 
-Use one pytest process and an isolated PostgreSQL instance. Tests exercise the installed current SDK over local HTTP mocks, native Messages conversion, 3+ tool continuations, interruption after delivered reads, resume without repeat calls, exact tool text, global marker count, legacy request values and nested order, v5/v6 pagination and full writing/export. These checks establish assembly/protocol behavior, not actual provider cache hits. No paid calls are required or made by them.
+Use one pytest process and an isolated PostgreSQL instance. Tests exercise the installed current SDK over local HTTP mocks, native Messages conversion, 3+ tool continuations, interruption after delivered reads, resume without repeat calls, exact tool text, global marker count, request ordering, pagination and full writing/export. These checks establish assembly/protocol behavior, not actual provider cache hits. No paid calls are required or made by them.
 
 No savings from the new layout have been measured. In the retained pre-change live run, plan/draft reported zero cached tokens; factual loops reported 127154 / 135679 / 135591 cache-read tokens. Both rewrites reported zero cache-read tokens despite roughly 20k cache-write tokens. Cross-stage reuse is only possible when the entire preceding model-facing prefix (including instructions, tools and schema) matches and the cache entry remains live. Anthropic currently uses a five-minute TTL; intervening reviews may outlive it. This change does not alter TTL or infer savings from a structurally stable block.
 

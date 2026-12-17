@@ -7,17 +7,9 @@ from . import runtime_tools as args
 from .tools import ReadMaterial
 
 KEY = "tool_instructions"
-OUTPUT_LANGUAGE = "research-tool-instructions/1"
 VERSION = "research-tool-instructions/2"
-VERSIONS = (OUTPUT_LANGUAGE, VERSION)
 
 # The retrieval capability is independent of which documents a role can see.
-SEARCH_V1 = (
-    "Search retained documents by words and meaning. For a concept or event, ask a focused question "
-    "in output_language even when the sources are in another language. Use exact names, numbers or "
-    "phrases for specific wording. Search previews locate passages. Read the original with read_source "
-    "for E evidence."
-)
 SEARCH = (
     "Search retained documents by words and meaning. For a concept or event, ask a focused question "
     "in the language most likely to match the sources. Cross-language search also works. "
@@ -46,9 +38,9 @@ REPORT_SCOPE = (
 PAGE_END = "Exclusive character end, at most start+9600. Use null for one page and follow next_start."
 
 
-def search(*, policy, reports, repeated, version=VERSION):
+def search(*, policy, reports, repeated):
     model = search_model(persistent=True, policy=policy)
-    instructions = [SEARCH_V1 if version == OUTPUT_LANGUAGE else SEARCH, PAGING]
+    instructions = [SEARCH, PAGING]
     if policy:
         instructions.append(GROUPING)
     if repeated:
@@ -155,13 +147,13 @@ def navigation(*, reports, batched):
         )
 
 
-def declarations(*, policy, reports, batched, version=VERSION):
+def declarations(*, policy, reports, batched):
     return dict(
         definitions=[
-            search(policy=policy, reports=reports, version=version, repeated=False),
+            search(policy=policy, reports=reports, repeated=False),
             *readers(reports=reports),
             *navigation(reports=reports, batched=batched),
         ],
-        fact_search_sources=search(policy=policy, reports=reports, version=version, repeated=True),
+        fact_search_sources=search(policy=policy, reports=reports, repeated=True),
         fact_request_research=research(anchored=True),
     )

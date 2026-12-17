@@ -16,13 +16,9 @@ from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.editorial_contract import Assignment, SourceDocument
 from podgen.writing.materials import AuthorDocument
 from podgen.writing.source_tools import SourceCorpus
-from tests import FIXTURES
 from tests.own_plan_provider import proposal
 
 ROOT = Path(__file__).resolve().parents[3]
-
-
-BASELINE = FIXTURES / "research-navigation"
 
 
 SOURCE_TEXT = "An original record: 33 seconds.\r\nТочное свидетельство 😀.\r\n" * 100

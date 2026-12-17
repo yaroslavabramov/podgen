@@ -11,7 +11,7 @@ from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.urls import document_url
 from podgen.runtime.editorial.invocation.tool_execution import parse_tool_calls
 from podgen.runtime.editorial.validation import load_unique_json
-from podgen.runtime.requests.source_tool_contract import DURABLE_VERSIONS, from_manifest
+from podgen.runtime.requests.source_tool_contract import CURRENT_RESEARCH_VERSION, from_manifest
 
 VERSION = "local-source-result-recovery/1"
 FAILURE = "unbound_private_checkpoint_source"
@@ -64,7 +64,7 @@ def load(journal, run_id, stage, invocation_id, call_id):
     )
     manifest = journal.manifest(run_id)
     contract = from_manifest(manifest)
-    require(contract is not None and contract["version"] in DURABLE_VERSIONS)
+    require(contract is not None and contract["version"] == CURRENT_RESEARCH_VERSION)
     head = journal.execution.current_head(run_id)
     require(head is not None and head["active_attempt_id"] == invocation_id)
     physical = turn(journal, root, head["step_index"])

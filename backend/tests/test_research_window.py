@@ -105,10 +105,8 @@ def test_actual_tool_result_fits_or_remains_reopenable_after_checkpoint(monkeypa
         history = ResearchHistory(journal, root)
         segment = history.latest("source_context_segment")
         ref = history.references["source_context_segment"][-1]
-        saved = json.loads(
-            journal.read_blob(ref, BlobRef.model_validate(segment["data"]["conversation_blob"]))
-        )
-        assert any(item.get("type") == "function_call_output" and "E1" in item["output"] for item in saved)
+        saved = json.loads(journal.read_blob(ref, BlobRef.model_validate(segment["data"]["history_blob"])))
+        assert any(item.get("result", {}).get("passage", {}).get("read_id") == "E1" for item in saved)
 
 
 @pytest.mark.parametrize("refusals", [1, 3])

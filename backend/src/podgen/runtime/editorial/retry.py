@@ -3,14 +3,15 @@
 from copy import deepcopy
 
 from podgen.domain.errors import Conflict, RunFailure
-from podgen.runtime.requests.source_tool_contract import applies, from_manifest
+from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
+from podgen.runtime.requests.source_tool_contract import applies
 
 from .attempts import attempt_identity
 
 
 def failed_request(journal, root):
     if root["operation_kind"] != "role" or not applies(
-        root["stage"], from_manifest(journal.manifest(root["run_id"]))
+        root["stage"], journal.manifest(root["run_id"]).get(TOOL_KEY)
     ):
         return root
     from .model_turns import rows

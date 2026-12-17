@@ -130,14 +130,16 @@ def _events(journal, invocation, directory, spool, *, recover_web_tail=False, se
 def _turns(
     journal, invocation, base, directory, spool, *, manifest_snapshot=None, selection=None, account=None
 ):
-    from podgen.runtime.requests.source_tool_contract import applies, from_manifest
+    from podgen.runtime.requests import source_tool_contract
 
-    if invocation["operation_kind"] != "role" or not applies(
-        invocation["stage"],
-        from_manifest(
-            manifest_snapshot if manifest_snapshot is not None else journal.manifest(invocation["run_id"])
-        ),
-    ):
+    if invocation["operation_kind"] != "role":
+        return
+    tools = (
+        manifest_snapshot.get(source_tool_contract.KEY)
+        if manifest_snapshot is not None
+        else source_tool_contract.from_manifest(journal.manifest(invocation["run_id"]))
+    )
+    if not source_tool_contract.applies(invocation["stage"], tools):
         return
     for turns in turn_pages(journal, invocation, selection):
         references = [

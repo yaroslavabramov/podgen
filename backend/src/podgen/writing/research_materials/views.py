@@ -55,15 +55,12 @@ def source_catalog(materials, *, offset=0, limit=None, include_reported_url=Fals
 
 
 class CatalogView(Enum):
-    LEGACY_PAGE = auto()
     PAGE = auto()
     NO_TOOLS = auto()
 
     def entry(self, **metadata):
         if self is CatalogView.NO_TOOLS:
             raise ContractError("catalog_requires_navigation_tools")
-        if self is CatalogView.LEGACY_PAGE:
-            return dict(tool="list_sources", **metadata)
         return {"tool": "list_sources", "offset": 0, "version": None, **metadata}
 
 

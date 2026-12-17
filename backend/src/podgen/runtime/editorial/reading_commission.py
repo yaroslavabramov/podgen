@@ -175,7 +175,7 @@ def _request(
     from .research_annex import restore as restore_annex
 
     stage = source.stage
-    contract = source_tool_contract.from_manifest(manifest)
+    contract = manifest.get(source_tool_contract.KEY)
     if source.base == "revise" and source_tool_contract.catalog_view(contract):
         restore_annex(journal, run_id, materials, manifest)
     return compile_reading_request(

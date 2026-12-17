@@ -31,7 +31,7 @@ def _parse(journal, invocation, raw, manifest, materials, commission):
     wire_output = parsed.model_dump(mode="json")
     if references is not None:
         parsed = model.model_validate(references.translate(wire_output, inbound=True))
-    if audit is None and base == "fact-review" and source_tool_contract.from_manifest(manifest) is not None:
+    if audit is None and base == "fact-review" and manifest.get(source_tool_contract.KEY) is not None:
         from podgen.writing.source_tools import resolve_review_reads
 
         from .source_tool_trace import successful_read_passages

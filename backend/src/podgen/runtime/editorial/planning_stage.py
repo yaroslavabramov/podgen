@@ -141,7 +141,7 @@ def execute_planning_stage(
                 prompt_cache_layout=prompt_cache.from_manifest(manifest),
                 planning_duration_contract=duration_from_manifest(manifest),
                 story_planning=story_planning.from_manifest(manifest),
-                source_tool_contract=source_tool_contract.from_manifest(manifest),
+                source_tool_contract=manifest.get(source_tool_contract.KEY),
                 messages_tool_policy=tool_policy(manifest, stage),
                 candidate=candidate,
                 plan_review=review,

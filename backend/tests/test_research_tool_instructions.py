@@ -7,7 +7,6 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.invocation.research_turn_request import normal_request
 from podgen.runtime.editorial.request_payload import request_payload
@@ -18,7 +17,7 @@ from podgen.runtime.requests import source_tool_contract as contract
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projections import role_payload
 from podgen.writing.research_materials import fact_source_mode
-from tests.support.research_navigation_contract import BASELINE, _plan, _profile
+from tests.support.research_navigation_contract import _plan, _profile
 from tests.support.research_navigation_contract import research_materials as materials_fixture
 
 
@@ -163,10 +162,9 @@ def test_recording_keeps_selected_text_without_offering_an_unavailable_tool(mate
             research_navigation=contract.catalog_view(policy, recording=True),
         )
 
-    archived = project(json.loads((BASELINE / "contract-v8.json").read_text()))
-    assert archived.pop("source_catalog")["tool"] == "list_sources"
-    assert project(current) == archived
-    assert archived["support"][0]["text"]
+    payload = project(current)
+    assert "source_catalog" not in payload
+    assert payload["support"][0]["text"]
 
 
 @pytest.mark.parametrize("key", ["definitions", "fact_search_sources", "tool_instructions"])
@@ -180,37 +178,9 @@ def test_changed_or_unversioned_descriptions_cannot_resume(current, key):
         contract.from_manifest(dict(behavior_profile="production/1", source_tool_contract=current))
 
 
-def test_pre_revision_tools_remain_exact_on_resume():
-    old = json.loads((BASELINE / "contract-v8.json").read_text())
-    restored = contract.from_manifest(
-        dict(behavior_profile="production/1", source_tool_contract=deepcopy(old))
-    )
-    # Captured before the change, including late paging/history hints and missing capabilities.
-    for stage, expected in {
-        "plan": "83b3a726276f1e37ae184a7b02d01f79780ef99eda3b5dc21db2fbe5c0ce72b5",
-        "draft": "951b2558117e2deaa859989b812e9b309c0baee4659926d35a785e812fad39c6",
-        "fact-review": "8ce6d9ea289c060a770417af5d64c9610c2496adfc491510df57efceb7e21fb7",
-    }.items():
-        assert digest(contract.role_definitions(restored, stage, _profile(stage).provider)) == expected
-    assert restored == old
-
-
 @pytest.mark.parametrize("field", ["offset", "nonexistent"])
 def test_field_guidance_has_exactly_one_owner(field):
     from podgen.writing.source_arguments import Search, function
 
     with pytest.raises(ContractError, match="invalid_tool_field_description"):
         function("search_sources", Search, "Find passages.", **{field: "Replacement"})
-
-
-def test_first_catalog_resumes_with_original_query_language(current):
-    from podgen.writing.research_materials import tool_catalog
-
-    current[tool_catalog.KEY] = tool_catalog.OUTPUT_LANGUAGE
-    current.update(contract._declarations(current))
-    restored = contract.from_manifest(dict(behavior_profile="production/1", source_tool_contract=current))
-    for stage, expected in {
-        "plan": "c09928ee0823a3c4b1e953e1f8eced0b8a8f9a64452a19df44c985cd7677aaaa",
-        "fact-review": "da865717c9cd44dc0657e7a80e4ca688c427c9fb8becc05e27b0314e373e3e57",
-    }.items():
-        assert digest(contract.role_definitions(restored, stage, "openai")) == expected

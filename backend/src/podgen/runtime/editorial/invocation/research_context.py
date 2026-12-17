@@ -19,13 +19,11 @@ class ResearchContext:
         original,
         history,
         *,
-        history_view=None,
         runtime_texts,
     ):
         self.runtime_texts = runtime_texts
         self.journal, self.root, self.profile = journal, root, profile
         self.original, self.history = original, history
-        self.history_view = history_view
 
     def event(self, kind, data, *, reply=None):
         phase = self.publication()
@@ -84,20 +82,9 @@ class ResearchContext:
         if existing:
             return self.history.read(existing.reference)
         phase = self.publication()
-        blob = phase.blob(
-            json.dumps(conversation, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
-        )
-        view = {}
-        if self.history_view is not None:
-            from podgen.runtime.models import research_history_view
+        from podgen.runtime.models import research_history_view
 
-            if self.history_view != research_history_view.VERSION:
-                raise ContractError("unsupported_research_history_view")
-            semantic = research_history_view.encoded(research_history_view.conversation(conversation))
-            view = dict(
-                history_view=self.history_view,
-                history_blob=phase.blob(semantic.encode()).model_dump(mode="json"),
-            )
+        semantic = research_history_view.encoded(research_history_view.conversation(conversation))
         ref = phase.event(
             "source_context_segment",
             data=dict(
@@ -106,8 +93,8 @@ class ResearchContext:
                 checkpoint_result_ref=RuntimeRef(
                     record_kind="tool_execution", record_id=saved["_record_id"]
                 ).model_dump(mode="json"),
-                conversation_blob=blob.model_dump(mode="json"),
-                **view,
+                history_view=research_history_view.VERSION,
+                history_blob=phase.blob(semantic.encode()).model_dump(mode="json"),
             ),
             history=self.history,
         )

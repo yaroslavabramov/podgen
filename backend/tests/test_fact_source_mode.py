@@ -8,13 +8,12 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import Conflict, ContractError
-from podgen.retrieval.config import STREAMING_PROFILE, streaming_profile
+from podgen.retrieval.config import streaming_profile
 from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects
 from podgen.runtime.evaluation.fact_source_experiment.service import ApprovalBoundGateway
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.models.research_tools import ResearchTools
-from podgen.runtime.requests.legacy_source_tools import declarations
 from podgen.runtime.requests.source_tool_contract import (
     create,
     from_manifest,
@@ -114,19 +113,8 @@ def test_report_scope_never_falls_back_to_all_documents(research_materials, quer
     )
 
 
-def test_raw_history_contract_is_preserved_and_mode_is_explicit():
-    # The original /7 contract predates the history view, search paging and /8 declarations.
-    contract = dict(
-        version="frozen-corpus-tools/7",
-        retrieval=deepcopy(STREAMING_PROFILE),
-        context_policy="durable-model-window/1",
-        max_read_chars=9600,
-        default_read_chars=9600,
-    )
-    contract.update(declarations(contract))
-    old = deepcopy(contract)
-    assert from_manifest(dict(behavior_profile="production/1", source_tool_contract=contract)) == old
-    contract = source_only(contract)
+def test_sources_only_is_restricted_to_a_fact_review(research_materials):
+    contract = source_only(create(SimpleNamespace(name="production/1"), research_materials))
     manifest = dict(
         behavior_profile="production/1",
         source_tool_contract=contract,
@@ -134,14 +122,11 @@ def test_raw_history_contract_is_preserved_and_mode_is_explicit():
         **{mode.KEY: mode.VERSION},
     )
     assert from_manifest(manifest) == contract
-    assert "history_view" not in contract
-    assert (
-        "JSON" in next(t for t in contract["definitions"] if t["name"] == "read_work_history")["description"]
-    )
+    assert contract["history_view"] == "research-work-history/1"
     for change in ({"stages": ["draft", "fact-review"]}, {mode.KEY: None}):
         with pytest.raises(ContractError):
             from_manifest(dict(manifest, **change))
-    assert contract["retrieval"] == STREAMING_PROFILE
+    assert contract["retrieval"] == streaming_profile()
 
 
 def test_unapproved_request_never_constructs_provider():
@@ -257,7 +242,6 @@ def test_new_source_only_search_and_history_hints_match_execution(research_mater
         corpus,
         history,
         lambda: None,
-        history_view="research-work-history/1",
         fact_navigation=history_enabled(contract, "fact-review"),
     )
     result = executor.execute("search_sources", {}, read_id="E4")

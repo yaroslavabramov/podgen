@@ -202,7 +202,7 @@ def prepare(
 
             from .recheck_evidence import compact
 
-            tools = source_tool_contract.from_manifest(manifest)
+            tools = manifest.get(source_tool_contract.KEY)
             readable = bool(
                 tools
                 and source_tool_contract.applies(stage, tools)

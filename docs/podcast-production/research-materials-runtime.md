@@ -14,12 +14,11 @@ The initial planning request contains the writing assignment, `research_contents
 
 The writer receives the **complete selected sections**, the accepted plan and compact catalogs. Source documents are opened separately; a cited 200k-character source is not automatically attached to the writer. Fact review receives report navigation and honest source bibliography, with no report passages represented as original evidence. Its actual E reads survive required revisions as P passages and subsequent audit memory. The cold reader receives its existing script-only view.
 
-`research_material_contract` pins admission digest/reference, sectioning, projection, instruction-adapter and evidence-description versions. `frozen-corpus-tools/5` adds report reading and planning tool access. Existing inputs keep their previous tool definitions, instructions and frozen manifests. Admission and reading reauthorize the repository dependency closure; stale in-memory text cannot bypass revoked access.
+`research_material_contract` pins the admitted materials, sectioning, projection, instructions and evidence format. Resuming a run checks the saved tools once before building the corpus. Roles use those declarations directly.
 
 ### Research tool instructions
 
 New runs pin `tool_instructions=research-tool-instructions/2` inside `frozen-corpus-tools/8`.
-Version 1 keeps its original guidance to ask conceptual questions in the episode language.
 [The catalog](../../backend/src/podgen/writing/research_materials/tool_catalog.py) renders each declaration
 from the execution argument model once per variant. Search capabilities, document scope, grouping,
 pagination and repeated results have independent wording. Only a field without an owner in the argument
@@ -39,10 +38,11 @@ establish independent support. Search previews identify where to read. Only read
 issues E evidence. The recording hosts receive no tools, so the storyteller keeps the selected text
 without a catalog action. The cold reader has no research access.
 
-Unmarked durable manifests use the archived declarations in `writing/prompts/history/runtime/research-tools.json`.
-Their original per-role hints and payloads are preserved. Change the instruction version with any future
-wire change and run [the final request checks](../../backend/tests/test_research_tool_instructions.py)
-against both transports, source-only mode and saved requests.
+Document runs use `frozen-corpus-tools/4`. Research runs use `frozen-corpus-tools/8`
+with multilingual search and role-specific tools. A model reading prior work sees
+actions, arguments and results. Provider transport details stay in the archive.
+Earlier development formats require a new run. Check the [final requests](../../backend/tests/test_research_tool_instructions.py)
+for both transports and source-only review when changing the declarations.
 
 ## Commands
 
@@ -67,7 +67,7 @@ Prepare and preview are offline. `run` and `resume` execute model calls. The def
 
 ## Fact-only native search and narrow research (`frozen-corpus-tools/8`)
 
-New runs use `/8`; saved `/7` and older manifests retain their original model-facing requests and research commissions. New manifests pin `role_tool_scope=planning-report-selection/1`. Only planning and plan review receive `select_research_result` and its instructions. Earlier unscoped manifests retain their original tool lists. Factual review receives anchored `request_research`; OpenAI factual review also receives Responses `web_search` with low search context. Existing model profiles are reused. Hosted search requests enforce its 128,000-token window in checkpoint planning and dispatch.
+Only planning and plan review receive `select_research_result` and its instructions. Factual review receives anchored `request_research`. OpenAI factual review also receives Responses `web_search` with low search context. Hosted search requests enforce a 128,000-token window in checkpoint planning and dispatch.
 
 New factual commissions record two settings in the manifest. With
 `shown-source-passages/1`, the initial request lists the original questions of
@@ -80,11 +80,10 @@ With `measured-fact-window/1`, a normal turn must fit its actual tool window
 with one full answer reserved. The subsequent state-saving turn uses the
 model's local-tool window and needs room for the working answer and its own
 answer. At 128,000 and 200,000 tokens respectively, with a 24,576-token answer,
-the working input limit is 103,424. The provider counts the actual requests.
+the working input limit is 103,424. The worker estimates input locally and uses reported usage after generation.
 If a new tool result makes even the state-saving request too large, its omitted
 exchange is stored before dispatch and remains readable after a checkpoint or
-an authorized retry. Saved runs without these settings retain their original
-requests and window policy.
+an authorized retry. Each window keeps a readable history of actions and results. The provider archive holds the original requests and replies.
 
 Hosted search supports navigation. Obtain a chosen document with `request_source`, then read its retained text with `read_source` to create E receipts. The journal records hosted tool usage separately in `web-search.json` and `run.json.web_search`. Unknown network outcomes remain uncertain. Existing count, token, cache and refusal accounting remains authoritative.
 
