@@ -5,7 +5,6 @@ from uuid import uuid5
 from podgen.audio.synthesis import speech
 from podgen.domain import cost_budget
 from podgen.domain.canonical import digest
-from podgen.persistence.repository import Repository
 from podgen.runtime.editorial.profiles import load_profile
 from podgen.runtime.editorial.recording_contract import WIRE
 from podgen.writing.prompts.snapshot import instruction_snapshot
@@ -56,9 +55,7 @@ def prepare(store, config, body, voices):
         audience=body.audience,
     )
     semantic = dict(settings, cast=semantics(cast))
-    generation = Repository(
-        store.repo.database, store.repo.objects, store.repo.actor_id, purpose="generation"
-    )
+    generation = store.repo.for_purpose("generation")
     if store.web.hosted:
         template = _production(preset, settings, preset.config.run_id)
         order, _ = native.order(generation, store.project, template)

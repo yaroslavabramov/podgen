@@ -4,7 +4,7 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.entry_denials import ENTRY_DENIED
-from podgen.persistence.project_access import allows_evaluation
+from podgen.persistence.project_access import allows_evaluation, member_sql
 from podgen.persistence.read_authorization import authorization_state, checked_node
 
 
@@ -39,9 +39,8 @@ def run(repo, tx, project, run_id):
 def _load_run(repo, tx, project, run_id):
     row = one(
         tx,
-        """SELECT r.*,m.role AS reader_role FROM project_members m
-        LEFT JOIN evaluation_writing_runs r ON r.project_id=m.project_id AND r.run_id=:r
-        WHERE m.project_id=:p AND m.actor_id=:actor""",
+        f"""SELECT r.*,m.role AS reader_role FROM ({member_sql(repo, project)}) m
+        LEFT JOIN evaluation_writing_runs r ON r.project_id=:p AND r.run_id=:r""",
         p=project,
         r=run_id,
         actor=repo.actor_id,
@@ -111,7 +110,7 @@ def read_entries(repo, tx, project, columns, selector, **params):
         m.role AS reader_role,({ENTRY_DENIED}) AS denied
         FROM execution_entries e JOIN writing_records c USING(project_id,entry_id)
         JOIN evaluation_writing_runs w USING(project_id,run_id)
-        LEFT JOIN project_members m ON m.project_id=e.project_id AND m.actor_id=:actor
+        LEFT JOIN ({member_sql(repo, project)}) m ON true
         WHERE e.project_id=:p AND {selector}""",
             p=project,
             actor=repo.actor_id,

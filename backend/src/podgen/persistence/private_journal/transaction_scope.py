@@ -3,7 +3,7 @@
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import json_text
 from podgen.persistence.execution.live_query import authorization_for
-from podgen.persistence.project_access import MEMBER, allows_evaluation
+from podgen.persistence.project_access import allows_evaluation, member_sql
 
 
 def selection(repo, project, command, references):
@@ -33,7 +33,7 @@ def selection(repo, project, command, references):
         decision = f"""({allowed}) AND NOT EXISTS(
             SELECT FROM execution_entry_denials d JOIN execution_entries e USING(project_id,entry_id)
             WHERE d.project_id=:p AND e.run_id=:r AND e.attempt_id=:dispatch_attempt)"""
-    sql = f"""{MEMBER}, basis AS (
+    sql = f"""member AS MATERIALIZED ({member_sql(repo, project, pinned=True)}), basis AS (
         SELECT m.role AS member_role, ({decision}) AS allowed, {bound} AS bound
         FROM evaluation_writing_runs r
         JOIN writing_inputs s USING(project_id,run_id)

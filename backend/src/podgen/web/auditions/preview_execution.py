@@ -13,7 +13,6 @@ from podgen.domain.dispatch import bind
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.episodes.production.contracts import ProductionConfig
-from podgen.persistence.repository import Repository
 from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
 from podgen.runtime.editorial.editorial_inputs import load_editorial_materials
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
@@ -37,9 +36,7 @@ def execute(store, job, model_provider=None, audio_transport=None):
     production = ProductionConfig.model_validate(prepared["production"])
     if production.run_id != job["audition_id"]:
         raise ContractError("audition_preview_inputs_changed")
-    generation = Repository(
-        store.repo.database, store.repo.objects, store.repo.actor_id, purpose="generation"
-    )
+    generation = store.repo.for_purpose("generation")
     journal = WritingJournal(store.repo, store.project)
     if version == preview_native.HOSTED_VERSION:
         manifest = preview_native.materialize(store, journal, generation, production, prepared)

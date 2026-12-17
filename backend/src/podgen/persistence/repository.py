@@ -18,7 +18,7 @@ from .read_authorization import authorization_state, authorized_read, checked_no
 
 
 class Repository:
-    """One authenticated principal per instance; all operations recheck live ACLs."""
+    """One authenticated principal per instance; hosted workers stay inside one workspace."""
 
     def __init__(
         self,
@@ -27,19 +27,28 @@ class Repository:
         actor_id: UUID,
         *,
         purpose="generation",
+        workspace_id: UUID | None = None,
         inline_limit=16 * 1024 * 1024,
     ):
         if purpose not in ("generation", "evaluation"):
             raise ValueError("invalid_access_purpose")
         self.database, self.objects, self.actor_id = database, object_store, actor_id
         self.purpose, self.inline_limit = purpose, inline_limit
+        self.workspace_id = workspace_id
         self._read_authorization = ContextVar("podgen_read_authorization", default=None)
         self._runtime_graph = ContextVar("podgen_runtime_graph", default=None)
         self._read_path = ContextVar("podgen_read_path", default=frozenset())
 
     def for_purpose(self, purpose):
         """Create an independent access context for this actor on the same stores."""
-        reader = Repository(self.database, self.objects, self.actor_id, purpose=purpose)
+        reader = Repository(
+            self.database,
+            self.objects,
+            self.actor_id,
+            purpose=purpose,
+            workspace_id=self.workspace_id,
+            inline_limit=self.inline_limit,
+        )
         # Both readers see the same committed identities in this invocation.
         # SQL snapshots and all purpose-specific decisions stay independent.
         reader._runtime_graph = self._runtime_graph
@@ -57,10 +66,20 @@ class Repository:
         finally:
             self._read_path.reset(token)
 
+    def in_workspace(self, project):
+        """Hosted deliveries have exactly one service identity, never a customer role."""
+        if self.workspace_id is None:
+            return False
+        if self.workspace_id != project:
+            raise AccessDenied()
+        return True
+
     def authorize_project(self, tx, project_id, *, write=False, operator=False):
         """Return the actor's current role or deny access in the caller's transaction."""
         from .access_facts import access_facts
 
+        if self.in_workspace(project_id):
+            return self._require_role("evaluator", write=write, operator=operator)
         facts = access_facts(self, tx)
         if facts is not None:
             member = facts.role(project_id)

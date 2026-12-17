@@ -11,7 +11,7 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.dispatch import record_intent_insert
 from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
-from podgen.persistence.project_access import EVALUATION_ROLES, LOCK_MEMBER, WRITE_ROLES, require_evaluation
+from podgen.persistence.project_access import EVALUATION_ROLES, WRITE_ROLES, locked_member, require_evaluation
 
 from .database import json_text, one, query
 from .publication_scope import owner_for
@@ -41,7 +41,7 @@ def publish_runtime(repo, project, ref, payload, audience, *, replay):
     def acquire(tx):
         row = one(
             tx,
-            f"""WITH {LOCK_MEMBER}
+            f"""WITH {locked_member(repo, project)}
                 SELECT member.role, r.record_id, r.record_kind, r.payload, r.audience
                 FROM member LEFT JOIN runtime_records r ON member.role=ANY(:roles)
                   AND r.project_id=:p AND r.record_id=:r""",

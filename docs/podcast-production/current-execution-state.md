@@ -4,6 +4,18 @@ An episode has one production row. The runner advances its revision and records
 the milestone in the same transaction. Procrastinate owns delivery. A research
 poll can yield the worker while the provider prepares a result.
 
+## Hosted workspaces
+
+The API authorizes each customer action. Owners and editors can start work.
+A delivery belongs to the immutable workspace and its executor. The worker
+uses that project for the entire delivery, including generation and private
+record readers. The executor cannot act as a catalog operator. The local CLI
+uses the actor's current project membership.
+
+Revoking the initiating grant interrupts queued and running work. Before an
+external action the worker checks that it still owns the delivery. New spending
+also requires the global switch and the episode budget.
+
 ## Writing and recovery
 
 The [step store](execution-journal.md) saves a role or turn together with its

@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.read_authorization import read_operation
-from podgen.persistence.repository import Repository
 from podgen.runtime.requests.compiler import COMPILER_VERSION
 from podgen.writing.materials import load_author_materials
 
@@ -33,7 +32,7 @@ class WritingService:
         self.repo, self.provider_factory = repo, provider_factory
         self.legacy_offline_transport = legacy_offline_transport
         self.gateway_options = gateway_options or {}
-        self.generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+        self.generation = repo.for_purpose("generation")
         self.materials = RunMaterials(repo, self.generation, materials_loader, material_acquirer)
 
     def material_resolver(self, command, materials, *, manifest=None):

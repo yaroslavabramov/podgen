@@ -75,6 +75,9 @@ def visible_rows(tx, project, reader, sql, **params):
     The lateral subquery is gated by the member row. A populated invocation
     graph still needs this fresh check before loading mutable provenance.
     """
+    if reader is not None and reader.repo.in_workspace(project):
+        yield from query(tx, sql, p=project, **params).mappings()
+        return
     if reader is not None and project in reader.roles and not reader.roles[project]:
         raise AccessDenied()
     if reader is None or project in reader.roles:

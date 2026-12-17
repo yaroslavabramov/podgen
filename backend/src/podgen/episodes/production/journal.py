@@ -6,7 +6,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, one, query
-from podgen.persistence.project_access import EVALUATION_ROLES, require_evaluation
+from podgen.persistence.project_access import EVALUATION_ROLES, member_sql, require_evaluation
 from podgen.persistence.runtime_graph import runtime_graph
 from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import text_projections
@@ -44,7 +44,7 @@ class ProductionJournal:
         row = one(
             tx,
             f"""SELECT {fields} FROM episode_production_runs r
-            JOIN project_members m ON m.project_id=r.project_id AND m.actor_id=:actor
+            CROSS JOIN ({member_sql(self.repo, self.project)}) m
             WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor
               AND m.role = ANY(:roles)"""
             + (" FOR UPDATE OF r" if lock else ""),

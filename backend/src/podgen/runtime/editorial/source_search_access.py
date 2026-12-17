@@ -109,6 +109,10 @@ class IndexAccess:
     def _lock(self, tx):
         journal = self.journal
         # Same ordering as immutable archive publication and supported content withdrawal.
+        if journal.repo.in_workspace(journal.project):
+            one(tx, "SELECT project_id FROM projects WHERE project_id=:p FOR SHARE", p=journal.project)
+            journal.authorize(tx)
+            return
         member = one(
             tx,
             """SELECT role FROM project_members

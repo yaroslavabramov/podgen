@@ -32,11 +32,3 @@ def authorization_for(requested):
                 WHERE ({ENTRY_DENIED})
         ) AS allowed
     """
-
-
-def authorization_sql():
-    sql = authorization_for("SELECT unnest(CAST(:bounds AS bigint[])) AS last_input_id")
-    # Standalone source reads do not have the enclosing journal's project check.
-    return f"""SELECT allowed AND EXISTS (
-        SELECT FROM project_members WHERE project_id=:p AND actor_id=:actor
-    ) AS allowed FROM ({sql}) scoped"""

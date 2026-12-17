@@ -98,6 +98,8 @@ class AccessFacts:
                 self.runtimes.prefetch(owner, references)
 
     def role(self, project):
+        if self.repo.in_workspace(project):
+            return dict(role="evaluator")
         if self.publication is not None:
             self.publication.sync()
         if project not in self.roles:

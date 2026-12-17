@@ -19,7 +19,7 @@ RETRY_WINDOW_SECONDS = 2
 def archive_write(repo, project, write, *, acquire=None):
     """Publish after one full check; project/member locks serialize supported withdrawals.
 
-    A combined write can acquire the same LOCK_MEMBER fence in its own
+    A combined write can acquire the same project lock in its own
     statement and pass the locked role and statement result to the finisher.
     Neither callback may perform I/O outside PostgreSQL. A serialization
     retry repeats only rolled-back metadata work.
@@ -32,7 +32,7 @@ def archive_write(repo, project, write, *, acquire=None):
         try:
             with repo.database.snapshot_transaction() as tx:
                 if acquire is None:
-                    member = lock_project(tx, project, actor=repo.actor_id)
+                    member = lock_project(tx, project, repo=repo)
                 else:
                     member, result = acquire(tx)
                 with (

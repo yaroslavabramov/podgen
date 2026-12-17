@@ -7,7 +7,7 @@ from io import BytesIO
 from podgen.domain.contracts.common import BlobRef
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one
-from podgen.persistence.project_access import WRITE_ROLES
+from podgen.persistence.project_access import WRITE_ROLES, member_sql
 from podgen.persistence.research_observations import append_observation
 from podgen.persistence.runtime_controls import CONTROL_SCOPE, controls
 
@@ -38,8 +38,7 @@ def _read(journal, tx, cursor):
             AND h.projection->>'contract'=:contract AND h.projection #>> '{{current,key}}'=:cursor
             AND h.projection #>> '{{last_exchange,key}}'=:cursor
             AND (SELECT allowed FROM complete)
-            AND EXISTS(SELECT FROM project_members m WHERE m.project_id=:p AND m.actor_id=:actor
-                       AND m.role=ANY(:writers))""",
+            AND EXISTS(SELECT FROM ({member_sql(journal.repo, journal.project)}) m WHERE m.role=ANY(:writers))""",
         p=journal.project,
         run=journal.run_id,
         controls=controls(refs),

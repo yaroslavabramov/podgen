@@ -6,7 +6,7 @@ from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one
 from podgen.persistence.execution.bindings import bind_references
 from podgen.persistence.execution.live import authorize
-from podgen.persistence.project_access import LOCK_MEMBER
+from podgen.persistence.project_access import locked_member
 
 from . import metadata_access
 from .lineage import lineage
@@ -47,7 +47,7 @@ def bind(repo, project, run_id, *, generation=(), evaluation=()):
     def acquire(tx):
         row = one(
             tx,
-            f"""WITH {LOCK_MEMBER}
+            f"""WITH {locked_member(repo, project)}
             SELECT member.role,w.manifest_id,
                 (SELECT max(id) FROM writing_inputs WHERE project_id=:p AND run_id=:r) AS last_id
             FROM member CROSS JOIN evaluation_writing_runs w

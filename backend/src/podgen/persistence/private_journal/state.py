@@ -6,6 +6,7 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
 from podgen.persistence.execution import live
 from podgen.persistence.execution.entry_denials import ENTRY_DENIED
+from podgen.persistence.project_access import member_sql
 from podgen.persistence.read_authorization import read_connection
 
 from . import access, metadata_access
@@ -26,7 +27,7 @@ def head(repo, project, run_id):
                      FROM writing_usage u CROSS JOIN LATERAL jsonb_each_text(u.amounts) f(k,v)
                      WHERE u.project_id=:p AND u.run_id=:r GROUP BY k) totals) AS accounting
             FROM evaluation_writing_runs w
-            JOIN project_members m ON m.project_id=w.project_id AND m.actor_id=:actor
+            CROSS JOIN ({member_sql(repo, project)}) m
             LEFT JOIN LATERAL (SELECT * FROM execution_entries
                 WHERE project_id=w.project_id AND run_id=w.run_id ORDER BY revision DESC LIMIT 1) e ON true
             LEFT JOIN LATERAL (SELECT attempt_id,descriptor FROM execution_attempt_states

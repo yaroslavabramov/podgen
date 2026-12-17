@@ -5,7 +5,7 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
 
 from .database import json_text, one
-from .project_access import LOCK_MEMBER, WRITE_ROLES
+from .project_access import WRITE_ROLES, locked_member
 from .runtime_controls import CONTROL_SCOPE, controls
 
 
@@ -19,7 +19,7 @@ def append_observation(
         permitted.add(BlobRef.model_validate(receipt["raw_response_blob"]))
     if any(ref not in permitted for _, _, ref in walk_values(receipt)):
         raise ContractError("hosted_research_invalid_receipt_body")
-    gate = LOCK_MEMBER + "," if existing else ""
+    gate = locked_member(repo, project) + "," if existing else ""
     allowed = "AND EXISTS (SELECT FROM member WHERE role=ANY(:writers))" if existing else ""
     row = one(
         tx,

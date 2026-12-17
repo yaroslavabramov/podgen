@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.canonical import digest
-from podgen.domain.errors import Conflict
+from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one
 from podgen.web.auditions.preview_preparation import VERSION
 from podgen.web.auditions.store import Auditions, confirmation
@@ -385,3 +385,24 @@ def test_revocation_interrupts_the_job_before_submission(team):
             p=owner.project,
             r=root["run_id"],
         )
+
+
+def test_claimed_worker_cannot_change_workspace_or_assume_operator_role(contenders):
+    queue, owner, config, other, _ = contenders
+    admit_preview(owner, prepare_preview(owner, config))
+    job = queue.claim(AUDITIONS)
+    worker = queue.repository(job)
+    with queue.database.read_transaction() as tx:
+        for reader in (worker, worker.for_purpose("generation")):
+            reader.authorize_project(tx, owner.project, write=True)
+            with pytest.raises(AccessDenied):
+                reader.authorize_project(tx, other.project)
+            with pytest.raises(AccessDenied):
+                reader.authorize_project(tx, owner.project, operator=True)
+    from podgen.runtime.editorial.journal import WritingJournal
+
+    with pytest.raises(AccessDenied):
+        WritingJournal(worker, other.project).record(dict(text="wrong workspace"))
+    with pytest.raises(AccessDenied):
+        WritingJournal(worker, other.project).run(uuid4())
+    queue.finish(job, "failed", "fixture")

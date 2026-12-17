@@ -6,7 +6,6 @@ from uuid import UUID
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import Contract, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.persistence.repository import Repository
 from podgen.research.materials.contracts import same_story_input as same_story_input
 from podgen.writing import story_planning
 from podgen.writing.editorial_contract import EditorialPlan
@@ -39,7 +38,7 @@ def export_plan_ref(journal, run_id):
 
 def load_approved_plan(repo, project, shared_ref, packet, clearance):
     # Only evaluation-capable actors may reuse evaluation-only clearances.
-    scoped = Repository(repo.database, repo.objects, repo.actor_id, purpose="evaluation")
+    scoped = repo.for_purpose("evaluation")
     journal = WritingJournal(scoped, project)
     with scoped.database.read_transaction() as tx:
         journal.authorize(tx)

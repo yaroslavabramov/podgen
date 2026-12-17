@@ -7,6 +7,7 @@ from podgen.persistence.database import one, query
 from podgen.persistence.execution import live
 from podgen.persistence.execution.entry_denials import selected_entries_denied
 from podgen.persistence.execution.live_query import authorization_for
+from podgen.persistence.project_access import member_sql
 from podgen.persistence.read_authorization import read_connection
 
 from .metadata_access import remember_role
@@ -75,7 +76,7 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
         authorized AS MATERIALIZED (
             SELECT a.*, m.role AS reader_role, {selected_entries_denied(selector)} AS denied
             FROM evaluation_writing_runs w
-            JOIN project_members m ON m.project_id=w.project_id AND m.actor_id=:actor
+            CROSS JOIN ({member_sql(repo, project)}) m
             CROSS JOIN ({decision}) a
             WHERE w.project_id=:p AND w.run_id=:r AND (NOT :owned OR w.actor_id=:actor)
               AND m.role=ANY(:evaluation_roles)

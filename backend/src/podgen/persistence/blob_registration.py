@@ -7,7 +7,7 @@ from .blob_access import validate_identity
 from .database import json_text, query
 from .media_integrity import index_new_audio
 from .object_versions import retired
-from .project_access import LOCK_MEMBER, WRITE_ROLES
+from .project_access import WRITE_ROLES, locked_member, member_sql
 
 _INSPECT = """
 SELECT wanted.sha256,wanted.media_type,m.role,b.storage_key,b.byte_length,
@@ -46,7 +46,7 @@ def inspect_batch(repo, tx, project, staged, *, public_only=False):
     identities = {(item.sha256, item.media_type) for item in staged}
     sql = _INSPECT.format(
         batch="(SELECT * FROM jsonb_to_recordset(CAST(:identities AS jsonb)) AS t(sha256 text,media_type text))",
-        member="(SELECT role FROM project_members WHERE project_id=:p AND actor_id=:actor)",
+        member=f"({member_sql(repo, project)})",
     )
     rows = query(
         tx,
@@ -70,7 +70,7 @@ def acquire_bindings(repo, tx, project, published, staged, *, versions, public_o
     rows = (
         query(
             tx,
-            f"""WITH {LOCK_MEMBER}, batch AS MATERIALIZED (
+            f"""WITH {locked_member(repo, project)}, batch AS MATERIALIZED (
             SELECT * FROM unnest(CAST(:keys AS text[]), CAST(:sha AS text[]),
                 CAST(:sizes AS bigint[]), CAST(:types AS text[]))
             AS b(storage_key,sha256,byte_length,media_type)

@@ -29,7 +29,15 @@ class JobExecution:
         self.poll_seconds = poll_seconds
 
     def repository(self, job):
-        return Repository(self.database, self.objects, job["actor_id"], purpose="evaluation")
+        # activate() matches both IDs against the immutable workspace. Local
+        # installations instead use the CLI actor's live project membership.
+        return Repository(
+            self.database,
+            self.objects,
+            job["actor_id"],
+            purpose="evaluation",
+            workspace_id=job["project_id"] if self.local is None else None,
+        )
 
     def _check_claim(self, tx, job):
         if not job or job["kind"] != CONTROL.kind or job["operation"] == "accept":

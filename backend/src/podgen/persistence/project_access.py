@@ -12,25 +12,32 @@ WRITE_ROLES = (*EVALUATION_ROLES, "editor")
 _FENCE = "UPDATE projects SET project_id=project_id WHERE project_id=:p"
 
 
-# A member row can reach FOR SHARE only after the write returned its
-# project. All publication statements use the withdrawal lock order.
 PIN_PROJECT = f"{_FENCE} RETURNING project_id"
-MEMBER = """
-member AS MATERIALIZED (
-    SELECT role FROM project_members m JOIN pinned USING(project_id)
-    WHERE m.project_id=:p AND m.actor_id=:actor FOR SHARE OF m
-)
-"""
 
 
-LOCK_MEMBER = f"pinned AS ({PIN_PROJECT}), {MEMBER}"
+def member_sql(repo, project, *, pinned=False):
+    """Only standalone actors have mutable project roles. The project lock
+    still orders source withdrawals and concurrent writes for both callers.
+    """
+    if repo.in_workspace(project):
+        return "SELECT 'evaluator'::text AS role" + (" FROM pinned" if pinned else "")
+    if pinned:
+        return """SELECT role FROM project_members m JOIN pinned USING(project_id)
+                  WHERE m.project_id=:p AND m.actor_id=:actor FOR SHARE OF m"""
+    return "SELECT role FROM project_members WHERE project_id=:p AND actor_id=:actor"
 
 
-def lock_project(tx, project, *, actor=None):
-    if actor is None:
+def locked_member(repo, project):
+    return f"pinned AS ({PIN_PROJECT}), member AS MATERIALIZED ({member_sql(repo, project, pinned=True)})"
+
+
+def lock_project(tx, project, *, repo=None):
+    if repo is None:
         query(tx, _FENCE, p=project)
         return None
-    return one(tx, f"WITH {LOCK_MEMBER} SELECT role FROM member", p=project, actor=actor)
+    return one(
+        tx, f"WITH {locked_member(repo, project)} SELECT role FROM member", p=project, actor=repo.actor_id
+    )
 
 
 def allows_evaluation(purpose, role):

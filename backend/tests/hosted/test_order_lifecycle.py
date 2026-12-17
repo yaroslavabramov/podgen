@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import event
 
+from podgen.domain.dispatch import is_hosted
 from podgen.episodes.production import providers
 from podgen.persistence.database import one
 from podgen.web.jobs import COMMANDS, CONTROL, JobExecution
@@ -29,6 +30,10 @@ def order_sql(*databases):
 
     def statement(conn, cursor, sql, params, context, many):
         counts["statements"] += 1
+        if is_hosted():
+            counts["worker"] += 1
+            if "project_members" in sql or "web_memberships" in sql:
+                counts["worker_memberships"] += 1
         if "INSERT INTO execution_entries" in sql and "procrastinate_jobs" in sql:
             action = "submit" if "FROM web_spend_control" in sql else "count"
             counts[action] += 1
@@ -154,6 +159,7 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         recording = owner.get(base + f"/audio?revision={accepted['revision']}")
         assert recording.status_code == 200 and recording.content[:32] == first.content
         assert hashlib.sha256(recording.content).hexdigest() == media["audio_sha256"]
+    assert counts["worker"] and not counts["worker_memberships"]
     assert counts["count"] == 0
     assert counts["submit"] == len(models.requests) > 0
     assert counts["statements"] <= 900

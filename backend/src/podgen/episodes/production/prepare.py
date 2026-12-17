@@ -1,7 +1,6 @@
 """Provider-free preparation validates the settings and prepares the pinned commission."""
 
 from podgen.domain.contracts.common import ArtifactRef
-from podgen.persistence.repository import Repository
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import prepare as prepare_research
 from podgen.runtime.editorial.profiles import load_profiles
@@ -15,7 +14,7 @@ from .topic import initial_research
 
 def validate_configuration(repo, project, config):
     config = ProductionConfig.model_validate(config)
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = repo.for_purpose("generation")
     settings = config.settings
     roles = {
         "draft": settings.writer_profile_ref,

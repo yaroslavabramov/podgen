@@ -96,11 +96,8 @@ def load_materials(repo, project, ref, *, case_id, fixed_ref=None):
         if fixed_ref is not None:
             # A journal clearance is evaluator-owned. The primary corpus still
             # passes ordinary generation authorization; reuse never publishes it.
-            from podgen.persistence.repository import Repository
 
-            Repository(repo.database, repo.objects, repo.actor_id, purpose="evaluation").authorize_runtime(
-                project, fixed_ref
-            )
+            repo.for_purpose("evaluation").authorize_runtime(project, fixed_ref)
         return materials
 
 
