@@ -16,6 +16,25 @@ from tests.source_search_support import TinyModels
 from tests.support.memory_index import MemoryIndex
 
 
+def test_source_offsets_remain_exact_after_padded_batches(monkeypatch):
+    from types import SimpleNamespace
+
+    from tokenizers import Tokenizer, models, pre_tokenizers
+
+    from podgen.retrieval import onnx_models
+
+    tokenizer = Tokenizer(models.WordLevel({"<pad>": 0, "[UNK]": 1, "ёж": 2}, unk_token="[UNK]"))
+    tokenizer.pre_tokenizer = pre_tokenizers.Whitespace()
+    tokenizer.enable_padding(pad_id=0)
+    monkeypatch.setattr(onnx_models, "Network", lambda spec: SimpleNamespace(tokenizer=tokenizer))
+    models_under_test = onnx_models.Models()
+
+    for text, expected in (("ёж", [(0, 2)]), ("", []), ("ёж 文", [(0, 2), (3, 4)])):
+        short, long = tokenizer.encode_batch([text, "ёж " * 10])
+        assert len(short.ids) == len(long.ids) == 10
+        assert models_under_test.offsets(text) == expected
+
+
 def document(text, title="Original title"):
     return Source(title, text, hashlib.sha256(text.encode()).hexdigest())
 

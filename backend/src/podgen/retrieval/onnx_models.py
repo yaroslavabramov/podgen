@@ -64,12 +64,11 @@ class Network:
 class Models:
     def __init__(self):
         self.encoder, self.reranker = Network(ENCODER), Network(RERANKER)
-        self.offset_tokenizer = Tokenizer.from_str(self.encoder.tokenizer.to_str())
-        self.offset_tokenizer.no_padding()
 
     def offsets(self, text):
-        # Independent tokenizer: padding must not alter the source's chunk boundaries.
-        return self.offset_tokenizer.encode(text, add_special_tokens=False).offsets
+        # Padding targets the longest item in each batch. A single unwrapped
+        # input therefore keeps its exact offsets, including after batch use.
+        return self.encoder.tokenizer.encode(text, add_special_tokens=False).offsets
 
     def query(self, text):
         tokenizer = self.encoder.tokenizer
