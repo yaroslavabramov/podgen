@@ -129,6 +129,14 @@ existing transaction. Type, audience, artifact and byte checks still belong to
 their respective readers. An unrelated prefetched node cannot deny a read.
 Publication invalidation and a new transaction discard the traversal state.
 
+When a checkpoint publishes a role result, it can discharge an edge from that
+checkpoint's live input decision. The same transaction must match the complete
+local runtime or artifact reference under the evaluation purpose with both
+read and privacy requirements. Unmatched references, blobs, large batches and
+replays go through the general reader. Adding provenance to an existing runtime
+invalidates the owner stamp of every expansion containing it. The next access
+rebuilds affected sets from their immutable prefixes.
+
 PostgreSQL verifies an input resource's binding to an immutable artifact, runtime
 record, blob or catalog publication when the expansion is written. Statement triggers
 project only missing or mismatched identities from each changed batch. Deletes and

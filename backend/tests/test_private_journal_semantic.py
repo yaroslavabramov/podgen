@@ -286,7 +286,7 @@ def test_semantic_provenance_keeps_ancestor_access_after_first_page(private):
     )
     commit(repo, project, current)
     entries = [current.entry_id]
-    for revision in range(1, 64):
+    for revision in range(1, 128):
         current = replace(current, kind="observation", operation_id=uuid4(), expected_revision=revision)
         commit(repo, project, current)
         entries.append(current.entry_id)
@@ -295,7 +295,7 @@ def test_semantic_provenance_keeps_ancestor_access_after_first_page(private):
         current,
         kind="attempt_output",
         operation_id=uuid4(),
-        expected_revision=64,
+        expected_revision=len(entries),
         parents=(current.entry_id,),
         head=HeadChange(phase="completed"),
     )

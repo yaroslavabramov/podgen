@@ -111,7 +111,7 @@ def _sources(repo, tx, project, command, sources, references):
             stage=stage,
             first=index == 0,
             refs=list(identities | {record}) if index == 0 else [],
-            **runtime_bindings.match_params([command.input_set_id], candidates),
+            **(runtime_bindings.match_params([command.input_set_id], candidates) if index == 0 else {}),
         )
         if row["found"] != len(batch):
             raise ContractError("semantic_execution_source_missing")
@@ -139,7 +139,7 @@ def _sources(repo, tx, project, command, sources, references):
         raise ContractError("semantic_execution_reference_not_bound")
     if existing and existing != declared:
         raise Conflict("semantic_execution_sources_changed")
-    return aliases, existing, prior, descriptor, covered
+    return aliases, Provenance(command.input_set_id, covered, () if existing else sources), prior, descriptor
 
 
 def publish(repo, tx, project, command):
@@ -159,7 +159,7 @@ def publish(repo, tx, project, command):
     if command.entry_id not in sources:
         raise ContractError("semantic_result_missing_own_checkpoint")
     references = {ref for _, _, ref in walk_values(result.payload)}
-    aliases, existing, prior, descriptor, covered = _sources(repo, tx, project, command, sources, references)
+    aliases, provenance, prior, descriptor = _sources(repo, tx, project, command, sources, references)
     payload = _transform(result.payload, aliases)
     append_runtime(
         repo,
@@ -170,9 +170,9 @@ def publish(repo, tx, project, command):
         audience="evaluator",
         replay=True,
         existing=prior,
-        provenance=Provenance(command.input_set_id, covered, () if existing else sources),
+        provenance=provenance,
     )
-    if prior and not existing:
+    if prior and provenance.entries:
         # An existing record acquired new ancestors. Its previous readers must
         # recompile their inputs before relying on those projections again.
         query(

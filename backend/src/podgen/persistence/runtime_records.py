@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from contextlib import ExitStack
 from dataclasses import dataclass
+from itertools import batched
 from uuid import UUID
 
 from podgen.domain.canonical import canonical_bytes
@@ -27,6 +28,11 @@ class Provenance:
 
 _LINK = """INSERT INTO semantic_execution_links(project_id,runtime_record_id,entry_id)
     SELECT :project,:r,unnest(CAST(:entries AS uuid[]))"""
+
+
+def _link_pages(tx, project, ref, pages):
+    for page in pages:
+        query(tx, _LINK, project=project, r=ref.record_id, entries=list(page))
 
 
 def publish_runtime(repo, project, ref, payload, audience, *, replay):
@@ -73,7 +79,7 @@ def append_runtime(
     if audience == "evaluator":
         require_evaluation(repo, tx, project)
     canonical_bytes(payload)
-    entries = provenance.entries if provenance else ()
+    pages = batched(provenance.entries if provenance else (), 128)
     if provenance and audience != "evaluator":
         raise ContractError("invalid_semantic_audience")
     if existing is ...:
@@ -94,8 +100,7 @@ def append_runtime(
         # A previously public record can acquire private dependencies later.
         # Replaying it must pass the same audience checks as a new publication.
         validate_runtime_inputs(repo, tx, project, (ref,), audience)
-        if entries:
-            query(tx, _LINK, project=project, r=ref.record_id, entries=list(entries))
+        _link_pages(tx, project, ref, pages)
         return ref
     links = tuple(linked for _, _, linked in walk_values(payload))
     pending = links
@@ -108,6 +113,7 @@ def append_runtime(
     # INSERT sees pre-existing forward references under the project write fence.
     # An isolated metadata record has no bytes to classify or aliases to update.
     check_links = audience == "evaluator" and not any(isinstance(link, BlobRef) for link in links)
+    entries = next(pages, ())
     result = query(
         tx,
         (f"WITH linked AS ({_LINK}) " if entries else "")
@@ -121,6 +127,7 @@ def append_runtime(
         body=json_text(payload),
         a=audience,
     )
+    _link_pages(tx, project, ref, pages)
     # Ref/blob decisions cannot survive publication; locked roles are unchanged
     # within this same transaction.
     from .publication_scope import Append
