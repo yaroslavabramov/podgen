@@ -7,7 +7,6 @@ from podgen.persistence.database import one, query
 from podgen.persistence.execution import live
 from podgen.persistence.execution.entry_denials import selected_entries_denied
 from podgen.persistence.execution.live_query import authorization_for
-from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import read_connection
 
 from .metadata_access import remember_role
@@ -51,7 +50,7 @@ def authorize_history(repo, tx, project, run_id, attempts):
     # Callers have authorized this run. Check the live resources for every set.
     from podgen.persistence.execution.live import authorize_many
 
-    authorize_many(repo, tx, project, [(s, False) for s in row["sets"]])
+    authorize_many(repo, tx, project, row["sets"])
 
 
 def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step="", **params):
@@ -65,7 +64,7 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
         raise AccessDenied()
     selector = f"e.run_id=:r AND e.attempt_id={attempts}" + (f" AND e.step_id={step}" if step else "")
     decision = authorization_for(
-        f"""SELECT DISTINCT input_set_id AS set_id,false AS action FROM execution_entries
+        f"""SELECT DISTINCT input_set_id AS set_id FROM execution_entries
         WHERE project_id=:p AND run_id=:r AND attempt_id={attempts}"""
         + (f" AND step_id={step}" if step else "")
     )
@@ -92,7 +91,7 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
     )
     if not rows or rows[0]["denied"]:
         raise AccessDenied()
-    live.check_result(project, rows[0])
+    live.check_result(rows[0])
     remember_role(repo, tx, project, rows[0]["reader_role"])
     return [identity_row(row["descriptor"]) for row in rows if row["descriptor"] is not None]
 
@@ -135,7 +134,6 @@ def turns(journal, tx, root, *, index=None):
     return sorted(rows, key=lambda row: row["turn_index"])
 
 
-@current_inputs
 def read_turns(repo, journal, root, *, index=None):
     with read_connection(repo) as tx:
         return turns(journal, tx, root, index=index)

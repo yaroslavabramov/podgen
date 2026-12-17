@@ -97,7 +97,7 @@ async def test_membership_lost_after_extraction_is_not_downgraded_to_source_fail
 
 @pytest.mark.asyncio
 async def test_revoked_text_still_stops_acquisition(repo, scope, producer, monkeypatch):
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
     from tests.factories import Factory
 
     monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
@@ -106,9 +106,7 @@ async def test_revoked_text_still_stops_acquisition(repo, scope, producer, monke
     anchor = Factory(repo, *scope, producer).make(
         "Policy", dict(policy_kind="data", rules=dict(fixture=True))
     )
-    event = DependencyLedger(repo).invalidate(
-        scope[0], anchor.ref, reason="SYNTHETIC independent byte revocation", category="quality"
-    )
+    event = withdraw_source(repo, scope[0], anchor.ref, reason="SYNTHETIC independent byte revocation")
     with repo.database.transaction() as tx:
         query(
             tx,

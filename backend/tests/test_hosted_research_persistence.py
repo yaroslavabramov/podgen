@@ -70,7 +70,7 @@ def test_research_publication_retries_after_concurrent_demotion(repo, scope):
     started = Event()
 
     def observe(conn, cursor, statement, parameters, context, many):
-        if "UPDATE projects SET validity_version=validity_version WHERE" in statement:
+        if "UPDATE projects SET project_id=project_id WHERE" in statement:
             fences.append(conn.connection.dbapi_connection.info.backend_pid)
             started.set()
 

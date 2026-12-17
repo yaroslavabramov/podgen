@@ -240,7 +240,6 @@ class TaskInputs:
                 r=run.run_id,
                 m=next_manifest.manifest_id,
             )
-            repo._bump(tx, project)
 
     def manifest(self, project, id):
         with self.repo.database.transaction() as tx:

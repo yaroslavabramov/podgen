@@ -179,31 +179,3 @@ def test_outer_read_observes_publication_and_later_private_alias(repo, scope):
         repo.append_runtime(project, journal.ref("private"), value, audience="evaluator")
         with pytest.raises(AccessDenied):
             journal.get("new")
-
-
-@pytest.mark.parametrize("read", ["authorize_runtime_many", "get_runtime_many", "get_existing_runtimes"])
-def test_refresh_rechecks_the_original_roots_even_for_an_iterator(repo, scope, monkeypatch, read):
-    from podgen.persistence.execution import inputs
-    from podgen.persistence.execution.live import StaleInputs
-    from podgen.persistence.scope import ScopeAccess
-
-    project = scope[0]
-    root, _, blob, _ = diamond(repo, project, depth=2)
-    runtime = ScopeAccess.runtime
-    set_id = uuid4()
-    refreshed = []
-
-    def stale_once(self, tx, owner, ref):
-        if not refreshed:
-            raise StaleInputs(project, [set_id])
-        return runtime(self, tx, owner, ref)
-
-    def refresh(repo, owner, sets):
-        refreshed.extend(sets)
-        withdraw_blob(repo, owner, blob)
-
-    monkeypatch.setattr(ScopeAccess, "runtime", stale_once)
-    monkeypatch.setattr(inputs, "refresh_stale", refresh)
-    with pytest.raises(AccessDenied):
-        getattr(repo, read)(project, iter([root]))
-    assert refreshed == [set_id]

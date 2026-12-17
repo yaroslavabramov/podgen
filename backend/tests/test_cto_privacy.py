@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import AccessDenied, ContractError
-from podgen.persistence.dependencies import DependencyLedger
+from podgen.persistence.privacy import withdraw_source
 from tests.factories import Factory
 
 
@@ -43,9 +43,7 @@ def test_access_revocation_blocks_old_new_and_derived_blob_aliases(repo, scope, 
         | {"source_id": str(uuid4()), "original_blob": alias_derived_blob.model_dump(mode="json")},
     )
     assert repo.read_blob(f.project, alias.ref, blob)
-    DependencyLedger(repo).invalidate(
-        f.project, source.ref, reason="SYNTHETIC privacy withdrawal", category="access"
-    )
+    withdraw_source(repo, f.project, source.ref, reason="SYNTHETIC privacy withdrawal")
     for owner, handle in [
         (source, blob),
         (alias, blob),
@@ -67,17 +65,6 @@ def test_access_revocation_blocks_old_new_and_derived_blob_aliases(repo, scope, 
         repo.save_blob(
             f.project, io.BytesIO(b"SYNTHETIC private source full bytes"), "application/octet-stream"
         )
-
-
-def test_quality_invalidation_does_not_revoke_blob_bytes(repo, scope, producer):
-    f = Factory(repo, *scope, producer).setup()
-    source, blob = f.source()
-    DependencyLedger(repo).invalidate(
-        f.project, source.ref, reason="SYNTHETIC quality correction", category="quality"
-    )
-    assert repo.read_blob(f.project, source.ref, blob)
-    alias = f.make("SourceRevision", source.payload | {"source_id": str(uuid4())})
-    assert repo.read_blob(f.project, alias.ref, blob)
 
 
 def test_source_identity_create_revision_retry_and_mismatch(repo, scope, producer):

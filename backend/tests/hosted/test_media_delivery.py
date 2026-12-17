@@ -12,8 +12,8 @@ from sqlalchemy import event
 from starlette.requests import ClientDisconnect, Request
 
 from podgen.domain.errors import AccessDenied, ContractError
-from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.media_blocks import BATCH_BYTES, BLOCK_BYTES
+from podgen.persistence.privacy import withdraw_source
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.web.identity.memberships import MemberChange, change
 from podgen.web.media_access import AudioSource
@@ -231,48 +231,33 @@ def test_nested_source_withdrawn_during_first_fetch_blocks_even_the_headers(repo
     assert len(handles) == 1 and handles[0].closed and not serving.graph.nodes
 
 
-def test_new_dependency_between_multipart_ranges_is_checked_before_delivery(repo, producer):
+def test_withdrawal_between_multipart_ranges_stops_delivery(repo, producer):
     web = workspace(repo.database, repo.objects, sign_in(repo.database))
     repo, project = web.repo, web.project
-    chain = [
-        repo.create(
-            project,
-            "Policy",
-            dict(policy_kind="data", rules={"step": step}),
-            producer=producer,
-            operation_id=uuid4(),
-        ).ref
-        for step in range(4)
-    ]
-    with repo.database.transaction() as tx:
-        for parent, child in zip(chain[:2], chain[1:3], strict=True):
-            repo._edge(tx, project, parent.revision_id, child.revision_id, "uses_content")
+    source_ref = repo.create(
+        project,
+        "Policy",
+        dict(policy_kind="data", rules={"private": True}),
+        producer=producer,
+        operation_id=uuid4(),
+    ).ref
+    dependency = repo.create(
+        project,
+        "Policy",
+        dict(policy_kind="data", rules={}),
+        input_refs=[source_ref],
+        producer=producer,
+        operation_id=uuid4(),
+    ).ref
     blob = repo.save_blob(project, io.BytesIO(b"two slices"), "audio/wav")
     root = WritingJournal(repo, project).record(
-        dict(input=chain[0].model_dump(mode="json"), audio=blob.model_dump(mode="json"))
+        dict(input=dependency.model_dump(mode="json"), audio=blob.model_dump(mode="json"))
     )
-    batches = []
-
-    def capture(conn, cursor, sql, parameters, context, many):
-        if "FROM artifact_revisions r WHERE r.revision_id=ANY" in sql:
-            batches.append(len(parameters["ids"]))
-
-    event.listen(repo.database.engine, "before_cursor_execute", capture)
-    try:
-        response = serve(request("bytes=0-2,4-9"), source(web, (root, blob)))
-        # First read discovers the chain. The first verified slice checks the
-        # same three revisions together on a fresh snapshot.
-        assert batches == [1, 1, 1, 3]
-        assert not repo.database.engine.pool.checkedout()
-        with repo.database.transaction() as tx:
-            repo._edge(tx, project, chain[2].revision_id, chain[3].revision_id, "uses_content")
-        DependencyLedger(repo).invalidate(project, chain[3], category="access", reason="withdrawn")
-        batches.clear()
-        with pytest.raises(AccessDenied):
-            body(response)
-        assert batches == [3, 1]
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", capture)
+    response = serve(request("bytes=0-2,4-9"), source(web, (root, blob)))
+    assert not repo.database.engine.pool.checkedout()
+    withdraw_source(repo, project, source_ref, reason="withdrawn")
+    with pytest.raises(AccessDenied):
+        body(response)
 
 
 def test_live_episode_revision_and_membership_share_one_read(database, repo, producer, monkeypatch):

@@ -104,7 +104,7 @@ def test_episode_change_before_publication_stops_intent_in_same_commit(
     owner.prepare(config)
     epoch = owner.claim()["epoch"]
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
-    publish = writer.publish_with_refresh
+    publish = writer.archive_write
     stopped = []
 
     def interrupt(*args, **kwargs):
@@ -115,7 +115,7 @@ def test_episode_change_before_publication_stops_intent_in_same_commit(
     def unexpected(*args):
         pytest.fail("a stale owner made an external request")
 
-    monkeypatch.setattr(writer, "publish_with_refresh", interrupt)
+    monkeypatch.setattr(writer, "archive_write", interrupt)
     provider = SimpleNamespace(submit=unexpected)
     # The commit itself must check the episode, even after preparation.
     monkeypatch.setattr(owner, "check_dispatch", lambda *_: pytest.fail("detached guard"))

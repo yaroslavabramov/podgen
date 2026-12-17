@@ -11,7 +11,7 @@ from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.spoken import spoken_view
 from podgen.persistence.database import query
-from podgen.persistence.dependencies import DependencyLedger
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.repository import Repository
 from tests.factories import ANSWER, Factory
 
@@ -199,9 +199,7 @@ def test_blob_full_bytes_checksum_scope_and_revoked_ancestor(factory):
             f.project, io.BytesIO(b"bytes"), "application/octet-stream", expected_sha256="0" * 64
         )
     note = f.make("ResearchNote", f.note().payload, input_refs=[source.ref])
-    DependencyLedger(f.repo).invalidate(
-        f.project, source.ref, category="access", reason="Test privacy revocation"
-    )
+    withdraw_source(f.repo, f.project, source.ref, reason="Test privacy revocation")
     with pytest.raises(AccessDenied):
         f.repo.get(f.project, note.ref)
     with pytest.raises(AccessDenied):

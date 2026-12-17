@@ -5,7 +5,6 @@ from podgen.domain.errors import ContractError
 from .access_facts import access_facts
 from .database import bounded_rows
 from .execution.parents import authorize_parents
-from .execution.reads import current_inputs
 from .read_authorization import read_connection
 
 
@@ -33,9 +32,6 @@ def require_in_snapshot(repo, tx, project, references, *, existing_only=False):
     return references
 
 
-# The repository has already materialized even one-shot iterators. A stale
-# input refresh must authorize exactly the same roots on every attempt.
-@current_inputs
 def authorize_many(repo, project, references):
     if not references:
         return
@@ -43,7 +39,6 @@ def authorize_many(repo, project, references):
         require_in_snapshot(repo, tx, project, references)
 
 
-@current_inputs
 def read_many(repo, project, references, *, existing_only=False, evaluation=False):
     if not existing_only and len(references) > 64:
         raise ContractError("runtime_read_batch_too_large")

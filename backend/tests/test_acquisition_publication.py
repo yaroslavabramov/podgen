@@ -232,7 +232,7 @@ async def test_source_pipeline_storage_never_holds_a_transaction(repo, scope, pr
 @pytest.mark.parametrize("withdraw", ["original", "policy"])
 async def test_extraction_cannot_publish_after_input_withdrawal(repo, scope, producer, withdraw):
     from podgen.domain.contracts.common import BlobRef
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
     from tests.authorization_helpers import withdraw_blob
 
     request, _ = setup(repo, scope, producer)
@@ -244,11 +244,11 @@ async def test_extraction_cannot_publish_after_input_withdrawal(repo, scope, pro
             if withdraw == "original":
                 withdraw_blob(repo, scope[0], BlobRef.model_validate(original["original_blob"]))
             else:
-                DependencyLedger(repo).invalidate(
+                withdraw_source(
+                    repo,
                     scope[0],
                     request.rights.storage_policy_ref,
                     reason="SYNTHETIC withdrawal",
-                    category="access",
                 )
             return ExtractedDocument("Different extracted bytes", "saved-text", "1")
 
@@ -274,7 +274,6 @@ async def test_finished_document_transition_work(repo, scope, producer, monkeypa
         phases[phase[0]]["sql"] += 1
         for label, fragment in (
             ("revision_inserts", "INSERT INTO artifact_revisions"),
-            ("version_bumps", "UPDATE projects SET validity_version=(projects.validity_version +"),
             ("journal_reads", "SELECT * FROM runtime_records WHERE project_id="),
             ("roles", "SELECT role FROM project_members"),
             ("artifact_frontiers", "AS access_graph"),
@@ -329,7 +328,6 @@ async def test_finished_document_transition_work(repo, scope, producer, monkeypa
     assert result.status == "available" and len(fetcher.calls) == extractor.calls == 1
     assert work["object_reads"] == 0 and work["object_streams"] == 2
     assert phases["final-document"]["revision_inserts"] == 1
-    assert phases["final-document"]["version_bumps"] == 1
     assert work["journal_reads"] == 3  # Original bytes, extracted text and final result.
     # One snapshot for all publication inputs, then the receipt insert.
     for stage in ("receipt:original", "receipt:extracted"):

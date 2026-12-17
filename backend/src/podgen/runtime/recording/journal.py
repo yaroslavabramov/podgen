@@ -5,9 +5,9 @@ from uuid import uuid4, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
+from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
-from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.project_access import require_evaluation
 from podgen.persistence.read_authorization import read_connection, read_operation
 from podgen.persistence.runtime_graph import runtime_graph
@@ -64,7 +64,7 @@ class AudioJournal:
 
     def put_many(self, entries):
         """Commit one ordered set of related, replayable records under a fresh project lock."""
-        publish_with_refresh(self.repo, self.project, lambda tx: self._append(tx, entries))
+        archive_write(self.repo, self.project, lambda tx: self._append(tx, entries))
 
     def put_intent(self, key, value, *, preceding):
         """A repeated claim is valid. Only a new intent permits a provider call."""
@@ -76,7 +76,7 @@ class AudioJournal:
             append_evaluation_batch(self.repo, tx, self.project, records)
             record_intent_insert(tx)
 
-        publish_with_refresh(self.repo, self.project, write)
+        archive_write(self.repo, self.project, write)
 
     def put_media(self, values, build):
         """Stage bytes once. The SQL-only builder may run again with the winning blob references."""

@@ -165,7 +165,7 @@ def test_isolated_restore_rejects_stale_commands_and_invalidates_only_old_creden
     assert sessions.describe(roles.api, fresh)["workspaces"] == original["workspaces"]
 
 
-def test_api_rebuilds_stale_dependencies_but_cannot_change_the_inputs(restricted_roles):
+def test_api_reads_bound_inputs_but_only_worker_can_publish_them(restricted_roles):
     roles = restricted_roles
     owner = workspace(roles.api, None, sign_in(roles.api))
     project = owner.project
@@ -183,20 +183,11 @@ def test_api_rebuilds_stale_dependencies_but_cannot_change_the_inputs(restricted
             r=result.record_id,
             e=command.entry_id,
         )
-        # A legacy expansion has no trustworthy dependency version. The API is its first reader.
-        tx.exec_driver_sql("UPDATE execution_input_expansions SET owner_versions='{}'")
     assert owner.repo.get_runtime(project, result) == {"result": "ok"}
     with roles.api.transaction() as tx:
-        assert (
-            str(project) in one(tx, "SELECT owner_versions FROM execution_input_expansions")["owner_versions"]
-        )
         _denied(tx, "UPDATE execution_input_sets SET roots='[]'")
-        _denied(tx, "UPDATE execution_input_points SET series_id=gen_random_uuid()")
-        _denied(tx, "DELETE FROM execution_series_resources")
-        _denied(tx, "UPDATE execution_series_resources SET read_required=true")
-        with pytest.raises(IntegrityError) as in_use, tx.begin_nested():
-            tx.exec_driver_sql("DELETE FROM execution_input_points WHERE active")
-        assert in_use.value.orig.sqlstate == "23503"
+        _denied(tx, "INSERT INTO writing_bindings DEFAULT VALUES")
+        _denied(tx, "DELETE FROM writing_bindings")
         _denied(tx, "INSERT INTO execution_entries DEFAULT VALUES")
         _denied(tx, "DELETE FROM execution_record_withdrawals")
     with roles.owner.transaction() as tx:

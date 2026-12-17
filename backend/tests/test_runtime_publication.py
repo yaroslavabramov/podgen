@@ -10,7 +10,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one
-from podgen.persistence.dependencies import DependencyLedger
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.privacy_graph import protected_hash_origins
 from podgen.persistence.runtime_publication import append_evaluation_batch
 
@@ -141,6 +141,6 @@ def test_replay_is_still_subject_to_fresh_withdrawal(repo, scope, producer):
     )
     ref, payload = reference(), dict(blob=blob.model_dump(mode="json"))
     publish(repo, project, [(ref, payload, False)])
-    DependencyLedger(repo).invalidate(project, owner.ref, reason="withdrawn", category="access")
+    withdraw_source(repo, project, owner.ref, reason="withdrawn")
     with pytest.raises(AccessDenied):
         publish(repo, project, [(ref, payload, True)])

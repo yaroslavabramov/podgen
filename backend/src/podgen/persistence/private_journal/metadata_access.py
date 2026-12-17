@@ -135,5 +135,5 @@ def read_entries(repo, tx, project, columns, selector, **params):
         checked_node(repo, tx, ("private_input_owner", project, run_id, set_id), lambda: True)
         runs.setdefault(run_id, set()).add(set_id)
     for run_id, sets in runs.items():
-        access.input_sets(repo, tx, project, run_id, [(s, False) for s in sets])
+        access.input_sets(repo, tx, project, run_id, sets)
     return rows

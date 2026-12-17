@@ -28,10 +28,6 @@ def run_access(repo, tx, project, run_id, *, write=False):
     return row
 
 
-def inputs(repo, tx, project, run_id, set_id, *, action=False, write=False):
-    return input_sets(repo, tx, project, run_id, [(set_id, action)], write=write)
-
-
 def input_sets(repo, tx, project, run_id, requests, *, write=False):
     requests = tuple(requests)
     run_access(repo, tx, project, run_id, write=write)
@@ -44,7 +40,7 @@ def input_sets(repo, tx, project, run_id, requests, *, write=False):
     )
     pending = {
         s
-        for s, _ in requests
+        for s in requests
         if not active or ("private_input_owner", project, run_id, s) not in state.completed
     }
     values = list(pending)

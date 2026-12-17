@@ -8,11 +8,10 @@ from podgen.persistence.database import query
 from podgen.persistence.read_authorization import authorization_state, checked_node, read_connection
 
 from .live import authorized_in_snapshot, decision, verify_decision
-from .reads import current_inputs
 
 _BINDINGS = """SELECT identity,binding,owner_project_id
-    FROM execution_input_resources WHERE project_id=:p AND set_id=:s AND purpose='evaluation'
-    AND resource_kind='binding' AND identity=ANY(CAST(:ids AS text[])) AND read_required"""
+    FROM execution_input_resources WHERE project_id=:p AND set_id=:s
+    AND resource_kind='binding' AND identity=ANY(CAST(:ids AS text[]))"""
 
 
 def _key(project, set_id, reference, blob):
@@ -41,14 +40,14 @@ def source_decision(repo, project, requests, source_hashes):
     """Apply project-local text withdrawals in addition to the bound execution checks."""
     sql, params = decision(repo, project, requests)
     if source_hashes:
-        sql = f"""SELECT d.stale_sets,d.allowed AND NOT EXISTS(
+        sql = f"""SELECT d.allowed AND NOT EXISTS(
             SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=ANY(CAST(:hashes AS text[]))
         ) AS allowed FROM ({sql}) d"""
         params.update(hashes=sorted(source_hashes))
     return sql, params
 
 
-def check_bindings(repo, tx, project, set_id, bindings, *, action=False, source_hashes=()):
+def check_bindings(repo, tx, project, set_id, bindings, *, source_hashes=()):
     """A run check, optional index revocations and the first text batch share one SQL snapshot."""
     state = authorization_state(repo, tx)
     pending = {
@@ -57,8 +56,8 @@ def check_bindings(repo, tx, project, set_id, bindings, *, action=False, source_
         if state is None or _key(project, set_id, reference, blob) not in state.completed
     }
     groups = iter(batched(pending.items(), 64))
-    if source_hashes or not authorized_in_snapshot(repo, tx, project, set_id, action=action):
-        requests = [(set_id, action)]
+    if source_hashes or not authorized_in_snapshot(repo, tx, project, set_id):
+        requests = [set_id]
         sql, params = source_decision(repo, project, requests, source_hashes)
         first = next(groups, ())
         if first:
@@ -73,7 +72,6 @@ def check_bindings(repo, tx, project, set_id, bindings, *, action=False, source_
         _remember(repo, tx, project, set_id, group, rows)
 
 
-@current_inputs
 def authorize_texts(repo, store, run_id, project, bindings):
     set_id = store.sets[run_id]["set_id"]
     with read_connection(repo) as tx:
@@ -89,6 +87,5 @@ def authorize_texts(repo, store, run_id, project, bindings):
         }
 
 
-@current_inputs
 def authorize_text(repo, store, run_id, project, reference, blob):
     return authorize_texts(repo, store, run_id, project, [(reference, blob)])[reference, blob]

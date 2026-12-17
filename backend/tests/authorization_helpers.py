@@ -1,9 +1,9 @@
-"""Use the normal WP-01 invalidation ledger to withdraw exact bytes in engineering tests."""
+"""Withdraw a stored object through its owning source."""
 
 from uuid import uuid4
 
 from podgen.domain.contracts.common import CodeProducer
-from podgen.persistence.dependencies import DependencyLedger
+from podgen.persistence.privacy import withdraw_source
 
 
 def withdraw_blob(repo, project, blob):
@@ -16,6 +16,4 @@ def withdraw_blob(repo, project, blob):
         ),
         operation_id=uuid4(),
     )
-    return DependencyLedger(repo).invalidate(
-        project, owner.ref, reason="SYNTHETIC source withdrawal", category="access"
-    )
+    return withdraw_source(repo, project, owner.ref, reason="SYNTHETIC source withdrawal")

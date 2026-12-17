@@ -37,7 +37,7 @@ def _link_pages(tx, project, ref, pages):
 
 
 def publish_runtime(repo, project, ref, payload, audience, *, replay):
-    from .execution.inputs import publish_with_refresh
+    from .archive_authorization import archive_write
 
     def acquire(tx):
         row = one(
@@ -58,7 +58,7 @@ def publish_runtime(repo, project, ref, payload, audience, *, replay):
     def write(tx, existing):
         return append_runtime(repo, tx, project, ref, payload, audience, replay=replay, existing=existing)
 
-    return publish_with_refresh(repo, project, write, acquire=acquire)
+    return archive_write(repo, project, write, acquire=acquire)
 
 
 def append_runtime(

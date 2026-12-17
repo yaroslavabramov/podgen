@@ -12,7 +12,6 @@ from podgen.domain.errors import AccessDenied, ContractError
 from .artifact_policy import CONFIG_KINDS as CONFIG_KINDS
 from .artifact_policy import HIDDEN_KINDS as HIDDEN_KINDS
 from .database import Database, one, query
-from .execution.reads import current_inputs
 from .project_access import WRITE_ROLES, lock_project
 from .publication_rows import timestamp as timestamp
 from .read_authorization import authorization_state, authorized_read, checked_node, read_connection
@@ -88,14 +87,6 @@ class Repository:
         if state is not None and state.transaction is tx:
             state.write_projects.add(project_id)
 
-    def _validity(self, tx, project_id):
-        return one(tx, "SELECT validity_version FROM projects WHERE project_id=:p", p=project_id)[
-            "validity_version"
-        ]
-
-    def _bump(self, tx, project_id):
-        query(tx, "UPDATE projects SET validity_version=validity_version+1 WHERE project_id=:p", p=project_id)
-
     def _row(self, tx, ref):
         from .scope import ScopeAccess
 
@@ -161,14 +152,12 @@ class Repository:
         if actual != row["content_hash"]:
             raise ContractError("artifact_integrity_error")
 
-    @current_inputs
     def get(self, project_id, ref):
         with read_connection(self) as tx:
             row = self._resolve(tx, project_id, ref)
             self._verify_hash(tx, row)
             return self._envelope(row)
 
-    @current_inputs
     def get_many(self, project_id, references):
         """Authorize the union once and return verified revisions in request order."""
         from .artifact_reads import read_many
@@ -197,7 +186,6 @@ class Repository:
 
         validate_binding(ref, row)
 
-    @current_inputs
     def read_blob(self, project_id, artifact_ref, blob_ref):
         from .blob_binding import authorized_blob
         from .read_authorization import object_io
@@ -270,16 +258,6 @@ class Repository:
 
         return create_revision(self, tx, project_id, kind, payload, **kwargs)
 
-    def _edge(self, tx, project_id, consumer_id, input_id, relation):
-        query(
-            tx,
-            """INSERT INTO artifact_dependencies VALUES(:p,:c,:i,:rel,'{}'::jsonb) ON CONFLICT DO NOTHING""",
-            p=project_id,
-            c=consumer_id,
-            i=input_id,
-            rel=relation,
-        )
-
     def _runtime(self, tx, project_id, ref):
         """Authorize a runtime closure and return only its short immutable header."""
         from .scope import ScopeAccess
@@ -324,7 +302,6 @@ class Repository:
 
         return read_many(self, project_id, tuple(references), existing_only=True)
 
-    @current_inputs
     def read_runtime_blob(self, project_id, runtime_ref, blob_ref):
         from .blob_binding import authorized_blob
         from .read_authorization import object_io
@@ -339,8 +316,3 @@ class Repository:
         from .validation import validate_bindings
 
         validate_bindings(self, tx, project_id, kind, payload, refs, inputs=inputs, prepared=prepared)
-
-    def _effective_edges(self, tx, project_id, revision_id):
-        from .dependencies import effective_edges
-
-        return effective_edges(tx, project_id, revision_id)

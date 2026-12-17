@@ -9,7 +9,6 @@ from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.blob_binding import authorize_binding
-from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import read_connection, read_operation
 from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_graph import RuntimeGraph
@@ -18,7 +17,6 @@ from podgen.runtime.recording.journal import AudioJournal
 from . import content
 
 
-@current_inputs
 def _authorize(repo, source):
     with source.graph.bind(repo), read_operation(repo):
         with read_connection(repo) as tx:

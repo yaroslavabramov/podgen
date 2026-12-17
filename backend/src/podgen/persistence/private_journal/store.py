@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from podgen.domain.dispatch import is_hosted, pending_episode, record_intent_insert, write_checkpoint
 from podgen.domain.errors import AccessDenied, Conflict, RunFailure
-from podgen.persistence.execution.inputs import publish_with_refresh
+from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.execution.live import authorize_many
 from podgen.persistence.project_access import PIN_PROJECT
 
@@ -148,7 +148,7 @@ def save(journal, step):
             return semantic.publish(repo, tx, project, step)
 
     try:
-        output = publish_with_refresh(repo, project, persist, acquire=acquire)
+        output = archive_write(repo, project, persist, acquire=acquire)
     except IntegrityError as exc:
         journal.execution.invalidate()
         if exc.orig.sqlstate == "23505":

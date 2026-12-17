@@ -40,7 +40,7 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
     The callback is SQL-only. A legacy-key winner is verified outside the rolled
     back transaction before either its binding or receipt can be returned.
     """
-    from .execution.inputs import publish_with_refresh
+    from .archive_authorization import archive_write
 
     if not staged or len(staged) > 64:
         raise ContractError("invalid_blob_publication_size")
@@ -94,7 +94,7 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
     for attempt in range(3):
         try:
             if publish is not None or published.keys() != existing.keys():
-                return publish_with_refresh(repo, project, commit, acquire=acquire)
+                return archive_write(repo, project, commit, acquire=acquire)
             with repo.database.transaction() as tx:
                 return verify(_inspect_batch(repo, tx, project, staged, public_only=public_only))
         except _UnverifiedWinners as error:

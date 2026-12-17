@@ -8,8 +8,8 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
-from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal import current_state as attempt_projection
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.usage import attempt_usage
@@ -212,9 +212,7 @@ def test_selected_stage_keeps_multiple_attempts_status_usage_and_reads_compact_p
 def test_other_stage_generation_withdrawal_does_not_block_selected_or_absent_stage(attempts_case):
     case = attempts_case
     assert case.journal.attempts(case.run_id, "review")
-    DependencyLedger(case.repo).invalidate(
-        case.project, case.late_source.ref, reason="SYNTHETIC later stage withdrawal", category="access"
-    )
+    withdraw_source(case.repo, case.project, case.late_source.ref, reason="SYNTHETIC later stage withdrawal")
     assert case.journal.invocation(case.run_id, "draft")["output_record_id"] == case.output
     assert case.journal.attempts(case.run_id, "plan") == []
     with pytest.raises(AccessDenied):
@@ -358,9 +356,7 @@ def test_stage_batch_reads_one_descriptor_set_and_keeps_withdrawal_scope(attempt
         assert len(calls) == 1
     assert grouped["draft"] == case.journal.attempts(case.run_id, "draft")
     assert len(calls) == 2
-    DependencyLedger(case.repo).invalidate(
-        case.project, case.late_source.ref, reason="SYNTHETIC batch withdrawal", category="access"
-    )
+    withdraw_source(case.repo, case.project, case.late_source.ref, reason="SYNTHETIC batch withdrawal")
     assert case.journal.attempts_many(case.run_id, ["draft", "plan"]) == {
         "draft": grouped["draft"],
         "plan": [],
@@ -379,9 +375,7 @@ def test_writing_handoff_shares_one_current_read_with_budgets_and_skips_unrelate
     from podgen.runtime.editorial.usage import prior_attempt_usage
 
     case = attempts_case
-    DependencyLedger(case.repo).invalidate(
-        case.project, case.late_source.ref, reason="SYNTHETIC unrelated review", category="access"
-    )
+    withdraw_source(case.repo, case.project, case.late_source.ref, reason="SYNTHETIC unrelated review")
     run = SimpleNamespace(
         command=SimpleNamespace(run_id=case.run_id),
         manifest=dict(stages=["plan", "draft"], command=dict(limits=dict(max_total_input_tokens=1000))),

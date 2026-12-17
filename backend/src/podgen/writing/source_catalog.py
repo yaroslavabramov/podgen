@@ -114,7 +114,7 @@ class SourceCatalog:
     def _authorize_materials(self):
         if self._execution is not None:
             store, run_id = self._execution
-            return store.authorize_inputs(run_id, action=True)
+            return store.authorize_inputs(run_id)
         if self.research_materials is not None and self.research_materials.authorize is not None:
             return self.research_materials.authorize()
 

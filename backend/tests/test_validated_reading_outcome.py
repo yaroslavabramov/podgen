@@ -8,7 +8,7 @@ from sqlalchemy import event
 from podgen.domain.contracts.common import BlobRef, CodeProducer
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one, query
-from podgen.persistence.dependencies import DependencyLedger
+from podgen.persistence.privacy import withdraw_source
 from podgen.runtime.editorial import reading_audit_replay, reading_validation
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.reading_outcome import audit_outcome, read_outcome
@@ -36,9 +36,7 @@ def withdraw_blob(repo, project, blob):
         operation_id=uuid4(),
         audience="evaluator",
     )
-    return DependencyLedger(repo).invalidate(
-        project, owner.ref, reason="Exact source withdrawal", category="access"
-    )
+    return withdraw_source(repo, project, owner.ref, reason="Exact source withdrawal")
 
 
 def test_live_review_and_normal_cold_reads_do_not_replay_rounds(repo, scope, producer, monkeypatch):

@@ -13,7 +13,7 @@ from sqlalchemy import event
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import one, query
-from podgen.persistence.dependencies import DependencyLedger
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.repository import Repository
 from podgen.research.export import export
 from podgen.research.hosted.contracts import Approval, GeminiProfile, ResearchConfig
@@ -273,11 +273,11 @@ def test_head_rechecks_project_and_current_receipt_access(research, producer):
         producer=producer,
         operation_id=uuid4(),
     )
-    event = DependencyLedger(journal.repo).invalidate(
+    event = withdraw_source(
+        journal.repo,
         journal.project,
         anchor.ref,
         reason="Independent live receipt SHA denial fixture",
-        category="quality",
     )
     with journal.repo.database.transaction() as tx:
         query(

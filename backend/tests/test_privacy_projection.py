@@ -2,12 +2,11 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from threading import Barrier
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import event, text
+from sqlalchemy import event
 from sqlalchemy.exc import DataError, IntegrityError
 
 from podgen.domain.references import walk_values
@@ -235,8 +234,7 @@ def test_indexed_closure_matches_oracle_through_all_edge_types_without_primary_i
         artifact_runtimes={(catalog, derived)},
         catalog_blobs={(catalog, checksum(4))},
         artifact_blobs={(node(8), checksum(4)), (node(7), checksum(5))},
-        original={(node(6), node(8))},
-        revalidation={(node(7), node(6))},
+        original={(node(6), node(8)), (node(7), node(6))},
         runtime_artifacts={(node(9), node(7))},
     )
     with repo.database.transaction() as tx:
@@ -350,88 +348,6 @@ def test_failed_witness_rolls_back_membership_and_concurrent_writers_publish_one
             ]
             == 1
         )
-
-
-def test_migration_backfills_legacy_payloads_and_preserves_old_witnesses(database):
-    # Independent schema exercises pre-migration rows and the actual SQL migration
-    # without dropping or rewriting the shared test database's canonical tables.
-    schema, project, record = "privacy_" + uuid4().hex, uuid4(), uuid4()
-    blob = dict(storage_key=f"{project}/old", sha256=checksum(1), byte_length=4, media_type="text/plain")
-    payload = {
-        "full_text": "Legacy \0 text 🛰️",
-        "original_blob": blob,
-        "normalized": normalized_reference_payload(project),
-    }
-    expected = sorted(
-        [ref.model_dump(mode="json") for ref in {ref for _, _, ref in walk_values(payload)}], key=json_text
-    )
-    sql = (
-        Path(__file__).resolve().parents[1] / "migrations/versions/0025_runtime_reference_projection.sql"
-    ).read_text()
-    with database.transaction() as tx:
-        query(tx, f"CREATE SCHEMA {schema}")
-        try:
-            query(tx, f"SET LOCAL search_path TO {schema},public")
-            for table in (
-                "projects",
-                "runtime_records",
-                "revision_links",
-                "revalidation_privacy_links",
-                "runtime_links",
-                "artifact_blobs",
-                "catalog_publications",
-                "evaluator_blob_classifications",
-            ):
-                # CTAS avoids copying already installed projection indexes/triggers.
-                query(tx, f"CREATE TABLE {table} AS SELECT * FROM public.{table} WITH NO DATA")
-            query(tx, "ALTER TABLE projects ADD PRIMARY KEY(project_id)")
-            query(tx, "ALTER TABLE runtime_records ADD PRIMARY KEY(project_id,record_id)")
-            query(
-                tx,
-                "INSERT INTO projects(project_id,namespace_kind,validity_version) VALUES(:p,'tenant',0)",
-                p=project,
-            )
-            query(
-                tx,
-                "INSERT INTO runtime_records VALUES(:p,:r,'tool_execution',CAST(:body AS json),'project')",
-                p=project,
-                r=record,
-                body=json_text(payload),
-            )
-            # Two historical witnesses are retained, while future duplicates are suppressed.
-            query(
-                tx,
-                "INSERT INTO evaluator_blob_classifications VALUES(:p,:sha,NULL,:r),(:p,:sha,NULL,:r2)",
-                p=project,
-                sha=checksum(1),
-                r=record,
-                r2=uuid4(),
-            )
-            tx.execute(text(sql))
-            assert projection(tx, project, record) == expected
-            assert (
-                one(tx, "SELECT payload::text AS raw FROM runtime_records WHERE record_id=:r", r=record)[
-                    "raw"
-                ].encode()
-                == json_text(payload).encode()
-            )
-            assert one(tx, "SELECT count(*) AS n FROM evaluator_blob_classifications")["n"] == 2
-            assert one(tx, "SELECT count(*) AS n FROM evaluator_protected_hashes")["n"] == 1
-            query(
-                tx,
-                "INSERT INTO evaluator_blob_classifications VALUES(:p,:sha,NULL,:r)",
-                p=project,
-                sha=checksum(1),
-                r=uuid4(),
-            )
-            assert one(tx, "SELECT count(*) AS n FROM evaluator_blob_classifications")["n"] == 2
-            assert (
-                one(tx, "SELECT payload FROM runtime_records WHERE record_id=:r", r=record)["payload"]
-                == payload
-            )
-        finally:
-            query(tx, "SET LOCAL search_path TO public")
-            query(tx, f"DROP SCHEMA {schema} CASCADE")
 
 
 def test_reference_walk_preserves_shape_multiplicity_and_terminal_objects(database):

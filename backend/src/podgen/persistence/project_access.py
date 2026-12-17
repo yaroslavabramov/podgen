@@ -7,9 +7,9 @@ from .database import one, query
 EVALUATION_ROLES = ("owner", "evaluator", "operator")
 WRITE_ROLES = (*EVALUATION_ROLES, "editor")
 
-# A write fence without a revision bump. A waiting repeatable-read writer
+# PostgreSQL creates a row version so a waiting repeatable-read writer
 # must retry rather than rely on a snapshot predating a withdrawal.
-_FENCE = "UPDATE projects SET validity_version=validity_version WHERE project_id=:p"
+_FENCE = "UPDATE projects SET project_id=project_id WHERE project_id=:p"
 
 
 # A member row can reach FOR SHARE only after the write returned its

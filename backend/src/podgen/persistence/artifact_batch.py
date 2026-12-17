@@ -188,7 +188,7 @@ def publish(repo, tx, project, batch, *, identities=None):
                 ]
                 insert_rows(tx, "runtime_records", runtime_group, json_columns=columns)
             if inserted:
-                publish_relations(tx, project, groups, len(inserted))
+                publish_relations(tx, groups)
             from .publication_scope import Append
 
             invalidate_publication_facts(

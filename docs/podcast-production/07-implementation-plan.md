@@ -4,101 +4,19 @@ The roadmap describes the work needed to release a complete, listenable episode.
 
 ## Backend release work order
 
-Start at the first unchecked item. The frontend can build against the
-[hosted API](hosted-api.md) and export its OpenAPI schema offline. Keep the
-production engine, prompts, saved requests and local CLI compatible.
-
-For changes to a completed item, run the relevant checks again. Record the
-comparison, decision and limits in [engine measurements](../../evals/reports/operations.md)
-or [hosted qualification](../../evals/reports/hosted.md). Keep private traces
-and replays out of Git. The [launch checklist](#launch-decisions-and-live-verification)
-tracks external decisions and checks that require a real deployment.
-
-The [hosted journey](../../evals/reports/hosted.md#cost-of-one-hosted-order)
-is the outer measurement boundary. The retained recording starts after research.
-The two fixtures answer different questions. A constant cost as history grows can
-still be excessive. Qualify both the work per action and its growth. Treat an
-unchanged provider response, a request for more evidence and a restart as
-different operations, even when they wake the same worker.
+The [hosted API](hosted-api.md) and [current execution state](current-execution-state.md)
+describe the running product. The [launch checklist](#launch-decisions-and-live-verification)
+covers decisions and checks that require a real deployment.
 
 ### A. Storage, authorization and SQL
 
-- [ ] **A1. Reproduce and attribute the whole operation.** Extend the existing
-  [probe](../../backend/benchmarks/episode_operation_probe.py) with repeatable
-  zero, one, two and four follow-up cases using shared fixtures. Separate test
-  setup, real HTTP preparation, each return to writing, assembly, completed
-  resume and export. Count model and tool turns separately. Add a control that
-  appends an unrelated revision between identical reads without another model
-  turn. Compare a fresh database with a populated one. Freeze the measurement
-  boundaries and query budgets before changing code. Include the API and worker
-  from sign-in to accepted download, with actual command claims and completion.
-- [ ] **A2. Define what can change.** Trace admission, research, retrieval,
-  writing, recording, playback and recovery through [persistence](full-operation-persistence.md).
-  For each stored fact identify its writer, readers, lifetime, transaction,
-  lock and recovery source. Separate immutable bytes and references, rebuildable
-  dependency lists, live access decisions and durable paid operations. Trace
-  every project version change, including revalidation, catalog links, privacy
-  changes and withdrawal. Turn the resulting access matrix into tests for read,
-  model use and publication, including older archives and concurrent revocation.
-- [x] **A3. Stop rebuilding unchanged inputs.** In [execution inputs](../../backend/src/podgen/persistence/execution/inputs.py)
-  and [live checks](../../backend/src/podgen/persistence/execution/live_query.py),
-  track changes that can alter a bound dependency list separately from project
-  revision ordering. Keep quality history and write serialization intact. Refresh
-  affected sets in bounded batches, including inherited and cross-project inputs.
-  Compare decisions with a full rebuild. An unrelated append must cause zero
-  rebuilds or resource rewrites for existing sets. A changed dependency must
-  take effect before the next affected read or action.
-- [x] **A4. Share reads within a transaction.** Follow [research publication](../../backend/src/podgen/persistence/runtime_records.py)
-  through both evaluation and generation checks. Load common role, artifact,
-  runtime and blob facts once in a stable snapshot. Evaluate each purpose and
-  binding separately. Preserve lock strength and invalidate on relevant writes.
-  Check fresh access at public reads, dispatch and publication. Release snapshots
-  before remote I/O. Account for every remaining repeated read in the measured
-  paths, including locks and reads after mutations.
-- [x] **A5. Resume from recorded progress.** Trace [material restoration](../../backend/src/podgen/research/materials/resolver.py),
-  [stage recovery](../../backend/src/podgen/runtime/editorial/technical_recovery.py)
-  and tool replay. Use [current descriptors](current-execution-state.md) and
-  bounded reads for pending work, material additions and prior usage. Avoid
-  reloading completed stages or rewalking old source bodies on each handoff.
-  Compare each successive handoff at fixed relevant input size. Unrelated
-  history must add no queries or unbounded scans to current-state reads.
-- [x] **A6. Reduce the cost of each durable write.** Profile [step writes](execution-journal.md),
-  research receipts, blob publication and project lock contention separately.
-  Batch related metadata and independent rows within their existing atomic
-  boundaries. Keep durable intent before submission, exact count receipts,
-  response capture, charge reconciliation and atomic progress updates. Race
-  two writers, interrupt uploads and crash before and after each commit.
-  Retry rolled-back database work only. Preserve uncertain submissions for
-  reconciliation and never resubmit completed work.
-- [ ] **A7. Qualify the complete change.** Run the comparisons below against the
-  original revision and the combined candidate. Exercise migrations on populated
-  copies, rebuild derived data from retained facts and rehearse rollback with
-  in-flight episodes. Retire superseded paths once compatibility is verified.
-
-- [ ] **A8. Change the cost per operation.** Use the
-  [retained episode](../../evals/reports/operations.md#cost-before-changing-operation-boundaries)
-  to aim for a tenfold reduction from 13,949 client statements. Measure
-  checkpoint publication, source preparation, tool use and export together.
-  Preserve live authorization, receipts and recovery. Check actual server work
-  alongside calls. Run the complete replay on the integrated change.
-
-#### Evidence required before B
-
-1. Compare the same inputs and database snapshots, one heavy run at a time.
-   Vary [source count](../../backend/benchmarks/test_episode_operation_scaling.py)
-   (1, 8, 32), unrelated history (0, 128, 4,096) and concurrent writers in the
-   same and different projects. Include [HTTP reads and playback](../../backend/benchmarks/web_interface/README.md).
-2. Require fewer client statements and transactions on both baseline scenarios.
-   Report the cost per additional handoff and per checkpoint. Check PostgreSQL
-   work including triggers, rows, buffers, WAL and lock waits alongside repeated
-   timings, object traffic, network calls and peak memory. Investigate regressions
-   before accepting a smaller query count. Keep structural regression checks
-   independent of local reports and wall-clock timings.
-3. Run a [retained episode replay](../../backend/benchmarks/offline_episode_replay/README.md)
-   with outbound requests blocked. Compare native requests, evidence, charges,
-   accepted script and WAV bytes. Completed resume must issue zero new provider
-   requests. Report missing replay inputs as an open check. Verify loss of access
-   during a network wait, late responses, cancellation, private bytes and restore.
+- [x] Store role and turn state with their results and reported usage.
+- [x] Bind sources when admitted to a run. Use the saved input set when
+  resuming. Keep withdrawal checks scoped to the requested work.
+- [x] Authenticate workspace actions in the API. Keep worker input references
+  and private storage scoped to the admitted job.
+- [ ] Verify a complete order with real providers and the deployment's object
+  store before release. Exercise interruption, resumption, playback and acceptance.
 
 ### B. Hosted platform
 
@@ -126,16 +44,10 @@ account, storage, queue and provider limits work together.
   with authorized range reads. Verify checksums and revision binding. Define
   retention for temporary files, failed uploads, shared objects, archives and
   backups. Test interruption, deletion and restore across separate hosts.
-- [ ] **B4. Separate execution from HTTP.** Move the [consumer](../../backend/src/podgen/web/worker.py)
-  out of API startup. Claim jobs across projects with bounded concurrency,
-  per-project exclusion, FIFO within a priority and separate capacity for previews, acceptance and due
-  research polls. Use renewable claims and reject stale completions.
-  Persist the next poll time and release the worker
-  while research is pending. A pending status check must not enter episode
-  production, build a writing context, or advance the episode revision.
-  Recheck permission, pause state and budget before
-  dispatch. Test worker death, duplicate delivery, graceful shutdown, queued
-  cancellation and recovery without racing another active worker.
+- [x] **B4. Separate execution from HTTP.** The API commits the order and its
+  Procrastinate job atomically. Dedicated consumers handle production, voice
+  previews and short operations. Check restart, duplicate delivery, graceful
+  shutdown and cancellation against PostgreSQL. See [worker lifecycle](web-interface.md#worker-lifecycle).
 - [x] **B5. Bound provider work.** Preserve server limits, explicit retries
   after confirmed refusals, unique physical request IDs and the global stop
   switch. Test worker loss, repeated delivery and recovery from saved receipts.

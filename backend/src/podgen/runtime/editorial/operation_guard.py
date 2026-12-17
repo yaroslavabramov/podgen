@@ -97,7 +97,7 @@ class OperationGuard:
         from podgen.persistence.execution.live import authorize
 
         row = self.journal.execution.sets[self.command.run_id]
-        authorize(self.journal.repo, tx, self.command.project_id, row["set_id"], action=True)
+        authorize(self.journal.repo, tx, self.command.project_id, row["set_id"])
 
     def prepare_stage(self):
         """Verify local inputs. Attempt insertion owns the live action check."""
@@ -120,5 +120,5 @@ class OperationGuard:
     def __call__(self):
         if not self.prepare_stage():
             return
-        self.journal.execution.authorize_inputs(self.command.run_id, action=True)
+        self.journal.execution.authorize_inputs(self.command.run_id)
         self.checkpoint()

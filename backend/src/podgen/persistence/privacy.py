@@ -1,8 +1,37 @@
 """Privacy follows provenance AND aliases of identical bytes. Quality never restores access."""
 
+from uuid import uuid4
+
+from podgen.domain.errors import AccessDenied, ContractError
+
 from .database import query
 from .privacy_graph import hash_batches, privacy_closure
+from .project_access import EVALUATION_ROLES
 from .read_authorization import access_mutation
+
+
+def withdraw_source(repo, project_id, ref, *, reason):
+    """Withdraw a source and its derived bytes in a single transaction."""
+    if not reason:
+        raise ContractError("missing_withdrawal_reason")
+    with repo.database.transaction() as tx:
+        if repo.authorize_project(tx, project_id) not in EVALUATION_ROLES:
+            raise AccessDenied()
+        repo._lock(tx, project_id)
+        if repo._resolve(tx, project_id, ref)["project_id"] != project_id:
+            raise AccessDenied()
+        event = uuid4()
+        query(
+            tx,
+            """INSERT INTO invalidations(project_id,event_id,revision_id,reason,category)
+                     VALUES(:p,:id,:r,:why,'access')""",
+            p=project_id,
+            id=event,
+            r=ref.revision_id,
+            why=reason,
+        )
+        revoke_content(tx, project_id, ref.revision_id, event, reason)
+        return event
 
 
 @access_mutation

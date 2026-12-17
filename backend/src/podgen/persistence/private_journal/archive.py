@@ -9,7 +9,6 @@ from podgen.domain.references import walk_values
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.blob_staging import verify
 from podgen.persistence.execution.descriptors import DescriptorCache
-from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import (
     authorization_state,
     checked_node,
@@ -221,12 +220,10 @@ class ExecutionArchiveAdapter:
             raise AccessDenied()
 
 
-@current_inputs
 def _private_many(repo, archive, references, *, include_payload=True):
     return archive._load(references, include_payload=include_payload)
 
 
-@current_inputs
 def _read_records(repo, archive, refs, *, reuse):
     # If one root needs a refresh, restart the whole mixed batch. An alias
     # authorized in a discarded snapshot cannot escape with the other values.

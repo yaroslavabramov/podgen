@@ -1,6 +1,5 @@
-"""Prepared metadata is not a permission cache; execution publication cannot enter the graph writer."""
+"""Writing input scope and immutable source bindings."""
 
-import io
 from uuid import uuid4
 
 import pytest
@@ -9,10 +8,9 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import bind, normalize
-from podgen.persistence.execution.live import authorize
-from podgen.persistence.read_authorization import authorized_read
-from tests.support.execution_input_sets import inputs, isolated_series, publish, source
-from tests.support.legacy_execution.objects import OwnedBlob
+from tests.support.private_journal_core import private as private_fixture
+
+private = private_fixture
 
 
 @pytest.mark.parametrize(
@@ -35,255 +33,39 @@ def test_roots_are_strict_before_hashing(value):
         normalize(value)
 
 
-def test_receipt_append_and_read_never_authorize_semantic_graph(repo, scope, monkeypatch):
-    journal, root, bound, _, _ = inputs(repo, scope)
-    raw = repo.save_blob(scope[0], io.BytesIO(b"SYNTHETIC complete receipt"), "application/json")
+def test_input_extension_keeps_previous_sources_and_run_scope(private):
+    from tests.support.private_journal_core import prepare_private
 
-    def forbidden(*args, **kwargs):
-        pytest.fail("graph machinery entered ordinary journal checkpoint")
+    repo, project, command = private
+    other = prepare_private(repo, project)
+    ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
+    repo.append_runtime(project, ref, dict(text="shared reference"))
+    roots = [dict(purpose="generation", ref=ref.model_dump(mode="json"))]
+    bound = bind(repo, project, command.run_id, roots)
+    assert bind(repo, project, command.run_id, roots) == bound
+    with repo.database.read_transaction() as tx:
 
-    monkeypatch.setattr("podgen.persistence.runtime_records.validate_runtime_inputs", forbidden)
-    monkeypatch.setattr("podgen.persistence.scope.ScopeAccess.resolve", forbidden)
-    monkeypatch.setattr("podgen.persistence.privacy_graph._protected_origins", forbidden)
-    payload = dict(response_blob=raw.model_dump(mode="json"), full="Uncut response")
-    ref = publish(repo, scope[0], root, bound, payload, [OwnedBlob(raw, b"SYNTHETIC complete receipt")])
-    assert journal.read(ref) == payload
-    assert journal.read_blob(ref, raw) == b"SYNTHETIC complete receipt"
-
-
-def test_writer_rejects_unbound_source_and_forged_owned_blob(repo, scope):
-    _, root, bound, _, _ = inputs(repo, scope)
-    other, blob = source(repo, scope[0], b"SYNTHETIC unrelated input")
-    for value in (other, blob):
-        with pytest.raises(ContractError, match="execution_dependency_not_bound"):
-            publish(repo, scope[0], root, bound, dict(forged=value.model_dump(mode="json")))
-
-
-def test_generation_only_root_is_fully_protected_on_evaluator_receipt_read(repo, scope):
-    journal, root, bound, _, blob = inputs(repo, scope, generation=True)
-    ref = publish(repo, scope[0], root, bound, dict(full="saved answer"))
-    with repo.database.transaction() as tx:
-        query(
-            tx, "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a", p=scope[0], a=repo.actor_id
-        )
-    with pytest.raises(AccessDenied):
-        journal.read(ref)
-
-
-def test_classification_is_live_without_topology_bump(repo, scope):
-    journal, root, bound, _, blob = inputs(repo, scope, generation=True)
-    ref = publish(repo, scope[0], root, bound, dict(full="saved answer"))
-    journal.record(dict(bytes=blob.model_dump(mode="json")))
-    assert journal.read(ref) == dict(full="saved answer")
-    with pytest.raises(AccessDenied), repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        authorize(repo, tx, scope[0], bound["set_id"], action=True)
-
-
-def owned_request(repo, scope, root, bound, producer):
-    from podgen.persistence.execution.inputs import refresh
-
-    body = b'{"model":"SYNTHETIC private request bytes"}'
-    blob = repo.save_blob(scope[0], io.BytesIO(body), "application/json")
-    owner = repo.create(
-        scope[0],
-        "Policy",
-        dict(policy_kind="data", rules=dict(blob=blob.model_dump(mode="json"))),
-        producer=producer,
-        operation_id=uuid4(),
-    )
-    refresh(repo, scope[0], bound["set_id"])
-    invocation = uuid4()
-    request = publish(
-        repo,
-        scope[0],
-        root,
-        bound,
-        dict(
-            contract="model-request-v1",
-            invocation_id=str(invocation),
-            run_id=str(root["run_id"]),
-            stage="review",
-            context={},
-            request_blob=blob.model_dump(mode="json"),
-        ),
-        [OwnedBlob(blob, body)],
-    )
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            """INSERT INTO execution_attempt_states VALUES (:p,:r,:i,'review',
-            jsonb_build_object('request_record_id',CAST(:request AS uuid)),1)""",
-            p=scope[0],
-            r=root["run_id"],
-            i=invocation,
-            request=request.record_id,
-        )
-    return invocation, request, blob, owner
-
-
-def response(repo, scope, root, bound, invocation, request):
-    body = b'{"id":"resp_SYNTHETIC","status":"completed"}'
-    blob = repo.save_blob(scope[0], io.BytesIO(body), "application/json")
-    payload = dict(
-        contract="model-invocation-event-v1",
-        invocation_id=str(invocation),
-        event_kind="provider_response",
-        request_ref=request.model_dump(mode="json"),
-        data={},
-        response_blob=blob.model_dump(mode="json"),
-    )
-    return publish(repo, scope[0], root, bound, payload, [OwnedBlob(blob, body)]), blob
-
-
-def test_request_alias_withdrawn_before_receipt_cannot_attach_unreadable_parent(repo, scope, producer):
-    from podgen.persistence.dependencies import DependencyLedger
-
-    _, root, bound, _, _ = inputs(repo, scope)
-    invocation, request, _, owner = owned_request(repo, scope, root, bound, producer)
-    DependencyLedger(repo).invalidate(scope[0], owner.ref, reason="SYNTHETIC withdrawal", category="access")
-    with pytest.raises(AccessDenied):
-        response(repo, scope, root, bound, invocation, request)
-
-
-def test_request_alias_withdrawal_closes_receipt_and_parent_never_grants_bytes(repo, scope, producer):
-    from podgen.persistence.dependencies import DependencyLedger
-
-    journal, root, bound, _, _ = inputs(repo, scope)
-    invocation, request, parent_blob, owner = owned_request(repo, scope, root, bound, producer)
-    receipt, blob = response(repo, scope, root, bound, invocation, request)
-    assert journal.read_blob(receipt, blob)
-    with pytest.raises(AccessDenied):
-        journal.read_blob(receipt, parent_blob)
-    DependencyLedger(repo).invalidate(scope[0], owner.ref, reason="SYNTHETIC withdrawal", category="access")
-    for ref in (request, receipt):
-        with pytest.raises(AccessDenied):
-            journal.read(ref)
-    with repo.database.transaction() as tx:
-        assert query(
-            tx,
-            "SELECT 1 FROM execution_record_withdrawals WHERE project_id=:p AND record_id=:r",
-            p=scope[0],
-            r=receipt.record_id,
-        ).first()
-
-
-def test_control_edges_are_not_read_dependencies_cold_or_warm(repo, scope, producer, monkeypatch):
-    journal, root, bound, _, _ = inputs(repo, scope)
-    invocation, request, _, _ = owned_request(repo, scope, root, bound, producer)
-    receipt, _ = response(repo, scope, root, bound, invocation, request)
-    from podgen.persistence import runtime_frontier
-
-    original = runtime_frontier.load
-    seen = []
-
-    def load(tx, project, identities, known, **options):
-        assert request.record_id not in identities, "privacy-only parent loaded as semantic ancestry"
-        seen.extend(identities)
-        return original(tx, project, identities, known, **options)
-
-    monkeypatch.setattr(runtime_frontier, "load", load)
-    with journal.runtime_graph():
-        for _ in range(2):
-            assert journal.read(receipt)["event_kind"] == "provider_response"
-            repo.authorize_runtime_many(scope[0], [receipt])
-    assert receipt.record_id in seen
-
-
-def test_action_proves_read_only_within_its_snapshot(repo, scope, monkeypatch):
-    from podgen.persistence.execution import live
-
-    _, root, bound, _, _ = inputs(repo, scope)
-    original, calls = live.one, []
-
-    def measured(*args, **kwargs):
-        calls.append(1)
-        return original(*args, **kwargs)
-
-    monkeypatch.setattr(live, "one", measured)
-    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        authorize(repo, tx, scope[0], bound["set_id"], action=True)
-        assert len(calls) == 1
-        authorize(repo, tx, scope[0], bound["set_id"])
-        assert len(calls) == 1
-    # A new operation needs a fresh check; a read cannot authorize an action.
-    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        authorize(repo, tx, scope[0], bound["set_id"])
-        authorize(repo, tx, scope[0], bound["set_id"], action=True)
-        assert len(calls) == 3
-    with repo.database.transaction() as tx:
-        query(
-            tx, "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a", p=scope[0], a=repo.actor_id
-        )
-    with pytest.raises(AccessDenied), repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        authorize(repo, tx, scope[0], bound["set_id"], action=True)
-
-
-def test_authorization_union_keeps_purposes_and_complete_bindings(repo, scope):
-    from podgen.persistence.execution.live import authorize_many
-
-    _, root, first, _, _ = inputs(repo, scope)
-    added, blob = source(repo, scope[0], b"SYNTHETIC generation-only source")
-    second = bind(
-        repo, scope[0], root["run_id"], [dict(purpose="generation", ref=added.model_dump(mode="json"))]
-    )
-    # Protect only the generation resource; evaluator-only reads must still work.
-    repo.append_runtime(
-        scope[0],
-        RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
-        dict(blob=blob.model_dump(mode="json")),
-        audience="evaluator",
-    )
-    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        # A later evaluation-only slice cannot extend the earlier action scope.
-        authorize_many(repo, tx, scope[0], [(first["set_id"], True), (second["set_id"], False)])
-        with pytest.raises(AccessDenied):
-            authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], True)])
-    # The same artifact identity with a different binding must not be deduplicated.
-    series = isolated_series(repo, scope[0], second["set_id"])
-    with repo.database.transaction() as tx:
-        row = (
-            query(
-                tx,
-                "SELECT identity FROM execution_input_resources WHERE project_id=:p AND set_id=:s AND resource_kind='artifact' LIMIT 1",
-                p=scope[0],
-                s=first["set_id"],
+        def sources(identity):
+            return set(
+                query(
+                    tx,
+                    """SELECT identity FROM execution_input_resources
+                WHERE project_id=:p AND set_id=:s""",
+                    p=project,
+                    s=identity,
+                ).scalars()
             )
-            .mappings()
-            .one()
-        )
-        query(
-            tx,
-            """UPDATE execution_series_resources
-               SET binding=jsonb_set(binding,'{artifact_id}',to_jsonb(CAST(:wrong AS text)))
-               WHERE project_id=:p AND series_id=:s AND identity=:i AND resource_kind='artifact'""",
-            p=scope[0],
-            s=series,
-            i=row["identity"],
-            wrong=str(uuid4()),
-        )
-    with pytest.raises(AccessDenied), repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], False)])
+
+        initial = sources(command.input_set_id)
+        assert initial and str(ref.record_id) not in initial
+        assert sources(bound["set_id"]) == initial | {str(ref.record_id)}
+        assert str(ref.record_id) not in sources(other.input_set_id)
 
 
-def test_authorization_union_rejects_a_missing_expansion_before_granting(repo, scope):
-    from podgen.persistence.execution.live import StaleInputs, authorize_many
-    from podgen.persistence.read_authorization import authorization_state
-
-    _, root, first, _, _ = inputs(repo, scope)
-    added, _ = source(repo, scope[0], b"SYNTHETIC later source")
-    second = bind(
-        repo, scope[0], root["run_id"], [dict(purpose="evaluation", ref=added.model_dump(mode="json"))]
-    )
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            "DELETE FROM execution_input_expansions WHERE project_id=:p AND set_id=:s",
-            p=scope[0],
-            s=second["set_id"],
-        )
-    with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        with pytest.raises(StaleInputs) as error:
-            authorize_many(repo, tx, scope[0], [(first["set_id"], False), (second["set_id"], False)])
-        assert error.value.project == scope[0]
-        assert error.value.set_ids == (second["set_id"],)
-        assert not any(key[0] == "execution_inputs" for key in authorization_state(repo, tx).completed)
+def test_generation_cannot_import_a_private_runtime(private):
+    repo, project, command = private
+    ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
+    repo.append_runtime(project, ref, dict(text="internal"), audience="evaluator")
+    bind(repo, project, command.run_id, [dict(purpose="evaluation", ref=ref.model_dump(mode="json"))])
+    with pytest.raises(AccessDenied):
+        bind(repo, project, command.run_id, [dict(purpose="generation", ref=ref.model_dump(mode="json"))])

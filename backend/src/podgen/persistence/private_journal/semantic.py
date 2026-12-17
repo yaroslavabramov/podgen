@@ -6,7 +6,7 @@ from uuid import UUID
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 from podgen.persistence.execution import live, runtime_bindings
 from podgen.persistence.execution.entry_denials import ENTRY_DENIED, selected_entries_denied
 from podgen.persistence.read_authorization import invalidate_publication_facts
@@ -121,7 +121,7 @@ def _sources(repo, tx, project, command, sources, references):
                 raise ContractError("semantic_execution_source_missing")
         if row["denied"]:
             raise AccessDenied()
-        live.authorize_many(repo, tx, project, [(item, False) for item in row["sets"]])
+        live.authorize_many(repo, tx, project, row["sets"])
         if index == 0:
             covered = frozenset(candidates[pos - 1] for pos in row["covered"] or ())
             match = "NULL"
@@ -172,20 +172,6 @@ def publish(repo, tx, project, command):
         existing=prior,
         provenance=provenance,
     )
-    if prior and provenance.entries:
-        # An existing record acquired new ancestors. Its previous readers must
-        # recompile their inputs before relying on those projections again.
-        query(
-            tx,
-            """UPDATE execution_input_expansions x
-                SET owner_versions=x.owner_versions - CAST(:owner AS text)
-                FROM execution_input_resources r
-                WHERE (r.project_id,r.set_id)=(x.project_id,x.set_id)
-                  AND r.owner_project_id=:p AND r.resource_kind='runtime' AND r.identity=:identity""",
-            owner=str(project),
-            p=project,
-            identity=str(result.reference.record_id),
-        )
     from podgen.persistence.publication_scope import AccessChange
 
     # Provenance is read live. Attaching it never changes the immutable body

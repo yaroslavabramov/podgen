@@ -131,7 +131,7 @@ def test_failed_publication_is_atomic_and_project_delete_removes_projection(repo
 def test_blob_withdrawal_deletes_vectors_and_blocks_cached_results_and_rebuild(
     repo, scope, producer, monkeypatch
 ):
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
     from tests.factories import Factory
 
     factory = Factory(repo, *scope, producer).setup()
@@ -145,9 +145,7 @@ def test_blob_withdrawal_deletes_vectors_and_blocks_cached_results_and_rebuild(
         materials(raw), retrieval=profile(), index=StreamingSearchIndex(journal, ref, profile())
     )
     assert search(corpus, "bacteria")["hits"]
-    DependencyLedger(repo).invalidate(
-        factory.project, source.ref, reason="withdraw test source", category="access"
-    )
+    withdraw_source(repo, factory.project, source.ref, reason="withdraw test source")
     with repo.database.transaction() as tx:
         for table in (
             "source_search_documents",
@@ -171,7 +169,7 @@ def test_withdrawal_wins_while_embedding_and_stale_builder_cannot_republish(
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
     from tests.factories import Factory
 
     factory = Factory(repo, *scope, producer).setup()
@@ -197,9 +195,7 @@ def test_withdrawal_wins_while_embedding_and_stale_builder_cannot_republish(
         )
         assert entered.wait(5)
         try:
-            DependencyLedger(repo).invalidate(
-                factory.project, source.ref, reason="withdraw during inference", category="access"
-            )
+            withdraw_source(repo, factory.project, source.ref, reason="withdraw during inference")
         finally:
             release.set()
         with pytest.raises(AccessDenied):

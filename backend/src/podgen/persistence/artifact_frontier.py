@@ -6,16 +6,6 @@ SQL = """
 SELECT r.project_id,r.revision_id,r.artifact_id,r.kind,r.input_refs,r.audience,
     CASE WHEN r.kind='VoiceProfile' THEN r.payload->>'voice_kind' END AS catalog_voice_kind,
     jsonb_build_object(
-        'edges',COALESCE((SELECT jsonb_agg(to_jsonb(e)) FROM artifact_dependencies e
-            WHERE e.project_id=r.project_id AND e.consumer_id=r.revision_id),'[]'::jsonb),
-        'events',COALESCE((SELECT jsonb_agg(d.payload::jsonb
-            ORDER BY (d.payload->>'expected_validity_version')::bigint)
-            FROM dependency_revalidations d WHERE d.project_id=r.project_id AND d.subject_id=r.revision_id
-            AND (d.acceptance_record_id IS NULL OR NOT EXISTS(SELECT 1 FROM revocations v
-                WHERE v.project_id=d.project_id AND v.acceptance_record_id=d.acceptance_record_id))),
-            '[]'::jsonb),
-        'privacy',COALESCE((SELECT jsonb_agg(l.input_id) FROM revalidation_privacy_links l
-            WHERE l.project_id=r.project_id AND l.subject_id=r.revision_id),'[]'::jsonb),
         'blobs',COALESCE((SELECT jsonb_agg(to_jsonb(b)||jsonb_build_object(
             'binding_purpose',a.purpose,
             'access_revoked',EXISTS(SELECT 1 FROM blob_access_revocations v
@@ -37,8 +27,6 @@ FROM artifact_revisions r WHERE r.revision_id=ANY({ids})
 """
 
 
-# Only immutable local input links are a prefetch hint. Revalidation,
-# cross-project inputs and any overflow still follow the complete access graph.
 _WITH_INPUTS = """CAST(:ids AS uuid[]) || ARRAY(
     SELECT l.input_id FROM artifact_revisions root
     JOIN revision_links l ON l.project_id=root.project_id AND l.consumer_id=root.revision_id

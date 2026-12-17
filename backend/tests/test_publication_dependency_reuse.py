@@ -86,26 +86,6 @@ def test_1_20_100_batch_records_authorize_each_external_closure_once(repo, scope
     record_property("batch_dependency_reads", measurements)
 
 
-def test_project_publication_rechecks_provenance_for_generation(repo, scope, monkeypatch):
-    from podgen.persistence.private_journal import semantic_access
-    from tests.support.execution_input_sets import inputs, publish
-
-    project = scope[0]
-    _, run, bound, *_ = inputs(repo, scope)
-    private = publish(repo, project, run, bound, dict(text="restricted"))
-    purposes = []
-    original = semantic_access.authorize_many
-
-    def authorize(reader, tx, project, requests):
-        purposes.append(reader.purpose)
-        return original(reader, tx, project, requests)
-
-    monkeypatch.setattr(semantic_access, "authorize_many", authorize)
-    with pytest.raises(AccessDenied):
-        repo.append_runtime(project, ref(), dict(parent=private.model_dump(mode="json")))
-    assert purposes == ["evaluation", "generation"]
-
-
 def test_unknown_mutation_discards_cached_runtime_topology(repo, scope):
     project, root, secret = scope[0], ref(), ref()
     repo.append_runtime(project, root, dict(text="public"))

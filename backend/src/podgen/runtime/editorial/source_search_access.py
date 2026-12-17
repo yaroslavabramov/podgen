@@ -7,13 +7,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
-from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import authorized_read, read_connection, read_operation
 from podgen.persistence.source_access import authorized_source_hashes
 from podgen.retrieval import RetrievalUnavailable
 
 
-@current_inputs
 def _acquire(repo):
     with read_connection(repo):
         pass
@@ -31,23 +29,10 @@ class IndexAccess:
 
     @contextmanager
     def _locked(self, prepare):
-        from podgen.persistence.execution.inputs import refresh_stale
-        from podgen.persistence.execution.live import StaleInputs
-
         journal = self.journal
-        for attempt in range(3):
-            yielded = False
-            try:
-                with journal.repo.database.transaction() as tx, authorized_read(journal.repo, tx):
-                    self._lock(tx)
-                    result = prepare(tx)
-                    yielded = True
-                    yield tx, result
-                return
-            except StaleInputs as stale:
-                if yielded or attempt == 2:
-                    raise
-                refresh_stale(journal.repo, stale.project, stale.set_ids)
+        with journal.repo.database.transaction() as tx, authorized_read(journal.repo, tx):
+            self._lock(tx)
+            yield tx, prepare(tx)
 
     @contextmanager
     def statement(self, ctes, params):
@@ -69,11 +54,11 @@ class IndexAccess:
                 return hashes, query(tx, sql, **params).mappings().all()
             journal = self.journal
             hashes = set(self.source_hashes)
-            requests = [(journal.execution.sets[self.run_id]["set_id"], True)]
+            requests = [journal.execution.sets[self.run_id]["set_id"]]
             permission, values = source_decision(journal.repo, journal.project, requests, hashes)
             sql = f"""WITH permission AS MATERIALIZED ({permission}),
                     granted AS MATERIALIZED (
-                      SELECT true FROM permission WHERE allowed AND cardinality(stale_sets)=0
+                      SELECT true FROM permission WHERE allowed
                     ), {ctes}
                     SELECT d.*,data.* FROM permission d LEFT JOIN (
                       SELECT true AS present,items.* FROM outcome items
@@ -151,7 +136,6 @@ class IndexAccess:
                 journal.project,
                 bound["set_id"],
                 bindings,
-                action=True,
                 source_hashes=hashes,
             )
             return hashes

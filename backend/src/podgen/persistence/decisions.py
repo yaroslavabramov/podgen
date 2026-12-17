@@ -107,7 +107,6 @@ class AcceptanceLedger:
                 decision=record.decision,
                 body=json_text(record),
             )
-            repo._bump(tx, project_id)
         return record
 
     def revoke(self, project_id, record: RevocationRecord):
@@ -132,7 +131,6 @@ class AcceptanceLedger:
                 a=record.acceptance_record_id,
                 body=json_text(record),
             )
-            repo._bump(tx, project_id)
 
     def current(self, project_id, subject_ref, check_kind):
         repo = self.repo

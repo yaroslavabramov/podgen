@@ -87,19 +87,6 @@ class ScopeAccess:
             seen.add(row["revision_id"])
             for value in row["input_refs"]:
                 self.repo._authorize_artifact(tx, project_id, ArtifactRef.model_validate(value), seen)
-            for edge in facts.artifacts.edges[row["revision_id"]]:
-                facts.artifacts.load([edge["input_id"]])
-                child = facts.artifacts.rows.get(edge["input_id"])
-                if child is None or child["project_id"] != row["project_id"]:
-                    raise AccessDenied()
-                self.repo._authorize_artifact(
-                    tx,
-                    project_id,
-                    ArtifactRef(
-                        artifact_id=child["artifact_id"], revision_id=child["revision_id"], kind=child["kind"]
-                    ),
-                    seen,
-                )
         for link in facts.artifacts.runtime_links[row["revision_id"]]:
             self.repo._runtime(
                 tx,

@@ -4,8 +4,9 @@ import json
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.references import walk_values
+from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one
-from podgen.persistence.execution.inputs import InputRoot, bind, latest, publish_with_refresh
+from podgen.persistence.execution.inputs import InputRoot, bind, latest
 from podgen.persistence.private_journal import metadata_access, state
 from podgen.persistence.private_journal.lineage import lineage
 from podgen.persistence.read_authorization import read_connection
@@ -148,13 +149,15 @@ class ExecutionSession:
         self._head_run, self._head = None, None
         self._bindings.clear()
 
-    def authorize_inputs(self, run_id, *, action=False):
-        from podgen.persistence.execution.reads import authorize_inputs
+    def authorize_inputs(self, run_id):
+        from podgen.persistence.execution.live import authorize
+        from podgen.persistence.read_authorization import read_connection
 
-        return authorize_inputs(self.repo, self, run_id, action=action)
+        with read_connection(self.repo) as tx:
+            return authorize(self.repo, tx, self.project, self.sets[run_id]["set_id"])
 
     def publish(self, operation):
-        return publish_with_refresh(self.repo, self.project, operation)
+        return archive_write(self.repo, self.project, operation)
 
     def remember_physical(self, run_id, root_id, row, snapshot):
         from .physical_turn import descriptor

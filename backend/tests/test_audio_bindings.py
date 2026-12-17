@@ -6,15 +6,13 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import event
 
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
-from podgen.persistence.dependencies import DependencyLedger
-from podgen.persistence.execution.inputs import bind, refresh
+from podgen.persistence.execution.inputs import bind
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal.store import save
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.recording.journal import AudioJournal
-from tests.support.execution_input_sets import isolated_series
 from tests.support.private_journal_core import private as private_fixture
 
 private = private_fixture
@@ -66,7 +64,7 @@ def test_exact_bound_artifact_uses_live_decision_and_ordinary_edges_still_expand
     def observe(conn, cursor, sql, parameters, context, many):
         if "AS access_graph" in sql:
             frontiers.extend(map(str, parameters["ids"]))
-        if "AS stale_sets" in sql:
+        if "AS allowed" in sql:
             decisions.append(parameters)
 
     event.listen(repo.database.engine, "before_cursor_execute", observe)
@@ -81,53 +79,10 @@ def test_exact_bound_artifact_uses_live_decision_and_ordinary_edges_still_expand
             )
             assert frontiers == ([payload["second"]["revision_id"]] * 2 if extra else [])
             assert len(decisions) == 2
-            # Rebuilding a set must collect every dependency even when a
-            # projection has been authorized earlier in this invocation.
-            refresh(repo, project, set_id)
-            assert str(leaf.revision_id) in frontiers
-            DependencyLedger(repo).invalidate(project, leaf, reason="withdrawn", category="access")
+            withdraw_source(repo, project, leaf, reason="withdrawn")
             with pytest.raises(AccessDenied):
                 journal.get("receipt")
             with pytest.raises(AccessDenied):
                 journal.put("later", dict(source=journal.ref("source").model_dump(mode="json")))
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", observe)
-
-
-def test_stale_bindings_rebuild_and_privacy_only_resources_never_grant_a_read(private, producer):
-    journal, payload, _, set_id = _source(private, producer)
-    repo, project = journal.repo, journal.project
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            "DELETE FROM execution_input_expansions WHERE project_id=:p AND set_id=:s",
-            p=project,
-            s=set_id,
-        )
-    assert journal.get("source") == payload
-    series = isolated_series(repo, project, set_id)
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            """UPDATE execution_series_resources SET read_required=false
-            WHERE project_id=:p AND series_id=:s AND resource_kind='artifact'""",
-            p=project,
-            s=series,
-        )
-    seen = []
-
-    def observe(conn, cursor, sql, parameters, context, many):
-        if "AS access_graph" in sql:
-            seen.extend(map(str, parameters["ids"]))
-
-    event.listen(repo.database.engine, "before_cursor_execute", observe)
-    try:
-        assert journal.get("source") == payload
-        assert payload["root"]["revision_id"] in seen
-        with pytest.raises(AccessDenied):
-            repo.get_runtime_many(
-                project,
-                [RuntimeRef(record_id=journal.ref("source").record_id, record_kind="user_input")],
-            )
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", observe)

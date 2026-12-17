@@ -10,7 +10,6 @@ from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import query
-from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import checked_node, read_connection
 
 from . import access, metadata_access
@@ -27,7 +26,6 @@ class Attempt:
     owners: tuple[UUID, ...]
 
 
-@current_inputs
 def authorize_attempts(repo, project, run_id, ids):
     """Include private state changes without archive aliases or blobs."""
     with read_connection(repo) as tx:
@@ -82,7 +80,6 @@ def _turn_rows(tx, project, run_id, ids):
             return
 
 
-@current_inputs
 def _snapshot(repo, project, run_id, ids, turns, directory):
     with read_connection(repo) as tx:
         authorize_attempts(repo, project, run_id, ids)
@@ -115,7 +112,6 @@ def _refs(events):
     return [RuntimeRef(record_kind="tool_execution", record_id=row["record_id"]) for row in events]
 
 
-@current_inputs
 def _event_entries(repo, project, root, cursor, limits, bodies):
     with read_connection(repo) as tx:
         rows = metadata_access.attempt_entries(
@@ -133,7 +129,6 @@ def _event_entries(repo, project, root, cursor, limits, bodies):
         return cursor, rows
 
 
-@current_inputs
 def _project_events(repo, project, run_id, selected, group, rows):
     # A previous batch may have released this operation for a remote
     # object. Only immutable entries can cross that boundary.

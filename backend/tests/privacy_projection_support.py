@@ -9,7 +9,7 @@ from tests.privacy_graph_cases import checksum
 def seed_graph(tx, project, graph):
     artifacts = set()
     runtimes = set()
-    for consumer, source in graph.original | graph.revalidation:
+    for consumer, source in graph.original:
         artifacts.update((consumer, source))
     for runtime, source in graph.runtime_artifacts:
         runtimes.add(runtime)
@@ -42,12 +42,8 @@ def seed_graph(tx, project, graph):
             k=f"{project}/{sha}",
             sha=sha,
         )
-    for table, edges in [
-        ("revision_links", graph.original),
-        ("revalidation_privacy_links", graph.revalidation),
-    ]:
-        for consumer, source in edges:
-            query(tx, f"INSERT INTO {table} VALUES(:p,:c,:i)", p=project, c=consumer, i=source)
+    for consumer, source in graph.original:
+        query(tx, "INSERT INTO revision_links VALUES(:p,:c,:i)", p=project, c=consumer, i=source)
     for runtime in runtimes:
         payload = dict(
             artifacts=[

@@ -8,7 +8,7 @@ from podgen.persistence.private_journal.contracts import Step
 from .publication_sources import resolve
 
 
-def writing_step(phase, *, action):
+def writing_step(phase):
     result = getattr(phase, "semantic_result", None)
     parents, objects, sources = resolve(phase)
     state = {}
@@ -34,7 +34,6 @@ def writing_step(phase, *, action):
         objects=objects,
         state=state,
         physical=phase.physical,
-        action=action,
     )
     if result:
         step.kind = "attempt_output"

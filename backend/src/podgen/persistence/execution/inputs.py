@@ -1,8 +1,5 @@
-"""Trusted input binder. Flat metadata can be rebuilt from immutable roots."""
+"""Append the new source references of a writing run in its publication transaction."""
 
-from functools import partial
-from itertools import batched, groupby
-from operator import itemgetter
 from typing import Literal
 from uuid import uuid4
 
@@ -12,13 +9,17 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, Contract, RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.archive_authorization import archive_write
-from podgen.persistence.database import one, query
+from podgen.persistence.database import json_text, one, query
 
 from ..project_access import LOCK_MEMBER
-from .expansions import previous_resources, store
-from .live import INPUT_BATCH, StaleInputs, authorize
-from .live_query import MANIFEST, STALE_ROOTS_SQL
-from .resources import GenerationBatch, compile_resources
+from .bindings import bind_references
+from .live import authorize
+
+MANIFEST = """
+i.project_id,i.run_id,i.set_id,i.generation,i.identity,
+(SELECT json_agg(r.roots ORDER BY r.generation) FROM execution_input_sets r
+ WHERE r.project_id=i.project_id AND r.run_id=i.run_id AND r.generation<=i.generation) AS pages
+"""
 
 
 class InputRoot(Contract):
@@ -59,18 +60,6 @@ def _restore(row):
     return result
 
 
-def get(tx, project, set_id):
-    row = one(
-        tx,
-        f"SELECT {MANIFEST} FROM execution_input_sets i WHERE i.project_id=:p AND i.set_id=:s",
-        p=project,
-        s=set_id,
-    )
-    if row is None:
-        raise AccessDenied()
-    return _restore(row)
-
-
 def latest(tx, project, run_id):
     row = one(
         tx,
@@ -80,39 +69,6 @@ def latest(tx, project, run_id):
         r=run_id,
     )
     return _restore(row) if row else None
-
-
-def replace_expansion(repo, tx, row, *, batch=None):
-    resources, versions = compile_resources(repo, tx, row["project_id"], row["roots"], batch=batch)
-    query(
-        tx,
-        "UPDATE execution_input_points SET active=false WHERE project_id=:p AND set_id=:s AND active",
-        p=row["project_id"],
-        s=row["set_id"],
-    )
-    # Repairs own a new series. They can share only with earlier repairs of
-    # the same run from this very snapshot, never with an untouched successor.
-    saved = store(tx, row, resources, versions, previous=batch.stored if batch else None)
-    if batch:
-        batch.stored = saved
-
-
-def _extend(repo, tx, row, previous, additions, version):
-    # One reader owns both the live predecessor decision and expansion of
-    # newly referenced outputs. Never reuse this snapshot for another bind.
-    with GenerationBatch(repo, tx, repair=False) as batch:
-        batch.versions[row["project_id"]] = version
-        # A generation addition must not inherit the predecessor's evaluation
-        # grant. Only evaluation-only extensions can share that reader.
-        reader = (
-            repo if any(root["purpose"] == "generation" for root in additions) else batch.reader("all", ())
-        )
-        base = previous_resources(reader, tx, previous)
-        roots = additions if base is not None else row["roots"]
-        resources, versions = compile_resources(
-            repo, tx, row["project_id"], roots, batch=batch, previous=base
-        )
-        store(tx, row, resources, versions, previous=base, additions=additions)
 
 
 def bind(repo, project, run_id, roots, *, resolve_private=None):
@@ -136,7 +92,7 @@ def bind(repo, project, run_id, roots, *, resolve_private=None):
         current = one(
             tx,
             f"""WITH {LOCK_MEMBER}
-            SELECT member.role, (SELECT validity_version FROM projects WHERE project_id=:p) AS version,
+            SELECT member.role,
                    {aliases} AS private, latest.* FROM member CROSS JOIN evaluation_writing_runs w
             LEFT JOIN LATERAL (
                 SELECT {MANIFEST} FROM execution_input_sets i WHERE i.project_id=w.project_id AND i.run_id=w.run_id
@@ -151,26 +107,22 @@ def bind(repo, project, run_id, roots, *, resolve_private=None):
             raise AccessDenied()
         previous = dict(current)
         member = {"role": previous.pop("role")}
-        version, private = previous.pop("version"), previous.pop("private")
+        private = previous.pop("private")
         previous, known = _unpack(previous) if previous["set_id"] else (None, {})
-        return member, (previous, known, version, private)
+        return member, (previous, known, private)
 
     def write(tx, acquired):
-        previous, known, version, private = acquired
+        previous, known, private = acquired
         repo.authorize_project(tx, project, write=True)
         # Purpose is part of the root identity. Promotion to generation must
         # perform its own walk even for an existing evaluation reference.
         requested = _indexed(resolve_private(tx, roots, candidates) if private else roots)
         combined = _ordered(known | requested)
         identity = digest(combined)
-        if previous and previous["identity"] == identity:
-            row = dict(previous)
-            try:
-                authorize(repo, tx, project, row["set_id"], action=True)
-            except StaleInputs:
-                replace_expansion(repo, tx, row)
-                authorize(repo, tx, project, row["set_id"], action=True)
-            return row
+        if previous:
+            authorize(repo, tx, project, previous["set_id"])
+            if previous["identity"] == identity:
+                return previous
         row = dict(
             project_id=project,
             run_id=run_id,
@@ -180,63 +132,15 @@ def bind(repo, project, run_id, roots, *, resolve_private=None):
             roots=combined,
         )
         additions = [requested[key] for key in sorted(requested.keys() - known.keys())]
-        _extend(repo, tx, row, previous, additions, version)
-        authorize(repo, tx, project, row["set_id"], action=True)
+        query(
+            tx,
+            """
+            INSERT INTO execution_input_sets(project_id,run_id,set_id,generation,identity,roots)
+            VALUES(:project_id,:run_id,:set_id,:generation,:identity,CAST(:roots AS json))
+            """,
+            **dict(row, roots=json_text(additions)),
+        )
+        bind_references(repo, tx, row, [InputRoot.model_validate(r) for r in additions])
         return row
 
-    return publish_with_refresh(repo, project, write, acquire=acquire)
-
-
-def publish_with_refresh(repo, project, write, *, acquire=None):
-    """Rebuild stale ancestors before retrying the rolled-back metadata transaction."""
-    retries = {}
-    pending = [(project, write)]
-    while pending:
-        owner, operation = pending[-1]
-        try:
-            if operation is write and acquire is not None:
-                result = archive_write(repo, owner, operation, acquire=acquire)
-            else:
-                result = archive_write(repo, owner, operation)
-        except StaleInputs as stale:
-            stale.check_retries(retries, limit=3)
-            pending.extend(_refresh_jobs(repo, stale.project, stale.set_ids))
-        else:
-            pending.pop()
-            if not pending:
-                return result
-
-
-def _refresh_page(repo, project, set_ids, tx):
-    repo.authorize_project(tx, project)
-    # Another writer may have repaired the list before we acquired the fence.
-    rows = query(tx, STALE_ROOTS_SQL, p=project, sets=list(set_ids))
-    for run_id, generations in groupby(rows.mappings(), key=itemgetter("run_id")):
-        if run_id is None:
-            raise AccessDenied()
-        with GenerationBatch(repo, tx) as batch:
-            for row in generations:
-                replace_expansion(repo, tx, _restore(row), batch=batch)
-
-
-def _refresh_jobs(repo, project, set_ids):
-    for page in batched(set_ids, INPUT_BATCH):
-        yield project, partial(_refresh_page, repo, project, page)
-
-
-def refresh_stale(repo, project, set_ids):
-    for owner, write in _refresh_jobs(repo, project, set_ids):
-        publish_with_refresh(repo, owner, write)
-
-
-def refresh(repo, project, set_id):
-    """Force a complete rebuild from the immutable manifest."""
-
-    def write(tx):
-        repo.authorize_project(tx, project)
-        row = get(tx, project, set_id)
-        # Metadata is derived under current complete rules; no original payload,
-        # root identity or input generation is modified.
-        replace_expansion(repo, tx, row)
-
-    return publish_with_refresh(repo, project, write)
+    return archive_write(repo, project, write, acquire=acquire)

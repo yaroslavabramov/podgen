@@ -58,11 +58,9 @@ def test_boundary_reauthorizes_frozen_references_without_rebuilding_materials(
     guard()
     assert len(checks) == 2
     if withdraw == "fixed":
-        from podgen.persistence.dependencies import DependencyLedger
+        from podgen.persistence.privacy import withdraw_source
 
-        DependencyLedger(repo).invalidate(
-            project, owner.ref, reason="Test fixed plan withdrawal", category="access"
-        )
+        withdraw_source(repo, project, owner.ref, reason="Test fixed plan withdrawal")
     else:
         spec = next(spec for spec in materials.packet.documents if spec.purpose == "primary")
         from podgen.domain.contracts.common import BlobRef

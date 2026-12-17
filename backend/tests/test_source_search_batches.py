@@ -74,7 +74,7 @@ def test_bounded_setup_and_tools_share_decisions_and_keep_separate_rankings(repo
     assert len(claims) == 1 and "INSERT INTO source_search_memberships" in claims[0]
     commits = [sql for sql in startup if "INSERT INTO source_search_document_chunks" in sql]
     assert len(commits) == 2
-    assert all("AS stale_sets" in sql for sql in [*claims, *commits])
+    assert all("AS allowed" in sql for sql in [*claims, *commits])
     assert len(startup) <= 20
     with capture(repo) as reading:
         result = corpus.execute("read_source", dict(source_id="S1", start=0, end=8), read_id="E1")
@@ -256,15 +256,13 @@ def test_publication_waiting_for_withdrawal_reads_the_committed_denial(repo, sco
     from concurrent.futures import ThreadPoolExecutor
     from time import monotonic, sleep
 
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
     from tests.factories import Factory
 
     anchor = Factory(repo, *scope, producer).make(
         "Policy", dict(policy_kind="data", rules=dict(fixture=True))
     )
-    withdrawal = DependencyLedger(repo).invalidate(
-        scope[0], anchor.ref, reason="SYNTHETIC independent byte revocation", category="quality"
-    )
+    withdrawal = withdraw_source(repo, scope[0], anchor.ref, reason="SYNTHETIC independent byte revocation")
     corpus, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
     index = corpus.retrieval.index
     with ThreadPoolExecutor(max_workers=1) as pool:

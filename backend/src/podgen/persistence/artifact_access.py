@@ -5,8 +5,6 @@ from uuid import UUID
 
 from podgen.domain.contracts.common import ArtifactRef, BlobRef
 
-from .dependencies import apply_dispositions
-
 FRONTIER = 64
 
 
@@ -17,12 +15,12 @@ class ArtifactFacts:
         self.reset()
 
     def reset(self):
-        self.rows, self.edges, self.bindings, self.privacy_links = {}, {}, {}, {}
+        self.rows, self.bindings = {}, {}
         self.runtime_links, self.integrity_blobs = {}, {}
         self.missing, self.blocked, self.expanded = set(), set(), set()
         self._pending_denials = deque()
         self.runtime_frontiers = deque()
-        self.children, self.parents, self.local_children = {}, defaultdict(set), {}
+        self.children, self.parents = {}, defaultdict(set)
 
     def row(self, reference):
         self.load([reference.revision_id])
@@ -63,15 +61,6 @@ class ArtifactFacts:
             if identity in self.rows:
                 continue
             self.rows[identity] = row
-            edges = [
-                dict(edge, **{key: UUID(edge[key]) for key in ("project_id", "consumer_id", "input_id")})
-                for edge in graph["edges"]
-            ]
-            self.edges[identity] = apply_dispositions(
-                edges, [dict(payload=payload) for payload in graph["events"]]
-            )
-            links = {UUID(link) for link in graph["privacy"]}
-            self.privacy_links[identity] = links
             self.bindings[identity], self.integrity_blobs[identity] = [], []
             if graph["invalid"]:
                 self._block([identity])
@@ -94,9 +83,6 @@ class ArtifactFacts:
             ]
             self.runtime_frontiers.append((row["project_id"], self.runtime_links[identity]))
             children = {ArtifactRef.model_validate(value).revision_id for value in row["input_refs"]}
-            children.update(edge["input_id"] for edge in self.edges[identity])
-            children.update(links)
-            self.local_children[identity] = {edge["input_id"] for edge in self.edges[identity]} | links
             self.children[identity] = children
             for child in children:
                 self.parents[child].add(identity)
@@ -132,33 +118,12 @@ class ArtifactFacts:
                 for child in self.children.get(identity, ())
                 if child not in visited and child not in self.expanded
             }
-        for parent in visited:
-            owner = self.rows.get(parent, {}).get("project_id")
-            if any(child in self.blocked for child in self.children.get(parent, ())):
-                self._block([parent])
-            if any(
-                self.rows.get(child, {}).get("project_id") != owner
-                for child in self.local_children.get(parent, ())
-            ):
-                self._block([parent])
-        self._propagate()
         self.expanded.update(visited)
 
     def access_references(self, row):
-        """Declared, read-authorized dependencies, without scanning semantic payload.
-
-        The immutable artifact writer records all payload/producer/input artifact
-        refs in input_refs, all payload blob refs in artifact_blobs and all payload
-        runtime refs in runtime_links. Effective edges add current provenance.
-        Inactive privacy-only links are not read grants and are not traversed here.
-        """
+        """References captured when the producer published this revision."""
         identity = row["revision_id"]
         references = [ArtifactRef.model_validate(value) for value in row["input_refs"]]
-        for edge in self.edges[identity]:
-            child = self.rows[edge["input_id"]]
-            references.append(
-                ArtifactRef(**{key: child[key] for key in ("artifact_id", "revision_id", "kind")})
-            )
         from podgen.domain.contracts.common import RuntimeRef
 
         references.extend(

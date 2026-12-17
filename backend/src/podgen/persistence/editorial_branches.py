@@ -184,7 +184,6 @@ class EditorialBranches:
                 fp=fingerprint,
                 body=json_text(dict(state_ref=state.ref.model_dump(mode="json"), event_id=str(event_id))),
             )
-            repo._bump(tx, project_id)
             return state, event_id
 
         return archive_write(repo, project_id, write)

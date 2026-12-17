@@ -170,7 +170,7 @@ def test_ambiguous_review_allows_only_a_budget_checked_technical_retry(repo, set
 
 
 def test_repair_checks_source_access_before_submission(repo, scope, producer, setup_writer):
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
     from tests.factories import Factory
 
     command, loader, text = setup_writer
@@ -185,9 +185,7 @@ def test_repair_checks_source_access_before_submission(repo, scope, producer, se
     provider = FakeProvider(fault="anchor")
     with pytest.raises(RunFailure):
         run(repo, command, loader, provider)
-    DependencyLedger(repo).invalidate(
-        command.project_id, source.ref, category="access", reason="SYNTHETIC withdrawal before repair"
-    )
+    withdraw_source(repo, command.project_id, source.ref, reason="SYNTHETIC withdrawal before repair")
     with pytest.raises(AccessDenied):
         run(repo, command, loader, provider, repair=True)
     assert len(provider.requests) == 2

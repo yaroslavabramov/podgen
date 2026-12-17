@@ -18,7 +18,7 @@ SELECT 'artifact', revision_id::text, 'runtime', record_id::text FROM runtime_li
 WHERE project_id=:project AND privacy_required AND record_id=ANY(CAST(:runtimes AS uuid[]))
 UNION ALL
 SELECT 'input_set',set_id::text,'runtime',identity FROM execution_input_resources
-WHERE project_id=:project AND owner_project_id=:project AND privacy_required
+WHERE project_id=:project AND owner_project_id=:project
  AND resource_kind='runtime' AND identity=ANY(CAST(CAST(:runtimes AS uuid[]) AS text[]))
 """
 # A new record without byte references can only affect privacy through
@@ -39,7 +39,7 @@ FROM unnest({hashes}) AS marked(sha256) JOIN catalog_publications AS p
      jsonb_build_array(jsonb_build_object('blob_ref',jsonb_build_object('sha256',marked.sha256)))
 UNION ALL
 SELECT 'input_set',set_id::text,'blob',binding->>'sha256' FROM execution_input_resources
-WHERE project_id=:project AND owner_project_id=:project AND privacy_required
+WHERE project_id=:project AND owner_project_id=:project
  AND resource_kind='blob' AND binding->>'sha256'=ANY({hashes})
 UNION ALL
 SELECT 'entry',e.entry_id::text,'blob',marked.sha256
@@ -73,9 +73,6 @@ SELECT DISTINCT ON (node_kind, identity) * FROM (
 SELECT 'artifact' AS node_kind, consumer_id::text AS identity, 'artifact' AS source_kind, input_id::text AS source_identity
 FROM revision_links WHERE project_id=:project AND input_id=ANY(CAST(:artifacts AS uuid[]))
 UNION ALL
-SELECT 'artifact', subject_id::text, 'artifact', input_id::text FROM revalidation_privacy_links
-WHERE project_id=:project AND input_id=ANY(CAST(:artifacts AS uuid[]))
-UNION ALL
 SELECT 'runtime', record_id::text, 'artifact', revision_id::text FROM runtime_artifact_refs
 WHERE project_id=:project AND privacy_required AND revision_id=ANY(CAST(:artifacts AS uuid[]))
 UNION ALL
@@ -87,7 +84,7 @@ FROM catalog_publications AS p CROSS JOIN LATERAL jsonb_array_elements(p.config-
 WHERE p.project_id=:project AND p.revision_id=ANY(CAST(:artifacts AS uuid[]))
 UNION ALL
 SELECT 'input_set',set_id::text,'artifact',identity FROM execution_input_resources
-WHERE project_id=:project AND owner_project_id=:project AND privacy_required
+WHERE project_id=:project AND owner_project_id=:project
  AND resource_kind='artifact' AND identity=ANY(CAST(CAST(:artifacts AS uuid[]) AS text[]))
 UNION ALL
 {_RUNTIME_EDGES}

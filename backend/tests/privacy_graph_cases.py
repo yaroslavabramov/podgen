@@ -7,7 +7,6 @@ from uuid import UUID
 @dataclass
 class Graph:
     original: set = field(default_factory=set)  # (consumer artifact, input artifact)
-    revalidation: set = field(default_factory=set)
     runtime_artifacts: set = field(default_factory=set)  # (runtime, input artifact)
     runtime_inputs: set = field(default_factory=set)  # (runtime, input runtime)
     artifact_runtimes: set = field(default_factory=set)  # (artifact, input runtime)
@@ -19,7 +18,7 @@ class Graph:
         artifacts, runtimes, hashes = set(artifacts), set(runtimes), set()
         while True:
             before = (len(artifacts), len(runtimes), len(hashes))
-            artifacts.update(c for c, source in self.original | self.revalidation if source in artifacts)
+            artifacts.update(c for c, source in self.original if source in artifacts)
             runtimes.update(r for r, source in self.runtime_artifacts if source in artifacts)
             runtimes.update(r for r, source in self.runtime_inputs if source in runtimes)
             runtimes.update(r for r, sha in self.runtime_blobs if sha in hashes)
@@ -34,7 +33,7 @@ class Graph:
     def expand(self, args):
         found = {}
         for source_kind, input_key, target_kind, edges in (
-            ("artifact", "artifacts", "artifact", self.original | self.revalidation),
+            ("artifact", "artifacts", "artifact", self.original),
             ("artifact", "artifacts", "runtime", self.runtime_artifacts),
             ("runtime", "runtimes", "runtime", self.runtime_inputs),
             ("runtime", "runtimes", "artifact", self.artifact_runtimes),

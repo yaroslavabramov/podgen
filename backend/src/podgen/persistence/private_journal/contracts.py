@@ -51,7 +51,6 @@ class Step:
     views: tuple = ()
     objects: dict[str, PrivateBytes] = field(default_factory=dict)
     parents: tuple = ()
-    action: bool = False
     semantic_result: SemanticResult | None = None
     remaining_before_submit: int | None = None
     usage: dict[UUID, dict[str, int]] = field(default_factory=dict)

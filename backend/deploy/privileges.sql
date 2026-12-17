@@ -14,20 +14,17 @@ GRANT USAGE ON SCHEMA public TO podgen_api, podgen_worker, podgen_operator, podg
 
 -- API, generation and account operations share immutable publication inputs, references and visibility proofs.
 GRANT SELECT ON
-  projects, project_members, episodes, artifacts, artifact_revisions, artifact_dependencies,
+  projects, project_members, episodes, artifacts, artifact_revisions,
   revision_links, artifact_blobs, blobs, blob_access_revocations, media_block_hashes,
   acceptance_records, branch_heads, catalog_publications, catalog_references, catalog_revocations,
-  revocations, invalidations, dependency_revalidations, revalidation_privacy_links,
+  revocations, invalidations,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   operational_records, task_input_heads, evaluator_blob_classifications, evaluator_protected_hashes,
   protected_byte_hashes, semantic_execution_links, episode_production_runs, episode_production_events,
   episode_milestones, hosted_research_heads, evaluation_writing_runs, writing_outcome_validations,
   execution_entries, writing_usage, execution_attempt_states, execution_step_states,
-  execution_input_sets, execution_input_resources, execution_input_expansions,
-  execution_input_points, execution_series_resources, execution_series_exceptions,
-  execution_unmatched_series_bindings,
+  execution_input_sets, execution_input_resources, writing_bindings,
   execution_record_withdrawals, execution_entry_denials,
-  execution_binding_exceptions, execution_unmatched_bindings, execution_dependency_changes,
   web_workspaces, web_episodes, web_commands, web_auditions,
   web_spend_control, alembic_version
   TO podgen_api, podgen_worker, podgen_operator;
@@ -39,10 +36,10 @@ GRANT SELECT (project_id, sha256, media_type, byte_length, storage_key, first_en
 GRANT SELECT ON execution_objects TO podgen_worker, podgen_operator;
 
 -- Provisioning and approved profile publication require the same immutable writer as generation.
-GRANT INSERT ON artifacts, artifact_revisions, revision_links, artifact_dependencies,
+GRANT INSERT ON artifacts, artifact_revisions, revision_links,
   catalog_references
   TO podgen_api, podgen_worker, podgen_operator;
-GRANT UPDATE (validity_version) ON projects TO podgen_api, podgen_worker, podgen_operator, podgen_catalog;
+GRANT UPDATE (project_id) ON projects TO podgen_api, podgen_worker, podgen_operator, podgen_catalog;
 GRANT SELECT, INSERT ON web_workspace_presets TO podgen_api, podgen_operator;
 
 -- FOR SHARE and FOR UPDATE require update permission on at least one column.
@@ -75,13 +72,6 @@ GRANT INSERT ON projects, project_members, web_memberships, web_workspaces, web_
   web_episodes, web_auditions, episode_production_runs TO podgen_api;
 GRANT INSERT ON web_security_events TO podgen_api, podgen_operator;
 
--- A reader can be first to encounter a stale dependency list after revalidation.
--- Rebuild only the derived projection and its trigger-maintained exceptions.
--- The API cannot write the immutable manifests, entries, or withdrawals.
-GRANT INSERT ON execution_series_resources TO podgen_api, podgen_worker;
-GRANT INSERT, DELETE ON execution_series_exceptions TO podgen_api, podgen_worker;
-GRANT INSERT, DELETE, UPDATE (active) ON execution_input_points TO podgen_api, podgen_worker;
-GRANT INSERT, UPDATE (owner_versions,resource_hash) ON execution_input_expansions TO podgen_api, podgen_worker;
 -- Only the publisher can commit an outcome and its validation.
 GRANT INSERT ON writing_outcome_validations TO podgen_worker;
 
@@ -91,7 +81,7 @@ GRANT INSERT ON evaluator_blob_classifications, evaluator_protected_hashes,
   runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, semantic_execution_links,
   hosted_research_heads, evaluation_writing_runs, execution_entries, writing_usage,
   execution_objects, execution_attempt_states, execution_step_states,
-  execution_input_sets TO podgen_worker;
+  execution_input_sets, writing_bindings TO podgen_worker;
 GRANT UPDATE ON hosted_research_heads, evaluation_writing_runs, writing_usage, execution_attempt_states,
   execution_step_states TO podgen_worker;
 GRANT SELECT, INSERT ON source_search_documents, source_search_document_chunks,
@@ -116,8 +106,7 @@ GRANT SELECT ON projects, project_members, blobs, blob_access_revocations, media
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   semantic_execution_links, evaluator_blob_classifications, evaluator_protected_hashes,
   protected_byte_hashes, execution_record_withdrawals, execution_entry_denials, revision_links,
-  artifact_blobs, catalog_publications, execution_entries, execution_input_resources,
-  revalidation_privacy_links TO podgen_catalog;
+  artifact_blobs, catalog_publications, execution_entries, execution_input_resources TO podgen_catalog;
 GRANT INSERT ON runtime_records, runtime_links, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs,
   blobs, media_block_hashes, evaluator_blob_classifications, evaluator_protected_hashes TO podgen_catalog;
 GRANT SELECT, INSERT ON web_voice_samples, web_voice_catalog, web_voice_catalog_revocations TO podgen_catalog;

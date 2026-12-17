@@ -8,7 +8,6 @@ from .common import (
     ArtifactRef,
     BlobRef,
     Contract,
-    DependencyDisposition,
     Failure,
     NonNegativeInt,
     PositiveInt,
@@ -119,22 +118,6 @@ class RevocationRecord(Contract):
     reason_code: Text
     basis_refs: list[ArtifactRef]
     reviewer_ref: ProducerRef
-    created_at: Timestamp
-
-
-class RevalidationAuthority(Contract):
-    kind: Literal["acceptance_record", "integration_event"]
-    record_id: UUID
-
-
-class DependencyRevalidationEvent(Contract):
-    event_id: UUID
-    subject_ref: ArtifactRef
-    assessment_ref: ArtifactRef
-    authority: RevalidationAuthority
-    dispositions: list[DependencyDisposition]
-    expected_validity_version: NonNegativeInt
-    policy_ref: ArtifactRef
     created_at: Timestamp
 
 

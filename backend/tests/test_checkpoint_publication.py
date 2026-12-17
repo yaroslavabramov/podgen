@@ -11,7 +11,7 @@ from sqlalchemy import event
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import query
-from podgen.persistence.dependencies import DependencyLedger
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal import store as writer
 from podgen.persistence.private_journal.objects import prepare
 from podgen.runtime.editorial.journal import WritingJournal
@@ -136,9 +136,7 @@ def test_parent_denial_at_commit_prevents_publication(private, scope, producer, 
     writer.save(WritingJournal(repo, project), parent)
 
     policy = Factory(repo, *scope, producer).make("Policy", dict(policy_kind="audio", rules={}))
-    reason = DependencyLedger(repo).invalidate(
-        project, policy.ref, reason="test revocation", category="quality"
-    )
+    reason = withdraw_source(repo, project, policy.ref, reason="test revocation")
 
     def revoke():
         with repo.database.transaction() as tx:

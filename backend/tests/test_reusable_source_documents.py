@@ -247,7 +247,7 @@ def test_persisted_pages_survive_corpus_growth_and_document_reuse(repo, scope):
 def test_withdrawal_purges_shared_chunks_and_blocks_every_run_and_stale_builder(
     repo, scope, producer, withdrawn_dependency
 ):
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
     from tests.factories import Factory
 
     factory = Factory(repo, *scope, producer).setup()
@@ -261,7 +261,7 @@ def test_withdrawal_purges_shared_chunks_and_blocks_every_run_and_stale_builder(
     first = build(journal, ref, {"S1": doc}, network)
     second = build(journal, ref, {"S4": doc}, network)
     saved = second.search(search_args())
-    DependencyLedger(repo).invalidate(scope[0], source.ref, reason="withdraw original", category="access")
+    withdraw_source(repo, scope[0], source.ref, reason="withdraw original")
     for table in (
         "source_search_documents",
         "source_search_document_chunks",
@@ -313,7 +313,7 @@ def test_withdrawal_commits_during_inference_and_prevents_shared_chunk_publicati
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
     from tests.factories import Factory
 
     factory = Factory(repo, *scope, producer).setup()
@@ -333,9 +333,7 @@ def test_withdrawal_commits_during_inference_and_prevents_shared_chunk_publicati
         future = executor.submit(build, journal, ref, {"S1": doc}, PausedModels())
         assert entered.wait(5)
         try:
-            DependencyLedger(repo).invalidate(
-                scope[0], source.ref, reason="withdraw during inference", category="access"
-            )
+            withdraw_source(repo, scope[0], source.ref, reason="withdraw during inference")
         finally:
             release.set()
         with pytest.raises(AccessDenied):

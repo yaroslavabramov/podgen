@@ -29,11 +29,10 @@ def authorize_closure(repo, facts, project, references, *, artifacts=None):
             )
     sets.update(semantic)
     if sets:
-        requests = [(identity, False) for identity in sets]
         if semantic and artifacts and max(len(artifacts), len(sets)) <= INPUT_BATCH:
             facts.bound_artifacts.update(
-                authorize_with_artifacts(repo, facts.tx, project, requests, semantic, artifacts)
+                authorize_with_artifacts(repo, facts.tx, project, sets, semantic, artifacts)
             )
         else:
-            authorize_many(repo, facts.tx, project, requests)
+            authorize_many(repo, facts.tx, project, sets)
     facts.checked_provenance.update(key for key in visited if key in facts.rows)

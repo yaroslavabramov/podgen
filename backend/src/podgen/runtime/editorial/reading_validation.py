@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
+from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import json_text, one
-from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.read_authorization import read_connection
 from podgen.runtime.editorial.contracts import run_manifest_ref
 
@@ -163,7 +163,7 @@ def complete(journal, run_id, manifest, outcome, script, reports, terminal_round
         )
         _save(tx, journal, validated)
 
-    publish_with_refresh(journal.repo, journal.project, publish)
+    archive_write(journal.repo, journal.project, publish)
     return validated
 
 

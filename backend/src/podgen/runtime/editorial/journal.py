@@ -7,8 +7,8 @@ from uuid import UUID, uuid4, uuid5
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
+from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import query
-from podgen.persistence.execution.inputs import publish_with_refresh
 from podgen.persistence.project_access import require_evaluation
 from podgen.persistence.runtime_records import append_runtime
 from podgen.persistence.session_locks import session_locks
@@ -152,7 +152,7 @@ class WritingJournal:
         # A new manifest can reuse private accepted plan/script outputs whose
         # disposable input expansion predates the new blob. Refresh outside
         # the failed snapshot using the existing input owner's bounded retry.
-        publish_with_refresh(self.repo, self.project, write)
+        archive_write(self.repo, self.project, write)
         return manifest
 
     def status(self, run_id, status, failure=None):

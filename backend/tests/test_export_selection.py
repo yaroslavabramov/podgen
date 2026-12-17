@@ -8,8 +8,6 @@ from sqlalchemy import event
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
-from podgen.persistence.execution.live import StaleInputs
-from podgen.persistence.private_journal import archive_pages
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.model_turns import TurnJournal
@@ -129,27 +127,3 @@ def test_final_check_rejects_late_local_withdrawal_and_preserves_previous_export
     assert (folder / "run.json").read_bytes() == b"previous complete summary"
     assert (folder / "inputs.json").read_bytes() == b"previous complete inputs"
     assert not list(tmp_path.glob(".export-stage-*"))
-
-
-def test_archive_refreshes_stale_inputs_after_releasing_its_snapshot(archive, monkeypatch):
-    journal, run_id = archive
-    root = journal.invocation(run_id, "draft")
-    original = archive_pages.authorize_history
-    refreshed = []
-    identity = uuid4()
-
-    def once(*args):
-        if not refreshed:
-            raise StaleInputs(journal.project, [identity])
-        return original(*args)
-
-    def refresh(repo, project, ids):
-        assert repo is journal.repo and project == journal.project
-        state = repo._read_authorization.get()
-        assert state is None or state.transaction is None
-        refreshed.extend(ids)
-
-    monkeypatch.setattr(archive_pages, "authorize_history", once)
-    monkeypatch.setattr("podgen.persistence.execution.inputs.refresh_stale", refresh)
-    assert sum(map(len, archive_pages.event_pages(journal, root))) == 69
-    assert refreshed == [identity]

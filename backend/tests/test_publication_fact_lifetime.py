@@ -12,9 +12,7 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.classification import classify_evaluator
 from podgen.persistence.database import json_text, query
-from podgen.persistence.dependencies import DependencyLedger
-from podgen.persistence.execution.resources import compile_resources
-from podgen.persistence.privacy import revoke_content
+from podgen.persistence.privacy import revoke_content, withdraw_source
 from podgen.persistence.private_journal.contracts import SemanticResult, Step
 from podgen.persistence.private_journal.semantic import publish as publish_semantic
 from podgen.persistence.private_journal.store import save
@@ -23,7 +21,6 @@ from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_publication import append_evaluation_batch
 from podgen.persistence.runtime_records import append_runtime
 from podgen.runtime.editorial.journal import WritingJournal
-from tests.support.execution_parent_privacy import exchange as exchange
 from tests.support.private_journal_privacy import private_scope as private_scope
 
 
@@ -47,9 +44,7 @@ def event(repo, project, producer):
         producer=producer,
         operation_id=uuid4(),
     )
-    return DependencyLedger(repo).invalidate(
-        project, owner.ref, reason="SYNTHETIC event witness", category="quality"
-    )
+    return withdraw_source(repo, project, owner.ref, reason="SYNTHETIC event witness")
 
 
 @pytest.mark.parametrize("publication", ["scalar", "batch"])
@@ -209,51 +204,6 @@ def test_savepoint_rollback_restores_access_after_a_denial(repo, scope, producer
     archive_write(repo, project, write)
 
 
-@pytest.mark.parametrize("kind", ["artifact", "runtime"])
-def test_compiled_resources_include_only_requested_roots_after_unrelated_warm_reads(
-    repo, scope, producer, kind
-):
-    project, public = scope[0], generation(repo)
-    references, blobs = [], []
-    for body in (b"SYNTHETIC unrelated A", b"SYNTHETIC requested B"):
-        value = blob(repo, project, body)
-        blobs.append(value)
-        if kind == "runtime":
-            ref = reference()
-            repo.append_runtime(project, ref, dict(blob=value.model_dump(mode="json")))
-        else:
-            ref = repo.create(
-                project,
-                "Policy",
-                dict(policy_kind="data", rules=dict(blob=value.model_dump(mode="json"))),
-                producer=producer,
-                operation_id=uuid4(),
-            ).ref
-        references.append(ref)
-    unrelated, requested = references
-
-    def write(tx):
-        with authorized_read(public, tx):
-            for reader in (repo, public):
-                if kind == "runtime":
-                    reader._runtime(tx, project, unrelated)
-                else:
-                    reader._authorize_artifact(tx, project, unrelated)
-                reader._check_blob(tx, project, blobs[0])
-            resources, _ = compile_resources(
-                repo, tx, project, [dict(purpose="generation", ref=requested.model_dump(mode="json"))]
-            )
-            expected = str(requested.record_id if kind == "runtime" else requested.revision_id)
-            for purpose in ("evaluation", "generation"):
-                rows = [row for row in resources if row["purpose"] == purpose]
-                assert {row["identity"] for row in rows if row["resource_kind"] == kind} == {expected}
-                assert {row["identity"] for row in rows if row["resource_kind"] == "blob"} == {
-                    blobs[1].storage_key
-                }
-
-    archive_write(repo, project, write)
-
-
 def test_metadata_only_evaluator_record_protects_existing_forward_consumer(repo, scope):
     project = scope[0]
     root, consumer = reference(), reference()
@@ -347,7 +297,7 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
     checks, original = [], semantic_access.authorize_many
 
     def authorize(reader, tx, project, requests):
-        checks.extend(set_id for set_id, _ in requests)
+        checks.extend(requests)
         return original(reader, tx, project, requests)
 
     monkeypatch.setattr(semantic_access, "authorize_many", authorize)
@@ -361,94 +311,6 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
         assert checks == [case.bound["set_id"]]
 
     archive_write(case.repo, case.project, write)
-
-
-def test_runtime_controls_added_after_insert_invalidate_incomplete_parent_privacy(exchange, monkeypatch):
-    from podgen.persistence.execution import parents
-    from tests.support.legacy_execution import store
-
-    saved = exchange
-    ref = reference()
-    payload = dict(
-        contract="model-invocation-event-v1",
-        invocation_id=str(saved.invocation_id),
-        event_kind="failure",
-        request_ref=saved.root_request.model_dump(mode="json"),
-        data=dict(
-            source_turn_index=0,
-            source_turn_id=str(saved.physical_id),
-            turn_request_ref=saved.request.model_dump(mode="json"),
-        ),
-    )
-    insert, one = store.insert_rows, parents.one
-    checks = []
-
-    def count(tx, sql, **params):
-        if ref.record_id in params.get("records", ()):
-            checks.append(sql)
-        return one(tx, sql, **params)
-
-    def warm_incomplete(tx, table, rows, **options):
-        insert(tx, table, rows, **options)
-        if table == "runtime_records" and any(row["record_id"] == ref.record_id for row in rows):
-            saved.repo._runtime(tx, saved.project, ref)
-            assert len(checks) == 1
-
-    monkeypatch.setattr(parents, "one", count)
-    monkeypatch.setattr(store, "insert_rows", warm_incomplete)
-
-    def write(tx):
-        store.append(
-            saved.repo,
-            tx,
-            saved.project,
-            saved.run_id,
-            saved.bound["set_id"],
-            [(ref, payload, False)],
-            [],
-        )
-        # The pre-edge successful decision must not bypass the complete parent check.
-        saved.repo._runtime(tx, saved.project, ref)
-        assert len(checks) == 2
-
-    archive_write(saved.repo, saved.project, write)
-
-
-def test_direct_parent_privacy_cache_hit_after_savepoint_rollback_rechecks_withdrawal(
-    exchange, producer, monkeypatch
-):
-    from podgen.persistence.execution import parents
-
-    saved = exchange
-    witness = event(saved.repo, saved.project, producer)
-    original, checks = parents.one, []
-
-    def count(tx, sql, **params):
-        checks.append(sql)
-        return original(tx, sql, **params)
-
-    monkeypatch.setattr(parents, "one", count)
-
-    def write(tx):
-        with pytest.raises(RuntimeError, match="rollback parent check"):
-            with tx.begin_nested():
-                parents.authorize_parents(saved.repo, tx, saved.project, [saved.request.record_id])
-                assert len(checks) == 1
-                raise RuntimeError("rollback parent check")
-        query(
-            tx,
-            """INSERT INTO execution_record_withdrawals(project_id,record_id,event_id,reason)
-            VALUES(:p,:r,:event,'SYNTHETIC withdrawal after savepoint rollback')""",
-            p=saved.project,
-            r=saved.request.record_id,
-            event=witness,
-        )
-        # No checked_node/access_facts call may repair the state before this direct fast path.
-        with pytest.raises(AccessDenied):
-            parents.authorize_parents(saved.repo, tx, saved.project, [saved.request.record_id])
-        assert len(checks) == 2
-
-    archive_write(saved.repo, saved.project, write)
 
 
 def test_private_checkpoint_protection_invalidates_warm_generic_alias_facts(private_scope, monkeypatch):

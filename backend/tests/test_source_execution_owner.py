@@ -24,8 +24,8 @@ def test_execution_source_views_keep_identity_and_fresh_authorization(research_m
     def public():
         pytest.fail("execution locator returned to the generic material graph")
 
-    def authorize(current, *, action=False):
-        calls.append((current, action))
+    def authorize(current):
+        calls.append(current)
         if not allowed:
             raise AccessDenied()
 
@@ -40,7 +40,7 @@ def test_execution_source_views_keep_identity_and_fresh_authorization(research_m
     allowed = False
     with pytest.raises(AccessDenied):
         corpus.locate(locator)
-    assert calls == [(run, True), (run, True)]
+    assert calls == [run, run]
 
 
 def test_indexed_search_does_not_hold_a_source_snapshot_during_inference(repo, scope, producer, monkeypatch):

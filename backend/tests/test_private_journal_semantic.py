@@ -10,9 +10,9 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
-from podgen.persistence.dependencies import DependencyLedger
-from podgen.persistence.execution.inputs import bind, refresh
-from podgen.persistence.execution.live import StaleInputs, authorize
+from podgen.persistence.execution.inputs import bind
+from podgen.persistence.execution.live import authorize
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal import semantic
 from podgen.persistence.private_journal.contracts import SemanticResult
 from podgen.persistence.private_journal.objects import prepare
@@ -146,7 +146,7 @@ def test_semantic_link_failure_rolls_back_result_completion_and_entry(private):
 def test_single_producing_set_checks_every_receipt_for_revocation(private, scope, producer):
     repo, project, _, completed, result, obj = setup_result(private)
     policy = Factory(repo, *scope, producer).make("Policy", dict(policy_kind="audio", rules={}))
-    reason = DependencyLedger(repo).invalidate(project, policy.ref, reason="revoked", category="quality")
+    reason = withdraw_source(repo, project, policy.ref, reason="revoked")
     save(WritingJournal(repo, project), completed)
     with runtime_graph(repo):
         assert repo.get_runtime(project, result)
@@ -213,26 +213,6 @@ def test_only_exact_live_evaluation_bindings_discharge_result_edges(private, mon
     payload.update(input=author, extra=extra.model_dump(mode="json"))
     save(WritingJournal(repo, project), completed)
     assert checked == [extra]
-
-
-def test_late_provenance_invalidates_certified_readers(private):
-    repo, project, prepared, completed, result, _ = setup_result(private)
-    payload = dict(stage="draft", value="SYNTHETIC previously plain record")
-    repo.append_runtime(project, result, payload, audience="evaluator")
-    prior = bind(
-        repo, project, prepared.run_id, [dict(purpose="evaluation", ref=result.model_dump(mode="json"))]
-    )
-    save(
-        WritingJournal(repo, project),
-        replace(completed, semantic_result=replace(completed.semantic_result, payload=payload)),
-    )
-    with repo.database.read_transaction() as tx:
-        with pytest.raises(StaleInputs):
-            authorize(repo, tx, project, prior["set_id"])
-        assert authorize(repo, tx, project, prepared.input_set_id)
-    refresh(repo, project, prior["set_id"])
-    with repo.database.read_transaction() as tx:
-        assert authorize(repo, tx, project, prior["set_id"])
 
 
 def test_semantic_private_reference_requires_declared_provenance(private):

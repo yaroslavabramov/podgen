@@ -113,7 +113,7 @@ class Publication:
 
         from .step import writing_step
 
-        step = writing_step(self, action=guard is not None)
+        step = writing_step(self)
         from podgen.domain.errors import RunFailure
 
         failure = None

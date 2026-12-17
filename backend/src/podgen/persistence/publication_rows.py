@@ -4,14 +4,13 @@ from datetime import datetime, timezone
 from itertools import zip_longest
 from uuid import UUID
 
-from sqlalchemy import column, literal, table, update
+from sqlalchemy import literal
 
 from podgen.domain.canonical import content_hash, digest, sorted_refs
 from podgen.domain.contracts.common import ArtifactRef, BlobRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.domain.references import LINEAGE_FIELDS, check_subtype
+from podgen.domain.references import check_subtype
 
-from .artifact_policy import CONFIG_KINDS
 from .batch_insert import insert_pages
 from .database import json_text
 
@@ -24,7 +23,6 @@ TABLES = (
     "artifacts",
     "artifact_revisions",
     "revision_links",
-    "artifact_dependencies",
     "artifact_blobs",
     "runtime_links",
     "catalog_references",
@@ -96,7 +94,7 @@ def compile_node(repo, tx, project, node, ref, payload, producer, inputs, prepar
         reference_policy=node.reference_policy,
     )
     groups["artifact_revisions"].append(row)
-    for target, fields, owner in refs.values():
+    for target, _, owner in refs.values():
         if owner["project_id"] != project:
             publication = repo._publication(tx, project, owner)
             groups["catalog_references"].append(
@@ -110,39 +108,6 @@ def compile_node(repo, tx, project, node, ref, payload, producer, inputs, prepar
         groups["revision_links"].append(
             dict(project_id=project, consumer_id=ref.revision_id, input_id=target.revision_id)
         )
-        relations = {
-            "lineage"
-            if field in LINEAGE_FIELDS
-            or node.kind == "SourceRevision"
-            and target.artifact_id == ref.artifact_id
-            and field == "input_refs"
-            else "applies_policy"
-            if target.kind in CONFIG_KINDS
-            else "uses_content"
-            for field in fields
-        }
-        for relation in sorted(relations):
-            groups["artifact_dependencies"].append(
-                dict(
-                    project_id=project,
-                    consumer_id=ref.revision_id,
-                    input_id=target.revision_id,
-                    relation=relation,
-                    selector={},
-                )
-            )
-        if fields & LINEAGE_FIELDS and node.kind in ("ScriptRevision", "ResearchNote", "StoryPlan"):
-            for inherited in inputs.edges(target):
-                if inherited["relation"] != "lineage":
-                    groups["artifact_dependencies"].append(
-                        dict(
-                            project_id=project,
-                            consumer_id=ref.revision_id,
-                            input_id=inherited["input_id"],
-                            relation=inherited["relation"],
-                            selector={},
-                        )
-                    )
     for path, blob in blobs:
         groups["artifact_blobs"].append(
             dict(
@@ -169,7 +134,6 @@ def compile_node(repo, tx, project, node, ref, payload, producer, inputs, prepar
 def encoded(table, rows):
     columns = {
         "artifact_revisions": ("payload", "input_refs", "producer"),
-        "artifact_dependencies": ("selector",),
     }.get(table, ())
     return [dict(row, **{key: json_text(row[key]) for key in columns}) for row in rows], columns
 
@@ -183,19 +147,9 @@ def _relation_pages(name, group):
     yield from insert_pages(name, values, json_columns=columns)
 
 
-def publish_relations(tx, project, groups, count):
+def publish_relations(tx, groups):
     """All independent links reference already inserted parents."""
-    projects = table("projects", column("project_id"), column("validity_version"))
-    advance = (
-        update(projects)
-        .where(projects.c.project_id == project)
-        .values(validity_version=projects.c.validity_version + count)
-    )
     pages = [_relation_pages(name, groups[name]) for name in TABLES[2:] if groups[name]]
-    if not pages:
-        tx.execute(advance)
-        return
-    for index, page in enumerate(zip_longest(*pages)):
-        statements = [statement for statement in page if statement is not None]
-        main = advance if index == 0 else statements.pop()
-        tx.execute(main.add_cte(*(statement.cte() for statement in statements)))
+    for page in zip_longest(*pages):
+        main, *others = [statement for statement in page if statement is not None]
+        tx.execute(main.add_cte(*(statement.cte() for statement in others)))

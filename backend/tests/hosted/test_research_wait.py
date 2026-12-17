@@ -9,7 +9,7 @@ from podgen.episodes.production import providers
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.episodes.production.topic import initial_research_id
 from podgen.persistence.database import query
-from podgen.persistence.dependencies import DependencyLedger
+from podgen.persistence.privacy import withdraw_source
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.transport import Response
 from podgen.web.commands import pause
@@ -142,9 +142,7 @@ def test_revoked_receipt_after_claim_stops_the_timer_before_http(waiting, produc
         producer=producer,
         operation_id=uuid4(),
     )
-    event = DependencyLedger(child.repo).invalidate(
-        child.project, anchor.ref, reason="Withdrawal after scheduler claim", category="quality"
-    )
+    event = withdraw_source(child.repo, child.project, anchor.ref, reason="Withdrawal after scheduler claim")
     with child.repo.database.transaction() as tx:
         query(
             tx,

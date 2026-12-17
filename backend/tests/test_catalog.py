@@ -232,11 +232,9 @@ def test_revoked_published_audition_cannot_be_read_through_another_publication(c
     alias = f.make("ModelProfile", f.model.payload | {"model_id": "synthetic-audition-alias"})
     resolver.publish(f.project, alias.ref, [tenant], published_assets=[asset])
     assert resolver.read_published_asset(tenant, alias.ref, blob.sha256, role="evaluator")
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
 
-    DependencyLedger(f.repo).invalidate(
-        f.project, f.model.ref, category="access", reason="SYNTHETIC audition withdrawal"
-    )
+    withdraw_source(f.repo, f.project, f.model.ref, reason="SYNTHETIC audition withdrawal")
     with pytest.raises(AccessDenied):
         resolver.read_published_asset(tenant, alias.ref, blob.sha256, role="evaluator")
 
@@ -299,9 +297,7 @@ def test_exact_nonempty_companion_combination_and_private_scope_projection(catal
     for companions in ([], [companion.ref, extra.ref]):
         with pytest.raises(ContractError, match="profile_not_qualified_for_cell"):
             resolver.resolve_for_cell(tenant, f.model.ref, companion_profile_refs=companions, **kwargs)
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
 
-    DependencyLedger(f.repo).invalidate(
-        f.project, companion.ref, category="access", reason="SYNTHETIC companion privacy"
-    )
+    withdraw_source(f.repo, f.project, companion.ref, reason="SYNTHETIC companion privacy")
     assert resolver.qualification(tenant, f.model.ref)["qualified_scopes"] == []

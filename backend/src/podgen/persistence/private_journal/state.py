@@ -6,14 +6,12 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
 from podgen.persistence.execution import live
 from podgen.persistence.execution.entry_denials import ENTRY_DENIED
-from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import read_connection
 
 from . import access, metadata_access
 from .current_state import identity_row as identity_row
 
 
-@current_inputs
 def head(repo, project, run_id):
     with read_connection(repo) as tx:
         row = one(
@@ -53,7 +51,6 @@ def head(repo, project, run_id):
         return {key: value for key, value in row.items() if key not in ("reader_role", "denied")}
 
 
-@current_inputs
 def facts(repo, project, run_id, *, attempt_id=None, step_id=None):
     with read_connection(repo) as tx:
         restriction = " AND e.step_id=:step" if step_id is not None else ""

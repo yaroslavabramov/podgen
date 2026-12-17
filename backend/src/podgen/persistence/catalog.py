@@ -51,7 +51,6 @@ class ConfigRefResolver:
                 actor=repo.actor_id,
                 time=publication.created_at,
             )
-            repo._bump(tx, project_id)
             return publication
 
     def revoke(self, project_id, publication_id, reason):
@@ -73,7 +72,6 @@ class ConfigRefResolver:
                 why=reason,
                 time=timestamp(),
             )
-            repo._bump(tx, project_id)
 
     def resolve(self, consumer_project, ref, *, expected_kind, expected_subtype=None):
         if ref.kind != expected_kind or expected_kind not in CONFIG_KINDS:

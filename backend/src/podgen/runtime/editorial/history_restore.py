@@ -2,7 +2,6 @@
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.private_journal import access, metadata_access
 from podgen.persistence.read_authorization import read_connection
 
@@ -52,7 +51,6 @@ def records(journal, root, fields, *, restore=None):
         cursor = rows[-1]["revision"]
 
 
-@current_inputs
 def _private_page(repo, project, root, projection, cursor, end):
     """Refresh stale input membership before releasing any of this page to the iterator."""
     with read_connection(repo) as tx:

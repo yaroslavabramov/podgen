@@ -9,9 +9,9 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
-from podgen.persistence.dependencies import DependencyLedger
-from podgen.persistence.execution.inputs import bind, refresh
+from podgen.persistence.execution.inputs import bind
 from podgen.persistence.execution.live import authorize
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal.access import entry_privacy
 from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.private_journal.privacy import ALIASES, protect_private_owned
@@ -220,9 +220,7 @@ def test_alias_withdrawal_closes_parent_child_and_semantic_results_without_taint
             r=artifact.ref.revision_id,
             e=child,
         )
-    DependencyLedger(case.repo).invalidate(
-        case.project, alias_owner.ref, reason="SYNTHETIC private alias withdrawal", category="access"
-    )
+    withdraw_source(case.repo, case.project, alias_owner.ref, reason="SYNTHETIC private alias withdrawal")
     assert _denied_entries(case) == {parent, child}
     with case.repo.database.read_transaction() as tx:
         revoked = set(
@@ -257,13 +255,10 @@ def test_later_generation_withdrawal_preserves_earlier_entry(private_scope):
         [dict(purpose="generation", ref=late_source.ref.model_dump(mode="json"))],
     )
     late, late_blob = _entry(case, b"SYNTHETIC later generation receipt", bound=late_bound)
-    DependencyLedger(case.repo).invalidate(
-        case.project, late_source.ref, reason="SYNTHETIC late withdrawal", category="access"
-    )
+    withdraw_source(case.repo, case.project, late_source.ref, reason="SYNTHETIC late withdrawal")
     assert _denied_entries(case) == {late}
-    refresh(case.repo, case.project, case.bound["set_id"])
     with case.repo.database.read_transaction() as tx:
-        authorize(case.repo, tx, case.project, case.bound["set_id"], action=True)
+        authorize(case.repo, tx, case.project, case.bound["set_id"])
         entry_privacy(tx, case.project, [early])
         revoked = set(
             query(
@@ -345,7 +340,9 @@ def test_private_first_protection_rollback_leaves_generic_aliases_readable(priva
 
 
 @pytest.mark.parametrize("denial", ("entry", "sha"))
-def test_flat_semantic_runtime_checks_live_private_denial_without_generic_bytes(private_scope, denial):
+def test_flat_semantic_runtime_checks_live_private_denial_without_generic_bytes(
+    private_scope, denial, producer
+):
     case = private_scope
     body = b"SYNTHETIC semantic source receipt"
     # The linked entry reuses another entry's bytes and is not their first owner.
@@ -366,13 +363,18 @@ def test_flat_semantic_runtime_checks_live_private_denial_without_generic_bytes(
     bound = bind(
         case.repo, case.project, case.run_id, [dict(purpose="evaluation", ref=result.model_dump(mode="json"))]
     )
-    event = DependencyLedger(case.repo).invalidate(
+    event = withdraw_source(
+        case.repo,
         case.project,
-        case.source.ref,
-        reason="SYNTHETIC independent quality event for live-flag fixture",
-        category="quality",
+        case.repo.create(
+            case.project,
+            "Policy",
+            dict(policy_kind="data", rules={}),
+            producer=producer,
+            operation_id=uuid4(),
+        ).ref,
+        reason="SYNTHETIC independent event",
     )
-    refresh(case.repo, case.project, bound["set_id"])
     with case.repo.database.read_transaction() as tx:
         authorize(case.repo, tx, case.project, bound["set_id"])
     with case.repo.database.transaction() as tx:

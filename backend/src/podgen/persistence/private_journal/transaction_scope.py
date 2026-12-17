@@ -19,11 +19,7 @@ _PARENT_COLUMNS = ",".join(f"e.{name} AS parent_{name}" for name in _PARENT_FIEL
 
 def selection(repo, project, command):
     columns = _PARENT_COLUMNS + "," if command.parents else ""
-    if type(command.action) is not bool:
-        raise TypeError("execution authorization action must be a boolean")
-    # The bounded parent set supplies both the exact owners and any earlier
-    # input generations. Only the current generation can authorize dispatch.
-    requested = "SELECT CAST(:set_id AS uuid) AS set_id, CAST(:action AS boolean) AS action"
+    requested = "SELECT CAST(:set_id AS uuid) AS set_id"
     selected = parents = parent_hashes = ""
     if command.parents:
         selected = f"""parent_entries AS MATERIALIZED (
@@ -32,10 +28,8 @@ def selection(repo, project, command):
         ),"""
         parents = "LEFT JOIN parent_entries e ON true"
         parent_hashes = " || e.owned_hashes"
-        requested += (
-            " UNION ALL SELECT DISTINCT input_set_id,false FROM parent_entries WHERE input_set_id<>:set_id"
-        )
-    decision = authorization_for(requested, owning=bool(command.objects))
+        requested += " UNION ALL SELECT DISTINCT input_set_id FROM parent_entries WHERE input_set_id<>:set_id"
+    decision = authorization_for(requested)
     params = live.principal(repo, project)
     refs = bindings.collect(command)
     # Resolve parent-owned references first. Joining their bindings here would
@@ -57,7 +51,6 @@ def selection(repo, project, command):
     params.update(
         r=command.run_id,
         set_id=command.input_set_id,
-        action=command.action,
         parents=list(command.parents),
         hashes=sorted({obj.reference.sha256 for obj in command.objects.values()}),
     )
@@ -79,9 +72,8 @@ def verify(repo, tx, project, command, rows, refs):
         }
     if set(parent_rows) != set(command.parents):
         raise ContractError("private_control_owner_mismatch")
-    requests = dict.fromkeys((p["input_set_id"] for p in parent_rows.values()), False)
-    requests[command.input_set_id] = command.action
-    live.verify_decision(repo, tx, project, tuple(requests.items()), row)
+    requested = {command.input_set_id, *(p["input_set_id"] for p in parent_rows.values())}
+    live.verify_decision(repo, tx, project, requested, row)
     external = tuple(bindings.external(refs, command, parent_rows))
     bindings.validate(tx, project, command, external, row["sources"])
-    return tuple(requests.items())
+    return requested

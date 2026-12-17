@@ -8,7 +8,7 @@ from sqlalchemy import event
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
-from podgen.persistence.dependencies import DependencyLedger
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.read_authorization import read_operation
 from podgen.persistence.repository import Repository
 from tests.factories import Factory
@@ -40,45 +40,6 @@ def test_each_reference_field_is_validated_after_unique_read(factory):
     ):
         with pytest.raises(ContractError, match="policy_subtype_mismatch"):
             f.make("SourceRevision", source.payload | dict(source_metadata_evidence=[occurrence]))
-
-
-def test_one_reference_keeps_both_lineage_and_ordinary_dependency(factory):
-    f = factory
-    old = f.note()
-    body = old.payload | dict(supersedes_note_refs=[old.ref.model_dump(mode="json")])
-    new = f.make("ResearchNote", body, input_refs=[old.ref, old.ref])
-    with f.repo.database.read_transaction() as tx:
-        relations = set(
-            query(
-                tx,
-                "SELECT relation FROM artifact_dependencies WHERE project_id=:p AND consumer_id=:c AND input_id=:i",
-                p=f.project,
-                c=new.ref.revision_id,
-                i=old.ref.revision_id,
-            ).scalars()
-        )
-        assert relations == {"lineage", "uses_content"}
-    assert new.input_refs == [old.ref]
-
-
-def test_idempotent_replay_does_not_rewrite_legacy_edge_roles(factory):
-    f = factory
-    parent = f.note()
-    body = parent.payload | dict(supersedes_note_refs=[parent.ref.model_dump(mode="json")])
-    operation = uuid4()
-    kwargs = dict(producer=f.producer, operation_id=operation, episode_id=f.episode)
-    legacy = f.repo.create(f.project, "ResearchNote", body, **kwargs)
-    replay = f.repo.create(f.project, "ResearchNote", body, input_refs=[parent.ref], **kwargs)
-    assert replay == legacy
-    with f.repo.database.read_transaction() as tx:
-        assert set(
-            query(
-                tx,
-                "SELECT relation FROM artifact_dependencies WHERE project_id=:p AND consumer_id=:c",
-                p=f.project,
-                c=legacy.ref.revision_id,
-            ).scalars()
-        ) == {"lineage"}
 
 
 def test_duplicate_reference_occurrences_do_not_repeat_database_work(factory, record_property):
@@ -143,9 +104,7 @@ def test_byte_withdrawal_after_verification_cannot_publish(factory, monkeypatch)
 
     def withdraw(*args, **kwargs):
         yield from original(*args, **kwargs)
-        DependencyLedger(f.repo).invalidate(
-            f.project, source.ref, reason="Withdrawal during verification", category="access"
-        )
+        withdraw_source(f.repo, f.project, source.ref, reason="Withdrawal during verification")
 
     monkeypatch.setattr(f.repo.objects, "iter_read", withdraw)
     with pytest.raises(AccessDenied):
@@ -183,9 +142,7 @@ def test_remote_verification_releases_outer_snapshot_and_rechecks_withdrawal(fac
         def iter_read(self, project, ref):
             state = remote._read_authorization.get()
             assert state is not None and state.transaction is None
-            DependencyLedger(f.repo).invalidate(
-                f.project, source.ref, reason="Remote read withdrawal", category="access"
-            )
+            withdraw_source(f.repo, f.project, source.ref, reason="Remote read withdrawal")
             yield from f.repo.objects.iter_read(project, ref)
 
     remote = Repository(f.repo.database, RemoteStore(), f.repo.actor_id, purpose=f.repo.purpose)

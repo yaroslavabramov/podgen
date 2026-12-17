@@ -9,8 +9,8 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.domain.packages import ArtifactPackage
 from podgen.persistence.database import query
-from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.packages import PackageImporter
+from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.repository import Repository
 from podgen.sources.acquisition import service
 from podgen.sources.acquisition.store import AcquisitionStore
@@ -106,10 +106,10 @@ async def test_pending_saved_request_reauthorizes_rights_before_fetch(repo, scop
     store = AcquisitionStore(current, project, request.operation_id)
     store.put("request", request.model_dump(mode="json"))
     assert store.get("original:original") is None
-    DependencyLedger(repo).invalidate(
+    withdraw_source(
+        repo,
         project,
         request.rights.storage_policy_ref,
-        category="access",
         reason="SYNTHETIC rights withdrawal before resuming a saved pending request",
     )
     fetcher, extractor = Fetcher(), Extractor()
@@ -130,10 +130,10 @@ async def test_rights_withdrawn_during_fetch_cannot_be_bypassed_by_a_new_unrevok
         async def fetch(self, *args, **kwargs):
             fetched = await super().fetch(*args, **kwargs)
             # No original blob/receipt exists yet for the privacy closure to mark.
-            DependencyLedger(repo).invalidate(
+            withdraw_source(
+                repo,
                 project,
                 request.rights.storage_policy_ref,
-                category="access",
                 reason="SYNTHETIC rights withdrawal while HTTP response is in flight",
             )
             return fetched
@@ -152,10 +152,10 @@ async def test_rights_withdrawn_during_extraction_prevent_a_half_ready_document(
     current, project = production(repo), scope[0]
 
     def withdraw(_):
-        DependencyLedger(repo).invalidate(
+        withdraw_source(
+            repo,
             project,
             request.rights.publication_policy_ref,
-            category="access",
             reason="SYNTHETIC rights withdrawal after receiving original bytes",
         )
 
@@ -213,10 +213,10 @@ async def test_completed_resume_reauthorizes_outputs_without_fetch_or_extraction
     current, project = production(repo), scope[0]
     fetcher, extractor = Fetcher(), Extractor()
     result = await service.acquire_source(current, project, request, fetcher=fetcher, extractors=extractor)
-    DependencyLedger(repo).invalidate(
+    withdraw_source(
+        repo,
         project,
         result.sources[0].source_revision_ref,
-        category="access",
         reason="SYNTHETIC source withdrawal after successful publication",
     )
     with pytest.raises(AccessDenied):

@@ -6,7 +6,6 @@ from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.domain.references import walk_values
 
-from .access_facts import access_facts
 from .artifact_inputs import ArtifactInputs
 from .read_authorization import authorized_read
 from .runtime_records import validate_runtime_inputs
@@ -81,12 +80,6 @@ class BatchInputs:
             return local
         return self.external[audience].resolve(ref)
 
-    def edges(self, ref):
-        local = [row for row in self.groups["artifact_dependencies"] if row["consumer_id"] == ref.revision_id]
-        if local:
-            return local
-        return access_facts(self.repo, self.tx).artifacts.edges.get(ref.revision_id, ())
-
 
 class NodeInputs:
     def __init__(self, owner, payload, input_refs, producer, audience):
@@ -101,6 +94,3 @@ class NodeInputs:
 
     def resolve(self, ref):
         return self.owner.resolve(ref, self.audience)
-
-    def edges(self, ref):
-        return self.owner.edges(ref)

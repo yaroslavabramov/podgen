@@ -15,7 +15,6 @@ from podgen.persistence.private_journal.store import save
 from podgen.persistence.read_authorization import read_operation
 from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.catalog import catalog as catalog_fixture
-from tests.support.execution_input_sets import isolated_series
 from tests.support.private_journal_core import private as private_fixture
 
 private = private_fixture
@@ -65,7 +64,7 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
     def observe(connection, cursor, sql, parameters, context, many):
         if "SELECT l.runtime_record_id,e.input_set_id" in sql or "FROM blobs b WHERE project_id=" in sql:
             frontiers.append(parameters)
-        if "AS stale_set" in sql and "execution_input_expansions" in sql:
+        if "AS allowed" in sql and "writing_bindings" in sql:
             checks.append(parameters)
 
     event.listen(repo.database.engine, "before_cursor_execute", observe)
@@ -77,11 +76,7 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
             assert frontiers[0]["ids"] == [subject.record_id]
             expected_batches = (generations + 63) // 64
             assert len(checks) == expected_batches
-            requested = [
-                identity
-                for check in checks
-                for identity in (check["sets"] if "sets" in check else [check["single_set"]])
-            ]
+            requested = [identity for check in checks for identity in check["sets"]]
             assert len(set(requested)) == len(requested) == generations
             # A separate transaction commits a withdrawal while this local reader still owns its snapshot.
             with repo.database.transaction() as tx:
@@ -117,68 +112,14 @@ def test_prepared_foreign_catalog_binding_observes_revocation(private, catalog):
         repo, project, command.run_id, [dict(purpose="generation", ref=reference.model_dump(mode="json"))]
     )
     with repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        assert authorize(repo, tx, project, bound["set_id"], action=True)
+        assert authorize(repo, tx, project, bound["set_id"])
     # Insert the live denial without changing the expansion version. The negative lookup must see it.
     with repo.database.transaction() as tx:
         query(
             tx, "INSERT INTO catalog_revocations VALUES(:id,'withdrawn',now())", id=publication.publication_id
         )
     with pytest.raises(AccessDenied), repo.database.read_transaction() as tx, authorized_read(repo, tx):
-        authorize(repo, tx, project, bound["set_id"], action=True)
-
-
-def test_unverified_binding_can_resolve_when_immutable_target_arrives(private):
-    from podgen.persistence.execution.live import authorize
-
-    repo, project, command = private
-    ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
-    series = isolated_series(repo, project, command.input_set_id)
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            """INSERT INTO execution_series_resources
-            (project_id,run_id,series_id,purpose,resource_kind,owner_project_id,identity,binding,read_required,
-             privacy_required)
-            VALUES(:p,:r,:s,'evaluation','runtime',:p,:id,'{"record_kind":"user_input"}',true,true)""",
-            p=project,
-            r=command.run_id,
-            s=series,
-            id=str(ref.record_id),
-        )
-        assert query(
-            tx,
-            "SELECT identity FROM execution_binding_exceptions WHERE project_id=:p AND set_id=:s",
-            p=project,
-            s=command.input_set_id,
-        ).scalars().all() == [str(ref.record_id)]
-    with pytest.raises(AccessDenied), repo.database.read_transaction() as tx:
-        authorize(repo, tx, project, command.input_set_id)
-    repo.append_runtime(project, ref, {"late": True})
-    with repo.database.read_transaction() as tx:
-        assert authorize(repo, tx, project, command.input_set_id)
-    # Repairing the row removes the exception; a rolled-back edit must restore
-    # both the resource and its projected exception together.
-    with repo.database.transaction() as tx:
-        scope = dict(p=project, s=command.input_set_id, series=series, id=str(ref.record_id))
-        pending = """SELECT count(*) FROM execution_binding_exceptions
-                     WHERE project_id=:p AND set_id=:s AND identity=:id"""
-        with tx.begin_nested() as savepoint:
-            query(
-                tx,
-                """UPDATE execution_series_resources SET binding=binding
-                         WHERE project_id=:p AND series_id=:series AND identity=:id""",
-                **scope,
-            )
-            assert query(tx, pending, **scope).scalar_one() == 0
-            savepoint.rollback()
-        assert query(tx, pending, **scope).scalar_one() == 1
-        query(
-            tx,
-            """DELETE FROM execution_series_resources
-                     WHERE project_id=:p AND series_id=:series AND identity=:id""",
-            **scope,
-        )
-        assert query(tx, pending, **scope).scalar_one() == 0
+        authorize(repo, tx, project, bound["set_id"])
 
 
 def test_private_entry_denial_closes_legacy_artifact_links_like_a_full_graph_read(private, producer):
@@ -215,9 +156,8 @@ def test_private_entry_denial_closes_legacy_artifact_links_like_a_full_graph_rea
         repo.get(project, artifact.ref)
     from podgen.persistence.execution.live import authorize
 
-    for action in (False, True):
-        with repo.database.read_transaction() as tx, pytest.raises(AccessDenied):
-            authorize(repo, tx, project, bound["set_id"], action=action)
+    with repo.database.read_transaction() as tx, pytest.raises(AccessDenied):
+        authorize(repo, tx, project, bound["set_id"])
 
 
 @pytest.mark.parametrize("cached", [False, True])

@@ -4,7 +4,6 @@ from copy import deepcopy
 
 from podgen.persistence.database import query
 from podgen.persistence.execution.descriptors import DescriptorCache
-from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import authorization_state, checked_node, read_connection
 
 from . import access
@@ -28,7 +27,6 @@ def stage_for_attempt(journal, run_id, attempt_id):
         return stage
 
 
-@current_inputs
 def project_attempts_many(repo, project, run_id, stages):
     from .current_state import attempts_many
 

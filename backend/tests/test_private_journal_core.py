@@ -79,8 +79,12 @@ def test_archive_full_payload_and_owned_bytes_are_private(private):
 @pytest.mark.parametrize(
     ("mutation", "error", "reason"),
     [
-        ("DELETE FROM execution_series_resources", ContractError, "unbound_private_checkpoint_source"),
-        ("UPDATE execution_series_resources SET binding='{}'::jsonb", AccessDenied, "reference_unavailable"),
+        ("DELETE FROM writing_bindings", ContractError, "unbound_private_checkpoint_source"),
+        (
+            "UPDATE writing_bindings SET binding='{}'::jsonb",
+            ContractError,
+            "unbound_private_checkpoint_source",
+        ),
     ],
 )
 def test_source_binding_is_checked_at_commit(private, mutation, error, reason):

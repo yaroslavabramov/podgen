@@ -133,7 +133,6 @@ def prepare(
         attempt_id=identity,
         input_set_id=bound["set_id"],
         kind="attempt_prepared",
-        action=attempt_index == 0,
         attempt=invocation,
         parents=tuple(parents),
         objects=dict(request=obj),

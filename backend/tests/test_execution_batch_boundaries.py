@@ -15,7 +15,6 @@ from podgen.persistence.execution.text import authorize_text
 from podgen.persistence.source_reading import read_sources
 from podgen.persistence.text_source import verified_text
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from tests.support.execution_parent_privacy import exchange as exchange
 from tests.support.model_step_publication import run, setup
 
 
@@ -93,7 +92,7 @@ def test_cached_physical_parent_still_checks_withdrawal(repo, scope, producer):
     from io import BytesIO
 
     from podgen.persistence.database import json_text
-    from podgen.persistence.dependencies import DependencyLedger
+    from podgen.persistence.privacy import withdraw_source
     from podgen.runtime.editorial.model_turns import TurnJournal
 
     journal, root, *_ = setup(repo, scope)
@@ -111,9 +110,7 @@ def test_cached_physical_parent_still_checks_withdrawal(repo, scope, producer):
     ref = tj.event(turn, "failure", data=dict(code="synthetic warmup"))
     assert journal.read(ref)["data"]["code"] == "synthetic warmup"
     assert journal.execution.current_head(root["run_id"])
-    DependencyLedger(repo).invalidate(
-        scope[0], owner.ref, category="access", reason="synthetic request withdrawal"
-    )
+    withdraw_source(repo, scope[0], owner.ref, reason="synthetic request withdrawal")
     with pytest.raises(AccessDenied):
         tj.event(turn, "failure", data=dict(code="must deny"))
 

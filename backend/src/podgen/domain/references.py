@@ -119,7 +119,6 @@ PROCESSING_SUBTYPES = {
     "execution_profile_ref": "calculation",
     "recognition_profile_refs": "recognition",
 }
-LINEAGE_FIELDS = {"parent_script_ref", "supersedes_note_refs", "base_script_ref", "prior_input_ref"}
 
 
 def walk_values(value, field="", path=""):
