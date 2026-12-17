@@ -46,24 +46,17 @@ class MemoryJournal:
         self.projection = empty()
         return manifest
 
-    def adopt_head(self, value):
-        if self.projection is None:
-            self.projection = value
-        return self.projection
-
     def exchange(self, key, value, previous=None, updated=None, body=None, agent_fee=None):
         if body:
             value = dict(value, raw_response_blob=self.blob(body))
         if updated is None:
             return self.put(key, value)
         assert self.projection == previous
-        records = {name: deepcopy(self.records.get(name)) for name in (key, "job", "agent-fee")}
+        records = {name: deepcopy(self.records.get(name)) for name in (key, "agent-fee")}
         try:
             result = self.put(key, value)
             if agent_fee is not None:
                 self.put("agent-fee", agent_fee)
-            if updated["job_recorded"] and not previous["job_recorded"]:
-                self._append_job(updated)
             self.projection = updated
             return result
         except BaseException:
@@ -73,24 +66,6 @@ class MemoryJournal:
                 else:
                     self.records[name] = previous_value
             raise
-
-    def _append_job(self, value):
-        self.put(
-            "job",
-            dict(
-                provider_job_id=value["current"]["id"],
-                manifest_ref=self.ref("manifest").model_dump(mode="json"),
-            ),
-        )
-
-    def ensure_job(self, previous):
-        if not previous["current"] or previous["job_recorded"] or previous.get("integrity_error"):
-            return previous
-        self._append_job(previous)
-        updated = deepcopy(previous)
-        updated.update(revision=previous["revision"] + 1, job_recorded=True)
-        self.projection = updated
-        return updated
 
     def lock(self, *, write=True):
         return nullcontext()

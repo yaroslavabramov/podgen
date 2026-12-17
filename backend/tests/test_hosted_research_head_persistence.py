@@ -3,7 +3,6 @@
 import io
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
 from hashlib import sha256
 from threading import Event
 from uuid import uuid4
@@ -12,7 +11,7 @@ import pytest
 from sqlalchemy import event
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied, Conflict
+from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import one, query
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.repository import Repository
@@ -162,7 +161,7 @@ def test_receipt_commit_survives_crash_before_result_and_reopen(research, monkey
         advance(journal, provider)
     reopened = reopen(journal)
     assert reopened.head()["last_exchange"]["receipt"] is True
-    assert reopened.head()["job_recorded"] is True and reopened.get("job")["provider_job_id"] == "job/one"
+    assert reopened.head()["current"]["id"] == "job/one"
     assert advance(reopened, provider)["state"] == "completed"
     assert len(provider.calls) == 1
 
@@ -239,40 +238,8 @@ def test_concurrent_advance_cannot_send_a_second_submission(research):
     assert len(provider.calls) == 1 and research.head()["submissions"] == 1
 
 
-def test_legacy_archive_is_adopted_once_and_unchanged(research, monkeypatch):
-    journal = research
-    provider = Provider(*(response() for _ in range(21)))
-    for _ in range(20):
-        advance(journal, provider)
-    with journal.repo.database.transaction() as tx:
-        count = one(tx, "SELECT count(*) AS n FROM runtime_records WHERE project_id=:p", p=journal.project)[
-            "n"
-        ]
-        query(
-            tx,
-            "DELETE FROM hosted_research_heads WHERE project_id=:p AND run_id=:r",
-            p=journal.project,
-            r=journal.run_id,
-        )
-    reopened = reopen(journal)
-    assert status(reopened)["provider_job_id"] == "job/one"
-    adopted = deepcopy(reopened.head())
-    with journal.repo.database.read_transaction() as tx:
-        assert (
-            one(tx, "SELECT count(*) AS n FROM runtime_records WHERE project_id=:p", p=journal.project)["n"]
-            == count
-        )
-
-    def no_adoption(value):
-        raise AssertionError("legacy history was replayed twice")
-
-    monkeypatch.setattr(reopened, "adopt_head", no_adoption)
-    assert status(reopened)["state"] == "in_progress" and reopened.head() == adopted
-    assert advance(reopened, provider)["state"] == "in_progress"
-
-
 @pytest.mark.parametrize("submitted", [False, True])
-def test_first_resume_adopts_legacy_archive_without_prior_status(research, submitted):
+def test_missing_head_never_allows_a_new_submit(research, submitted):
     provider = Provider(response(), response())
     if submitted:
         assert advance(research, provider)["state"] == "in_progress"
@@ -284,12 +251,10 @@ def test_first_resume_adopts_legacy_archive_without_prior_status(research, submi
             r=research.run_id,
         )
 
-    # A worker resuming directly must see its own adoption inside the bounded read.
-    result = advance(reopen(research), provider)
-    assert result["state"] == "in_progress"
-    assert result["submissions"] == 1
-    assert [action for action, _ in provider.calls] == (["submit", "get"] if submitted else ["submit"])
-    assert research.head()["exchanges"] == len(provider.calls)
+    for read in (status, lambda journal: advance(journal, provider)):
+        with pytest.raises(ContractError, match="hosted_research_head_missing"):
+            read(reopen(research))
+    assert len(provider.calls) == int(submitted)
 
 
 def test_head_rechecks_project_and_current_receipt_access(research, producer):
@@ -328,18 +293,12 @@ def test_head_rechecks_project_and_current_receipt_access(research, producer):
         reopen(journal).bytes("exchange:1:receipt", receipt["raw_response_blob"])
 
 
-def test_viewer_can_adopt_legacy_status_but_cannot_advance(research):
+def test_viewer_can_read_status_but_cannot_advance(research):
     journal = research
     advance(journal, Provider(response()))
     viewer = uuid4()
     with journal.repo.database.transaction() as tx:
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'viewer')", p=journal.project, a=viewer)
-        query(
-            tx,
-            "DELETE FROM hosted_research_heads WHERE project_id=:p AND run_id=:r",
-            p=journal.project,
-            r=journal.run_id,
-        )
     reader = ResearchJournal(
         Repository(journal.repo.database, journal.repo.objects, viewer), journal.project, journal.run_id
     )

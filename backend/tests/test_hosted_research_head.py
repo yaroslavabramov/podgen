@@ -1,8 +1,7 @@
-"""Bounded next-action work, one-time adoption and durable exchange recovery."""
+"""Bounded next-action work, durable exchange recovery."""
 
 import json
 from collections import Counter
-from copy import deepcopy
 
 import pytest
 
@@ -14,7 +13,7 @@ from tests.hosted_research_support import Provider, ready, response
 
 def observe(journal, monkeypatch):
     work = Counter()
-    for method in ("get", "bytes", "head", "exchange", "adopt_head"):
+    for method in ("get", "bytes", "head", "exchange"):
         original = getattr(journal, method)
 
         def counted(*args, _method=method, _original=original, **kwargs):
@@ -49,39 +48,12 @@ def test_next_poll_and_status_do_not_read_history(monkeypatch, polls):
     result = advance(journal, provider)
     assert result["state"] == "in_progress" and result["submissions"] == 1
     assert work["head"] == 1 and work["exchange"] == 2 and work["bytes"] == 1
-    assert work["get"] == 5 and work["adopt_head"] == 0
+    assert work["get"] == 5
     # The only blob read is the fixed original request, never an old HTTP body.
     assert work["blob_bytes_read"] == journal.get("manifest")["request_blob"]["byte_length"]
     work.clear()
     assert status(journal)["state"] == "in_progress"
     assert work == Counter(head=1, get=2, record_bytes_read=work["record_bytes_read"])
-
-
-def test_legacy_adoption_once_preserves_archive_and_job_after_failed_get(monkeypatch):
-    journal, _ = ready(monkeypatch)
-    from podgen.research.hosted.transport import Response
-
-    provider = Provider(
-        response(),
-        *(Response(503, {}, b"failed poll") for _ in range(19)),
-        Response(200, {}, b""),
-        response(),
-    )
-    for _ in range(21):
-        advance(journal, provider)
-    archive = deepcopy(journal.records)
-    blobs = deepcopy(journal.blobs)
-    journal.projection = None  # Existing immutable archive, without a durable head.
-    work = observe(journal, monkeypatch)
-    assert status(journal)["provider_job_id"] == "job/one"
-    assert work["adopt_head"] == 1 and work["bytes"] == 1
-    assert journal.records == archive and journal.blobs == blobs
-    work.clear()
-    assert status(journal)["state"] == "in_progress"
-    assert work["head"] == 1 and work["get"] == 2 and work["bytes"] == 0
-    assert advance(journal, provider)["state"] == "in_progress"
-    assert work["adopt_head"] == 0
-    assert [kind for kind, _ in provider.calls].count("submit") == 1
 
 
 @pytest.mark.parametrize("operation", ["submit", "get"])
@@ -137,12 +109,11 @@ def test_completed_status_reads_no_raw_snapshots_or_history(monkeypatch):
     assert len(provider.calls) == 1
 
 
-def test_completed_receipt_adoption_can_process_without_provider(monkeypatch):
+def test_completed_receipt_can_process_without_provider(monkeypatch):
     journal, _ = ready(monkeypatch)
     provider = Provider(response("completed", steps=[]))
     with pytest.raises(ContractError, match="without_report"):
         advance(journal, provider)
-    journal.projection = None
     assert status(journal)["state"] == "result_processing_required"
     assert latest(journal)[1]["status"] == "completed"
     with pytest.raises(ContractError, match="without_report"):
@@ -150,75 +121,25 @@ def test_completed_receipt_adoption_can_process_without_provider(monkeypatch):
     assert len(provider.calls) == 1
 
 
-def test_legacy_unknown_submit_remains_unknown_after_adoption(monkeypatch):
+def test_unknown_submit_remains_unknown_after_restart(monkeypatch):
     journal, _ = ready(monkeypatch)
     provider = Provider(RuntimeError("lost acknowledgement"))
     with pytest.raises(RuntimeError):
         advance(journal, provider)
-    journal.projection = None
     assert status(journal)["state"] == "outcome_unknown"
     assert journal.head()["last_exchange"]["receipt"] is False
     assert advance(journal, provider)["state"] == "outcome_unknown"
     assert len(provider.calls) == 1
 
 
-def test_job_is_written_only_once_and_never_read_by_get(monkeypatch):
+def test_provider_job_lives_in_the_current_cursor(monkeypatch):
     journal, _ = ready(monkeypatch)
-    writes = []
-    original_put, original_get = journal.put, journal.get
-
-    def put(key, value):
-        writes.append(key)
-        return original_put(key, value)
-
-    def get(key):
-        assert key != "job", "normal polls must use the durable job binding"
-        return original_get(key)
-
-    monkeypatch.setattr(journal, "put", put)
-    monkeypatch.setattr(journal, "get", get)
     provider = Provider(*(response() for _ in range(21)))
     for _ in range(21):
         advance(journal, provider)
-    assert writes.count("job") == 1
-    assert journal.head()["job_recorded"] is True
-
-
-@pytest.mark.parametrize("completed", [False, True])
-def test_legacy_missing_job_is_repaired_once_before_continuing(monkeypatch, completed):
-    journal, _ = ready(monkeypatch)
-    provider = Provider(
-        response(
-            "completed" if completed else "in_progress",
-            steps=[dict(type="model_output", content=[dict(type="text", text="Full report")])],
-        ),
-        response(),
-        response(),
-    )
-    advance(journal, provider)
-    journal.records.pop("job")
-    journal.records.pop("result", None)
-    journal.projection = None
-    status(journal)
-    assert journal.head()["job_recorded"] is False
-    original_put, original_get = journal.put, journal.get
-    repairs = []
-
-    def put(key, value):
-        if key == "job":
-            repairs.append(value)
-        return original_put(key, value)
-
-    def get(key):
-        assert key != "job", "legacy repair must rely on its adopted binding"
-        return original_get(key)
-
-    monkeypatch.setattr(journal, "put", put)
-    monkeypatch.setattr(journal, "get", get)
-    for _ in range(2):
-        assert advance(journal, provider)["state"] == ("completed" if completed else "in_progress")
-    assert len(repairs) == 1 and journal.head()["job_recorded"] is True
-    assert [kind for kind, _ in provider.calls].count("submit") == 1
+    assert "job" not in journal.records
+    assert journal.head()["current"]["id"] == "job/one"
+    assert [kind for kind, _ in provider.calls] == ["submit"] + ["get"] * 20
 
 
 @pytest.mark.parametrize("approved", [False, True])
@@ -269,13 +190,11 @@ def test_export_pairs_receipts_in_bounded_groups_and_preserves_pending_intent(mo
     from podgen.research.export import export
 
     journal, _ = ready(monkeypatch)
-    provider = Provider(*(response() for _ in range(33)))
-    for _ in range(33):
+    provider = Provider(*(response() for _ in range(32)), RuntimeError("lost poll response"))
+    for _ in range(32):
         advance(journal, provider)
-    journal.records.pop("exchange:33:receipt")
-    journal.projection = None
-    # Rebuild the pre-head archive before observing the normal export.
-    status(journal)
+    with pytest.raises(RuntimeError, match="lost poll response"):
+        advance(journal, provider)
     groups = []
     original = journal.get_many
 

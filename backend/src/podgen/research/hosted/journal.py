@@ -2,7 +2,6 @@
 
 import io
 from contextlib import contextmanager
-from copy import deepcopy
 from uuid import uuid5
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
@@ -143,17 +142,6 @@ class ResearchJournal:
             self.authorize(*sorted(keys))
             return value
 
-    def adopt_head(self, value):
-        def write(tx):
-            # Rebuilding a derived projection does not authorize new research.
-            # Readers retain status/export access to older project-visible runs.
-            self.repo.authorize_project(tx, self.project)
-            self._insert_head(tx, value)
-
-        # End the legacy replay snapshot before publishing, even on direct resume.
-        archive_write(self.repo, self.project, write)
-        return self.head()
-
     def exchange(self, key, value, previous=None, updated=None, body=None, agent_fee=None):
         """Commit the envelope, bytes binding, agent fee and poll cursor as a single unit."""
         from .receipt import BLOB_RECEIPT, EMPTY_RECEIPT
@@ -174,8 +162,6 @@ class ResearchJournal:
             records = [(self.ref(key), payload)]
             if agent_fee is not None:
                 records.append((self.ref("agent-fee"), agent_fee))
-            if updated is not None and updated["job_recorded"] and not previous["job_recorded"]:
-                records.append(self._job(updated))
             ref = self._append(tx, records)
             if updated is not None:
                 self._update_head(tx, previous, updated)
@@ -185,12 +171,6 @@ class ResearchJournal:
             return archive_write(self.repo, self.project, write)
         # The response has already arrived. Upload once outside the SQL retry loop.
         return self._attached(body, "application/json", write)
-
-    def _job(self, value):
-        return self.ref("job"), dict(
-            provider_job_id=value["current"]["id"],
-            manifest_ref=self.ref("manifest").model_dump(mode="json"),
-        )
 
     def _update_head(self, tx, previous, updated):
         row = one(
@@ -205,19 +185,6 @@ class ResearchJournal:
         )
         if row is None:
             raise Conflict("hosted_research_head_changed")
-
-    def ensure_job(self, previous):
-        if not previous["current"] or previous["job_recorded"] or previous.get("integrity_error"):
-            return previous
-        updated = deepcopy(previous)
-        updated.update(revision=previous["revision"] + 1, job_recorded=True)
-
-        def write(tx):
-            self._append(tx, [self._job(updated)])
-            self._update_head(tx, previous, updated)
-            return updated
-
-        return archive_write(self.repo, self.project, write)
 
     @property
     def lock_key(self):

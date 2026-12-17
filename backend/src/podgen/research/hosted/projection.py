@@ -23,7 +23,6 @@ def empty():
         submissions=0,
         last_exchange=None,
         current=None,
-        job_recorded=False,
         submit_rejected=False,
     )
 
@@ -75,6 +74,5 @@ def apply_receipt(previous, key, receipt, raw):
                     status=parsed["status"],
                     usage=parsed.get("usage"),
                 )
-                value["job_recorded"] = True
                 accepted = key, parsed
     return value, accepted

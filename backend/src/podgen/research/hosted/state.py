@@ -1,47 +1,21 @@
 """A bounded operational head; full HTTP history belongs only to archive/export."""
 
-from contextlib import nullcontext
-
 from podgen.domain.errors import ContractError
 
-from .projection import apply_receipt, empty, intent_head
+from .projection import empty
 from .provider import snapshot
 from .receipt import read_body
 
 
-def head(journal, *, locked=False):
+def head(journal):
     saved = journal.head()
     if saved is not None:
         return saved
-    with nullcontext() if locked else journal.lock(write=False):
-        saved = journal.head()
-        if saved is not None:
-            return saved
-        value = empty()
-        # Once-only adoption of immutable records from the previous implementation.
-        while (intent := journal.get(f"exchange:{value['exchanges'] + 1}:intent")) is not None:
-            value = intent_head(value, intent["operation"])
-            key = f"exchange:{value['exchanges']}"
-            receipt = journal.get(key + ":receipt")
-            if receipt is not None:
-                raw = (
-                    read_body(journal, key, receipt)
-                    if receipt["complete"]
-                    and not receipt["error"]
-                    and receipt["status_code"] is not None
-                    and 200 <= receipt["status_code"] < 300
-                    else b""
-                )
-                value, _ = apply_receipt(value, key, receipt, raw)
-        if not value["exchanges"] and journal.get("manifest") is None:
-            return value  # Preserve status of an unprepared run without an orphan projection.
-        # One legacy lookup, never a per-poll lookup. A receipt may have committed
-        # just before the old implementation crashed while publishing its job.
-        job = journal.get("job")
-        value["job_recorded"] = job is not None
-        if job and (not value["current"] or job["provider_job_id"] != value["current"]["id"]):
-            value["integrity_error"] = "hosted_research_provider_job_changed"
-        return journal.adopt_head(value)
+    if journal.get("manifest") is None:
+        return empty()
+    # A prepared request and its cursor commit together. Losing the cursor
+    # cannot turn an existing commission into permission for a new POST.
+    raise ContractError("hosted_research_head_missing")
 
 
 def latest(journal, *, projection=None):

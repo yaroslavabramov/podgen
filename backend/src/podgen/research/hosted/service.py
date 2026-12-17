@@ -87,7 +87,7 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
                 raise LineResearchRequired()
             if exa and operation == "cancel":
                 raise ContractError("exa_agent_cancel_unsupported")
-            saved = journal.ensure_job(head(inputs, locked=True))
+            saved = head(inputs)
             if inputs.get("result") and operation != "reprocess":
                 return status(inputs, projection=saved)
             current = latest(inputs, projection=saved)

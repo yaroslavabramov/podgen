@@ -12,12 +12,7 @@ from .state import describe, head
 
 
 def _recover(journal, job_id):
-    """An older or externally advanced job must be proven before entering recovery.
-
-    The general dependency reader handles old manifests with artifact inputs,
-    including once-only head adoption. A missing or revoked request must never
-    send the enclosing episode back to the submission path.
-    """
+    """Confirm the active provider job before resuming the episode."""
     saved = head(journal.for_generation())
     if not saved["current"] or saved["current"]["id"] != job_id:
         raise Conflict("hosted_research_provider_job_changed")
@@ -29,11 +24,7 @@ def _request(journal, job_id, attempt):
     previous = attempt.previous
     if previous["current"]["id"] != job_id:
         raise Conflict("hosted_research_provider_job_changed")
-    if (
-        previous.get("integrity_error")
-        or not previous["job_recorded"]
-        or previous["current"]["status"] != "in_progress"
-    ):
+    if previous.get("integrity_error") or previous["current"]["status"] != "in_progress":
         return None
     value = checked_request(attempt.manifest)
     if is_line_request(value["request"]):
