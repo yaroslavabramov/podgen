@@ -21,6 +21,24 @@ The same controls apply to preview recording and publication. Separate fixture
 preparation, external calls, metadata, stored bytes and delivery in measurements.
 The cost of a repeated action matters even when it does not grow with history.
 
+## Passing work between stages
+
+One invocation can retain up to 4,096 immutable runtime records, 32,768 typed
+references and 2 MiB of serialized output. Only ordinary inserts committed by
+this invocation contribute bodies. A read checks current membership, purpose,
+provenance and withdrawals before returning a fresh copy. Eviction and restart
+both fall back to the same durable record. Rollback discards pending outputs.
+
+For a hosted model call, the journal writes the intent and checks its delivery,
+episode, grant and applicable request limit in one statement. Only a new,
+committed intent authorizes dispatch. A received count survives rejection of
+the next submission. Recording a response remains possible after a pause.
+
+Recognition saves the exact request before dispatch and the response before
+local processing. The worker passes these bytes directly to the next step.
+A restart reads the saved response. Recognition, candidate evidence and the
+processing outcome commit together.
+
 ## Document acquisition and publication
 
 An acquisition operation owns its received original, extraction and publication.
@@ -31,6 +49,11 @@ URL keeps its operation ID and each reported URL keeps its original position and
 citations. On a document exception, active workers finish their documents before
 the corpus lock is released. A retry resumes the saved document operations. The
 final corpus is published after every document has an outcome.
+
+Before a native download, the worker verifies access to the report that
+supplied the URL. A queued download rechecks the report and acquisition
+policy in one fresh snapshot. When a connector has already returned the
+text, the connector checks the report and receipt together at handoff.
 
 The original HTTP response becomes durable before extraction starts. A received
 body and its verified content descriptor can be passed to the next local stage;

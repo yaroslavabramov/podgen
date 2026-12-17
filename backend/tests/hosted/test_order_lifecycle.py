@@ -27,8 +27,11 @@ def order_sql(*databases):
     """Count the API and worker engines through the accepted download."""
     counts = Counter()
 
-    def statement(*args):
+    def statement(conn, cursor, sql, params, context, many):
         counts["statements"] += 1
+        if "INSERT INTO execution_entries" in sql and "procrastinate_jobs" in sql:
+            action = "submit" if "INSERT INTO web_generation_requests" in sql else "count"
+            counts[action] += 1
 
     def transaction(*args):
         counts["transactions"] += 1
@@ -132,5 +135,6 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         recording = owner.get(base + f"/audio?revision={accepted['revision']}")
         assert recording.status_code == 200 and recording.content[:32] == first.content
         assert hashlib.sha256(recording.content).hexdigest() == media["audio_sha256"]
-    assert counts["statements"] <= 1000
-    assert counts["transactions"] <= 334
+    assert counts["count"] == counts["submit"] == len(models.requests)
+    assert counts["statements"] <= 900
+    assert counts["transactions"] <= 322

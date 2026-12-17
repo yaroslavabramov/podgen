@@ -12,6 +12,54 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Production handoffs after 6d3d4047
+
+Compared `6d3d4047` with `b23e367d` on local PostgreSQL 17. The
+[editor order](../../backend/tests/hosted/test_order_lifecycle.py) covers
+20 HTTP calls and four jobs from sign-in through accepted download. Each
+database received one warm-up order. The next four orders per version ran
+in alternating pairs. The first row shows their medians. Each other row
+compares one complete episode including export and completed resume.
+
+| Operation | Client SQL | Transactions | Server execution ms | Seconds | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Editor order | 982 → 876 | 329 → 316 | 229 → 222 | 5.657 → 5.650 | 231 → 236 |
+| 1 document | 757 → 723 | 250 → 248 | 226 → 203 | 3.10 → 2.99 | 174 → 177 |
+| 8 documents | 811 → 765 | 291 → 277 | 266 → 245 | 3.34 → 3.09 | 179 → 176 |
+| 32 documents | 1,165 → 1,081 | 479 → 425 | 389 → 352 | 4.38 → 4.16 | 187 → 185 |
+| 0 research returns | 803 → 770 | 274 → 273 | 303 → 251 | 7.23 → 6.78 | 219 → 225 |
+| 1 research return | 1,157 → 1,129 | 401 → 400 | 291 → 279 | 7.35 → 6.91 | 225 → 215 |
+| 2 research returns | 1,461 → 1,435 | 515 → 514 | 311 → 306 | 8.19 → 7.68 | 217 → 218 |
+| 4 research returns | 2,061 → 2,039 | 735 → 734 | 368 → 369 | 9.42 → 10.06 | 220 → 216 |
+
+**Decision.** Keep the smaller number of round trips and the atomic recognition
+result. The 34 hosted count and submit writes each check the delivery in
+the same SQL statement. Committed
+runtime outputs can pass between stages after fresh authorization. Recognition
+passes request and response bytes directly to the next step on a fresh run.
+Recovery and explicit retries can reopen the stored bytes. The order read
+3,281,875 → 3,120,696 bytes and published 1,691,963 in both versions. Median
+top-level PostgreSQL calls fell from 1,810.5 to 1,679 and buffer hits from
+72,332 to 65,878. Nested calls stayed near 1,955 and WAL near 2.28 MB.
+
+**Timing.** End-to-end time was flat. The main production job took
+2.990 → 3.078 s. Fresh order pairs also varied in both directions
+(5.816 → 6.790 and 4.872 → 4.666 s). Four research returns still require
+over 2,000 statements and the measured run took longer. Each additional
+return reopens the run and checks the new sources. The editor order alone
+does not measure this cost.
+
+**Controls.** Master hashes and provider calls matched. With 32 documents
+the worker fetched 32 URLs, made 17 count and generation pairs and 10 tool
+calls. Four research returns used 25 pairs, four research submissions,
+four polls and five contents calls. Completed resume used four statements.
+Tests covered revocation after count, withdrawal before a queued download,
+rollback and recovery after a saved recognition receipt. Two worker processes
+delivered separate orders with 3.12 s of overlap, one synthesis and one
+recognition each. Sampling every 100 ms saw up to ten sessions including
+the API, two active queries and no lock waits. Remote latency, sustained
+load and the retained 53-document run remain unverified.
+
 ## Source receipts and first ranked result after 2e971db1
 
 Compared `2e971db1` with `cfde12b9` on fresh PostgreSQL 17 databases. The
