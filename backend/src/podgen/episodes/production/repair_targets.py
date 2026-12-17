@@ -3,9 +3,9 @@
 from uuid import UUID, uuid5
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.local_replacement.contracts import ProposalConfigV2, ProposalConfigV3
-from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
-from podgen.runtime.evaluation.audio.subjects import audio_subject
+from podgen.runtime.recording.local_replacement.contracts import ProposalConfigV2, ProposalConfigV3
+from podgen.runtime.recording.subject_contracts import AudioSubject
+from podgen.runtime.recording.subjects import audio_subject
 
 
 def current_replacements(audio, row, master):

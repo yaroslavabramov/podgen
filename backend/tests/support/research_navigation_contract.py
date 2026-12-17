@@ -11,7 +11,7 @@ import pytest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.research.materials.contracts import ResearchPacket, ResearchSource
 from podgen.research.materials.sections import partition, source_mapping
-from podgen.runtime.evaluation.research_inputs import ResearchMaterials
+from podgen.runtime.editorial.research_inputs import ResearchMaterials
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.editorial_contract import Assignment, SourceDocument
 from podgen.writing.materials import AuthorDocument

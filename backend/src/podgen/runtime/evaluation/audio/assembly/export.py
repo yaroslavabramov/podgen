@@ -4,9 +4,8 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.export_files import export_files
-
-from ..export_directory import bind_directory, write_json
-from .contracts import AssemblyConfig, AssemblyConfigV2, prefix
+from podgen.runtime.recording.assembly.contracts import AssemblyConfig, AssemblyConfigV2, prefix
+from podgen.runtime.recording.export_directory import bind_directory, write_json
 
 
 def export(journal, config, folder):

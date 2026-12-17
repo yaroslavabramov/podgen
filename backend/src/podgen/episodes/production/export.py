@@ -9,9 +9,9 @@ from podgen.persistence.read_authorization import read_connection
 from podgen.research.export import export as export_research
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.runtime.evaluation.audio.assembly.export import export_saved as export_assembly
-from podgen.runtime.evaluation.audio.export_directory import bind_directory, write_json
-from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.evaluation.export import export_run
+from podgen.runtime.recording.export_directory import bind_directory, write_json
+from podgen.runtime.recording.journal import AudioJournal
 
 from .contracts import ProductionConfig
 from .editorial_recovery import revision_allowance
@@ -88,10 +88,10 @@ def _render(journal, row, folder, staged, files):
         # A native keep in the export is emitted only by the validated reading
         # outcome. Older episodes need not list that writing run as a child.
         if selected is None or "review_status" not in selected:
-            from podgen.runtime.evaluation.journal import EvaluationJournal
-            from podgen.runtime.evaluation.reading_validation import read_descriptor
+            from podgen.runtime.editorial.journal import WritingJournal
+            from podgen.runtime.editorial.reading_validation import read_descriptor
 
-            writing = EvaluationJournal(journal.repo, journal.project)
+            writing = WritingJournal(journal.repo, journal.project)
             outcome = read_descriptor(writing, UUID(progress["writing_run_id"]))
             if outcome is None or outcome.outcome["status"] != "keep":
                 raise ContractError("episode_export_requires_native_keep_outcome")

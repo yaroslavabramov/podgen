@@ -10,11 +10,11 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation import reading_stage
+from podgen.runtime.editorial import reading_stage
+from podgen.runtime.editorial.reading_cycle import combine
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.reading_cycle import combine
-from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.writing import author_plan
 from podgen.writing.revision.context import COMPACT_VERSION, KEY, REQUIRED_VERSION
 from podgen.writing.revision.frame import FIELDS

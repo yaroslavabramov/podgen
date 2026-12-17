@@ -20,13 +20,13 @@ from podgen.persistence.private_journal import writer as private_writer
 from podgen.persistence.repository import Repository
 from podgen.persistence.text_source import VerifiedText
 from podgen.retrieval.onnx_models import Models
+from podgen.runtime.editorial.invocation.research_context import ResearchContext
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.model_turns import TurnJournal
+from podgen.runtime.editorial.operation_guard import OperationGuard
+from podgen.runtime.editorial.publication import Publication
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects
 from podgen.runtime.evaluation.fact_source_experiment.service import run
-from podgen.runtime.evaluation.invocation.research_context import ResearchContext
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.model_turns import TurnJournal
-from podgen.runtime.evaluation.operation_guard import OperationGuard
-from podgen.runtime.evaluation.publication import Publication
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.source_tools import SourceCorpus
 
@@ -37,7 +37,7 @@ database = Database(state["database_url"])
 objects = MeasuredObjects(Path(state["objects"]))
 repo = Repository(database, objects, UUID(state["actor"]), purpose="evaluation")
 generation = Repository(database, objects, repo.actor_id, purpose="generation")
-journal = EvaluationJournal(repo, UUID(state["project"]))
+journal = WritingJournal(repo, UUID(state["project"]))
 with database.read_transaction() as tx:
     input_index = dict(
         query(
@@ -72,15 +72,15 @@ VerifiedText.__getitem__ = read_projection
 VerifiedText._write_projection = write_projection
 
 for cls, method in [
-    (EvaluationJournal, "read"),
-    (EvaluationJournal, "read_blob"),
-    (EvaluationJournal, "prepare"),
-    (EvaluationJournal, "transition"),
-    (EvaluationJournal, "manifest"),
-    (EvaluationJournal, "record"),
+    (WritingJournal, "read"),
+    (WritingJournal, "read_blob"),
+    (WritingJournal, "prepare"),
+    (WritingJournal, "transition"),
+    (WritingJournal, "manifest"),
+    (WritingJournal, "record"),
     (TurnJournal, "prepare"),
     (TurnJournal, "stage_prepare"),
-    (EvaluationJournal, "blob_many"),
+    (WritingJournal, "blob_many"),
     (OperationGuard, "authorize_publication"),
     (TurnJournal, "transition"),
     (Repository, "save_blob"),
@@ -126,7 +126,7 @@ instrument_function(transaction_scope, "load", "private_transaction_metadata")
 instrument_function(privacy_graph, "privacy_closure", "privacy_alias_closure")
 instrument_function(classification, "classify_evaluator_batch", "classification_union")
 metrics.wrap(Models, "embed", lambda self, texts, **kw: "embedding:" + kw.get("prefix", "passage: ").strip())
-metrics.wrap(EvaluationJournal, "event", lambda self, invocation, kind, **kw: "event:" + kind)
+metrics.wrap(WritingJournal, "event", lambda self, invocation, kind, **kw: "event:" + kind)
 metrics.wrap(SourceCorpus, "execute", lambda self, name, *args, **kw: "tool:" + name)
 
 original_request = ResearchContext.request

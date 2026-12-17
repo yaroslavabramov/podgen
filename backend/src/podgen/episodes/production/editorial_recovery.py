@@ -11,14 +11,14 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.runtime_records import append_runtime
-from podgen.runtime.evaluation.editorial_continuation.source import (
+from podgen.runtime.editorial.editorial_continuation.source import (
     MAX_REVISIONS,
     MAX_WITH_TERMINAL_CUT,
     build_command,
 )
-from podgen.runtime.evaluation.episode_editorial_policy import KEY as EPISODE_POLICY
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_outcome import outcome_ref
+from podgen.runtime.editorial.episode_editorial_policy import KEY as EPISODE_POLICY
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_outcome import outcome_ref
 
 from .progress import EpisodeProgress
 
@@ -49,7 +49,7 @@ def authorize(
         current_progress = row["progress"]
         if EPISODE_POLICY in current_progress:
             raise Conflict("episode_editorial_continuation_not_available")
-        writing = EvaluationJournal(journal.repo, journal.project)
+        writing = WritingJournal(journal.repo, journal.project)
         existing = current_progress.get(key)
         if existing:
             ref = RuntimeRef.model_validate(current_progress[reference_key])

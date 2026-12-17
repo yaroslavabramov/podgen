@@ -7,7 +7,7 @@ import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.database import query
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 
@@ -70,8 +70,8 @@ def test_full_raw_response_survives_unsupported_call_projection(repo, scope, mal
 @pytest.mark.parametrize("malformed", ["duplicate_response", "invalid_wire", "duplicate_wire", "wrong_wire"])
 def test_pending_count_strict_validation_keeps_raw_receipt_and_failure(repo, scope, malformed):
     from podgen.domain.errors import Conflict
-    from podgen.runtime.evaluation.invocation.research_context import ResearchContext
-    from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
+    from podgen.runtime.editorial.invocation.research_context import ResearchContext
+    from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     profile.provider = "openai"
@@ -118,8 +118,8 @@ def test_pending_count_strict_validation_keeps_raw_receipt_and_failure(repo, sco
 
 
 def test_pending_count_bytes_release_only_after_successful_absorbed_commit(repo, scope):
-    from podgen.runtime.evaluation.invocation.research_context import ResearchContext
-    from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
+    from podgen.runtime.editorial.invocation.research_context import ResearchContext
+    from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 
     journal, root, tj, _, _, snapshot, _, profile, _, _ = setup(repo, scope)
     profile.provider = "openai"
@@ -157,10 +157,10 @@ def test_pending_count_bytes_release_only_after_successful_absorbed_commit(repo,
     phase.commit()
     assert not context.pending_counts
     assert context.history.exact_count(receipt.identity) is not None
-    from podgen.runtime.evaluation.journal import EvaluationJournal
-    from podgen.runtime.evaluation.model_turns import TurnJournal
+    from podgen.runtime.editorial.journal import WritingJournal
+    from podgen.runtime.editorial.model_turns import TurnJournal
 
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     cold_root = fresh.invocation(root["run_id"], root["stage"])
     cold = TurnJournal(fresh, cold_root, 0)._row()
     assert cold["status"] == "counted" and cold["input_tokens"] == 100

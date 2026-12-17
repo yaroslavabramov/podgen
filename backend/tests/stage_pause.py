@@ -5,7 +5,7 @@ from contextlib import contextmanager
 import pytest
 
 from podgen.domain.dispatch import DispatchStopped, bind
-from podgen.runtime.evaluation.attempts import attempt_identity
+from podgen.runtime.editorial.attempts import attempt_identity
 
 
 def pause_before_count(run_id, stage):

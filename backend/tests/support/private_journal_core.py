@@ -6,9 +6,9 @@ import pytest
 
 from podgen.persistence.execution.inputs import bind
 from podgen.persistence.private_journal.contracts import Checkpoint, HeadChange
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
 
 
 @pytest.fixture
@@ -17,7 +17,7 @@ def private(repo, scope):
 
 
 def prepare_private(repo, project):
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     profile = create_profile(repo, project, model="gpt-6.1-sol", context_limit=100000).ref
     author = journal.record(dict(contract="synthetic-private-core/1"), kind="user_input")
     run = WritingRunCommand(

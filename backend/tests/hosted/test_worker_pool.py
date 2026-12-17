@@ -13,7 +13,7 @@ from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import one
 from podgen.persistence.session_locks import operation_locks
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.sources.acquisition.batch import DOCUMENT_WORKERS
 from podgen.sources.acquisition.store import AcquisitionStore
 from podgen.web.jobs import JobExecution
@@ -84,7 +84,7 @@ def test_worker_can_progress_during_simultaneous_child_corpus_downloads(
 
     def run(tenant, parent):
         worker, project = tenant.repo, tenant.project
-        with operation_locks(db), EvaluationJournal(worker, project).lock(uuid4()):
+        with operation_locks(db), WritingJournal(worker, project).lock(uuid4()):
             if parent is None:
                 return write()
             with (

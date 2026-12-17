@@ -8,8 +8,8 @@ import pytest
 from pydantic import ValidationError
 
 from podgen.domain.canonical import digest
-from podgen.runtime.evaluation import script_revision
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial import script_revision
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.plan_targets import (
     PlanTargetChoice,
     PlanTargetChoices,

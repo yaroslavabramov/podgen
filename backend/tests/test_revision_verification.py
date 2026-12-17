@@ -8,10 +8,10 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.canonical import digest
-from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
-from podgen.runtime.evaluation.role_request import compile_reading_request
-from podgen.runtime.evaluation.role_schema import response_schema
-from podgen.runtime.evaluation.wire_budget import check_visible, visible_sizes
+from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.role_schema import response_schema
+from podgen.runtime.editorial.wire_budget import check_visible, visible_sizes
+from podgen.runtime.requests.role_request import compile_reading_request
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.projections import CONTRACT
 from podgen.writing.prompts import load_reading_instructions

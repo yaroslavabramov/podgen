@@ -7,7 +7,7 @@ from pathlib import Path
 
 from artifacts import save, save_bytes, sha
 
-from podgen.runtime.evaluation.validation import load_unique_json, validate_output
+from podgen.runtime.editorial.validation import load_unique_json, validate_output
 
 TASK = {
     "scope": "opening_excerpt_only",

@@ -185,8 +185,8 @@ def test_new_wire_is_fact_recheck_only_and_legacy_schemas_stay_equal():
 def test_native_finalization_resolves_exact_retained_evidence_and_rejects_unknown_split_ref(
     monkeypatch, unknown
 ):
-    from podgen.runtime.evaluation.reading_audit import lifecycle
-    from podgen.runtime.evaluation.reading_audit.source import AuditContext
+    from podgen.runtime.editorial.reading_audit import lifecycle
+    from podgen.runtime.editorial.reading_audit.source import AuditContext
     from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)

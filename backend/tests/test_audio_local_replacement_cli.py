@@ -6,7 +6,7 @@ import pytest
 
 from podgen import audio_local_replacement_cli as cli
 from podgen.audio.http import HttpReceipt
-from podgen.runtime.evaluation.audio.local_replacement.service import synthesize
+from podgen.runtime.recording.local_replacement.service import synthesize
 from tests.audio_local_replacement_fixtures import Synthesis, allow, fixture
 
 
@@ -65,7 +65,7 @@ def test_cli_preserves_operation_result_separately_without_new_network(
     "asr_status", ["asr_credential_missing", "asr_outcome_unknown", "localization_failed"]
 )
 def test_cli_resume_exposes_asr_state_without_repaying_tts(tmp_path, monkeypatch, capsys, asr_status):
-    from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare
+    from podgen.runtime.recording.local_replacement.prepare import prepare
     from tests.audio_local_replacement_fixtures import Recognition
 
     j, c, _ = fixture(monkeypatch)

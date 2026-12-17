@@ -6,7 +6,7 @@ from uuid import uuid4
 from podgen import audio_local_replacement_cli as cli
 from podgen.audio.assembly.pcm import read
 from podgen.domain.contracts.common import BlobRef
-from podgen.runtime.evaluation.audio.local_replacement.contracts import ProposalConfigV2, prefix
+from podgen.runtime.recording.local_replacement.contracts import ProposalConfigV2, prefix
 from tests.audio_cases import response, signal
 from tests.audio_local_replacement_fixtures import Recognition
 

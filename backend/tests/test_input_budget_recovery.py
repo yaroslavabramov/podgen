@@ -8,13 +8,13 @@ from uuid import uuid4, uuid5
 import pytest
 
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.contracts import RunFailure, RunLimits
-from podgen.runtime.evaluation.input_budget_evidence import unsent_evidence
-from podgen.runtime.evaluation.input_budget_recovery import effective_limits
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.recovery import authorize_recovery
-from podgen.runtime.evaluation.usage import prior_attempt_usage
+from podgen.runtime.editorial.contracts import RunFailure, RunLimits
+from podgen.runtime.editorial.input_budget_evidence import unsent_evidence
+from podgen.runtime.editorial.input_budget_recovery import effective_limits
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.recovery import authorize_recovery
+from podgen.runtime.editorial.usage import prior_attempt_usage
 from podgen.runtime.models.contracts import WireReply
 from tests.support.writing_evaluation import setup_writer as setup_writer
 
@@ -72,7 +72,7 @@ def test_exact_unsent_budget_retry_preserves_history_counts_tokens_and_keeps_all
                 max_script_revisions=2,
             )
         )
-        journal = EvaluationJournal(repo, command.project_id)
+        journal = WritingJournal(repo, command.project_id)
         journal.create_run(
             command,
             dict(

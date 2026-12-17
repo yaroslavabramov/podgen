@@ -10,8 +10,8 @@ from podgen import editorial_tools, writing_cli
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.editorial_inputs import import_shared
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.editorial_inputs import import_shared
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing.card_authoring import add_card, rebind_fixed, upgrade_fixed, upgrade_shared
 from podgen.writing.card_catalog import catalog
 from podgen.writing.editorial_contract import EditorialInput
@@ -209,7 +209,7 @@ def test_ordinary_ids_survive_duplicate_names_reordering_author_revision_and_fro
         assert "Два одинаковых имени [" + chosen_wire + "]" in report
         assert chosen not in report and correction not in report
     assert (out / "editorial-input-original.json").read_bytes() == raw
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     assert journal.manifest(args["run_id"])[CATALOG_KEY] == references.as_payload()
     if mode == "own":
         invocation = journal.invocation(args["run_id"], "plan")

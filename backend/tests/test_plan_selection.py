@@ -147,7 +147,7 @@ def test_preview_rejects_a_selection_contract_incompatible_with_the_saved_projec
 
 def test_two_saved_compositions_supersede_the_original_material_options():
     from podgen.domain.canonical import digest
-    from podgen.runtime.evaluation import script_revision
+    from podgen.runtime.editorial import script_revision
 
     materials, _, plan, _, script, reader, fact, _ = fixture()
     plan = deepcopy(plan)

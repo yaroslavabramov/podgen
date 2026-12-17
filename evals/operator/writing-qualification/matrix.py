@@ -11,7 +11,7 @@ from uuid import UUID, uuid5
 
 from dotenv import dotenv_values
 
-from podgen.runtime.evaluation.planning_continuation.source import continuation_id
+from podgen.runtime.editorial.planning_continuation.source import continuation_id
 
 ROOT = Path(__file__).resolve().parents[3]
 CASES = {

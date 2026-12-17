@@ -6,7 +6,7 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.reading_audit.memory import fingerprint, project
+from podgen.runtime.editorial.reading_audit.memory import fingerprint, project
 from podgen.writing.reading_audit import VERSION as AUDIT_VERSION
 from podgen.writing.reading_audit.memory_projection import KEY, STABLE_REFERENCES, VERSION, from_manifest
 from podgen.writing.reading_audit.registry import from_manifest as audit_from_manifest

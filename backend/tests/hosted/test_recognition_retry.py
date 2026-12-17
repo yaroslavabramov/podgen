@@ -7,9 +7,9 @@ import pytest
 from podgen.audio.http import HttpReceipt
 from podgen.domain.dispatch import bind
 from podgen.episodes.production import providers
-from podgen.runtime.evaluation.audio.fidelity import service
-from podgen.runtime.evaluation.audio.fidelity.contracts import prefix as audit_prefix
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.fidelity import service
+from podgen.runtime.recording.fidelity.contracts import prefix as audit_prefix
+from podgen.runtime.recording.journal import AudioJournal
 from podgen.web.jobs import DeliveryLost
 from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, ScriptRecognizer, Speech

@@ -60,7 +60,7 @@ def test_complete_material_preparation_handles_all_unpublishable_stages(repo, sc
     from podgen.research.hosted.journal import ResearchJournal
     from podgen.research.hosted.material import report as parse_report
     from podgen.research.materials.preparation import prepare_complete_materials
-    from podgen.runtime.evaluation.research_inputs import load_materials
+    from podgen.runtime.editorial.research_inputs import load_materials
 
     monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
     for raw in [b"", b"DSpace"]:

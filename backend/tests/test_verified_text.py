@@ -8,7 +8,7 @@ import pytest
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.persistence.text_source import verified_text
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 
 
 def test_large_unicode_stream_never_reads_whole_blob_and_cached_ranges_recheck_access(
@@ -16,7 +16,7 @@ def test_large_unicode_stream_never_reads_whole_blob_and_cached_ranges_recheck_a
 ):
     text = "Ёжик 🚀 exact original.\r\n" * 100000
     blob = repo.save_blob(scope[0], io.BytesIO(text.encode()), "text/plain; charset=utf-8")
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     ref = journal.record(dict(text_blob=blob.model_dump(mode="json")))
     sizes = []
     original = repo.objects.iter_read
@@ -50,7 +50,7 @@ def test_job_reuses_verified_text_across_bindings_then_releases_all_files(repo, 
     from podgen.domain.errors import ContractError
     from podgen.persistence.text_source import text_projections
 
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     raw = "a\U0001f680\n".encode()
     blob = repo.save_blob(scope[0], io.BytesIO(raw), "text/plain")
     refs = [journal.record(dict(document=blob.model_dump(mode="json"))) for _ in range(2)]
@@ -82,7 +82,7 @@ def test_job_reuses_verified_text_across_bindings_then_releases_all_files(repo, 
 def test_text_projection_eviction_and_failed_verification_do_not_retain_files(repo, scope):
     from podgen.persistence.text_source import text_projections
 
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
 
     def document(raw):
         blob = repo.save_blob(scope[0], io.BytesIO(raw), "text/plain")
@@ -115,7 +115,7 @@ def test_projection_in_child_thread_rechecks_a_withdrawal_during_the_download(re
     project = scope[0]
     raw = b"immutable content"
     blob = repo.save_blob(project, io.BytesIO(raw), "text/plain")
-    ref = EvaluationJournal(repo, project).record(dict(document=blob.model_dump(mode="json")))
+    ref = WritingJournal(repo, project).record(dict(document=blob.model_dump(mode="json")))
     value = verified_text(repo, project, ref, blob)
     local = repo.objects
 

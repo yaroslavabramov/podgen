@@ -10,10 +10,10 @@ import pytest
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_outcome import read_outcome
-from podgen.runtime.evaluation.reading_workflow import VERSION
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_outcome import read_outcome
+from podgen.runtime.editorial.reading_workflow import VERSION
 from podgen.writing.behavior import resolve_behavior
 from tests.stage_pause import pause_before_count
 from tests.support.editorial_independence import invoke, payload, prepare
@@ -108,7 +108,7 @@ def test_each_role_and_version_has_one_bounded_anchor_repair(own_dataset, tmp_pa
     provider = ReadingProvider((*("revise" for _ in range(last)), "keep"), invalid=invalid)
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     assert invoke(prefix, "run", **options) == (2 if invalid.endswith(f"-{last}") else 0)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     attempts = journal.attempts(options["run_id"], invalid)
     assert [a["attempt_kind"] for a in attempts] == ["role", "anchor_repair"]
     repaired = journal.output(attempts[-1])["output"]
@@ -126,7 +126,7 @@ def test_pending_final_reading_resumes_pinned_request_without_repeating_earlier_
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     with pause_before_count(options["run_id"], "fact-review-1"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     pending = journal.request(journal.invocation(options["run_id"], "fact-review-1"))
 
     monkeypatch.setattr(
@@ -209,7 +209,7 @@ def test_script_import_exact_bytes_idempotent_and_different_json_preserved(
     assert invoke(prefix, "script-import", file=other, out=tmp_path / "other-ref.json") == 0
     after = json.loads((tmp_path / "other-ref.json").read_text())
     assert before != after
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     assert (
         journal.read(RuntimeRef.model_validate(before))["script_hash"]
         == journal.read(RuntimeRef.model_validate(after))["script_hash"]
@@ -292,15 +292,15 @@ def test_strict_failed_anchor_can_resume_with_explicit_address_recovery(own_data
         == 2
     )
     assert len(provider.requests) == 3
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     assert journal.invocation(options["run_id"], "reader-review")["status"] == "completed"
     assert read_outcome(journal, options["run_id"])["status"] == "revision_limit_exhausted"
 
 
 def test_saved_reading_cannot_be_rebound_to_changed_spoken_words(own_dataset, tmp_path, monkeypatch):
     from podgen.domain.errors import Conflict
-    from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
-    from podgen.runtime.evaluation.reading_stage import execute_reading_stage
+    from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+    from podgen.runtime.editorial.reading_stage import execute_reading_stage
 
     prefix, options, script = setup_review(own_dataset, tmp_path, monkeypatch)
     provider = ReadingProvider()
@@ -308,7 +308,7 @@ def test_saved_reading_cannot_be_rebound_to_changed_spoken_words(own_dataset, tm
     with pause_before_count(options["run_id"], "fact-review"):
         invoke(prefix, "run", **options)
     repo, project = own_dataset[:2]
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     manifest = journal.manifest(options["run_id"])
     command = WritingRunCommand.model_validate(manifest["command"])
     generation = generation_repo(repo)

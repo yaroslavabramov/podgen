@@ -8,18 +8,18 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from podgen.runtime.evaluation.compiler import count_request, response_request
-from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand, command_payload
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.schema_refusal import evidence
-from podgen.runtime.evaluation.technical_recovery import authorize_technical_recovery, validate_retry
-from podgen.runtime.evaluation.usage import attempt_usage
+from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand, command_payload
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.schema_refusal import evidence
+from podgen.runtime.editorial.technical_recovery import authorize_technical_recovery, validate_retry
+from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.messages_tool_policy import KEY, NAVIGATION, VERSION
 from podgen.runtime.models.messages_wire import messages_request
+from podgen.runtime.requests.compiler import count_request, response_request
 from tests.source_tool_runtime_support import MemoryJournal
 from tests.support.messages_grammar_recovery import GRAMMAR_ERROR, request
 from tests.support.research_navigation_contract import _profile
@@ -153,7 +153,7 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
     local.undo()
     corpus._materials = SimpleNamespace(runtime_admissions=[])
     corpus.refresh = lambda: None
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     profile_ref = create_profile(
         repo, scope[0], model=body["model"], provider="anthropic", context_limit=100000
     ).ref
@@ -215,7 +215,7 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
         with pytest.raises(RunFailure, match="provider_http_400"):
             invoke(gateway, root, profile, limits)
         parent = journal.invocation(command.run_id, "draft")
-        from podgen.runtime.evaluation.turn_evidence import retry_request
+        from podgen.runtime.editorial.turn_evidence import retry_request
 
         old_body = journal.request(parent)
         failed_body = retry_request(journal, parent)
@@ -254,8 +254,8 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
 def test_old_manifest_snapshot_keeps_legacy_policy_and_new_preview_uses_current():
     from podgen.runtime.evaluation.preview import preview_request
     from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-    from podgen.runtime.evaluation.source_tool_contract import create
     from podgen.runtime.models.provider_contracts import TOOL_POLICY, contract
+    from podgen.runtime.requests.source_tool_contract import create
     from podgen.writing.author_reply import contract_pin
     from podgen.writing.model_references import CATALOG_KEY, preview_references
     from podgen.writing.projection_versions import V9

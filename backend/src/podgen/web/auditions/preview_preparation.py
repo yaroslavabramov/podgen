@@ -6,8 +6,8 @@ from podgen.audio.synthesis import speech
 from podgen.domain import cost_budget
 from podgen.domain.canonical import digest
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.profiles import load_profile
-from podgen.runtime.evaluation.recording_contract import WIRE
+from podgen.runtime.editorial.profiles import load_profile
+from podgen.runtime.editorial.recording_contract import WIRE
 from podgen.writing.prompts.snapshot import instruction_snapshot
 
 from ..casting.compilation import compile_production, normalize, semantics

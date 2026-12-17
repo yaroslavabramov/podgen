@@ -9,9 +9,9 @@ from uuid import NAMESPACE_URL, uuid5
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
-from podgen.runtime.evaluation.role_request import compile_reading_request, compile_role_request
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.role_schema import response_schema
+from podgen.runtime.requests.role_request import compile_reading_request, compile_role_request
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences
 from podgen.writing.planning_descriptions import STORY_DESCRIPTIONS

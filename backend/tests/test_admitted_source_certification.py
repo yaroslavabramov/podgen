@@ -3,11 +3,11 @@
 import json
 from uuid import uuid4
 
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.reading_outcome import read_outcome
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.reading_outcome import read_outcome
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import WireReply
 from tests.research_material_provider import ResearchProvider
 from tests.support.research_material_resolver import fixture
@@ -88,9 +88,9 @@ def test_certification_replays_a_reading_of_a_runtime_admitted_source(repo, scop
         max_script_revisions=2,
     )
     provider = AdmittingProvider()
-    evaluation = WritingEvaluation(repo, lambda profile: provider, material_acquirer=acquire)
+    evaluation = WritingService(repo, lambda profile: provider, material_acquirer=acquire)
     result = evaluation.run(command)
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     first = journal.output(journal.invocation(command.run_id, "fact-review"))
     cited = first["reading_audit"]["resolved_evidence"]["current:E2"]
     assert cited["content"]["source_id"] == "S12"

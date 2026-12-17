@@ -3,7 +3,7 @@
 import json
 from copy import deepcopy
 
-from podgen.runtime.evaluation.request_payload import request_payload
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.models.contracts import WireReply
 from tests.author_responses import author_response
 from tests.own_plan_provider import proposal

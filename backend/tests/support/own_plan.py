@@ -11,8 +11,8 @@ from podgen.persistence.database import query
 from podgen.persistence.editorial_staging import EditorialStaging
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.profiles import create_profile
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.profiles import create_profile
 from tests.support.writing_cli import ROOT
 
 

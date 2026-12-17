@@ -4,10 +4,10 @@ from uuid import UUID, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import episode_editorial_policy
-from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_workflow import REVISION_STAGES
+from podgen.runtime.editorial import episode_editorial_policy
+from podgen.runtime.editorial.contracts import RunLimits, WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_workflow import REVISION_STAGES
 from podgen.writing import plan_editing
 
 
@@ -36,7 +36,7 @@ def command(config, journal, progress):
         if previous.fixed_plan_input_ref is not None:
             fixed_plan = previous.fixed_plan_input_ref
         else:
-            from podgen.runtime.evaluation.reusable_plan import export_plan_ref
+            from podgen.runtime.editorial.reusable_plan import export_plan_ref
 
             fixed_plan = export_plan_ref(journal, parent)
     return WritingRunCommand(
@@ -76,7 +76,7 @@ def command(config, journal, progress):
 
 
 def saved_command(repo, project, run_id):
-    return WritingRunCommand.model_validate(EvaluationJournal(repo, project).manifest(run_id)["command"])
+    return WritingRunCommand.model_validate(WritingJournal(repo, project).manifest(run_id)["command"])
 
 
 def completed_revisions(journal, run_id, result):

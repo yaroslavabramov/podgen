@@ -5,7 +5,7 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production import recognition
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import one
-from podgen.runtime.evaluation.total_input_recovery import COST_FAILURE
+from podgen.runtime.editorial.total_input_recovery import COST_FAILURE
 
 from .command_admission import lock_run
 from .identity import audit

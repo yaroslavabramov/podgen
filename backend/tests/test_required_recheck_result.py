@@ -8,12 +8,12 @@ from pydantic import ValidationError
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation import reading_stage, recheck_source
-from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.editorial import reading_stage, recheck_source
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.reading_cycle import combine
+from podgen.runtime.editorial.workflow import output_model
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.reading_cycle import combine
-from podgen.runtime.evaluation.workflow import output_model
 from podgen.writing.reader_schema import COMPACT_VERSION, feedback_model, snapshot_model
 from podgen.writing.revision import verification as checks
 from podgen.writing.roles import WriteOutput

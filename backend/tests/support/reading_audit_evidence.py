@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.reading_audit import evidence
+from podgen.runtime.editorial.reading_audit import evidence
 from podgen.writing.source_tools import SourceCorpus
 from tests.support.frozen_source_tools import materials, read
 

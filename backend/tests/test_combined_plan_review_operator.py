@@ -5,7 +5,7 @@ from runpy import run_path
 import pytest
 from pydantic import ValidationError
 
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.role_schema import response_schema
 
 operator = run_path(
     str(Path(__file__).resolve().parents[2] / "evals/operator/editorial-judgment/combined_plan_review.py")

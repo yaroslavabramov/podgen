@@ -9,7 +9,7 @@ from podgen.domain.errors import ContractError
 from podgen.research.materials.orders import VERSION as ORDER_VERSION
 from podgen.research.materials.orders import policy
 from podgen.research.materials.report_delivery import terminal_result
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.models.research_binding import bind, request_arguments
 
 VERSION = "episode-material-question/2"
@@ -54,7 +54,7 @@ def collect(journal, outcome):
 def resolve(parent, writing_runner, progress, question, guard):
     from .writing import saved_command
 
-    journal = EvaluationJournal(parent.repo, parent.project)
+    journal = WritingJournal(parent.repo, parent.project)
     ref = RuntimeRef.model_validate(question["reading_ref"])
     record = journal.read(ref)
     run_id = UUID(progress["writing_run_id"])

@@ -10,13 +10,13 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_documents import import_document
-from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
-from podgen.runtime.evaluation.editorial_inputs import import_shared, load_editorial_materials
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.reading_outcome import read_outcome
-from podgen.runtime.evaluation.reusable_plan import export_plan_ref
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import RunLimits, WritingRunCommand
+from podgen.runtime.editorial.editorial_inputs import import_shared, load_editorial_materials
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.reading_outcome import read_outcome
+from podgen.runtime.editorial.reusable_plan import export_plan_ref
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.writing.behavior import DEFAULT, resolve_behavior
@@ -80,7 +80,7 @@ class ArchiveProvider:
 
 def test_recreate_three_historical_readings_with_identical_requests_and_final_text(repo, scope):
     project = scope[0]
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     shared = archived_input(repo, project)
 
     def profile(model, roles):
@@ -100,7 +100,7 @@ def test_recreate_three_historical_readings_with_identical_requests_and_final_te
     planner = profile("gpt-6.1-sol", ["planner"])
     replay = read(FIXTURES / "replay.json")
     provider = ArchiveProvider(replay["calls"])
-    app = WritingEvaluation(repo, lambda _: provider)
+    app = WritingService(repo, lambda _: provider)
     common = dict(
         case_id="snow-pump",
         project_id=project,

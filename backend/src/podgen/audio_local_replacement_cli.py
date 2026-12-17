@@ -12,20 +12,20 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.audio.export_directory import write_json
-from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.runtime.evaluation.audio.local_replacement import localization
-from podgen.runtime.evaluation.audio.local_replacement.apply import apply
-from podgen.runtime.evaluation.audio.local_replacement.approval import approve, authorized, verify_proposal
-from podgen.runtime.evaluation.audio.local_replacement.contracts import (
+from podgen.runtime.evaluation.audio.local_replacement.export import export_master, export_proposal
+from podgen.runtime.recording.export_directory import write_json
+from podgen.runtime.recording.journal import AudioJournal
+from podgen.runtime.recording.local_replacement import localization
+from podgen.runtime.recording.local_replacement.apply import apply
+from podgen.runtime.recording.local_replacement.approval import approve, authorized, verify_proposal
+from podgen.runtime.recording.local_replacement.contracts import (
     contextual,
     load_proposal_config,
     prefix,
 )
-from podgen.runtime.evaluation.audio.local_replacement.export import export_master, export_proposal
-from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare
-from podgen.runtime.evaluation.audio.local_replacement.service import reprocess, synthesize
-from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
+from podgen.runtime.recording.local_replacement.prepare import prepare
+from podgen.runtime.recording.local_replacement.service import reprocess, synthesize
+from podgen.runtime.recording.subject_contracts import AudioSubject
 
 
 def parser():

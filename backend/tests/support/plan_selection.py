@@ -1,7 +1,7 @@
 """Shared plan selection test inputs and helpers."""
 
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.author_reply import contract_pin
 from podgen.writing.model_references import CATALOG_KEY, bind_schema, preview_references
 from podgen.writing.plan_selection import KEY

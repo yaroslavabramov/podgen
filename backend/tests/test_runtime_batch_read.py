@@ -9,7 +9,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.repository import Repository
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.journal import AudioJournal
 from tests.authorization_helpers import withdraw_blob
 from tests.support.read_authorization import diamond
 

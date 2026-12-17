@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 
 from podgen.episodes.production.export import export
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing.hosts import ShowHosts
 from tests.episode_production_support import setup_episode
 from tests.factories import Factory
@@ -35,7 +35,7 @@ def test_handoffs(web, repo, scope, producer, show_body, monkeypatch, tmp_path, 
 
     # Replay the same historical read with a cold owner on either side of an unrelated append.
     def attempts():
-        journal = EvaluationJournal(repo, scope[0])
+        journal = WritingJournal(repo, scope[0])
         return journal.attempts(UUID(result["progress"]["writing_run_id"]), "plan")
 
     with phase("control_before"):

@@ -2,8 +2,8 @@
 
 
 def test_new_research_tools_batch_calls_and_old_contracts_keep_one_call_per_turn():
-    from podgen.runtime.evaluation.source_tool_contract import BATCH_KEY, BATCH_VERSION, batched
     from podgen.runtime.models.messages_wire import messages_request
+    from podgen.runtime.requests.source_tool_contract import BATCH_KEY, BATCH_VERSION, batched
 
     assert batched({BATCH_KEY: BATCH_VERSION}) and not batched({}) and not batched(None)
     body = dict(

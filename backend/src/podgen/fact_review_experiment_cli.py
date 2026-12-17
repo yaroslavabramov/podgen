@@ -12,11 +12,11 @@ from dotenv import load_dotenv
 from podgen.domain.canonical import digest
 from podgen.persistence.database import Database
 from podgen.persistence.repository import Repository
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
 from podgen.runtime.evaluation.fact_source_experiment.preparation import prepare
 from podgen.runtime.evaluation.fact_source_experiment.service import run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.models.openai_provider import OpenAIProvider
 
 
@@ -43,7 +43,7 @@ def main(argv=None):
     objects = MeasuredObjects(args.objects)
     repo = Repository(database, objects, args.actor, purpose="evaluation")
     generation = Repository(database, objects, args.actor, purpose="generation")
-    journal = EvaluationJournal(repo, args.project)
+    journal = WritingJournal(repo, args.project)
     metrics = Measurements(database, objects)
     try:
         if args.operation == "preview":

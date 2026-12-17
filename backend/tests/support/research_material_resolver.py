@@ -8,7 +8,7 @@ from uuid import uuid4
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.material import report as parse_report
 from podgen.research.materials.preparation import prepare_complete_materials
-from podgen.runtime.evaluation.research_inputs import load_materials
+from podgen.runtime.editorial.research_inputs import load_materials
 from podgen.sources.acquisition import service
 from tests.source_acquisition_support import Fetcher, document, setup
 

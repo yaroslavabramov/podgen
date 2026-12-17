@@ -12,10 +12,10 @@ import pytest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.retrieval.config import profile as legacy_retrieval_profile
-from podgen.runtime.evaluation.compiler import response_request
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.preview import preview_request
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.source_tool_contract import bind, create, from_manifest
+from podgen.runtime.requests.compiler import response_request
+from podgen.runtime.requests.source_tool_contract import bind, create, from_manifest
 from podgen.sources.material_requests import MaterialResolution, SourceAdmission
 from podgen.writing.prompts import composition
 from podgen.writing.source_tools import SourceCorpus, attach_task_passages, resolve_review_reads
@@ -322,7 +322,7 @@ def test_admitted_url_alias_is_searchable_within_its_original_material(
 
 @pytest.mark.parametrize("stage", ["plan", "draft"])
 def test_v8_preserves_complete_non_fact_request(research_materials, monkeypatch, stage):
-    from podgen.runtime.evaluation import source_tool_contract
+    from podgen.runtime.requests import source_tool_contract
 
     run = uuid4()
     inputs = dict(approved_plan=_plan(research_materials)) if stage == "draft" else {}
@@ -361,7 +361,7 @@ def test_v8_preserves_complete_non_fact_request(research_materials, monkeypatch,
     ],
 )
 def test_selection_instructions_match_tools_executable_by_the_role(stage):
-    from podgen.runtime.evaluation import source_tool_contract as contract
+    from podgen.runtime.requests import source_tool_contract as contract
     from podgen.writing.research_materials.runtime_tools import ROLE_TOOL_KEY
 
     policy = contract.create(

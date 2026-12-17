@@ -8,16 +8,16 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.editorial_inputs import generation_repo
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.editorial_inputs import generation_repo
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.run_materials import RunMaterials
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
 from podgen.runtime.evaluation.fact_source_experiment.preparation import admit, prepare
 from podgen.runtime.evaluation.fact_source_experiment.service import run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.run_materials import RunMaterials
-from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.runtime.models.contracts import WireReply
 from tests.reading_audit_cases import report
 from tests.research_material_cases import saved
@@ -143,13 +143,13 @@ def test_fact_only_runner_pins_once_reads_sources_and_never_repeats_completed_wo
         "read",
         lambda path, **kw: read(path, **kw) + ("\n" + words if path == "fact-review.md" else ""),
     )
-    WritingEvaluation(repo, lambda _: ResearchProvider()).run(command)
-    source_manifest = EvaluationJournal(repo, project).manifest(command.run_id)
+    WritingService(repo, lambda _: ResearchProvider()).run(command)
+    source_manifest = WritingJournal(repo, project).manifest(command.run_id)
     assert set(source_manifest[VARIANTS]) == {"fact-review"}
     assert words in source_manifest[VARIANTS]["fact-review"]["body"]
     words = "SYNTHETIC changed again after the source run."
 
-    generation, journal, run_id = generation_repo(repo), EvaluationJournal(repo, project), uuid4()
+    generation, journal, run_id = generation_repo(repo), WritingJournal(repo, project), uuid4()
     prepared = prepare(repo, generation, journal, command.run_id, run_id)
     assert "SYNTHETIC current wording before the source run." in prepared.body["instructions"]
     assert words not in prepared.body["instructions"]
@@ -203,4 +203,4 @@ def test_fact_only_runner_pins_once_reads_sources_and_never_repeats_completed_wo
     )
     assert len(provider.requests) == 3
     with pytest.raises(ContractError, match="standalone_fact_experiment_requires_its_runner"):
-        WritingEvaluation(repo, lambda _: pytest.fail("full workflow invoked")).run(prepared.command)
+        WritingService(repo, lambda _: pytest.fail("full workflow invoked")).run(prepared.command)

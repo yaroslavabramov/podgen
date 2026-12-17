@@ -10,7 +10,7 @@ from podgen.research.line import pinning
 from podgen.research.line.engine import advance
 from podgen.research.materials.line_reader import RunSourceReader
 from podgen.research.materials.resolver import ResearchMaterialResolver
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.sources.acquisition import service
 from tests.source_acquisition_support import ARTICLE, document
 from tests.support.line_research import THIRD, Client, make_line, message, reading
@@ -23,7 +23,7 @@ URLS = [f"https://example.com/page-{i}" for i in range(5)]
 def reader(repo, scope, producer, monkeypatch):
     materials, _, _, _ = fixture(repo, scope, producer, monkeypatch)
     resolver = ResearchMaterialResolver(
-        EvaluationJournal(repo, scope[0]), materials, research_backend=pinning.VERSION
+        WritingJournal(repo, scope[0]), materials, research_backend=pinning.VERSION
     )
     return RunSourceReader(resolver, resolver.store(uuid4()))
 

@@ -10,8 +10,8 @@ import pytest
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.material import report as parse_report
 from podgen.research.materials.resolver import ResearchMaterialResolver
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
-from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.source_acquisition_support import document
 from tests.support.research_material_resolver import fixture
 
@@ -25,7 +25,7 @@ def test_complete_targeted_operation(repo, scope, producer, monkeypatch, count, 
         fetcher.documents[url] = document("Ёжик и точные часы. " * 100, url=url)
     repo.objects = MeasuredObjects(repo.objects.root)
     measured = Measurements(repo.database, repo.objects)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id, operation = uuid4(), uuid4()
     args = dict(question="Каковы точные слова?", reason="Проверить реплику.")
     if anchored:

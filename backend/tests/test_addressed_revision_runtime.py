@@ -8,7 +8,7 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.canonical import digest
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences
 from tests.revision_cases import actual_case
@@ -69,7 +69,7 @@ def test_real_83_ordinary_run_persists_only_three_edits_and_rechecks_the_complet
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     with pause_before_count(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])
     assert manifest["script_revision_contract"] == "addressed-script-revision/1"
     pending = journal.request(journal.invocation(options["run_id"], "revise-1"))
@@ -157,7 +157,7 @@ def test_next_local_revision_uses_the_selected_composition_without_losing_open_r
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     with pause_before_count(options["run_id"], "revise-2"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])
     first = journal.output(journal.invocation(options["run_id"], "revise-1"))
     original = journal.output(journal.invocation(options["run_id"], "draft"))["output"]

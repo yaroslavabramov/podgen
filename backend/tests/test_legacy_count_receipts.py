@@ -10,18 +10,18 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.compiler import count_request
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.invocation.research_context import ResearchContext
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile, load_profile
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.research_context import ResearchContext
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile, load_profile
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.count_receipts import native_count
 from podgen.runtime.models.openai_provider import OpenAIProvider
+from podgen.runtime.requests.compiler import count_request
 from tests.support.research_runtime import answer, call, final, invoke, research_setup
 
 
@@ -30,7 +30,7 @@ def archive(repo, project, provider, *, pin_profile=True):
     memory, _, limits, corpus = research_setup(local)
     local.undo()
     body = memory.request(memory.root)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     profile_ref = create_profile(
         repo, project, model=body["model"], provider=provider, context_limit=100000, output_limit=24576
     ).ref

@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import pytest
 
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.search_receipt_recovery import reconcile
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.search_receipt_recovery import reconcile
 from podgen.runtime.models import web_search
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
@@ -51,7 +51,7 @@ def test_reconciliation_restores_completed_turn_and_authorizes_final_response(re
         )
     run_id = root["run_id"]
     before = journal.execution.current_head(run_id)["accounting"]
-    saved = EvaluationJournal(repo, scope[0])
+    saved = WritingJournal(repo, scope[0])
     failed = saved.invocation(run_id, root["stage"])
     event = model_turns.events(saved, failed, kinds={"provider_response"})[-1]
     mismatch = saved.publication(failed)
@@ -68,7 +68,7 @@ def test_reconciliation_restores_completed_turn_and_authorizes_final_response(re
         mismatch.commit()
     assert saved.execution.current_head(run_id)["phase"] == "validation_failed"
     assert reconcile(saved, failed, lambda: None)["status"] == "tool_running"
-    cold = EvaluationJournal(repo, scope[0])
+    cold = WritingJournal(repo, scope[0])
     current = cold.invocation(run_id, root["stage"])
     assert reconcile(cold, current, lambda: None) is None
     assert model_turns.rows(cold, current)[-1]["status"] == "response_completed"

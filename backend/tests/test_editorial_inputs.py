@@ -13,16 +13,16 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.editorial_documents import import_document
 from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.editorial_inputs import (
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.editorial_inputs import (
     generation_repo,
     import_fixed,
     import_shared,
     load_editorial_materials,
 )
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.projection_versions import V6
 from podgen.writing.projections import role_payload
@@ -202,14 +202,13 @@ def test_default_real_runtime_and_resume_are_projected(repo, editorial):
         reviewer_profile_ref=profile.ref,
     )
     provider = LocalProvider()
-    service = WritingEvaluation(repo, lambda _: provider)
+    service = WritingService(repo, lambda _: provider)
     assert service.run(command)["status"] == "completed_unaccepted"
     service.run(command)
     assert len(provider.requests) == 2
     assert all("author_materials" not in r["input"][0]["content"][0]["text"] for r in provider.requests)
     assert (
-        EvaluationJournal(repo, project).manifest(command.run_id)["input_contract"]
-        == "editorial-role-packets/1"
+        WritingJournal(repo, project).manifest(command.run_id)["input_contract"] == "editorial-role-packets/1"
     )
 
 
@@ -229,10 +228,10 @@ def test_token_guard_counts_but_does_not_submit(repo, editorial):
         reviewer_profile_ref=profile.ref,
     )
     provider = LocalProvider(tokens=32769)
-    from podgen.runtime.evaluation.contracts import RunFailure
+    from podgen.runtime.editorial.contracts import RunFailure
 
     with pytest.raises(RunFailure, match="role_input_token_budget_exceeded"):
-        WritingEvaluation(repo, lambda _: provider).run(command)
+        WritingService(repo, lambda _: provider).run(command)
     assert len(provider.counts) == 1 and not provider.requests
 
 
@@ -264,13 +263,13 @@ def test_byte_guard_before_provider_construction(repo, editorial):
         planner_profile_ref=profile.ref,
         plan_reviewer_profile_ref=profile.ref,
     )
-    from podgen.runtime.evaluation.contracts import RunFailure
+    from podgen.runtime.editorial.contracts import RunFailure
 
     constructed = []
     with pytest.raises(RunFailure, match="role_visible_byte_budget_exceeded"):
-        WritingEvaluation(repo, lambda _: constructed.append(True)).run(command)
+        WritingService(repo, lambda _: constructed.append(True)).run(command)
     assert not constructed
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     invocation = journal.invocation(command.run_id, "plan")
     assert invocation["status"] == "validation_failed"
     payload = json.loads(journal.request(invocation)["input"][0]["content"][0]["text"])
@@ -357,7 +356,7 @@ def test_own_plan_uses_only_shared_packet_and_structured_creative_decisions(repo
     )
     original = repo.get_runtime(project, fixed)
     provider = Planner()
-    service = WritingEvaluation(repo, lambda _: provider)
+    service = WritingService(repo, lambda _: provider)
     result = service.run(command)
     assert result["status"] == "completed_unaccepted"
     service.run(command)
@@ -452,14 +451,14 @@ def test_compact_anchor_repair_rejects_unoffered_real_selector(repo, editorial, 
         review_anchor_policy="bounded-selection-v1",
     )
     provider = RepairProvider()
-    from podgen.runtime.evaluation.contracts import RunFailure
+    from podgen.runtime.editorial.contracts import RunFailure
 
     if malicious:
         with pytest.raises(RunFailure, match="unoffered_anchor_selector"):
-            WritingEvaluation(repo, lambda _: provider).run(command)
+            WritingService(repo, lambda _: provider).run(command)
         assert len(provider.requests) == 3
     else:
-        assert WritingEvaluation(repo, lambda _: provider).run(command)["status"] == "completed_unaccepted"
+        assert WritingService(repo, lambda _: provider).run(command)["status"] == "completed_unaccepted"
         assert len(provider.requests) == 4
 
 
@@ -479,10 +478,10 @@ def test_keep_finalization_is_free_exact_and_exported(repo, editorial, tmp_path)
         reviewer_profile_ref=profile.ref,
     )
     provider = LocalProvider()
-    service = WritingEvaluation(repo, lambda _: provider)
+    service = WritingService(repo, lambda _: provider)
     result = service.run(command)
     assert result == service.run(command)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     assert journal.invocation(command.run_id, "revise") is None
     assert result["finalization"]["model_call"] is False
     from podgen.runtime.evaluation.export import export_run
@@ -505,8 +504,8 @@ def test_keep_finalization_is_free_exact_and_exported(repo, editorial, tmp_path)
     ],
 )
 def test_ambiguous_or_missing_material_review_never_generates(recommendation, research, findings, error):
-    from podgen.runtime.evaluation.contracts import RunFailure
-    from podgen.runtime.evaluation.finalization import review_action
+    from podgen.runtime.editorial.contracts import RunFailure
+    from podgen.runtime.editorial.finalization import review_action
 
     with pytest.raises(RunFailure, match=error):
         review_action(dict(recommendation=recommendation, research_requests=research, findings=findings))
@@ -516,7 +515,7 @@ def test_new_raw_run_is_disabled_before_transport(repo, setup_writer):
     command, loader, _ = setup_writer
     constructed = []
     with pytest.raises(ContractError, match="legacy_outbound_disabled_start_compact_run"):
-        WritingEvaluation(repo, lambda _: constructed.append(True), materials_loader=loader).run(command)
+        WritingService(repo, lambda _: constructed.append(True), materials_loader=loader).run(command)
     assert not constructed
 
 
@@ -545,20 +544,20 @@ def test_forged_shared_envelope_cannot_open_fixed_source(repo, editorial, monkey
 
 
 def test_pending_raw_resume_is_disabled_but_archive_preserved(repo, setup_writer):
-    from podgen.runtime.evaluation.contracts import RunFailure
+    from podgen.runtime.editorial.contracts import RunFailure
     from tests.support.writing_evaluation import FakeProvider
 
     command, loader, _ = setup_writer
     provider = FakeProvider(fault="429")
     with pytest.raises(RunFailure):
-        WritingEvaluation(
-            repo, lambda _: None, materials_loader=loader, legacy_offline_transport=provider
-        ).run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+        WritingService(repo, lambda _: None, materials_loader=loader, legacy_offline_transport=provider).run(
+            command
+        )
+    journal = WritingJournal(repo, command.project_id)
     original = journal.request(journal.invocation(command.run_id, "draft"))
     constructed = []
     with pytest.raises(ContractError, match="legacy_outbound_disabled_start_compact_run"):
-        WritingEvaluation(repo, lambda _: constructed.append(True), materials_loader=loader).run(command)
+        WritingService(repo, lambda _: constructed.append(True), materials_loader=loader).run(command)
     assert not constructed
     assert journal.request(journal.invocation(command.run_id, "draft")) == original
 
@@ -566,8 +565,8 @@ def test_pending_raw_resume_is_disabled_but_archive_preserved(repo, setup_writer
 @pytest.mark.parametrize("case", ["gps-clock", "snow-pump"])
 def test_real_editorial_packets_bind_every_exact_source_and_fit(repo, scope, case):
     from podgen.persistence.editorial_staging import EditorialStaging
-    from podgen.runtime.evaluation.profiles import load_profile
-    from podgen.runtime.evaluation.wire_budget import check_visible, visible_sizes
+    from podgen.runtime.editorial.profiles import load_profile
+    from podgen.runtime.editorial.wire_budget import check_visible, visible_sizes
     from tests.historical_preview import replay_preview as preview_request
     from tests.support.writing_cli import ROOT as CORPUS
 
@@ -712,7 +711,7 @@ def test_informed_cli_preview_and_keep_run_need_no_real_provider(repo, editorial
     assert len(provider.requests) == 2 and len(constructed) == 2
     final = json.loads((export / "final.json").read_text())
     assert final["model_call"] is False
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     assert journal.manifest(run_id)["command"]["input_contract"] == "editorial-role-packets/1"
     assert journal.manifest(run_id)["command"]["limits"]["max_total_input_tokens"] == 196608
     assert any(
@@ -778,8 +777,8 @@ def test_impossible_preview_combinations_fail_before_source_loading(monkeypatch,
 
 
 def test_keep_cannot_be_previewed_as_a_paid_revision(repo, editorial, monkeypatch):
+    from podgen.runtime.editorial.profiles import load_profile
     from podgen.runtime.evaluation import preview
-    from podgen.runtime.evaluation.profiles import load_profile
 
     project, data, _, shared, fixed, _ = editorial
     materials = load_editorial_materials(

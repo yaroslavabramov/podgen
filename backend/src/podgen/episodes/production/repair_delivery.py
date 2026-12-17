@@ -6,11 +6,11 @@ from decimal import Decimal
 from uuid import UUID
 
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.audio.journal import record_id
-from podgen.runtime.evaluation.audio.local_replacement import localization
-from podgen.runtime.evaluation.audio.local_replacement.approval import approve
-from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
-from podgen.runtime.evaluation.audio.local_replacement.service import synthesize
+from podgen.runtime.recording.journal import record_id
+from podgen.runtime.recording.local_replacement import localization
+from podgen.runtime.recording.local_replacement.approval import approve
+from podgen.runtime.recording.local_replacement.contracts import prefix
+from podgen.runtime.recording.local_replacement.service import synthesize
 
 VERSION = "repair-delivery/1"
 

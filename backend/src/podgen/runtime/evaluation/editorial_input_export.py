@@ -2,10 +2,9 @@
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reusable_plan import load_approved_plan
 from podgen.writing.editorial_contract import EditorialInput
-
-from .journal import EvaluationJournal
-from .reusable_plan import load_approved_plan
 
 
 def export_inputs(repo, project, manifest, *, write_json, write_bytes, files):
@@ -53,7 +52,7 @@ def export_inputs(repo, project, manifest, *, write_json, write_bytes, files):
     if saved.get("contract") != "writing-planning-clearance-v1":
         raise ContractError("unsupported_fixed_plan_export_source")
     approved = load_approved_plan(repo, project, shared_ref, packet, fixed_ref)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     review_ref = RuntimeRef.model_validate(saved["plan_review_ref"])
     refs = (
         approved.candidate_ref,

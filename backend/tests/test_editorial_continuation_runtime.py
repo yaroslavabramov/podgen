@@ -8,14 +8,14 @@ import pytest
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.contracts import WritingRunCommand
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.editorial_continuation.source import build_command
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.editorial_continuation.cli import prepare as prepare_continuation
-from podgen.runtime.evaluation.editorial_continuation.source import build_command
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.service import WritingEvaluation
 from tests.editorial_continuation_cases import EditorialProvider
 from tests.source_excerpt_cases import pin_before_reading_audit
 from tests.support.editorial_independence import invoke
@@ -45,7 +45,7 @@ def exhausted(own_dataset, tmp_path, monkeypatch, revisions=2):
         "podgen.runtime.models.anthropic_provider.AnthropicProvider", lambda *a, **k: provider
     )
     assert invoke(prefix, "run", **options) == 2
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     parent = WritingRunCommand.model_validate(journal.manifest(options["run_id"])["command"])
     return repo, journal, parent, provider, prefix
 
@@ -107,7 +107,7 @@ def test_chained_continuations_stop_at_global_third_revision_and_keep_costs(
 ):
     repo, journal, parent, provider, _ = exhausted(own_dataset, tmp_path, monkeypatch, revisions=1)
     provider.continuing = provider.reject_fact = True
-    runner = WritingEvaluation(repo, lambda _: provider)
+    runner = WritingService(repo, lambda _: provider)
     child = build_command(journal, parent.run_id, additional_input=1000)
     one = runner.run(child)
     assert one["review_status"] == "revision_limit_exhausted" and one["revisions_completed"] == 2
@@ -121,7 +121,7 @@ def test_chained_continuations_stop_at_global_third_revision_and_keep_costs(
 
 
 def test_parent_planning_continuation_keeps_clearance_and_earlier_costs(own_dataset, tmp_path, monkeypatch):
-    from podgen.runtime.evaluation.planning_continuation.source import build_command as continue_plan
+    from podgen.runtime.editorial.planning_continuation.source import build_command as continue_plan
     from tests.planning_continuation_cases import ContinuationProvider, failed_source
 
     original, journal, _ = failed_source(own_dataset, tmp_path, monkeypatch)
@@ -137,11 +137,11 @@ def test_parent_planning_continuation_keeps_clearance_and_earlier_costs(own_data
 
     parent = continue_plan(journal, original.run_id, limit=1)
     repo = own_dataset[0]
-    stopped = WritingEvaluation(repo, lambda _: Provider()).run(parent)
+    stopped = WritingService(repo, lambda _: Provider()).run(parent)
     assert stopped["review_status"] == "revision_limit_exhausted"
     child = build_command(journal, parent.run_id, additional_input=1000)
     editor.continuing = True
-    final = WritingEvaluation(repo, lambda _: editor).run(child)
+    final = WritingService(repo, lambda _: editor).run(child)
     frozen = journal.manifest(child.run_id)
     assert "planning_continuation" not in frozen
     assert child.planning_parent_run_id is None and child.planning_continuation_limit is None

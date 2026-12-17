@@ -6,7 +6,7 @@ from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 
 from .contracts import ProductionSettings
 
@@ -17,7 +17,7 @@ def from_references(
     state = json.loads(Path(state).read_text())
     research = json.loads(Path(research_template).read_text())
     audio = json.loads(Path(audio_template).read_text())
-    manifest = EvaluationJournal(repo, project).manifest(UUID(state["run_id"]))
+    manifest = WritingJournal(repo, project).manifest(UUID(state["run_id"]))
     if not manifest:
         raise ContractError("episode_reference_writing_manifest_missing")
     command = manifest["command"]

@@ -8,11 +8,11 @@ import pytest
 
 from podgen.domain.dispatch import DispatchStopped, before_external, bind, publishing
 from podgen.episodes.production.control import ProductionPaused
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.invocation.research_context import ResearchContext
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.model_turns import TurnJournal
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.research_context import ResearchContext
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.model_turns import TurnJournal
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 
@@ -80,7 +80,7 @@ def test_pause_keeps_received_count_and_response_and_never_repeats_paid_work(rep
                     request_snapshot=snapshot,
                     manifest_snapshot=manifest,
                 )
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     events = fresh.events(root)
     kinds = [event["event_kind"] for event in events]
     assert calls == dict(
@@ -139,7 +139,7 @@ def test_context_rotation_captures_pending_count_before_pausing_next_count(repo,
         with pytest.raises(ProductionPaused):
             context.measured(second, 0, "checkpoint")
     assert calls == 1
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     current_root = fresh.invocation(root["run_id"], "draft")
     kinds = [event["event_kind"] for event in fresh.events(current_root)]
     assert kinds == ["source_context_count_intent", "source_context_count"]

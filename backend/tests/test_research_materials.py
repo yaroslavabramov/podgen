@@ -7,8 +7,8 @@ import pytest
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
 from podgen.research.materials.sections import partition, source_mapping
-from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
-from podgen.runtime.evaluation.source_tool_contract import applies, create, from_manifest
+from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.requests.source_tool_contract import applies, create, from_manifest
 from podgen.writing.research_materials.pinning import KEY, pin, validate
 from podgen.writing.research_materials.views import planning_view, selected_sections
 from podgen.writing.source_tools import SourceCorpus, resolve_review_reads
@@ -128,8 +128,8 @@ def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer
     import json
 
     from podgen.domain.errors import Conflict
-    from podgen.runtime.evaluation import model_turns
-    from podgen.runtime.evaluation.invocation.tool_execution import execute_tool
+    from podgen.runtime.editorial import model_turns
+    from podgen.runtime.editorial.invocation.tool_execution import execute_tool
     from tests.source_tool_runtime_support import MemoryJournal
 
     ref, *_ = saved(repo, scope, producer, monkeypatch)

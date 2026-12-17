@@ -10,11 +10,11 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.compiler import count_request, response_request
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile, load_profile
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile, load_profile
 from podgen.runtime.models.count_receipts import identity, native_count
 from podgen.runtime.models.legacy_direct_count import LegacyDirectCount
+from podgen.runtime.requests.compiler import count_request, response_request
 
 
 @pytest.fixture
@@ -82,7 +82,7 @@ def legacy_direct(repo, scope):
         secret_redacted=False,
     )
     return SimpleNamespace(
-        journal=EvaluationJournal(repo, project),
+        journal=WritingJournal(repo, project),
         body=body,
         profile=profile,
         intent=intent,

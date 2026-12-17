@@ -4,8 +4,7 @@ from dataclasses import replace
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-
-from .source import KEY, own_plan, seed
+from podgen.runtime.editorial.editorial_continuation.source import KEY, own_plan, seed
 
 
 def attach(snapshot, journal, run_id, stage):
@@ -13,7 +12,7 @@ def attach(snapshot, journal, run_id, stage):
         return snapshot
     plan = own_plan(journal, snapshot.manifest)
     if stage == "revise-1":
-        from ..revision_invocation import source_state
+        from podgen.runtime.editorial.revision_invocation import source_state
 
         script, ref, readings, _ = seed(journal, snapshot.manifest)
         values = dict(draft=script, reader_feedback=readings["reader"], fact_feedback=readings["fact"])

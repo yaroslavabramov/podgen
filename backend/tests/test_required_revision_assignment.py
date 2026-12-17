@@ -6,11 +6,11 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import reading_stage, script_revision
+from podgen.runtime.editorial import reading_stage, script_revision
+from podgen.runtime.editorial.reading_cycle import combine
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.reading_cycle import combine
-from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.writing.revision.assignment import tasks
 from podgen.writing.revision.context import COMPACT_VERSION, KEY, REQUIRED_VERSION, from_manifest
 from tests.assignment_cases import audited_case, case

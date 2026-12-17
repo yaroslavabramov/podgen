@@ -11,8 +11,8 @@ from podgen.domain import cost_budget
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.persistence.database import one
-from podgen.runtime.evaluation.audio import results
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.recording import results
 from podgen.web.auditions import story
 from podgen.web.config import Preset
 from podgen.web.jobs import AUDITIONS
@@ -113,7 +113,7 @@ def test_hosted_preview_prepare_and_worker_replay(preview, monkeypatch):
     result = Worker(preview.queue).execute(job)
     assert result["status"] == "completed", result["error_code"]
     assert preview.models.requests and len(preview.speech.calls) == 1
-    journal = EvaluationJournal(preview.queue.repository(job), preview.project)
+    journal = WritingJournal(preview.queue.repository(job), preview.project)
     manifest = journal.manifest(uuid5(job["audition_id"], "writing"))
     budget = cost_budget.active(manifest)
     assert budget["limit_microusd"] + cost_budget.microusd(

@@ -10,7 +10,7 @@ import textwrap
 import pytest
 
 from podgen.domain.contracts.common import ArtifactRef
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing import prompts
 from podgen.writing.prompts import composition
 from tests.support.prompt_resources import deployed_python
@@ -126,7 +126,7 @@ def test_installed_resume_and_replay_use_archived_bodies_without_prompt_files(
             )
 
         monkeypatch.setattr(BehaviorProfile, "instructions", recorded_role)
-        create_run = EvaluationJournal.create_run
+        create_run = WritingJournal.create_run
 
         def legacy_manifest(journal, command, manifest):
             # Reproduce the old manifest shape before its first immutable persistence.
@@ -134,10 +134,10 @@ def test_installed_resume_and_replay_use_archived_bodies_without_prompt_files(
             legacy.pop("anchor_repair_instructions", None)
             return create_run(journal, command, legacy)
 
-        monkeypatch.setattr(EvaluationJournal, "create_run", legacy_manifest)
+        monkeypatch.setattr(WritingJournal, "create_run", legacy_manifest)
     provider = FakeProvider()
 
-    from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+    from podgen.runtime.editorial.invocation.gateway import ModelGateway
 
     invoke = ModelGateway.invoke
 
@@ -150,7 +150,7 @@ def test_installed_resume_and_replay_use_archived_bodies_without_prompt_files(
         interruption.setattr(ModelGateway, "invoke", interrupt_before_review_count)
         with pytest.raises(KeyboardInterrupt):
             run(repo, command, loader, provider)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     manifest = journal.manifest(command.run_id)
     assert journal.invocation(command.run_id, "revise") is None
     target = tmp_path / "deployed"
@@ -176,8 +176,8 @@ from pathlib import Path
 from podgen.persistence.database import Database
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import WireReply, ProviderFault
 from podgen.writing.materials import AuthorDocument, AuthorMaterials
 config = json.loads(Path(sys.argv[1]).read_text())
@@ -187,7 +187,7 @@ repo = Repository(Database(config["url"]), FileObjectStore(Path(config["objects"
     script += inspect.getsource(FakeProvider) + "\n" + textwrap.dedent(inspect.getsource(loader))
     script += """
 provider = FakeProvider()
-app = WritingEvaluation(repo, lambda profile: provider, materials_loader=loader, legacy_offline_transport=provider)
+app = WritingService(repo, lambda profile: provider, materials_loader=loader, legacy_offline_transport=provider)
 result = app.run(command)
 assert app.run(command) == result
 assert len(provider.requests) == 2

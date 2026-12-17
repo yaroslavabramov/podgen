@@ -9,9 +9,9 @@ from podgen.audio.recognition.contracts import RecognitionProfile
 from podgen.domain.contracts.common import ArtifactRef, Contract, DecimalString, Text
 from podgen.research.hosted.contracts import GeminiProfile
 from podgen.research.hosted.corpus_acquisition import CorpusAcquisition
-from podgen.runtime.evaluation.audio.contracts import VoiceCandidate
-from podgen.runtime.evaluation.audio.fidelity.contracts import RecognitionPrice
-from podgen.runtime.evaluation.contracts import RunLimits, WritingCostUSD
+from podgen.runtime.editorial.contracts import RunLimits, WritingCostUSD
+from podgen.runtime.recording.contracts import VoiceCandidate
+from podgen.runtime.recording.fidelity.contracts import RecognitionPrice
 from podgen.writing.hosts import ShowHosts
 
 from .duration_reference import SavedDurationReference

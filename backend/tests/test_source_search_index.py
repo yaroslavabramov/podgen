@@ -11,8 +11,8 @@ from podgen.persistence.database import one, query
 from podgen.persistence.repository import Repository
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import profile
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_tools import SourceCorpus
 from tests.source_search_support import TinyModels
 from tests.support.frozen_source_tools import materials, search
@@ -56,7 +56,7 @@ def test_nonempty_cards_real_backend_rebuild_scope_and_no_cross_project_reuse(re
     SourceCorpus(data, retrieval=profile(), index=StreamingSearchIndex(other_journal, other_ref, profile()))
     assert network.embedded > before
     stranger = Repository(repo.database, repo.objects, uuid4(), purpose="evaluation")
-    forbidden = StreamingSearchIndex(EvaluationJournal(stranger, project), ref, profile())
+    forbidden = StreamingSearchIndex(WritingJournal(stranger, project), ref, profile())
     with pytest.raises(AccessDenied):
         forbidden.candidates("bacteria", network.query("q"), {"S1"}, 6)
 
@@ -137,7 +137,7 @@ def test_blob_withdrawal_deletes_vectors_and_blocks_cached_results_and_rebuild(
     factory = Factory(repo, *scope, producer).setup()
     raw = "Old card. A private experiment observed living bacteria."
     source, _ = factory.source(raw)
-    journal = EvaluationJournal(repo, factory.project)
+    journal = WritingJournal(repo, factory.project)
     ref = journal.record(dict(source_ref=source.ref.model_dump(mode="json")))
     network = TinyModels()
     monkeypatch.setattr("podgen.retrieval.hybrid.models", lambda _: network)
@@ -177,7 +177,7 @@ def test_withdrawal_wins_while_embedding_and_stale_builder_cannot_republish(
     factory = Factory(repo, *scope, producer).setup()
     raw = "Old card. Pending source indexing must respect content withdrawal."
     source, _ = factory.source(raw)
-    journal = EvaluationJournal(repo, factory.project)
+    journal = WritingJournal(repo, factory.project)
     ref = journal.record(dict(source_ref=source.ref.model_dump(mode="json")))
     entered, release = Event(), Event()
 

@@ -3,8 +3,8 @@
 import json
 from uuid import uuid5
 
-from podgen.runtime.evaluation.audio.journal import AudioJournal
 from podgen.runtime.models.contracts import WireReply
+from podgen.runtime.recording.journal import AudioJournal
 from tests.research_material_provider import ResearchProvider
 
 
@@ -51,7 +51,7 @@ class Recognizer:
 
     def submit(self, request, body, credential):
         from podgen.audio.http import HttpReceipt
-        from podgen.runtime.evaluation.audio.attempts import prefix as take_prefix
+        from podgen.runtime.recording.attempts import prefix as take_prefix
 
         self.calls.append(request)
         if self.spliced is not None:

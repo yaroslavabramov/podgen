@@ -9,10 +9,10 @@ import pytest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.invocation.research_continuation import structured_call, structured_requests
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
-from podgen.runtime.evaluation.provider_evidence import register_structured
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.research_continuation import structured_call, structured_requests
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.provider_evidence import register_structured
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 

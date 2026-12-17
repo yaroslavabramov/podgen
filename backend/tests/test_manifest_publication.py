@@ -9,8 +9,8 @@ from sqlalchemy import event
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import query
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.manifest_prompts import publish_prompts
-from podgen.runtime.evaluation.profiles import create_profile, load_profiles
+from podgen.runtime.editorial.manifest_prompts import publish_prompts
+from podgen.runtime.editorial.profiles import create_profile, load_profiles
 
 
 def test_roles_sharing_a_profile_still_require_each_permission(repo, scope):

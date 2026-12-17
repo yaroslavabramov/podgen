@@ -12,7 +12,7 @@ from podgen.persistence.database import query
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind, refresh
 from podgen.persistence.private_journal.writer import commit
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.journal import AudioJournal
 from tests.support.execution_input_sets import isolated_series
 from tests.support.private_journal_core import private as private_fixture
 

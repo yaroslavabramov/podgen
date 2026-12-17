@@ -3,7 +3,7 @@
 import json
 from types import SimpleNamespace
 
-from podgen.runtime.evaluation.source_tool_contract import create
+from podgen.runtime.requests.source_tool_contract import create
 from tests.source_tool_runtime_support import MemoryJournal, install_memory_turns
 
 

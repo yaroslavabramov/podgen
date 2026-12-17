@@ -9,8 +9,8 @@ import httpx2
 import pytest
 
 from podgen.domain.contracts.common import BlobRef
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.sources.material_requests import MaterialResolution
 from tests.support.research_runtime import answer, invoke, research_setup
@@ -152,8 +152,8 @@ def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structur
 
 @pytest.mark.parametrize("credit", [False, True])
 def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeypatch, credit):
-    from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-    from podgen.runtime.evaluation.invocation.research_context import ResearchContext
+    from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
+    from podgen.runtime.editorial.invocation.research_context import ResearchContext
 
     class LocalCrash(BaseException):
         pass
@@ -163,7 +163,7 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
         journal.root.update(invocation_id=UUID(int=201), run_id=UUID(int=202))
         journal.roots = {journal.root["invocation_id"]: journal.root}
         profile.context_limit = 200000
-        from podgen.runtime.evaluation.source_tool_contract import bind
+        from podgen.runtime.requests.source_tool_contract import bind
 
         journal.root["stage"] = "fact-review"
         body = bind(
@@ -226,7 +226,7 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
                     journal, root["run_id"], root["invocation_id"], guard=lambda: None
                 )
             with monkeypatch.context() as patch:
-                from podgen.runtime.evaluation import model_turns
+                from podgen.runtime.editorial import model_turns
 
                 events = model_turns.events
 

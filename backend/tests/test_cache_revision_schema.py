@@ -6,8 +6,8 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.canonical import digest
-from podgen.runtime.evaluation import script_revision
-from podgen.runtime.evaluation.compiler import response_request
+from podgen.runtime.editorial import script_revision
+from podgen.runtime.requests.compiler import response_request
 from podgen.writing import prompt_cache
 from podgen.writing.author_reply import wire_schema
 from tests.revision_cases import composition

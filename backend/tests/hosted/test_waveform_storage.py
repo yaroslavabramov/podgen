@@ -8,7 +8,7 @@ import pytest
 
 from podgen.audio.media.waveform import metadata
 from podgen.domain.errors import AccessDenied, ContractError
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.web import media
 from podgen.web.identity.memberships import MemberChange, change
 from podgen.web.media_access import AudioSource
@@ -28,7 +28,7 @@ def test_metadata_never_downloads_the_wav_and_rechecks_access_after_head(databas
         worker = workspace(database, writer, secret)
         project = worker.project
         blob = worker.repo.save_blob(project, io.BytesIO(raw), "audio/wav")
-        ref = EvaluationJournal(worker.repo, project).record(dict(audio=blob.model_dump(mode="json")))
+        ref = WritingJournal(worker.repo, project).record(dict(audio=blob.model_dump(mode="json")))
         target = dict(Bucket=writer.bucket, Key=blob.storage_key)
         owner = workspace(database, reader, secret)
         guest_secret = sign_in(database)

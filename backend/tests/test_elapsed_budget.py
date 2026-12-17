@@ -7,11 +7,11 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import service
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.elapsed_budget import ElapsedBudget
+from podgen.runtime.editorial import service
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.elapsed_budget import ElapsedBudget
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.writing_cli import parser
 from tests.support.writing_evaluation import FakeProvider
 from tests.support.writing_evaluation import setup_writer as setup_writer
@@ -35,13 +35,13 @@ def expired(repo, setup_writer, monkeypatch):
         seconds[0] = command.limits.max_elapsed_seconds + 1
 
     provider.on_count = expire_after_count
-    runner = service.WritingEvaluation(
+    runner = service.WritingService(
         repo, lambda _: provider, materials_loader=loader, legacy_offline_transport=provider
     )
     with pytest.raises(RunFailure, match="run_elapsed_budget_exceeded"):
         runner.run(command)
     provider.on_count = None
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     frozen = journal.manifest(command.run_id)
     assert len(provider.counts) == 1 and not provider.requests
     return runner, command, provider, journal, frozen

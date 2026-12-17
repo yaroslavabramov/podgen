@@ -4,9 +4,9 @@ from uuid import UUID
 import pytest
 
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.usage import attempt_usage
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.writing.hosts import ShowHosts
@@ -123,8 +123,8 @@ def test_opening_hands_off_even_when_teller_prepares_both_parts_and_listener_sta
 
 
 def test_opening_rejects_invalid_speaker_before_any_words_are_released():
-    from podgen.runtime.evaluation.recording_stage import accept_speech
-    from podgen.runtime.evaluation.validation import RoleOutputError
+    from podgen.runtime.editorial.recording_stage import accept_speech
+    from podgen.runtime.editorial.validation import RoleOutputError
 
     conversation = Conversation(
         RecordingSpec(hosts=ShowHosts.model_validate(HOSTS)), PLAN, shared_opening=True
@@ -241,7 +241,7 @@ def test_recording_recovers_two_failed_counts_without_repeating_paid_turns(
         ("2", LISTENER),
         ("3", TELLER),
     ]
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     attempts = journal.attempts(UUID(runner.progress["writing_run_id"]), "draft")
     assert [row["attempt_kind"] for row in attempts] == ["role", "technical_retry", "technical_retry"]
     assert [attempt_usage(journal, row, 24576) for row in attempts] == [
@@ -300,7 +300,7 @@ def test_final_response_and_output_retry_as_one_checkpoint(repo, scope, producer
     assert runner.run()["status"] == "assembled"
     assert recordings() == sent
     assert checkpoints() == [*receipts, "attempt_output"]
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     draft = journal.invocation(UUID(runner.progress["writing_run_id"]), "draft")
     assert draft["status"] == "completed"
     assert json.loads(journal.last_response(draft))["usage"] == dict(

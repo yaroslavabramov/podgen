@@ -6,8 +6,8 @@ from copy import deepcopy
 import pytest
 
 from podgen import writing_cli
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.plan_selection import KEY as SELECTION_KEY
 from podgen.writing.plan_selection import VERSION as SELECTION_VERSION
 from podgen.writing.plan_views import candidate_view
@@ -29,7 +29,7 @@ def test_native_planning_snapshot_and_resume_keep_the_exact_wire(
     prefix, _, options, _, _ = prepare(own_dataset, "snow-pump", tmp_path, monkeypatch)
     options["review_mode"] = "independent-readings/1"
     if not choice:
-        original = EvaluationJournal.create_run
+        original = WritingJournal.create_run
 
         def pinned(journal, command, manifest):
             manifest = deepcopy(manifest)
@@ -50,12 +50,12 @@ def test_native_planning_snapshot_and_resume_keep_the_exact_wire(
                 )
             return original(journal, command, manifest)
 
-        monkeypatch.setattr(EvaluationJournal, "create_run", pinned)
+        monkeypatch.setattr(WritingJournal, "create_run", pinned)
     provider = ReadingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *args, **kwargs: provider)
     with pause_before_count(options["run_id"], "plan-review"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])
     assert manifest.get(SELECTION_KEY) == (SELECTION_VERSION if version == V9 else None)
     assert manifest.get(DURATION_KEY) == (DURATION_VERSION if choice else None)

@@ -7,9 +7,9 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
-from podgen.runtime.evaluation.contracts import RunFailure, RunLimits
+from podgen.runtime.editorial.contracts import RunFailure, RunLimits
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.support.writing_evaluation import FakeProvider, run
 from tests.support.writing_evaluation import setup_writer as setup_writer
 
@@ -20,7 +20,7 @@ def test_single_anchor_recovery_keeps_original_and_counts_all_usage(repo, setup_
     if automatic:
         command = command.model_copy(update={"review_anchor_policy": "bounded-selection-v1"})
     provider = FakeProvider(fault="anchor")
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     if not automatic:
         with pytest.raises(RunFailure, match="role_output_validation_failed"):
             run(repo, command, loader, provider)
@@ -70,7 +70,7 @@ def test_anchor_recovery_has_one_bounded_attempt(repo, setup_writer, choice, cod
     with pytest.raises(RunFailure):
         run(repo, command, loader, provider, repair=True)
     assert len(provider.requests) == 3
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     assert len(journal.attempts(command.run_id, "review")) == 2
     assert journal.invocation(command.run_id, "revise") is None
 
@@ -115,7 +115,7 @@ def test_repair_parent_must_be_original_review_in_same_run(repo, setup_writer):
     provider = FakeProvider(fault="anchor")
     with pytest.raises(RunFailure):
         run(repo, command, loader, provider)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     draft = journal.invocation(command.run_id, "draft")
     with pytest.raises(Conflict, match="invalid_attempt_parent"):
         journal.prepare(
@@ -139,7 +139,7 @@ def test_anchor_recovery_rejects_other_review_failures(repo, setup_writer, fault
     with pytest.raises(RunFailure):
         run(repo, command, loader, provider, repair=True)
     assert len(provider.requests) == 2
-    assert len(EvaluationJournal(repo, command.project_id).attempts(command.run_id, "review")) == 1
+    assert len(WritingJournal(repo, command.project_id).attempts(command.run_id, "review")) == 1
 
 
 def test_ambiguous_review_allows_only_a_budget_checked_technical_retry(repo, setup_writer):
@@ -153,7 +153,7 @@ def test_ambiguous_review_allows_only_a_budget_checked_technical_retry(repo, set
     provider.on_submit = lose_review
     with pytest.raises(RunFailure, match="provider_transport_outcome_unknown"):
         run(repo, command, loader, provider)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     (original,) = journal.attempts(command.run_id, "review")
     assert original["status"] == "outcome_unknown"
 

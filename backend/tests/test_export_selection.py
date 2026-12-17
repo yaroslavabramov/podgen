@@ -10,19 +10,19 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.persistence.execution.live import StaleInputs
 from podgen.persistence.private_journal import archive_pages
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.model_turns import TurnJournal
+from podgen.runtime.editorial.physical_turn import FIELDS
+from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.model_turns import TurnJournal
-from podgen.runtime.evaluation.physical_turn import FIELDS
-from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.models.contracts import WireReply
 
 
 @pytest.fixture
 def archive(repo, scope):
     project = scope[0]
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     profile = create_profile(repo, project, model="gpt-6.1-sol", context_limit=100000).ref
     command = WritingRunCommand(
         run_id=uuid4(),

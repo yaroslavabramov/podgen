@@ -8,9 +8,9 @@ import pytest
 
 from podgen import episode_cli
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_outcome import read_outcome
-from podgen.runtime.evaluation.request_payload import request_payload
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_outcome import read_outcome
+from podgen.runtime.editorial.request_payload import request_payload
 from tests.episode_production_support import prepare_archived_episode, setup_episode
 from tests.reading_audit_cases import report
 from tests.support.episode_editorial_recovery import UnresolvedProvider
@@ -119,7 +119,7 @@ def test_paused_episode_finishes_or_records_author_decline(repo, scope, producer
     models.cut_run_id = admitted["writing_run_id"]
     models.decline = decline
     runner.journal.request("running")
-    evaluation = EvaluationJournal(repo, scope[0])
+    evaluation = WritingJournal(repo, scope[0])
     parent = read_outcome(evaluation, UUID(models.third_run_id))
     if decline:
         for _ in range(2):

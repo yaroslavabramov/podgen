@@ -7,10 +7,10 @@ from uuid import UUID
 import httpx2
 import pytest
 
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.usage import attempt_usage
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.research_history_support import LinearMetadataHistory
 from tests.support.research_runtime import answer, call, final, invoke, research_setup
@@ -18,13 +18,13 @@ from tests.support.research_runtime import answer, call, final, invoke, research
 
 @pytest.mark.parametrize("scenario", ["ordinary", "checkpoint", "credit", "pending", "paused"])
 def test_indexed_and_linear_runtime_send_exactly_the_same_native_bytes(monkeypatch, scenario):
-    from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
+    from podgen.runtime.editorial.invocation.research_history import ResearchHistory
     from podgen.sources.material_requests import MaterialResolution
 
     results = []
     for history_type in (LinearMetadataHistory, ResearchHistory):
         monkeypatch.setattr(
-            "podgen.runtime.evaluation.invocation.research_tool_gateway.ResearchHistory", history_type
+            "podgen.runtime.editorial.invocation.research_tool_gateway.ResearchHistory", history_type
         )
         # Use the same initial IDs with independent repositories and execution state.
         ids = count(1)

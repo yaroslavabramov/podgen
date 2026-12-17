@@ -15,7 +15,7 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence import archive_authorization
 from podgen.persistence.database import query
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.authorization_helpers import withdraw_blob
 from tests.support.read_authorization import diamond
 
@@ -86,7 +86,7 @@ def test_journal_record_checks_diamond_once_in_its_publication_transaction(repo,
 
     event.listen(repo.database.engine, "before_cursor_execute", record)
     try:
-        ref = EvaluationJournal(repo, project).record(dict(basis=root.model_dump(mode="json")))
+        ref = WritingJournal(repo, project).record(dict(basis=root.model_dump(mode="json")))
         assert len(fetched) <= len(nodes) + 1
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", record)
@@ -121,7 +121,7 @@ def test_withdrawal_waits_for_archive_publication_then_closes_new_derived_bytes(
         revoking.set()
         withdraw_blob(repo, project, source_blob)
 
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     with ThreadPoolExecutor(max_workers=1) as pool:
         future = pool.submit(revoke)
         saved = journal.record(

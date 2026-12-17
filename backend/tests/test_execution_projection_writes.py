@@ -6,7 +6,7 @@ from podgen.persistence.database import json_text, one, query
 from podgen.persistence.execution.inputs import bind
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.migrations import migration_database as migration_database
 from tests.support.private_journal_core import prepare_private
 from tests.support.private_journal_core import private as private
@@ -51,7 +51,7 @@ def _state(tx, keys):
 def test_unchanged_descriptors_keep_the_same_tuples_and_all_input_generations(private):
     repo, project, command = private
     keys = _keys(project, command)
-    extra = EvaluationJournal(repo, project).record(dict(extra=True), kind="user_input")
+    extra = WritingJournal(repo, project).record(dict(extra=True), kind="user_input")
     later = bind(
         repo, project, command.run_id, [dict(purpose="evaluation", ref=extra.model_dump(mode="json"))]
     )

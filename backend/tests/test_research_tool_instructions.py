@@ -9,12 +9,12 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import source_tool_contract as contract
-from podgen.runtime.evaluation.invocation.research_turn_request import normal_request
+from podgen.runtime.editorial.invocation.research_turn_request import normal_request
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.preview import preview_request
-from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.models.research_window import checkpoint_request
+from podgen.runtime.requests import source_tool_contract as contract
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projections import role_payload
 from podgen.writing.research_materials import fact_source_mode

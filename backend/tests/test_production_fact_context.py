@@ -6,11 +6,11 @@ import pytest
 
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import reading_stage
+from podgen.runtime.editorial import reading_stage
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing import fact_context
 from podgen.writing.model_references import bind_schema, run_references
 from podgen.writing.projections import evidence_view

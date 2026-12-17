@@ -5,9 +5,9 @@ from uuid import uuid5
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import review
 from podgen.episodes.production.repair_targets import current_replacements
-from podgen.runtime.evaluation.audio.fidelity.processing import revisions
-from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
-from podgen.runtime.evaluation.audio.subjects import audio_subject
+from podgen.runtime.recording.fidelity.processing import revisions
+from podgen.runtime.recording.subject_contracts import AudioSubject
+from podgen.runtime.recording.subjects import audio_subject
 
 from .editorial import editorial  # noqa: F401
 from .sources import sources  # noqa: F401
@@ -17,7 +17,7 @@ def master(repo, project, row):
     if row["progress"].get("audio_verification"):
         _, audio, _, binding = review.context(repo, project, row)
     else:
-        from podgen.runtime.evaluation.audio.journal import AudioJournal
+        from podgen.runtime.recording.journal import AudioJournal
 
         if row["status"] not in ("assembled", "accepted") or not row["progress"].get("assembly_ref"):
             raise ContractError("episode_master_unavailable")
@@ -31,7 +31,7 @@ def master(repo, project, row):
 def findings(repo, project, row, *, limits=None):
     config, audio, verification, current = review.context(repo, project, row)
     audit = review.final_audit(audio, config, verification)
-    from podgen.runtime.evaluation.audio.fidelity.contracts import prefix
+    from podgen.runtime.recording.fidelity.contracts import prefix
 
     manifest = audio.get(prefix(audit.audit_id) + ":manifest")
     rate = manifest["transport_proof"]["sample_rate_hz"]

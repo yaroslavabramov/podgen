@@ -9,9 +9,9 @@ from pydantic import ValidationError
 from podgen.audio.assembly.pcm import concatenate, layout, read
 from podgen.domain.canonical import canonical_bytes
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.assembly.contracts import AssemblyConfig
-from podgen.runtime.evaluation.audio.assembly.source import prepare_sources
-from podgen.runtime.evaluation.audio.fidelity.contracts import load_fidelity_config
+from podgen.runtime.recording.assembly.contracts import AssemblyConfig
+from podgen.runtime.recording.assembly.source import prepare_sources
+from podgen.runtime.recording.fidelity.contracts import load_fidelity_config
 from tests.audio_cases import MemoryJournal, signal
 from tests.support.audio_fidelity_evaluation import setup
 
@@ -80,9 +80,7 @@ def test_source_coverage_and_identity_are_checked_before_assembly(monkeypatch, p
     full["source"]["utterances"] = [u for p in parts for u in p["source"]["source"]["utterances"]]
     full["selectors"] = [s for p in parts for s in p["source"]["selectors"]]
     descriptor = SimpleNamespace(outcome=dict(output=dict(utterances=full["source"]["utterances"])))
-    monkeypatch.setattr(
-        "podgen.runtime.evaluation.audio.assembly.source.approved_source", lambda *a: descriptor
-    )
+    monkeypatch.setattr("podgen.runtime.recording.assembly.source.approved_source", lambda *a: descriptor)
     if problem == "reverse":
         parts.reverse()
     elif problem == "gap":
@@ -95,10 +93,10 @@ def test_source_coverage_and_identity_are_checked_before_assembly(monkeypatch, p
         parts[1]["source"]["source_script_hash"] = "other"
     refs = [journal.ref(f"part{i}") for i in range(len(parts))]
     monkeypatch.setattr(
-        "podgen.runtime.evaluation.audio.assembly.source.comparison_results",
+        "podgen.runtime.recording.assembly.source.comparison_results",
         lambda j, rs: [parts[refs.index(r)] for r in rs],
     )
-    monkeypatch.setattr("podgen.runtime.evaluation.audio.assembly.source.import_fragment", lambda *a: full)
+    monkeypatch.setattr("podgen.runtime.recording.assembly.source.import_fragment", lambda *a: full)
     c = AssemblyConfig(assembly_id=uuid4(), comparison_run_id=journal.run_id, part_result_refs=refs)
     with pytest.raises(ContractError):
         prepare_sources(journal, c)
@@ -121,7 +119,7 @@ def test_fidelity_v1_serialization_and_hash_remain_unchanged_with_v2_subjects(mo
 
 
 def test_join_pages_keep_order_and_commit_the_last_page_with_the_masters(monkeypatch):
-    from podgen.runtime.evaluation.audio.assembly import joins
+    from podgen.runtime.recording.assembly import joins
 
     journal = MemoryJournal()
     journal.batch_size = 4

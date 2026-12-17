@@ -10,16 +10,16 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import reading_stage
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
-from podgen.runtime.evaluation.editorial_continuation import source
-from podgen.runtime.evaluation.editorial_continuation.manifest import assemble, verify_assembly
+from podgen.runtime.editorial import reading_stage
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.editorial_continuation import source
+from podgen.runtime.editorial.editorial_continuation.manifest import assemble, verify_assembly
+from podgen.runtime.editorial.reading_cycle import combine
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.workflow import stages_for
 from podgen.runtime.evaluation.editorial_continuation.preview import attach
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.reading_cycle import combine
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.workflow import stages_for
 from tests.assignment_cases import audited_case
 from tests.source_excerpt_cases import Captured, CaptureGateway, release
 

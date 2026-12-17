@@ -7,11 +7,11 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import role_schema
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.role_schema import response_schema
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial import role_schema
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.role_schema import response_schema
+from podgen.runtime.editorial.service import WritingService
 from podgen.writing.behavior import BehaviorProfile
 from podgen.writing.prompts import RoleInstructions
 from podgen.writing.reader_descriptions import FIELDS, VERSION
@@ -58,7 +58,7 @@ def test_cli_reader_schema_preview_and_resume_keep_their_pinned_semantics(
     else:
         prefix, options, _ = setup_review(own_dataset, tmp_path, monkeypatch)
     if historical:
-        original = EvaluationJournal.create_run
+        original = WritingJournal.create_run
 
         def old_manifest(journal, command, manifest):
             manifest.pop("reading_audience")
@@ -77,12 +77,12 @@ def test_cli_reader_schema_preview_and_resume_keep_their_pinned_semantics(
                     )
             return original(journal, command, manifest)
 
-        monkeypatch.setattr(EvaluationJournal, "create_run", old_manifest)
+        monkeypatch.setattr(WritingJournal, "create_run", old_manifest)
     provider = ReadingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     with pause_before_count(options["run_id"], "reader-review"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])
     assert manifest.get("reader_review_schema_version") == reader_version
     pending = journal.request(journal.invocation(options["run_id"], "reader-review"))
@@ -136,7 +136,7 @@ def test_cli_reader_schema_preview_and_resume_keep_their_pinned_semantics(
 
         monkeypatch.setattr(role_schema, "response_schema", drift)
         with pytest.raises(Conflict, match="role_output_contract_changed"):
-            WritingEvaluation(own_dataset[0], lambda _: provider).run(
+            WritingService(own_dataset[0], lambda _: provider).run(
                 WritingRunCommand.model_validate(manifest["command"])
             )
         assert len(provider.requests) == count

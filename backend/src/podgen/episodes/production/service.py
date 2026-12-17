@@ -7,11 +7,11 @@ from uuid import UUID, uuid5
 from podgen.domain.dispatch import DispatchStopped
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research.materials.preparation import CompleteResearchPreparation, prepare_complete_materials
-from podgen.runtime.evaluation import episode_editorial_policy
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.material_handoff import MaterialPending
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial import episode_editorial_policy
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.material_handoff import MaterialPending
+from podgen.runtime.editorial.service import WritingService
 
 from . import audio, budget_recovery, material_requests, recognition, research, writing
 from .contracts import ProductionConfig
@@ -45,7 +45,7 @@ class EpisodeProduction:
         self.journal = ProductionJournal(repo, project, run_id, delivery_guard=delivery_guard)
         self.research_provider, self.audio_transport = research_provider, audio_transport
         self.recognition_transport = recognition_transport
-        self.writer = WritingEvaluation(repo, model_provider, material_acquirer=acquire)
+        self.writer = WritingService(repo, model_provider, material_acquirer=acquire)
         self.acquire, self.sleep = acquire, sleep
         # Test transports replace only the provider selected by the saved commission.
         self.line_client = line_client
@@ -116,7 +116,7 @@ class EpisodeProduction:
         self._save("writing")
 
     def _writing(self):
-        journal = EvaluationJournal(self.repo, self.project)
+        journal = WritingJournal(self.repo, self.project)
         run_id = self.state.current
         if run_id is None:
             command = writing.command(self.config, journal, self.progress)
@@ -187,11 +187,11 @@ class EpisodeProduction:
 
     def _final_local_repair(self, journal, command):
         """Continue once when both readings left only late, local findings in the last allowed round."""
-        from podgen.runtime.evaluation.final_local_repair import eligible
+        from podgen.runtime.editorial.final_local_repair import eligible
 
         if self.progress.get("final_local_repair_run_id") or not eligible(journal, command.run_id):
             return False
-        from podgen.runtime.evaluation.editorial_continuation.source import build_command
+        from podgen.runtime.editorial.editorial_continuation.source import build_command
 
         repair = build_command(
             journal,

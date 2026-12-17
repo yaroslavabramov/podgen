@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.attempts import validate_lineage, validate_preparation
+from podgen.runtime.editorial.attempts import validate_lineage, validate_preparation
 from podgen.runtime.evaluation.recheck_evidence_recovery import KIND, replace_previous_evidence
 
 

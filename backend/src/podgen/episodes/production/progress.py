@@ -8,8 +8,8 @@ from podgen.audio.synthesis import speech
 from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research.exa.contents import VERSION as CONTENTS
-from podgen.runtime.evaluation import episode_editorial_policy
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial import episode_editorial_policy
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
 from podgen.writing import plan_editing
 
 from . import dossier, speech_parts

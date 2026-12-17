@@ -14,8 +14,8 @@ from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.materials import targeted
 from podgen.research.materials.admissions import admit_report
 from podgen.research.materials.resolver import ResearchMaterialResolver
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
-from podgen.runtime.evaluation.journal import EvaluationJournal
 from tests.source_acquisition_support import ARTICLE
 from tests.support.bound_research_orders import request
 from tests.support.research_material_resolver import fixture, save_report
@@ -28,7 +28,7 @@ def test_one_local_result_is_reused_without_report_parse_or_document_read(
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
     repo.objects = MeasuredObjects(repo.objects.root)
     measured = Measurements(repo.database, repo.objects)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     args = request()
     anchors = args["anchors"]
     run, first_call, second_call = uuid4(), uuid4(), uuid4()
@@ -155,7 +155,7 @@ def test_concurrent_writing_runs_prepare_only_one_research_commission(repo, scop
     materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
 
     def prepare(_):
-        resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+        resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
         run, call = uuid4(), uuid4()
         args = request()
         try:
@@ -189,7 +189,7 @@ def test_shared_unresolved_result_is_reparsed_once_locally_without_new_commissio
     from podgen.research.materials.targeted_reparse import VERSION as VALIDATION_VERSION
 
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run = uuid4()
     pending = resolver.resolve(
         "request_research", request(), operation_id=uuid4(), run_id=run, guard=lambda: None

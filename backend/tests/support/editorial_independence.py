@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation.request_payload import request_payload
+from podgen.runtime.editorial.request_payload import request_payload
 from tests.editorial_boundary import inject_reviewed_leaks
 
 ROOT = Path(__file__).resolve().parents[3]

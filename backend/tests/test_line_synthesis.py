@@ -14,7 +14,7 @@ from podgen.research.line.commissions import commission
 from podgen.research.line.engine import advance
 from podgen.research.materials.line_reader import RunSourceReader
 from podgen.research.materials.resolver import ResearchMaterialResolver
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.source_acquisition_support import document
 from tests.support.line_research import Client, message, reading
 from tests.support.research_material_resolver import fixture
@@ -39,7 +39,7 @@ def test_commission_is_pinned_separately_from_script_evidence():
 def order(repo, scope, producer, monkeypatch):
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
     resolver = ResearchMaterialResolver(
-        EvaluationJournal(repo, scope[0]), materials, acquire=acquire, research_backend=pinning.SYNTHESIS
+        WritingJournal(repo, scope[0]), materials, acquire=acquire, research_backend=pinning.SYNTHESIS
     )
     operation, run = uuid4(), uuid4()
 

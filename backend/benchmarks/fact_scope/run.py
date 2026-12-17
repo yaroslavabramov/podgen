@@ -15,9 +15,9 @@ from trial import Trial
 from podgen.persistence.database import Database
 from podgen.persistence.private_journal.state import head
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
-from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.models.openai_provider import OpenAIProvider
 
 
@@ -44,7 +44,7 @@ def main():
     objects = MeasuredObjects(Path(state["objects"]))
     repo = Repository(db, objects, UUID(state["actor"]), purpose="evaluation")
     generation = Repository(db, objects, repo.actor_id, purpose="generation")
-    journal = EvaluationJournal(repo, UUID(state["project"]))
+    journal = WritingJournal(repo, UUID(state["project"]))
     metrics = Measurements(db, objects)
     folder = args.destination
     folder.mkdir(parents=True, exist_ok=True)

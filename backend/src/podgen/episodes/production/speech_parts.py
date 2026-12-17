@@ -7,7 +7,7 @@ from podgen.audio.synthesis import speech
 from podgen.audio.synthesis.limits import UNRESTRICTED, ScriptLimits
 from podgen.audio.synthesis.registry import adapter
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.contracts import Fragment
+from podgen.runtime.recording.contracts import Fragment
 
 KEY = "audio_partition"
 VERSION = "provider-speech-parts/1"

@@ -5,7 +5,7 @@ import json
 import pytest
 
 from podgen import writing_cli
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.reader_schema import VERSION
 from tests.author_responses import author_response, read_work
@@ -69,7 +69,7 @@ def test_native_whole_episode_scope_survives_preview_persistence_and_resume(
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     with pause_before_count(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])
     assert manifest["reader_review_schema_version"] == VERSION
     outputs = {

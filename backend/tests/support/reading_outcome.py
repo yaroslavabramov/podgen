@@ -2,10 +2,10 @@
 
 from uuid import uuid4
 
-from podgen.runtime.evaluation import reading_validation
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial import reading_validation
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
 from tests.episode_production_support import setup_episode
 from tests.research_material_cases import saved
 from tests.research_material_provider import ResearchProvider
@@ -32,8 +32,8 @@ def native(repo, scope, producer, monkeypatch, *, legacy=False):
         with monkeypatch.context() as prior:
             # Simulate the pre-proof publisher; all outputs and validation are native.
             prior.setattr(reading_validation, "_save", lambda *_: None)
-            result = WritingEvaluation(repo, lambda profile: provider).run(command)
+            result = WritingService(repo, lambda profile: provider).run(command)
     else:
-        result = WritingEvaluation(repo, lambda profile: provider).run(command)
+        result = WritingService(repo, lambda profile: provider).run(command)
     assert result["review_status"] == "keep"
-    return EvaluationJournal(repo, scope[0]), command.run_id
+    return WritingJournal(repo, scope[0]), command.run_id

@@ -6,9 +6,9 @@ from copy import deepcopy
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import WireReply
 from tests.own_plan_provider import proposal, question
 from tests.planning_choice_cases import answer_requested_selection
@@ -117,5 +117,5 @@ def failed_source(dataset, tmp_path, monkeypatch):
     )
     provider = ContinuationProvider()
     with pytest.raises(RunFailure, match="planning_revision_limit_exhausted"):
-        WritingEvaluation(repo, lambda _: provider).run(command)
-    return command, EvaluationJournal(repo, project), provider
+        WritingService(repo, lambda _: provider).run(command)
+    return command, WritingJournal(repo, project), provider

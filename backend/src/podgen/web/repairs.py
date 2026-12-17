@@ -8,9 +8,9 @@ from podgen.episodes.production.recognition import verified_render_id
 from podgen.episodes.production.repair_delivery import VERSION, RepairAttempt
 from podgen.episodes.production.repair_targets import proposal_id
 from podgen.persistence.database import query
-from podgen.runtime.evaluation.audio.journal import record_id
-from podgen.runtime.evaluation.audio.local_replacement.attempts import receipt_state
-from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
+from podgen.runtime.recording.journal import record_id
+from podgen.runtime.recording.local_replacement.attempts import receipt_state
+from podgen.runtime.recording.local_replacement.contracts import prefix
 
 
 def _submitted(tx, project, run, targets, render):

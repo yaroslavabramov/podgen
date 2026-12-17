@@ -10,10 +10,10 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.audio.assembly.contracts import load_assembly_config
 from podgen.runtime.evaluation.audio.assembly.export import export
-from podgen.runtime.evaluation.audio.assembly.service import build
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.assembly.contracts import load_assembly_config
+from podgen.runtime.recording.assembly.service import build
+from podgen.runtime.recording.journal import AudioJournal
 
 
 def main(argv=None):

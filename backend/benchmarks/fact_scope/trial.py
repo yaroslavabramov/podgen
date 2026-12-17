@@ -11,16 +11,16 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import CodeProducer, RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.repository import timestamp
-from podgen.runtime.evaluation import source_tool_contract
-from podgen.runtime.evaluation.compiler import response_request
-from podgen.runtime.evaluation.contracts import command_payload
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal_completion import complete
-from podgen.runtime.evaluation.operation_guard import OperationGuard
-from podgen.runtime.evaluation.reading_audit.lifecycle import finalize
-from podgen.runtime.evaluation.reading_audit.source import AuditContext
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
-from podgen.runtime.evaluation.validation import load_unique_json
+from podgen.runtime.editorial.contracts import command_payload
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal_completion import complete
+from podgen.runtime.editorial.operation_guard import OperationGuard
+from podgen.runtime.editorial.reading_audit.lifecycle import finalize
+from podgen.runtime.editorial.reading_audit.source import AuditContext
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.validation import load_unique_json
+from podgen.runtime.requests import source_tool_contract
+from podgen.runtime.requests.compiler import response_request
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projections import indexed_draft
 from podgen.writing.reading_audit import consistency, registry

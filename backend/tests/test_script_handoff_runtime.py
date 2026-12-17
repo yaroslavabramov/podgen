@@ -9,10 +9,10 @@ from podgen import writing_cli
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_stage import execute_reading_stage
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_stage import execute_reading_stage
 from tests.stage_pause import pause_before_count
 from tests.support.editorial_independence import invoke, payload, prepare
 from tests.support.independent_readings import setup_review
@@ -36,7 +36,7 @@ def test_runtime_previews_and_revisions_preserve_required_advice_without_freezin
     with pause_before_count(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
     script = script or provider.original
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])
     pending = journal.invocation(options["run_id"], "revise-1")
     rewrite = journal.request(pending)

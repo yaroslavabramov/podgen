@@ -177,11 +177,11 @@ def test_source_binding_is_checked_at_commit(private, mutation, error, reason):
 def test_checkpoint_validates_all_pages_of_external_sources(private, monkeypatch):
     from podgen.persistence.execution.inputs import bind
     from podgen.persistence.private_journal import bindings
-    from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.editorial.journal import WritingJournal
 
     repo, project, command = private
     monkeypatch.setattr(bindings, "PAGE", 1)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     refs = [journal.record(dict(number=n), kind="user_input").model_dump(mode="json") for n in range(3)]
     bound = bind(repo, project, command.run_id, [dict(purpose="evaluation", ref=r) for r in refs[:2]])
 

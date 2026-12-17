@@ -6,7 +6,7 @@ import pytest
 
 from podgen.episodes.production import review
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix as proposal_prefix
+from podgen.runtime.recording.local_replacement.contracts import prefix as proposal_prefix
 from podgen.web import content
 from podgen.web.context import SESSION_COOKIE
 from podgen.web.identity import sessions

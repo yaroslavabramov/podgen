@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from podgen.runtime.evaluation.validation import load_unique_json
+from podgen.runtime.editorial.validation import load_unique_json
 from podgen.writing.card_authoring import add_card, rebind_fixed, upgrade_fixed, upgrade_shared
 
 

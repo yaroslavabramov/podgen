@@ -12,8 +12,8 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
-from podgen.runtime.evaluation.wire_budget import check_visible
+from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.wire_budget import check_visible
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.projection_versions import V5, V6, V7, V8, V9
 from podgen.writing.projections import CONTRACT, creative_knowledge_view, role_payload

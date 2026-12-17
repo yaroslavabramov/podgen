@@ -15,7 +15,7 @@ from podgen.research.materials.admissions import admit_report
 from podgen.research.materials.catalog import AdmissionCatalog
 from podgen.research.materials.report_navigation import KEY, VERSION, reported_links, source_links
 from podgen.research.materials.targeted_reparse import cached_result, save_result
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from podgen.runtime.models.research_catalog import citation_page
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.sources.material_requests import SourceAdmission
@@ -307,14 +307,14 @@ def test_structured_answer_preserves_literal_locations_and_rejects_fabrication(m
 
 
 def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch):
-    from podgen.runtime.evaluation.journal import EvaluationJournal
-    from podgen.runtime.evaluation.run_materials import RunMaterials
+    from podgen.runtime.editorial.journal import WritingJournal
+    from podgen.runtime.editorial.run_materials import RunMaterials
 
     journal, _, _, _ = research_setup(monkeypatch)
     snapshot = deepcopy(journal.snapshot)
     assert snapshot["source_tool_contract"][KEY] == VERSION
-    monkeypatch.setattr(EvaluationJournal, "run", lambda *a: pytest.fail("hot path reread run"))
-    monkeypatch.setattr(EvaluationJournal, "manifest", lambda *a: pytest.fail("hot path reread manifest"))
+    monkeypatch.setattr(WritingJournal, "run", lambda *a: pytest.fail("hot path reread run"))
+    monkeypatch.setattr(WritingJournal, "manifest", lambda *a: pytest.fail("hot path reread manifest"))
     monkeypatch.setattr(
         "podgen.research.materials.resolver.ResearchMaterialResolver", lambda *a, **kw: NS(**kw)
     )

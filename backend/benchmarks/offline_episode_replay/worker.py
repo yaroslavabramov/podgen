@@ -25,8 +25,8 @@ from podgen.episodes.production.prepare import prepare
 from podgen.episodes.production.service import EpisodeProduction
 from podgen.persistence.database import Database
 from podgen.persistence.repository import Repository
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects
-from podgen.runtime.evaluation.journal import EvaluationJournal
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.count_receipts import native_count
 from podgen.runtime.models.messages_wire import messages_request
@@ -312,7 +312,7 @@ def replay():
     if os.environ.get("PODGEN_CAPTURE_ADMISSION") == "1":
         # Intercept exactly one successful publication. The runner dumps the
         # database after this process exits and leaves the producer checkout intact.
-        create = EvaluationJournal.create_run
+        create = WritingJournal.create_run
 
         def stop_after_commit(journal, *args, **kwargs):
             create(journal, *args, **kwargs)
@@ -322,7 +322,7 @@ def replay():
             print("Captured writing admission", flush=True)
             raise SystemExit(0)
 
-        EvaluationJournal.create_run = stop_after_commit
+        WritingJournal.create_run = stop_after_commit
         runner.run()
         raise AssertionError("No new writing admission to capture")
     result = runner.run()
@@ -334,11 +334,11 @@ def replay():
         assert runner.run() == result
     assert (dict(tape.seen), hosted.calls, speech.calls) == calls_before
     probe.server.mark_completed_operation()
-    from podgen.runtime.evaluation.reading_outcome import read_outcome
+    from podgen.runtime.editorial.reading_outcome import read_outcome
 
     # An additional public read is reported separately from the complete run.
     with probe.scope("cold_outcome_read"):
-        cold = read_outcome(EvaluationJournal(repo, project), UUID(result["progress"]["writing_run_id"]))
+        cold = read_outcome(WritingJournal(repo, project), UUID(result["progress"]["writing_run_id"]))
         assert cold["status"] == "keep"
     from hashlib import sha256
 

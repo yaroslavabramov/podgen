@@ -3,8 +3,7 @@
 from pathlib import Path
 
 from podgen.domain.contracts.common import RuntimeRef
-
-from .source import KEY
+from podgen.runtime.editorial.planning_continuation.source import KEY
 
 
 def seed_records(journal, manifest):

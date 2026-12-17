@@ -14,7 +14,7 @@ from podgen.persistence.source_reading import read_sources
 from podgen.retrieval.config import PASSAGE_POLICY
 from podgen.retrieval.diversity import group, selector
 from podgen.retrieval.preview import page
-from podgen.runtime.evaluation.research_inputs import load_materials
+from podgen.runtime.editorial.research_inputs import load_materials
 from podgen.writing.source_tools import SourceCorpus
 
 

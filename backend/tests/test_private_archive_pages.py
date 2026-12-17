@@ -9,7 +9,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
 from podgen.persistence.private_journal import archive_pages, state
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.private_journal_privacy import private_scope as private_scope
 
 
@@ -87,7 +87,7 @@ def archive_case(private_scope):
                 rows[offset : offset + 64],
                 json_columns=("data", "archive_views", "archive_payloads"),
             )
-    case.journal = EvaluationJournal(case.repo, case.project)
+    case.journal = WritingJournal(case.repo, case.project)
     return case
 
 

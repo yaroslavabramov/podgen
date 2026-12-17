@@ -5,8 +5,9 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 from uuid import uuid4
 
+from podgen.runtime.editorial import model_turns
 from podgen.runtime.evaluation import export as exporting
-from podgen.runtime.evaluation import export_archive, model_turns
+from podgen.runtime.evaluation import export_archive
 from podgen.runtime.evaluation.export import export_run
 
 
@@ -25,23 +26,23 @@ def export_saved(journal, directory, monkeypatch):
     )
     journal.run = lambda run: dict(status="needs_attention", failure_code=None, manifest_id=manifest_id)
     journal.authorize_many = lambda refs: None
-    monkeypatch.setattr(exporting, "EvaluationJournal", lambda *args: journal)
+    monkeypatch.setattr(exporting, "WritingJournal", lambda *args: journal)
     monkeypatch.setattr(
         "podgen.runtime.evaluation.export_selection.ExecutionArchiveAdapter",
         lambda repo, project, *, prefetch_bytes: journal,
     )
     monkeypatch.setattr(
-        "podgen.runtime.evaluation.elapsed_budget.ElapsedBudget.load",
+        "podgen.runtime.editorial.elapsed_budget.ElapsedBudget.load",
         lambda *args: SimpleNamespace(authorizations=()),
     )
     monkeypatch.setattr(
-        "podgen.runtime.evaluation.total_input_recovery.effective_ceiling", lambda *args, **kwargs: 1000000
+        "podgen.runtime.editorial.total_input_recovery.effective_ceiling", lambda *args, **kwargs: 1000000
     )
     # These cases have no editorial file graph; source accounting retains its actual manifest.
     monkeypatch.setattr(
         "podgen.runtime.evaluation.editorial_input_export.export_inputs", lambda *args, **kwargs: None
     )
-    monkeypatch.setattr("podgen.runtime.evaluation.finalization.read_finalization", lambda *args: None)
+    monkeypatch.setattr("podgen.runtime.editorial.finalization.read_finalization", lambda *args: None)
     monkeypatch.setattr(
         exporting,
         "snapshot",

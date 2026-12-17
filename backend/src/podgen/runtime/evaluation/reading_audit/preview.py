@@ -4,10 +4,9 @@ from dataclasses import replace
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
+from podgen.runtime.editorial.reading_audit.source import prepare
+from podgen.runtime.editorial.reading_workflow import base_stage
 from podgen.writing.reading_audit.registry import from_manifest
-
-from ..reading_workflow import base_stage
-from .source import prepare
 
 
 def attach(snapshot, journal, run_id, stage, materials):

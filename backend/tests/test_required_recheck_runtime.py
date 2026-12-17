@@ -7,10 +7,10 @@ from pydantic import ValidationError
 
 from podgen import writing_cli
 from podgen.domain.errors import Conflict
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.reading_outcome import audit_outcome, read_outcome
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.reading_outcome import audit_outcome, read_outcome
 from tests.source_excerpt_cases import pin_before_reading_audit
 from tests.support.editorial_independence import invoke
 from tests.support.independent_readings import setup_review
@@ -49,7 +49,7 @@ def test_normal_cycle_rejects_open_required_task_before_false_finalization(
         "podgen.runtime.models.anthropic_provider.AnthropicProvider", lambda *args, **kwargs: provider
     )
     assert invoke(prefix, "run", **options) == (2 if invalid_from_provider else 0)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     row = journal.invocation(options["run_id"], "reader-review-1")
     if invalid_from_provider:
         assert row["status"] == "validation_failed" and row["output_record_id"] is None
@@ -68,7 +68,7 @@ def test_normal_cycle_rejects_open_required_task_before_false_finalization(
     assert read_outcome(journal, options["run_id"])["status"] == "keep"
     assert journal.invocation(options["run_id"], "revise-2") is None
     requests = deepcopy(provider.requests)
-    original_read = EvaluationJournal.read_many
+    original_read = WritingJournal.read_many
     current = journal.output(journal.invocation(options["run_id"], "revise-1"))["output"]
 
     def invalid_saved_review(self, references):
@@ -82,10 +82,10 @@ def test_normal_cycle_rejects_open_required_task_before_false_finalization(
         return records
 
     with monkeypatch.context() as corrupt:
-        corrupt.setattr(EvaluationJournal, "read_many", invalid_saved_review)
+        corrupt.setattr(WritingJournal, "read_many", invalid_saved_review)
         with pytest.raises(ValidationError, match="keep_has_open_task"):
             audit_outcome(journal, options["run_id"])
-        corrupt.setattr("podgen.runtime.evaluation.reading_validation.VERSION", "unavailable-proof/1")
+        corrupt.setattr("podgen.runtime.editorial.reading_validation.VERSION", "unavailable-proof/1")
         with pytest.raises(Conflict, match="proof_missing"):
             read_outcome(journal, options["run_id"])
         with pytest.raises(Conflict, match="proof_missing"):

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.anchor_selection import AnchorChoices, AnchorRepairPlan
 from podgen.writing.projections import actionable_feedback
 from podgen.writing.reader_feedback import ReaderFeedback

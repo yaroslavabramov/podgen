@@ -6,9 +6,9 @@ from copy import deepcopy
 
 import pytest
 
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.reader_schema import (
     COMMENTARY_VERSION,

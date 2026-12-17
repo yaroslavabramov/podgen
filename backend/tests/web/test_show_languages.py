@@ -188,8 +188,8 @@ def test_english_numbers_are_compared_as_spoken_without_russian_forms():
 
 def test_english_verification_persists_validated_report_and_reuses_receipt(monkeypatch):
     from podgen.audio.http import HttpReceipt
-    from podgen.runtime.evaluation.audio.fidelity.contracts import prefix
-    from podgen.runtime.evaluation.audio.fidelity.service import reprocess, run
+    from podgen.runtime.recording.fidelity.contracts import prefix
+    from podgen.runtime.recording.fidelity.service import reprocess, run
     from tests.support.audio_fidelity_evaluation import ASR, setup
 
     journal, original = setup(monkeypatch)

@@ -4,15 +4,15 @@ import json
 from pathlib import Path
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.runtime.evaluation.editorial_inputs import (
+from podgen.runtime.editorial.editorial_inputs import (
     generation_repo,
     import_fixed,
     import_shared,
     load_editorial_materials,
 )
-from podgen.runtime.evaluation.profiles import load_profile
-from podgen.runtime.evaluation.validation import load_unique_json
-from podgen.runtime.evaluation.wire_budget import check_visible, input_budget_for_profile, visible_sizes
+from podgen.runtime.editorial.profiles import load_profile
+from podgen.runtime.editorial.validation import load_unique_json
+from podgen.runtime.editorial.wire_budget import check_visible, input_budget_for_profile, visible_sizes
 from podgen.writing.projections import CONTRACT
 
 
@@ -180,7 +180,7 @@ def execute(args, repo, wire_ref):
                 "composition",
             )
         }
-        from podgen.runtime.evaluation.journal import EvaluationJournal
+        from podgen.runtime.editorial.journal import WritingJournal
         from podgen.runtime.evaluation.preview import preview_request
         from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
         from podgen.runtime.models.reader_transport import pin as reader_transport_pin
@@ -190,7 +190,7 @@ def execute(args, repo, wire_ref):
         )
         profile = load_profile(generation, args.project, wire_ref(args.profile, ArtifactRef), role_stage)
         snapshot = load_preview_snapshot(
-            EvaluationJournal(repo, args.project), generation, args.run_id, args.stage, materials
+            WritingJournal(repo, args.project), generation, args.run_id, args.stage, materials
         )
         selected_behavior = getattr(args, "behavior_profile", None)
         if snapshot is None and getattr(args, "_research", False):

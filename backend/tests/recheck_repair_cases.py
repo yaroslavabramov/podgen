@@ -6,9 +6,9 @@ from uuid import uuid4
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.attempts import attempt_identity, validate_preparation
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.review_repair import apply_anchor_repair, prepare_anchor_repair
+from podgen.runtime.editorial.attempts import attempt_identity, validate_preparation
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.review_repair import apply_anchor_repair, prepare_anchor_repair
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.projections import CONTRACT, indexed_draft
 from podgen.writing.reader_schema import COMPACT_VERSION

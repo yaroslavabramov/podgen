@@ -8,10 +8,10 @@ import pytest
 from podgen.audio.media.wav_repair import repair_fish_stream
 from podgen.audio.synthesis.registry import adapter
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.audio import results
-from podgen.runtime.evaluation.audio.attempts import execute, prefix
 from podgen.runtime.evaluation.audio.listening.batch import ListeningConfig, batch_key, build
 from podgen.runtime.evaluation.audio.listening.export import export_batch
+from podgen.runtime.recording import results
+from podgen.runtime.recording.attempts import execute, prefix
 from tests.audio_cases import profile, response, signal, source
 from tests.support.audio_evaluation import fixture
 

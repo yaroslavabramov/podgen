@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences, bind_schema
 from podgen.writing.projection_versions import V8
 

@@ -56,7 +56,7 @@ different operations, even when they wake the same worker.
   before remote I/O. Account for every remaining repeated read in the measured
   paths, including locks and reads after mutations.
 - [x] **A5. Resume from recorded progress.** Trace [material restoration](../../backend/src/podgen/research/materials/resolver.py),
-  [stage recovery](../../backend/src/podgen/runtime/evaluation/technical_recovery.py)
+  [stage recovery](../../backend/src/podgen/runtime/editorial/technical_recovery.py)
   and tool replay. Use [current descriptors](current-execution-state.md) and
   bounded reads for pending work, material additions and prior usage. Avoid
   reloading completed stages or rewalking old source bodies on each handoff.

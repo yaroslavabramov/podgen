@@ -7,10 +7,10 @@ import httpx2
 import pytest
 
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.technical_recovery import resume_current
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.technical_recovery import resume_current
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.support.model_step_publication import priced_reader as prepare
@@ -85,7 +85,7 @@ def test_resume_never_submits_a_second_reader_generation(repo, scope, result):
         else:
             with pytest.raises(InterruptedError):
                 invoke(ModelGateway(journal, provider, sleep=stop_after_ack), invocation)
-        reopened = EvaluationJournal(repo, project)
+        reopened = WritingJournal(repo, project)
         row = reopened.invocation(command.run_id, "reader-review")
         assert row["status"] == ("outcome_unknown" if result == "unknown" else "waiting")
         assert row["provider_response_id"] == (None if result == "unknown" else "resp_background")
@@ -97,7 +97,7 @@ def test_resume_never_submits_a_second_reader_generation(repo, scope, result):
                 if result == "completed":
                     with (
                         pytest.raises(Conflict, match="evaluation_run_busy"),
-                        EvaluationJournal(repo, project).lock(command.run_id),
+                        WritingJournal(repo, project).lock(command.run_id),
                     ):
                         pytest.fail("A second worker took the same run")
                 return resume_current(
@@ -167,7 +167,7 @@ def test_reader_keeps_cost_reservation_until_priceable_receipt(repo, scope, usag
         submit=lambda _, **kwargs: attempted,
     )
     run(ModelGateway(journal, lambda _: provider), invocation, profile, command.limits)
-    reopened = EvaluationJournal(repo, scope[0])
+    reopened = WritingJournal(repo, scope[0])
     row = reopened.invocation(command.run_id, "reader-review")
     assert reopened.last_response(row) == attempted.body
     charges = reopened.execution.current_head(command.run_id)["accounting"]
@@ -192,6 +192,6 @@ def test_explicit_submit_rejection_releases_the_reservation(repo, scope):
     provider = SimpleNamespace(count=lambda _: WireReply(b'{"input_tokens":100}'), submit=rejected)
     with pytest.raises(RunFailure, match="provider_http_429"):
         run(ModelGateway(journal, lambda _: provider), invocation, profile, command.limits)
-    charges = EvaluationJournal(repo, scope[0]).execution.current_head(command.run_id)["accounting"]
+    charges = WritingJournal(repo, scope[0]).execution.current_head(command.run_id)["accounting"]
     assert charges["generation_calls"] == charges["rejected_calls"] == 1
     assert not any(charges.get(key) for key in ("uncertain_calls", "cost_microusd", "output_reserved"))

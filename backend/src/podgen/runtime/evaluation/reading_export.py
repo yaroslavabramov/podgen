@@ -3,9 +3,9 @@
 from pathlib import Path
 
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.runtime.editorial.reading_workflow import base_stage
 
 from .material_names import display_materials
-from .reading_workflow import base_stage
 
 
 def spoken_text(script):
@@ -72,12 +72,12 @@ def export_readings(journal, run_id, manifest, write_json, write_text, *, names,
         )
         if "assignment_results" in review and "audit" not in review:
             title = "Редакторская перечитка" if ru else "Review of the revision"
-        from .editorial_continuation.manifest import offset
+        from podgen.runtime.editorial.editorial_continuation.manifest import offset
 
         title += (" · версия " if ru else " · version ") + str(offset(manifest) + index + 1)
         lines.extend(["## " + title, "", review["recommendation"], "", review["listener_answer"], ""])
         if "assignment_results" in review and "audit" not in review:
-            from .recheck_source import load
+            from podgen.runtime.editorial.recheck_source import load
 
             _, comparison = load(journal, run_id, stage, version=manifest["revision_verification_contract"])
             orders = {row["id"]: row for row in comparison["assignments"]}

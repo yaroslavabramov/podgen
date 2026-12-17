@@ -5,9 +5,9 @@ from copy import deepcopy
 from uuid import uuid4
 
 from podgen.domain.contracts.common import ArtifactRef
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.reader_episode import FIELDS, FINDING_FIELDS
 from podgen.writing.reader_schema import (

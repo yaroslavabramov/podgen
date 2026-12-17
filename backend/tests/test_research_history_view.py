@@ -9,13 +9,13 @@ import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
-from podgen.runtime.evaluation.legacy_source_tools import declarations
-from podgen.runtime.evaluation.source_tool_contract import from_manifest
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from podgen.runtime.models import research_history_view as view
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_tools import ResearchTools
+from podgen.runtime.requests.legacy_source_tools import declarations
+from podgen.runtime.requests.source_tool_contract import from_manifest
 from tests.support.research_runtime import answer, invoke, research_setup
 from tests.support.source_tool_runtime import call, final
 
@@ -200,9 +200,9 @@ def test_persisted_history_pages_stream_once_and_reauthorize_cached_content(repo
 
     from podgen.domain.errors import AccessDenied
     from podgen.persistence.database import query
-    from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.editorial.journal import WritingJournal
 
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     text = view.encoded([dict(speaker="assistant", text=f"Exact notes {scope[0]} 🚀. " * 1000)])
     blob = journal.blob(text.encode())
     raw = journal.blob(b"Raw provider transcript stays in the archive")

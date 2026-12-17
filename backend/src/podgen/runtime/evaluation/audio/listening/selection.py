@@ -2,8 +2,7 @@ from podgen.audio.media.processing import decode
 from podgen.audio.media.wav_repair import repair_fish_stream
 from podgen.audio.synthesis.contracts import SynthesizedAudio
 from podgen.domain.errors import ContractError
-
-from ..attempts import history
+from podgen.runtime.recording.attempts import history
 
 
 def select(journal, cell, batch_key, allow_repair):

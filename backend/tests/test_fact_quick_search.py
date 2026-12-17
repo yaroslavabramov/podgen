@@ -12,13 +12,13 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.research.materials.targeted import compact, parse
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.invocation.research_continuation import structured_call
-from podgen.runtime.evaluation.invocation.tool_execution import parse_tool_calls
-from podgen.runtime.evaluation.source_tool_contract import bind, from_manifest, role_definitions
-from podgen.runtime.evaluation.source_tool_trace import successful_read_passages
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.research_continuation import structured_call
+from podgen.runtime.editorial.invocation.tool_execution import parse_tool_calls
+from podgen.runtime.editorial.source_tool_trace import successful_read_passages
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_binding import bind as bind_research
+from podgen.runtime.requests.source_tool_contract import bind, from_manifest, role_definitions
 from tests.support.fact_quick_search import search
 from tests.support.research_runtime import answer, invoke, research_setup
 from tests.support.source_tool_runtime import call, final
@@ -176,7 +176,7 @@ def test_native_search_and_final_message_are_read_and_recovered(monkeypatch):
 
 
 def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
-    from podgen.runtime.evaluation.contracts import RunFailure
+    from podgen.runtime.editorial.contracts import RunFailure
 
     journal, profile, limits, corpus = research_setup(monkeypatch)
     profile = SimpleNamespace(**(vars(profile) | dict(context_limit=200000, output_limit=1000)))
@@ -204,8 +204,8 @@ def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
 
 @pytest.mark.parametrize("mode", ["credit", "unknown"])
 def test_search_accounting_and_recovery_preserve_paid_search(monkeypatch, tmp_path, mode):
-    from podgen.runtime.evaluation.contracts import RunFailure
-    from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
+    from podgen.runtime.editorial.contracts import RunFailure
+    from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
     from tests.support.export_source_turn_usage import export_saved
 
     journal, profile, limits, corpus = research_setup(monkeypatch)
@@ -262,7 +262,7 @@ def test_search_accounting_and_recovery_preserve_paid_search(monkeypatch, tmp_pa
 
 
 def test_completed_search_is_accounted_even_when_other_output_is_invalid(monkeypatch, tmp_path):
-    from podgen.runtime.evaluation.contracts import RunFailure
+    from podgen.runtime.editorial.contracts import RunFailure
     from tests.support.export_source_turn_usage import export_saved
 
     journal, profile, limits, corpus = research_setup(monkeypatch)

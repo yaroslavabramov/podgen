@@ -181,12 +181,12 @@ def test_untargeted_request_research_is_answered_by_the_line_researcher(repo, sc
 
     from podgen.research.materials.line_reader import RunSourceReader
     from podgen.research.materials.resolver import ResearchMaterialResolver
-    from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.editorial.journal import WritingJournal
     from tests.support.research_material_resolver import fixture
 
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
     resolver = ResearchMaterialResolver(
-        EvaluationJournal(repo, scope[0]), materials, acquire=acquire, research_backend="line-research/1"
+        WritingJournal(repo, scope[0]), materials, acquire=acquire, research_backend="line-research/1"
     )
     run_id, operation = uuid4(), uuid4()
     args = dict(question="Roman inscriptions about the clock", reason="The act lacks concrete material.")
@@ -329,15 +329,15 @@ def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, pro
     from podgen.research.materials.line_reader import RunSourceReader
     from podgen.research.materials.resolver import ResearchMaterialResolver
     from podgen.retrieval.config import streaming_profile
-    from podgen.runtime.evaluation.journal import EvaluationJournal
-    from podgen.runtime.evaluation.research_indexing import RunIndexer
-    from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+    from podgen.runtime.editorial.journal import WritingJournal
+    from podgen.runtime.editorial.research_indexing import RunIndexer
+    from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
     from podgen.writing.source_tools import SourceCorpus
     from tests.source_search_support import TinyModels
     from tests.support.research_material_resolver import fixture
 
     materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
-    journal, profile, run_id = EvaluationJournal(repo, scope[0]), streaming_profile(), uuid4()
+    journal, profile, run_id = WritingJournal(repo, scope[0]), streaming_profile(), uuid4()
 
     def stage_search(network):
         monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: network)
@@ -409,7 +409,7 @@ def test_the_archive_holds_every_attempt_and_the_priced_status(line, tmp_path):
 def bound_question(repo, scope, producer, monkeypatch):
     from podgen.research.materials.report_navigation import VERSION as DELIVERY
     from podgen.research.materials.resolver import ResearchMaterialResolver
-    from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.editorial.journal import WritingJournal
     from tests.support.bound_research_orders import request
     from tests.support.research_material_resolver import fixture
 
@@ -417,7 +417,7 @@ def bound_question(repo, scope, producer, monkeypatch):
 
     def resolver(backend):
         return ResearchMaterialResolver(
-            EvaluationJournal(repo, scope[0]),
+            WritingJournal(repo, scope[0]),
             materials,
             acquire=acquire,
             research_backend=backend,

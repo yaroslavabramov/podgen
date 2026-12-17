@@ -4,10 +4,10 @@ from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import query
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.plan_clearance import clearance_ref
-from podgen.runtime.evaluation.reading_validation import read_descriptor
-from podgen.runtime.evaluation.reading_workflow import REVISION_STAGES
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.plan_clearance import clearance_ref
+from podgen.runtime.editorial.reading_validation import read_descriptor
+from podgen.runtime.editorial.reading_workflow import REVISION_STAGES
 
 
 def plan(repo, project, row):
@@ -23,7 +23,7 @@ def plan(repo, project, row):
     if not identities:
         return None
     refs = [clearance_ref(UUID(identity)) for identity in identities]
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     with repo.database.read_transaction() as tx:
         journal.authorize(tx)
         present = set(
@@ -48,7 +48,7 @@ def script(repo, project, row):
     run_id = row["progress"].get("writing_run_id")
     if not run_id:
         return None
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     descriptor = read_descriptor(journal, UUID(run_id))
     if descriptor:
         return _script_view(row, descriptor.outcome["output"], descriptor.outcome["status"] == "keep")

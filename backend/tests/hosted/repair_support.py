@@ -7,8 +7,8 @@ from uuid import UUID, uuid5
 import pytest
 
 from podgen.episodes.production import providers, review
-from podgen.runtime.evaluation.audio.fidelity.processing import revisions
-from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
+from podgen.runtime.recording.fidelity.processing import revisions
+from podgen.runtime.recording.local_replacement.contracts import prefix
 from podgen.web.worker import Worker
 from tests.episode_production_support import setup_episode
 from tests.support.delivery import DeliveryDriver

@@ -8,13 +8,13 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import reading_stage, recheck_source
+from podgen.runtime.editorial import reading_stage, recheck_source
+from podgen.runtime.editorial.reading_cycle import combine
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.role_schema import response_schema
+from podgen.runtime.editorial.wire_budget import PRODUCTION_INPUT_BUDGET, check_visible
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.reading_cycle import combine
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.role_schema import response_schema
-from podgen.runtime.evaluation.wire_budget import PRODUCTION_INPUT_BUDGET, check_visible
 from podgen.writing.projections import CONTRACT
 from podgen.writing.reader_schema import COMPACT_VERSION
 from podgen.writing.revision import task_verification, verification

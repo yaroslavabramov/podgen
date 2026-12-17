@@ -7,17 +7,17 @@ from uuid import UUID
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.contracts import command_payload
+from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.planning_continuation.manifest import create
+from podgen.runtime.editorial.planning_continuation.source import build_command, verify
+from podgen.runtime.editorial.profiles import load_profile
+from podgen.runtime.editorial.wire_budget import check_visible, visible_sizes
 
-from ..contracts import command_payload
 from ..export import export_run
-from ..journal import EvaluationJournal
 from ..preview import preview_request
 from ..preview_snapshot import load_preview_snapshot
-from ..profiles import load_profile
-from ..wire_budget import check_visible, visible_sizes
-from .manifest import create
-from .source import build_command, verify
 
 
 def add_command(sub):
@@ -44,7 +44,7 @@ def command_for(args, journal):
 
 
 def prepare(repo, command, directory):
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     generation = generation_repo(repo)
     with journal.lock(command.run_id):
         materials = load_editorial_materials(

@@ -2,9 +2,9 @@
 
 from podgen.persistence.database import one
 from podgen.persistence.read_authorization import read_connection
+from podgen.runtime.editorial.plan_clearance import clearance_records, clearance_ref
 
 from .material_names import display_materials
-from .plan_clearance import clearance_records, clearance_ref
 
 RU = {
     "title": "План выпуска",
@@ -219,7 +219,7 @@ def export_planning(journal, run_id, *, language, names):
 
         manifest = journal.manifest(run_id)
         edited = manifest["command"].get(plan_editing.KEY)
-        from podgen.runtime.evaluation.plan_decisions import decision_ref, latest_candidate
+        from podgen.runtime.editorial.plan_decisions import decision_ref, latest_candidate
 
         selected, candidate = latest_candidate(journal, run_id, manifest["stages"])
         if selected is None:
@@ -245,7 +245,7 @@ def export_planning(journal, run_id, *, language, names):
                 record = journal.output(invocation)
                 if record["candidate_plan_ref"]["record_id"] == str(selected["output_record_id"]):
                     if edited:
-                        from .research_selection import _read_optional
+                        from podgen.runtime.editorial.research_selection import _read_optional
 
                         review = _read_optional(
                             journal, decision_ref({"record_id": invocation["output_record_id"]})

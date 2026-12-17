@@ -13,8 +13,8 @@ from podgen.persistence.repository import Repository
 from podgen.retrieval.config import PROFILE, streaming_profile
 from podgen.retrieval.hybrid import HybridSearch
 from podgen.retrieval.streaming import StreamingSearch
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_arguments import Search
 from podgen.writing.source_tools.corpus import PAGE_CHARS, Source
 
@@ -108,7 +108,7 @@ def main():
         with db.transaction() as tx:
             query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
             query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=actor)
-        journal = EvaluationJournal(repo, project)
+        journal = WritingJournal(repo, project)
         results = {}
         for case in cases:
             docs = documents(case, args.retained)

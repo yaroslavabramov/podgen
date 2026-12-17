@@ -6,7 +6,7 @@ from copy import deepcopy
 import pytest
 
 from podgen.domain.contracts.common import ArtifactRef
-from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.writing.behavior import resolve_behavior

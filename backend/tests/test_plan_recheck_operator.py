@@ -5,7 +5,7 @@ from runpy import run_path
 
 import pytest
 
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.role_schema import response_schema
 
 OPERATOR = Path(__file__).resolve().parents[2] / "evals/operator/editorial-judgment"
 recheck = run_path(str(OPERATOR / "plan_recheck.py"))

@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import UUID
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.journal import AudioJournal
 
 from .contracts import ProductionConfig
 from .recognition import audit_config, render_id
@@ -35,7 +35,7 @@ def final_audit(audio, config, verification):
 
 def reprocess(repo, project, row, reason):
     """Rebuild the final findings from the saved recognition receipt; the recognizer is not called."""
-    from podgen.runtime.evaluation.audio.fidelity.service import reprocess as reprocess_fidelity
+    from podgen.runtime.recording.fidelity.service import reprocess as reprocess_fidelity
 
     if row["status"] != "assembled":
         raise ContractError("episode_reprocess_requires_unaccepted_master")
@@ -45,7 +45,7 @@ def reprocess(repo, project, row, reason):
 
 def export_review(repo, project, row, folder):
     """Recognition findings of the verified master with clips, as files and a readable page."""
-    from podgen.runtime.evaluation.audio.fidelity.export import export as export_fidelity
+    from podgen.runtime.recording.fidelity.export import export as export_fidelity
 
     from .review_page import write_page
 
@@ -70,9 +70,9 @@ def export_review(repo, project, row, folder):
 
 def repair(repo, project, journal, candidate_ids, synthesis, recognition, reason, *, delivery=None):
     """Re-synthesize the sentences of confirmed findings in context and splice them in one new master."""
-    from podgen.runtime.evaluation.audio.local_replacement.apply import apply
-    from podgen.runtime.evaluation.audio.local_replacement.localization import binding
-    from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare_batch
+    from podgen.runtime.recording.local_replacement.apply import apply
+    from podgen.runtime.recording.local_replacement.localization import binding
+    from podgen.runtime.recording.local_replacement.prepare import prepare_batch
 
     from .repair_delivery import deliver
     from .repair_targets import targets
@@ -111,8 +111,8 @@ def repair(repo, project, journal, candidate_ids, synthesis, recognition, reason
 
 def accept(repo, project, journal, reason):
     """The user accepts exactly the master they listened to."""
-    from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
-    from podgen.runtime.evaluation.audio.subjects import audio_subject
+    from podgen.runtime.recording.subject_contracts import AudioSubject
+    from podgen.runtime.recording.subjects import audio_subject
 
     row = journal.read()
     _, audio, _, master = context(repo, project, row)
@@ -137,8 +137,8 @@ def accept(repo, project, journal, reason):
 
 def _write_master(audio, master, path):
     from podgen.domain.contracts.common import BlobRef
-    from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
-    from podgen.runtime.evaluation.audio.subjects import audio_subject
+    from podgen.runtime.recording.subject_contracts import AudioSubject
+    from podgen.runtime.recording.subjects import audio_subject
 
     binding = AudioSubject.model_validate(master)
     subject = audio_subject(audio, binding)
@@ -149,10 +149,10 @@ def _write_master(audio, master, path):
 def export_package(repo, project, row, folder):
     """The accepted master, its script and the acceptance record."""
     from podgen.domain.contracts.common import BlobRef
-    from podgen.runtime.evaluation.audio.subject_contracts import AudioSubject
-    from podgen.runtime.evaluation.audio.subjects import audio_subject
-    from podgen.runtime.evaluation.journal import EvaluationJournal
-    from podgen.runtime.evaluation.reading_validation import read_descriptor
+    from podgen.runtime.editorial.journal import WritingJournal
+    from podgen.runtime.editorial.reading_validation import read_descriptor
+    from podgen.runtime.recording.subject_contracts import AudioSubject
+    from podgen.runtime.recording.subjects import audio_subject
 
     acceptance = row["progress"].get("audio_acceptance")
     if row["status"] != "accepted" or not acceptance:
@@ -164,9 +164,9 @@ def export_package(repo, project, row, folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "master.wav").write_bytes(wav)
-    script = read_descriptor(
-        EvaluationJournal(repo, project), UUID(row["progress"]["writing_run_id"])
-    ).outcome["output"]
+    script = read_descriptor(WritingJournal(repo, project), UUID(row["progress"]["writing_run_id"])).outcome[
+        "output"
+    ]
     (folder / "script.txt").write_text(
         "\n\n".join(f"{u['speaker']}: {u['text']}" for u in script["utterances"]) + "\n", encoding="utf-8"
     )

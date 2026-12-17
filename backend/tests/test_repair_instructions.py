@@ -8,9 +8,9 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.review_repair import legacy_repair_instructions, prepare_anchor_repair
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.review_repair import legacy_repair_instructions, prepare_anchor_repair
 from podgen.writing import prompts
 from podgen.writing.prompts import composition
 from tests.support.writing_evaluation import FakeProvider, run
@@ -32,7 +32,7 @@ def test_editing_current_repair_does_not_change_released_or_existing_runs(
     monkeypatch.setattr(composition, "files", lambda _: resources)
     initial_suffix = prompts.load_anchor_repair_instructions()
     initial_roles = prompts.load_instruction_set("dialogue")
-    create_run = EvaluationJournal.create_run
+    create_run = WritingJournal.create_run
     if legacy:
 
         def legacy_manifest(journal, command, manifest):
@@ -40,18 +40,18 @@ def test_editing_current_repair_does_not_change_released_or_existing_runs(
             old.pop("anchor_repair_instructions")
             return create_run(journal, command, old)
 
-        monkeypatch.setattr(EvaluationJournal, "create_run", legacy_manifest)
+        monkeypatch.setattr(WritingJournal, "create_run", legacy_manifest)
     command, loader, _ = setup_writer
     provider = FakeProvider(fault="anchor")
     with pytest.raises(RunFailure, match="role_output_validation_failed"):
         run(repo, command, loader, provider)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     manifest = journal.manifest(command.run_id)
     if legacy:
         assert "anchor_repair_instructions" not in manifest
     else:
         assert manifest["anchor_repair_instructions"] == asdict(initial_suffix)
-    monkeypatch.setattr(EvaluationJournal, "create_run", create_run)
+    monkeypatch.setattr(WritingJournal, "create_run", create_run)
 
     active_file = resources / "current/anchor-repair.md"
     active_file.write_bytes(active_file.read_bytes() + b"\nSYNTHETIC newly edited selector guidance.\r\n")

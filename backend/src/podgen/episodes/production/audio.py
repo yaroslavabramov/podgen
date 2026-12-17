@@ -8,16 +8,16 @@ from pydantic import Field
 from podgen.audio.synthesis import speech
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.assembly.contracts import AssemblyConfig
-from podgen.runtime.evaluation.audio.assembly.service import build
-from podgen.runtime.evaluation.audio.attempts import OperationLedger, execute_sample
-from podgen.runtime.evaluation.audio.contracts import Fragment, TargetedComparisonConfig
-from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.runtime.evaluation.audio.prepare import prepare
-from podgen.runtime.evaluation.audio.results import ASSEMBLY_INPUT
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_validation import read_descriptor
-from podgen.runtime.evaluation.reading_workflow import outcome_ref
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_validation import read_descriptor
+from podgen.runtime.editorial.reading_workflow import outcome_ref
+from podgen.runtime.recording.assembly.contracts import AssemblyConfig
+from podgen.runtime.recording.assembly.service import build
+from podgen.runtime.recording.attempts import OperationLedger, execute_sample
+from podgen.runtime.recording.contracts import Fragment, TargetedComparisonConfig
+from podgen.runtime.recording.journal import AudioJournal
+from podgen.runtime.recording.prepare import prepare
+from podgen.runtime.recording.results import ASSEMBLY_INPUT
 
 from .recognition import audit_config, render_id, verify
 from .recognition import retry_recognition as retry_recognition
@@ -73,7 +73,7 @@ def render(
     if outcome != RuntimeRef.model_validate(progress["outcome_ref"]):
         raise ContractError("episode_audio_outcome_mismatch")
     if validated is None:
-        validated = read_descriptor(EvaluationJournal(parent.repo, parent.project), writing_run)
+        validated = read_descriptor(WritingJournal(parent.repo, parent.project), writing_run)
     elif validated.run_id != writing_run:
         raise ContractError("episode_audio_outcome_mismatch")
     checked = validated.outcome if validated else None
@@ -201,14 +201,14 @@ def _sample(audio, manifest, cell, config, transport, ledger, retake_reason=None
 
 
 def _report(audio, audit_id):
-    from podgen.runtime.evaluation.audio.fidelity.processing import revisions
+    from podgen.runtime.recording.fidelity.processing import revisions
 
     return [row for row in revisions(audio, audit_id) if row["result"]][-1]["result"]["report"]
 
 
 def _recognition(audio, audit_id):
     from podgen.audio.recognition.contracts import Recognition
-    from podgen.runtime.evaluation.audio.fidelity.processing import revisions
+    from podgen.runtime.recording.fidelity.processing import revisions
 
     row = [row for row in revisions(audio, audit_id) if row["result"]][-1]
     return Recognition.model_validate(audio.get(row["key"] + ":recognition")["output"])
@@ -217,7 +217,7 @@ def _recognition(audio, audit_id):
 def _derive(audio, config, settings, ref, round_index, previous, previous_map, parts):
     """Recognition of a reassembled master from the previous master's words and the new parts' words."""
     from podgen.audio.recognition.contracts import Recognition
-    from podgen.runtime.evaluation.audio.fidelity.processing import derive
+    from podgen.runtime.recording.fidelity.processing import derive
 
     assembled = audio.repo.get_runtime(audio.project, RuntimeRef.model_validate(ref))
     rate = assembled["normalization"]["sample_rate_hz"]

@@ -10,12 +10,12 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production import budget_recovery
 from podgen.episodes.production.editorial_recovery import authorize
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.evaluation import episode_editorial_policy
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_outcome import audit_outcome
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.total_input_recovery import COST_FAILURE, effective_cost_limit
+from podgen.runtime.editorial import episode_editorial_policy
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_outcome import audit_outcome
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.total_input_recovery import COST_FAILURE, effective_cost_limit
 from podgen.runtime.models.contracts import WireReply
 from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider
@@ -149,7 +149,7 @@ def test_native_local_repair_stays_in_one_episode_run(
     assert progress["writing_runs"] == [str(run_id)]
     assert progress["revisions_used"] == (2 if refusal in ("author", "scope") else 3)
     if refusal is None:
-        outcome = audit_outcome(EvaluationJournal(repo, scope[0]), run_id)
+        outcome = audit_outcome(WritingJournal(repo, scope[0]), run_id)
         assert outcome["status"] == "keep"
         assert "Они увидели эффект." in outcome["output"]["utterances"][0]["text"]
         assert runner.run() == row
@@ -193,7 +193,7 @@ def test_local_repair_refusal_reuses_exact_count_and_writing_receipts(repo, scop
     assert sum(model.counts) == before
     assert [body["metadata"]["podgen_stage"] for body in model.requests[-3:]] == LAST_STAGES
     run_id = UUID(row["progress"]["writing_run_id"])
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     assert effective_cost_limit(journal, run_id) == 2_000_000
     assert spent(journal, run_id) == expected_cost(model)
 
@@ -218,7 +218,7 @@ def test_material_continuation_keeps_cumulative_authorization(repo, scope, produ
         runner.run(budget_extension=budget_extension(runner, "1.00"))
     row = runner.journal.read()
     parent, child = map(UUID, row["progress"]["writing_runs"])
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     billed = spent(journal, parent)
     policy = cost_budget.active(journal.manifest(child))
     assert policy["spent_before_microusd"] == billed

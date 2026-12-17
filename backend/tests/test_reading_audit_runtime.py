@@ -6,14 +6,14 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile, load_profile
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.workflow import profile_for
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
-from podgen.runtime.evaluation.profiles import create_profile, load_profile
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.workflow import profile_for
 from tests.reading_audit_provider import AuditProvider
 from tests.source_search_support import TinyModels
 from tests.support.editorial_independence import invoke
@@ -68,7 +68,7 @@ def test_full_audit_memory_retains_old_read_without_reexecuting_it_and_replays(
         "podgen.runtime.models.anthropic_provider.AnthropicProvider", lambda *a, **k: provider
     )
     assert invoke(prefix, "run", **options) == 0
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     run_id = options["run_id"]
     manifest = journal.manifest(run_id)
     command = WritingRunCommand.model_validate(manifest["command"])

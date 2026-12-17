@@ -98,7 +98,7 @@ execution; unbound/legacy corpus reads retain their original authorization.
 
 Legacy control lookups use a bounded descriptor cache (512 entries, 2 MiB).
 A descriptor identifies a record, turn or blob. It cannot grant access.
-The current [execution session](../../backend/src/podgen/runtime/evaluation/execution_session.py)
+The current [execution session](../../backend/src/podgen/runtime/editorial/execution_session.py)
 uses the private journal. It checks live permissions when resolving private entries.
 
 The shared blob publisher batches current role, SHA flags and existing identity

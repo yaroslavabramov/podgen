@@ -5,11 +5,11 @@ from copy import deepcopy
 
 import pytest
 
-from podgen.runtime.evaluation.attempts import attempt_identity
-from podgen.runtime.evaluation.contracts import RunFailure
+from podgen.runtime.editorial.attempts import attempt_identity
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.writing.planning_roles import PlanReviewOutput
 from tests.credit_provider import CreditProvider
 from tests.plan_target_provider import PlanTargetProvider
@@ -19,7 +19,7 @@ from tests.support.own_plan import own_dataset as own_dataset
 
 
 def execute(data, command, provider, **flags):
-    return WritingEvaluation(data[0], lambda profile: provider, legacy_offline_transport=provider).run(
+    return WritingService(data[0], lambda profile: provider, legacy_offline_transport=provider).run(
         command, **flags
     )
 
@@ -31,7 +31,7 @@ def test_repair_changes_only_invalid_targets_and_keeps_paid_plan_and_raw(
     repo, project, _, _, _ = own_dataset
     command = command_for(own_dataset)
     if legacy:
-        create = EvaluationJournal.create_run
+        create = WritingJournal.create_run
 
         def old_manifest(journal, command, manifest):
             copied = deepcopy(manifest)
@@ -39,11 +39,11 @@ def test_repair_changes_only_invalid_targets_and_keeps_paid_plan_and_raw(
             copied.pop("plan_target_repair_instructions", None)
             return create(journal, command, copied)
 
-        monkeypatch.setattr(EvaluationJournal, "create_run", old_manifest)
+        monkeypatch.setattr(WritingJournal, "create_run", old_manifest)
     provider = PlanTargetProvider()
     with pytest.raises(RunFailure, match="planning_output_validation_failed"):
         execute(own_dataset, command, provider)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     original = journal.invocation(command.run_id, "plan-review")
     manifest = journal.manifest(command.run_id)
     raw = journal.last_response(original)
@@ -104,7 +104,7 @@ def test_invalid_selection_stops_without_author_or_second_repair(own_dataset, se
     provider = PlanTargetProvider(selection=selection)
     with pytest.raises(RunFailure):
         execute(own_dataset, command, provider)
-    journal = EvaluationJournal(own_dataset[0], command.project_id)
+    journal = WritingJournal(own_dataset[0], command.project_id)
     original = journal.invocation(command.run_id, "plan-review")
     with pytest.raises(RunFailure, match=code):
         execute(own_dataset, command, provider, repair_plan_targets=original["invocation_id"])
@@ -121,7 +121,7 @@ def test_invalid_selection_stops_without_author_or_second_repair(own_dataset, se
 def test_target_repair_and_credit_recovery_share_one_bounded_semantic_attempt(own_dataset, credit_operation):
     command = command_for(own_dataset)
     provider = CreditProvider(PlanTargetProvider(), stage="plan-review", operation=credit_operation)
-    journal = EvaluationJournal(own_dataset[0], command.project_id)
+    journal = WritingJournal(own_dataset[0], command.project_id)
     if credit_operation == "role":
         with pytest.raises(RunFailure, match="provider_http_429"):
             execute(own_dataset, command, provider)
@@ -150,11 +150,11 @@ def test_target_repair_and_credit_recovery_share_one_bounded_semantic_attempt(ow
 def test_prepared_selector_resume_does_not_reload_active_prompt_or_repeat_paid_stages(
     own_dataset, monkeypatch
 ):
-    from podgen.runtime.evaluation import plan_target_recovery
+    from podgen.runtime.editorial import plan_target_recovery
 
     command = command_for(own_dataset)
     provider = PlanTargetProvider()
-    journal = EvaluationJournal(own_dataset[0], command.project_id)
+    journal = WritingJournal(own_dataset[0], command.project_id)
     with pytest.raises(RunFailure):
         execute(own_dataset, command, provider)
     original = journal.invocation(command.run_id, "plan-review")
@@ -182,7 +182,7 @@ def test_repair_of_second_review_binds_the_revised_plan_not_the_initial_one(own_
     provider = PlanTargetProvider(stage="plan-review-revised", decisions=("revise", "accept"))
     with pytest.raises(RunFailure):
         execute(own_dataset, command, provider)
-    journal = EvaluationJournal(own_dataset[0], command.project_id)
+    journal = WritingJournal(own_dataset[0], command.project_id)
     original = journal.invocation(command.run_id, "plan-review-revised")
     revised = journal.invocation(command.run_id, "plan-revise")
     result = execute(own_dataset, command, provider, repair_plan_targets=original["invocation_id"])
@@ -197,13 +197,13 @@ def test_repair_of_second_review_binds_the_revised_plan_not_the_initial_one(own_
 def test_pinned_selector_definition_is_reused_after_action_interruption(own_dataset, monkeypatch):
     from uuid import uuid5
 
-    from podgen.runtime.evaluation import plan_target_recovery
+    from podgen.runtime.editorial import plan_target_recovery
 
     command = command_for(own_dataset)
     provider = PlanTargetProvider()
     with pytest.raises(RunFailure):
         execute(own_dataset, command, provider)
-    journal = EvaluationJournal(own_dataset[0], command.project_id)
+    journal = WritingJournal(own_dataset[0], command.project_id)
     original = journal.invocation(command.run_id, "plan-review")
     child_id = uuid5(original["invocation_id"], "plan-target-repair:1")
     first = plan_target_recovery.pin_repair_prompt(journal, command.run_id, child_id)

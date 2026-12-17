@@ -6,10 +6,10 @@ from copy import deepcopy
 
 import pytest
 
-from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing import author_plan, ending_guidance, story_planning
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput

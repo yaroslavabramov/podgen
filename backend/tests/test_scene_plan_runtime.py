@@ -5,8 +5,8 @@ from copy import deepcopy
 
 from podgen import writing_cli
 from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.planning_choice import KEY, SCENE_VERSION
 from tests.support.editorial_independence import invoke, payload, prepare
@@ -75,7 +75,7 @@ def test_candidate_clearance_writing_and_replayed_fact_wire(own_dataset, tmp_pat
         return [body["metadata"]["podgen_stage"] for body in provider.requests]
 
     assert stages() == ["plan", "plan-review"]
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     assert journal.manifest(options["run_id"])[KEY] == SCENE_VERSION
     assert invoke(prefix, "resume", run_id=options["run_id"], export_dir=tmp_path / "complete") == 0
     assert stages() == ["plan", "plan-review", "draft", "reader-review", "fact-review"]

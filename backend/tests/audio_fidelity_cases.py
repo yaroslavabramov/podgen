@@ -7,9 +7,9 @@ import pytest
 
 from podgen import audio_fidelity_cli
 from podgen.audio.http import HttpReceipt
-from podgen.runtime.evaluation.audio.attempts import prefix as sample_prefix
-from podgen.runtime.evaluation.audio.fidelity.contracts import FidelityConfig, prefix
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.attempts import prefix as sample_prefix
+from podgen.runtime.recording.fidelity.contracts import FidelityConfig, prefix
+from podgen.runtime.recording.journal import AudioJournal
 
 
 def assert_persisted_fidelity(repo, project, comparison, folder, monkeypatch):
@@ -92,9 +92,9 @@ def assert_persisted_fidelity(repo, project, comparison, folder, monkeypatch):
     )
 
     from podgen.domain.errors import ContractError
-    from podgen.runtime.evaluation.audio.fidelity import processing as fidelity_processing
-    from podgen.runtime.evaluation.audio.fidelity.export import export as export_fidelity
-    from podgen.runtime.evaluation.audio.fidelity.service import reprocess as reprocess_fidelity
+    from podgen.runtime.recording.fidelity import processing as fidelity_processing
+    from podgen.runtime.recording.fidelity.export import export as export_fidelity
+    from podgen.runtime.recording.fidelity.service import reprocess as reprocess_fidelity
 
     current = export_fidelity(journal, config, folder / "fidelity-export")
     last = current["current"]["current_result"]

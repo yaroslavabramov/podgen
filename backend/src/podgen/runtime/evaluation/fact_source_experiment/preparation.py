@@ -8,6 +8,10 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import CodeProducer, RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.repository import timestamp
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.profiles import load_profile
+from podgen.runtime.editorial.run_materials import RunMaterials
+from podgen.runtime.requests.source_tool_contract import role_definitions, source_only
 from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.research_materials.fact_source_mode import KEY, VERSION, request, schema
 from podgen.writing.research_materials.source_instruction_variant import from_manifest as source_variant
@@ -16,12 +20,8 @@ from podgen.writing.research_materials.views import source_catalog
 from podgen.writing.scene_plan import is_scene_plan
 from podgen.writing.source_tools import SourceCorpus
 
-from ..contracts import WritingRunCommand, command_payload
 from ..preview import preview_request
 from ..preview_snapshot import PreviewSnapshot
-from ..profiles import load_profile
-from ..run_materials import RunMaterials
-from ..source_tool_contract import role_definitions, source_only
 
 
 @dataclass

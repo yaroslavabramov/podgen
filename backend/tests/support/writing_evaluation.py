@@ -6,9 +6,9 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.writing.materials import AuthorDocument, AuthorMaterials
 
@@ -157,7 +157,7 @@ def setup_writer(repo, scope):
 
 
 def run(repo, command, loader, provider, *, repair=False):
-    return WritingEvaluation(
+    return WritingService(
         repo,
         lambda profile: provider,
         materials_loader=loader,

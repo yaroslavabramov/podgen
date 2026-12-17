@@ -1,6 +1,7 @@
 """Compile the review or rewrite against the exact reviewed draft."""
 
 from podgen.domain.errors import ContractError
+from podgen.runtime.requests import source_tool_contract
 from podgen.writing import (
     fact_context,
 )
@@ -13,7 +14,6 @@ from podgen.writing.research_materials.fact_source_mode import (
 from podgen.writing.research_materials.pinning import role_instructions
 from podgen.writing.revision import verification
 
-from . import source_tool_contract
 from .preview_context import PreviewContext
 
 
@@ -23,8 +23,8 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     verification_pin = context.verification_pin
     options = context.role_options()
     revision_context = context.revision_context()
-    from .reading_workflow import base_stage, combine
-    from .role_request import compile_reading_request
+    from podgen.runtime.editorial.reading_workflow import base_stage, combine
+    from podgen.runtime.requests.role_request import compile_reading_request
 
     base = base_stage(stage)
     audit_context = snapshot.reading_audit_context if snapshot else None

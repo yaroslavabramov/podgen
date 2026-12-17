@@ -8,8 +8,8 @@ import httpx2
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.request_payload import request_payload
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.messages_versions import CURRENT_API, LEGACY_API, api_version
 from podgen.runtime.models.openai_provider import OpenAIProvider

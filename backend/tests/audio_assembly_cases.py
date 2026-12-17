@@ -10,18 +10,18 @@ from podgen.audio.assembly.pcm import read
 from podgen.audio.http import HttpReceipt
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.assembly.contracts import AssemblyConfig, prefix
-from podgen.runtime.evaluation.audio.assembly.subject import resolve
-from podgen.runtime.evaluation.audio.attempts import prefix as sample_prefix
-from podgen.runtime.evaluation.audio.fidelity.contracts import (
+from podgen.runtime.recording.assembly.contracts import AssemblyConfig, prefix
+from podgen.runtime.recording.assembly.subject import resolve
+from podgen.runtime.recording.attempts import prefix as sample_prefix
+from podgen.runtime.recording.fidelity.contracts import (
     FidelityConfig,
     FidelityConfigV2,
 )
-from podgen.runtime.evaluation.audio.fidelity.contracts import (
+from podgen.runtime.recording.fidelity.contracts import (
     prefix as audit_prefix,
 )
-from podgen.runtime.evaluation.audio.fidelity.prepare import prepare as prepare_asr
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.fidelity.prepare import prepare as prepare_asr
+from podgen.runtime.recording.journal import AudioJournal
 from tests.audio_cases import response, signal
 
 

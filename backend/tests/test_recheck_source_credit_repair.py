@@ -9,12 +9,12 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.recheck_request import semantic_request
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.review_repair import apply_anchor_repair, prepare_anchor_repair
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.recheck_request import semantic_request
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.review_repair import apply_anchor_repair, prepare_anchor_repair
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.writing.fact_review import FactFeedback
 from podgen.writing.projections import CONTRACT, indexed_draft
@@ -186,7 +186,7 @@ def test_changed_source_retry_or_crossed_chain_is_rejected(monkeypatch, wrong):
 
 
 def test_role_commission_cannot_bypass_missing_recovery_authorization(monkeypatch):
-    from podgen.runtime.evaluation.source_tool_trace import commission_invocation
+    from podgen.runtime.editorial.source_tool_trace import commission_invocation
 
     journal, root, retry, *_ = recovered_repair(monkeypatch)
     assert commission_invocation(journal, retry) == root

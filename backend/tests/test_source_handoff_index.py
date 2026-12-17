@@ -13,8 +13,8 @@ from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.lexical import language
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.retrieval.streaming_build import pending_documents
-from podgen.runtime.evaluation.research_indexing import RunIndexer
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.research_indexing import RunIndexer
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.sources.material_requests import SourceAdmission
 from tests.authorization_helpers import withdraw_blob
 from tests.source_search_support import TinyModels

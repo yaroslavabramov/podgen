@@ -5,9 +5,9 @@ from pathlib import Path
 from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation import script_revision
-from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial import script_revision
+from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.reader_schema import V2
 from podgen.writing.reader_schema import VERSION as READER_VERSION

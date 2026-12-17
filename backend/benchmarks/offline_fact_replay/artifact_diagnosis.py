@@ -17,14 +17,14 @@ from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.read_authorization import authorized_read
 from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_records import validate_runtime_inputs
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 
 state = json.loads(Path(os.environ["PODGEN_REPLAY_STATE"]).read_text())
 database = Database(state["database_url"])
 repo = Repository(
     database, FileObjectStore(Path(state["objects"])), UUID(state["actor"]), purpose="evaluation"
 )
-journal = EvaluationJournal(repo, UUID(state["project"]))
+journal = WritingJournal(repo, UUID(state["project"]))
 run_id = UUID("a07cc6d1-c399-5979-a698-084ece565c47")
 root = journal.invocation(run_id, "fact-review")
 manifest = journal.manifest(run_id)

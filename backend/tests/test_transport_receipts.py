@@ -6,9 +6,9 @@ import pytest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.factories import Factory
 from tests.support.model_step_publication import run, setup
@@ -47,7 +47,7 @@ def test_count_fault_only_protects_received_response_bytes(repo, scope, producer
                 manifest_snapshot=manifest,
             )
 
-    reopened = EvaluationJournal(repo, project)
+    reopened = WritingJournal(repo, project)
     events = reopened.events(root)
     assert [event["event_kind"] for event in events] == [
         "source_context_plan",

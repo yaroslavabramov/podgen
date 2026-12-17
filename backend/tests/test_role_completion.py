@@ -3,10 +3,10 @@
 import json
 from types import SimpleNamespace
 
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.journal_completion import StageCompletion, final_response
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.journal_completion import StageCompletion, final_response
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 from tests.support.source_tool_runtime import final
@@ -42,7 +42,7 @@ def test_validation_failure_preserves_paid_turn_and_archives_the_rejected_reply_
         journal, root, turn, response, {}, dict(input=100, known_output=10, unknown=False)
     )
     result.reject(code="invalid_role_output")
-    cold = EvaluationJournal(repo, scope[0])
+    cold = WritingJournal(repo, scope[0])
     after = cold.execution.current_head(root["run_id"])
     assert after["revision"] == before["revision"] + 1
     assert after["accounting"] == before["accounting"]

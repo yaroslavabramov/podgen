@@ -5,16 +5,16 @@ from uuid import UUID
 
 from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.episode_editorial_policy import KEY as EPISODE_POLICY
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.total_input_recovery import (
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.episode_editorial_policy import KEY as EPISODE_POLICY
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.total_input_recovery import (
     COST_FAILURE,
     attempt_snapshot,
     authorize_total_input_retry,
     effective_cost_limit,
 )
-from podgen.runtime.evaluation.turn_evidence import evidence_target
+from podgen.runtime.editorial.turn_evidence import evidence_target
 
 SUMMARY = "writing_budget_stop"
 
@@ -82,7 +82,7 @@ def summary(episode, row, *, include_retry_cost=True):
     run_id = _writing_run(row)
     if run_id is None:
         return None
-    journal = EvaluationJournal(episode.repo, episode.project)
+    journal = WritingJournal(episode.repo, episode.project)
     with journal.read_operation():
         head = _refused_head(journal, run_id)
         if head is None:
@@ -138,7 +138,7 @@ def authorize(episode, row, extension: Extension):
         if episode.read()["revision"] != extension.expected_revision:
             raise Conflict("episode_changed_reload_before_action")
 
-    journal = EvaluationJournal(episode.repo, episode.project)
+    journal = WritingJournal(episode.repo, episode.project)
     with journal.lock(run_id):
         with journal.read_operation():
             head = _refused_head(journal, run_id)

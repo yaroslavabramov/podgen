@@ -14,14 +14,14 @@ from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.episodes.production.contracts import ProductionConfig
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.runtime.evaluation.audio.voice_samples import VoiceSampleConfig, run
-from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
-from podgen.runtime.evaluation.editorial_inputs import load_editorial_materials
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.recording_stage import execute_recording
-from podgen.runtime.evaluation.stage import execute_stage
+from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
+from podgen.runtime.editorial.editorial_inputs import load_editorial_materials
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.recording_stage import execute_recording
+from podgen.runtime.editorial.stage import execute_stage
+from podgen.runtime.recording.journal import AudioJournal
+from podgen.runtime.recording.voice_samples import VoiceSampleConfig, run
 
 from ..jobs import JobStopped
 from . import preview_native
@@ -40,7 +40,7 @@ def execute(store, job, model_provider=None, audio_transport=None):
     generation = Repository(
         store.repo.database, store.repo.objects, store.repo.actor_id, purpose="generation"
     )
-    journal = EvaluationJournal(store.repo, store.project)
+    journal = WritingJournal(store.repo, store.project)
     if version == preview_native.HOSTED_VERSION:
         manifest = preview_native.materialize(store, journal, generation, production, prepared)
     else:

@@ -7,16 +7,16 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.invocation.research_continuation import append_response
-from podgen.runtime.evaluation.invocation.research_turn_request import normal_request
+from podgen.runtime.editorial.invocation.research_continuation import append_response
+from podgen.runtime.editorial.invocation.research_turn_request import normal_request
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import load_profile
 from podgen.runtime.models.tool_result_publication import prepare_result
+from podgen.runtime.requests.source_tool_contract import from_manifest
 from podgen.writing.research_materials.fact_navigation import history_enabled as navigation_enabled
 
-from .journal import EvaluationJournal
-from .profiles import load_profile
 from .source_result_evidence import FAILURE, VERSION, load
 from .source_result_replay import existing
-from .source_tool_contract import from_manifest
 
 
 def encoded(value):
@@ -25,7 +25,7 @@ def encoded(value):
 
 def recover(repo, project, run_id, *, stage, invocation_id, call_id):
     """No provider/fetcher is accepted: only immutable local receipts can be used."""
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     with journal.lock(run_id):
         row = journal.run(run_id)
         if row is None or row["actor_id"] != repo.actor_id:

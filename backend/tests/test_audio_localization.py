@@ -8,7 +8,7 @@ from podgen.audio.editing.localization import locate, unique_cuts
 from podgen.audio.editing.timeline import sentences
 from podgen.audio.recognition.contracts import Recognition as Recognized
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.local_replacement.context import compile_context
+from podgen.runtime.recording.local_replacement.context import compile_context
 from tests.audio_cases import signal
 from tests.audio_local_replacement_fixtures import Recognition
 

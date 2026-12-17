@@ -5,7 +5,7 @@ import pytest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.episodes.production.editorial_recovery import authorize
 from podgen.persistence.database import query
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.episode_production_support import prepare_archived_episode, setup_episode
 from tests.support.episode_editorial_recovery import UnresolvedProvider
 
@@ -49,7 +49,7 @@ def test_explicit_continuation_reaches_audio_without_repeating_research_plan_or_
         "reader-review-1",
         "fact-review-1",
     }
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     assert (
         journal.manifest(result["progress"]["writing_run_id"])["editorial_continuation"][
             "revisions_completed_before"

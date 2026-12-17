@@ -20,7 +20,7 @@ from podgen.audio.synthesis.contracts import (
     SynthesisUtterance,
 )
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.audio.contracts import ComparisonConfig
+from podgen.runtime.recording.contracts import ComparisonConfig
 
 
 def signal(rate=24000, seconds=5, extremes=False):
@@ -107,7 +107,7 @@ class MemoryJournal:
         return nullcontext()
 
     def attempt_keys(self, cells):
-        from podgen.runtime.evaluation.audio.attempts import prefix
+        from podgen.runtime.recording.attempts import prefix
 
         result = {cell["cell_id"]: [] for cell in cells}
         rows = sorted(

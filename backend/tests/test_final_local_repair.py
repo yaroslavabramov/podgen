@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from podgen.runtime.evaluation import final_local_repair
+from podgen.runtime.editorial import final_local_repair
 
 
 class Journal:

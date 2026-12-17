@@ -4,8 +4,8 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.rejected_output import saved_text
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.rejected_output import saved_text
 from podgen.runtime.models.response_content import output_text
 
 

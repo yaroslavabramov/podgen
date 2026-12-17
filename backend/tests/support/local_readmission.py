@@ -3,8 +3,8 @@
 import json
 
 from podgen import writing_cli
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
 from tests.reading_audit_provider import AuditProvider
 from tests.support.independent_readings import setup_review
 
@@ -28,7 +28,7 @@ class RetainedWithoutFrozenEvidence(AuditProvider):
 
 
 def start(own_dataset, tmp_path, monkeypatch, provider_type=RetainedWithoutFrozenEvidence):
-    monkeypatch.setattr("podgen.runtime.evaluation.manifest.MEMORY_VERSION", "shared-packet-evidence/1")
+    monkeypatch.setattr("podgen.runtime.editorial.manifest.MEMORY_VERSION", "shared-packet-evidence/1")
     repo, project, *_ = own_dataset
     prefix, options, _ = setup_review(own_dataset, tmp_path, monkeypatch)
     for role, model in (("writer", "claude-opus-5-5"), ("reviewer", "gpt-6.1-terra")):
@@ -48,7 +48,7 @@ def start(own_dataset, tmp_path, monkeypatch, provider_type=RetainedWithoutFroze
     monkeypatch.setattr(
         "podgen.runtime.models.anthropic_provider.AnthropicProvider", lambda *a, **k: provider
     )
-    return prefix, options, provider, EvaluationJournal(repo, project)
+    return prefix, options, provider, WritingJournal(repo, project)
 
 
 def stages(provider):

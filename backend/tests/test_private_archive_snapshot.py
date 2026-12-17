@@ -10,8 +10,8 @@ from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.model_turns import TurnJournal
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.model_turns import TurnJournal
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 from tests.support.runtime_operation_boundaries import RemoteStore

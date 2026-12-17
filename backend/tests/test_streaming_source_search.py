@@ -10,7 +10,7 @@ import pytest
 from podgen.persistence.database import one, query
 from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming import StreamingSearch
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from tests.source_search_support import TinyModels
 from tests.support.source_search_index import admitted
 from tests.support.streaming_source_search import CharacterModels, CountingIndex

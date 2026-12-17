@@ -6,10 +6,10 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import recheck_source
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.reading_outcome import read_outcome
+from podgen.runtime.editorial import recheck_source
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.reading_outcome import read_outcome
 from podgen.runtime.models import reader_transport
 from podgen.writing.revision import verification
 from tests.source_excerpt_cases import pin_before_reading_audit
@@ -49,7 +49,7 @@ def test_pinned_second_editorial_reading_is_bound_to_each_real_revision_and_repl
     )
     with pause_before_count(options["run_id"], "reader-review-1"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     run = options["run_id"]
     manifest = journal.manifest(run)
     candidate = profile_name in ("editorial-candidate/1", "production/1")

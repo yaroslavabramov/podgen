@@ -5,8 +5,8 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.turn_ledger import TurnLedger
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.turn_ledger import TurnLedger
 
 
 @pytest.mark.parametrize("width", [1, 4096])

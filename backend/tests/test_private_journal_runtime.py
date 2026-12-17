@@ -8,10 +8,10 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import one
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.invocation.tool_execution import execute_tool
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.model_turns import EventHistory
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.tool_execution import execute_tool
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.model_turns import EventHistory
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 
@@ -26,7 +26,7 @@ def test_full_private_count_submit_tool_cold_resume_and_semantic_completion(repo
 
     output = [call]
     if structured:
-        from podgen.runtime.evaluation.invocation.research_continuation import structured_call
+        from podgen.runtime.editorial.invocation.research_continuation import structured_call
 
         request = dict(question="SYNTHETIC exact source question", why_needed="Verify the original account")
         call = structured_call(request, 0, 0)
@@ -70,7 +70,7 @@ def test_full_private_count_submit_tool_cold_resume_and_semantic_completion(repo
     )
     assert response["output"] == output
     if structured:
-        from podgen.runtime.evaluation.provider_evidence import register_structured
+        from podgen.runtime.editorial.provider_evidence import register_structured
 
         saved_receipt = history.of_kind("provider_response")[-1]
         decision = register_structured(journal, root, saved_receipt, [request], [call], 0, history)
@@ -85,13 +85,13 @@ def test_full_private_count_submit_tool_cold_resume_and_semantic_completion(repo
     corpus = Corpus()
     contract = dict(definitions=[dict(name=call["name"], parameters=dict(type="object"))])
     result = execute_tool(journal, root, corpus, contract, call, 0, 0, lambda: None, history)
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     restored = fresh.invocation(root["run_id"], "draft")
     replayed = execute_tool(
         fresh, restored, corpus, contract, call, 0, 0, lambda: None, EventHistory(fresh, restored)
     )
     assert replayed == result and calls == dict(count=1, submit=1, tool=1)
-    from podgen.runtime.evaluation.model_turns import rows
+    from podgen.runtime.editorial.model_turns import rows
 
     assert rows(fresh, restored)[0]["status"] == "response_completed"
     payload = dict(
@@ -127,7 +127,7 @@ def test_full_private_count_submit_tool_cold_resume_and_semantic_completion(repo
 
 
 def test_legacy_literal_execution_locator_is_never_decoded(repo, scope):
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     payload = {"literal": {"$podgen_execution_ref": {"old": "SYNTHETIC literal data"}}}
     ref = journal.record(payload, kind="user_input")
     assert journal.read(ref) == payload
@@ -136,9 +136,9 @@ def test_legacy_literal_execution_locator_is_never_decoded(repo, scope):
 @pytest.mark.parametrize("turn_index", [0, 3])
 def test_research_count_reuses_exact_native_receipt_and_cold_blob_binding(repo, scope, turn_index):
     from podgen.domain.contracts.common import BlobRef
-    from podgen.runtime.evaluation.invocation.research_context import ResearchContext
-    from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
-    from podgen.runtime.evaluation.model_turns import TurnJournal
+    from podgen.runtime.editorial.invocation.research_context import ResearchContext
+    from podgen.runtime.editorial.invocation.research_history import ResearchHistory
+    from podgen.runtime.editorial.model_turns import TurnJournal
 
     journal, root, _, _, _, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     profile.provider = "openai"
@@ -187,10 +187,10 @@ def test_research_count_reuses_exact_native_receipt_and_cold_blob_binding(repo, 
         count_receipt=receipt,
     )
     assert response["id"] == "resp_exact_cycle" and calls == ["count", "submit"]
-    from podgen.runtime.evaluation.model_turns import rows
+    from podgen.runtime.editorial.model_turns import rows
 
     assert [row["turn_index"] for row in rows(journal, root)] == [turn_index]
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     record = fresh.read(receipt.reference)
     native = BlobRef.model_validate(record["data"]["native_request_blob"])
     assert json.loads(fresh.read_blob(receipt.reference, native))["model"] == snapshot[0]["model"]
@@ -206,7 +206,7 @@ def test_usage_overflow_keeps_raw_receipt_and_blocks_same_process_resume(repo, s
     from podgen.domain.contracts.common import BlobRef
     from podgen.persistence.private_journal.contracts import ChargeChange, Checkpoint, HeadChange
     from podgen.persistence.private_journal.writer import commit
-    from podgen.runtime.evaluation.contracts import RunFailure
+    from podgen.runtime.editorial.contracts import RunFailure
 
     journal, root, tj, _, _, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     maximum = 2**63 - 1

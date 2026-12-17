@@ -4,9 +4,9 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.audio.fidelity.contracts import prefix
-from podgen.runtime.evaluation.audio.fidelity.export_results import export_results
-from podgen.runtime.evaluation.audio.immutable_export import write_bytes
+from podgen.runtime.recording.fidelity.contracts import prefix
+from podgen.runtime.recording.fidelity.export_results import export_results
+from podgen.runtime.recording.immutable_export import write_bytes
 from tests.audio_cases import MemoryJournal
 
 
@@ -45,7 +45,7 @@ def test_failed_atomic_publish_does_not_leave_partial_destination(monkeypatch, t
         raise OSError("injected interrupted rename")
 
     with monkeypatch.context() as patch:
-        patch.setattr("podgen.runtime.evaluation.audio.immutable_export.os.replace", interrupted)
+        patch.setattr("podgen.runtime.recording.immutable_export.os.replace", interrupted)
         with pytest.raises(OSError):
             write_bytes(path, b"complete content")
     assert not path.exists() and not list(tmp_path.glob(".artifact-*"))

@@ -7,10 +7,10 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.contracts import RunFailure, RunLimits, WritingRunCommand
+from podgen.runtime.editorial.contracts import RunFailure, RunLimits, WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from tests.support.editorial_independence import invoke, prepare
 from tests.support.independent_readings import ReadingProvider
@@ -43,7 +43,7 @@ def test_ordinary_resume_skips_unused_planning_stages_and_retains_paid_readings(
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     assert invoke(prefix, "run", **options) == 2
     repo, project, *_ = own_dataset
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     run = options["run_id"]
     saved_manifest = journal.manifest(run)
     assert journal.invocation(run, "plan-revise") is None
@@ -81,12 +81,12 @@ def test_competing_resume_cannot_create_or_submit_replacement(repo, setup_writer
     command, loader, _ = setup_writer
     command = command.model_copy(update=dict(limits=RunLimits(max_total_output_tokens=300000)))
     provider = FakeProvider(fault="timeout")
-    runner = WritingEvaluation(
+    runner = WritingService(
         repo, lambda _: provider, materials_loader=loader, legacy_offline_transport=provider
     )
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     with journal.lock(command.run_id):
         with pytest.raises(Conflict, match="evaluation_run_busy"):
             runner.run(command)
@@ -105,13 +105,13 @@ def test_ordinary_resume_cap_updates_run_and_export_failure(repo, setup_writer, 
     command, loader, _ = setup_writer
     command = command.model_copy(update=dict(limits=RunLimits(max_total_output_tokens=300000)))
     provider = FakeProvider(fault="timeout")
-    runner = WritingEvaluation(
+    runner = WritingService(
         repo, lambda _: provider, materials_loader=loader, legacy_offline_transport=provider
     )
     for _ in range(3):
         with pytest.raises(RunFailure, match="provider_transport_outcome_unknown"):
             runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     for _ in range(2):
         with pytest.raises(RunFailure, match="technical_recovery_limit_exhausted"):
             runner.run(command)
@@ -135,14 +135,14 @@ def test_transient_retrieve_failure_updates_run_without_replacement(repo, setup_
 
     command, loader, _ = setup_writer
     provider = Known()
-    runner = WritingEvaluation(
+    runner = WritingService(
         repo, lambda _: provider, materials_loader=loader, legacy_offline_transport=provider
     )
     with pytest.raises(RunFailure, match="response_not_retrievable"):
         runner.run(command)
     with pytest.raises(RunFailure, match="provider_http_503"):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     assert journal.run(command.run_id)["failure_code"] == "provider_http_503"
     assert len(provider.requests) == len(journal.attempts(command.run_id, "draft")) == 1
     assert journal.invocation(command.run_id, "draft")["status"] == "outcome_unknown"

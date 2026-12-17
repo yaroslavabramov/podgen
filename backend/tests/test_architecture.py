@@ -39,7 +39,7 @@ def package_name(module):
 
 
 def add_package_edge(graph, modules, source, target):
-    """Compare siblings at their first divergence, e.g. runtime.models and runtime.evaluation."""
+    """Compare siblings at their first divergence, e.g. runtime.models and runtime.editorial."""
 
     def package(module):
         if modules[module].stem != "__init__":
@@ -82,8 +82,17 @@ def test_production_dependency_boundaries():
                 assert dependency in (owner, "domain"), edge
             if dependency == "web":
                 assert owner == dependency or module.endswith("_cli"), edge
-            if module.startswith("podgen.runtime.evaluation."):
-                assert target != "podgen.runtime.evaluation.service", edge
+            if module.startswith("podgen.runtime.editorial."):
+                assert target != "podgen.runtime.editorial.service", edge
+            if module.startswith("podgen.runtime.requests."):
+                assert dependency != "persistence", edge
+                assert not target.startswith(("podgen.runtime.editorial", "podgen.runtime.recording")), edge
+            if target.startswith("podgen.runtime.evaluation"):
+                assert (
+                    module.startswith("podgen.runtime.evaluation")
+                    or module.endswith("_cli")
+                    or (module == "podgen.episodes.production.export")
+                ), edge
             graph.add(module, target)
     graph.prepare()
     packages.prepare()

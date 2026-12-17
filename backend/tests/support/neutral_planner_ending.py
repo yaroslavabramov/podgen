@@ -1,6 +1,6 @@
 """Shared neutral planner ending test inputs and helpers."""
 
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.role_schema import response_schema
 
 
 def schema(stage, version):

@@ -10,13 +10,13 @@ from podgen.audio.assembly.pcm import read
 from podgen.audio.http import HttpReceipt
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.exchange_history import attempts
-from podgen.runtime.evaluation.audio.local_replacement.apply import apply
-from podgen.runtime.evaluation.audio.local_replacement.approval import approve
-from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
 from podgen.runtime.evaluation.audio.local_replacement.export import export_master
-from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare, prepare_batch
-from podgen.runtime.evaluation.audio.local_replacement.service import reprocess, synthesize
+from podgen.runtime.recording.exchange_history import attempts
+from podgen.runtime.recording.local_replacement.apply import apply
+from podgen.runtime.recording.local_replacement.approval import approve
+from podgen.runtime.recording.local_replacement.contracts import prefix
+from podgen.runtime.recording.local_replacement.prepare import prepare, prepare_batch
+from podgen.runtime.recording.local_replacement.service import reprocess, synthesize
 from tests.audio_local_replacement_fixtures import Synthesis, allow, fixture, localize
 
 

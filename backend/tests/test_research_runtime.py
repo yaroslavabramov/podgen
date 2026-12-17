@@ -8,11 +8,11 @@ import httpx2
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.source_tool_trace import successful_read_passages
-from podgen.runtime.evaluation.usage import attempt_usage
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.source_tool_trace import successful_read_passages
+from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.support.research_runtime import answer, invoke, research_setup
 from tests.support.source_tool_runtime import call, final
@@ -245,14 +245,14 @@ def test_pending_material_request_resumes_the_same_paid_response(monkeypatch):
 def test_real_database_operational_retry_keeps_parent_receipts_and_exact_request(repo, scope, mode):
     from uuid import uuid4
 
-    from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
-    from podgen.runtime.evaluation.journal import EvaluationJournal
-    from podgen.runtime.evaluation.profiles import create_profile
+    from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+    from podgen.runtime.editorial.journal import WritingJournal
+    from podgen.runtime.editorial.profiles import create_profile
 
     local = pytest.MonkeyPatch()
     memory, profile, limits, corpus = research_setup(local)
     local.undo()  # use the real SQL model-turn projection, not the unit-test adapter
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     ref = create_profile(repo, scope[0], model="gpt-6.1-sol", context_limit=100000).ref
     author = journal.record(dict(contract="runtime-test-material/1"), kind="user_input")
     command = WritingRunCommand(
@@ -380,7 +380,7 @@ def test_real_database_operational_retry_keeps_parent_receipts_and_exact_request
 
 
 def test_optional_planning_questions_are_retained_without_creating_a_mandatory_handoff():
-    from podgen.runtime.evaluation.invocation.research_continuation import structured_requests
+    from podgen.runtime.editorial.invocation.research_continuation import structured_requests
 
     request = dict(
         question="Optional wider context", why_needed="Interesting but not necessary", blocking=False

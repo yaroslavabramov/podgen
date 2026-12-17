@@ -11,12 +11,12 @@ from podgen import writing_cli
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation.contracts import RunFailure, command_payload
+from podgen.runtime.editorial.contracts import RunFailure, command_payload
+from podgen.runtime.editorial.planning import verify_clearance
+from podgen.runtime.editorial.planning_continuation.source import build_command, continuation_id
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.planning import verify_clearance
 from podgen.runtime.evaluation.planning_continuation.cli import prepare
-from podgen.runtime.evaluation.planning_continuation.source import build_command, continuation_id
-from podgen.runtime.evaluation.service import WritingEvaluation
 from tests.planning_continuation_cases import ContinuationProvider, failed_source
 from tests.stage_pause import pause_before_count
 from tests.support.editorial_independence import payload
@@ -42,7 +42,7 @@ def test_native_continuation_preview_accept_writing_export_and_resume(own_datase
     assert payload(preview)["revision_guidance"]["decision_reason"] == review["decision_reason"]
     assert frozen["materials_blob"] == before["materials_blob"]
     assert frozen["prompt_refs"]["plan-revise"] == before["prompt_refs"]["plan-revise"]
-    service = WritingEvaluation(own_dataset[0], lambda _: provider)
+    service = WritingService(own_dataset[0], lambda _: provider)
     assert service.run(child)["status"] == "completed_unaccepted"
     stages = [r["metadata"]["podgen_stage"] for r in provider.requests]
     assert stages == ["plan-revise", "plan-review-revised", "draft", "reader-review", "fact-review"]
@@ -67,7 +67,7 @@ def test_two_bounded_descendants_and_another_refusal_do_not_start_the_writer(
 ):
     source, journal, _ = failed_source(own_dataset, tmp_path, monkeypatch)
     provider = ContinuationProvider()
-    service = WritingEvaluation(own_dataset[0], lambda _: provider)
+    service = WritingService(own_dataset[0], lambda _: provider)
     first = build_command(journal, source.run_id, limit=2)
     with pytest.raises(RunFailure, match="planning_revision_limit_exhausted"):
         service.run(first)
@@ -91,7 +91,7 @@ def test_research_is_a_honest_terminal_result(own_dataset, tmp_path, monkeypatch
     child = build_command(journal, source.run_id, limit=2)
     provider = ContinuationProvider(decision, research=research)
     with pytest.raises(RunFailure, match="planning_needs_research"):
-        WritingEvaluation(own_dataset[0], lambda _: provider).run(child)
+        WritingService(own_dataset[0], lambda _: provider).run(child)
     assert not any(r["metadata"]["podgen_stage"] == "draft" for r in provider.requests)
     with pytest.raises(ContractError, match="planning_continuation_requires_exhausted_run"):
         build_command(journal, child.run_id)
@@ -101,7 +101,7 @@ def test_resume_keeps_completed_revision_and_pinned_request(own_dataset, tmp_pat
     source, journal, _ = failed_source(own_dataset, tmp_path, monkeypatch)
     child = build_command(journal, source.run_id, limit=2)
     provider = ContinuationProvider("accept")
-    service = WritingEvaluation(own_dataset[0], lambda _: provider)
+    service = WritingService(own_dataset[0], lambda _: provider)
     with pause_before_count(child.run_id, "plan-review-revised"):
         service.run(child)
     pending = journal.request(journal.invocation(child.run_id, "plan-review-revised"))
@@ -128,7 +128,7 @@ def test_continuation_identity_and_concurrency_prevent_duplicate_paid_descendant
             assert release.wait(120)
 
     provider = ContinuationProvider("accept", on_plan=block)
-    service = WritingEvaluation(own_dataset[0], lambda _: provider)
+    service = WritingService(own_dataset[0], lambda _: provider)
 
     def run():
         try:
@@ -204,7 +204,7 @@ def test_ordinary_cli_prepares_runs_and_resumes_the_same_descendant(own_dataset,
 
 @pytest.mark.parametrize("version", ["editorial-role-projections/8", "editorial-role-projections/9"])
 def test_continuation_provider_emits_the_exact_pinned_planner_shape(version):
-    from podgen.runtime.evaluation.role_schema import response_schema
+    from podgen.runtime.editorial.role_schema import response_schema
     from podgen.writing.planning_versions import planning_model
 
     visible = dict(material_catalog=["test-material"], assignment=dict(speakers=[dict(label="NARRATOR")]))

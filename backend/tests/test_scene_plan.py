@@ -6,8 +6,8 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.evaluation.planning_export import render_plan
-from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.editorial_contract import FixedEditorialInput
 from podgen.writing.model_references import ModelReferences, bind_schema
 from podgen.writing.planning_choice import SCENE_VERSION, VERSION

@@ -12,8 +12,8 @@ from podgen.domain.dispatch import bind
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import json_text, query
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.runtime.evaluation.audio.voice_samples import TEXT, VoiceSampleConfig, run
+from podgen.runtime.recording.journal import AudioJournal
+from podgen.runtime.recording.voice_samples import TEXT, VoiceSampleConfig, run
 
 from ..media_access import AudioSource
 from . import catalog

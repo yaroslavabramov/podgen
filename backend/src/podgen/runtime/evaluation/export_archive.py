@@ -7,10 +7,10 @@ from tempfile import TemporaryDirectory
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.private_journal.archive_pages import event_batches, event_pages, turn_pages
+from podgen.runtime.editorial.physical_turn import FIELDS
 
 from .export_files import json_array, projection, staged_files, write
 from .export_web_search import SearchUsage
-from .physical_turn import FIELDS
 
 
 class SubmittedTurns:
@@ -154,7 +154,7 @@ def _events(journal, invocation, directory, spool, *, recover_web_tail=False, se
 def _turns(
     journal, invocation, base, directory, spool, *, manifest_snapshot=None, selection=None, account=None
 ):
-    from .source_tool_contract import applies, from_manifest
+    from podgen.runtime.requests.source_tool_contract import applies, from_manifest
 
     if invocation["operation_kind"] != "role" or not applies(
         invocation["stage"],
@@ -170,7 +170,7 @@ def _turns(
         with journal.read_operation():
             records = journal.read_many(references)
             if account is not None:
-                from .model_turns import charged_rows
+                from podgen.runtime.editorial.model_turns import charged_rows
 
                 account(charged_rows(journal, invocation, history=SubmittedTurns(spool), all_rows=turns))
             with staged_files(directory / base / "turns") as staged:

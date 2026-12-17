@@ -17,11 +17,11 @@ from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
 from podgen.persistence.source_reading import read_sources
 from podgen.persistence.text_source import VerifiedText
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_audit import evidence, lifecycle
-from podgen.runtime.evaluation.reading_audit.source import prepare
-from podgen.runtime.evaluation.run_materials import RunMaterials
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_audit import evidence, lifecycle
+from podgen.runtime.editorial.reading_audit.source import prepare
+from podgen.runtime.editorial.run_materials import RunMaterials
 from podgen.writing.model_references import context_references
 from podgen.writing.reading_audit.registry import model
 from podgen.writing.source_tools import SourceCorpus
@@ -31,7 +31,7 @@ database = Database(state["database_url"])
 repo = Repository(
     database, FileObjectStore(Path(state["objects"])), UUID(state["actor"]), purpose="evaluation"
 )
-journal = EvaluationJournal(repo, UUID(state["project"]))
+journal = WritingJournal(repo, UUID(state["project"]))
 run_id = UUID("a07cc6d1-c399-5979-a698-084ece565c47")
 manifest = journal.manifest(run_id)
 command = WritingRunCommand.model_validate(manifest["command"])

@@ -6,9 +6,9 @@ from uuid import uuid4
 
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
-from podgen.runtime.evaluation.profiles import create_profile, load_profile
-from podgen.runtime.evaluation.wire_budget import check_visible
+from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.profiles import create_profile, load_profile
+from podgen.runtime.editorial.wire_budget import check_visible
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences

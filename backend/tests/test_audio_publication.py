@@ -5,8 +5,8 @@ from uuid import uuid4
 import pytest
 
 from podgen.persistence.database import one
-from podgen.runtime.evaluation.audio import journal as storage
-from podgen.runtime.evaluation.audio.attempts import OperationLedger, execute_sample, prefix
+from podgen.runtime.recording import journal as storage
+from podgen.runtime.recording.attempts import OperationLedger, execute_sample, prefix
 from tests.support.audio_evaluation import Transport, fixture
 
 

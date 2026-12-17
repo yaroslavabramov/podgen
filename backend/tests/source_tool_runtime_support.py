@@ -8,8 +8,8 @@ from uuid import UUID, uuid4, uuid5
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.private_journal import state
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.publication import Publication
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.publication import Publication
 
 
 class MemoryJournal:
@@ -222,7 +222,7 @@ class MemoryPublication(Publication):
 
 
 def install_memory_turns(monkeypatch):
-    monkeypatch.setattr("podgen.runtime.evaluation.provider_evidence.register_structured", lambda *args: None)
+    monkeypatch.setattr("podgen.runtime.editorial.provider_evidence.register_structured", lambda *args: None)
 
     class MemoryTurnJournal(model_turns.TurnJournal):
         def publication(self, invocation):

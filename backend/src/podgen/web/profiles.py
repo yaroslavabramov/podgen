@@ -11,7 +11,7 @@ from podgen.audio.synthesis.registry import adapter
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.contracts import ProductionConfig
-from podgen.runtime.evaluation.contracts import WritingCostUSD
+from podgen.runtime.editorial.contracts import WritingCostUSD
 
 from .input_types import Input
 

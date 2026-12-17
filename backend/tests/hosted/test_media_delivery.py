@@ -14,7 +14,7 @@ from starlette.requests import ClientDisconnect, Request
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.media_blocks import BATCH_BYTES, BLOCK_BYTES
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.web.identity.memberships import MemberChange, change
 from podgen.web.media_access import AudioSource
 from podgen.web.media_http import serve
@@ -44,7 +44,7 @@ def body(response):
 def record(web, raw):
     project = web.project
     blob = web.repo.save_blob(project, io.BytesIO(raw), "audio/wav")
-    ref = EvaluationJournal(web.repo, project).record(dict(audio=blob.model_dump(mode="json")))
+    ref = WritingJournal(web.repo, project).record(dict(audio=blob.model_dump(mode="json")))
     return ref, blob
 
 
@@ -248,7 +248,7 @@ def test_new_dependency_between_multipart_ranges_is_checked_before_delivery(repo
         for parent, child in zip(chain[:2], chain[1:3], strict=True):
             repo._edge(tx, project, parent.revision_id, child.revision_id, "uses_content")
     blob = repo.save_blob(project, io.BytesIO(b"two slices"), "audio/wav")
-    root = EvaluationJournal(repo, project).record(
+    root = WritingJournal(repo, project).record(
         dict(input=chain[0].model_dump(mode="json"), audio=blob.model_dump(mode="json"))
     )
     batches = []

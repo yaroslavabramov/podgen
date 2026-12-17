@@ -6,7 +6,7 @@ from collections import Counter
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.private_journal.state import head
-from podgen.runtime.evaluation.model_turns import events
+from podgen.runtime.editorial.model_turns import events
 
 
 def collect(journal, run_id):

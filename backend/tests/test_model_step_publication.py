@@ -8,10 +8,10 @@ import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from tests.support.model_step_publication import run, setup
 
@@ -29,7 +29,7 @@ def test_preflight_failure_preserves_staged_request_and_plan(repo, scope, monkey
         )
     elif failure == "effective_limits":
         monkeypatch.setattr(
-            "podgen.runtime.evaluation.input_budget_recovery.effective_limits",
+            "podgen.runtime.editorial.input_budget_recovery.effective_limits",
             lambda *args, **kwargs: (_ for _ in ()).throw(RunFailure("bad_limits")),
         )
 
@@ -207,10 +207,10 @@ def test_ordinary_counted_turn_uses_prepared_inputs_without_graph_or_history_rer
     from sqlalchemy import event
 
     from podgen.persistence import runtime_publication
-    from podgen.runtime.evaluation.invocation.research_context import ResearchContext
-    from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
-    from podgen.runtime.evaluation.invocation.tool_execution import execute_tool
-    from podgen.runtime.evaluation.turn_ledger import TurnLedger
+    from podgen.runtime.editorial.invocation.research_context import ResearchContext
+    from podgen.runtime.editorial.invocation.research_history import ResearchHistory
+    from podgen.runtime.editorial.invocation.tool_execution import execute_tool
+    from podgen.runtime.editorial.turn_ledger import TurnLedger
     from tests.factories import Factory
 
     factory = Factory(repo, *scope, producer)
@@ -533,7 +533,7 @@ def test_checkpoint_checks_membership_after_building_the_event(repo, scope):
 
 
 def test_root_usage_overflow_does_not_roll_back_received_response(repo, scope):
-    from podgen.runtime.evaluation.turn_ledger import TurnLedger
+    from podgen.runtime.editorial.turn_ledger import TurnLedger
 
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, history = setup(repo, scope)
     ledger = TurnLedger(journal, root, profile.output_limit, history)
@@ -582,7 +582,7 @@ def test_root_usage_overflow_does_not_roll_back_received_response(repo, scope):
     assert ledger.rows[1]["status"] == "validation_failed"
     warm, pending, _ = second.stage_prepare(snapshot[0])
     assert warm["status"] == "validation_failed" and pending is None
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     restored = fresh.invocation(root["run_id"], root["stage"])
     cold = model_turns.TurnJournal(fresh, restored, 1)
     cold_row, pending, _ = cold.stage_prepare(snapshot[0])
@@ -605,7 +605,7 @@ def test_new_commission_hands_off_exact_bytes_once_even_if_the_caller_changes_it
     row = journal.prepare(command.run_id, "draft", body, context)
     body["input"].clear()
     context["profile_ref"].clear()
-    cold = EvaluationJournal(repo, scope[0])
+    cold = WritingJournal(repo, scope[0])
     assert cold.execution.take_first_start(row) is None
     assert journal.execution.take_first_start(row) == cold.request_snapshot(row)
     assert journal.execution.take_first_start(row) is None

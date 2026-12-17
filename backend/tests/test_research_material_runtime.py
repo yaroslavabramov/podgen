@@ -4,15 +4,15 @@ import json
 from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile, load_profile
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.service import WritingService
+from podgen.runtime.editorial.workflow import profile_for
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
-from podgen.runtime.evaluation.profiles import create_profile, load_profile
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.service import WritingEvaluation
-from podgen.runtime.evaluation.workflow import profile_for
 from tests.research_material_cases import REPORT, saved
 from tests.research_material_provider import ResearchProvider
 
@@ -56,9 +56,9 @@ def test_full_research_workflow_preserves_report_and_only_original_source_eviden
         max_script_revisions=2,
     )
     provider = ResearchProvider()
-    evaluation = WritingEvaluation(repo, lambda profile: provider)
+    evaluation = WritingService(repo, lambda profile: provider)
     evaluation.run(command)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     manifest = journal.manifest(command.run_id)
     assert manifest["research_material_contract"]["instructions"] == "research-material-reading/1"
     assert manifest["research_material_contract"]["schema"] == "research-evidence-descriptions/1"

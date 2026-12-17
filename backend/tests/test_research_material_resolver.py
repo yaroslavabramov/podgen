@@ -10,7 +10,7 @@ from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.materials.catalog import AdmissionPrefix
 from podgen.research.materials.preparation import prepare_complete_materials
 from podgen.research.materials.resolver import ResearchMaterialResolver
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.source_acquisition_support import ARTICLE, document
 from tests.support.research_material_resolver import fixture, save_report
 
@@ -25,7 +25,7 @@ def test_complete_preparation_replay_and_runtime_source_survive_new_resolver(
         == materials.shared_ref
     )
     assert len(fetcher.calls) == 1
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     resolver = ResearchMaterialResolver(journal, materials, acquire=acquire)
     run_id, operation = uuid4(), uuid4()
     result = resolver.resolve(
@@ -66,7 +66,7 @@ def test_specific_research_handoff_resumes_same_question_and_separates_report_fr
     repo, scope, producer, monkeypatch
 ):
     materials, config, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id, operation = uuid4(), uuid4()
     args = dict(question="When was the second trial?", reason="The dated passage is missing.")
     pending = resolver.resolve(
@@ -107,7 +107,7 @@ def test_specific_research_handoff_resumes_same_question_and_separates_report_fr
 
 def test_restoration_checks_original_input_binding(repo, scope, producer, monkeypatch):
     materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id = uuid4()
     resolver.resolve(
         "request_source",
@@ -135,7 +135,7 @@ def test_reused_plan_freezes_original_admissions_and_reserves_ids(
     from podgen.research.materials.admissions import admit_report
 
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     resolver = ResearchMaterialResolver(journal, materials, acquire=acquire)
     parent_id, child_id = uuid4(), uuid4()
     first = resolver.resolve(
@@ -206,7 +206,7 @@ def test_resume_reads_only_new_admissions_and_detects_withdrawn_prefix(repo, sco
     from tests.authorization_helpers import withdraw_blob
 
     materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
-    journal, run = EvaluationJournal(repo, scope[0]), uuid4()
+    journal, run = WritingJournal(repo, scope[0]), uuid4()
     resolver = ResearchMaterialResolver(journal, materials, acquire=acquire)
     first = resolver.resolve(
         "request_source",
@@ -245,7 +245,7 @@ def test_anchored_targeted_research_uses_special_task_and_validates_retained_exc
     repo, scope, producer, monkeypatch
 ):
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id, operation = uuid4(), uuid4()
     args = dict(
         question="Верен ли смысл этой реплики?",
@@ -309,7 +309,7 @@ def test_targeted_evidence_uses_source_path_and_never_admits_unavailable_answer(
 
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
     materials = replace(materials, documents=tuple(reversed(materials.documents)))
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id, operation = uuid4(), uuid4()
     args = dict(
         question="Read the exact record.",
@@ -357,7 +357,7 @@ def test_narrow_research_parallel_resolution_and_publication_retry_reuse_acquisi
     from concurrent.futures import ThreadPoolExecutor
 
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id, operation = uuid4(), uuid4()
     args = dict(
         question="Inspect exact words.",
@@ -403,7 +403,7 @@ def test_narrow_research_parallel_resolution_and_publication_retry_reuse_acquisi
 
         try:
             return ResearchMaterialResolver(
-                EvaluationJournal(repo, scope[0]), materials, acquire=acquire
+                WritingJournal(repo, scope[0]), materials, acquire=acquire
             ).resolve("request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None)
         except Conflict as error:
             assert str(error) == "hosted_research_run_busy"
@@ -420,7 +420,7 @@ def test_narrow_research_parallel_resolution_and_publication_retry_reuse_acquisi
 
 def test_targeted_limitations_without_evidence_are_unresolved(repo, scope, producer, monkeypatch):
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id, operation = uuid4(), uuid4()
     args = dict(
         question="Check the record.",
@@ -456,7 +456,7 @@ def test_invalid_targeted_answer_returns_explicit_unresolved_result_without_repe
     repo, scope, producer, monkeypatch, malformed
 ):
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id, operation = uuid4(), uuid4()
     args = dict(
         question="Verify this date.",
@@ -503,7 +503,7 @@ def test_maintenance_refusal_is_retried_by_a_later_request(repo, scope, producer
     url = "https://example.com/new"
     maintenance = "Project Gutenberg is temporarily unavailable while we perform maintenance."
     fetcher.documents[url] = document(maintenance, url=url, status=503)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id, args = uuid4(), dict(url=url, reason="Read the account.")
 
     def request(index):
@@ -528,7 +528,7 @@ def test_temporary_refusal_replays_the_final_acquisition_attempt(repo, scope, pr
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
     url = "https://example.com/new"
     fetcher.documents[url] = document("Under maintenance", url=url, status=503)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id = uuid4()
 
     def attempt():
@@ -554,7 +554,7 @@ def test_temporary_refusal_replays_the_final_acquisition_attempt(repo, scope, pr
 
 def test_completed_commission_attaches_to_a_second_writing_run(repo, scope, producer, monkeypatch):
     materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     operation = uuid4()
 
     def resolve(run):

@@ -14,8 +14,8 @@ from podgen.episodes.production.service import EpisodeProduction
 from podgen.episodes.production.writing import saved_command
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.transport import Response
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reusable_plan import export_plan_ref
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reusable_plan import export_plan_ref
 from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider, response
 from tests.support.episode_material_continuation import (
@@ -36,18 +36,18 @@ def test_terminal_material_continuation_reuses_accepted_plan_and_bounded_revisio
         # Exercise a persisted terminal review outcome, as retained older runs
         # produce. Current tool handoffs have their separate native-path test.
         monkeypatch.setattr(
-            "podgen.runtime.evaluation.invocation.research_tool_gateway.structured_requests", lambda *args: []
+            "podgen.runtime.editorial.invocation.research_tool_gateway.structured_requests", lambda *args: []
         )
         from podgen.research.materials.orders import KEY
 
-        create = EvaluationJournal.create_run
+        create = WritingJournal.create_run
 
         def legacy_manifest(self, command, manifest):
             manifest = dict(manifest)
             manifest.pop(KEY, None)
             return create(self, command, manifest)
 
-        monkeypatch.setattr(EvaluationJournal, "create_run", legacy_manifest)
+        monkeypatch.setattr(WritingJournal, "create_run", legacy_manifest)
     models = MaterialProvider(stage)
     runner.writer.provider_factory = lambda _: models
     hosted = Provider(completed(), response(), completed())
@@ -57,7 +57,7 @@ def test_terminal_material_continuation_reuses_accepted_plan_and_bounded_revisio
     assert waiting["phase"] == "terminal_materials" and waiting["status"] == "waiting"
     progress = waiting["progress"]
     parent = UUID(progress["writing_run_id"])
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     original = digest(journal.manifest(parent))
     plan_ref = export_plan_ref(journal, parent)
     original_script = progress["continuation_script_ref"]
@@ -123,7 +123,7 @@ def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, pr
     assert (waiting["status"], waiting["phase"]) == ("waiting", "research_handoff")
     progress = waiting["progress"]
     run = UUID(progress["writing_run_id"])
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     clearance = export_plan_ref(journal, run)
     accepted = journal.read(clearance)
     before_resume = len(models.requests)
@@ -208,7 +208,7 @@ def test_planner_and_fact_questions_are_answered_by_the_line_researcher_inside_t
     assert jobs[2].get("result")["line_research"]["findings"][0]["start"] == 0
     assert jobs[1].get("result")["material"]["reported_sources"][0]["evidence_status"] == "reported_only"
     run = UUID(result["progress"]["writing_run_id"])
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     assert journal.invocation(run, "plan")["status"] == "completed"
     # The fact reviewer resumed with the answer as a retained report whose page is this run's source.
     delivered = [

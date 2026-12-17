@@ -8,10 +8,10 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.runtime.evaluation.contracts import RunFailure, RunLimits, WritingRunCommand, command_payload
-from podgen.runtime.evaluation.input_budget_recovery import effective_limits
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.wire_budget import (
+from podgen.runtime.editorial.contracts import RunFailure, RunLimits, WritingRunCommand, command_payload
+from podgen.runtime.editorial.input_budget_recovery import effective_limits
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.wire_budget import (
     PRODUCTION_INPUT_BUDGET,
     PRODUCTION_RUN_LIMITS,
     input_budget_for_profile,
@@ -227,7 +227,7 @@ def test_regular_production_counts_35737_without_manual_retry_and_keeps_context_
 
 def test_ordinary_cli_run_and_historical_resume_build_the_expected_commands(monkeypatch):
     from podgen import writing_cli
-    from podgen.runtime.evaluation.run_configuration import production_command
+    from podgen.runtime.editorial.run_configuration import production_command
 
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     shared = RuntimeRef(record_kind="user_input", record_id=uuid4())
@@ -249,10 +249,10 @@ def test_ordinary_cli_run_and_historical_resume_build_the_expected_commands(monk
     monkeypatch.setattr(writing_cli, "Repository", lambda *args, **kwargs: SimpleNamespace(actor_id=actor))
     monkeypatch.setattr(
         writing_cli,
-        "EvaluationJournal",
+        "WritingJournal",
         lambda *args: SimpleNamespace(run=lambda *args: False, manifest=lambda *args: dict(command=stored)),
     )
-    monkeypatch.setattr(writing_cli, "WritingEvaluation", Runner)
+    monkeypatch.setattr(writing_cli, "WritingService", Runner)
     prefix = ["--project", str(project), "--actor", str(actor), "--objects", "/tmp/unused-cli-unit-objects"]
     encoded = ref.model_dump_json()
     assert (
@@ -351,8 +351,8 @@ def test_ordinary_cli_run_and_historical_resume_build_the_expected_commands(monk
 
 def test_production_reader_adds_audit_and_preserves_the_verified_archive_format():
 
+    from podgen.runtime.editorial.role_schema import response_schema
     from podgen.runtime.evaluation.preview import preview_request
-    from podgen.runtime.evaluation.role_schema import response_schema
     from tests.schema_cases import wire_hash, without_descriptions
     from tests.support.v5_role_wire import fixture
 
@@ -384,7 +384,7 @@ def test_production_reader_adds_audit_and_preserves_the_verified_archive_format(
 
 
 def test_new_input_ceiling_has_headroom_and_preserves_explicit_and_frozen_limits():
-    from podgen.runtime.evaluation.run_configuration import production_command
+    from podgen.runtime.editorial.run_configuration import production_command
 
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     base = dict(

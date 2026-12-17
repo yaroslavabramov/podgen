@@ -5,13 +5,13 @@ import json
 import httpx2
 import pytest
 
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.source_tool_contract import bind
-from podgen.runtime.evaluation.source_tool_trace import successful_read_passages
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.source_tool_trace import successful_read_passages
 from podgen.runtime.models import web_search
 from podgen.runtime.models.openai_provider import OpenAIProvider
+from podgen.runtime.requests.source_tool_contract import bind
 from tests.support.export_source_turn_usage import export_saved
 from tests.support.fact_quick_search import search
 from tests.support.research_runtime import answer, invoke, research_setup
@@ -117,7 +117,7 @@ def test_search_failure_reaches_next_turn_and_survives_credit_retry(monkeypatch,
 @pytest.mark.parametrize("version", [web_search.CURRENT, web_search.PARTIAL])
 @pytest.mark.parametrize("mixed", [True, False])
 def test_completed_action_missing_with_final_answer(monkeypatch, tmp_path, version, mixed):
-    from podgen.runtime.evaluation.search_receipt_recovery import reconcile
+    from podgen.runtime.editorial.search_receipt_recovery import reconcile
 
     journal, profile, limits, corpus = setup_role(monkeypatch)
     journal.snapshot["source_tool_contract"][web_search.KEY] = version

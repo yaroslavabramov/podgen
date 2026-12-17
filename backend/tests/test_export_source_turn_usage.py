@@ -3,10 +3,10 @@
 import httpx2
 import pytest
 
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.support.export_source_turn_usage import export_saved
 from tests.support.source_tool_recovery import invoke, prepare

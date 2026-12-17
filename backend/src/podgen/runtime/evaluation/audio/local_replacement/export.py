@@ -3,15 +3,15 @@ from pathlib import Path
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.audio.export_directory import bind_directory, write_json
-from podgen.runtime.evaluation.audio.immutable_export import write_bytes
-from podgen.runtime.evaluation.audio.immutable_export import write_json as immutable_json
-from podgen.runtime.evaluation.audio.replacement_subject import resolve
+from podgen.runtime.recording.exchange_history import attempts
+from podgen.runtime.recording.export_directory import bind_directory, write_json
+from podgen.runtime.recording.immutable_export import write_bytes
+from podgen.runtime.recording.immutable_export import write_json as immutable_json
+from podgen.runtime.recording.local_replacement.approval import verify_proposal
+from podgen.runtime.recording.local_replacement.attempts import ledger, state
+from podgen.runtime.recording.local_replacement.contracts import contextual, prefix
+from podgen.runtime.recording.replacement_subject import resolve
 
-from ..exchange_history import attempts
-from .approval import verify_proposal
-from .attempts import ledger, state
-from .contracts import contextual, prefix
 from .localization_export import export as export_localization
 
 

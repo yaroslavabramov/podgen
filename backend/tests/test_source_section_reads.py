@@ -11,7 +11,7 @@ from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.execution import text as text_access
 from podgen.persistence.text_source import text_projections, verified_text
 from podgen.retrieval.config import streaming_profile
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_tools import SourceCorpus
 from tests.authorization_helpers import withdraw_blob
 from tests.source_search_support import TinyModels

@@ -7,13 +7,13 @@ import httpx2
 import pytest
 
 from podgen.domain.contracts.common import BlobRef
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.credit_recovery import authorize_credit_retry
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
-from podgen.runtime.evaluation.source_tool_contract import bind
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.credit_recovery import authorize_credit_retry
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from podgen.runtime.models import research_window
 from podgen.runtime.models.openai_provider import OpenAIProvider
+from podgen.runtime.requests.source_tool_contract import bind
 from tests.support.research_runtime import answer, invoke, research_setup
 from tests.support.source_tool_runtime import call, final
 

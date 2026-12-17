@@ -9,9 +9,9 @@ from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.contracts.configuration import ModelProfile
-from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
 from podgen.runtime.evaluation.preview import preview_request
-from podgen.runtime.evaluation.request_payload import request_payload
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.writing.editorial_contract import EditorialInput
 
 HERE = Path(__file__).resolve().parent

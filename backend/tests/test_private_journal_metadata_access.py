@@ -11,7 +11,7 @@ from podgen.persistence.database import query
 from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
 from podgen.persistence.private_journal.writer import commit
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.private_journal_core import private as private
 
 
@@ -33,7 +33,7 @@ def test_foreign_evaluator_archive_access_is_fresh_and_does_not_grant_run_owners
     with repo.database.transaction() as tx:
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'evaluator')", p=project, a=actor)
     other = Repository(repo.database, repo.objects, actor, purpose="evaluation")
-    archive, journal = ExecutionArchiveAdapter(other, project), EvaluationJournal(other, project)
+    archive, journal = ExecutionArchiveAdapter(other, project), WritingJournal(other, project)
     assert archive.read(reference) == dict(synthetic="complete private record")
     with pytest.raises(AccessDenied):
         journal.run(command.run_id)
@@ -52,7 +52,7 @@ def test_foreign_evaluator_archive_access_is_fresh_and_does_not_grant_run_owners
 
 def test_missing_run_does_not_skip_fresh_membership_checks(private):
     repo, project, _ = private
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     absent = uuid4()
     assert journal.run(absent) is None
     with repo.database.transaction() as tx:

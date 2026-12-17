@@ -8,7 +8,7 @@ from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.episodes.production.research import reserve_job
 from podgen.episodes.production.topic import initial_research_id
-from podgen.runtime.evaluation import episode_editorial_policy
+from podgen.runtime.editorial import episode_editorial_policy
 from podgen.web.config import LongEpisodeLimits
 
 

@@ -13,8 +13,8 @@ from podgen.persistence.access_facts import access_facts
 from podgen.persistence.artifact_access import ArtifactFacts
 from podgen.persistence.blob_access import BlobFacts
 from podgen.persistence.read_authorization import read_connection, read_operation
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.source_search_access import IndexAccess
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.source_search_access import IndexAccess
 from tests.authorization_helpers import withdraw_blob
 
 
@@ -140,7 +140,7 @@ def test_index_metadata_retains_artifact_runtime_blob_and_input_dependency_hashe
     )
     root = RuntimeRef(record_kind="user_input", record_id=uuid4())
     repo.append_runtime(project, root, dict(policy=parent.ref.model_dump(mode="json")))
-    access = IndexAccess(EvaluationJournal(repo, project), root)
+    access = IndexAccess(WritingJournal(repo, project), root)
     full_reads, frontiers = [], []
 
     def capture(conn, cursor, sql, parameters, context, many):
@@ -170,7 +170,7 @@ def test_real_source_with_catalog_configuration_keeps_blob_owners_and_local_purg
     from podgen.persistence.catalog import ConfigRefResolver
     from podgen.persistence.database import query
     from podgen.retrieval.config import streaming_profile
-    from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+    from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
     from podgen.writing.source_tools import SourceCorpus
     from tests.factories import Factory
     from tests.source_search_support import TinyModels
@@ -213,7 +213,7 @@ def test_real_source_with_catalog_configuration_keeps_blob_owners_and_local_purg
     )
     root = RuntimeRef(record_kind="user_input", record_id=uuid4())
     repo.append_runtime(project, root, dict(input_ref=parent.ref.model_dump(mode="json")))
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     index = StreamingSearchIndex(journal, root, streaming_profile(), run_id=uuid4())
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: TinyModels())
     corpus = SourceCorpus(materials(text), retrieval=streaming_profile(), index=index)

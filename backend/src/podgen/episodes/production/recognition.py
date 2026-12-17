@@ -7,11 +7,11 @@ from uuid import uuid5
 
 from podgen.audio.http import RawAudioTransport
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.fidelity.budget import BUDGET_KEY, budget
-from podgen.runtime.evaluation.audio.fidelity.contracts import FidelityConfigV2, FidelityConfigV3, prefix
-from podgen.runtime.evaluation.audio.fidelity.service import run as recognize
-from podgen.runtime.evaluation.audio.fidelity.service import run_with_report, state
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.fidelity.budget import BUDGET_KEY, budget
+from podgen.runtime.recording.fidelity.contracts import FidelityConfigV2, FidelityConfigV3, prefix
+from podgen.runtime.recording.fidelity.service import run as recognize
+from podgen.runtime.recording.fidelity.service import run_with_report, state
+from podgen.runtime.recording.journal import AudioJournal
 
 from .contracts import ProductionConfig
 

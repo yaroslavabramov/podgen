@@ -3,9 +3,9 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.assembly.legacy_repair import resolve
-from podgen.runtime.evaluation.audio.subject_contracts import SynthesisPart
-from podgen.runtime.evaluation.audio.subjects import synthesis_part
+from podgen.runtime.recording.assembly.legacy_repair import resolve
+from podgen.runtime.recording.subject_contracts import SynthesisPart
+from podgen.runtime.recording.subjects import synthesis_part
 from tests.audio_local_replacement_fixtures import fixture
 
 

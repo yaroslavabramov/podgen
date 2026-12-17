@@ -5,10 +5,10 @@ import pytest
 
 from podgen.audio.http import HttpReceipt
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.fidelity import processing
-from podgen.runtime.evaluation.audio.fidelity.deliveries import deliveries
-from podgen.runtime.evaluation.audio.fidelity.export import export
-from podgen.runtime.evaluation.audio.fidelity.service import reprocess, run
+from podgen.runtime.recording.fidelity import processing
+from podgen.runtime.recording.fidelity.deliveries import deliveries
+from podgen.runtime.recording.fidelity.export import export
+from podgen.runtime.recording.fidelity.service import reprocess, run
 from tests.support.audio_fidelity_candidates import recognition, report
 from tests.support.audio_fidelity_evaluation import ASR, setup
 
@@ -194,7 +194,7 @@ def test_reprocessing_reuses_matching_schemas_and_publishes_only_changes(monkeyp
 
 
 def test_receipt_survives_interrupted_processing_without_rereading_fresh_media(monkeypatch):
-    from podgen.runtime.evaluation.audio.fidelity.service import run_with_report
+    from podgen.runtime.recording.fidelity.service import run_with_report
 
     journal, config = setup(monkeypatch)
     provider = ASR()

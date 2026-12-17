@@ -5,7 +5,7 @@ from copy import deepcopy
 import pytest
 
 from podgen import writing_cli
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences
 from podgen.writing.projection_versions import V5
@@ -21,7 +21,7 @@ from tests.support.v5_recovery import RecoveryProvider
 @pytest.mark.parametrize("mode", ["pending", "target", "anchor", "credit"])
 def test_exact_v5_wire_survives_every_recovery_boundary(own_dataset, tmp_path, monkeypatch, mode):
     prefix, _, options, _, data, _, _, _, _, _ = admitted(legacy(), own_dataset, tmp_path, monkeypatch)
-    create = EvaluationJournal.create_run
+    create = WritingJournal.create_run
 
     def pinned(journal, command, manifest):
         source = dict(manifest)
@@ -29,7 +29,7 @@ def test_exact_v5_wire_survives_every_recovery_boundary(own_dataset, tmp_path, m
         source.pop("reader_review_schema_version", None)
         return create(journal, command, historical_revision_manifest(source, projection_version=V5))
 
-    monkeypatch.setattr(EvaluationJournal, "create_run", pinned)
+    monkeypatch.setattr(WritingJournal, "create_run", pinned)
     packet = EditorialInput.model_validate(data)
     refs = ModelReferences.create(packet)
     inner = RecoveryProvider(refs, packet, mode)
@@ -37,7 +37,7 @@ def test_exact_v5_wire_survives_every_recovery_boundary(own_dataset, tmp_path, m
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     if mode == "anchor":
         options["review_anchor_policy"] = "bounded-selection-v1"
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     pending = None
     if mode == "pending":
         with pause_before_count(options["run_id"], "plan-revise"):
@@ -101,14 +101,14 @@ def test_exact_v5_wire_survives_every_recovery_boundary(own_dataset, tmp_path, m
 
 
 def test_v4_pending_run_keeps_native_ids_and_exact_saved_request(own_dataset, tmp_path, monkeypatch):
-    from podgen.runtime.evaluation.role_schema import response_schema
+    from podgen.runtime.editorial.role_schema import response_schema
     from podgen.writing.projection_versions import V4
     from tests.support.card_ids import CardProvider
 
     prefix, _, options, _, _, _, chosen, correction, _, _ = admitted(
         legacy(), own_dataset, tmp_path, monkeypatch
     )
-    original = EvaluationJournal.create_run
+    original = WritingJournal.create_run
 
     def pinned(journal, command, manifest):
         previous = historical_revision_manifest(manifest)
@@ -122,13 +122,13 @@ def test_v4_pending_run_keeps_native_ids_and_exact_saved_request(own_dataset, tm
         }
         return original(journal, command, previous)
 
-    monkeypatch.setattr(EvaluationJournal, "create_run", pinned)
+    monkeypatch.setattr(WritingJournal, "create_run", pinned)
     provider = CardProvider(chosen, correction)
 
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     with pause_before_count(options["run_id"], "fact-review"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     pending = journal.request(journal.invocation(options["run_id"], "fact-review"))
     manifest = journal.manifest(options["run_id"])
     assert CATALOG_KEY not in manifest

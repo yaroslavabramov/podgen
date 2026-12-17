@@ -6,9 +6,9 @@ import pytest
 
 from podgen import writing_cli
 from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
 from tests.credit_provider import CreditProvider
 from tests.own_plan_provider import OwnPlanProvider
 from tests.support.own_plan import command_for
@@ -26,8 +26,8 @@ def test_cli_planning_retry_keeps_paid_plan_and_exact_frozen_inputs(
         stage=stage,
     )
     with pytest.raises(RunFailure, match="provider_http_429"):
-        WritingEvaluation(repo, lambda profile: provider, legacy_offline_transport=provider).run(command)
-    journal = EvaluationJournal(repo, project)
+        WritingService(repo, lambda profile: provider, legacy_offline_transport=provider).run(command)
+    journal = WritingJournal(repo, project)
     manifest = journal.manifest(command.run_id)
     plan = journal.invocation(command.run_id, "plan")
     plan_record = journal.output(plan)
@@ -37,8 +37,8 @@ def test_cli_planning_retry_keeps_paid_plan_and_exact_frozen_inputs(
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *args, **kwargs: provider)
     monkeypatch.setattr(
         writing_cli,
-        "WritingEvaluation",
-        lambda repo, factory: WritingEvaluation(repo, factory, legacy_offline_transport=provider),
+        "WritingService",
+        lambda repo, factory: WritingService(repo, factory, legacy_offline_transport=provider),
     )
     args = [
         "--project",

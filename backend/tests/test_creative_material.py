@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing.creative_material import creative_card_view, creative_dossier_view
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.plan_selection import KEY as PLAN_SELECTION_KEY
@@ -76,8 +76,8 @@ def test_ordinary_cli_compiles_creative_and_checker_inputs_from_current_packets(
     repo, scope, case, tmp_path, monkeypatch, capsys
 ):
     from podgen.domain.contracts.common import RuntimeRef
-    from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
-    from podgen.runtime.evaluation.profiles import create_profile
+    from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+    from podgen.runtime.editorial.profiles import create_profile
     from tests.own_plan_provider import proposal
 
     monkeypatch.setenv("PODGEN_DATABASE_URL", repo.database.engine.url.render_as_string(hide_password=False))
@@ -254,7 +254,7 @@ def test_current_gps_fixed_import_and_run_bind_the_current_snapshot(
         "reader-review",
         "fact-review",
     ]
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     selection = journal.manifest(options["run_id"])[PLAN_SELECTION_KEY]
     assert selection == PLAN_SELECTION_VERSION
     historical_story = expected_current_story(current_fixed["plan"])

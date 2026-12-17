@@ -4,8 +4,8 @@ from copy import deepcopy
 from uuid import uuid4
 
 from podgen.domain.canonical import digest
-from podgen.runtime.evaluation.reading_audit.memory import project
-from podgen.runtime.evaluation.reading_audit.reference_text import FIELDS, fields, rebind, text_aliases
+from podgen.runtime.editorial.reading_audit.memory import project
+from podgen.runtime.editorial.reading_audit.reference_text import FIELDS, fields, rebind, text_aliases
 from tests.support.reading_audit_memory import setup
 
 

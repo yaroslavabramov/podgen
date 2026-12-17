@@ -9,9 +9,9 @@ from podgen.domain.contracts.common import BlobRef, CodeProducer
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one, query
 from podgen.persistence.dependencies import DependencyLedger
-from podgen.runtime.evaluation import reading_audit_replay, reading_validation
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.reading_outcome import audit_outcome, read_outcome
+from podgen.runtime.editorial import reading_audit_replay, reading_validation
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_outcome import audit_outcome, read_outcome
 from tests.support.reading_outcome import native
 
 
@@ -56,7 +56,7 @@ def test_live_review_and_normal_cold_reads_do_not_replay_rounds(repo, scope, pro
 
     event.listen(repo.database.engine, "before_cursor_execute", record)
     try:
-        cold = EvaluationJournal(repo, scope[0])
+        cold = WritingJournal(repo, scope[0])
         monkeypatch.setattr(
             cold, "invocation", lambda *args: pytest.fail("ordinary read reconstructed a historical role")
         )

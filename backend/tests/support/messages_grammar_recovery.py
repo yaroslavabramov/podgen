@@ -1,6 +1,6 @@
 """Shared messages grammar recovery test inputs and helpers."""
 
-from podgen.runtime.evaluation.schema_refusal import MESSAGES
+from podgen.runtime.editorial.schema_refusal import MESSAGES
 from tests.support.research_runtime import research_setup
 
 GRAMMAR_ERROR = {"type": "error", "error": {"type": "invalid_request_error", "message": sorted(MESSAGES)[1]}}

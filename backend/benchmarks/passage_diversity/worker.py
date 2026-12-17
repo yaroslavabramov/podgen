@@ -22,9 +22,9 @@ from podgen.retrieval.assets import cache_root
 from podgen.retrieval.config import PASSAGE_POLICY
 from podgen.retrieval.onnx_models import models
 from podgen.retrieval.streaming import StreamingSearch
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.research_inputs import load_materials
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.research_inputs import load_materials
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_tools import SourceCorpus
 
 
@@ -77,7 +77,7 @@ def main():
     repo = Repository(
         database, FileObjectStore(Path(state["objects"])), UUID(state["actor"]), purpose="evaluation"
     )
-    journal = EvaluationJournal(repo, UUID(state["project"]))
+    journal = WritingJournal(repo, UUID(state["project"]))
     run_id = UUID(state["run_id"])
     manifest = journal.manifest(run_id)
     generation = Repository(database, repo.objects, repo.actor_id, purpose="generation")

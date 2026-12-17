@@ -186,10 +186,10 @@ def test_semantic_denial_is_fresh_with_warm_graph_and_flat_input_generation(priv
 
 def test_only_exact_live_evaluation_bindings_discharge_result_edges(private, monkeypatch):
     from podgen.persistence import runtime_records
-    from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.editorial.journal import WritingJournal
 
     repo, project, prepared, completed, _, _ = setup_result(private)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     author = journal.manifest(prepared.run_id)["command"]["author_ref"]
     extra = journal.record(dict(value="SYNTHETIC external"))
     checked = []
@@ -263,11 +263,11 @@ def test_semantic_result_cannot_shadow_a_private_archive_alias(private):
 
 
 def test_semantic_provenance_keeps_ancestor_access_after_first_page(private):
-    from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
-    from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+    from podgen.runtime.editorial.journal import WritingJournal
 
     repo, project, parent, _, _, _ = setup_result(private)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     command = WritingRunCommand.model_validate(journal.manifest(parent.run_id)["command"])
     child = command.model_copy(update={"run_id": uuid4(), "material_parent_run_id": parent.run_id})
     journal.create_run(child, dict(command=command_payload(child)))

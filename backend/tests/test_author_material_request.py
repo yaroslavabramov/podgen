@@ -8,11 +8,11 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import author_material, script_revision
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
-from podgen.runtime.evaluation.validation import RoleOutputError
+from podgen.runtime.editorial import author_material, script_revision
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
+from podgen.runtime.editorial.validation import RoleOutputError
 from podgen.writing import author_reply
 from podgen.writing.projection_versions import V8, V9
 from podgen.writing.roles import WriteOutput
@@ -72,7 +72,7 @@ def test_request_is_an_idempotent_stop_bound_to_actual_script_and_can_restart(
         class PublicationInterrupted(Exception):
             pass
 
-        save_status = EvaluationJournal.status
+        save_status = WritingJournal.status
 
         def interrupt_publication(journal, run_id, status, failure=None):
             if failure == "writer_needs_material":
@@ -80,7 +80,7 @@ def test_request_is_an_idempotent_stop_bound_to_actual_script_and_can_restart(
             return save_status(journal, run_id, status, failure)
 
         with monkeypatch.context() as pause:
-            pause.setattr(EvaluationJournal, "status", interrupt_publication)
+            pause.setattr(WritingJournal, "status", interrupt_publication)
             with pytest.raises(PublicationInterrupted):
                 invoke(prefix, "run", **options)
         paid_calls = len(provider.requests)
@@ -145,7 +145,7 @@ def test_changed_reply_form_blocks_resume_before_the_first_writer_request(own_da
     with pause_before_count(options["run_id"], "plan"):
         invoke(prefix, "run", **options)
     repo, project = own_dataset[:2]
-    manifest = EvaluationJournal(repo, project).manifest(options["run_id"])
+    manifest = WritingJournal(repo, project).manifest(options["run_id"])
     wrap = author_reply.wire_schema
 
     def drift(work, *, speaker_labels=()):
@@ -155,7 +155,7 @@ def test_changed_reply_form_blocks_resume_before_the_first_writer_request(own_da
 
     monkeypatch.setattr(author_reply, "wire_schema", drift)
     with pytest.raises(Conflict, match="author_reply_contract_changed"):
-        WritingEvaluation(repo, lambda _: provider).run(WritingRunCommand.model_validate(manifest["command"]))
+        WritingService(repo, lambda _: provider).run(WritingRunCommand.model_validate(manifest["command"]))
     assert not provider.requests
 
 

@@ -2,17 +2,17 @@
 
 import pytest
 
-from podgen.runtime.evaluation.contracts import RunFailure, RunLimits
+from podgen.runtime.editorial.contracts import RunFailure, RunLimits
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
 from tests.credit_provider import CreditProvider
 from tests.support.writing_evaluation import FakeProvider
 from tests.support.writing_evaluation import setup_writer as setup_writer
 
 
 def app(repo, loader, provider):
-    return WritingEvaluation(
+    return WritingService(
         repo, lambda profile: provider, materials_loader=loader, legacy_offline_transport=provider
     )
 
@@ -24,7 +24,7 @@ def test_explicit_stage_retry_preserves_input_and_is_idempotent(repo, setup_writ
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure, match="provider_http_429"):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     original = journal.invocation(command.run_id, stage)
     saved = journal.request(original)
     events = journal.events(original)
@@ -64,7 +64,7 @@ def test_a_second_credit_refusal_needs_a_new_targeted_action(repo, setup_writer)
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     first = journal.invocation(command.run_id, "review")
     with pytest.raises(RunFailure, match="provider_http_429"):
         runner.run(command, retry_credit_refusal=first["invocation_id"])
@@ -108,7 +108,7 @@ def test_other_or_ambiguous_faults_cannot_authorize_retry(repo, setup_writer, st
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     target = journal.invocation(command.run_id, "review")
     with pytest.raises(
         RunFailure,
@@ -127,7 +127,7 @@ def test_credit_retry_preserves_one_semantic_anchor_repair(repo, setup_writer, r
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure, match="provider_http_429"):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     target = journal.invocation(command.run_id, "review")
     result = runner.run(command, retry_credit_refusal=target["invocation_id"])
     attempts = journal.attempts(command.run_id, "review")
@@ -146,7 +146,7 @@ def test_retry_cannot_reset_input_budget(repo, setup_writer):
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     target = journal.invocation(command.run_id, "review")
     with pytest.raises(RunFailure, match="run_token_budget_exceeded"):
         runner.run(command, retry_credit_refusal=target["invocation_id"])
@@ -156,14 +156,14 @@ def test_retry_cannot_reset_input_budget(repo, setup_writer):
 def test_retry_cannot_reset_elapsed_limit(repo, setup_writer, monkeypatch):
     from datetime import datetime, timedelta, timezone
 
-    from podgen.runtime.evaluation import service
+    from podgen.runtime.editorial import service
 
     command, loader, _ = setup_writer
     provider = CreditProvider(FakeProvider())
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     target = journal.invocation(command.run_id, "review")
 
     class Expired(datetime):
@@ -185,7 +185,7 @@ def test_lost_retry_acknowledgement_never_resubmits(repo, setup_writer):
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     target = journal.invocation(command.run_id, "review")
 
     def crash():
@@ -219,7 +219,7 @@ def test_count_refusal_is_not_a_submit_refusal(repo, setup_writer):
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     target = journal.invocation(command.run_id, "draft")
     with pytest.raises(RunFailure, match="credit_refusal_retry_not_eligible"):
         runner.run(command, retry_credit_refusal=target["invocation_id"])
@@ -234,7 +234,7 @@ def test_wrong_target_does_not_change_run_stop_reason(repo, setup_writer):
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     before = journal.run(command.run_id)
     successful = journal.invocation(command.run_id, "draft")
     for wrong in (uuid4(), successful["invocation_id"]):
@@ -246,14 +246,14 @@ def test_wrong_target_does_not_change_run_stop_reason(repo, setup_writer):
 
 
 def test_unknown_explains_reconciliation_and_does_not_change_stop_reason(repo, setup_writer):
-    from podgen.runtime.evaluation.credit_recovery import recovery_hint
+    from podgen.runtime.editorial.credit_recovery import recovery_hint
 
     command, loader, _ = setup_writer
     provider = CreditProvider(FakeProvider(), ambiguous=True)
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     before = journal.run(command.run_id)
     target = journal.invocation(command.run_id, "review")
     with pytest.raises(RunFailure, match="credit_refusal_retry_outcome_unknown") as failure:
@@ -272,7 +272,7 @@ def test_retry_rechecks_live_actor_rights(repo, setup_writer):
     runner = app(repo, loader, provider)
     with pytest.raises(RunFailure):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     target = journal.invocation(command.run_id, "review")
     with repo.database.transaction() as tx:
         query(

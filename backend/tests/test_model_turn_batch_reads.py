@@ -2,7 +2,7 @@
 
 from sqlalchemy import event
 
-from podgen.runtime.evaluation.model_turns import events
+from podgen.runtime.editorial.model_turns import events
 from tests.support.model_step_publication import setup
 
 

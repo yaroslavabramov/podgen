@@ -204,7 +204,7 @@ def test_worker_claim_only_once_preserves_failure_and_requires_explicit_retry(we
 def test_range_playback_and_version_bound_download(web, show_body, monkeypatch):
     from types import SimpleNamespace
 
-    from podgen.runtime.evaluation.audio.journal import AudioJournal
+    from podgen.runtime.recording.journal import AudioJournal
 
     client, store, *_ = web
     body, e = create_episode(web, show_body)

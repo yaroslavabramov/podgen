@@ -3,10 +3,10 @@
 from uuid import uuid4
 
 from podgen.domain.canonical import digest
-from podgen.runtime.evaluation.audio.assembly.contracts import prefix as assembly_prefix
-from podgen.runtime.evaluation.audio.local_replacement.approval import approve
-from podgen.runtime.evaluation.audio.local_replacement.contracts import ProposalConfigV2
-from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare
+from podgen.runtime.recording.assembly.contracts import prefix as assembly_prefix
+from podgen.runtime.recording.local_replacement.approval import approve
+from podgen.runtime.recording.local_replacement.contracts import ProposalConfigV2
+from podgen.runtime.recording.local_replacement.prepare import prepare
 from tests.audio_cases import MemoryJournal, profile, response, signal
 
 
@@ -152,7 +152,7 @@ class Recognition:
 
 
 def localize(journal, config, monkeypatch, seconds=2, **kwargs):
-    from podgen.runtime.evaluation.audio.local_replacement import localization
+    from podgen.runtime.recording.local_replacement import localization
 
     monkeypatch.setenv("FISH_API_KEY", "fixture-asr-key")
     proposal = prepare(journal, config)

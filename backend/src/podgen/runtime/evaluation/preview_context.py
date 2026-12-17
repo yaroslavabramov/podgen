@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from podgen.domain.contracts.configuration import ModelProfile
+from podgen.runtime.editorial.research_inputs import ResearchMaterials
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing import (
     author_plan,
     ending_guidance,
@@ -24,8 +26,6 @@ from podgen.writing.research_materials.schemas import adapt as research_schema
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
 from .preview_snapshot import PreviewSnapshot
-from .research_inputs import ResearchMaterials
-from .role_schema import response_schema
 
 
 @dataclass(frozen=True, kw_only=True)

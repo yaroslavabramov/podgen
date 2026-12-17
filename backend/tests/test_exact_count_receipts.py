@@ -9,10 +9,10 @@ import httpx2
 import pytest
 
 from podgen.domain.errors import AccessDenied, Conflict
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.invocation.research_context import ResearchContext
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.research_context import ResearchContext
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.openai_provider import OpenAIProvider

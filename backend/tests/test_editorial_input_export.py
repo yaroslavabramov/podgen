@@ -7,17 +7,17 @@ from uuid import uuid4
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
 from podgen.persistence.repository import timestamp
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.planning import clearance_ref
+from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.planning import clearance_ref
-from podgen.runtime.evaluation.profiles import create_profile
 from tests.support.editorial_inputs import editorial as editorial
 
 
 def test_fixed_plan_export_preserves_imported_bytes_and_verified_journal_origin(repo, editorial, tmp_path):
     project, data, _, shared, imported, _ = editorial
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     profile = create_profile(
         repo, project, model="synthetic-export-only", context_limit=200000, output_limit=24576
     )

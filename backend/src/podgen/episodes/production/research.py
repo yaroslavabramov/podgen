@@ -113,12 +113,12 @@ def source_loader(parent, version, research_id, client, guard, fallback):
 def _line_sources(child, writing_runner, progress, guard):
     """A line researcher can read text and pre-index pages during its model waits."""
     from podgen.research.materials.line_reader import RunSourceReader
-    from podgen.runtime.evaluation.contracts import WritingRunCommand
-    from podgen.runtime.evaluation.journal import EvaluationJournal
-    from podgen.runtime.evaluation.research_indexing import RunIndexer
+    from podgen.runtime.editorial.contracts import WritingRunCommand
+    from podgen.runtime.editorial.journal import WritingJournal
+    from podgen.runtime.editorial.research_indexing import RunIndexer
 
     run_id = UUID(progress["writing_run_id"])
-    journal = EvaluationJournal(child.repo, child.project)
+    journal = WritingJournal(child.repo, child.project)
     with journal.read_operation():
         manifest = journal.manifest(run_id)
         command = WritingRunCommand.model_validate(manifest["command"])
@@ -136,8 +136,8 @@ def exa_agent(child, profile, inputs, progress, guard, client):
     from podgen.research.exa.client import Client
     from podgen.research.exa.contents import Contents
     from podgen.research.materials.directory import open_directory
-    from podgen.runtime.evaluation.contracts import WritingRunCommand
-    from podgen.runtime.evaluation.journal import EvaluationJournal
+    from podgen.runtime.editorial.contracts import WritingRunCommand
+    from podgen.runtime.editorial.journal import WritingJournal
 
     transport = client or Client(profile.request_timeout_seconds)
 
@@ -145,7 +145,7 @@ def exa_agent(child, profile, inputs, progress, guard, client):
         # The provider has finished. Only its cited pages need intake.
         # The resuming writer owns text verification, search preparation and tool delivery.
         run_id = UUID(progress["writing_run_id"])
-        journal = EvaluationJournal(child.repo, child.project)
+        journal = WritingJournal(child.repo, child.project)
         with journal.read_operation():
             manifest = journal.manifest(run_id)
             command = WritingRunCommand.model_validate(manifest["command"])

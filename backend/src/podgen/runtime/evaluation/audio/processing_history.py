@@ -1,6 +1,6 @@
 """Explicit processing-history view over the bounded descriptor reader."""
 
-from .history_snapshot import get_many
+from podgen.runtime.recording.history_snapshot import get_many
 
 
 def runs(journal, key):

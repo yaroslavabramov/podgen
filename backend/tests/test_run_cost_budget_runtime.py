@@ -5,11 +5,11 @@ from uuid import uuid4
 
 from podgen.domain import cost_budget
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.service import WritingEvaluation
-from podgen.runtime.evaluation.total_input_recovery import effective_cost_limit
+from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.service import WritingService
+from podgen.runtime.editorial.total_input_recovery import effective_cost_limit
 from tests.research_material_provider import ResearchProvider
 from tests.support.research_material_resolver import fixture
 from tests.support.run_cost_budget_runtime import expected_cost, spent
@@ -51,13 +51,13 @@ def start(repo, scope, producer, monkeypatch):
         max_script_revisions=2,
     )
     provider = ResearchProvider()
-    return command, provider, WritingEvaluation(repo, lambda profile: provider, material_acquirer=acquire)
+    return command, provider, WritingService(repo, lambda profile: provider, material_acquirer=acquire)
 
 
 def test_receipts_charge_the_pinned_usd_budget_instead_of_tokens(repo, scope, producer, monkeypatch):
     command, provider, evaluation = start(repo, scope, producer, monkeypatch)
     result = evaluation.run(command)
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     budget = cost_budget.active(journal.manifest(command.run_id))
     assert budget["limit_microusd"] == 5_000_000
     assert set(budget["rates"]) == {"claude-opus-5-5", "gpt-6.1-sol", "gpt-6.1-terra"}
@@ -75,7 +75,7 @@ def test_stage_ceiling_refuses_before_dispatch_and_an_explicit_grant_resumes(
 ):
     monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.40")
     command, provider, evaluation = start(repo, scope, producer, monkeypatch)
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     try:
         evaluation.run(command)
     except RunFailure as error:

@@ -10,10 +10,10 @@ import pytest
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.contracts.writing import ActPlan, Ending
-from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials, generation_repo
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import load_profile
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.editorial_inputs import EditorialMaterials, generation_repo
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import load_profile
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput, FixedEditorialInput
 from podgen.writing.plan_views import candidate_view
@@ -199,7 +199,7 @@ def test_ordinary_new_plan_review_revision_author_and_dual_revision_without_obli
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     assert invoke(prefix, "run", **own) == (2 if repair_target else 0)
     if repair_target:
-        journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+        journal = WritingJournal(own_dataset[0], own_dataset[1])
         failed = journal.invocation(own["run_id"], "plan-review")
         assert (
             invoke(
@@ -235,17 +235,17 @@ def test_ordinary_new_plan_review_revision_author_and_dual_revision_without_obli
 
 def test_v3_pending_dual_rewrite_resumes_exact_saved_request(own_dataset, tmp_path, monkeypatch):
     prefix, options, _ = setup_review(own_dataset, tmp_path, monkeypatch)
-    original = EvaluationJournal.create_run
+    original = WritingJournal.create_run
 
     def pinned(journal, command, manifest):
         return original(journal, command, historical_revision_manifest(manifest, projection_version=V3))
 
-    monkeypatch.setattr(EvaluationJournal, "create_run", pinned)
+    monkeypatch.setattr(WritingJournal, "create_run", pinned)
     provider = ReadingProvider(("revise", "keep"))
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     with pause_before_count(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     request = journal.request(journal.invocation(options["run_id"], "revise-1"))
     assert "necessary_limits" in payload(request)
     assert all("important_limits" in row for row in payload(request)["revision_guidance"])

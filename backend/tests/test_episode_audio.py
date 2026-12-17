@@ -9,8 +9,8 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.audio import partition
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.evaluation.audio.assembly.coverage import coalesce
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.assembly.coverage import coalesce
+from podgen.runtime.recording.journal import AudioJournal
 from tests.episode_production_support import setup_episode
 from tests.support.episode_audio import LongScriptProvider, Recognizer, texts
 
@@ -128,7 +128,7 @@ def test_invented_content_is_resynthesized_once_and_verified_again(repo, scope, 
     assembled = repo.get_runtime(scope[0], RuntimeRef.model_validate(result["progress"]["assembly_ref"]))
     parts = len(assembled["frame_map"])
     assert len(speech.calls) == parts + 1 and len(recognizer.calls) == 2
-    from podgen.runtime.evaluation.audio.attempts import prefix as take_prefix
+    from podgen.runtime.recording.attempts import prefix as take_prefix
 
     audio = AudioJournal(repo, scope[0], uuid5(config.run_id, "audio-render/2"))
     used = {part["source_result_ref"]["record_id"] for part in assembled["frame_map"]}
@@ -149,7 +149,7 @@ def test_a_confirmed_finding_is_repaired_and_the_listened_master_accepted(
     from podgen.episodes.production import review
     from podgen.episodes.production.contracts import AudioVerification
     from podgen.episodes.production.journal import ProductionJournal
-    from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix as proposal_prefix
+    from podgen.runtime.recording.local_replacement.contracts import prefix as proposal_prefix
 
     config, runner, _, _, speech, _ = setup_episode(repo, scope, producer, monkeypatch)
     price = dict(usd_per_audio_minute="0.006", source_url="https://docs.fish.audio", checked_at="2026-11-23")

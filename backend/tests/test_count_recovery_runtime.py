@@ -5,12 +5,12 @@ import json
 import httpx
 import pytest
 
-from podgen.runtime.evaluation.contracts import RunFailure, command_payload
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
-from podgen.runtime.evaluation.technical_recovery import resume_current
-from podgen.runtime.evaluation.usage import attempt_usage
+from podgen.runtime.editorial.contracts import RunFailure, command_payload
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
+from podgen.runtime.editorial.technical_recovery import resume_current
+from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.support.source_tool_recovery import invoke
@@ -26,12 +26,12 @@ def test_ordinary_resume_recovers_saved_count_failure_without_unknown_generation
     provider = FakeProvider()
     count = provider.count
     provider.count = lambda _: (_ for _ in ()).throw(ProviderFault("provider_transport_error"))
-    runner = WritingEvaluation(
+    runner = WritingService(
         repo, lambda _: provider, materials_loader=loader, legacy_offline_transport=provider
     )
     with pytest.raises(RunFailure, match="provider_transport_error"):
         runner.run(command)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     parent = journal.invocation(command.run_id, "draft")
     assert attempt_usage(journal, parent, 65536) == dict(input=0, output=0)
     provider.count = count
@@ -52,7 +52,7 @@ def test_durable_fourth_count_failure_preserves_three_paid_turns_and_receipts(re
     with pytest.MonkeyPatch.context() as patch:
         memory, profile, limits, corpus = setup(patch, turns=5)
         snapshot, body = memory.snapshot, memory.request(memory.root)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     snapshot.update(stages=["draft"], command=command_payload(command), contract="writing-evaluation-run-v1")
     counts, sent = [], []
 

@@ -30,8 +30,8 @@ from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.lexical import language
 from podgen.retrieval.onnx_models import models
 from podgen.retrieval.streaming import StreamingSearch
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 
 
 class CountedModels:
@@ -178,7 +178,7 @@ def main():
             query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
             query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=actor)
         try:
-            journal = EvaluationJournal(repo, project)
+            journal = WritingJournal(repo, project)
             reference = journal.record(dict(contract="reusable-index-measurement/1"))
             rows = {
                 label: measure(database, journal, reference, documents, network) for label in ("cold", "warm")

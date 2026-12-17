@@ -6,8 +6,8 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation import recheck_source
-from podgen.runtime.evaluation.request_payload import request_payload
+from podgen.runtime.editorial import recheck_source
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.writing.revision import verification
 from tests.recheck_repair_cases import ref, repaired_case
 

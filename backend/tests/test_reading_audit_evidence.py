@@ -7,8 +7,8 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.reading_audit import evidence
-from podgen.runtime.evaluation.reading_audit.lifecycle import _locator
+from podgen.runtime.editorial.reading_audit import evidence
+from podgen.runtime.editorial.reading_audit.lifecycle import _locator
 from podgen.writing.revision.assignment import tasks
 from podgen.writing.source_tools import SourceCorpus, attach_task_passages
 from tests.support.frozen_source_tools import finding

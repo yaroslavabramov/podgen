@@ -4,7 +4,7 @@ import pytest
 
 from podgen.audio.synthesis.contracts import MODELS
 from podgen.domain.contracts.common import ArtifactRef
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.web.auditions.preview_preparation import prepare
 from podgen.web.casting.compilation import default_cast
 from podgen.web.casting_routes import AuditionInput
@@ -40,7 +40,7 @@ def test_preview_uses_only_recording_and_one_speech_request(
     assert len(speech.calls) == 1
     from uuid import UUID
 
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     run_id = UUID(row["prepared"]["command"]["run_id"])
     manifest = journal.manifest(run_id)
     for request in models.requests:

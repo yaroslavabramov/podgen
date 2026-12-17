@@ -10,11 +10,11 @@ from podgen import audio_evaluation_cli, writing_cli
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.episodes.production.audio import FullRenderConfig
 from podgen.persistence.database import query
-from podgen.runtime.evaluation.audio.contracts import ComparisonConfig
-from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.runtime.evaluation.audio.prepare import prepare
-from podgen.runtime.evaluation.reading_cycle import outcome_ref
-from podgen.runtime.evaluation.reading_validation import ValidatedOutcome, read_descriptor
+from podgen.runtime.editorial.reading_cycle import outcome_ref
+from podgen.runtime.editorial.reading_validation import ValidatedOutcome, read_descriptor
+from podgen.runtime.recording.contracts import ComparisonConfig
+from podgen.runtime.recording.journal import AudioJournal
+from podgen.runtime.recording.prepare import prepare
 from tests.audio_cases import config, profile, response, signal
 from tests.support.editorial_independence import invoke
 from tests.support.independent_readings import ReadingProvider, setup_review

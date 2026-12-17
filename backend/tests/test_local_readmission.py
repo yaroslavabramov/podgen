@@ -3,7 +3,7 @@
 import json
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.evaluation.usage import attempt_usage, unsent_without_generation
+from podgen.runtime.editorial.usage import attempt_usage, unsent_without_generation
 from tests.support.editorial_independence import invoke
 from tests.support.local_readmission import PACKET, resume, stages, start
 from tests.support.own_plan import own_dataset as own_dataset
@@ -12,7 +12,7 @@ PREVIOUS = dict(from_review="previous", evidence_id="H1")
 
 
 def test_archived_v3_carries_retained_evidence_and_replays(own_dataset, tmp_path, monkeypatch):
-    monkeypatch.setattr("podgen.runtime.evaluation.manifest.CONSISTENCY_VERSION", "decision-findings/3")
+    monkeypatch.setattr("podgen.runtime.editorial.manifest.CONSISTENCY_VERSION", "decision-findings/3")
     prefix, options, provider, journal = start(own_dataset, tmp_path, monkeypatch)
     assert invoke(prefix, "run", **options) == 0
     run_id = options["run_id"]
@@ -33,7 +33,7 @@ def test_archived_v3_carries_retained_evidence_and_replays(own_dataset, tmp_path
 
 
 def test_saved_rejection_is_readmitted_once_without_a_model_call(own_dataset, tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("podgen.runtime.evaluation.manifest.CONSISTENCY_VERSION", "decision-findings/2")
+    monkeypatch.setattr("podgen.runtime.editorial.manifest.CONSISTENCY_VERSION", "decision-findings/2")
     prefix, options, provider, journal = start(own_dataset, tmp_path, monkeypatch)
     assert invoke(prefix, "run", **options) == 2
     run_id = options["run_id"]

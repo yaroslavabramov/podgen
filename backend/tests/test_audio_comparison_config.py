@@ -8,8 +8,8 @@ from pydantic import ValidationError
 from podgen.audio.synthesis.registry import adapter
 from podgen.audio.synthesis.transport import HttpSynthesisTransport
 from podgen.domain.canonical import canonical_bytes
-from podgen.runtime.evaluation.audio.contracts import load_comparison_config
 from podgen.runtime.evaluation.audio.matrix import full_comparison_complete
+from podgen.runtime.recording.contracts import load_comparison_config
 from tests.audio_cases import config, profile, source
 
 

@@ -11,8 +11,8 @@ from podgen.persistence.database import json_text, query
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind
 from podgen.persistence.private_journal import current_state as attempt_projection
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.usage import attempt_usage
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.usage import attempt_usage
 from tests.support.private_journal_privacy import private_scope as private_scope
 
 
@@ -137,7 +137,7 @@ def attempts_case(private_scope):
                 rows[offset : offset + 64],
                 json_columns=("data", "archive_views", "archive_payloads"),
             )
-    case.journal = EvaluationJournal(case.repo, case.project)
+    case.journal = WritingJournal(case.repo, case.project)
     case.old, case.selected, case.irrelevant = old, selected, irrelevant
     case.late_source, case.output = late_source, output
     case.selected_tail = next(
@@ -362,9 +362,9 @@ def test_writing_handoff_shares_one_current_read_with_budgets_and_skips_unrelate
 
     from sqlalchemy import event
 
-    from podgen.runtime.evaluation import run_gateway
-    from podgen.runtime.evaluation.recovery import RecoveryRequest
-    from podgen.runtime.evaluation.usage import prior_attempt_usage
+    from podgen.runtime.editorial import run_gateway
+    from podgen.runtime.editorial.recovery import RecoveryRequest
+    from podgen.runtime.editorial.usage import prior_attempt_usage
 
     case = attempts_case
     DependencyLedger(case.repo).invalidate(

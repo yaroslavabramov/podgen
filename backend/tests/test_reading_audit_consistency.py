@@ -8,8 +8,8 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.reading_audit.source import prepare
-from podgen.runtime.evaluation.reading_cycle import combine
+from podgen.runtime.editorial.reading_audit.source import prepare
+from podgen.runtime.editorial.reading_cycle import combine
 from podgen.writing.reading_audit import FACT_SCHEMA, READER_SCHEMA, RECHECK_SCHEMA
 from podgen.writing.reading_audit import VERSION as AUDIT_VERSION
 from podgen.writing.reading_audit.consistency import KEY, VERSION, from_manifest
@@ -124,7 +124,7 @@ def test_memory_binding_only_changes_for_explicit_new_pin():
 
 @pytest.mark.parametrize("stage", ["reader-review", "fact-review", "reader-review-1", "fact-review-2"])
 def test_only_new_pin_exposes_bidirectional_rule_to_the_model(stage):
-    from podgen.runtime.evaluation.role_schema import response_schema
+    from podgen.runtime.editorial.role_schema import response_schema
     from tests.schema_cases import without_descriptions
     from tests.support.model_wire_schema import assert_reference_nodes
 

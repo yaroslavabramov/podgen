@@ -6,8 +6,8 @@ from podgen.episodes.production.contracts import ProductionConfig, ProductionSet
 from podgen.episodes.production.prepare import prepare
 from podgen.episodes.production.service import EpisodeProduction
 from podgen.persistence.database import query
-from podgen.runtime.evaluation.episode_editorial_policy import INITIAL_COST_KEY, KEY
-from podgen.runtime.evaluation.profiles import create_profile
+from podgen.runtime.editorial.episode_editorial_policy import INITIAL_COST_KEY, KEY
+from podgen.runtime.editorial.profiles import create_profile
 from podgen.sources.acquisition import service
 from tests.audio_cases import config as audio_config
 from tests.audio_cases import response as audio_response
@@ -131,14 +131,14 @@ class ScriptRecognizer:
 
         from podgen.audio.http import HttpReceipt
         from podgen.episodes.production.journal import ProductionJournal
-        from podgen.runtime.evaluation.journal import EvaluationJournal
-        from podgen.runtime.evaluation.reading_validation import read_descriptor
+        from podgen.runtime.editorial.journal import WritingJournal
+        from podgen.runtime.editorial.reading_validation import read_descriptor
 
         self.calls.append(request)
         writing = UUID(
             ProductionJournal(self.repo, self.project, self.run_id).read()["progress"]["writing_run_id"]
         )
-        script = read_descriptor(EvaluationJournal(self.repo, self.project), writing).outcome["output"]
+        script = read_descriptor(WritingJournal(self.repo, self.project), writing).outcome["output"]
         words = " ".join(u["text"] for u in script["utterances"]).split()
         segments = [dict(text=w, start=i * 0.01, end=i * 0.01 + 0.008) for i, w in enumerate(words)]
         value = dict(

@@ -9,7 +9,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
 from podgen.retrieval.config import streaming_profile
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.sources.material_requests import SourceAdmission
 from podgen.writing.source_tools import SourceCorpus
 from tests.authorization_helpers import withdraw_blob
@@ -51,7 +51,7 @@ def test_same_source_new_admission_binds_dependencies_without_reindexing(repo, s
                 sha=dependency.sha256,
             )["n"]
 
-    from podgen.runtime.evaluation import streaming_search_index
+    from podgen.runtime.editorial import streaming_search_index
 
     register = streaming_search_index.register_dependencies
 

@@ -5,11 +5,11 @@ from copy import deepcopy
 
 import httpx
 
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.source_tool_contract import from_manifest
 from podgen.runtime.models.openai_provider import OpenAIProvider
+from podgen.runtime.requests.source_tool_contract import from_manifest
 from podgen.writing.source_tools import definitions
 from tests.source_excerpt_cases import data_and_profile, release
 from tests.support.source_tool_runtime import final, setup

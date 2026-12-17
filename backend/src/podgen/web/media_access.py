@@ -13,7 +13,7 @@ from podgen.persistence.execution.reads import current_inputs
 from podgen.persistence.read_authorization import read_connection, read_operation
 from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_graph import RuntimeGraph
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.journal import AudioJournal
 
 from . import content
 

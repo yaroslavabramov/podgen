@@ -8,7 +8,7 @@ import pytest
 
 from podgen.domain.errors import AccessDenied
 from podgen.retrieval.config import streaming_profile
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_tools import SourceCorpus
 from tests.source_search_support import TinyModels
 from tests.support.frozen_source_tools import materials

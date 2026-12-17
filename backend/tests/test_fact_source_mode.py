@@ -9,18 +9,18 @@ import pytest
 
 from podgen.domain.errors import Conflict, ContractError
 from podgen.retrieval.config import STREAMING_PROFILE, streaming_profile
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects
 from podgen.runtime.evaluation.fact_source_experiment.service import ApprovalBoundGateway
-from podgen.runtime.evaluation.legacy_source_tools import declarations
 from podgen.runtime.evaluation.preview import preview_request
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.source_tool_contract import (
+from podgen.runtime.models.research_tools import ResearchTools
+from podgen.runtime.requests.legacy_source_tools import declarations
+from podgen.runtime.requests.source_tool_contract import (
     create,
     from_manifest,
     role_definitions,
     source_only,
 )
-from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.research_materials import fact_source_mode as mode
 from podgen.writing.source_tools import SourceCorpus
 from tests.support.research_navigation_contract import SOURCE_TEXT, _profile

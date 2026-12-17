@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from podgen.runtime.models.fact_navigation import entry_catalog
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.research_materials.fact_navigation import KEY, VERSION, enabled
@@ -181,7 +181,7 @@ def test_unavailable_model_view_and_history_keep_technical_receipt_separate(monk
 def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
     import httpx2
 
-    from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+    from podgen.runtime.editorial.invocation.gateway import ModelGateway
     from podgen.runtime.models.openai_provider import OpenAIProvider
     from tests.support.research_runtime import answer, final, invoke
 
@@ -253,8 +253,8 @@ def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
 
 
 def test_saved_preview_keeps_initial_catalog_after_later_admissions(monkeypatch):
-    from podgen.runtime.evaluation.compiler import materials_hash
     from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
+    from podgen.runtime.requests.compiler import materials_hash
 
     journal, _, _, _ = research_setup(monkeypatch)
     journal.root["stage"] = "fact-review"
@@ -280,7 +280,7 @@ def test_saved_preview_keeps_initial_catalog_after_later_admissions(monkeypatch)
     journal.repo.get_runtime = lambda *a: dict(preparation={})
     later = NS(source_id="X2", title="Later question")
     monkeypatch.setattr("podgen.research.materials.catalog.restore", lambda *_: (later,))
-    monkeypatch.setattr("podgen.runtime.evaluation.research_annex.restore", lambda *a: None)
+    monkeypatch.setattr("podgen.runtime.editorial.research_annex.restore", lambda *a: None)
     snapshot = load_preview_snapshot(journal, None, journal.root["run_id"], "fact-review", materials)
     assert snapshot.fact_navigation_view == frozen
     assert materials.runtime_admissions == [later]

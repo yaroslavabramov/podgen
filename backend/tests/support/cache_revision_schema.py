@@ -1,6 +1,6 @@
 """Shared cache revision schema test inputs and helpers."""
 
-from podgen.runtime.evaluation import script_revision
+from podgen.runtime.editorial import script_revision
 from podgen.writing import prompt_cache
 from podgen.writing.projection_versions import V9
 from tests.revision_cases import reviews_for, scope

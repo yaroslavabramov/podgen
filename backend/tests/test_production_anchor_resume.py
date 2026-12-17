@@ -10,9 +10,9 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation import service
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
-from podgen.runtime.evaluation.run_configuration import production_command
+from podgen.runtime.editorial import service
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.run_configuration import production_command
 from podgen.writing.behavior import PRODUCTION
 
 
@@ -49,12 +49,12 @@ def test_production_strict_and_bounded_resume_restore_frozen_policy_but_reject_e
             run=lambda *args, saved=fingerprint: dict(input_fingerprint=saved),
             manifest=lambda *args, saved=frozen: saved,
         )
-        monkeypatch.setattr(service, "EvaluationJournal", lambda *args, current=journal: current)
+        monkeypatch.setattr(service, "WritingJournal", lambda *args, current=journal: current)
         changed = restored.model_copy(
             update=dict(review_anchor_policy="bounded-selection-v1" if policy == "strict" else "strict")
         )
         with pytest.raises(Conflict, match="run_id_reused_with_different_input"):
-            service.WritingEvaluation(repo, lambda *args: pytest.fail("No provider may be constructed")).run(
+            service.WritingService(repo, lambda *args: pytest.fail("No provider may be constructed")).run(
                 changed
             )
         assert production_command(changed, frozen_manifest=frozen).review_anchor_policy != policy

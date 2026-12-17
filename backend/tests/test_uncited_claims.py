@@ -7,7 +7,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.request_payload import request_payload
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.reading_audit.consistency import DELTA_VERSION, EVIDENCE_VERSION
 from podgen.writing.reading_audit.recheck_merge import expand
@@ -121,7 +121,7 @@ class UncitedProvider(AuditProvider):
 
 @pytest.mark.parametrize("version", [DELTA_VERSION, EVIDENCE_VERSION])
 def test_missing_evidence_reuse_recheck_and_replay(own_dataset, tmp_path, monkeypatch, version):
-    monkeypatch.setattr("podgen.runtime.evaluation.manifest.CONSISTENCY_VERSION", version)
+    monkeypatch.setattr("podgen.runtime.editorial.manifest.CONSISTENCY_VERSION", version)
     prefix, options, provider, journal = start(own_dataset, tmp_path, monkeypatch, UncitedProvider)
     run = options["run_id"]
     result = invoke(prefix, "run", **options)

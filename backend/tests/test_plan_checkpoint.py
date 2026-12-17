@@ -9,9 +9,9 @@ from podgen import writing_cli
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation import service
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial import service
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.planning_continuation_cases import failed_source
 from tests.support.editorial_independence import prepare
 from tests.support.independent_readings import ReadingProvider
@@ -33,7 +33,7 @@ def test_cli_plan_boundary_and_late_resume_share_the_clearance_and_never_repeat_
         return research_main(args)
 
     repo, project = own_dataset[:2]
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     assert call("run", fixed, "--stop-after-plan") == 2
     assert journal.run(fixed["run_id"]) is None
     assert call("run", options, "--stop-after-plan") == 0
@@ -86,7 +86,7 @@ def test_requested_stop_cannot_clear_a_genuine_editor_refusal(own_dataset, tmp_p
     source, journal, provider = failed_source(own_dataset, tmp_path, monkeypatch)
     before = len(provider.requests)
     with pytest.raises(RunFailure, match="planning_revision_limit_exhausted"):
-        service.WritingEvaluation(own_dataset[0], lambda _: provider).run(source, stop_after_plan=True)
+        service.WritingService(own_dataset[0], lambda _: provider).run(source, stop_after_plan=True)
     assert len(provider.requests) == before
     assert journal.run(source.run_id)["status"] == "needs_attention"
     assert journal.invocation(source.run_id, "draft") is None

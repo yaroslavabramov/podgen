@@ -5,8 +5,8 @@ from pathlib import Path
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.runtime.recording.export_directory import bind_directory, write_json
 
-from ..export_directory import bind_directory, write_json
 from .batch import batch_key
 
 

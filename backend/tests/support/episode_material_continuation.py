@@ -75,7 +75,7 @@ class ToolHandoffProvider(ResearchProvider):
             args = dict(question=f"Question for {stage}?", reason="Missing a dated observation.")
             definition = next(t for t in body["tools"] if t.get("name") == "request_research")
             if "anchors" in definition["parameters"]["properties"]:
-                from podgen.runtime.evaluation.request_payload import request_payload
+                from podgen.runtime.editorial.request_payload import request_payload
 
                 script = request_payload(
                     dict(body, input=[item for item in body["input"] if item.get("role") == "user"])

@@ -9,11 +9,11 @@ import pytest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one, query
-from podgen.runtime.evaluation.contracts import RunFailure, RunLimits
+from podgen.runtime.editorial.contracts import RunFailure, RunLimits
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.service import WritingEvaluation
 from tests.support.writing_evaluation import FakeProvider, run
 from tests.support.writing_evaluation import setup_writer as setup_writer
 
@@ -26,7 +26,7 @@ def test_output_language_comes_from_assignment_and_is_pinned_for_all_roles(repo,
         return replace(loader(*args, **kwargs), output_language="en")
 
     run(repo, command, english_assignment, provider)
-    manifest = EvaluationJournal(repo, command.project_id).manifest(command.run_id)
+    manifest = WritingJournal(repo, command.project_id).manifest(command.run_id)
     assert manifest["output_language"] == "en"
     assert [
         json.loads(req["input"][0]["content"][0]["text"])["output_language"] for req in provider.requests
@@ -47,8 +47,8 @@ def test_normal_full_three_stage_entry_and_idempotency(repo, setup_writer, tmp_p
     assert [u["index"] for u in payloads[1]["draft"]["utterances"]] == [0, 1]
     assert (
         payloads[2]["editorial_feedback"]
-        == EvaluationJournal(repo, command.project_id).output(
-            EvaluationJournal(repo, command.project_id).invocation(command.run_id, "review")
+        == WritingJournal(repo, command.project_id).output(
+            WritingJournal(repo, command.project_id).invocation(command.run_id, "review")
         )["output"]
     )
     export = export_run(repo, command.project_id, command.run_id, tmp_path / "export")
@@ -106,7 +106,7 @@ def test_faults_are_archived_and_only_technical_failure_can_get_a_linked_replace
     provider = FakeProvider(fault=fault)
     with pytest.raises(RunFailure, match=code):
         run(repo, command, loader, provider)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     invocation = journal.invocation(command.run_id, "draft")
     assert invocation["output_record_id"] is None
     assert journal.events(invocation)
@@ -121,7 +121,7 @@ def test_wrong_feedback_anchor_stops_before_revision(repo, setup_writer):
     with pytest.raises(RunFailure, match="role_output_validation_failed"):
         run(repo, command, loader, provider)
     assert len(provider.requests) == 2
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     invocation = journal.invocation(command.run_id, "review")
     errors = [
         journal.read(RuntimeRef(record_kind="tool_execution", record_id=e["record_id"]))
@@ -137,7 +137,7 @@ def test_capacity_and_budget_fail_without_truncation_or_submit(repo, setup_write
     with pytest.raises(RunFailure, match="context_capacity_exceeded"):
         run(repo, command, loader, provider)
     assert not provider.requests
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     request = journal.request(journal.invocation(command.run_id, "draft"))
     assert (
         text
@@ -183,7 +183,7 @@ def test_same_invocation_after_submit_crash_never_sends_twice(repo, setup_writer
     with pytest.raises(RunFailure, match="submission_acknowledgement_unknown"):
         run(repo, command, loader, provider)
     assert len(provider.requests) == 1
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     assert len(provider.counts) == 1
     assert len(journal.attempts(command.run_id, "draft")) == 1
 
@@ -260,7 +260,7 @@ def test_resume_uses_archived_prompts_after_editor_publishes_new_version(
     provider.submit = stop_after_first_response
     with pytest.raises(KeyboardInterrupt):
         run(repo, command, loader, provider)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     manifest = journal.manifest(command.run_id)
     old_instructions = journal.request(journal.invocation(command.run_id, "draft"))["instructions"]
     saved_revise_ref = manifest["prompt_refs"]["revise"]
@@ -285,7 +285,7 @@ def test_resume_uses_archived_prompts_after_editor_publishes_new_version(
     assert prompts.role_instructions("revise", "dialogue") == current_instructions + addition
     assert prompts.role_instructions("revise", "dialogue") != saved_revise_body
     monkeypatch.setattr(
-        __import__("podgen.runtime.evaluation.manifest", fromlist=["resolve_behavior"]),
+        __import__("podgen.runtime.editorial.manifest", fromlist=["resolve_behavior"]),
         "resolve_behavior",
         lambda *args: pytest.fail("must not read current resources for an existing run"),
     )
@@ -297,7 +297,7 @@ def test_resume_uses_archived_prompts_after_editor_publishes_new_version(
     reply = original(
         body, client_request_id=str(invocation["invocation_id"])
     )  # synthetic reconciliation fixture, no live API
-    from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+    from podgen.runtime.editorial.invocation.gateway import ModelGateway
 
     ModelGateway(journal, lambda profile: provider)._archive_reply(invocation, reply, body)
     calls = len(provider.requests)
@@ -318,12 +318,12 @@ def test_late_completed_replay_ignores_new_budgets_compiler_and_prompts(
 ):
     from datetime import datetime, timedelta, timezone
 
-    from podgen.runtime.evaluation import service
+    from podgen.runtime.editorial import service
 
     command, loader, _ = setup_writer
     provider = FakeProvider()
     result = run(repo, command, loader, provider)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     before = journal.run(command.run_id)
 
     class FutureDatetime(datetime):
@@ -334,7 +334,7 @@ def test_late_completed_replay_ignores_new_budgets_compiler_and_prompts(
     monkeypatch.setattr(service, "datetime", FutureDatetime)
     monkeypatch.setattr(service, "COMPILER_VERSION", "some-future-compiler")
     monkeypatch.setattr(
-        __import__("podgen.runtime.evaluation.manifest", fromlist=["resolve_behavior"]),
+        __import__("podgen.runtime.editorial.manifest", fromlist=["resolve_behavior"]),
         "resolve_behavior",
         lambda *args: pytest.fail("must not read live prompts"),
     )
@@ -342,7 +342,7 @@ def test_late_completed_replay_ignores_new_budgets_compiler_and_prompts(
     def unavailable_loader(*args, **kwargs):
         pytest.fail("must not recompile materials for an already completed attempt")
 
-    app = WritingEvaluation(
+    app = WritingService(
         repo,
         lambda profile: pytest.fail("must not instantiate provider"),
         materials_loader=unavailable_loader,
@@ -372,12 +372,12 @@ def test_late_completed_replay_ignores_new_budgets_compiler_and_prompts(
 
 
 def test_fresh_roles_use_the_committed_manifest_and_return_persisted_usage(repo, setup_writer, monkeypatch):
-    from podgen.runtime.evaluation import profiles
+    from podgen.runtime.editorial import profiles
 
     command, loader, _ = setup_writer
     provider = FakeProvider()
     completed = []
-    complete = EvaluationJournal.complete
+    complete = WritingJournal.complete
 
     def remember(journal, *args, **kwargs):
         saved = complete(journal, *args, **kwargs)
@@ -386,9 +386,9 @@ def test_fresh_roles_use_the_committed_manifest_and_return_persisted_usage(repo,
 
     with monkeypatch.context() as patch:
         patch.setattr(profiles, "load_assignment", lambda *args: pytest.fail("reread a commissioned role"))
-        patch.setattr(EvaluationJournal, "complete", remember)
+        patch.setattr(WritingJournal, "complete", remember)
         result = run(repo, command, loader, provider)
-    journal = EvaluationJournal(repo, command.project_id)
+    journal = WritingJournal(repo, command.project_id)
     assert len(completed) == 3
     for attempt in completed:
         assert attempt == journal.invocation(command.run_id, attempt["stage"])
@@ -401,7 +401,7 @@ def test_completion_cannot_attach_a_draft_to_another_stage(repo, setup_writer, m
 
     command, loader, _ = setup_writer
     provider = FakeProvider()
-    complete = EvaluationJournal.complete
+    complete = WritingJournal.complete
     rejected = []
 
     def verify_stage(journal, payload, **kwargs):
@@ -412,7 +412,7 @@ def test_completion_cannot_attach_a_draft_to_another_stage(repo, setup_writer, m
             assert journal.invocation(command.run_id, "draft")["output_record_id"] is None
         return complete(journal, payload, **kwargs)
 
-    monkeypatch.setattr(EvaluationJournal, "complete", verify_stage)
+    monkeypatch.setattr(WritingJournal, "complete", verify_stage)
     result = run(repo, command, loader, provider)
     assert result["status"] == "completed_unaccepted"
     assert len(rejected) == 1 and len(provider.requests) == 3

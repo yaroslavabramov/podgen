@@ -11,11 +11,11 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.database import Database
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
-from podgen.runtime.evaluation.audio.fidelity.contracts import load_fidelity_config
-from podgen.runtime.evaluation.audio.fidelity.export import bind, export
-from podgen.runtime.evaluation.audio.fidelity.prepare import prepare
-from podgen.runtime.evaluation.audio.fidelity.service import reprocess, run
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.fidelity.contracts import load_fidelity_config
+from podgen.runtime.recording.fidelity.export import bind, export
+from podgen.runtime.recording.fidelity.prepare import prepare
+from podgen.runtime.recording.fidelity.service import reprocess, run
+from podgen.runtime.recording.journal import AudioJournal
 
 
 def parser():

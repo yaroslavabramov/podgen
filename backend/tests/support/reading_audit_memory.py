@@ -1,6 +1,6 @@
 """Shared reading audit memory test inputs and helpers."""
 
-from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
+from podgen.runtime.editorial.reading_audit.evidence import current_catalog
 from tests.support.reading_audit_evidence import catalog
 
 

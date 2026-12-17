@@ -9,10 +9,9 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.private_journal.state import facts, turn
 from podgen.research.hosted.corpus_acquisition import document_url
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.runtime.evaluation.invocation.tool_execution import parse_tool_calls
-
-from .source_tool_contract import DURABLE_VERSIONS, from_manifest
-from .validation import load_unique_json
+from podgen.runtime.editorial.invocation.tool_execution import parse_tool_calls
+from podgen.runtime.editorial.validation import load_unique_json
+from podgen.runtime.requests.source_tool_contract import DURABLE_VERSIONS, from_manifest
 
 VERSION = "local-source-result-recovery/1"
 FAILURE = "unbound_private_checkpoint_source"

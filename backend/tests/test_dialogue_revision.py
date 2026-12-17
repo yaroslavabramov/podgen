@@ -6,7 +6,7 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import script_revision
+from podgen.runtime.editorial import script_revision
 from podgen.writing.prompts import load_role
 from podgen.writing.reading_audit.registry import schema
 from podgen.writing.reading_audit.validation import validate

@@ -6,10 +6,10 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.source_reading import read_sources
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.profiles import load_profile
-from podgen.runtime.evaluation.reading_audit.evidence import current_catalog, snapshots, validate_retained
-from podgen.runtime.evaluation.run_materials import RunMaterials
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.profiles import load_profile
+from podgen.runtime.editorial.reading_audit.evidence import current_catalog, snapshots, validate_retained
+from podgen.runtime.editorial.run_materials import RunMaterials
 from podgen.writing.research_materials import fact_source_mode
 from podgen.writing.source_tools import SourceCorpus
 

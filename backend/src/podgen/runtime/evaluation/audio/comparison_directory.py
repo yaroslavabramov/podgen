@@ -7,9 +7,8 @@ from pathlib import Path
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-
-from .attempts import history
-from .export_directory import bind_directory, read_exact
+from podgen.runtime.recording.attempts import history
+from podgen.runtime.recording.export_directory import bind_directory, read_exact
 
 
 def check_legacy(journal, folder, manifest):

@@ -8,9 +8,9 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.model_turns import TurnJournal
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.model_turns import TurnJournal
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.count_receipts import native_count
 from tests.support.model_step_publication import run, setup
@@ -36,7 +36,7 @@ def test_crash_during_count_blocks_ordinary_replay_before_another_provider_call(
             manifest_snapshot=manifest,
         )
 
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     parent = fresh.invocation(root["run_id"], "draft")
     resumed = TurnJournal(fresh, parent, 0)
     with pytest.raises(Conflict, match="private_unknown_count_requires_authorized_recovery"):
@@ -99,7 +99,7 @@ def test_direct_count_cold_resume_reuses_only_exact_request_and_configuration(re
             manifest_snapshot=manifest,
         )
     assert calls == dict(count=1, submit=0)
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     current_root = fresh.invocation(root["run_id"], "draft")
     physical = TurnJournal(fresh, current_root, 0)
     current = physical._row()

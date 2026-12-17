@@ -10,7 +10,7 @@ import pytest
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.materials.resolver import ResearchMaterialResolver
 from podgen.research.materials.targeted_reparse import VERSION, cached_result
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.source_acquisition_support import ARTICLE, document
 from tests.support.research_material_resolver import fixture, save_report
 
@@ -30,7 +30,7 @@ def test_partial_evidence_is_retained_without_admitting_answer_or_repeating_rese
     repo, scope, producer, monkeypatch, failure, cached
 ):
     materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire)
+    resolver = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire)
     run_id, operation = uuid4(), uuid4()
     args = dict(
         question="What are the exact words?",
@@ -127,7 +127,7 @@ def test_partial_evidence_is_retained_without_admitting_answer_or_repeating_rese
         assert result.result["rejected_evidence"][0]["evidence_index"] == 1
         assert result.result["unverified_answer"] == "A provider claim requiring verification."
     before = len(fetcher.calls)
-    again = ResearchMaterialResolver(EvaluationJournal(repo, scope[0]), materials, acquire=acquire).resolve(
+    again = ResearchMaterialResolver(WritingJournal(repo, scope[0]), materials, acquire=acquire).resolve(
         "request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None
     )
     assert again == result

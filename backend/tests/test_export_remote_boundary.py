@@ -7,10 +7,10 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.evaluation import export_archive
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
 from podgen.runtime.models.contracts import WireReply
 from tests.authorization_helpers import withdraw_blob
 
@@ -34,7 +34,7 @@ def test_revoke_dependency_after_selection_discards_event_export(repo, scope, tm
         writer_profile_ref=profile,
         reviewer_profile_ref=profile,
     )
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     journal.create_run(command, dict(command=command_payload(command)))
     invocation = journal.prepare(command.run_id, "fact-review", {}, {})
     A = journal.event(invocation, "probe_A", reply=WireReply(b'{"safe":"A response"}'))

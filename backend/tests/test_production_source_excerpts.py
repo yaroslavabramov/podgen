@@ -8,11 +8,11 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import reading_stage, stage
+from podgen.runtime.editorial import reading_stage, stage
+from podgen.runtime.editorial.reading_cycle import combine
+from podgen.runtime.editorial.wire_budget import check_visible
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.reading_cycle import combine
-from podgen.runtime.evaluation.wire_budget import check_visible
 from podgen.writing import source_passages
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projection_versions import V8, V9

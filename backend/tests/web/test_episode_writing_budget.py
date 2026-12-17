@@ -6,8 +6,8 @@ from uuid import UUID, uuid4
 from podgen.domain import cost_budget
 from podgen.episodes.production import budget_recovery, providers
 from podgen.episodes.production.journal import ProductionJournal
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.total_input_recovery import COST_FAILURE, effective_cost_limit
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.total_input_recovery import COST_FAILURE, effective_cost_limit
 from podgen.web.config import Preset
 from podgen.web.worker import Worker
 from tests.episode_production_support import setup_episode
@@ -51,7 +51,7 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
 
     saved = ProductionJournal(repo, scope[0], production.run_id)
     writing_id = UUID(saved.read()["progress"]["writing_run_id"])
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     row = client.get(path).json()
     stop_id = row["budget_stop"]["stop_id"]
     details = {key: value for key, value in row["budget_stop"].items() if key != "stop_id"}

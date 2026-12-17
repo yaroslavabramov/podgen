@@ -7,8 +7,8 @@ from uuid import uuid4
 import pytest
 
 from podgen import writing_cli
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.projection_versions import CURRENT, V1, V2, V3, V8, V9
 from podgen.writing.projections import role_payload
 from tests import FIXTURES
@@ -89,7 +89,7 @@ def test_legacy_plan_meaning_is_preserved_without_a_second_reference_script(proj
 def test_current_ordinary_cli_preserves_author_speech_and_delivers_required_change(
     repo, editorial, tmp_path, monkeypatch, mode, decision
 ):
-    from podgen.runtime.evaluation.profiles import create_profile
+    from podgen.runtime.editorial.profiles import create_profile
 
     project, data, _, shared, fixed, _ = editorial
     profile = create_profile(
@@ -149,10 +149,10 @@ def test_current_ordinary_cli_preserves_author_speech_and_delivers_required_chan
 def test_older_manifest_resume_keeps_pinned_schema_and_request(
     repo, editorial, tmp_path, monkeypatch, version
 ):
-    from podgen.runtime.evaluation import manifest
-    from podgen.runtime.evaluation.contracts import WritingRunCommand
-    from podgen.runtime.evaluation.profiles import create_profile
-    from podgen.runtime.evaluation.service import WritingEvaluation
+    from podgen.runtime.editorial import manifest
+    from podgen.runtime.editorial.contracts import WritingRunCommand
+    from podgen.runtime.editorial.profiles import create_profile
+    from podgen.runtime.editorial.service import WritingService
 
     project, data, _, shared, fixed, _ = editorial
     profile = create_profile(repo, project, model="local-double", context_limit=1050000, output_limit=32768)
@@ -168,7 +168,7 @@ def test_older_manifest_resume_keeps_pinned_schema_and_request(
         writer_profile_ref=profile.ref,
         reviewer_profile_ref=profile.ref,
     )
-    original = EvaluationJournal.create_run
+    original = WritingJournal.create_run
 
     def historical(journal, command, value):
         value = historical_revision_manifest(value, projection_version=version)
@@ -177,12 +177,12 @@ def test_older_manifest_resume_keeps_pinned_schema_and_request(
             value.pop("role_projection_version")
         return original(journal, command, value)
 
-    monkeypatch.setattr(EvaluationJournal, "create_run", historical)
+    monkeypatch.setattr(WritingJournal, "create_run", historical)
     provider = IndependentPlannerProvider()
-    service = WritingEvaluation(repo, lambda _: provider)
+    service = WritingService(repo, lambda _: provider)
     with pause_before_count(command.run_id, "review"):
         service.run(command)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     saved = journal.request(journal.invocation(command.run_id, "review"))
     assert ("story_intent" in payload(saved)) == (version == V1)
     assert ("main_question" in payload(saved).get("editorial_frame", {})) == (version == V3)

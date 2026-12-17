@@ -8,13 +8,13 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.planning import verify_clearance
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.planning import verify_clearance
+from podgen.runtime.editorial.profiles import load_profile
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
-from podgen.runtime.evaluation.profiles import load_profile
-from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing import plan_editing as policy
 from tests.planning_continuation_cases import ContinuationProvider
@@ -146,9 +146,9 @@ def test_complete_approval_and_resume(own_dataset, tmp_path, monkeypatch, local)
         plan_mode="own-plan",
         plan_editorial_policy=policy.VERSION,
     )
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     provider = Editor(local)
-    run = WritingEvaluation(repo, lambda _: provider)
+    run = WritingService(repo, lambda _: provider)
     paused_stage = policy.JUDGMENT[-1] if local else policy.JUDGMENT[0]
     with pause_before_count(command.run_id, paused_stage):
         run.run(command, stop_after_plan=True)

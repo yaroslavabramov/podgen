@@ -10,13 +10,12 @@ from uuid import uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.reading_audit.source import RECHECK_RETRY as KIND
+from podgen.runtime.editorial.reading_workflow import base_stage
 from podgen.writing.reading_audit.recheck_evidence_budget import VERSION as EVIDENCE_VERSION
 from podgen.writing.reading_audit.recheck_evidence_budget import from_manifest as evidence_from_manifest
-
-from . import model_turns
-from .contracts import RunFailure
-from .reading_audit.source import RECHECK_RETRY as KIND
-from .reading_workflow import base_stage
 
 AUTHORIZATION = "recheck-evidence-retry/1"
 UNFIT = "checkpoint_does_not_fit_model_window"
@@ -48,7 +47,7 @@ def eligible(journal, run_id, stage):
 
 
 def authorize(journal, command, stage, materials, script, script_ref, *, guard):
-    from .reading_audit.source import prepare
+    from podgen.runtime.editorial.reading_audit.source import prepare
 
     found = eligible(journal, command.run_id, stage)
     rows = journal.attempts(command.run_id, stage)
@@ -106,7 +105,7 @@ def replace_previous_evidence(body, old_view, new_view):
     """Swap only the evidence list; every other byte of the commission stays as it was sent."""
     import json
 
-    from podgen.runtime.evaluation.validation import load_unique_json
+    from podgen.runtime.editorial.validation import load_unique_json
 
     def encode(value):
         return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))

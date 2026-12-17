@@ -9,8 +9,8 @@ from sqlalchemy import event
 from podgen.episodes.production import providers
 from podgen.episodes.production.contracts import AudioVerification
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix as proposal_prefix
+from podgen.runtime.recording.journal import AudioJournal
+from podgen.runtime.recording.local_replacement.contracts import prefix as proposal_prefix
 from podgen.web.app import create_app
 from podgen.web.config import WebConfig
 from podgen.web.jobs import CONTROL

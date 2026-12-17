@@ -2,10 +2,10 @@
 
 from uuid import uuid4
 
+from podgen.runtime.editorial.plan_target_recovery import request_candidate
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.evaluation.material_names import AliasedNames, display_materials
-from podgen.runtime.evaluation.plan_target_recovery import request_candidate
-from podgen.runtime.evaluation.role_request import compile_role_request
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.requests.role_request import compile_role_request
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.projection_versions import V4, V5

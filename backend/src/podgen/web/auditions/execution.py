@@ -9,9 +9,9 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.episodes.production import audio as production_audio
 from podgen.episodes.production import providers
 from podgen.episodes.production.contracts import ProductionConfig
-from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
 
 from .preview_native import SUPPORTED
 
@@ -37,12 +37,12 @@ def execute(store, job, *, paid, model_provider=None, audio_transport=None):
         raise ContractError("audition_preview_version_changed")
     config = ProductionConfig.model_validate(prepared["production"])
     command = WritingRunCommand.model_validate(prepared["command"])
-    writer = WritingEvaluation(store.repo, model_provider or providers.model_provider)
+    writer = WritingService(store.repo, model_provider or providers.model_provider)
     try:
         result = writer.run(command)
         if result.get("review_status") != "keep":
             raise ContractError("audition_reading_requires_changes")
-        journal = EvaluationJournal(store.repo, store.project)
+        journal = WritingJournal(store.repo, store.project)
         output = journal.read(RuntimeRef.model_validate(result["outcome_ref"]))["output"]
         audio, assembly, ref, _ = production_audio.render(
             SimpleNamespace(repo=store.repo, project=store.project),
@@ -55,7 +55,7 @@ def execute(store, job, *, paid, model_provider=None, audio_transport=None):
             audio_transport or providers.audio_transport(),
         )
         saved = audio.read(RuntimeRef.model_validate(ref))
-        from podgen.runtime.evaluation.audio.accounting import OperationLedger
+        from podgen.runtime.recording.accounting import OperationLedger
 
         manifest = audio.get("manifest")
         ledger = OperationLedger(audio, manifest)

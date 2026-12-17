@@ -9,11 +9,11 @@ import pytest
 from sqlalchemy import event
 
 from podgen.domain.errors import AccessDenied
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.authorization_helpers import withdraw_blob
 from tests.support.read_authorization import diamond
@@ -24,7 +24,7 @@ from tests.support.source_tool_runtime import call, final
 def test_cold_restore_reuses_provenance_discards_bodies_and_rechecks_withdrawal(repo, scope):
     project, _ = scope
     provenance, _, blob, _ = diamond(repo, project, depth=3)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     profile = create_profile(repo, project, model="gpt-6.1-sol", context_limit=100000).ref
     command = WritingRunCommand(
         run_id=uuid4(),

@@ -6,9 +6,9 @@ import pytest
 
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import query
-from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.runtime.evaluation.audio.local_replacement import processing
-from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
+from podgen.runtime.recording.journal import AudioJournal
+from podgen.runtime.recording.local_replacement import processing
+from podgen.runtime.recording.local_replacement.contracts import prefix
 from podgen.web.jobs import JobStopped
 from tests.support.delivery import DeliveryDriver
 from tests.support.web_worker import expire, saved

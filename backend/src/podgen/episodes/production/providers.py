@@ -6,7 +6,7 @@ from podgen.domain.dispatch import is_hosted
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import Repository
 from podgen.research.exa.client import KEY as EXA_KEY
-from podgen.runtime.evaluation.profiles import load_profiles, role_profiles
+from podgen.runtime.editorial.profiles import load_profiles, role_profiles
 from podgen.sources.acquisition.profile import parse_profile
 
 

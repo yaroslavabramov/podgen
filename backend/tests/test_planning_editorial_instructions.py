@@ -60,7 +60,7 @@ def test_archived_snow_plan_review_replays_including_its_former_solo_writer_inst
     from uuid import UUID
 
     from podgen.domain.contracts.common import RuntimeRef
-    from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
+    from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
     from podgen.writing.editorial_contract import EditorialInput
 
     evals = Path(__file__).resolve().parents[2] / "evals"

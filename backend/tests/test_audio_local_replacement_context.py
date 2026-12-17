@@ -5,12 +5,12 @@ import pytest
 from podgen.audio.http import HttpReceipt
 from podgen.audio.synthesis.contracts import PreparedRequest
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio.local_replacement import localization
-from podgen.runtime.evaluation.audio.local_replacement.approval import approve
-from podgen.runtime.evaluation.audio.local_replacement.contracts import Approval, ProposalConfig, prefix
 from podgen.runtime.evaluation.audio.local_replacement.export import export_proposal
-from podgen.runtime.evaluation.audio.local_replacement.prepare import prepare
-from podgen.runtime.evaluation.audio.local_replacement.service import reprocess, synthesize
+from podgen.runtime.recording.local_replacement import localization
+from podgen.runtime.recording.local_replacement.approval import approve
+from podgen.runtime.recording.local_replacement.contracts import Approval, ProposalConfig, prefix
+from podgen.runtime.recording.local_replacement.prepare import prepare
+from podgen.runtime.recording.local_replacement.service import reprocess, synthesize
 from tests.audio_local_replacement_fixtures import Recognition, Synthesis, allow, fixture, localize
 
 
@@ -196,8 +196,8 @@ def test_legacy_frozen_proposal_hash_export_and_no_fresh_submit(monkeypatch, tmp
 
 
 def test_asr_budget_covers_new_pcm_hash_after_explicit_tts_reprocess(monkeypatch):
-    from podgen.runtime.evaluation.audio.local_replacement import processing
-    from podgen.runtime.evaluation.audio.local_replacement.localization_state import proposal_ledger
+    from podgen.runtime.recording.local_replacement import processing
+    from podgen.runtime.recording.local_replacement.localization_state import proposal_ledger
 
     j, c, _ = fixture(monkeypatch)
     allow(
@@ -228,7 +228,7 @@ def test_asr_budget_covers_new_pcm_hash_after_explicit_tts_reprocess(monkeypatch
 def finding_config(config, candidate_id):
     from uuid import uuid4
 
-    from podgen.runtime.evaluation.audio.local_replacement.contracts import ProposalConfigV3
+    from podgen.runtime.recording.local_replacement.contracts import ProposalConfigV3
 
     values = config.model_dump(mode="json", exclude={"contract", "approximate_seconds"})
     return ProposalConfigV3(**dict(values, proposal_id=str(uuid4()), candidate_id=candidate_id))
@@ -285,7 +285,7 @@ def test_an_inserted_finding_selects_the_sentence_at_its_script_position(monkeyp
 
 
 def spliced_check(journal, config):
-    from podgen.runtime.evaluation.audio.local_replacement.localization import binding
+    from podgen.runtime.recording.local_replacement.localization import binding
 
     result = journal.get(binding(journal, config.proposal_id)[3] + ":result")
     assert result["contract"] == "audio-local-extraction/2"

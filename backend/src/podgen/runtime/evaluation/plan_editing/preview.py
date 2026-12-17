@@ -6,13 +6,13 @@ from dataclasses import replace
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
+from podgen.runtime.editorial.plan_editing.stage import request
+from podgen.runtime.editorial.source_tool_trace import commission_invocation
 from podgen.writing import plan_editing, story_planning
 from podgen.writing.model_references import preview_references, run_references
 from podgen.writing.plan_editing import contract
 
 from ..preview_inputs import validate_preview_inputs, validate_preview_snapshots
-from ..source_tool_trace import commission_invocation
-from .stage import request
 
 
 def attach(snapshot, journal, generation, run_id, stage):

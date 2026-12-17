@@ -7,10 +7,11 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.research_annex import restore
 from podgen.runtime.evaluation.preview import preview_request
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.research_annex import attach, restore
 from podgen.runtime.models.research_tools import ResearchTools
+from podgen.runtime.requests.research_annex import attach
 from podgen.sources.material_requests import SourceAdmission
 from podgen.writing.source_tools import SourceCorpus
 from tests.support.research_navigation_contract import _plan, _profile
@@ -96,7 +97,7 @@ def test_full_selected_supplemental_report_is_bound_to_exact_plan_and_writer(
             )
 
         def event_metadata(self, roots):
-            from podgen.runtime.evaluation.history_metadata import project
+            from podgen.runtime.editorial.history_metadata import project
 
             for current in roots:
                 for item in self.events(current):
@@ -116,8 +117,8 @@ def test_full_selected_supplemental_report_is_bound_to_exact_plan_and_writer(
         def record(self, payload, *, record_id):
             self.records[record_id] = payload
 
-    from podgen.runtime.evaluation import research_selection
-    from podgen.runtime.evaluation.planning import clearance_ref
+    from podgen.runtime.editorial import research_selection
+    from podgen.runtime.editorial.planning import clearance_ref
 
     journal = Journal()
     journal.records[ref.record_id] = event

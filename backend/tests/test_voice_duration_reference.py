@@ -12,10 +12,10 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.duration_reference import resolve, validate
-from podgen.runtime.evaluation.editorial_inputs import EditorialMaterials
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.role_request import compile_reading_request, compile_role_request
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.role_schema import response_schema
+from podgen.runtime.requests.role_request import compile_reading_request, compile_role_request
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import Assignment
 from podgen.writing.projection_versions import V9

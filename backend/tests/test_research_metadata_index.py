@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from podgen.runtime.evaluation.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.invocation.research_history import ResearchHistory
 from tests.support.research_runtime import research_setup
 
 

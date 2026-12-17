@@ -7,8 +7,8 @@ from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import json_text, one
 from podgen.persistence.read_authorization import read_operation
 from podgen.persistence.runtime_graph import RuntimeGraph
-from podgen.runtime.evaluation.audio.assembly.subject import resolve
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.assembly.subject import resolve
+from podgen.runtime.recording.journal import AudioJournal
 
 from .media_access import AudioSource, episode_recording
 from .media_http import prepare, serve

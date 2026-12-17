@@ -3,10 +3,10 @@ from copy import deepcopy
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.audio import results
-from podgen.runtime.evaluation.audio.attempts import execute, history, ledger, prefix
 from podgen.runtime.evaluation.audio.export import export
-from podgen.runtime.evaluation.audio.reprocess import reprocess
+from podgen.runtime.recording import results
+from podgen.runtime.recording.attempts import execute, history, ledger, prefix
+from podgen.runtime.recording.reprocess import reprocess
 from tests.support.audio_evaluation import Transport, fixture
 
 
@@ -47,7 +47,7 @@ def test_local_reprocess_keeps_failure_and_uses_archived_receipt_without_key_or_
     receipt = deepcopy(j.get(key + ":receipt"))
     monkeypatch.setattr(results, "normalize", real)
     monkeypatch.delenv("TEST_SYNTHESIS_KEY")
-    monkeypatch.setattr("podgen.runtime.evaluation.audio.reprocess.prepare", lambda *args: m)
+    monkeypatch.setattr("podgen.runtime.recording.reprocess.prepare", lambda *args: m)
     assert reprocess(j, c, cell["cell_id"], "Use fixed local normalizer") == "completed"
     assert transport.calls == 1 and j.get(key + ":failure") == failure and j.get(key + ":receipt") == receipt
     row = history(j, cell)[0]
@@ -131,7 +131,7 @@ def test_successful_original_then_failed_reprocess_keeps_baseline_and_exports_er
     monkeypatch.setattr(
         results, "normalize", lambda *args: (_ for _ in ()).throw(ContractError("new_processing_failed"))
     )
-    monkeypatch.setattr("podgen.runtime.evaluation.audio.reprocess.prepare", lambda *args: m)
+    monkeypatch.setattr("podgen.runtime.recording.reprocess.prepare", lambda *args: m)
     monkeypatch.delenv("TEST_SYNTHESIS_KEY")
     assert reprocess(j, c, cell["cell_id"], "Explicit later processing revision") == "processing_failed"
     summary = export(j, tmp_path / "export")

@@ -18,8 +18,8 @@ from podgen.persistence.read_authorization import (
 )
 from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_publication import append_evaluation_batch
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.source_search_access import IndexAccess
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.source_search_access import IndexAccess
 from tests.episode_production_support import setup_episode
 
 
@@ -54,7 +54,7 @@ def test_episode_reader_role_is_local_to_the_joined_actor_project_and_snapshot(
 @pytest.mark.parametrize("boundary", ["archive", "index"])
 def test_locked_role_is_not_selected_again_in_same_transaction(repo, scope, boundary):
     project, _ = scope
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
     repo.append_runtime(project, ref, dict(synthetic=True))
     roles = []
@@ -150,7 +150,7 @@ def test_unlocked_membership_cannot_survive_an_unknown_mutation(repo, scope):
 @pytest.mark.parametrize("withdrawal", ["missing", "demotion"])
 def test_next_transaction_observes_missing_or_demoted_locked_member(repo, scope, boundary, withdrawal):
     project, _ = scope
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
     repo.append_runtime(project, ref, dict(synthetic=True))
 
@@ -185,7 +185,7 @@ def test_episode_reads_and_writes_recheck_membership_across_interfaces(repo, sco
     config, *_ = setup_episode(repo, scope, producer, monkeypatch)
     episode = ProductionJournal(repo, project, config.run_id)
     episode.prepare(config)
-    writing = EvaluationJournal(repo, project)
+    writing = WritingJournal(repo, project)
     web = WebStore(repo, project)
     for role in ("viewer", "operator", "editor", "evaluator", "owner"):
         with repo.database.transaction() as tx:
@@ -218,7 +218,7 @@ def test_journal_record_checks_replay_and_locked_member_together(repo, scope):
     from podgen.domain.errors import Conflict
 
     project = scope[0]
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     record_id = uuid4()
     statements = []
 

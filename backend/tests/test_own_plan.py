@@ -11,9 +11,9 @@ from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
 from podgen.persistence.repository import Repository
 from podgen.research_writing_cli import main as research_main
-from podgen.runtime.evaluation.contracts import RunFailure, RunLimits
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import RunFailure, RunLimits
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.service import WritingService
 from podgen.writing.materials import load_own_plan_materials
 from tests.own_plan_provider import OwnPlanProvider
 from tests.stage_pause import pause_before_count
@@ -22,9 +22,7 @@ from tests.support.own_plan import own_dataset as own_dataset
 
 
 def execute(data, command, provider):
-    return WritingEvaluation(data[0], lambda profile: provider, legacy_offline_transport=provider).run(
-        command
-    )
+    return WritingService(data[0], lambda profile: provider, legacy_offline_transport=provider).run(command)
 
 
 @pytest.mark.parametrize("case", ["gps-clock", "snow-pump"])
@@ -36,8 +34,8 @@ def test_ordinary_cli_new_plan_revision_review_exact_delivery_and_export(
     command = command_for(own_dataset, case)
     monkeypatch.setenv("PODGEN_DATABASE_URL", repo.database.engine.url.render_as_string(hide_password=False))
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *args, **kwargs: provider)
-    from podgen.runtime.evaluation.contracts import WritingRunCommand as RunCommand
-    from podgen.runtime.evaluation.service import WritingEvaluation as Evaluation
+    from podgen.runtime.editorial.contracts import WritingRunCommand as RunCommand
+    from podgen.runtime.editorial.service import WritingService as Evaluation
 
     class OfflineLegacyCommand(RunCommand):
         input_contract: str = "legacy-author-materials/1"
@@ -45,7 +43,7 @@ def test_ordinary_cli_new_plan_revision_review_exact_delivery_and_export(
     monkeypatch.setattr(writing_cli, "WritingRunCommand", OfflineLegacyCommand)
     monkeypatch.setattr(
         writing_cli,
-        "WritingEvaluation",
+        "WritingService",
         lambda repo, factory: Evaluation(repo, factory, legacy_offline_transport=provider),
     )
     args = [
@@ -88,7 +86,7 @@ def test_ordinary_cli_new_plan_revision_review_exact_delivery_and_export(
         "review",
         "revise",
     ]
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     revised = journal.output(journal.invocation(command.run_id, "plan-revise"))["output"]
     payloads = [json.loads(r["input"][0]["content"][0]["text"]) for r in provider.requests]
     assert payloads[1]["candidate_plan"] != revised
@@ -134,7 +132,7 @@ def test_planning_blocks_preserve_outputs_and_never_start_writer(
         with pytest.raises(RunFailure, match=code):
             execute(own_dataset, command, provider)
     assert len(provider.requests) == expected_calls
-    journal = EvaluationJournal(own_dataset[0], command.project_id)
+    journal = WritingJournal(own_dataset[0], command.project_id)
     assert journal.run(command.run_id)["status"] == "needs_attention"
     assert journal.invocation(command.run_id, "draft") is None
     if deficit:
@@ -202,14 +200,14 @@ def test_selector_never_opens_fixed_plan_and_ref_aliases_have_no_fallback(own_da
 
 
 def test_partial_resume_uses_exact_saved_plan_and_pinned_prompts(own_dataset, monkeypatch):
-    from podgen.runtime.evaluation import manifest as manifest_module
+    from podgen.runtime.editorial import manifest as manifest_module
 
     command = command_for(own_dataset)
     provider = OwnPlanProvider()
 
     with pause_before_count(command.run_id, "plan-review-revised"):
         execute(own_dataset, command, provider)
-    journal = EvaluationJournal(own_dataset[0], command.project_id)
+    journal = WritingJournal(own_dataset[0], command.project_id)
     saved = journal.request(journal.invocation(command.run_id, "plan-review-revised"))
     manifest = journal.manifest(command.run_id)
     monkeypatch.setattr(
@@ -249,7 +247,7 @@ def test_lost_planning_acknowledgement_blocks_a_second_paid_submission(own_datas
     provider.on_submit = None
     with pytest.raises(RunFailure, match="submission_acknowledgement_unknown"):
         execute(own_dataset, command, provider)
-    journal = EvaluationJournal(own_dataset[0], command.project_id)
+    journal = WritingJournal(own_dataset[0], command.project_id)
     attempts = journal.attempts(command.run_id, "plan-revise")
     assert [(row["attempt_kind"], row["status"]) for row in attempts] == [("role", "outcome_unknown")]
     assert [r["metadata"]["podgen_stage"] for r in provider.requests] == [
@@ -294,19 +292,19 @@ def test_a_prepared_review_cannot_be_rebound_to_a_changed_candidate(own_dataset,
     provider.on_count = stop_before_review
     with pytest.raises(KeyboardInterrupt):
         execute(own_dataset, command, provider)
-    journal = EvaluationJournal(own_dataset[0], command.project_id)
+    journal = WritingJournal(own_dataset[0], command.project_id)
     original = journal.invocation(command.run_id, "plan")
     altered = journal.output(original)
     altered["output"]["plan"]["main_question"] += " SYNTHETIC substituted version."
     # Simulate a corrupt read. A second completion cannot overwrite the immutable entry.
-    read = EvaluationJournal.output
+    read = WritingJournal.output
 
     def substituted(self, invocation):
         if invocation["invocation_id"] == original["invocation_id"]:
             return altered
         return read(self, invocation)
 
-    monkeypatch.setattr(EvaluationJournal, "output", substituted)
+    monkeypatch.setattr(WritingJournal, "output", substituted)
     provider.on_count = None
     with pytest.raises(ContractError, match="planning_request_binding_mismatch"):
         execute(own_dataset, command, provider)
@@ -338,14 +336,14 @@ def test_legacy_selector_omits_fixed_text_but_execution_authorizes_the_whole_sta
 
 def test_access_withdrawal_closes_all_planning_archives(own_dataset):
     from podgen.domain.contracts.common import BlobRef
-    from podgen.runtime.evaluation.planning import clearance_ref
+    from podgen.runtime.editorial.planning import clearance_ref
     from tests.authorization_helpers import withdraw_blob
 
     repo, project, report, _, _ = own_dataset
     command = command_for(own_dataset)
     provider = OwnPlanProvider(decisions=("accept", "accept"))
     execute(own_dataset, command, provider)
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     protected = [clearance_ref(command.run_id)]
     raw = []
     for stage in ("plan", "plan-review"):

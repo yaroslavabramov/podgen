@@ -8,9 +8,9 @@ from uuid import UUID
 
 import pytest
 
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.request_payload import request_payload
 from podgen.writing import fact_context
 from podgen.writing.source_signatures import signature_evidence
 from tests.signature_cases import materials_for
@@ -23,7 +23,7 @@ def test_v1_bytes_stay_identical_and_v2_supports_only_the_cited_cards(monkeypatc
     _, _, _, current = release_before_reading_audit(monkeypatch, materials, profile)
     assert current[fact_context.KEY] == fact_context.SIGNATURE_VERSION
     # Reconstruct the released pre-tools pair. Hash fixtures represent those exact historical requests.
-    from podgen.runtime.evaluation.role_schema import response_schema
+    from podgen.runtime.editorial.role_schema import response_schema
     from podgen.writing.model_references import bind_schema, run_references
 
     current.pop("source_tool_contract")

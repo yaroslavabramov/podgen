@@ -9,11 +9,11 @@ import pytest
     "mode", ["locator", "affected", "several_selectors", "context_only", "renumbered", "long"]
 )
 def test_retained_h_compaction_has_exact_optional_read_and_preserves_backend(monkeypatch, mode):
-    from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
+    from podgen.runtime.editorial.reading_audit.recheck_evidence import compact
     from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
-    from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
+    from podgen.runtime.editorial.reading_audit.evidence import current_catalog
 
     value = deepcopy(current_catalog(journal, root, materials, index, corpus)["E1"])
     if mode == "several_selectors":
@@ -63,8 +63,8 @@ def test_retained_h_compaction_has_exact_optional_read_and_preserves_backend(mon
 
 
 def test_absent_read_source_keeps_full_evidence_even_when_selector_is_unique(monkeypatch):
-    from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
-    from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
+    from podgen.runtime.editorial.reading_audit.evidence import current_catalog
+    from podgen.runtime.editorial.reading_audit.recheck_evidence import compact
     from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
@@ -84,8 +84,8 @@ def test_long_optional_read_uses_normal_pagination_to_the_original_range_end():
     from uuid import uuid4
 
     from podgen.domain.contracts.common import RuntimeRef
-    from podgen.runtime.evaluation.reading_audit.evidence import snapshots
-    from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
+    from podgen.runtime.editorial.reading_audit.evidence import snapshots
+    from podgen.runtime.editorial.reading_audit.recheck_evidence import compact
     from podgen.writing.source_tools import SourceCorpus
     from tests.support.frozen_source_tools import materials
 
@@ -116,8 +116,8 @@ def test_long_optional_read_uses_normal_pagination_to_the_original_range_end():
 def test_unavailable_source_in_current_tool_scope_stays_inline(monkeypatch):
     from types import SimpleNamespace as NS
 
-    from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
-    from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
+    from podgen.runtime.editorial.reading_audit.evidence import current_catalog
+    from podgen.runtime.editorial.reading_audit.recheck_evidence import compact
     from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
@@ -142,8 +142,8 @@ def test_unavailable_source_in_current_tool_scope_stays_inline(monkeypatch):
 
 def test_new_contract_does_not_turn_ambiguous_packet_h_into_a_source_read(monkeypatch):
     from podgen.domain.errors import ContractError
-    from podgen.runtime.evaluation.reading_audit import evidence
-    from podgen.runtime.evaluation.reading_audit.lifecycle import _locator
+    from podgen.runtime.editorial.reading_audit import evidence
+    from podgen.runtime.editorial.reading_audit.lifecycle import _locator
     from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
@@ -157,8 +157,8 @@ def test_new_contract_does_not_turn_ambiguous_packet_h_into_a_source_read(monkey
 def test_bounded_recheck_keeps_contested_text_within_budget_and_sends_each_passage_once(monkeypatch):
     import json
 
-    from podgen.runtime.evaluation.reading_audit.evidence import current_catalog
-    from podgen.runtime.evaluation.reading_audit.recheck_evidence import compact
+    from podgen.runtime.editorial.reading_audit.evidence import current_catalog
+    from podgen.runtime.editorial.reading_audit.recheck_evidence import compact
     from tests.support.reading_audit_evidence import catalog
 
     materials, corpus, root, _, _, journal, index = catalog(monkeypatch)

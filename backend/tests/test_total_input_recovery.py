@@ -8,12 +8,12 @@ import httpx2
 import pytest
 
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.recovery import authorize_recovery
-from podgen.runtime.evaluation.source_tool_trace import successful_read_passages
-from podgen.runtime.evaluation.total_input_recovery import authorize_total_input_retry, effective_ceiling
-from podgen.runtime.evaluation.usage import attempt_usage
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.recovery import authorize_recovery
+from podgen.runtime.editorial.source_tool_trace import successful_read_passages
+from podgen.runtime.editorial.total_input_recovery import authorize_total_input_retry, effective_ceiling
+from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.writing_cli import parser
 from tests.support.source_tool_recovery import invoke, prepare

@@ -8,8 +8,8 @@ from podgen.audio.fidelity.alignment import COMPOUND_RULE, INTEGER_RULE, align, 
 from podgen.audio.fidelity.context import expected_range
 from podgen.audio.fidelity.contracts import CandidateReport, CandidateReportV5, validate_report
 from podgen.audio.fidelity.tokens import expected_tokens, tokens
-from podgen.runtime.evaluation.audio.fidelity.processing import revisions
-from podgen.runtime.evaluation.audio.fidelity.service import reprocess, run
+from podgen.runtime.recording.fidelity.processing import revisions
+from podgen.runtime.recording.fidelity.service import reprocess, run
 from tests.support.audio_fidelity_candidates import recognition, report
 from tests.support.audio_fidelity_evaluation import ASR, setup
 

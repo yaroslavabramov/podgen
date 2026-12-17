@@ -10,13 +10,13 @@ import pytest
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import streaming_profile
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.source_tool_contract import bind, from_manifest
-from podgen.runtime.evaluation.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.runtime.models.search_argument_errors import KEY, VERSION
+from podgen.runtime.requests.source_tool_contract import bind, from_manifest
 from podgen.writing.source_tools import SourceCorpus
 from tests.source_search_support import TinyModels
 from tests.support.research_material_resolver import fixture
@@ -28,7 +28,7 @@ def test_foreign_version_returns_tool_error_and_model_corrects_next_call(repo, s
     materials, _, _, _ = fixture(repo, scope, producer, monkeypatch)
     monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: TinyModels())
     index = StreamingSearchIndex(
-        EvaluationJournal(repo, scope[0]), materials.shared_ref, streaming_profile(), run_id=uuid4()
+        WritingJournal(repo, scope[0]), materials.shared_ref, streaming_profile(), run_id=uuid4()
     )
     corpus = SourceCorpus(materials, retrieval=streaming_profile(), index=index)
     first_args = dict(query="mechanism", within=None, offset=0, result_version=None, aliases_of=None)

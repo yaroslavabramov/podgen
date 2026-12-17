@@ -7,12 +7,12 @@ import httpx2
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.source_tool_contract import create, from_manifest
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.openai_provider import OpenAIProvider
+from podgen.runtime.requests.source_tool_contract import create, from_manifest
 from tests.support.source_tool_runtime import call, final, setup
 
 

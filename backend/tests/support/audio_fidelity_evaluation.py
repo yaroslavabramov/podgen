@@ -5,9 +5,9 @@ from uuid import uuid4
 
 from podgen.audio.fidelity.tokens import tokens
 from podgen.audio.http import HttpReceipt
-from podgen.runtime.evaluation.audio.attempts import execute
-from podgen.runtime.evaluation.audio.attempts import prefix as sample_prefix
-from podgen.runtime.evaluation.audio.fidelity.contracts import FidelityConfig
+from podgen.runtime.recording.attempts import execute
+from podgen.runtime.recording.attempts import prefix as sample_prefix
+from podgen.runtime.recording.fidelity.contracts import FidelityConfig
 from tests.support.audio_evaluation import Transport as SpeechTransport
 from tests.support.audio_evaluation import fixture
 

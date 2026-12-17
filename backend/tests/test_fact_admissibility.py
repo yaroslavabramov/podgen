@@ -6,7 +6,7 @@ from copy import deepcopy
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.reading_cycle import combine
+from podgen.runtime.editorial.reading_cycle import combine
 from podgen.writing.reading_audit.admissibility import carry_retained
 from podgen.writing.reading_audit.consistency import (
     ADMISSIBILITY_VERSION,

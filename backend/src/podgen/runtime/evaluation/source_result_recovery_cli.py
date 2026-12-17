@@ -4,8 +4,8 @@ import json
 from uuid import UUID
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.runtime.editorial.journal import WritingJournal
 
-from .journal import EvaluationJournal
 from .source_result_recovery import recover
 
 
@@ -35,7 +35,7 @@ def execute(args, repo):
 
 
 def export_prepared(repo, project, outcome, folder):
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     reference = RuntimeRef.model_validate(outcome["next_request_ref"])
     record = journal.read(reference)
     directory = folder / str(reference.record_id)

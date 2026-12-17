@@ -13,12 +13,12 @@ from podgen.persistence.database import Database
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
 from podgen.persistence.text_projections import text_projections
-from podgen.runtime.evaluation.contracts import RunFailure, RunLimits, WritingRunCommand
-from podgen.runtime.evaluation.credit_recovery import recovery_hint
+from podgen.runtime.editorial.contracts import RunFailure, RunLimits, WritingRunCommand
+from podgen.runtime.editorial.credit_recovery import recovery_hint
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.openai_provider import OpenAIProvider
 
@@ -108,7 +108,7 @@ def parser(*, research=False):
     run.add_argument("--max-script-revisions", type=int, choices=[0, 1, 2], default=2)
     run.add_argument("--initial-script-ref", help="Saved complete script RuntimeRef JSON or @file")
     run.add_argument("--repeat-index", type=int, default=0)
-    from podgen.runtime.evaluation.wire_budget import PRODUCTION_RUN_LIMITS
+    from podgen.runtime.editorial.wire_budget import PRODUCTION_RUN_LIMITS
 
     run.add_argument(
         "--max-total-input-tokens",
@@ -226,16 +226,14 @@ def main(argv=None, *, research=False):
             print(json.dumps(execute(args, repo, wire_ref), ensure_ascii=False))
             return 0
         if args.command == "accepted-plan-export":
-            from podgen.runtime.evaluation.reusable_plan import export_plan_ref
+            from podgen.runtime.editorial.reusable_plan import export_plan_ref
 
-            result = export_plan_ref(EvaluationJournal(repo, args.project), args.run_id).model_dump(
-                mode="json"
-            )
+            result = export_plan_ref(WritingJournal(repo, args.project), args.run_id).model_dump(mode="json")
             args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
             print(json.dumps(result))
             return 0
         if args.command == "script-import":
-            from podgen.runtime.evaluation.script_import import import_script
+            from podgen.runtime.editorial.script_import import import_script
 
             ref = import_script(repo, args.project, args.file.read_bytes())
             args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -277,7 +275,7 @@ def main(argv=None, *, research=False):
                 json.dumps(export_run(repo, args.project, args.run_id, args.export_dir), ensure_ascii=False)
             )
             return 0
-        journal = EvaluationJournal(repo, args.project)
+        journal = WritingJournal(repo, args.project)
         if args.command == "resume":
             data = journal.manifest(args.run_id)["command"]
             command = WritingRunCommand.model_validate(
@@ -358,7 +356,7 @@ def main(argv=None, *, research=False):
             flush=True,
         )
         try:
-            result = WritingEvaluation(repo, provider).run(
+            result = WritingService(repo, provider).run(
                 command,
                 stop_after_plan=args.stop_after_plan,
                 repair_review_anchors=getattr(args, "repair_review_anchors", False),

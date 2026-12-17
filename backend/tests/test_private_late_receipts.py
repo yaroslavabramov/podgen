@@ -13,11 +13,11 @@ from podgen.persistence.database import query
 from podgen.persistence.private_journal.accounting import effective
 from podgen.persistence.private_journal.contracts import operation_id
 from podgen.persistence.private_journal.state import head
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.technical_recovery import evidence, validate_retry
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.technical_recovery import evidence, validate_retry
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from tests.support.model_step_publication import run, setup
 
@@ -119,7 +119,7 @@ def _case(repo, scope, child_status):
 
 
 def test_active_receipts_reuse_head_without_lookup_and_keep_observation_sequence(repo, scope, monkeypatch):
-    from podgen.runtime.evaluation import checkpoint_receipts
+    from podgen.runtime.editorial import checkpoint_receipts
 
     journal, root, _, _, _, _, manifest, profile, limits, _ = setup(repo, scope)
     calls = dict(count=0, submit=0)
@@ -182,7 +182,7 @@ def test_late_parent_receipts_settle_exact_charge_and_preserve_child(repo, scope
         journal.event(parent, "late_parent_probe", data=dict(index=index))
         assert _coordinator(head(repo, scope[0], parent["run_id"])) == _coordinator(before)
     assert case.calls == calls
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     rows = fresh.attempts(parent["run_id"], "draft")
     assert rows[-1] == case.child
     assert rows[0]["status"] == "outcome_unknown" and rows[0]["provider_response_id"] is None
@@ -218,7 +218,7 @@ def test_late_parent_overflow_preserves_child_and_raw_receipt(repo, scope):
     after = head(repo, scope[0], case.parent["run_id"])
     assert _coordinator(after) == _coordinator(before)
     assert after["accounting"] == before["accounting"]
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     assert fresh.invocation(case.parent["run_id"], "draft") == case.child
     events = fresh.events(case.parent)
     ref = RuntimeRef(record_kind="tool_execution", record_id=events[-1]["record_id"])
@@ -255,7 +255,7 @@ def test_empty_physical_observation_preserves_warm_and_cold_status(repo, scope, 
     assert _coordinator(head(repo, scope[0], root["run_id"])) == _coordinator(before)
     cached, _ = journal.execution.current_physical(root["run_id"], root["invocation_id"], 0)
     assert cached["status"] == status
-    fresh = EvaluationJournal(repo, scope[0])
+    fresh = WritingJournal(repo, scope[0])
     restored = fresh.invocation(root["run_id"], "draft")
     assert restored["status"] == status
     assert model_turns.rows(fresh, restored)[0]["status"] == status

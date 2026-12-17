@@ -5,7 +5,7 @@ import json
 import pytest
 
 from podgen import writing_cli
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing.behavior import BehaviorProfile
 from tests.stage_pause import pause_before_count
 from tests.support.craft_reference import reference_resource
@@ -21,7 +21,7 @@ def test_native_reference_is_immutable_in_run_preview_and_resume(own_dataset, tm
     prefix, _, options, _, ref = prepare(own_dataset, "snow-pump", tmp_path, monkeypatch)
     options["review_mode"] = "independent-readings/1"
     if mode != "current":
-        original = EvaluationJournal.create_run
+        original = WritingJournal.create_run
 
         def old(journal, command, manifest):
             manifest.pop("revision_context_contract")
@@ -29,12 +29,12 @@ def test_native_reference_is_immutable_in_run_preview_and_resume(own_dataset, tm
                 manifest.pop("craft_reference")
             return original(journal, command, manifest)
 
-        monkeypatch.setattr(EvaluationJournal, "create_run", old)
+        monkeypatch.setattr(WritingJournal, "create_run", old)
     provider = EditingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     with pause_before_count(options["run_id"], "revise-1"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     manifest = journal.manifest(options["run_id"])
     assert ("craft_reference" in manifest) == (mode != "before_reference")
     assert ("revision_context_contract" in manifest) == (mode == "current")
@@ -105,7 +105,7 @@ def test_read_only_imported_script_run_does_not_load_an_author_reference(own_dat
     provider = ReadingProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     assert invoke(prefix, "run", **options) == 0
-    manifest = EvaluationJournal(own_dataset[0], own_dataset[1]).manifest(options["run_id"])
+    manifest = WritingJournal(own_dataset[0], own_dataset[1]).manifest(options["run_id"])
     assert "craft_reference" not in manifest
     assert [body["metadata"]["podgen_stage"] for body in provider.requests] == [
         "reader-review",

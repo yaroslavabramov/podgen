@@ -9,15 +9,15 @@ import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.contracts import RunFailure
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
-from podgen.runtime.evaluation.technical_recovery import (
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.contracts import RunFailure
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.technical_recovery import (
     authorize_technical_recovery,
     resume_current,
     validate_retry,
 )
-from podgen.runtime.evaluation.usage import attempt_usage
+from podgen.runtime.editorial.usage import attempt_usage
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.source_tool_runtime_support import MemoryJournal

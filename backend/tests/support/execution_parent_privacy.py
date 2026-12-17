@@ -15,7 +15,7 @@ from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind, refresh
 from podgen.persistence.execution.live import authorize
 from podgen.persistence.read_authorization import authorized_read
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.factories import Factory
 from tests.support.legacy_execution.objects import OwnedBlob
 from tests.support.legacy_execution.store import append
@@ -24,7 +24,7 @@ from tests.support.legacy_execution.store import append
 class SavedExchange:
     def __init__(self, repo, project, run_id, bound):
         self.repo, self.project, self.run_id, self.bound = repo, project, run_id, bound
-        self.journal = EvaluationJournal(repo, project)
+        self.journal = WritingJournal(repo, project)
 
     def owned(self, body):
         blob = self.repo.save_blob(self.project, io.BytesIO(body), "application/json")

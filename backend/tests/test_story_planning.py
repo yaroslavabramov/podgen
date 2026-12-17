@@ -2,8 +2,8 @@ import json
 from uuid import UUID
 
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.request_payload import request_payload
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.request_payload import request_payload
 from podgen.writing import story_planning
 from podgen.writing.hosts import ShowHosts
 from podgen.writing.prompts.composition import research
@@ -20,7 +20,7 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
     prepare(repo, scope[0], config)
     result = runner.run()
     assert result["status"] == "assembled", result.get("error_code")
-    manifest = EvaluationJournal(repo, scope[0]).manifest(UUID(runner.progress["writing_run_id"]))
+    manifest = WritingJournal(repo, scope[0]).manifest(UUID(runner.progress["writing_run_id"]))
     assert manifest[story_planning.KEY] == story_planning.VERSION
     assert manifest["supplemental_research"] == "line-research/5"
 

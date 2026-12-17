@@ -7,10 +7,10 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import AccessDenied
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.operation_guard import OperationGuard
-from podgen.runtime.evaluation.profiles import create_profile
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.operation_guard import OperationGuard
+from podgen.runtime.editorial.profiles import create_profile
 from tests.authorization_helpers import withdraw_blob
 from tests.support.research_material_resolver import fixture
 
@@ -21,7 +21,7 @@ def test_boundary_reauthorizes_frozen_references_without_rebuilding_materials(
 ):
     materials, _, _, _ = fixture(repo, scope, producer, monkeypatch)
     project, _ = scope
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     blob = repo.save_blob(project, io.BytesIO(b"fixed immutable plan"), "text/plain")
     owner = repo.create(
         project,
@@ -74,7 +74,7 @@ def test_boundary_reauthorizes_frozen_references_without_rebuilding_materials(
 
 def test_manifest_reuses_bound_profile_and_rejects_substitution(repo, scope):
     from podgen.domain.errors import ContractError
-    from podgen.runtime.evaluation.contracts import run_manifest_ref
+    from podgen.runtime.editorial.contracts import run_manifest_ref
     from tests.support.model_step_publication import create_run
 
     journal, command, _ = create_run(repo, scope)

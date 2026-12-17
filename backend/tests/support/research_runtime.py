@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import httpx2
 
-from podgen.runtime.evaluation.source_tool_contract import create
-from podgen.runtime.evaluation.wire_budget import MODEL_WINDOW_BUDGET
+from podgen.runtime.editorial.wire_budget import MODEL_WINDOW_BUDGET
+from podgen.runtime.requests.source_tool_contract import create
 from tests.support.source_tool_runtime import call as call
 from tests.support.source_tool_runtime import final as final
 from tests.support.source_tool_runtime import setup

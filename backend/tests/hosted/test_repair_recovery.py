@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from podgen.audio.http import HttpReceipt
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.audio.local_replacement.contracts import prefix
+from podgen.runtime.recording.local_replacement.contracts import prefix
 from podgen.web.contracts import HostedCommandInput
 from tests.support.web_worker import saved
 

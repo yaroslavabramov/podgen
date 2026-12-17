@@ -13,13 +13,13 @@ from podgen.domain.errors import ContractError
 from podgen.research.hosted.contracts import EXA_AGENT, LINE_SYNTHESIS
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.line import pinning
-from podgen.runtime.evaluation import model_turns
-from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
+from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.evaluation.fact_source_experiment.measurements import MeasuredObjects, Measurements
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.service import WritingEvaluation
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.research_material_provider import ResearchProvider
@@ -136,7 +136,7 @@ def test_research_credit_resume_persists_full_audit_and_replays_without_provider
             response["output"][0]["content"][0]["text"] = json.dumps(value)
         return httpx2.Response(200, json=response)
 
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
 
     class LocalWriter:
         def count(self, body):
@@ -157,7 +157,7 @@ def test_research_credit_resume_persists_full_audit_and_replays_without_provider
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
         local = OpenAIProvider("offline-test-secret-unique", http_client=client)
-        evaluation = WritingEvaluation(
+        evaluation = WritingService(
             repo,
             lambda profile: (
                 local

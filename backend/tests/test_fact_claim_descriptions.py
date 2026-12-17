@@ -1,6 +1,6 @@
 """The claim-first task is fact-only and retains the canonical feedback model."""
 
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.fact_context import SCHEMA_VERSION
 from podgen.writing.fact_review import feedback_model
 from podgen.writing.revision.contracts import FACT_VERSION

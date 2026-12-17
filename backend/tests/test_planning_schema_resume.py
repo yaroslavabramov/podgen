@@ -4,11 +4,11 @@ import pytest
 
 from podgen import writing_cli
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation import manifest as manifest_module
-from podgen.runtime.evaluation import service as service_module
-from podgen.runtime.evaluation.contracts import WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial import manifest as manifest_module
+from podgen.runtime.editorial import service as service_module
+from podgen.runtime.editorial.contracts import WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences, bind_schema
 from podgen.writing.projection_versions import CURRENT, V5, V6, V7
@@ -26,7 +26,7 @@ def test_pending_planning_schema_is_pinned_and_drift_still_blocks_resume(
 ):
     prefix, _, options, _, data, _, _, _, _, _ = admitted(legacy(), own_dataset, tmp_path, monkeypatch)
     refs = ModelReferences.create(EditorialInput.model_validate(data))
-    original = EvaluationJournal.create_run
+    original = WritingJournal.create_run
 
     def frozen(journal, command, manifest):
         assert manifest["role_projection_version"] == CURRENT
@@ -51,19 +51,19 @@ def test_pending_planning_schema_is_pinned_and_drift_still_blocks_resume(
         }
         return original(journal, command, manifest)
 
-    monkeypatch.setattr(EvaluationJournal, "create_run", frozen)
+    monkeypatch.setattr(WritingJournal, "create_run", frozen)
     provider = RecoveryProvider(refs, EditorialInput.model_validate(data), "pending")
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     with pause_before_count(options["run_id"], "plan-revise"):
         invoke(prefix, "run", **options)
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     saved_manifest = journal.manifest(options["run_id"])
     assert "reader_review_schema_version" not in saved_manifest
     pending = journal.request(journal.invocation(options["run_id"], "plan-revise"))
     assert pending["text"]["format"]["schema"] == saved_manifest["response_schemas"]["plan-revise"]
     call_count = len(provider.requests)
 
-    from podgen.runtime.evaluation import role_schema
+    from podgen.runtime.editorial import role_schema
 
     def drift(stage, contract, **kwargs):
         schema = response_schema(stage, contract, **kwargs)
@@ -76,7 +76,7 @@ def test_pending_planning_schema_is_pinned_and_drift_still_blocks_resume(
     monkeypatch.setattr(role_schema, "response_schema", drift)
     command = WritingRunCommand.model_validate(saved_manifest["command"])
     with pytest.raises(Conflict, match="role_output_contract_changed"):
-        service_module.WritingEvaluation(own_dataset[0], lambda _: provider).run(command)
+        service_module.WritingService(own_dataset[0], lambda _: provider).run(command)
     assert len(provider.requests) == call_count
     monkeypatch.setattr(role_schema, "response_schema", response_schema)
     monkeypatch.setattr(

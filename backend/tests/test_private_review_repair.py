@@ -7,11 +7,11 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.evaluation.contracts import RunFailure, WritingRunCommand
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.request_payload import request_payload
-from podgen.runtime.evaluation.review_repair import prepare_anchor_repair
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.review_repair import prepare_anchor_repair
+from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import WireReply
 from tests.episode_production_support import setup_episode
 from tests.research_material_provider import ResearchProvider
@@ -61,7 +61,7 @@ def test_same_process_native_repair_reuses_binding_and_keeps_original_response(
     prepare(repo, scope[0], config)
     result = runner.run()
     assert result["status"] == "assembled"
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     run_id = UUID(result["progress"]["writing_run_id"])
     original, repair = journal.attempts(run_id, "reader-review")
     assert original["status"] == "validation_failed" and original["provider_response_id"]
@@ -89,7 +89,7 @@ def test_same_process_native_repair_reuses_binding_and_keeps_original_response(
         pytest.fail("cold replay must not construct a provider or repeat the rejected review")
 
     command = WritingRunCommand.model_validate(journal.manifest(run_id)["command"])
-    assert WritingEvaluation(repo, forbidden).run(command)["review_status"] == "keep"
+    assert WritingService(repo, forbidden).run(command)["review_status"] == "keep"
 
     # A stale descriptor still resolves to the same existing repair. A crossed
     # request identity never gains eligibility by reloading a different row.

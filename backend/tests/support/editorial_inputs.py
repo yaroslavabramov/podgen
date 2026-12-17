@@ -8,7 +8,7 @@ import pytest
 
 from podgen.domain.canonical import digest
 from podgen.persistence.editorial_documents import import_document
-from podgen.runtime.evaluation.editorial_inputs import import_fixed, import_shared
+from podgen.runtime.editorial.editorial_inputs import import_fixed, import_shared
 
 ROOT = Path(__file__).resolve().parents[3]
 

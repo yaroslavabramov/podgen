@@ -8,8 +8,8 @@ from podgen.domain import cost_budget
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.providers import model_provider
-from podgen.runtime.evaluation.contracts import RunLimits, WritingRunCommand
-from podgen.runtime.evaluation.service import WritingEvaluation
+from podgen.runtime.editorial.contracts import RunLimits, WritingRunCommand
+from podgen.runtime.editorial.service import WritingService
 from podgen.web.auditions import story
 from podgen.web.casting.compilation import compile_production, normalize, semantics
 from podgen.writing.behavior import resolve_behavior
@@ -51,7 +51,7 @@ def identity(preset, settings):
             ),
         ]
     )
-    from podgen.runtime.evaluation.recording_contract import WIRE, prompt_roles
+    from podgen.runtime.editorial.recording_contract import WIRE, prompt_roles
     from podgen.writing.prompts.composition import read
 
     roles = ("record-teller", "record-listener")
@@ -123,7 +123,7 @@ def prepare(store, config, body, voices):
             max_total_input_tokens=196608, max_total_output_tokens=65536, max_elapsed_seconds=600
         ),
     )
-    manifest = WritingEvaluation(store.repo, model_provider).prepare(command)
+    manifest = WritingService(store.repo, model_provider).prepare(command)
     budget = cost_budget.active(manifest)
     if budget is None:
         raise ContractError("audition_price_unavailable")

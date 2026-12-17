@@ -5,8 +5,7 @@ from dataclasses import dataclass, replace
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.contracts.configuration import ModelProfile
 from podgen.domain.errors import Conflict
-
-from .compiler import materials_hash
+from podgen.runtime.requests.compiler import materials_hash
 
 
 @dataclass(frozen=True)
@@ -37,7 +36,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
         from podgen.research.materials.catalog import restore
 
         materials.runtime_admissions[:] = restore(journal, run_id, materials)
-        from .research_annex import restore as restore_annex
+        from podgen.runtime.editorial.research_annex import restore as restore_annex
 
         restore_annex(journal, run_id, materials, manifest)
     if materials_hash(materials.as_payload()) != manifest["materials_hash"]:
@@ -53,8 +52,8 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
     plan = attach_plan(PreviewSnapshot(manifest, instructions), journal, generation, run_id, stage)
     if plan is not None:
         return plan
-    from .reading_workflow import base_stage
-    from .script_revision import enabled
+    from podgen.runtime.editorial.reading_workflow import base_stage
+    from podgen.runtime.editorial.script_revision import enabled
 
     script, composition = None, None
     if base_stage(stage) == "revise" and enabled(manifest):
@@ -73,13 +72,13 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
                     record_kind="tool_execution", record_id=previous["output_record_id"]
                 ).model_dump(mode="json")
         if source is not None:
-            from .revision_invocation import source_state
+            from podgen.runtime.editorial.revision_invocation import source_state
 
             script = journal.read(RuntimeRef.model_validate(source))["output"]
             composition = source_state(journal, source, script)
+    from podgen.runtime.editorial import recheck_source
     from podgen.writing.revision import verification
 
-    from . import recheck_source
     from .planning_continuation.preview import attach
 
     comparison = None
@@ -92,10 +91,10 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
 
     fact_plan = None
     if base_stage(stage) == "fact-review" and manifest.get(KEY) == SCENE_VERSION:
-        from .plan_clearance import verify_clearance
+        from podgen.runtime.editorial.plan_clearance import verify_clearance
 
         if manifest.get("editorial_continuation"):
-            from .editorial_continuation.source import own_plan
+            from podgen.runtime.editorial.editorial_continuation.source import own_plan
 
             fact_plan = own_plan(journal, manifest)["accepted_plan"]
         else:
@@ -109,8 +108,8 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
     if enabled(manifest.get("source_tool_contract"), stage):
         invocation = journal.invocation(run_id, stage)
         if invocation is not None:
-            from .request_payload import request_payload
-            from .source_tool_trace import commission_invocation
+            from podgen.runtime.editorial.request_payload import request_payload
+            from podgen.runtime.editorial.source_tool_trace import commission_invocation
 
             view = request_payload(journal.request(commission_invocation(journal, invocation))).get(
                 "research_results"

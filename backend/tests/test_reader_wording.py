@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.projection_versions import V1, V2, V3, V4, V5, V6, V7, V8
 from podgen.writing.prompts import load_reading_instructions
 from podgen.writing.reader_schema import V1 as READER_V1

@@ -6,11 +6,11 @@ import pytest
 
 from podgen.audio.http import HttpReceipt, RawAudioTransport
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.evaluation.audio.fidelity.contracts import prefix
-from podgen.runtime.evaluation.audio.fidelity.export import export
-from podgen.runtime.evaluation.audio.fidelity.prepare import prepare
-from podgen.runtime.evaluation.audio.fidelity.processing import revisions
-from podgen.runtime.evaluation.audio.fidelity.service import reprocess, run
+from podgen.runtime.recording.fidelity.contracts import prefix
+from podgen.runtime.recording.fidelity.export import export
+from podgen.runtime.recording.fidelity.prepare import prepare
+from podgen.runtime.recording.fidelity.processing import revisions
+from podgen.runtime.recording.fidelity.service import reprocess, run
 from tests.support.audio_fidelity_candidates import recognition
 from tests.support.audio_fidelity_evaluation import ASR, setup
 

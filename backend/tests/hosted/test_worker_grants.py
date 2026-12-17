@@ -306,8 +306,8 @@ def test_spending_pause_skips_new_jobs_and_their_wakeups_but_keeps_polls(team):
 
 def test_lost_delivery_rolls_back_request_and_intent(team):
     from podgen.domain.dispatch import bind, publishing
-    from podgen.runtime.evaluation.audio.attempts import prefix
-    from podgen.runtime.evaluation.audio.journal import AudioJournal
+    from podgen.runtime.recording.attempts import prefix
+    from podgen.runtime.recording.journal import AudioJournal
     from podgen.web.jobs import DeliveryLost
 
     owner, _, _, q, config = team
@@ -338,7 +338,7 @@ def test_model_intent_checks_editor_grant_after_count_in_the_insert(team):
     from types import SimpleNamespace
 
     from podgen.domain.dispatch import bind
-    from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+    from podgen.runtime.editorial.invocation.gateway import ModelGateway
     from podgen.runtime.models.contracts import WireReply
     from podgen.web.jobs.dispatch import checkpoint
     from tests.support.model_step_publication import run, setup

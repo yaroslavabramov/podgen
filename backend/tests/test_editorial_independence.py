@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 
 from podgen import writing_cli
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing.plan_selection import KEY as PLAN_SELECTION_KEY
 from podgen.writing.plan_selection import VERSION as PLAN_SELECTION_VERSION
 from tests.editorial_boundary import editorial_leaks
@@ -48,7 +48,7 @@ def test_real_ordinary_wire_and_own_candidate_delivery(own_dataset, case, tmp_pa
     for decision in (chosen["plan"]["working_answer"], chosen["plan"]["ending"]["last_moment"]):
         assert decision not in json.dumps(provider.pre_generation, ensure_ascii=False)
     assert json.loads((tmp_path / "export/plan.json").read_text())["output"] == chosen
-    journal = EvaluationJournal(own_dataset[0], own_dataset[1])
+    journal = WritingJournal(own_dataset[0], own_dataset[1])
     assert journal.output(journal.invocation(own["run_id"], "plan"))["output"] == chosen
     assert chosen["limitations"]
     assert set(chosen["plan"]["ending"]) == {"last_moment", "why_end_here", "promises_to_close"}

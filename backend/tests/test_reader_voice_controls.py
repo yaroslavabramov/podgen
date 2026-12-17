@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from podgen.domain.canonical import digest
-from podgen.runtime.evaluation.role_schema import response_schema
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing.projection_versions import V8
 from podgen.writing.reader_schema import feedback_model
 from podgen.writing.roles import WriteOutput

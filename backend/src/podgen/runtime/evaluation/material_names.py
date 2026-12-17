@@ -5,7 +5,7 @@ from collections import Counter
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.contracts import run_manifest_ref
+from podgen.runtime.editorial.contracts import run_manifest_ref
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences
 

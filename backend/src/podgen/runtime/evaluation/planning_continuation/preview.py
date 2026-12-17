@@ -4,13 +4,12 @@ from dataclasses import replace
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-
-from .source import KEY, verify
+from podgen.runtime.editorial.planning_continuation.source import KEY, verify
 
 
 def attach(snapshot, journal, run_id, stage, materials):
     if snapshot.manifest.get(KEY) and stage in ("plan-revise", "plan-review-revised"):
-        from ..contracts import WritingRunCommand
+        from podgen.runtime.editorial.contracts import WritingRunCommand
 
         values = bindings(
             journal,

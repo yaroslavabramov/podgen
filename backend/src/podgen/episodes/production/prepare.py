@@ -4,7 +4,7 @@ from podgen.domain.contracts.common import ArtifactRef
 from podgen.persistence.repository import Repository
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import prepare as prepare_research
-from podgen.runtime.evaluation.profiles import load_profiles
+from podgen.runtime.editorial.profiles import load_profiles
 from podgen.sources.acquisition.profile import load_profile as acquisition_profile
 from podgen.writing.behavior import resolve_behavior
 

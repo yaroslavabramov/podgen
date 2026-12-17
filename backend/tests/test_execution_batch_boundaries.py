@@ -14,7 +14,7 @@ from podgen.persistence.execution.descriptors import DescriptorCache
 from podgen.persistence.execution.text import authorize_text
 from podgen.persistence.source_reading import read_sources
 from podgen.persistence.text_source import verified_text
-from podgen.runtime.evaluation.invocation.gateway import ModelGateway
+from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from tests.support.execution_parent_privacy import exchange as exchange
 from tests.support.model_step_publication import run, setup
 
@@ -94,7 +94,7 @@ def test_cached_physical_parent_still_checks_withdrawal(repo, scope, producer):
 
     from podgen.persistence.database import json_text
     from podgen.persistence.dependencies import DependencyLedger
-    from podgen.runtime.evaluation.model_turns import TurnJournal
+    from podgen.runtime.editorial.model_turns import TurnJournal
 
     journal, root, *_ = setup(repo, scope)
     tj = TurnJournal(journal, root, 0)
@@ -199,7 +199,7 @@ def test_bound_corpus_uses_prepared_action_scope_and_denies_source_withdrawal(
     repo, scope, producer, monkeypatch
 ):
     from podgen.domain.contracts.common import BlobRef
-    from podgen.runtime.evaluation.editorial_inputs import generation_repo, load_editorial_materials
+    from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
     from podgen.writing.source_tools import SourceCorpus
     from tests.authorization_helpers import withdraw_blob
     from tests.research_material_cases import saved

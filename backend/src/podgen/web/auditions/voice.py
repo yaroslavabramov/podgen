@@ -7,13 +7,13 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
-from podgen.runtime.evaluation.audio.journal import AudioJournal
-from podgen.runtime.evaluation.audio.voice_samples import (
+from podgen.runtime.recording.journal import AudioJournal
+from podgen.runtime.recording.voice_samples import (
     TEXT,
     VoiceSampleConfig,
     run,
 )
-from podgen.runtime.evaluation.audio.voice_samples import (
+from podgen.runtime.recording.voice_samples import (
     prepare as native_prepare,
 )
 

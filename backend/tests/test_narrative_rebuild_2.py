@@ -10,10 +10,10 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.evaluation.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
+from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
-from podgen.runtime.evaluation.role_schema import response_schema
 from podgen.writing.author_reply import contract_pin
 from podgen.writing.behavior import DEFAULT, NAMES, BehaviorProfile, resolve_behavior
 from podgen.writing.model_references import CATALOG_KEY, preview_references

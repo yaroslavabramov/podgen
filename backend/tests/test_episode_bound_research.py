@@ -11,7 +11,7 @@ from podgen.domain.errors import ContractError
 from podgen.episodes.production.prepare import prepare
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.materials.orders import KEY, VERSION
-from podgen.runtime.evaluation.journal import EvaluationJournal
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.models.contracts import WireReply
 from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider, response
@@ -132,7 +132,7 @@ def test_episode_shares_bound_orders_preserves_remaining_question_and_recovers(
     runner.research_provider = hosted
     if mode == "terminal":
         monkeypatch.setattr(
-            "podgen.runtime.evaluation.invocation.research_tool_gateway.structured_requests", lambda *a: []
+            "podgen.runtime.editorial.invocation.research_tool_gateway.structured_requests", lambda *a: []
         )
     prepare(repo, scope[0], config)
     if mode == "terminal":
@@ -170,7 +170,7 @@ def test_episode_shares_bound_orders_preserves_remaining_question_and_recovers(
     assert [name for name, _ in hosted.calls] == ["submit"] * 3
     assert len(progress["writing_runs"]) == 1 and not speech.calls
     run = UUID(progress["writing_run_id"])
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     manifest = journal.manifest(run)
     assert manifest[KEY] == VERSION
     results = progress["material_question_results"][str(run)]
@@ -223,7 +223,7 @@ def test_complete_terminal_materials_resume_the_same_script_before_author_revisi
     hosted = Provider(completed(), completed(targeted=True), plain_response)
     runner.research_provider = hosted
     monkeypatch.setattr(
-        "podgen.runtime.evaluation.invocation.research_tool_gateway.structured_requests", lambda *a: []
+        "podgen.runtime.editorial.invocation.research_tool_gateway.structured_requests", lambda *a: []
     )
     prepare(repo, scope[0], config)
     result = runner.run()
@@ -231,7 +231,7 @@ def test_complete_terminal_materials_resume_the_same_script_before_author_revisi
     progress = result["progress"]
     assert len(progress["writing_runs"]) == 2 and len(progress["research_jobs"]) == 3
     assert sum(body["metadata"]["podgen_stage"] == "draft" for body in models.requests) == 1
-    journal = EvaluationJournal(repo, scope[0])
+    journal = WritingJournal(repo, scope[0])
     command = journal.manifest(UUID(progress["writing_run_id"]))["command"]
     assert command["initial_script_ref"] == progress["continuation_script_ref"]
     results = progress["material_question_results"][progress["writing_runs"][0]]

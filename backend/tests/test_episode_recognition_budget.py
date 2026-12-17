@@ -5,10 +5,10 @@ import pytest
 from podgen.audio.http import HttpReceipt
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
-from podgen.runtime.evaluation.audio.fidelity import service
-from podgen.runtime.evaluation.audio.fidelity.budget import BUDGET_KEY, budget
-from podgen.runtime.evaluation.audio.fidelity.contracts import FidelityConfigV3, prefix
-from podgen.runtime.evaluation.audio.journal import AudioJournal
+from podgen.runtime.recording.fidelity import service
+from podgen.runtime.recording.fidelity.budget import BUDGET_KEY, budget
+from podgen.runtime.recording.fidelity.contracts import FidelityConfigV3, prefix
+from podgen.runtime.recording.journal import AudioJournal
 
 
 def test_episode_delivery_budget_covers_master_parts_retries_and_concurrent_resume(repo, scope, monkeypatch):

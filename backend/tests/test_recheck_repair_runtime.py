@@ -4,10 +4,10 @@ import json
 from copy import deepcopy
 
 from podgen import writing_cli
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.reading_outcome import read_outcome
 from podgen.runtime.evaluation.export import export_run
-from podgen.runtime.evaluation.journal import EvaluationJournal
-from podgen.runtime.evaluation.profiles import create_profile
-from podgen.runtime.evaluation.reading_outcome import read_outcome
 from podgen.runtime.models.contracts import WireReply
 from tests.source_excerpt_cases import pin_before_reading_audit
 from tests.support.editorial_independence import invoke, payload
@@ -65,7 +65,7 @@ def test_repaired_production_recheck_completes_and_replays_without_new_calls(
         "podgen.runtime.models.anthropic_provider.AnthropicProvider", lambda *args, **kwargs: provider
     )
     assert invoke(prefix, "run", **options) == 0
-    journal = EvaluationJournal(repo, project)
+    journal = WritingJournal(repo, project)
     run = options["run_id"]
     attempts = journal.attempts(run, "reader-review-1")
     assert [row["operation_kind"] for row in attempts] == ["role", "anchor_repair"]
