@@ -1,7 +1,7 @@
 """Joined ownership reads preserve distinct run-owner and archive-evaluator contracts."""
 
 from dataclasses import replace
-from uuid import uuid4
+from uuid import uuid4, uuid5
 
 import pytest
 
@@ -9,7 +9,7 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
-from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.private_journal.store import save
 from podgen.persistence.repository import Repository
 from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.private_journal_core import private as private
@@ -17,7 +17,7 @@ from tests.support.private_journal_core import private as private
 
 def test_foreign_evaluator_archive_access_is_fresh_and_does_not_grant_run_ownership(private):
     repo, project, command = private
-    reference = RuntimeRef(record_kind="tool_execution", record_id=command.archive_id("read"))
+    reference = RuntimeRef(record_kind="tool_execution", record_id=uuid5(command.entry_id, "read"))
     command = replace(
         command,
         views=(
@@ -28,7 +28,7 @@ def test_foreign_evaluator_archive_access_is_fresh_and_does_not_grant_run_owners
             ),
         ),
     )
-    commit(repo, project, command)
+    save(WritingJournal(repo, project), command)
     actor = uuid4()
     with repo.database.transaction() as tx:
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'evaluator')", p=project, a=actor)

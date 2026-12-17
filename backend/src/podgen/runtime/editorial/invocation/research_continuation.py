@@ -40,12 +40,6 @@ def resolve_structured(
         structured_call(request, turn, position, anchored=proxy.anchored)
         for position, request in enumerate(requests)
     ]
-    event = history.provider_response(turn)
-    from podgen.runtime.editorial.provider_evidence import register_structured
-
-    decision_entry = register_structured(gateway.journal, root, event, requests, calls, turn, history)
-    if decision_entry is not None:
-        calls = [dict(call, decision_entry_id=str(decision_entry)) for call in calls]
     results = []
     for request, call in zip(requests, calls, strict=True):
         result = execute_tool(gateway.journal, root, proxy, contract, call, call_index, turn, guard, history)

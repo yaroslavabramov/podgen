@@ -74,7 +74,7 @@ def _sources(repo, tx, project, command, sources, references):
     aliases, existing = {}, set()
     # The attempt projection is current after the entry insert. Return it from
     # this same snapshot, with the same privacy checks as an explicit read.
-    completing = command.data.get("state", {}).get("status") == "completed"
+    completing = command.state.get("status") == "completed"
     stage = command.semantic_result.payload.get("stage") if completing else None
     stage_attempts = "ANY(ARRAY(SELECT attempt_id FROM attempts))"
     denied = selected_entries_denied(f"e.run_id=:run AND e.attempt_id={stage_attempts}")
@@ -93,7 +93,7 @@ def _sources(repo, tx, project, command, sources, references):
                WHERE :first AND r.project_id=:p AND r.record_id=:record) AS existing_record,
               ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
               ARRAY(SELECT input_set_id FROM selected UNION
-                    SELECT input_set_id FROM execution_state_inputs
+                    SELECT input_set_id FROM execution_entries
                     WHERE :first AND project_id=:p AND run_id=:run AND attempt_id={stage_attempts}) AS sets,
               EXISTS(SELECT FROM selected WHERE denied) OR (:first AND {denied}) AS denied,
               (SELECT descriptor FROM attempts

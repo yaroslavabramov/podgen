@@ -31,6 +31,7 @@ def prepare(phase, body, profile, admission_refs):
     )
     if admission_refs:
         data["runtime_admission_refs"] = [ref.model_dump(mode="json") for ref in admission_refs]
+    phase.count_started(projection.identity)
     intent = phase.event("count_intent", data=data)
     return request, intent, native_blob, data
 
@@ -50,6 +51,7 @@ def capture(phase, intent, native_blob, data, reply, body, profile):
         valid, count = False, None
     if valid:
         evidence["input_tokens"] = count
+    phase.counted(evidence["count_identity"])
     reference = phase.event("count_response", data=evidence, reply=reply)
     if not valid:
         raise ContractError("invalid_input_token_count")

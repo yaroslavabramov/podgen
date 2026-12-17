@@ -51,20 +51,8 @@ class LegacyExactCount(ExactCount):
             raise Conflict("legacy_count_receipt_response_changed")
         return self.input_tokens
 
-    def register(self, journal, phase):
-        """Validation ran on full historical native bytes; save only its private proof."""
-        phase.legacy_counts.append(
-            dict(
-                reference=self.reference.model_dump(mode="json"),
-                count_identity=self.identity,
-                input_tokens=self.input_tokens,
-            )
-        )
-
 
 def receipt(journal, entry, body, profile):
-    if entry is None or entry.data.get("count_identity"):
-        return None
     result = LegacyExactCount(entry.reference, identity(body, profile), entry.data["input_tokens"])
     try:
         result.validate(journal, body, profile)

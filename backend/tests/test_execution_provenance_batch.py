@@ -11,8 +11,9 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.persistence.execution.inputs import bind
-from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.private_journal.store import save
 from podgen.persistence.read_authorization import read_operation
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.catalog import catalog as catalog_fixture
 from tests.support.execution_input_sets import isolated_series
 from tests.support.private_journal_core import private as private_fixture
@@ -36,9 +37,10 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
             kind="observation",
             operation_id=uuid4(),
             input_set_id=bound["set_id"],
-            expected_revision=revision,
+            entry_id=uuid4(),
+            attempt=None,
         )
-        commit(repo, project, checkpoint)
+        save(WritingJournal(repo, project), checkpoint)
         result = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
         repo.append_runtime(project, result, {"stage": revision}, audience="evaluator")
         with repo.database.transaction() as tx:
@@ -181,7 +183,7 @@ def test_unverified_binding_can_resolve_when_immutable_target_arrives(private):
 
 def test_private_entry_denial_closes_legacy_artifact_links_like_a_full_graph_read(private, producer):
     repo, project, command = private
-    commit(repo, project, command)
+    save(WritingJournal(repo, project), command)
     artifact = repo.create(
         project,
         "Policy",

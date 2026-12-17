@@ -2,7 +2,6 @@
 
 from copy import deepcopy
 
-from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
 from podgen.persistence.execution.descriptors import DescriptorCache
 from podgen.persistence.execution.reads import current_inputs
@@ -12,31 +11,21 @@ from . import access
 
 
 def stage_for_attempt(journal, run_id, attempt_id):
-    """Find a stage by its actual attempt header in the journal."""
+    from .current_state import authorize_history
+
     with read_connection(journal.repo) as tx:
         access.run_access(journal.repo, tx, journal.project, run_id)
-        rows = (
-            query(
-                tx,
-                """SELECT data->'attempt'->>'stage' AS stage,entry_id,input_set_id FROM execution_entries
-               WHERE project_id=:p AND run_id=:r AND attempt_id=:a AND data->'attempt' IS NOT NULL""",
-                p=journal.project,
-                r=run_id,
-                a=attempt_id,
-            )
-            .mappings()
-            .all()
-        )
-        _authorize(journal.repo, tx, journal.project, run_id, rows)
-        stages = {r["stage"] for r in rows}
-        if len(stages) > 1:
-            raise Conflict("attempt_stage_binding_mismatch")
-        return next(iter(stages), None)
-
-
-def _authorize(repo, tx, project, run_id, rows):
-    access.input_sets(repo, tx, project, run_id, [(s, False) for s in {row["input_set_id"] for row in rows}])
-    access.entry_privacy(tx, project, [row["entry_id"] for row in rows])
+        stage = query(
+            tx,
+            """SELECT stage FROM execution_attempt_states
+                WHERE project_id=:p AND run_id=:r AND attempt_id=:a""",
+            p=journal.project,
+            r=run_id,
+            a=attempt_id,
+        ).scalar_one_or_none()
+        if stage is not None:
+            authorize_history(journal.repo, tx, journal.project, run_id, [attempt_id])
+        return stage
 
 
 @current_inputs

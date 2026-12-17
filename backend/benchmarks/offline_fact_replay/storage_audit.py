@@ -9,7 +9,7 @@ TABLES = (
     "evaluator_blob_classifications",
     "blobs",
     "execution_entries",
-    "execution_heads",
+    "writing_usage",
     "execution_objects",
     "semantic_execution_links",
 )

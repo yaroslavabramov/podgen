@@ -62,7 +62,7 @@ different operations, even when they wake the same worker.
   reloading completed stages or rewalking old source bodies on each handoff.
   Compare each successive handoff at fixed relevant input size. Unrelated
   history must add no queries or unbounded scans to current-state reads.
-- [x] **A6. Reduce the cost of each durable write.** Profile [checkpoint commits](private-execution-journal-v3.md),
+- [x] **A6. Reduce the cost of each durable write.** Profile [step writes](execution-journal.md),
   research receipts, blob publication and project lock contention separately.
   Batch related metadata and independent rows within their existing atomic
   boundaries. Keep durable intent before submission, exact count receipts,

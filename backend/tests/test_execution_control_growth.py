@@ -7,8 +7,9 @@ from sqlalchemy import event
 
 from podgen.persistence.batch_insert import insert_rows
 from podgen.persistence.database import json_text, query
-from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.private_journal.store import save
 from podgen.persistence.runtime_access import _SOURCES
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.model_step_publication import create_run
 from tests.support.private_journal_core import private as private
 
@@ -70,7 +71,7 @@ def test_provenance_reads_only_the_linked_entries_with_unrelated_history(private
     from podgen.domain.contracts.common import RuntimeRef
 
     repo, project, prepared = private
-    commit(repo, project, prepared)
+    save(WritingJournal(repo, project), prepared)
     result = RuntimeRef(record_id=uuid4(), record_kind="tool_execution")
     repo.append_runtime(project, result, {"text": "synthetic"}, audience="evaluator")
     with repo.database.transaction() as tx:
@@ -83,10 +84,10 @@ def test_provenance_reads_only_the_linked_entries_with_unrelated_history(private
         )
         query(
             tx,
-            """INSERT INTO execution_entries(project_id,run_id,entry_id,revision,commit_key,content_hash,
-                   checkpoint_kind,operation_id,attempt_id,input_set_id,data)
-               SELECT :p,:r,gen_random_uuid(),n,'history-'||n,'synthetic',
-                   'observation',gen_random_uuid(),:attempt,:s,'{}'::json
+            """INSERT INTO execution_entries(project_id,run_id,entry_id,revision,
+                   checkpoint_kind,operation_id,attempt_id,input_set_id)
+               SELECT :p,:r,gen_random_uuid(),n,
+                   'observation',gen_random_uuid(),:attempt,:s
                FROM generate_series(2,4097) n""",
             p=project,
             r=prepared.run_id,

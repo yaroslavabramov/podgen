@@ -1,13 +1,11 @@
-"""A bounded private checkpoint builder. Byte staging has no database side effects."""
+"""Collect one writing step and its private request and response data."""
 
-import hashlib
-import json
-from uuid import uuid5
+from uuid import uuid4, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import Conflict
+from podgen.persistence.private_journal.contracts import operation_id
 from podgen.persistence.private_journal.objects import prepare
-from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.private_journal.store import save
 
 
 class Publication:
@@ -16,22 +14,52 @@ class Publication:
         self.journal = getattr(journal, "journal", journal)
         self.root = getattr(journal, "root", invocation)
         self.run_id = self.root["run_id"]
-        self.previous = self.journal.execution.current_head(self.run_id)
         self.views, self.blobs, self.committed = [], {}, []
         self.private_uses = []
-        self.event_callbacks, self.legacy_counts = {}, []
+        self.event_callbacks = {}
         self.state, self.physical, self.request_snapshot = None, None, None
         self.finished = False
+        self.turn_index = invocation.get("turn_index")
+        self.kind = "observation"
+        self.operation_id = None
+        self.remaining_before_submit = None
+        self.usage = {}
+
+    @property
+    def step_id(self):
+        attempt = self.root["invocation_id"]
+        return attempt if self.turn_index is None else uuid5(attempt, f"source-turn:{self.turn_index}")
+
+    def count_started(self, identity, *, operation=None):
+        self.kind = "count_intent"
+        self.operation_id = operation or operation_id(self.step_id, "count", identity)
+        self.usage[self.operation_id] = dict(count_calls=1, uncertain_calls=1)
+
+    def counted(self, identity, *, operation=None):
+        self.kind = "count_receipt"
+        self.operation_id = operation or operation_id(self.step_id, "count", identity)
+        self.usage[self.operation_id] = dict(count_calls=1)
+
+    def reuse_count(self, receipt, count):
+        self.usage[operation_id(self.step_id, "count_reuse", receipt.identity)] = dict(count_reuses=1)
+        self.event(
+            "count_receipt_reused",
+            data=dict(
+                count_ref=receipt.reference.model_dump(mode="json"),
+                count_identity=receipt.identity,
+                input_tokens=count,
+            ),
+        )
 
     def absorb(self, phase, *, prepend=False, defer=False):
         if phase.finished or phase.run_id != self.run_id:
             raise RuntimeError("invalid_publication_merge")
         self.views = phase.views + self.views if prepend else self.views + phase.views
+        self.usage.update(phase.usage)
         self.blobs.update(phase.blobs)
         self.private_uses.extend(phase.private_uses)
         self.committed.extend(phase.committed)
         self.event_callbacks.update(phase.event_callbacks)
-        self.legacy_counts.extend(phase.legacy_counts)
         if phase.physical is not None:
             self.physical = phase.physical
             self.request_snapshot = phase.request_snapshot
@@ -58,13 +86,7 @@ class Publication:
     def record(
         self, payload, *, record_id=None, kind="tool_execution", replay=False, projection="identity/3"
     ):
-        revision = (self.previous["revision"] if self.previous else 0) + 1
-        slot = hashlib.sha256(
-            json.dumps(
-                payload, sort_keys=True, ensure_ascii=True, allow_nan=False, separators=(",", ":")
-            ).encode()
-        ).hexdigest()
-        identity = record_id or uuid5(self.invocation["invocation_id"], f"archive/3/{revision}/{slot}")
+        identity = record_id or uuid4()
         ref = RuntimeRef(record_kind=kind, record_id=identity)
         self.views.append(
             dict(
@@ -102,10 +124,6 @@ class Publication:
             )
         ref = self.record(payload)
         saved = self.views[-1]["payload"]
-        if kind == "provider_response" and reply is not None:
-            from podgen.persistence.execution.provider_calls import project_calls
-
-            self.provider_calls = project_calls(self.journal.project, self.run_id, ref, saved, reply.body)
         provider = (data or {}).get("provider_response_id")
         if provider:
             self.transition(self.state[0] if self.state else self.invocation["status"], provider_id=provider)
@@ -123,7 +141,8 @@ class Publication:
         )
 
     def capture_count_after_dispatch_failure(self, input_tokens):
-        if self.finished:
+        # A resumed count already exists. A losing delivery must never rewind the winner.
+        if self.finished or self.invocation["status"] == "counted":
             return
         removed = {
             view["record_id"] for view in self.views if view["payload"].get("event_kind") == "submit_intent"
@@ -133,6 +152,10 @@ class Publication:
             key: callback for key, callback in self.event_callbacks.items() if str(key) not in removed
         }
         if self.views:
+            self.usage.pop(operation_id(self.step_id, "submit"), None)
+            self.operation_id = None
+            self.remaining_before_submit = None
+            self.kind = "count_receipt"
             self.state = "counted", dict(input_tokens=input_tokens)
             return self.commit()
 
@@ -142,47 +165,32 @@ class Publication:
         if guard is not None:
             prepare_guard = getattr(guard, "prepare_publication", None)
             (prepare_guard if prepare_guard is not None else guard)()
-        from .checkpoint_compiler import compile_checkpoint
+        from podgen.persistence.private_journal.current_state import identity_row
 
-        command = compile_checkpoint(self, action=guard is not None)
+        from .step import writing_step
+
+        step = writing_step(self, action=guard is not None)
+        from podgen.domain.errors import RunFailure
+
+        failure = None
         try:
-            result = commit(
-                self.journal.repo,
-                self.journal.project,
-                command,
-                previous=self.previous,
-            )
-        except Conflict:
-            self.journal.execution.invalidate()
-            raise
+            output = save(self.journal, step)
+        except RunFailure as error:
+            if error.code != "run_token_usage_overflow":
+                raise
+            # Keep the raw response and prior reservation even when usage cannot be represented.
+            failure = error
+            step.usage.clear()
+            step.state = dict(status="validation_failed")
+            output = save(self.journal, step)
         self._finish()
-        self.entry_id = command.entry_id
-        if not result["created"] and "intent" in command.kind:
-            self.journal.execution.invalidate()
-            from .contracts import RunFailure
-
-            raise RunFailure(
-                "submission_acknowledgement_unknown",
-                run_id=self.run_id,
-                invocation_id=self.invocation["invocation_id"],
-            )
-        self.journal.execution.committed(self.run_id, result["head"])
-        self.journal.execution.charges_committed(command)
-        self.journal.execution.remember_checkpoint(command)
-        from podgen.persistence.private_journal.state import identity_row
-
-        if command.semantic_result is not None:
-            row = (
-                identity_row(result["descriptor"])
-                if result["created"]
-                else self.journal.invocation(self.run_id, self.invocation["stage"])
-            )
-        else:
-            row = dict(self.invocation)
-            row.update(identity_row(command.data.get("state", {})))
+        self.entry_id = step.entry_id
+        row = (
+            identity_row(output) if output is not None else dict(self.invocation, **identity_row(step.state))
+        )
         if self.physical is not None:
             physical = dict(self.physical)
-            physical.update(command.data.get("state", {}))
+            physical.update(step.state)
             self.journal.execution.remember_physical(
                 self.run_id, self.root["invocation_id"], physical, self.request_snapshot
             )
@@ -200,10 +208,6 @@ class Publication:
         if ledger is not None:
             ledger.committed(row)
         self.blobs.clear()
-        if command.data.get("accounting_error"):
-            from .contracts import RunFailure
-
-            raise RunFailure(
-                "run_token_usage_overflow", run_id=self.run_id, invocation_id=self.invocation["invocation_id"]
-            )
+        if failure:
+            raise failure
         return row

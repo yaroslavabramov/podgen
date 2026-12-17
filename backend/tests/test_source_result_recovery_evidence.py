@@ -173,7 +173,7 @@ def test_material_reference_authorization_precedes_publication_and_denials_remai
         execution=SimpleNamespace(prepare=lambda *a, **k: observed.append(k)), publication=lambda *a: phase
     )
     result = dict(status="unavailable", attempt_ref=reference.model_dump(mode="json"))
-    prepare_result(journal, root, dict(name="request_source"), result)
+    prepare_result(journal, root, dict(name="request_source", turn_index=0), result)
     assert observed == [dict(evaluation=[reference]), "source_tool_result"]
 
     def denied(*a, **k):
@@ -181,5 +181,5 @@ def test_material_reference_authorization_precedes_publication_and_denials_remai
 
     journal.execution.prepare = denied
     with pytest.raises(AccessDenied):
-        prepare_result(journal, root, dict(name="request_source"), result)
+        prepare_result(journal, root, dict(name="request_source", turn_index=0), result)
     assert observed == [dict(evaluation=[reference]), "source_tool_result"]

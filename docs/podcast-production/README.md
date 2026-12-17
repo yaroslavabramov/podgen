@@ -33,7 +33,7 @@ The [writing service](../../backend/src/podgen/runtime/editorial/service.py) hol
 | What source text actually reached a model? | [Acquisition](source-acquisition-runtime.md), [corpus](research-corpus-runtime.md), [source search](source-search.md), [role tools](research-materials-runtime.md) |
 | What do the planner, writer and reviewers see? | [Role inputs](08-editorial-inputs.md), [writing profiles](writing-behavior-profiles.md), [planning](planning-v9.md) |
 | How does a revision become the final script? | [Editorial recheck](revision-recheck.md), [reading audit](reading-audit-contract.md), [handoff to audio](validated-outcome-and-audio-descriptors.md) |
-| How are calls, costs and uncertain outcomes recorded? | [Execution journal](execution-journal.md), [private journal](private-execution-journal-v3.md), [budget recovery](input-budget-recovery.md) |
+| How are calls, costs and uncertain outcomes recorded? | [Writing steps and provider calls](execution-journal.md), [budget recovery](input-budget-recovery.md) |
 | What is persisted once, and what is checked again? | [Whole-operation persistence](full-operation-persistence.md), [document publication](document-publication.md), [blob publication](blob-publication.md), [index reuse](reusable-source-index.md) |
 | How are saved operations recovered? | [Technical recovery](technical-recovery.md), [planning continuation](planning-continuation.md), [editorial continuation](editorial-continuation.md) |
 

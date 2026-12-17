@@ -14,13 +14,16 @@ _FENCE = "UPDATE projects SET validity_version=validity_version WHERE project_id
 
 # A member row can reach FOR SHARE only after the write returned its
 # project. All publication statements use the withdrawal lock order.
-LOCK_MEMBER = f"""
-pinned AS ({_FENCE} RETURNING project_id),
+PIN_PROJECT = f"{_FENCE} RETURNING project_id"
+MEMBER = """
 member AS MATERIALIZED (
     SELECT role FROM project_members m JOIN pinned USING(project_id)
     WHERE m.project_id=:p AND m.actor_id=:actor FOR SHARE OF m
 )
 """
+
+
+LOCK_MEMBER = f"pinned AS ({PIN_PROJECT}), {MEMBER}"
 
 
 def lock_project(tx, project, *, actor=None):

@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from podgen.persistence.execution.inputs import bind
-from podgen.persistence.private_journal.contracts import Checkpoint, HeadChange
+from podgen.persistence.private_journal.contracts import Step
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import create_profile
@@ -32,14 +32,12 @@ def prepare_private(repo, project):
     journal.create_run(run, dict(command=command_payload(run)))
     bound = bind(repo, project, run.run_id, [dict(purpose="evaluation", ref=author.model_dump(mode="json"))])
     root = dict(run_id=run.run_id, invocation_id=uuid4())
-    command = Checkpoint(
+    command = Step(
         run_id=root["run_id"],
         attempt_id=root["invocation_id"],
         operation_id=uuid4(),
         kind="attempt_prepared",
         input_set_id=bound["set_id"],
-        expected_revision=0,
-        data=dict(stage="draft"),
-        head=HeadChange(phase="prepared"),
+        attempt=dict(stage="draft", status="prepared", attempt_index=0, invocation_id=root["invocation_id"]),
     )
     return command

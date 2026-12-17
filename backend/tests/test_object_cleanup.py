@@ -11,9 +11,10 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence import object_cleanup
 from podgen.persistence.database import query
 from podgen.persistence.object_cleanup import sweep_storage
-from podgen.persistence.private_journal import writer
+from podgen.persistence.private_journal import store as writer
 from podgen.persistence.private_journal.objects import prepare
 from podgen.persistence.repository import Repository
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.private_journal_core import prepare_private
 from tests.support.s3 import versioned_store as versioned_store
 
@@ -38,7 +39,9 @@ def test_sweep_preserves_external_catalog_unknown_keys_and_history(versioned_sto
     actual = Repository(repo.database, store, repo.actor_id, purpose="evaluation")
     blob = actual.save_blob(project, io.BytesIO(b"public"), "text/plain")
     private = prepare(b"private", project)
-    writer.commit(actual, project, replace(prepare_private(actual, project), objects={"body": private}))
+    writer.save(
+        WritingJournal(actual, project), replace(prepare_private(actual, project), objects={"body": private})
+    )
     store.put(uuid4(), io.BytesIO(b"unknown project"), "text/plain")
     store.client.put_object(Bucket=store.bucket, Key=f"{project}/legacy", Body=b"legacy")
     multi = store.put(project, io.BytesIO(b"history"), "text/plain")

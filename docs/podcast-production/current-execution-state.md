@@ -1,30 +1,14 @@
 # Current execution state
 
-The private journal owns both immutable facts and disposable current-state projections.
-One checkpoint transaction publishes its fact, attempt state and physical-step state.
-Readers obtain descriptors directly; they never replay payload history to answer a
-current-state question. Archive and explicit audit readers retain the complete facts.
+[Writing steps](execution-journal.md) are stored directly. PostgreSQL updates
+a role or turn alongside its evidence and cost. Completed roles keep their
+result reference when later tool activity arrives. A failed transaction
+cannot expose partial progress.
 
-Invariants: projections reproduce revision-ordered folding, including terminal
-semantic completion and physical failure propagation. Legacy descriptors seed the
-projection when their first private fact arrives. Migration rebuilds from retained
-facts without changing requests, receipts or accounting. Rollback exposes neither
-facts nor their projected state; replayed commits do not apply a change twice.
-
-Projections confer no access. Every read authorizes the run, the distinct input
-sets and all contributing entries, including historical withdrawals and revoked
-owned bytes. Authorization is local to the metadata transaction and never spans
-provider or remote object I/O. Projection storage grows with attempts and physical
-steps, rather than observations. Historical access checks remain indexed SQL work;
-they must be measured rather than described as constant-time. Distinct input
-bindings are projected by attempt/step/input identity. Live withdrawal queries
-join the revocation indexes to retained facts; ordinary authorization does not
-load and deduplicate the entire fact history.
-
-Qualification requires a complete offline episode before/after comparison, query
-and storage attribution, exact native requests and outputs, completed resume,
-rollback/concurrent checkpoint tests and growth/withdrawal cases. Any unqualified
-phase remains explicitly open in the evaluation report.
+Readers check the run, input sets and contributing private records for the
+requested stage or turn. The archive supplies input set IDs and withdrawal
+evidence. Checks use the metadata transaction and expire before remote I/O.
+The amount of work depends on how much history belongs to the selected attempt.
 
 ## Execution input ownership
 
@@ -34,7 +18,7 @@ phase remains explicitly open in the evaluation report.
 | Admission, research documents and extracted content | Task inputs, acquisition and artifact writers, research and source readers | Keep exact manifest revisions, bytes and typed references. Stage bytes before publication. Lock the project for a manifest advance or artifact batch. Recover from the acquisition checkpoint and its verified body. |
 | Search passages, vectors and run membership | Source index builder and source tools | Rebuild by content and configuration. Preserve run labels separately. Hold project and membership share locks for a local write batch and its cursor. Reauthorize after inference. Withdrawal closes the index. |
 | Execution roots and derived requirements | Input binder, journal readers, model dispatch and checkpoint publication | Each immutable generation stores only the typed roots it introduces. Its identity covers the sorted union up to that generation. Admission, resume and repair verify this prefix. Rebuild a flat expansion only from the exact roots and authorized ancestors. Replace its resources and metadata together under the archive write fence. |
-| Provider counts, requests, responses and costs | Model, research and audio operation journals, accounting and recovery | Retain exact request identities, attempts, receipts and charge revisions. Commit checkpoint facts and their progress together. Resume from committed receipts. An uncertain submit requires reconciliation before another dispatch. |
+| Provider counts, requests, responses and costs | Model gateway, research and audio services | Retain exact requests and receipts. Writing stores current amounts per operation. Reconcile uncertain submissions before repeating paid work. |
 | Accepted script, audio and playback | Editorial acceptance, render and export writers, playback readers | Preserve the accepted revision and proof, segment attempts and verified master. Rebuild derived playback data from authorized bytes. Recheck membership, artifact and byte access before serving data. |
 | Access decisions | Membership, catalog, privacy and dependency ledgers, every reader and publisher | Fresh per metadata snapshot. Archive writes lock the project and membership, retrying only rolled-back SQL. Discard grants on relevant mutation, rollback, snapshot exit or remote I/O. |
 
@@ -98,10 +82,8 @@ initial descriptor snapshot rather than reading every stage again. Authorization
 of request/response bodies and evidence remains at their actual reading boundary.
 Research selection scans compact event metadata and opens only selected report
 receipts in bounded batches, retaining exact evidence hashes and selection order.
-Accounting validates a complete charge batch before querying the latest facts.
-A receipt with usable output but incomplete price details preserves the existing
-cost reservation or the last established charge. An authorized correction can
-settle it after restart. A definite rejection still releases the reservation.
+Writing keeps the reservation when the provider returns incomplete pricing.
+A definitive rejection releases the reservation.
 
 A research head rebuilt on first use becomes visible in a fresh snapshot before
 the next action. Polling a job or using the links in a response requires current

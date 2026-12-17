@@ -1,23 +1,19 @@
-"""Prove structured decisions from captured bytes; pinned legacy cases live separately."""
+"""A structured tool result refers directly to the captured provider response."""
 
 import hashlib
 import json
 from types import SimpleNamespace
 
-import pytest
-
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.invocation.research_continuation import structured_call, structured_requests
 from podgen.runtime.editorial.invocation.research_history import ResearchHistory
-from podgen.runtime.editorial.provider_evidence import register_structured
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 
 
-def test_structured_decision_proof_is_derived_from_full_saved_response(repo, scope):
+def test_structured_result_keeps_original_response_without_a_second_decision(repo, scope):
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     request = dict(question="Exact missing question?", why_needed="Verify the original account.")
 
@@ -52,8 +48,8 @@ def test_structured_decision_proof_is_derived_from_full_saved_response(repo, sco
     reference = RuntimeRef(record_kind="tool_execution", record_id=saved["_record_id"])
     original = journal.read(reference)
     requests = structured_requests(response, 0, history)
-    calls = [structured_call(request, 0, 0)]
-    decision = register_structured(journal, root, saved, requests, calls, 0, history)
+    assert requests == [request]
+    calls = [structured_call(requests[0], 0, 0)]
     data = dict(
         turn_index=0,
         call_index=0,
@@ -63,7 +59,6 @@ def test_structured_decision_proof_is_derived_from_full_saved_response(repo, sco
         arguments=json.loads(calls[0]["arguments"]),
         arguments_hash=hashlib.sha256(calls[0]["arguments"].encode()).hexdigest(),
         provider_response_ref=reference.model_dump(mode="json"),
-        decision_entry_id=str(decision),
     )
     phase = journal.publication(root)
     phase.event("source_tool_call", data=data)
@@ -73,9 +68,8 @@ def test_structured_decision_proof_is_derived_from_full_saved_response(repo, sco
     phase.commit()
     assert journal.read(result)["data"]["result"] == dict(synthetic=True)
     assert journal.read(reference) == original
-    forged = [dict(calls[0], arguments='{"question":"invented"}')]
-    with pytest.raises(Conflict, match="structured_research_decision_binding_mismatch"):
-        register_structured(journal, root, saved, requests, forged, 0, history)
+    assert journal.read(result)["data"]["provider_response_ref"] == reference.model_dump(mode="json")
+    assert json.loads(journal.read(result)["data"]["raw_arguments"]) == json.loads(calls[0]["arguments"])
     with repo.database.read_transaction() as tx:
         assert (
             query(
@@ -83,5 +77,5 @@ def test_structured_decision_proof_is_derived_from_full_saved_response(repo, sco
                 "SELECT count(*) FROM execution_entries WHERE project_id=:p AND checkpoint_kind='structured_decision'",
                 p=scope[0],
             ).scalar_one()
-            == 1
+            == 0
         )

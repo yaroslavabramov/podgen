@@ -15,13 +15,14 @@ from podgen.persistence.database import json_text, query
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.resources import compile_resources
 from podgen.persistence.privacy import revoke_content
-from podgen.persistence.private_journal.contracts import Checkpoint, SemanticResult
+from podgen.persistence.private_journal.contracts import SemanticResult, Step
 from podgen.persistence.private_journal.semantic import publish as publish_semantic
-from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.private_journal.store import save
 from podgen.persistence.read_authorization import authorized_read
 from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_publication import append_evaluation_batch
 from podgen.persistence.runtime_records import append_runtime
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.execution_parent_privacy import exchange as exchange
 from tests.support.private_journal_privacy import private_scope as private_scope
 
@@ -329,16 +330,14 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
     from podgen.persistence.private_journal import semantic_access
 
     case = private_scope
-    command = Checkpoint(
+    command = Step(
         run_id=case.run_id,
         attempt_id=case.run_id,
         operation_id=uuid4(),
         kind="observation",
         input_set_id=case.bound["set_id"],
-        expected_revision=0,
-        data=dict(synthetic="semantic provenance source"),
     )
-    commit(case.repo, case.project, command)
+    save(WritingJournal(case.repo, case.project), command)
     result, payload = reference(), dict(output="SYNTHETIC semantic result")
     case.repo.append_runtime(case.project, result, payload, audience="evaluator")
     publication = replace(
@@ -469,14 +468,12 @@ def test_private_checkpoint_protection_invalidates_warm_generic_alias_facts(priv
         child,
         dict(parent=alias.model_dump(mode="json"), blob=derived.model_dump(mode="json")),
     )
-    command = Checkpoint(
+    command = Step(
         run_id=case.run_id,
         attempt_id=case.run_id,
         operation_id=uuid4(),
         kind="observation",
         input_set_id=case.bound["set_id"],
-        expected_revision=0,
-        data=dict(synthetic="first private protection"),
         objects=dict(body=prepare(body, case.project)),
     )
     checkpoints = []
@@ -500,8 +497,8 @@ def test_private_checkpoint_protection_invalidates_warm_generic_alias_facts(priv
         return returned
 
     monkeypatch.setattr(privacy, "protect_private_owned", protect)
-    committed = commit(case.repo, case.project, command)
-    assert committed["created"] and checkpoints == [command.entry_id]
+    save(WritingJournal(case.repo, case.project), command)
+    assert checkpoints == [command.entry_id]
     with pytest.raises(AccessDenied):
         public.authorize_runtime(case.project, child)
     case.repo.authorize_runtime(case.project, child)

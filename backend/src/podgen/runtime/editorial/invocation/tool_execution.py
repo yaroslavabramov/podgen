@@ -33,6 +33,15 @@ def account_usage(journal, root, profile, history, *, ledger=None):
     return value
 
 
+def valid_identifier(value, *, max_bytes):
+    if not isinstance(value, str) or not value or "\0" in value:
+        return False
+    try:
+        return len(value.encode("utf-8")) <= max_bytes
+    except UnicodeError:
+        return False
+
+
 def parse_tool_calls(response, *, web_search=False):
     output = response.get("output")
     if not isinstance(output, list):
@@ -46,8 +55,6 @@ def parse_tool_calls(response, *, web_search=False):
                 isinstance(item.get(key), str) and item[key] for key in ("call_id", "name", "arguments")
             ):
                 raise ContractError("provider_malformed_tool_call")
-            from podgen.persistence.execution.provider_calls import valid_identifier
-
             if not valid_identifier(item["call_id"], max_bytes=512) or not valid_identifier(
                 item["name"], max_bytes=256
             ):
@@ -105,12 +112,17 @@ def execute_tool(journal, root, corpus, contract, call, index, turn, guard, hist
         provider_response_ref=provider_ref.model_dump(mode="json"),
         arguments_hash=hashlib.sha256(call["arguments"].encode()).hexdigest(),
     )
-    if call.get("decision_entry_id"):
-        data["decision_entry_id"] = call["decision_entry_id"]
     intents = history.for_call("source_tool_call", index)
     durable_intent = call["name"] in ("request_source", "request_research", "save_working_state")
     if not intents and durable_intent:
         phase = journal.publication(root)
+        from podgen.persistence.private_journal.contracts import operation_id
+
+        phase.turn_index = turn
+        phase.kind = "tool_intent"
+        phase.operation_id = operation_id(
+            phase.step_id, "tool", str(provider_ref.record_id), call["call_id"], data["arguments_hash"]
+        )
         phase.event("source_tool_call", data=data, history=history)
         phase.commit(guard=guard)
     elif intents:

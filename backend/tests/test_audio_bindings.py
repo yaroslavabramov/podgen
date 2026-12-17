@@ -11,7 +11,8 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.persistence.dependencies import DependencyLedger
 from podgen.persistence.execution.inputs import bind, refresh
-from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.private_journal.store import save
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.recording.journal import AudioJournal
 from tests.support.execution_input_sets import isolated_series
 from tests.support.private_journal_core import private as private_fixture
@@ -38,7 +39,7 @@ def _source(private, producer, *, extra=False):
         repo, project, command.run_id, [dict(purpose="evaluation", ref=root.model_dump(mode="json"))]
     )
     checkpoint = replace(command, input_set_id=bound["set_id"], kind="observation")
-    commit(repo, project, checkpoint)
+    save(WritingJournal(repo, project), checkpoint)
     journal = AudioJournal(repo, project, uuid4())
     payload = dict(root=root.model_dump(mode="json"))
     if extra:

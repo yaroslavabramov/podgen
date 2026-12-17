@@ -1,16 +1,15 @@
 """Attempt preparation uses private facts; historical invocation rows stay read-only."""
 
 import json
-from dataclasses import replace
 from uuid import uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one, query
-from podgen.persistence.private_journal.contracts import Checkpoint, HeadChange, operation_id
+from podgen.persistence.private_journal.contracts import Step
 from podgen.persistence.private_journal.encoding import archive_value
 from podgen.persistence.private_journal.objects import prepare as prepare_bytes
-from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.private_journal.store import save
 from podgen.persistence.read_authorization import read_connection
 
 from .attempts import attempt_identity, validate_preparation
@@ -52,7 +51,7 @@ def prepare(
             parent_request_ref=parent_ref.model_dump(mode="json") if parent_ref else None,
         ),
     )
-    parents, replacement = set(), None
+    parents = set()
     if parent:
         with read_connection(journal.repo) as tx:
             ids = list(
@@ -129,37 +128,17 @@ def prepare(
         output_tokens=None,
         output_record_id=None,
     )
-    previous = journal.execution.current_head(run_id)
-    command = Checkpoint(
+    step = Step(
         run_id=run_id,
         attempt_id=identity,
-        operation_id=operation_id(identity, "prepare"),
-        action=attempt_index == 0,
-        kind="authorized_replacement" if attempt_kind == "technical_retry" else "attempt_prepared",
         input_set_id=bound["set_id"],
-        expected_revision=previous["revision"] if previous else 0,
-        data=dict(
-            attempt={
-                key: str(value) if hasattr(value, "hex") else value for key, value in invocation.items()
-            },
-            stage=stage,
-            authorization=authorization,
-            replacement_entry_id=str(replacement) if replacement else None,
-        ),
-        parents=tuple(sorted(parents, key=str)),
+        kind="attempt_prepared",
+        action=attempt_index == 0,
+        attempt=invocation,
+        parents=tuple(parents),
         objects=dict(request=obj),
         views=(dict(record_id=str(ref.record_id), record_kind=ref.record_kind, payload=request),),
-        head=HeadChange(phase="prepared", request_hash=obj.reference.sha256),
     )
-    command = replace(
-        command,
-        head=HeadChange(
-            phase="prepared", request_entry_id=command.entry_id, request_hash=obj.reference.sha256
-        ),
-    )
-    result = commit(journal.repo, journal.project, command, previous=previous)
-    journal.execution.committed(run_id, result["head"])
-    journal.execution.remember_checkpoint(command)
-    if result["created"]:
-        journal.execution.issued(invocation, raw, request)
+    save(journal, step)
+    journal.execution.issued(invocation, raw, request)
     return invocation

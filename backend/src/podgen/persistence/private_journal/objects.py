@@ -36,47 +36,27 @@ def prepare(data, project, media_type="application/json"):
     return PrivateBytes(ref, data)
 
 
-def catalog(project, objects):
-    """Insert new bytes once. Borrowed slots must already have a matching owner."""
-    from .privacy import ALIASES
+def store(project, entry, objects):
+    """PostgreSQL verifies length and SHA on insert. The first copy owns the bytes."""
+    from sqlalchemy import column, select, table
+    from sqlalchemy.dialects.postgresql import insert
 
-    if not objects:
-        return "", "false AS mismatch, ARRAY[]::text[] AS aliases", {}
-    bodies = {}
-    for value in objects:
-        ref = value.reference
-        if isinstance(value, PrivateBytes):
-            if ref.storage_key != content_key(project, ref.sha256, ref.media_type):
-                raise ContractError("private_object_identity_mismatch")
-            bodies[ref] = value.body
-        else:
-            bodies.setdefault(ref, None)
-    params = dict(
-        object_sha=[ref.sha256 for ref in bodies],
-        object_media=[ref.media_type for ref in bodies],
-        object_size=[ref.byte_length for ref in bodies],
-        object_key=[ref.storage_key for ref in bodies],
-        object_body=list(bodies.values()),
+    bodies = {obj.reference: obj.body for obj in objects if isinstance(obj, PrivateBytes)}
+    if not bodies:
+        return None
+    rows = [
+        dict(project_id=project, first_entry_id=entry, **ref.model_dump(), body=body)
+        for ref, body in bodies.items()
+    ]
+    target = table("execution_objects", *(column(key) for key in rows[0]))
+    inserted = (
+        insert(target)
+        .values(rows)
+        .on_conflict_do_nothing()
+        .returning(target.c.sha256)
+        .cte("inserted_objects")
     )
-    tables = """
-    , claims AS MATERIALIZED (
-        SELECT a.entry_id,c.* FROM appended a CROSS JOIN
-          unnest(CAST(:object_sha AS text[]),CAST(:object_media AS text[]),
-                 CAST(:object_size AS bigint[]),CAST(:object_key AS text[]),CAST(:object_body AS bytea[]))
-          AS c(sha256,media_type,byte_length,storage_key,body)
-    ), prior AS MATERIALIZED (
-        SELECT sha256,media_type,byte_length,storage_key FROM execution_objects
-        WHERE project_id=:p AND sha256=ANY(CAST(:object_sha AS text[]))
-    ), registered AS (
-        INSERT INTO execution_objects(project_id,sha256,media_type,byte_length,storage_key,first_entry_id,body)
-        SELECT :p,sha256,media_type,byte_length,storage_key,entry_id,body FROM claims WHERE body IS NOT NULL
-        ON CONFLICT DO NOTHING RETURNING sha256,media_type,byte_length,storage_key
-    ), fresh AS MATERIALIZED (
-        SELECT sha256 FROM registered EXCEPT SELECT sha256 FROM prior
+    existing = select(target.c.sha256).where(
+        target.c.project_id == project, target.c.sha256 == inserted.c.sha256
     )
-    """
-    result = f"""EXISTS(
-        SELECT sha256,media_type,byte_length,storage_key FROM claims
-        EXCEPT (SELECT * FROM prior UNION ALL SELECT * FROM registered)
-    ) AS mismatch, ARRAY({ALIASES}) AS aliases"""
-    return tables, result, params
+    return select(inserted.c.sha256).distinct().where(~existing.exists()).cte("fresh")

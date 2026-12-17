@@ -77,7 +77,7 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
     from podgen.runtime.editorial.source_tool_recovery import resume_lineage, turn_input_policy
 
     # The first local start cannot have older receipts. After any interruption
-    # restore from the journal. The intent CAS still precedes provider dispatch.
+    # restore from the journal. The database enforces one submission per turn.
     fresh = journal.execution.take_first_start(root)
     first = fresh is not None
     with journal.read_operation():

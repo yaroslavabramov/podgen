@@ -127,3 +127,32 @@ def test_direct_count_cold_resume_reuses_only_exact_request_and_configuration(re
         response = run(gateway, current, profile, limits, **options)
         assert response["usage"] == dict(input_tokens=100, output_tokens=10)
         assert calls == dict(count=1, submit=1)
+
+
+def test_failed_second_delivery_cannot_rewind_an_already_submitted_turn(repo, scope):
+    journal, root, owner, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
+    calls = []
+
+    def submit(body, **opts):
+        calls.append(body)
+        raise RuntimeError("no acknowledgement")
+
+    provider = SimpleNamespace(count=lambda _: WireReply(b'{"input_tokens":100}'), submit=submit)
+    with pytest.raises(RuntimeError, match="no acknowledgement"):
+        run(
+            ModelGateway(owner, lambda _: provider),
+            turn,
+            profile,
+            limits,
+            prepared_phase=phase,
+            request_snapshot=snapshot,
+            manifest_snapshot=manifest,
+        )
+    saved = owner._row()
+    assert saved["status"] == "submitting"
+    stale = dict(saved, status="counted")
+    with pytest.raises(Conflict, match="writing_step_already_saved"):
+        run(ModelGateway(owner, lambda _: provider), stale, profile, limits, manifest_snapshot=manifest)
+    fresh = WritingJournal(repo, scope[0])
+    assert TurnJournal(fresh, root, 0)._row() == saved
+    assert len(calls) == 1

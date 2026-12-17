@@ -61,20 +61,20 @@ def test_preflight_failure_preserves_staged_request_and_plan(repo, scope, monkey
 
 
 def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope, monkeypatch):
-    from podgen.persistence.private_journal import writer
+    from podgen.persistence.private_journal import store as writer
 
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, history = setup(repo, scope)
     attempted = []
-    original = writer.append
+    original = writer.transaction_scope.verify
 
-    def insert_then_crash(tx, repo, project, command, head, row):
-        outcome = original(tx, repo, project, command, head, row)
+    def insert_then_crash(repo, tx, project, command, rows, refs):
+        outcome = original(repo, tx, project, command, rows, refs)
         if command.kind == "provider_receipt":
-            attempted.append(row)
+            attempted.append(command)
             raise RuntimeError("crash before commit")
         return outcome
 
-    monkeypatch.setattr(writer, "append", insert_then_crash)
+    monkeypatch.setattr(writer.transaction_scope, "verify", insert_then_crash)
     sent = []
 
     def submit(body, **options):
@@ -113,7 +113,7 @@ def test_rollback_does_not_publish_state_events_or_in_memory_history(repo, scope
     ]
     assert len(history.of_kind("submit_intent")) == 1
     assert history.of_kind("provider_response") == []
-    view = json.loads(attempted[0]["archive_views"])[0]
+    view = attempted[0].views[0]
     ref = RuntimeRef(record_kind=view["record_kind"], record_id=view["record_id"])
     with pytest.raises(AccessDenied):
         journal.read(ref)
@@ -515,7 +515,7 @@ def test_checkpoint_checks_membership_after_building_the_event(repo, scope):
         assert (
             query(
                 tx,
-                "SELECT revision FROM execution_heads WHERE project_id=:p AND run_id=:r",
+                "SELECT max(revision) AS revision FROM execution_entries WHERE project_id=:p AND run_id=:r",
                 p=scope[0],
                 r=root["run_id"],
             ).scalar_one()

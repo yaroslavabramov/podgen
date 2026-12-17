@@ -1,4 +1,4 @@
-"""One run's prepared inputs and expected coordinator revision; no permission cache."""
+"""One run's prepared inputs and request references; no permission cache."""
 
 import json
 
@@ -30,7 +30,6 @@ class ExecutionSession:
         self._bindings = {}
         self._inputs = {}
         self._head_run, self._head = None, None
-        self._charge_run, self._charge_step, self._charges = None, None, {}
 
     def prepare(self, run_id, *, evaluation=(), generation=()):
         known = self.sets.get(run_id)
@@ -108,11 +107,10 @@ class ExecutionSession:
             self._head_run, self._head = run_id, state.head(self.repo, self.project, run_id)
         return self._head
 
-    def committed(self, run_id, head):
-        # A replay acknowledges an old entry, never a new projection. Force
-        # the next read to observe the current database head in that case.
-        self._head_run, self._head = (run_id if head is not None else None), head
+    def committed(self, step):
+        self._head_run, self._head = None, None
         self._issued = None
+        self.remember_checkpoint(step)
 
     def issued(self, row, body, record):
         """Hand off only a newly committed role, with its exact request bytes."""
@@ -138,7 +136,7 @@ class ExecutionSession:
         """Consume once. Resume, retries and subsequent commits read the archive.
 
         This transports content only. The dispatch checkpoint still checks
-        the request owner, withdrawals and the expected head before sending.
+        the request owner and withdrawals before sending.
         """
         issued, self._issued = self._issued, None
         if issued is None or issued[0] != row:
@@ -152,7 +150,6 @@ class ExecutionSession:
     def invalidate(self):
         self._issued = None
         self._head_run, self._head = None, None
-        self._charges.clear()
         self._bindings.clear()
 
     def authorize_inputs(self, run_id, *, action=False):
@@ -161,31 +158,7 @@ class ExecutionSession:
         return authorize_inputs(self.repo, self, run_id, action=action)
 
     def publish(self, operation):
-        # Compatibility for input-only authorization boundaries. LLM facts use
-        # typed Checkpoint exclusively; there is no append/callback write API.
         return publish_with_refresh(self.repo, self.project, operation)
-
-    def charge_scope(self, run_id, step_id):
-        if (self._charge_run, self._charge_step) != (run_id, step_id):
-            previous = self.current_head(run_id)
-            self._fresh_charge_step = previous is None or previous["active_step_id"] != step_id
-            self._charge_run, self._charge_step, self._charges = run_id, step_id, {}
-
-    def charge(self, operation):
-        if operation not in self._charges:
-            from .checkpoint_accounting import load
-
-            if len(self._charges) >= 4:
-                self._charges.clear()
-            self._charges[operation] = (0, {}) if self._fresh_charge_step else load(self, operation)
-        return self._charges[operation]
-
-    def charges_committed(self, command):
-        self.charge_scope(command.run_id, command.step_id)
-        for change in command.charges:
-            if len(self._charges) >= 4 and change.operation_id not in self._charges:
-                self._charges.clear()
-            self._charges[change.operation_id] = change.expected_revision + 1, change.new
 
     def remember_physical(self, run_id, root_id, row, snapshot):
         from .physical_turn import descriptor
@@ -220,8 +193,7 @@ class ExecutionSession:
                 self._bindings[slot] = alias, row["entry_id"]
 
     def remember_checkpoint(self, command):
-        if command.kind != "accounting_correction":
-            self._continuation = command.run_id, command.attempt_id, command.entry_id
+        self._continuation = command.run_id, command.attempt_id, command.entry_id
         for view in command.views:
             payload = view["payload"]
             kind = payload.get("event_kind")
@@ -248,7 +220,6 @@ class ExecutionSession:
                 tx,
                 """SELECT entry_id FROM execution_entries
                 WHERE project_id=:p AND run_id=:r AND attempt_id=:attempt
-                  AND checkpoint_kind <> 'accounting_correction'
                 ORDER BY revision DESC LIMIT 1""",
                 p=self.project,
                 r=run_id,

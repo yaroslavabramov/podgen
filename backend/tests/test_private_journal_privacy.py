@@ -5,7 +5,6 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.batch_insert import insert_rows
@@ -46,13 +45,10 @@ def _entry(case, body=None, *, parents=(), bound=None, abort=False):
                     run_id=case.run_id,
                     entry_id=entry_id,
                     revision=case.revision,
-                    commit_key=str(entry_id),
-                    content_hash=digest(dict(synthetic=str(entry_id))),
                     checkpoint_kind="synthetic_privacy",
                     operation_id=uuid4(),
                     attempt_id=case.run_id,
                     input_set_id=(bound or case.bound)["set_id"],
-                    data=json_text(dict(borrowed=case.source_blob.model_dump(mode="json"))),
                     owned_objects=json_text(
                         dict(body=value.reference.model_dump(mode="json")) if value else {}
                     ),
@@ -60,7 +56,7 @@ def _entry(case, body=None, *, parents=(), bound=None, abort=False):
                     parent_entries=list(parents),
                 )
             ],
-            json_columns=("data", "owned_objects"),
+            json_columns=("owned_objects",),
         )
         if value is not None:
             insert_rows(
@@ -278,8 +274,10 @@ def test_later_generation_withdrawal_preserves_earlier_entry(private_scope):
 
 
 def test_reused_private_sha_skips_alias_classification(private_scope, monkeypatch):
-    from podgen.persistence.private_journal import privacy, writer
-    from podgen.persistence.private_journal.contracts import Checkpoint
+    from podgen.persistence.private_journal import privacy
+    from podgen.persistence.private_journal import store as writer
+    from podgen.persistence.private_journal.contracts import Step
+    from podgen.runtime.editorial.journal import WritingJournal
 
     case = private_scope
     calls = []
@@ -297,18 +295,16 @@ def test_reused_private_sha_skips_alias_classification(private_scope, monkeypatc
         RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
         dict(blob=alias_blob.model_dump(mode="json")),
     )
-    for revision, media in enumerate(["text/plain", "text/plain", "application/octet-stream"]):
-        command = Checkpoint(
+    for media in ["text/plain", "text/plain", "application/octet-stream"]:
+        command = Step(
             run_id=case.run_id,
             attempt_id=case.run_id,
             operation_id=uuid4(),
             kind="observation",
             input_set_id=case.bound["set_id"],
-            expected_revision=revision,
-            data=dict(sequence=revision),
             objects=dict(body=prepare(raw, case.project, media)),
         )
-        assert writer.commit(case.repo, case.project, command)["created"]
+        writer.save(WritingJournal(case.repo, case.project), command)
     assert [set(v) for v in calls] == [{alias_blob.sha256}]
 
 

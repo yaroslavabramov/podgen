@@ -130,7 +130,8 @@ def test_extension_preserves_purpose_and_rebuilds_incomplete_predecessor(repo, s
 
 
 def test_extension_includes_semantic_provenance_attached_after_initial_binding(repo, scope):
-    from podgen.persistence.private_journal.writer import commit
+    from podgen.persistence.private_journal.store import save
+    from podgen.runtime.editorial.journal import WritingJournal
     from tests.support.private_journal_core import prepare_private
 
     project = scope[0]
@@ -139,7 +140,7 @@ def test_extension_includes_semantic_provenance_attached_after_initial_binding(r
     successor = extend(repo, project, root, existing, "evaluation")
     before = conditions(repo, project, successor)
     producer = prepare_private(repo, project)
-    commit(repo, project, producer)
+    save(WritingJournal(repo, project), producer)
     with repo.database.transaction() as tx:
         query(
             tx,

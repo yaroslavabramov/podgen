@@ -6,7 +6,6 @@ from types import SimpleNamespace
 import pytest
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.persistence.database import query
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
@@ -56,14 +55,7 @@ def test_full_raw_response_survives_unsupported_call_projection(repo, scope, mal
     ref = RuntimeRef(record_kind="tool_execution", record_id=event["record_id"])
     record = journal.read(ref)
     assert journal.read_blob(ref, BlobRef.model_validate(record["response_blob"])) == raw
-    with repo.database.read_transaction() as tx:
-        proof = query(
-            tx,
-            "SELECT 1 FROM execution_entries WHERE project_id=:p AND archive_ids @> ARRAY[CAST(:id AS uuid)]              AND json_array_length(COALESCE(data->'provider_calls','[]'::json)) > 0",
-            p=scope[0],
-            id=ref.record_id,
-        ).first()
-    assert proof is None
+    assert not any(row["event_kind"] == "source_tool_call" for row in journal.events(root))
     assert journal.read(RuntimeRef(record_kind="tool_execution", record_id=turn["request_record_id"]))
 
 
@@ -140,16 +132,16 @@ def test_pending_count_bytes_release_only_after_successful_absorbed_commit(repo,
     phase.absorb(context.pending_phase, prepend=True)
     phase.transition("counted", input_tokens=receipt.input_tokens)
 
-    from podgen.persistence.private_journal import writer
+    from podgen.persistence.private_journal import store as writer
 
-    original = writer.append
+    original = writer.transaction_scope.verify
 
     def rollback(*args, **params):
         original(*args, **params)
         raise RuntimeError("synthetic publication rollback")
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(writer, "append", rollback)
+        patch.setattr(writer.transaction_scope, "verify", rollback)
         with pytest.raises(RuntimeError, match="synthetic publication rollback"):
             phase.commit()
     assert receipt.identity in context.pending_counts

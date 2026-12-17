@@ -80,7 +80,7 @@ class ResearchContext:
         from podgen.runtime.editorial.invocation.research_count_recovery import candidate, failure_data
 
         pending = None
-        if any(view["payload"].get("event_kind") == "source_context_count" for view in phase.views):
+        if phase.kind == "count_receipt":
             pending = phase
             phase = self.journal.publication(self.root)
             phase.absorb(pending, defer=True)
@@ -105,6 +105,8 @@ class ResearchContext:
         )
         if admission_refs:
             intent_data["runtime_admission_refs"] = [ref.model_dump(mode="json") for ref in admission_refs]
+        phase.turn_index = index
+        phase.count_started(count_identity, operation=count_operation)
         intent = phase.event("source_context_count_intent", data=intent_data, history=self.history)
         try:
             with publishing(
@@ -118,11 +120,13 @@ class ResearchContext:
         try:
             reply = self.gateway.provider_factory(self.profile).count(count_request(body))
         except ProviderFault as error:
-            self.event(
-                "source_context_count_error",
-                failure_data(error, intent, count_operation, count_identity, key, index),
-                reply=error.reply,
-            )
+            failed = self.publication()
+            failed.turn_index = index
+            info = failure_data(error, intent, count_operation, count_identity, key, index)
+            if info["retryable"]:
+                failed.counted(count_identity, operation=count_operation)
+            failed.event("source_context_count_error", data=info, reply=error.reply, history=self.history)
+            failed.commit()
             raise RunFailure(
                 error.code, run_id=self.root["run_id"], invocation_id=self.root["invocation_id"]
             ) from None
@@ -142,6 +146,8 @@ class ResearchContext:
             )
             raise ContractError("invalid_context_input_count") from None
         receipt_phase = self.publication()
+        receipt_phase.turn_index = index
+        receipt_phase.counted(count_identity, operation=count_operation)
         receipt_phase.reuse_blob(native_blob, intent)
         ref = receipt_phase.event(
             "source_context_count",
@@ -185,10 +191,13 @@ class ResearchContext:
         saved = self.history.exact_count(count_identity)
         if saved:
             return ExactCount(saved.reference, saved.data["count_identity"], saved.data["input_tokens"])
+        archived = self.history.counted(digest(body))
+        if archived is None or archived.data.get("count_identity"):
+            return None
         from podgen.runtime.models.legacy_count_receipts import receipt
 
         with self.journal.read_operation():
-            return receipt(self.journal, self.history.counted(digest(body)), body, self.profile)
+            return receipt(self.journal, archived, body, self.profile)
 
     def request(self, body, index, segment_start, *, policy=None, prior_input_items=None):
         self.pending_events = []

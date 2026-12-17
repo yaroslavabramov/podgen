@@ -78,7 +78,7 @@ ModelInvocation = {
 }
 ```
 
-The [private execution journal](private-execution-journal-v3.md) is the implementation reference for intents, counted requests, provider receipts, tool returns and charge changes. The [budget contract](input-budget-recovery.md) separates provider count receipts, reservations, actual token/cache charges and the authorization to increase a refused limit. [Technical recovery](technical-recovery.md) describes eligible operator actions.
+The [writing state and archive guide](execution-journal.md) is the implementation reference for intents, counted requests, provider receipts, tool results and provider usage. The [budget contract](input-budget-recovery.md) separates provider count receipts, reservations, actual token/cache charges and the authorization to increase a refused limit. [Technical recovery](technical-recovery.md) describes eligible operator actions.
 
 The [current execution-state contract](current-execution-state.md) defines the
 private journal's atomic current descriptors and fresh historical authorization.

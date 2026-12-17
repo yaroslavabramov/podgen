@@ -222,7 +222,6 @@ class MemoryPublication(Publication):
 
 
 def install_memory_turns(monkeypatch):
-    monkeypatch.setattr("podgen.runtime.editorial.provider_evidence.register_structured", lambda *args: None)
 
     class MemoryTurnJournal(model_turns.TurnJournal):
         def publication(self, invocation):

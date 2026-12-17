@@ -10,6 +10,7 @@ from .physical_turn import descriptor, invocation
 
 
 def stage_candidate(phase, body, index, original, *, admission_refs=()):
+    phase.turn_index = index
     root = phase.root
     identity = uuid5(root["invocation_id"], f"source-turn:{index}")
     blob = phase.blob(json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode())
@@ -63,8 +64,7 @@ def stage_prepare(owner, body, *, pending_events=(), admission_refs=(), original
     if cached:
         previous = invocation(owner.root, cached[0])
     elif owner.ledger is not None and owner.index not in owner.ledger.rows:
-        # One invocation owns the restored ledger. A concurrent append cannot
-        # dispatch from this view because the enclosing checkpoint uses CAS.
+        # The database enforces one submit per turn even for concurrent deliveries.
         previous = None
     else:
         previous = owner._row()

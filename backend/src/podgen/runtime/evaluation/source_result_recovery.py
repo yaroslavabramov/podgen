@@ -112,9 +112,8 @@ def recover(repo, project, run_id, *, stage, invocation_id, call_id):
                 outcome=outcome,
             ),
         )
-        # The existing tool-result checkpoint checks the exact paid provider-call
-        # proof. Its atomic state is response_completed; no replacement is created.
-        phase.transition("tool_running")
+        # The recovered tool result completes this turn and lets the role continue.
+        phase.transition("response_completed")
         phase.commit()
         _ready_projection(journal, run_id)
         return outcome

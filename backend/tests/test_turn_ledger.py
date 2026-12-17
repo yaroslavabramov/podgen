@@ -61,22 +61,8 @@ def test_refusal_invalidates_prefix_before_return(monkeypatch):
     history = SimpleNamespace(submitted_turns=lambda: {0}, is_submitted=lambda index: True)
     ledger = TurnLedger(None, {}, 1000, history)
     assert ledger.before(1) == dict(input=100, output=1000)
+    assert ledger.usage() == dict(input=100, output=1000, known_output=0, unknown=True)
     monkeypatch.setattr(model_turns, "charged_rows", lambda *args, **kwargs: [])
     ledger.committed(dict(row, status="failed", input_tokens=90))
     assert ledger.before(1) == dict(input=90, output=1000)
     assert ledger.usage() == dict(input=0, output=0, known_output=0, unknown=False)
-
-
-def test_projection_is_pure_before_refusal_receipt_is_committed(monkeypatch):
-    row = dict(
-        turn_index=0, status="submitting", provider_response_id=None, input_tokens=100, output_tokens=None
-    )
-    monkeypatch.setattr(model_turns, "rows", lambda *args: [row])
-    history = SimpleNamespace(submitted_turns=lambda: {0}, is_submitted=lambda index: True)
-    ledger = TurnLedger(None, {}, 1000, history)
-    monkeypatch.setattr(
-        model_turns, "charged_rows", lambda *args, **kwargs: pytest.fail("I/O inside projection")
-    )
-    assert ledger.projected(dict(row, status="failed")) == dict(
-        input=100, output=1000, known_output=0, unknown=True
-    )

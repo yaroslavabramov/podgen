@@ -12,6 +12,38 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Direct writing steps
+
+Compared the previous coordinator at `7bf878a2` with migration 0069 on PostgreSQL
+17. The application now writes role, turn and operation amounts with SQLAlchemy.
+Removing the coordinator, change log and trigger also removes the ability to
+rebuild current state by replaying the technical archive. Backups must include
+the state and usage tables.
+
+All eight offline runs produced byte-identical masters. Provider and search
+call counts and object byte totals matched in all pairs. The hosted order
+used 20 HTTP requests, 4 worker deliveries, 17 counts, 17 model submissions,
+one research submission and poll, one speech submission and one recognition.
+The worker read 3,120,617 object bytes and published 1,691,884. The hosted
+test took 5.15 s before and 5.25 s after. Peak RSS was 239 and 243 MiB.
+
+| Fixture | SQL calls | Transactions | Peak RSS, MiB | Object bytes read / published |
+| --- | ---: | ---: | ---: | ---: |
+| Hosted order | 853 → 852 | 308 → 307 | 239 → 243 | 3,120,617 / 1,691,884 |
+| 1 document | 713 → 712 | 243 → 242 | 182 → 185 | 2,395,685 / 1,361,842 |
+| 8 documents | 755 → 754 | 272 → 271 | 178 → 192 | 2,465,279 / 1,396,135 |
+| 32 documents | 1,071 → 1,070 | 420 → 419 | 187 → 195 | 2,704,787 / 1,513,975 |
+| 0 handoffs | 760 → 759 | 268 → 267 | 187 → 223 | 2,397,897 / 1,361,576 |
+| 1 handoff | 1,116 → 1,113 | 392 → 390 | 222 → 219 | 2,420,487 / 1,367,205 |
+| 2 handoffs | 1,419 → 1,414 | 503 → 500 | 216 → 229 | 2,441,683 / 1,372,834 |
+| 4 handoffs | 2,018 → 2,010 | 717 → 712 | 216 → 227 | 2,483,833 / 1,384,092 |
+
+All four completed handoff resumes used four statements. Summed application
+phases at four handoffs took 5.18 s and 5.40 s, excluding the server statistics
+probe. Single runs show mixed timings and higher memory in most cases. They
+support result preservation and simpler ownership. They establish no speedup
+or multi-worker capacity. No live provider or cloud storage latency was measured.
+
 ## Provider limits and production ownership
 
 Compared `62b68fc2` with `6ad58e96` using PostgreSQL 17.

@@ -168,7 +168,7 @@ def test_episode_change_before_publication_stops_intent_in_same_commit(
     repo, scope, producer, monkeypatch, superseded
 ):
     from podgen.episodes.production import control
-    from podgen.persistence.private_journal import writer
+    from podgen.persistence.private_journal import store as writer
     from tests.episode_production_support import setup_episode
 
     config, runner, *_ = setup_episode(repo, scope, producer, monkeypatch)

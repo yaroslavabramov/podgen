@@ -268,7 +268,7 @@ def test_input_prefix_migration_preserves_each_identity_and_rebuild(
     before = _snapshot(db, project)
     full = before["execution_input_sets"]
     assert [len(row.roots) for row in full] == [1, 2, 3]
-    migrate("head")
+    migrate("0067_input_roots")
     compact = _snapshot(db, project)
     assert [len(row.roots) for row in compact["execution_input_sets"]] == [1, 1, 1]
     for row in full:

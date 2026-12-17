@@ -1,22 +1,15 @@
-"""Read a checkpoint's authoritative head, parents, charge revisions and permissions once."""
-
-from dataclasses import dataclass
+"""Authorize the selected writing inputs and their private wire references."""
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.execution import live
 from podgen.persistence.execution.live_query import authorization_for
-from podgen.persistence.project_access import LOCK_MEMBER, allows_evaluation
+from podgen.persistence.project_access import MEMBER, allows_evaluation
 
-from . import accounting, bindings
+from . import bindings
 
 _PARENT_FIELDS = (
     "entry_id",
     "input_set_id",
-    "checkpoint_kind",
-    "step_id",
-    "attempt_id",
-    "operation_id",
-    "data",
     "owned_objects",
     "archive_views",
     "owned_hashes",
@@ -24,27 +17,7 @@ _PARENT_FIELDS = (
 _PARENT_COLUMNS = ",".join(f"e.{name} AS parent_{name}" for name in _PARENT_FIELDS)
 
 
-@dataclass(frozen=True)
-class Basis:
-    """Locked inputs and previous state for one checkpoint transaction."""
-
-    head: dict | None
-    parents: dict
-    charges: dict
-
-    @property
-    def revision(self):
-        return self.head["revision"] if self.head else 0
-
-    def sets(self, command):
-        requests = dict.fromkeys((p["input_set_id"] for p in self.parents.values()), False)
-        requests[command.input_set_id] = command.action
-        return tuple(requests.items())
-
-
-def selection(repo, project, command, operations):
-    """A single snapshot defines both the next revision and the charges it may correct."""
-    prior = accounting.PRIOR_CHARGES if operations else "NULL"
+def selection(repo, project, command):
     columns = _PARENT_COLUMNS + "," if command.parents else ""
     if type(command.action) is not bool:
         raise TypeError("execution authorization action must be a boolean")
@@ -68,16 +41,15 @@ def selection(repo, project, command, operations):
     # Resolve parent-owned references first. Joining their bindings here would
     # repeat the same result for every parent, even on purely private transitions.
     sources = "NULL" if command.parents else bindings.selection(refs, command, params)
-    sql = f"""{LOCK_MEMBER}, {selected} access_check AS MATERIALIZED ({decision}), basis AS MATERIALIZED (
-        SELECT {columns}m.role AS member_role,a.*,({prior}) AS prior_charges,{sources} AS sources,
+    sql = f"""{MEMBER}, {selected} access_check AS MATERIALIZED ({decision}), basis AS MATERIALIZED (
+        SELECT {columns}m.role AS member_role,a.*,{sources} AS sources,
         EXISTS(SELECT 1 FROM execution_entry_denials
           WHERE project_id=:p AND entry_id=ANY(CAST(:parents AS uuid[]))) OR
         EXISTS(SELECT 1 FROM blob_access_revocations
           WHERE project_id=:p AND sha256=ANY(CAST(:hashes AS text[]){parent_hashes})) AS denied,
-        h.*
+        r.actor_id
         FROM evaluation_writing_runs r
         JOIN execution_input_sets s ON s.project_id=r.project_id AND s.run_id=r.run_id AND s.set_id=:set_id
-        LEFT JOIN execution_heads h ON h.project_id=r.project_id AND h.run_id=r.run_id
         CROSS JOIN member m
         {parents}
         CROSS JOIN access_check a
@@ -87,14 +59,13 @@ def selection(repo, project, command, operations):
         set_id=command.input_set_id,
         action=command.action,
         parents=list(command.parents),
-        operations=operations,
         hashes=sorted({obj.reference.sha256 for obj in command.objects.values()}),
     )
     return sql, params, refs
 
 
-def verify(repo, tx, project, command, rows, refs, head):
-    if any(row["denied"] for row in rows):
+def verify(repo, tx, project, command, rows, refs):
+    if not rows or any(row["denied"] for row in rows):
         raise AccessDenied()
     row = rows[0]
     if not allows_evaluation(repo.purpose, row["member_role"]):
@@ -108,9 +79,16 @@ def verify(repo, tx, project, command, rows, refs, head):
         }
     if set(parent_rows) != set(command.parents):
         raise ContractError("private_control_owner_mismatch")
-    previous = {key: row[key] for key in head} if row["revision"] is not None else None
-    result = Basis(previous, parent_rows, row["prior_charges"] or {})
-    live.verify_decision(repo, tx, project, result.sets(command), row)
+    requests = dict.fromkeys((p["input_set_id"] for p in parent_rows.values()), False)
+    requests[command.input_set_id] = command.action
+    live.verify_decision(repo, tx, project, tuple(requests.items()), row)
+    from .contracts import PrivateObjectUse
+
+    for obj in command.objects.values():
+        if isinstance(obj, PrivateObjectUse):
+            owner = parent_rows.get(obj.owner_entry_id)
+            if not owner or obj.reference.model_dump(mode="json") not in owner["owned_objects"].values():
+                raise ContractError("private_object_use_owner_mismatch")
     external = tuple(bindings.external(refs, command, parent_rows))
     bindings.validate(tx, project, command, external, row["sources"])
-    return result
+    return tuple(requests.items())

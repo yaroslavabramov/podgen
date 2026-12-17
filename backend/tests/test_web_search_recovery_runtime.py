@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from podgen.domain.errors import Conflict
 from podgen.runtime.editorial import model_turns
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
@@ -17,7 +16,7 @@ from tests.support.model_step_publication import run, setup
 from tests.support.source_tool_runtime import final
 
 
-def test_reconciliation_restores_completed_turn_and_authorizes_final_response(repo, scope):
+def test_reconciliation_restores_completed_turn_and_authorizes_final_response(repo, scope, monkeypatch):
     contract = {web_search.KEY: web_search.PARTIAL}
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(
         repo, scope, source_tool_contract=contract
@@ -53,19 +52,16 @@ def test_reconciliation_restores_completed_turn_and_authorizes_final_response(re
     before = journal.execution.current_head(run_id)["accounting"]
     saved = WritingJournal(repo, scope[0])
     failed = saved.invocation(run_id, root["stage"])
-    event = model_turns.events(saved, failed, kinds={"provider_response"})[-1]
-    mismatch = saved.publication(failed)
-    mismatch.event(
-        "technical_reconciliation_completed",
-        data=dict(
-            turn_index=0,
-            provider_response_id="another_response",
-            provider_response_ref=dict(record_kind="tool_execution", record_id=str(event["_record_id"])),
-        ),
-    )
-    mismatch.transition("tool_running")
-    with pytest.raises(Conflict, match="private_tool_reconciliation_mismatch"):
-        mismatch.commit()
+    # Exercise the same entry point for mismatched and correct provider evidence.
+    turns = model_turns.rows(saved, failed)
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            model_turns, "rows", lambda *_: [dict(turns[0], provider_response_id="another_response")]
+        )
+        assert (
+            reconcile(saved, failed, lambda: pytest.fail("mismatched response reached publication")) is None
+        )
+    assert model_turns.rows(saved, failed) == turns
     assert saved.execution.current_head(run_id)["phase"] == "validation_failed"
     assert reconcile(saved, failed, lambda: None)["status"] == "tool_running"
     cold = WritingJournal(repo, scope[0])

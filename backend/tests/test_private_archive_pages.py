@@ -38,21 +38,36 @@ def _fact(case, index, revision, *, physical=False, event_views=()):
         run_id=case.run_id,
         entry_id=uuid4(),
         revision=revision,
-        commit_key=str(uuid4()),
-        content_hash="synthetic",
         checkpoint_kind="observation",
         operation_id=uuid4(),
         attempt_id=case.root["invocation_id"],
         step_id=uuid5(case.root["invocation_id"], f"source-turn:{index}"),
         step_index=index,
         input_set_id=case.bound["set_id"],
-        data=json_text(data),
+        descriptor=json_text(row | data["state"]) if physical else None,
         archive_views=json_text(list(event_views)),
         archive_payloads=json_text(
             [dict(full="SYNTHETIC full payload must not be selected") for _ in event_views]
         ),
         archive_ids=[UUID(view["record_id"]) for view in event_views],
     )
+
+
+def _turns(tx, rows):
+    turns = []
+    for item in rows:
+        if descriptor := item.pop("descriptor"):
+            turns.append(
+                dict(
+                    {
+                        k: item[k]
+                        for k in ("project_id", "run_id", "attempt_id", "step_id", "step_index", "revision")
+                    },
+                    descriptor=descriptor,
+                )
+            )
+    if turns:
+        insert_rows(tx, "execution_step_states", turns, json_columns=("descriptor",))
 
 
 @pytest.fixture
@@ -78,14 +93,14 @@ def archive_case(private_scope):
             rows.append(_fact(case, index, len(rows) + 1))
         # A count candidate without a physical descriptor must not invent a turn.
         ghost = _fact(case, 130, len(rows) + 1)
-        ghost["data"] = json_text(dict(state=dict(status="counting")))
         rows.append(ghost)
         for offset in range(0, len(rows), 64):
+            _turns(tx, rows[offset : offset + 64])
             insert_rows(
                 tx,
                 "execution_entries",
                 rows[offset : offset + 64],
-                json_columns=("data", "archive_views", "archive_payloads"),
+                json_columns=("archive_views", "archive_payloads"),
             )
     case.journal = WritingJournal(case.repo, case.project)
     return case
@@ -134,10 +149,9 @@ def test_event_prefix_is_frozen_before_later_appends(archive_case):
     assert case.repo._read_authorization.get() is None
     view = dict(record_id=str(uuid4()), record_kind="tool_execution", event=dict(kind="too_late"))
     late = _fact(case, 0, 262, event_views=(view,))
+    late.pop("descriptor")
     with case.repo.database.transaction() as tx:
-        insert_rows(
-            tx, "execution_entries", [late], json_columns=("data", "archive_views", "archive_payloads")
-        )
+        insert_rows(tx, "execution_entries", [late], json_columns=("archive_views", "archive_payloads"))
     assert [*first, *(row for page in pages for row in page)] == expected
 
 
@@ -167,9 +181,8 @@ def test_current_turn_uses_addressed_index_with_thousands_of_other_steps(archive
     with case.repo.database.transaction() as tx:
         for offset in range(0, 4096, 64):
             rows = [_fact(case, 131 + i, 262 + i, physical=True) for i in range(offset, offset + 64)]
-            insert_rows(
-                tx, "execution_entries", rows, json_columns=("data", "archive_views", "archive_payloads")
-            )
+            _turns(tx, rows)
+            insert_rows(tx, "execution_entries", rows, json_columns=("archive_views", "archive_payloads"))
         query(tx, "ANALYZE execution_step_states")
     plans = []
     original = current_state.query

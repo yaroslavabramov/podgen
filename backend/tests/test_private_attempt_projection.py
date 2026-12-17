@@ -43,17 +43,14 @@ def _fact(case, attempt, data, *, step=None, bound=None):
         run_id=case.run_id,
         entry_id=uuid4(),
         revision=case.revision,
-        commit_key=str(uuid4()),
-        content_hash="synthetic",
         checkpoint_kind="observation",
         operation_id=uuid4(),
         attempt_id=attempt,
         step_index=step,
         step_id=uuid5(attempt, f"step:{step}") if step is not None else None,
         input_set_id=(bound or case.bound)["set_id"],
-        data=json_text(data),
         archive_views=json_text([dict(record_id=str(uuid4()), record_kind="tool_execution")]),
-        archive_payloads=json_text([dict(full="SYNTHETIC complete history must not enter cold state")]),
+        archive_payloads=json_text([data]),
     )
 
 
@@ -130,12 +127,40 @@ def attempts_case(private_scope):
             )
         )
     with case.repo.database.transaction() as tx:
+        initial = [
+            dict(old, input_tokens=9),
+            irrelevant,
+            dict(
+                selected,
+                status="completed",
+                input_tokens=17,
+                output_tokens=5,
+                provider_response_id="resp_synthetic",
+                output_record_id=output,
+            ),
+        ]
+        insert_rows(
+            tx,
+            "execution_attempt_states",
+            [
+                dict(
+                    project_id=case.project,
+                    run_id=case.run_id,
+                    attempt_id=item["invocation_id"],
+                    stage=item["stage"],
+                    descriptor=json_text(_wire(item)),
+                    revision=rev,
+                )
+                for item, rev in zip(initial, [3, 2, 8], strict=True)
+            ],
+            json_columns=("descriptor",),
+        )
         for offset in range(0, len(rows), 64):
             insert_rows(
                 tx,
                 "execution_entries",
                 rows[offset : offset + 64],
-                json_columns=("data", "archive_views", "archive_payloads"),
+                json_columns=("archive_views", "archive_payloads"),
             )
     case.journal = WritingJournal(case.repo, case.project)
     case.old, case.selected, case.irrelevant = old, selected, irrelevant
@@ -242,12 +267,18 @@ def test_projection_storage_is_per_attempt_and_transactional(attempts_case):
         assert count == 3
     with pytest.raises(RuntimeError, match="rollback"):
         with case.repo.database.transaction() as tx:
-            insert_rows(
-                tx,
-                "execution_entries",
-                [_fact(case, case.selected["invocation_id"], dict(state=dict(status="failed")))],
-                json_columns=("data", "archive_views", "archive_payloads"),
+            from podgen.persistence.private_journal.contracts import Step
+            from podgen.persistence.private_journal.steps import changes
+
+            step = Step(
+                case.run_id,
+                case.selected["invocation_id"],
+                case.bound["set_id"],
+                "observation",
+                state=dict(status="failed"),
             )
+            for statement in changes(case.project, step, case.revision + 1):
+                tx.execute(statement)
             assert (
                 query(
                     tx,
@@ -262,33 +293,16 @@ def test_projection_storage_is_per_attempt_and_transactional(attempts_case):
     assert case.journal.attempts(case.run_id, "draft") == before
 
 
-def test_rebuild_from_history_preserves_descriptors(attempts_case):
+def test_archiving_a_diagnostic_cannot_change_stage_state(attempts_case):
     case = attempts_case
     before = case.journal.attempts(case.run_id, "draft")
     with case.repo.database.transaction() as tx:
-        query(
+        insert_rows(
             tx,
-            "DELETE FROM execution_attempt_states WHERE project_id=:p AND run_id=:r",
-            p=case.project,
-            r=case.run_id,
+            "execution_entries",
+            [_fact(case, case.selected["invocation_id"], dict(state=dict(status="failed")))],
+            json_columns=("archive_views", "archive_payloads"),
         )
-        # Same revision order as the migration.
-        for row in (
-            query(
-                tx,
-                "SELECT entry_id FROM execution_entries WHERE project_id=:p AND run_id=:r ORDER BY revision",
-                p=case.project,
-                r=case.run_id,
-            )
-            .mappings()
-            .all()
-        ):
-            query(
-                tx,
-                "SELECT project_execution_state(e.project_id,e.run_id,e.attempt_id,e.step_id,e.step_index,e.input_set_id,e.revision,e.data) FROM execution_entries e WHERE project_id=:p AND entry_id=:i",
-                p=case.project,
-                i=row["entry_id"],
-            )
     assert case.journal.attempts(case.run_id, "draft") == before
 
 
@@ -309,9 +323,7 @@ def test_current_read_cost_does_not_grow_with_repeated_observations(attempts_cas
                 )
                 for _ in range(min(64, observations - offset))
             ]
-            insert_rows(
-                tx, "execution_entries", rows, json_columns=("data", "archive_views", "archive_payloads")
-            )
+            insert_rows(tx, "execution_entries", rows, json_columns=("archive_views", "archive_payloads"))
     statements = []
 
     def capture(conn, cursor, sql, params, context, many):

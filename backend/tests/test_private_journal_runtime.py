@@ -7,7 +7,6 @@ from uuid import uuid5
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.persistence.database import one
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.invocation.tool_execution import execute_tool
 from podgen.runtime.editorial.journal import WritingJournal
@@ -69,13 +68,6 @@ def test_full_private_count_submit_tool_cold_resume_and_semantic_completion(repo
         manifest_snapshot=manifest,
     )
     assert response["output"] == output
-    if structured:
-        from podgen.runtime.editorial.provider_evidence import register_structured
-
-        saved_receipt = history.of_kind("provider_response")[-1]
-        decision = register_structured(journal, root, saved_receipt, [request], [call], 0, history)
-        assert register_structured(journal, root, saved_receipt, [request], [call], 0, history) == decision
-        call = dict(call, decision_entry_id=str(decision))
 
     class Corpus:
         def execute(self, name, arguments, **options):
@@ -108,22 +100,18 @@ def test_full_private_count_submit_tool_cold_resume_and_semantic_completion(repo
     saved = fresh.invocation(root["run_id"], "draft")
     assert saved["status"] == "completed" and fresh.output(saved) == payload
     assert fresh.transition(restored, "completed", output_ref=reference)["status"] == "completed"
-    with repo.database.read_transaction() as tx:
-        head = one(
-            tx,
-            "SELECT * FROM execution_heads WHERE project_id=:p AND run_id=:r",
-            p=scope[0],
-            r=root["run_id"],
-        )
-        assert head["accounting"] == dict(
-            count_calls=1,
-            uncertain_calls=0,
-            generation_calls=1,
-            input_tokens=100,
-            output_tokens=10,
-            output_reserved=0,
-            cached_input_tokens=40,
-        )
+    from podgen.persistence.private_journal.state import head as summary
+
+    head = summary(repo, scope[0], root["run_id"])
+    assert head["accounting"] == dict(
+        count_calls=1,
+        uncertain_calls=0,
+        generation_calls=1,
+        input_tokens=100,
+        output_tokens=10,
+        output_reserved=0,
+        cached_input_tokens=40,
+    )
 
 
 def test_legacy_literal_execution_locator_is_never_decoded(repo, scope):
@@ -200,33 +188,23 @@ def test_research_count_reuses_exact_native_receipt_and_cold_blob_binding(repo, 
 
 
 def test_usage_overflow_keeps_raw_receipt_and_blocks_same_process_resume(repo, scope):
-    from dataclasses import replace
     from uuid import uuid4
 
     from podgen.domain.contracts.common import BlobRef
-    from podgen.persistence.private_journal.contracts import ChargeChange, Checkpoint, HeadChange
-    from podgen.persistence.private_journal.writer import commit
+    from podgen.persistence.database import query
     from podgen.runtime.editorial.contracts import RunFailure
 
     journal, root, tj, _, _, snapshot, manifest, profile, limits, _ = setup(repo, scope)
     maximum = 2**63 - 1
-    bound = journal.execution.sets[root["run_id"]]
-    prior = Checkpoint(
-        run_id=root["run_id"],
-        attempt_id=root["invocation_id"],
-        operation_id=uuid4(),
-        kind="observation",
-        input_set_id=bound["set_id"],
-        expected_revision=1,
-        data=dict(origin="SYNTHETIC prior paid usage"),
-        head=HeadChange(phase="prepared", accounting_delta=dict(input_tokens=maximum - 200)),
-    )
-    prior = replace(
-        prior,
-        charges=(ChargeChange(prior.operation_id, 0, {}, dict(input_tokens=maximum - 200), prior.entry_id),),
-    )
-    commit(repo, scope[0], prior)
-    journal.execution.invalidate()
+    with repo.database.transaction() as tx:
+        query(
+            tx,
+            "INSERT INTO writing_usage VALUES(:p,:r,:op,jsonb_build_object('input_tokens',CAST(:amount AS bigint)))",
+            p=scope[0],
+            r=root["run_id"],
+            op=uuid4(),
+            amount=maximum - 200,
+        )
     turn, phase, request_snapshot = tj.stage_prepare(snapshot[0])
     sent = []
     raw = None

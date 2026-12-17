@@ -10,7 +10,6 @@ import pytest
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, VERSION
 from podgen.persistence.database import query
-from podgen.persistence.private_journal.accounting import effective
 from podgen.persistence.private_journal.contracts import operation_id
 from podgen.persistence.private_journal.state import head
 from podgen.runtime.editorial import model_turns
@@ -64,7 +63,7 @@ def _case(repo, scope, child_status):
     with pytest.raises(RunFailure, match="provider_transport_outcome_unknown"):
         run(gateway, root, profile, limits, request_snapshot=(body, original), manifest_snapshot=manifest)
     parent = journal.invocation(root["run_id"], "draft")
-    parent_head = head(repo, scope[0], root["run_id"])
+
     assert parent["status"] == "outcome_unknown"
     child_id = uuid5(parent["invocation_id"], "technical-recovery:1")
     child_body = deepcopy(body)
@@ -114,12 +113,10 @@ def _case(repo, scope, child_status):
         child=child,
         body=body,
         calls=calls,
-        submit_entry=parent_head["submit_entry_id"],
     )
 
 
-def test_active_receipts_reuse_head_without_lookup_and_keep_observation_sequence(repo, scope, monkeypatch):
-    from podgen.runtime.editorial import checkpoint_receipts
+def test_received_responses_remain_ordered_without_resubmitting(repo, scope):
 
     journal, root, _, _, _, _, manifest, profile, limits, _ = setup(repo, scope)
     calls = dict(count=0, submit=0)
@@ -132,10 +129,6 @@ def test_active_receipts_reuse_head_without_lookup_and_keep_observation_sequence
         calls["submit"] += 1
         return _reply(body)
 
-    def forbidden(*args, **kwargs):
-        pytest.fail("active receipt reloaded its run-owned submit binding")
-
-    monkeypatch.setattr(checkpoint_receipts, "one", forbidden)
     provider = SimpleNamespace(count=count, submit=submit)
     gateway = ModelGateway(journal, lambda _: provider)
     run(gateway, root, profile, limits, manifest_snapshot=manifest)
@@ -144,20 +137,20 @@ def test_active_receipts_reuse_head_without_lookup_and_keep_observation_sequence
     for index in (1, 2):
         journal.event(parent, "active_probe", data=dict(index=index))
         gateway._archive_reply(parent, _reply(body, 100 - index, 10), body)
-        assert head(repo, scope[0], root["run_id"])["observation_no"] == index
+
     assert calls == dict(count=1, submit=1)
     with repo.database.read_transaction() as tx:
         observations = list(
             query(
                 tx,
-                """SELECT observation_no FROM execution_entries
+                """SELECT revision FROM execution_entries
                 WHERE project_id=:p AND run_id=:r AND checkpoint_kind='provider_receipt'
                 ORDER BY revision""",
                 p=scope[0],
                 r=root["run_id"],
             ).scalars()
         )
-    assert observations == [0, 1, 2]
+    assert len(set(observations)) == 3
 
 
 @pytest.mark.parametrize("child_status", ["prepared", "submitting", "response_completed"])
@@ -193,20 +186,24 @@ def test_late_parent_receipts_settle_exact_charge_and_preserve_child(repo, scope
         receipts = list(
             query(
                 tx,
-                """SELECT observation_no,data FROM execution_entries
+                """SELECT revision,archive_views FROM execution_entries
                 WHERE project_id=:p AND run_id=:r AND operation_id=:op
-                  AND checkpoint_kind='provider_receipt' ORDER BY observation_no""",
+                  AND checkpoint_kind='provider_receipt' ORDER BY revision""",
                 p=scope[0],
                 r=parent["run_id"],
                 op=operation,
             ).mappings()
         )
-        revision, charge = effective(tx, scope[0], parent["run_id"], operation)
-    assert [row["observation_no"] for row in receipts] == [0, 1]
-    assert all(row["data"]["submit_entry_id"] == str(case.submit_entry) for row in receipts)
-    assert all(row["data"]["receipt_state"]["status"] == "response_completed" for row in receipts)
-    assert revision == 3
-    assert charge == dict(generation_calls=1, input_tokens=95, output_tokens=8)
+        charge = query(
+            tx,
+            "SELECT amounts FROM writing_usage WHERE project_id=:p AND run_id=:r AND operation_id=:op",
+            p=scope[0],
+            r=parent["run_id"],
+            op=operation,
+        ).scalar_one()
+    assert len(receipts) == 2
+    assert all(row["archive_views"][0]["event"]["kind"] == "provider_response" for row in receipts)
+    assert charge == dict(generation_calls=1, input_tokens=95, output_tokens=8, cached_input_tokens=0)
 
 
 def test_late_parent_overflow_preserves_child_and_raw_receipt(repo, scope):
@@ -263,11 +260,11 @@ def test_empty_physical_observation_preserves_warm_and_cold_status(repo, scope, 
         saved = (
             query(
                 tx,
-                "SELECT checkpoint_kind,data FROM execution_entries WHERE project_id=:p AND archive_ids @> ARRAY[CAST(:id AS uuid)]",
+                "SELECT checkpoint_kind FROM execution_entries WHERE project_id=:p AND archive_ids @> ARRAY[CAST(:id AS uuid)]",
                 p=scope[0],
                 id=ref.record_id,
             )
             .mappings()
             .one()
         )
-    assert saved["checkpoint_kind"] == "observation" and "state" not in saved["data"]
+    assert saved["checkpoint_kind"] == "observation"

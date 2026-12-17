@@ -12,9 +12,10 @@ from sqlalchemy.exc import IntegrityError, ProgrammingError
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import one, query
-from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.private_journal.store import save
 from podgen.persistence.repository import Repository
 from podgen.platform_setup_cli import install, isolate_restore, main
+from podgen.runtime.editorial.journal import WritingJournal
 from podgen.web import control, editorial
 from podgen.web.bundles import Installer
 from podgen.web.casting import catalog
@@ -177,7 +178,7 @@ def test_api_rebuilds_stale_dependencies_but_cannot_change_the_inputs(restricted
     project = owner.project
     worker = Repository(roles.worker, None, owner.repo.actor_id, purpose="evaluation")
     command = prepare_private(worker, project)
-    commit(worker, project, command)
+    save(WritingJournal(worker, project), command)
     result = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
     worker.append_runtime(project, result, {"result": "ok"}, audience="evaluator")
     with roles.worker.transaction() as tx:

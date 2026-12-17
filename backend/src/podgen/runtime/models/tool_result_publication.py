@@ -13,6 +13,8 @@ def prepare_result(
 ):
     bind_material_result(journal, root, data["name"], result)
     phase = journal.publication(root)
+    phase.turn_index = data["turn_index"]
+    phase.kind = "tool_result"
     if data["name"] == "search_sources" and diagnostics is not None:
         phase.event("source_search_diagnostics", data=dict(call_index=data["call_index"], **diagnostics))
     if record_call:

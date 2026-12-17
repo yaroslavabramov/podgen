@@ -20,32 +20,14 @@ class TurnLedger:
         for index in self.charged:
             self._add(self.rows[index], 1)
 
-    def _add(self, row, sign, *, totals=None):
-        totals = self.totals if totals is None else totals
+    def _add(self, row, sign):
+        totals = self.totals
         totals["input"] += sign * (row["input_tokens"] or 0)
         totals["output"] += sign * (
             self.output_limit if row["output_tokens"] is None else row["output_tokens"]
         )
         totals["known_output"] += sign * (row["output_tokens"] or 0)
         totals["unknown"] += sign * (row["output_tokens"] is None)
-
-    def projected(self, row):
-        """Root usage projection for the same transaction as a physical update."""
-        index = row["turn_index"]
-        totals = dict(self.totals)
-        if index in self.charged:
-            self._add(self.rows[index], -1, totals=totals)
-        submitted = self.history.is_submitted(index) or row["status"] in (
-            "submitting",
-            "waiting",
-            "response_completed",
-            "outcome_unknown",
-        )
-        if submitted:
-            # Pure conservative projection. Explicit refusals are classified only
-            # after commit, when their complete durable evidence is readable.
-            self._add(row, 1, totals=totals)
-        return dict(totals, unknown=bool(totals["unknown"]))
 
     def committed(self, row):
         index = row["turn_index"]

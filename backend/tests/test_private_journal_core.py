@@ -1,7 +1,7 @@
 """Atomic private storage boundaries against real PostgreSQL and local object storage."""
 
 from dataclasses import replace
-from uuid import uuid4
+from uuid import uuid4, uuid5
 
 import pytest
 
@@ -9,9 +9,9 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import one, query
 from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
-from podgen.persistence.private_journal.contracts import ChargeChange, HeadChange
 from podgen.persistence.private_journal.objects import prepare
-from podgen.persistence.private_journal.writer import commit
+from podgen.persistence.private_journal.store import save
+from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.private_journal_core import private as private
 
 
@@ -32,19 +32,21 @@ def test_checkpoint_retry_is_exact_and_has_no_generic_projection(private):
             }
 
     before = counts()
-    first = commit(repo, project, command)
-    assert commit(repo, project, command) == dict(first, created=False, head=None)
+    save(WritingJournal(repo, project), command)
+    for repeat in (
+        command,
+        replace(command, attempt=dict(command.attempt, stage="other")),
+        replace(command, entry_id=uuid4()),
+    ):
+        with pytest.raises(Conflict, match="writing_step_already_saved"):
+            save(WritingJournal(repo, project), repeat)
     assert counts() == before
-    with pytest.raises(Conflict, match="different_content"):
-        commit(repo, project, replace(command, data=dict(stage="other")))
-    with pytest.raises(Conflict, match="revision_conflict"):
-        commit(repo, project, replace(command, operation_id=uuid4()))
 
 
 def test_archive_full_payload_and_owned_bytes_are_private(private):
     repo, project, command = private
     obj = prepare(b'{"source":"SYNTHETIC complete receipt"}', project)
-    ref = RuntimeRef(record_kind="tool_execution", record_id=command.archive_id("receipt"))
+    ref = RuntimeRef(record_kind="tool_execution", record_id=uuid5(command.entry_id, "receipt"))
     payload = dict(
         contract="synthetic-private/3",
         full="NUL\x00retained",
@@ -56,7 +58,7 @@ def test_archive_full_payload_and_owned_bytes_are_private(private):
         objects=dict(raw=obj),
         views=(dict(record_id=str(ref.record_id), record_kind=ref.record_kind, payload=payload),),
     )
-    commit(repo, project, command)
+    save(WritingJournal(repo, project), command)
     adapter = ExecutionArchiveAdapter(repo, project)
     assert adapter.read(ref) == payload
     assert adapter.read_blob(ref, obj.reference) == obj.body
@@ -71,60 +73,6 @@ def test_archive_full_payload_and_owned_bytes_are_private(private):
                 key=obj.reference.storage_key,
             ).scalar_one()
             == 0
-        )
-
-
-def test_correction_checks_prior_charge_and_preserves_active_step(private):
-    repo, project, command = private
-    charged = replace(
-        command,
-        charges=(ChargeChange(command.operation_id, 0, {}, dict(count_calls=1), command.entry_id),),
-        head=HeadChange(phase="prepared", accounting_delta=dict(count_calls=1)),
-    )
-    commit(repo, project, charged)
-    correction = replace(
-        command,
-        kind="accounting_correction",
-        operation_id=uuid4(),
-        expected_revision=1,
-        parents=(command.entry_id,),
-        head=HeadChange(preserve_active=True, accounting_delta=dict(count_calls=-1)),
-    )
-    correction = replace(
-        correction,
-        charges=(ChargeChange(command.operation_id, 1, dict(count_calls=1), {}, command.entry_id),),
-    )
-    commit(repo, project, correction)
-    assert commit(repo, project, correction)["revision"] == 2
-    with repo.database.read_transaction() as tx:
-        head = one(
-            tx, "SELECT * FROM execution_heads WHERE project_id=:p AND run_id=:r", p=project, r=command.run_id
-        )
-        assert head["active_attempt_id"] == command.attempt_id and head["phase"] == "prepared"
-        assert head["accounting"]["count_calls"] == 0
-    with pytest.raises(Conflict, match="charge_revision_conflict"):
-        commit(repo, project, replace(correction, operation_id=uuid4(), expected_revision=2))
-    with pytest.raises(ContractError, match="cannot_change_coordinator"):
-        commit(repo, project, replace(correction, head=replace(correction.head, phase="completed")))
-
-
-def test_head_explicit_clear_and_unknown_submit_cannot_restart(private):
-    repo, project, command = private
-    command = replace(
-        command, step_id=uuid4(), step_index=0, kind="submit_intent", head=HeadChange(phase="submitting")
-    )
-    commit(repo, project, command)
-    with pytest.raises(Conflict, match="unknown_operation"):
-        commit(
-            repo,
-            project,
-            replace(
-                command,
-                kind="count_intent",
-                operation_id=uuid4(),
-                expected_revision=1,
-                head=HeadChange(phase="counting"),
-            ),
         )
 
 
@@ -148,7 +96,7 @@ def test_source_binding_is_checked_at_commit(private, mutation, error, reason):
         )["binding"]
     obj = prepare(b"synthetic local content", project)
     view = dict(
-        record_id=str(command.archive_id("request")),
+        record_id=str(uuid5(command.entry_id, "request")),
         record_kind="tool_execution",
         payload=dict(source=source, body=obj.reference.model_dump(mode="json")),
     )
@@ -164,7 +112,7 @@ def test_source_binding_is_checked_at_commit(private, mutation, error, reason):
         )
         assert result.rowcount == 1
     with pytest.raises(error, match=reason):
-        commit(repo, project, command)
+        save(WritingJournal(repo, project), command)
     with repo.database.read_transaction() as tx:
         assert not one(
             tx,
@@ -187,12 +135,12 @@ def test_checkpoint_validates_all_pages_of_external_sources(private, monkeypatch
 
     def checkpoint(sources):
         view = dict(
-            record_id=str(command.archive_id("request")),
+            record_id=str(uuid5(command.entry_id, "request")),
             record_kind="tool_execution",
             payload=dict(sources=sources),
         )
         return replace(command, views=(view,), input_set_id=bound["set_id"])
 
     with pytest.raises(ContractError, match="unbound_private_checkpoint_source"):
-        commit(repo, project, checkpoint(refs))
-    assert commit(repo, project, checkpoint(refs[:2]))["created"]
+        save(WritingJournal(repo, project), checkpoint(refs))
+    save(WritingJournal(repo, project), checkpoint(refs[:2]))

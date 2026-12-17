@@ -36,7 +36,7 @@ def test_descriptor_cache_is_bounded_and_does_not_publish_rolled_back_overlay():
 
 
 def test_publication_descriptor_rollback_and_warm_checkpoint_query_bound(repo, scope, monkeypatch):
-    from podgen.persistence.private_journal import writer
+    from podgen.persistence.private_journal import store as writer
 
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, _ = setup(repo, scope)
 
@@ -57,14 +57,14 @@ def test_publication_descriptor_rollback_and_warm_checkpoint_query_bound(repo, s
     before = dict(journal.execution.current_head(root["run_id"]))
     phase = tj.publication(turn)
     ref = phase.event("failure", data=dict(code="synthetic"))
-    original = writer.append
+    original = writer.transaction_scope.verify
 
     def rollback(*args, **params):
         original(*args, **params)
         raise RuntimeError("synthetic rollback")
 
     with monkeypatch.context() as patch:
-        patch.setattr(writer, "append", rollback)
+        patch.setattr(writer.transaction_scope, "verify", rollback)
         with pytest.raises(RuntimeError, match="synthetic rollback"):
             phase.commit()
     assert not phase.finished

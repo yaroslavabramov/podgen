@@ -67,19 +67,9 @@ class ModelStep:
                 if invocation["status"] == "counted":
                     if reused_count != invocation["input_tokens"]:
                         raise ContractError("count_receipt_binding_changed")
-                    step.phase.event(
-                        "count_receipt_reused",
-                        data=dict(
-                            count_ref=count_receipt.reference.model_dump(mode="json"),
-                            count_identity=count_receipt.identity,
-                            input_tokens=reused_count,
-                        ),
-                    )
-            register = getattr(count_receipt, "register", None)
+                    step.phase.reuse_count(count_receipt, reused_count)
             if count_receipt is not None and not receipt_in_publication:
                 j.execution.prepare(invocation["run_id"], evaluation=[count_receipt.reference])
-            if register is not None:
-                register(j, step.phase)
             contract = record["context"].get("role_input_contract")
             from podgen.runtime.models.provider_contracts import validate as validate_provider_contract
             from podgen.runtime.models.reader_transport import validate as validate_reader_transport
@@ -145,14 +135,7 @@ class ModelStep:
         if invocation["status"] == "prepared":
             if reused_count is not None:
                 count = reused_count
-                step.phase.event(
-                    "count_receipt_reused",
-                    data=dict(
-                        count_ref=count_receipt.reference.model_dump(mode="json"),
-                        count_identity=count_receipt.identity,
-                        input_tokens=count,
-                    ),
-                )
+                step.phase.reuse_count(count_receipt, count)
             else:
                 from podgen.runtime.models.direct_count import capture, prepare
 
@@ -191,6 +174,7 @@ class ModelStep:
                 step.fail(invocation, "run_token_usage_overflow", status="validation_failed")
             from podgen.domain import cost_budget
 
+            reserved = None
             budget = cost_budget.active(manifest)
             if budget is None and (
                 totals["input"] + invocation["input_tokens"]
@@ -207,31 +191,25 @@ class ModelStep:
                 reserved = cost_budget.request_reservation(
                     budget, body, invocation["input_tokens"], profile.output_limit
                 )
-                spent = (j.execution.current_head(invocation["run_id"]) or {}).get("accounting", {})
                 ceiling = cost_budget.stage_ceiling(
                     budget,
                     body["metadata"].get("podgen_stage", invocation.get("stage")),
                     getattr(self.gateway, "cost_limit_microusd", None),
                 )
-                if spent.get(cost_budget.FIELD, 0) + reserved > ceiling:
-                    step.fail(invocation, "run_cost_budget_exceeded", status="validation_failed")
-                step.phase.cost_reserved_microusd = reserved
+                step.phase.remaining_before_submit = ceiling - reserved
             try:
                 with publishing("model_submit", str(invocation["invocation_id"]), checkpoint=True):
-                    step.phase.event(
-                        "submit_intent",
-                        data=dict(
-                            client_request_id=str(invocation["invocation_id"]),
-                            output_reserved=profile.output_limit,
-                        ),
-                    )
-                    step.phase.transition("submitting", input_tokens=invocation["input_tokens"])
+                    from ..call_usage import submit
+
+                    submit(step.phase, invocation, profile.output_limit, reserved)
                     invocation = step.publish(guard=guard)
-            except Exception:
+            except Exception as error:
                 # A received count remains replayable when dispatch authorization
                 # fails. Capturing it still performs current evaluator read checks.
                 # No submit intent may survive this unsuccessful dispatch boundary.
                 step.phase.capture_count_after_dispatch_failure(invocation["input_tokens"])
+                if isinstance(error, RunFailure) and error.code == "run_cost_budget_exceeded":
+                    self.gateway._fail(invocation, error.code, status="validation_failed")
                 raise
             try:
                 reply = provider.submit(body, client_request_id=str(invocation["invocation_id"]))

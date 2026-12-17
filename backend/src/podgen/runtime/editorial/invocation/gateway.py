@@ -10,6 +10,8 @@ from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.reader_transport import temporary_background
 from podgen.runtime.models.response_content import binding_error, output_text
 
+from .. import call_usage
+
 
 class ModelGateway:
     def __init__(
@@ -46,7 +48,8 @@ class ModelGateway:
         )
         from podgen.runtime.editorial.provider_rejections import incoming
 
-        phase.rejection = incoming(self.journal, invocation, fault, operation)
+        if incoming(self.journal, invocation, fault, operation):
+            call_usage.rejected(phase)
         phase.transition("outcome_unknown" if fault.ambiguous else "failed")
         phase.commit()
         raise RunFailure(
@@ -212,6 +215,7 @@ class ModelGateway:
         except ValueError:
             pass
         phase = self.journal.publication(invocation)
+        call_usage.response(phase)
         phase.event("provider_response", reply=reply, data={"provider_response_id": provider_id})
         if provider_id and temporary_background(body) and value.get("status") in ("queued", "in_progress"):
             phase.transition("waiting", provider_id=provider_id)
@@ -221,27 +225,13 @@ class ModelGateway:
                 usage.get(name) is None or type(usage[name]) is int and 0 <= usage[name] <= 2**63 - 1
                 for name in ("input_tokens", "output_tokens")
             ):
-                cached = (
-                    (usage.get("input_tokens_details") or {}).get("cached_tokens", 0)
-                    if isinstance(usage.get("input_tokens_details", {}), dict)
-                    else 0
-                )
-                if type(cached) is int and 0 <= cached <= (usage.get("input_tokens") or 0):
-                    phase.cached_input_tokens = cached
-                from podgen.domain import cost_budget
-
-                manifest = (
-                    manifest_snapshot
-                    if manifest_snapshot is not None
-                    else self.journal.manifest(invocation["run_id"])
-                )
-                budget = cost_budget.active(manifest)
-                if budget is not None and usage.get("output_tokens") is not None:
-                    try:
-                        phase.cost_microusd = cost_budget.charge(budget, body["model"], value)
-                    except ContractError:
-                        # The conservative submit reservation remains the recorded exposure.
-                        pass
+                if usage.get("output_tokens") is not None:
+                    manifest = (
+                        manifest_snapshot
+                        if manifest_snapshot is not None
+                        else self.journal.manifest(invocation["run_id"])
+                    )
+                    call_usage.settle(phase, body, value, manifest)
                 phase.transition(
                     "response_completed",
                     provider_id=provider_id,
