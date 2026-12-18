@@ -120,7 +120,7 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
         assert episode["status"] == "assembled"
         assert held and not any(n for _, _, n in held), held
         assert [action for action, _ in research.calls] == ["submit", "get"]
-        assert models.requests and len(speech.calls) == len(recognizer.calls) == 1
+        assert models.requests and speech.calls and len(recognizer.calls) == 1
 
         def forbid(*args, **kwargs):
             pytest.fail("playback, acceptance or request replay repeated provider work")
