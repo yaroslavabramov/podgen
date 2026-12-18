@@ -85,8 +85,20 @@ and flagged the time expression as optional. It missed the awkward precision
 of the dimensions and the final repetition of the group size. Only the signature
 would reach the writer under the current rule. It also caught the ambiguous
 pronouns around the theft of the statuettes and the reversed wording about
-credit for time served. Sol is the strongest candidate on this script. Check
-another episode before changing the default reader.
+credit for time served.
+
+Claude Fable 5.2 (medium) read the same instructions and user text with the
+same response schema through the Messages adapter. It used 13,930 input and
+10,457 output tokens under a 16,384-token ceiling. At [standard rates](https://platform.claude.com/docs/en/models/overview)
+the review cost $0.530, about eleven times Sol's cost. All 18 quotes matched.
+Of 15 notes, five were required. Both the signature and the time expression
+would reach the writer. Fable also caught a sentence that made a museum
+official sound like a coauthor of The Last Supper.
+
+Fable flagged the detailed visiting hours and a repeated discovery of a door
+handle, yet missed the same dimensions and closing callback as Sol. It led
+on required listener fixes in this one comparison (two of four). Keep the
+current default pending evidence from another script. No revisions were run.
 
 ## Plan review
 
