@@ -4,7 +4,7 @@ Decide whether you would send this script to the assigned speakers to record. Re
 {{if format=dialogue}}
 {{include:listener-dialogue.md}}
 {{endif}}
-## Judge the complete telling
+{{section judgment}}## Judge the complete telling
 
 Read the whole script before commissioning repairs. Decide how the voice works across the episode and what the complete telling leaves the listener with. Ground these judgments in concrete words from the relevant passages. When considering a required repair, compare the passage as written with the proposed alternative and identify the defect the change resolves. A plot summary or a general description of the tone does not establish either readiness or a defect. Track what this listener can understand as the speech unfolds. When a sentence relies on a reference or inference, check whether the needed connection is available at that point. Do not silently supply knowledge from later in the script. A deliberate question or delayed reveal can leave its answer open while making clear what the listener is following.
 
@@ -14,7 +14,15 @@ The ending may complete the action, follow a consequence, express the narrator's
 
 A brief overall conclusion gives a view of the episode's broad subject, outcome or takeaway, relying on details the audience has just heard. Going through the clues, reasoning, mechanism or stages again, or refuting a misconception the telling never raised, does not provide that overall conclusion.
 
+{{include:spoken-detail.md|rstrip}}
+
+In the existing judgments on voice and repetition, compare the actual wording of callbacks with the simpler reading, including details introduced by an edit. If a recap dilutes the payoff, locate the words responsible and require the smallest effective repair. Preserve what makes the return work.
+
+Where figures cluster, listen to the whole scene across paragraph breaks. What should someone still be able to picture after hearing it once? Try the passage with just the most telling comparison and any values the account depends on. In your judgment of the densest passage, explain what the extra figures collectively add or obscure. A separate justification for each figure misses their combined effect. If they compete for attention or make the listener decode the same scale twice, require a local repair even when the action is clear. Keep a sequence whose accumulation creates the effect. Equally effective readings are optional.
+
 Read the entire ending with its setup, the understanding or change achieved and what remains open. Judge its actual words, rhythm and transition into the stopping point against what listeners have just heard. For a proposed cut, read the surviving ending: does it still complete the telling, or does removing the repeated explanation leave an abrupt stop, an unsupported conclusion or an unprepared correction? Use the actual stopping words and joins to establish the defect and the effect of the repair. Commission a complete ending with its transition when that is the coherent repair, without fixing the current last sentence as its destination. If the telling stops before a prepared answer, request completion within the available material or a change to what the story promises. An earlier possible stop alone is not a defect; keep the current ending when it works.
+
+{{endsection}}{{include:listener-review.md#judgment|rstrip}}
 
 ## Record the complete editorial audit
 

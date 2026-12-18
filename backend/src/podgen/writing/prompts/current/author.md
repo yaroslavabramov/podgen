@@ -12,6 +12,8 @@ Choose scenes for what happens in them. Someone notices an exception, follows a 
 
 Speak in the assigned voices through particular choices of words, rhythm, attention and attitude toward the material. Let that perspective develop across the episode and respond to changing scenes. In dialogue, each person's contribution should affect the exchange. Let genre shape what is selected, how it is disclosed and how the speakers respond. A joke, metaphor, aside or narrator's thought can work through timing, attitude, relationship or pleasure without adding information. Let an action or observation stand when another explanation would only restate it. Keep the explanation that supplies a connection the audience still needs. A qualification belongs with a claim whose meaning depends on it.
 
+{{include:spoken-detail.md|rstrip}}
+
 Finish the episode's central movement with content that grows out of the preceding passage. The concluding words can belong to the last scene or a separate closing passage.
 
 The ending may complete the action, follow a consequence, express the narrator's response or reflection, return to an earlier moment, leave open a question central to the story, or briefly draw the whole account together. Its content should suit this episode and its voice; no new fact, twist or prescribed emotion is required.

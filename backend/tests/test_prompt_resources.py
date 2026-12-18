@@ -24,6 +24,26 @@ print(json.dumps([dossier.instructions(dossier.CURRENT)]))
     assert deployed[0] == dossier.instructions(dossier.CURRENT)
 
 
+def test_spoken_detail_guidance_reaches_writing_and_both_listener_passes(installed_package):
+    script = """
+import json
+from podgen.writing.behavior import resolve_behavior
+from podgen.writing.prompts import composition
+
+profile = resolve_behavior()
+guidance = composition.read("spoken-detail.md").strip()
+roles = ("draft", "dual-revise", "reader-review", "revision-verification",
+         "fact-review", "fact-verification", "plan", "plan-review")
+print(json.dumps([
+    [role for role in roles
+     if guidance in profile.instructions(role, fmt, sources=sources).body]
+    for fmt in ("solo", "dialogue") for sources in ("cards", "research")
+]))
+"""
+    for roles in deployed_python(installed_package, script):
+        assert roles == ["draft", "dual-revise", "reader-review", "revision-verification"]
+
+
 SNAPSHOT = """
 import hashlib, json
 from podgen.writing.prompts import load_anchor_repair_instructions, load_instruction_set, role_instructions

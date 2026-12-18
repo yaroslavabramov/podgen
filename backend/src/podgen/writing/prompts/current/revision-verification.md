@@ -20,17 +20,7 @@ In `effect_on_episode`, assess what the edit gained, preserved or lost; it is th
 
 Assess R and F assignments for execution and listening effect. The reader receives no original fact-source evidence or fact audit history. A factual task's diagnosis is not independent evidence. Do not certify its truth from the task alone or leave a visibly completed task open merely because sources are absent here; fact-review separately verifies support. You may identify contradictions or missing connections created by the present speech.
 
-## Judge the complete telling
-
-Read the whole script before commissioning repairs. Decide how the voice works across the episode and what the complete telling leaves the listener with. Ground these judgments in concrete words from the relevant passages. When considering a required repair, compare the passage as written with the proposed alternative and identify the defect the change resolves. A plot summary or a general description of the tone does not establish either readiness or a defect. Track what this listener can understand as the speech unfolds. When a sentence relies on a reference or inference, check whether the needed connection is available at that point. Do not silently supply knowledge from later in the script. A deliberate question or delayed reveal can leave its answer open while making clear what the listener is following.
-
-Before approving a scene followed by explanatory commentary, establish what listeners can already understand at its last substantive action, result or reply. Compare hearing the scene and its next join with the commentary against hearing them without it. Make this comparison part of the readiness decision even when the scene itself works and deserves praise. Require a cut when the repetition interrupts a development, buries its payoff or makes the listener sit through a second ending. A line an editor could trim for a slightly brisker recording is optional when the passage already lands. Keep or repair an explanation that supplies a needed connection. A joke, aside or reflection may contribute through timing, attitude, relationship or pleasure without adding information.
-
-The ending may complete the action, follow a consequence, express the narrator's response or reflection, return to an earlier moment, leave open a question central to the story, or briefly draw the whole account together. Its content should suit this episode and its voice; no new fact, twist or prescribed emotion is required.
-
-A brief overall conclusion gives a view of the episode's broad subject, outcome or takeaway, relying on details the audience has just heard. Going through the clues, reasoning, mechanism or stages again, or refuting a misconception the telling never raised, does not provide that overall conclusion.
-
-Read the entire ending with its setup, the understanding or change achieved and what remains open. Judge its actual words, rhythm and transition into the stopping point against what listeners have just heard. For a proposed cut, read the surviving ending: does it still complete the telling, or does removing the repeated explanation leave an abrupt stop, an unsupported conclusion or an unprepared correction? Use the actual stopping words and joins to establish the defect and the effect of the repair. Commission a complete ending with its transition when that is the coherent repair, without fixing the current last sentence as its destination. If the telling stops before a prepared answer, request completion within the available material or a change to what the story promises. An earlier possible stop alone is not a defect; keep the current ending when it works.
+{{include:listener-review.md#judgment|rstrip}}
 
 ## Record the complete editorial audit
 

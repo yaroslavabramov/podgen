@@ -87,3 +87,39 @@ Paid tickets establish ticket revenue before any claim is made. Net profit or re
 ### Editorial choices
 
 Appending a chronology warning leaves the false opening in place. The revision starts with the changed exhibition, locates the discovery in time and follows the cup to a different use. The glaze explains Lida's choice without a general moral. No cause of the crack or safety emergency is invented. This quieter passage needs neither the cinema's deadline nor another mystery; its events offer a different kind of interest.
+
+## 4. What the ear needs from a measurement
+
+### Source material
+
+До ближайшего моста от посёлка по дороге 19,8 километра. Паром берёт машины высотой до трёх метров. Высота нового автобуса с кондиционером на крыше — три метра пять сантиметров.
+
+### Earlier telling
+
+До моста девятнадцать километров восемьсот метров. Высота автобуса около трёх метров. На паром он не проходит.
+
+### Revised telling
+
+До моста почти двадцать километров. Можно бы на пароме, да там ограничение по высоте — три метра. А у нового автобуса на крыше кондиционер. С ним выходит три метра пять сантиметров.
+
+### Editorial choices
+
+The distance gives a sense of the detour. The extra five centimetres decide which way the bus goes.
+
+## 5. A detail heard twice
+
+### Source material
+
+На репетициях дирижёр дважды стучал карандашом по пюпитру, и хор умолкал. После его ухода на пенсию хор пришёл поздравить его во двор. Все заговорили разом. Он высунул руку из окна и дважды стукнул карандашом по подоконнику. Все замолчали.
+
+### Earlier telling
+
+Он постучал карандашом по подоконнику. Раньше на репетициях он точно так же стучал по пюпитру, чтобы хор замолчал. И теперь все замолчали.
+
+### Revised telling
+
+Из окна высунулась рука с карандашом. Два стука по подоконнику. И во дворе тишина.
+
+### Editorial choices
+
+The audience heard the rehearsal signal earlier. Hearing it again in the courtyard lets us recognize that the retired conductor still has his choir.

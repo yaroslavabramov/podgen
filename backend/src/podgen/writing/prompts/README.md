@@ -21,7 +21,10 @@ paragraphs. `research-navigation.md` explains retained investigations and search
 history. `research-continuation.md` owns checkpoint/deferred-exchange and
 material-return messages; new research manifests pin this bundle and old manifests
 read its frozen v1 counterpart. `source-tools.md` is the retained-source-only operational variant.
-`style-reference-ru.md` supplies the author's separate Russian craft reference.
+`spoken-detail.md` gives the author and listener the same comparisons for
+precision and callbacks. Both listener passes use `listener-review.md#judgment`.
+`style-reference-ru.md` supplies longer examples for the Russian draft. The
+compact revision request uses the short examples in the shared instructions.
 System instructions remain English; `output_language` selects generated language.
 
 ## Composition

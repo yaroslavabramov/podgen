@@ -100,6 +100,33 @@ handle, yet missed the same dimensions and closing callback as Sol. It led
 on required listener fixes in this one comparison (two of four). Keep the
 current default pending evidence from another script. No revisions were run.
 
+### Selecting details in the Louvre episode
+
+Two independent comparisons kept the production models, script inputs, tasks,
+tools and schemas fixed at each starting point. The guidance asked what would
+be lost with less precision or a shorter callback. Rechecking the previously
+accepted 4,016-word text, Terra required cutting the repeated dimensions and
+admission details in the closing paragraph. It kept the cracks identifying the
+painting and left the first measurement alone.
+
+Opus revised the 3,324-word draft under its original assignments, without that
+new review. It mentioned the group size once and used an idiomatic time phrase.
+It repeated the dimensions at the end, kept the doubled signature and crowded
+the theft scene with measurements. At 3,853 words it fell 71 below the minimum.
+The previous first edit had 4,005 words. Changes in the author's source reads
+and scene selection limit causal claims. The new Russian draft examples were
+checked in the request only. The compact revision received the shared guidance.
+
+On this new text Terra initially required one cut in the ending and justified
+the dimensions and weights separately. Changing only the listening instructions
+to compare the densest scene as a whole produced two required edits. Terra
+identified seven competing quantities across three paragraphs and asked for
+the clearest comparison to survive. It also wanted to cut the cracks and the
+examples of fame from the ending, risking the loss of a useful callback. Both
+reviews passed validation. Keep the scene comparison and check that tradeoff
+on other material. The author revision and three readings cost $1.298 in all.
+No further rewrite, factual review or recording was commissioned.
+
 ## Plan review
 
 A qualification is useful when it changes what the evidence establishes. Repeating the same warning about incomplete evidence in every scene distracts from the story. Removing every caveat can turn a defensible claim into a false one.
