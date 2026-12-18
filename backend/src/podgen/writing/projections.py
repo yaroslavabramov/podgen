@@ -13,11 +13,9 @@ from .duration_views import duration_context
 from .packet_views import assignment_view as assignment_view
 from .packet_views import evidence_view as evidence_view
 from .packet_views import validate_model_content as validate_model_content
-from .plan_selection import VERSION as SCENE_SELECTION_VERSION
 from .plan_views import candidate_view
 from .planning_duration import validate as validate_planning_duration
 from .projection_versions import CURRENT, validate_version
-from .scene_sources import link_scene_sources
 from .source_passages import card_source_passages
 from .source_passages import validate_strategy as validate_excerpt_strategy
 from .story_views import narrative_decisions, selected_labels
@@ -101,18 +99,13 @@ def attach_author_support(
         payload["support"] = selected_sections(research_materials, selected)
         payload.update(planning_view(research_materials, navigation=research_navigation))
         return
-    linked = plan is not None and plan_selection_contract == SCENE_SELECTION_VERSION
-    cards = creative_knowledge_view(
+    payload["support"] = creative_knowledge_view(
         packet,
-        labels=bool(author_plan_handoff or linked),
+        labels=bool(author_plan_handoff),
         selected=selected,
         projection_version=projection_version,
         author_source_excerpts=author_source_excerpts,
     )
-    if linked and not author_plan_handoff:
-        frame = payload.get("story" if draft else "editorial_frame")
-        link_scene_sources(frame, plan, packet, cards, draft=draft)
-    payload["support"] = cards
 
 
 def actionable_feedback(review, *, planning=False, projection_version=CURRENT):

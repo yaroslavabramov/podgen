@@ -84,19 +84,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
     ):
         script, comparison = recheck_source.load(journal, run_id, stage, version=manifest[verification.KEY])
 
-    from podgen.writing.planning_choice import KEY, SCENE_VERSION
-
     fact_plan = None
-    if base_stage(stage) == "fact-review" and manifest.get(KEY) == SCENE_VERSION:
-        from podgen.runtime.editorial.plan_clearance import verify_clearance
-
-        if manifest.get("editorial_continuation"):
-            from podgen.runtime.editorial.editorial_continuation.source import own_plan
-
-            fact_plan = own_plan(journal, manifest)["accepted_plan"]
-        else:
-            proof = verify_clearance(journal, run_id)
-            fact_plan = journal.read(RuntimeRef.model_validate(proof["candidate_plan_ref"]))["output"]
     snapshot = PreviewSnapshot(
         manifest, instructions, script, composition, fact_plan=fact_plan, revision_comparison=comparison
     )

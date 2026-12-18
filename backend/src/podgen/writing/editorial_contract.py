@@ -14,7 +14,6 @@ from .planning_choice import PlanningChoiceOutput
 from .planning_roles import PlanningOutput
 from .planning_v9 import PlanningOutputV9
 from .roles import FullText, RoleOutput
-from .scene_plan import ScenePlanningOutput
 
 
 class ExactExcerpt(RoleOutput):
@@ -116,7 +115,7 @@ class FixedSourceDocument(RoleOutput):
     sha256: str = Field(pattern="^[0-9a-f]{64}$")
 
 
-EditorialPlan = ScenePlanningOutput | PlanningChoiceOutput | PlanningOutputV9 | PlanningOutput
+EditorialPlan = PlanningChoiceOutput | PlanningOutputV9 | PlanningOutput
 
 
 class FixedEditorialInput(RoleOutput):

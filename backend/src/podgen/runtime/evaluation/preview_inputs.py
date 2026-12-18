@@ -9,7 +9,6 @@ from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
 from podgen.writing.projection_versions import CURRENT
 from podgen.writing.roles import EditorialFeedback, WriteOutput
-from podgen.writing.scene_plan import is_scene_plan
 
 REQUIRED = {
     "plan": set(),
@@ -71,8 +70,7 @@ def validate_preview_snapshots(
     story_planning=None,
 ):
     if base_stage(stage) == "fact-review" and inputs.get("approved_plan") is not None:
-        if not is_scene_plan(inputs["approved_plan"]):
-            raise ContractError("preview_incompatible_inputs")
+        raise ContractError("preview_incompatible_inputs")
     if inputs.get("composition") is not None:
         from podgen.writing.revision.contracts import CompositionState
 

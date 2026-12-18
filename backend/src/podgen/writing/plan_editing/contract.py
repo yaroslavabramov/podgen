@@ -12,12 +12,7 @@ from .recheck import _schema
 
 
 def instructions(stage, normal, *, planning_contract=None):
-    from ..planning_choice import SCENE_VERSION
-
-    text = _instructions(stage, normal)
-    if planning_contract == SCENE_VERSION:
-        text += "\n\nAddress the separate writer notes with JSON pointers rooted at /editorial_notes."
-    return text
+    return _instructions(stage, normal)
 
 
 def _instructions(stage, normal):
