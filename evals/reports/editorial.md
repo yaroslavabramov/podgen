@@ -148,6 +148,28 @@ The replay cost $1.352, including $0.097 for a discarded continuation where
 the replay harness failed to expose the report reader. Resuming from the
 saved tool request with the complete report yielded the same writer request.
 
+### Replanning the Louvre episode for Puck
+
+At `b107f402` the planner received the same saved research and the writer's
+4,360-word target for 30 minutes. A further Florence lookup was unavailable
+by design. The planner consulted the existing report and archive documents.
+Both reviewers cleared the six-act plan after revision and a qualification
+pass. Planning and the first solo draft cost $1.75. No script review or audio
+followed.
+
+The new draft had 3,328 words (estimated 22:54), against 3,324 previously.
+Both completed in 63 paragraphs with output capacity left. By manual scene
+boundaries, Florence grew from 7:00 to 7:35 in the plans but fell from 873
+to 747 words in the drafts. The police visit and concealment took an estimated
+2:12 against 2:10 planned. The new plan reserved 2:15 for opening and closing
+while the writer's act hints distributed the entire word target across the
+six acts.
+
+Giving the planner the calibrated target did not close this gap. The earlier
+draft also predates the writer's detail and repetition guidance, so this pair
+cannot isolate the effect of the plan. Keep the accepted plan fixed when
+testing how the writer develops individual scenes.
+
 ## Plan review
 
 A qualification is useful when it changes what the evidence establishes. Repeating the same warning about incomplete evidence in every scene distracts from the story. Removing every caveat can turn a defensible claim into a false one.
