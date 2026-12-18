@@ -153,6 +153,12 @@ On 15 December the listening copy used ten parts and removed 18 written stage di
 
 The [speech projection](../../backend/src/podgen/audio/synthesis/speech.py) recognizes explicitly marked directions and preserves the editorial text. The application prepared nine parts on the same script. The listening MP3 therefore cannot establish exact parity with the application WAV. Recognition alone cannot certify speaker identity.
 
+### One sentence of context at a speech join
+
+On 18 December we compared two joins in the Russian Louvre episode (16:23 and 22:36). For each join, Gemini 3.8 Flash TTS with Puck read the same short passage twice, once directly and once after the preceding sentence. Fish recognition and the local replacement boundary finder located both cuts in pauses. We joined each version to the same original audio with the episode's spacing and gain. Four synthesis calls and two transcriptions cost an estimated $0.0205 at the saved rates.
+
+The transition at 22:36 sounded smoother with context. At 16:23 the new delivery still stood out. Even the repeated sentence sounded different across takes after matching loudness. With one pair per join, variation between takes could explain the preference. Keep the current default until repeated comparisons on full parts show a consistent benefit.
+
 ## Persistence and resume
 
 The 1 December acquisition-to-resume comparison reduced SQL statements from 9,145 to 6,932 for one short document and from 13,576 to 11,301 for 32. The paired WAV files matched. This established a reduction in fixed overhead. Fetching and indexing still scale with source count.
