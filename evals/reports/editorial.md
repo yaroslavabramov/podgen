@@ -125,7 +125,28 @@ the clearest comparison to survive. It also wanted to cut the cracks and the
 examples of fame from the ending, risking the loss of a useful callback. Both
 reviews passed validation. Keep the scene comparison and check that tradeoff
 on other material. The author revision and three readings cost $1.298 in all.
-No further rewrite, factual review or recording was commissioned.
+
+### Following the two edits through the second revision
+
+The stage replay used the writing code at `b7fa21b9`. The first revision and
+reader requests matched the saved requests exactly. The fact checker accepted
+all four prior corrections. The writer received the two listening assignments
+and the 71-word shortfall, which allowed a whole-script rewrite.
+
+Opus kept 54 of 65 paragraphs verbatim. It replaced the exact dimensions and
+two weights with a comparison of the protective case and panel. That scene
+grew from 208 to 224 words. The ending fell from 101 to 76 words and kept
+the image of raised phones. The cracks still identify the painting earlier.
+The failed London sale and earlier arrests help explain later events. The
+Rome and Milan passage grew from 123 to 173 words, adding names to an already
+detailed timetable. The reader accepted the names because listeners could
+follow the route without remembering them. Their value remains questionable.
+
+Both readings cleared 4,267 words. The estimate was 29:22, or 28:16 at the
+last master's actual pace. The doubled signature survived. No audio was made.
+The replay cost $1.352, including $0.097 for a discarded continuation where
+the replay harness failed to expose the report reader. Resuming from the
+saved tool request with the complete report yielded the same writer request.
 
 ## Plan review
 
