@@ -39,7 +39,6 @@ class WritingService:
         self,
         command: WritingRunCommand,
         *,
-        repair_review_anchors=False,
         retry_total_input_budget=None,
         max_total_input_tokens=None,
         max_total_usd=None,
@@ -55,7 +54,6 @@ class WritingService:
         return self.execute(
             command,
             recovery=recovery,
-            repair_review_anchors=repair_review_anchors,
             max_elapsed_seconds=max_elapsed_seconds,
             stop_after_plan=stop_after_plan,
         ).result
@@ -65,7 +63,6 @@ class WritingService:
         command: WritingRunCommand,
         *,
         recovery: RecoveryRequest | None = None,
-        repair_review_anchors=False,
         max_elapsed_seconds=None,
         stop_after_plan=False,
     ) -> run_admission.FinishedRun:
@@ -134,7 +131,6 @@ class WritingService:
                 gateway,
                 totals,
                 stop_after_plan=stop_after_plan,
-                repair_review_anchors=repair_review_anchors,
             )
 
     def _execute(
@@ -148,7 +144,6 @@ class WritingService:
         totals,
         *,
         stop_after_plan,
-        repair_review_anchors,
     ):
         command, manifest, checkpoint = run.command, run.manifest, run.checkpoint
         outputs, records = {}, {}
@@ -190,8 +185,7 @@ class WritingService:
                 totals=totals,
                 guard=guard,
                 own_plan=own_plan,
-                repair_review_anchors=repair_review_anchors
-                or command.review_anchor_policy == "bounded-selection-v1",
+                repair_review_anchors=command.review_anchor_policy == "bounded-selection-v1",
             )
             finished = run_admission.FinishedRun.reviewed(command, validated)
             journal.status(command.run_id, finished.result["status"], finished.result["failure_code"])

@@ -11,17 +11,14 @@ LEGACY_FIELDS = {
 }
 
 
-def planning_schema(schema, *, legacy):
+def planning_schema(schema):
+    """Drop fields retired from the model-facing planning schema."""
     for name, field in LEGACY_FIELDS.items():
         definition = schema if schema.get("title") == name else schema.get("$defs", {}).get(name)
         if definition is None:
             continue
         properties = definition["properties"]
-        required = set(definition.get("required", ()))
-        if legacy:
-            required.add(field)
-        else:
-            properties.pop(field)
-            required.discard(field)
+        properties.pop(field)
+        required = set(definition.get("required", ())) - {field}
         definition["required"] = [key for key in properties if key in required]
     return schema

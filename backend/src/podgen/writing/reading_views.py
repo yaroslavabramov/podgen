@@ -7,13 +7,7 @@ from podgen.domain.errors import ContractError
 from . import fact_context
 from .craft_reference import attach_reference
 from .duration_views import duration_context
-from .projection_versions import (
-    CURRENT,
-    brief_reading_audience,
-    creative_materials,
-    historical,
-    script_handoff,
-)
+from .projection_versions import CURRENT
 from .projections import (
     assignment_view,
     attach_author_support,
@@ -28,7 +22,6 @@ from .revision import feedback as legacy_feedback
 from .revision.context import VERSION as EDIT_ASSIGNMENT
 from .revision.context import compact_assignment, required_assignment
 from .revision.frame import frame_view
-from .scene_plan import claim_scopes
 from .source_passages import validate_strategy as validate_excerpt_strategy
 from .story_views import selected_labels
 
@@ -36,7 +29,7 @@ from .story_views import selected_labels
 def reading_audience(assignment, manifest=None, *, projection_version=CURRENT):
     if manifest is not None and "reading_audience" in manifest:
         return manifest["reading_audience"]
-    if manifest is None and brief_reading_audience(projection_version):
+    if manifest is None:
         return assignment.listener_profile or assignment.audience
     # Older projections and runs without an audience pin used this exact default.
     return assignment.listener_profile or "General listeners; no prior topic knowledge is assumed."
@@ -74,7 +67,7 @@ def reading_payload(
         genre=packet.assignment.genre or "podcast",
         output_language=materials.output_language,
     )
-    if script_handoff(projection_version) and stage in ("reader-review", "revise"):
+    if stage in ("reader-review", "revise"):
         payload["duration_context"] = duration_context(
             packet.assignment, script, include_requested=stage == "reader-review"
         )
@@ -91,12 +84,6 @@ def reading_payload(
             required_topics=list(assignment.required_topics),
             knowledge_cutoff=assignment.knowledge_cutoff,
         )
-        selected_plan = approved_plan or (
-            materials.fixed.plan.model_dump(mode="json") if materials.fixed else None
-        )
-        scoped_claims = claim_scopes(selected_plan)
-        if scoped_claims:
-            payload["factual_remit"]["claims_to_check"] = scoped_claims
         if assignment.excluded_topics:
             payload["factual_remit"]["excluded_topics"] = list(assignment.excluded_topics)
         if fact_context_contract is not None:
@@ -163,24 +150,19 @@ def reading_payload(
             payload["revision_guidance"] = legacy_feedback.guidance(
                 readings, projection_version=projection_version, addressed=revision_operation is not None
             )
-        if creative_materials(projection_version):
-            attach_author_support(
-                payload,
-                packet,
-                plan,
-                draft=False,
-                author_plan_handoff=author_plan_handoff,
-                author_source_excerpts=author_source_excerpts,
-                research_materials=materials,
-                research_navigation=research_navigation,
-                selected=selected,
-                projection_version=projection_version,
-                plan_selection_contract=plan_selection_contract,
-            )
-        else:
-            payload["support"] = knowledge_view(
-                packet, labels=packet.contract != "editorial-input/2", selected=selected
-            )
+        attach_author_support(
+            payload,
+            packet,
+            plan,
+            draft=False,
+            author_plan_handoff=author_plan_handoff,
+            author_source_excerpts=author_source_excerpts,
+            research_materials=materials,
+            research_navigation=research_navigation,
+            selected=selected,
+            projection_version=projection_version,
+            plan_selection_contract=plan_selection_contract,
+        )
         if compact:
             from .source_handoff import attach_task_passages
 
@@ -188,8 +170,6 @@ def reading_payload(
             attach_task_passages(payload, materials)
         else:
             legacy_feedback.attach_evidence(payload, packet, needed_labels)
-        if historical(projection_version):
-            payload["necessary_limits"] = list(packet.dossier.throughline_constraints)
         if not compact:
             payload["decision"] = deepcopy(decision)
     if stage == "revise" and revision_context_contract == EDIT_ASSIGNMENT:

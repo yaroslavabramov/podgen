@@ -33,9 +33,3 @@ STORY_DESCRIPTIONS = {
         "optional_material": "Specific story material that can be added or removed to fit the duration; an empty list is valid.",
     },
 }
-
-
-def describe_selected_story(schema):
-    for name, fields in STORY_DESCRIPTIONS.items():
-        for field, description in fields.items():
-            schema["$defs"][name]["properties"][field]["description"] = description

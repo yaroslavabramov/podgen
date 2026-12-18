@@ -54,10 +54,6 @@ def test_same_process_native_repair_reuses_binding_and_keeps_original_response(
     config, runner, _, _, _, _ = setup_episode(repo, scope, producer, monkeypatch)
     models = BrokenAnchorProvider()
     runner.writer.provider_factory = lambda _: models
-    native_run = runner.writer.execute
-    monkeypatch.setattr(
-        runner.writer, "execute", lambda command: native_run(command, repair_review_anchors=True)
-    )
     prepare(repo, scope[0], config)
     result = runner.run()
     assert result["status"] == "assembled"

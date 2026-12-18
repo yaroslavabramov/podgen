@@ -5,7 +5,6 @@ from copy import deepcopy
 from uuid import uuid5
 
 from podgen.domain.canonical import digest
-from podgen.domain.errors import ContractError
 from podgen.writing.model_policy import profile_role as profile_role
 from podgen.writing.model_policy import validate_profile as validate_profile
 
@@ -16,37 +15,6 @@ def indexed_script(output):
     return dict(
         utterances=[dict(index=index, **utterance) for index, utterance in enumerate(output["utterances"])]
     )
-
-
-def compile_request(
-    run_id,
-    stage,
-    profile,
-    materials,
-    instructions,
-    schema,
-    *,
-    output_language,
-    draft=None,
-    feedback=None,
-    own_plan=None,
-):
-    validate_profile(profile, stage)
-    payload = {"contract": "whole-episode-baseline-a/1", "stage": stage, "author_materials": materials}
-    # Manifests created before the language field was introduced retain their original wire format.
-    if output_language is not None:
-        payload["output_language"] = output_language
-    if stage in ("review", "revise"):
-        if draft is None:
-            raise ContractError("draft_required")
-        payload["draft"] = indexed_script(draft)
-    if stage == "revise":
-        if feedback is None:
-            raise ContractError("full_feedback_required")
-        payload["editorial_feedback"] = deepcopy(feedback)
-    if own_plan is not None:
-        payload.update(own_plan)
-    return response_request(run_id, stage, profile, payload, instructions, schema)
 
 
 def response_request(

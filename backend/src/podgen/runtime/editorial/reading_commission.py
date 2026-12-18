@@ -15,7 +15,6 @@ from podgen.writing import author_plan, fact_context, prompt_cache, source_passa
 from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences, run_references
 from podgen.writing.plan_selection import from_manifest as selection_from_manifest
-from podgen.writing.projection_versions import script_handoff
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
@@ -125,12 +124,8 @@ def prepare(journal, generation, command, manifest, materials, source):
         context["reading_audit"] = audit.binding
     if revision:
         context.update(revision.context)
-    from podgen.writing.scene_plan import is_scene_plan
-
     selected = approved_plan or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None)
-    if script_handoff(manifest["role_projection_version"]) and (
-        base == "revise" or base == "fact-review" and is_scene_plan(selected)
-    ):
+    if base == "revise":
         context["approved_plan_hash"] = digest(selected) if selected is not None else None
     invocation, profile, prompts = stage_assignment(
         journal, generation, command, profile_ref, stage, context["prompt_ref"]

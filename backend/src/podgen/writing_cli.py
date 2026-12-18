@@ -129,7 +129,6 @@ def parser():
                 type=int,
                 help="Explicit absolute elapsed ceiling for this saved run; token and revision limits remain unchanged",
             )
-            command_parser.add_argument("--repair-review-anchors", action="store_true")
             command_parser.add_argument("--retry-total-input-budget", type=UUID, metavar="INVOCATION_UUID")
             command_parser.add_argument(
                 "--max-total-usd",
@@ -318,7 +317,6 @@ def main(argv=None):
             result = WritingService(repo, provider).run(
                 command,
                 stop_after_plan=args.stop_after_plan,
-                repair_review_anchors=getattr(args, "repair_review_anchors", False),
                 retry_total_input_budget=getattr(args, "retry_total_input_budget", None),
                 max_total_input_tokens=getattr(args, "max_total_input_tokens", None)
                 if args.command == "resume"

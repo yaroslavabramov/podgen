@@ -4,7 +4,7 @@ from podgen.writing import story_planning
 from podgen.writing.plan_editing import BLIND, JUDGMENT, ORDINARY, POLISH
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_choice import from_manifest as planning_from_manifest
-from podgen.writing.projection_versions import V1, manifest_version
+from podgen.writing.projection_versions import CURRENT, manifest_version
 
 from .plan_editing import stage as editing
 from .workflow import output_model
@@ -18,8 +18,7 @@ def interpret_response(stage, reply, command, manifest, materials, references, c
     output = references.translate(wire_output, inbound=True) if references else wire_output
     if stage in (*BLIND, *JUDGMENT) or (stage == POLISH and output.get("complete") is False):
         return wire_output, output
-    editorial = command.input_contract == "editorial-role-packets/1"
-    projection = manifest_version(manifest) if editorial else V1
+    projection = manifest_version(manifest)
     model = output_model(
         stage, planning_output_contract=planning_from_manifest(manifest), projection_version=projection
     )
@@ -31,7 +30,7 @@ def interpret_response(stage, reply, command, manifest, materials, references, c
     validate_planning(
         parsed,
         stage,
-        materials.material_catalog if editorial else materials.as_payload()["material_catalog"],
+        materials.material_catalog,
         candidate,
         story_planning.speaker_labels(materials.speaker_labels, story_planning.from_manifest(manifest)),
         projection_version=projection,
@@ -39,7 +38,7 @@ def interpret_response(stage, reply, command, manifest, materials, references, c
     return wire.model_dump(mode="json"), parsed.model_dump(mode="json")
 
 
-def validate_planning(parsed, stage, catalog, candidate, speakers, *, projection_version=V1):
+def validate_planning(parsed, stage, catalog, candidate, speakers, *, projection_version=CURRENT):
     if stage.startswith("plan-review"):
         from podgen.writing.planning_versions import planning_snapshot
 

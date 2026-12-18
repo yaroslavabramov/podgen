@@ -5,7 +5,7 @@ import pytest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.domain.packages import ArtifactPackage
-from podgen.persistence.database import json_text, one, query
+from podgen.persistence.database import one, query
 from podgen.persistence.packages import PackageImporter
 from podgen.persistence.repository import Repository
 

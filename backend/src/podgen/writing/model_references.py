@@ -7,7 +7,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 
 from .card_catalog import catalog
-from .projection_versions import creative_materials, manifest_version
+from .projection_versions import manifest_version
 
 CATALOG_KEY = "model_material_references"
 REFERENCE_LISTS = {"material_refs", "support_labels", "supports", "material_catalog"}
@@ -103,10 +103,9 @@ class ModelReferences:
 
 
 def preview_references(materials, projection_version):
-    if (
-        creative_materials(projection_version)
-        and getattr(materials, "packet", None) is not None
-        and materials.packet.contract in ("editorial-input/2", "research-editorial-input/1")
+    if getattr(materials, "packet", None) is not None and materials.packet.contract in (
+        "editorial-input/2",
+        "research-editorial-input/1",
     ):
         return ModelReferences.create(materials.packet)
     return None

@@ -1,7 +1,7 @@
 """Versioned role stages and profiles; historical runs retain their three-stage contract."""
 
 from podgen.writing import plan_editing
-from podgen.writing.projection_versions import V1
+from podgen.writing.projection_versions import CURRENT
 from podgen.writing.roles import EditorialFeedback, WriteOutput
 
 from .contracts import PLANNING_STAGES
@@ -45,7 +45,7 @@ def output_model(
     *,
     reader_schema_version=None,
     fact_schema_version=None,
-    projection_version=V1,
+    projection_version=CURRENT,
     planning_output_contract=None,
     revision_verification_contract=None,
     reading_audit_consistency_contract=None,

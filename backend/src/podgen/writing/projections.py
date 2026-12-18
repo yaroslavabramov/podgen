@@ -16,26 +16,11 @@ from .packet_views import validate_model_content as validate_model_content
 from .plan_selection import VERSION as SCENE_SELECTION_VERSION
 from .plan_views import candidate_view
 from .planning_duration import validate as validate_planning_duration
-from .projection_versions import (
-    CURRENT,
-    V1,
-    V8,
-    V9,
-    creative_materials,
-    historical,
-    script_handoff,
-    validate_version,
-)
-from .scene_plan import is_scene_plan
+from .projection_versions import CURRENT, validate_version
 from .scene_sources import link_scene_sources
 from .source_passages import card_source_passages
 from .source_passages import validate_strategy as validate_excerpt_strategy
-from .story_views import (
-    editorial_frame,
-    narrative_decisions,
-    selected_labels,
-    story_intent,
-)
+from .story_views import narrative_decisions, selected_labels
 
 CONTRACT = "editorial-role-packets/1"
 
@@ -85,7 +70,7 @@ def creative_knowledge_view(
         if selected is not None and identity not in selected:
             continue
         value = creative_card_view(card, sources=[documents[quote.document].title for quote in card.excerpts])
-        if projection_version == V9:
+        if projection_version is not None:
             passages = card_source_passages(card, documents, strategy=author_source_excerpts)
             if passages:
                 value["source_excerpts"] = passages
@@ -116,10 +101,7 @@ def attach_author_support(
         payload["support"] = selected_sections(research_materials, selected)
         payload.update(planning_view(research_materials, navigation=research_navigation))
         return
-    if not creative_materials(projection_version):
-        payload["support"] = knowledge_view(packet, labels=False, selected=selected)
-        return
-    linked = is_scene_plan(plan) or (plan is not None and plan_selection_contract == SCENE_SELECTION_VERSION)
+    linked = plan is not None and plan_selection_contract == SCENE_SELECTION_VERSION
     cards = creative_knowledge_view(
         packet,
         labels=bool(author_plan_handoff or linked),
@@ -136,26 +118,19 @@ def attach_author_support(
 def actionable_feedback(review, *, planning=False, projection_version=CURRENT):
     result = {
         key: deepcopy(review[key])
-        for key in ("findings", "research_requests", "important_limits", "duration_note")
-        if key in review and (key != "important_limits" or historical(projection_version))
+        for key in ("findings", "research_requests", "duration_note")
+        if key in review
     }
     result["decision" if planning else "recommendation"] = review[
         "decision" if planning else "recommendation"
     ]
     if planning:
         result["decision_reason"] = review["decision_reason"]
-        if not script_handoff(projection_version):
-            result["retain_sections"] = [
-                dict(targets=deepcopy(row["targets"])) for row in review["strengths"]
-            ]
-    if script_handoff(projection_version):
-        result["positive_observations"] = deepcopy(review["strengths"])
+    result["positive_observations"] = deepcopy(review["strengths"])
     if not planning:
         if "revision_scope" in review:
             result["revision_scope"] = deepcopy(review["revision_scope"])
         result["listener_understanding"] = review["listener_answer"]
-        if not script_handoff(projection_version):
-            result["retain_passages"] = [dict(anchors=deepcopy(s["anchors"])) for s in review["strengths"]]
     return result
 
 
@@ -188,12 +163,10 @@ def role_payload(
     validate_planning_duration(planning_duration_contract, projection_version)
     packet = materials.packet
     payload = dict(output_language=materials.output_language)
-    if projection_version != V1 and stage in ("review", "revise"):
-        payload["draft"] = indexed_draft(draft)
     payload["assignment"] = assignment_view(packet)
     if story.applies(stage, story_planning):
         payload["assignment"] = story.assignment(payload["assignment"], story_planning)
-    if script_handoff(projection_version) and stage in ("draft", "review", "revise"):
+    if stage == "draft":
         payload["duration_context"] = duration_context(packet.assignment, draft, include_requested=False)
     if stage.startswith("plan"):
         if planning_duration_contract is not None or packet.assignment.duration_estimate is not None:
@@ -209,25 +182,13 @@ def role_payload(
                 threads=[thread.model_dump(mode="json") for thread in packet.dossier.threads],
                 knowledge_cards=knowledge_view(packet, labels=True),
             )
-            if creative_materials(projection_version) and (
-                stage in ("plan", "plan-revise")
-                or projection_version in (V8, V9)
-                and stage.startswith("plan-review")
-            ):
+            if stage in ("plan", "plan-revise") or stage.startswith("plan-review"):
                 payload["dossier"] = creative_dossier_view(
                     creative_knowledge_view(packet, labels=True, projection_version=projection_version)
                 )
             payload["material_catalog"] = list(materials.material_catalog)
-            if stage.startswith("plan-review") and projection_version != V9:
-                payload["evidence"] = evidence_view(packet)
         if candidate is not None:
             payload["candidate_plan"] = candidate_view(candidate, projection_version=projection_version)
-            if is_scene_plan(candidate):
-                cited = {ref for note in candidate["editorial_notes"] for ref in note["material_refs"]}
-                if cited:
-                    payload["note_evidence"] = [
-                        row for row in evidence_view(packet) if cited.intersection(row["supports"])
-                    ]
         if stage.startswith("plan-review"):
             from .plan_targets import allowed_review_targets
 
@@ -257,53 +218,21 @@ def role_payload(
                     plan_selection_contract=plan_selection_contract,
                 )
             )
-        elif stage == "review":
-            if projection_version == V1:
-                payload["story_intent"] = story_intent(plan)
-                payload["draft"] = indexed_draft(draft)
-            else:
-                payload["editorial_frame"] = editorial_frame(
-                    plan,
-                    projection_version=projection_version,
-                    plan_selection_contract=plan_selection_contract,
-                )
-            payload["support"] = knowledge_view(packet, labels=True)
-            payload["evidence"] = evidence_view(packet)
-        elif stage == "revise":
-            if projection_version == V1:
-                payload["story_intent"] = story_intent(plan)
-                payload["draft"] = indexed_draft(draft)
-            elif author_plan_handoff:
-                payload["editorial_frame"] = author_plan.story(plan)
-            else:
-                payload["editorial_frame"] = editorial_frame(
-                    plan,
-                    projection_version=projection_version,
-                    plan_selection_contract=plan_selection_contract,
-                )
-            if feedback is None:
-                raise ContractError("feedback_required")
-            payload["revision_guidance"] = actionable_feedback(
-                feedback, projection_version=projection_version
-            )
         else:
             raise ContractError("unknown_role_projection")
-        if stage in ("draft", "revise"):
-            attach_author_support(
-                payload,
-                packet,
-                plan,
-                draft=stage == "draft",
-                selected=selected_labels(plan, packet),
-                author_plan_handoff=author_plan_handoff,
-                research_materials=materials,
-                research_navigation=research_navigation,
-                author_source_excerpts=author_source_excerpts,
-                projection_version=projection_version,
-                plan_selection_contract=plan_selection_contract,
-            )
-        if historical(projection_version):
-            payload["necessary_limits"] = list(packet.dossier.throughline_constraints)
+        attach_author_support(
+            payload,
+            packet,
+            plan,
+            draft=True,
+            selected=selected_labels(plan, packet),
+            author_plan_handoff=author_plan_handoff,
+            research_materials=materials,
+            research_navigation=research_navigation,
+            author_source_excerpts=author_source_excerpts,
+            projection_version=projection_version,
+            plan_selection_contract=plan_selection_contract,
+        )
     attach_reference(payload, stage, craft_reference)
     if packet.contract != "research-editorial-input/1":
         validate_model_content(payload)
