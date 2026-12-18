@@ -7,7 +7,7 @@ After drafting, Podgen asks two reviewers to read the same saved version. Each h
 | `reader-review` | The script in speaking order, audience, genre, format, language and duration context. The editor assesses how the episode opens, develops and ends, including clarity, repetition, voice and idiom. The reader cannot inspect the source documents or the fact review. |
 | `fact-review` | The same script, its factual remit and the sources available to the run. In a tool-enabled run, the reviewer can search and read the admitted evidence. It checks facts, causality, chronology and the scope of generalizations. It records which sources support each decision. |
 
-Each role anchors findings to the current spoken text. Production reports record coverage and distinguish checked decisions from unchecked areas. Evidence aliases resolve to the exact packet passage or archived source read. The run archives complete judgments and rationales. See the [reading audit contract](../../docs/podcast-production/reading-audit-contract.md) for response fields, coverage rules and version history.
+Each role anchors findings to the current spoken text. Production reports record coverage and distinguish checked decisions from unchecked areas. Evidence aliases resolve to the exact packet passage or archived source read. The run archives complete judgments and rationales. See the reading audit contract for response fields, coverage rules and version history.
 
 ## How revisions work
 
@@ -28,6 +28,6 @@ The export includes individual scripts and reports, `reading-round-N.json`, `rev
 
 ## Missing material and historical runs
 
-In projection v9 the writer can return `{"material_request":{"question":"…","why_needed":"…"}}` inside its `result` instead of a draft or revision. The writing evaluation records `failure_code=writer_needs_material`, the full question and `last_script_ref`. Resume reproduces that saved outcome. An operator can import an amended dossier and start a new run, supplying the saved script if one exists. The full [episode coordinator](../../docs/podcast-production/episode-production.md) manages its own supplementary research workflow.
+In projection v9 the writer can return `{"material_request":{"question":"…","why_needed":"…"}}` inside its `result` instead of a draft or revision. The writing evaluation records `failure_code=writer_needs_material`, the full question and `last_script_ref`. Resume reproduces that saved outcome. An operator can import an amended dossier and start a new run, supplying the saved script if one exists. The full [episode coordinator](../../docs/operations/running-an-episode.md) manages its own supplementary research workflow.
 
-Runs created with `informed-v1` retain their original single informed review. Historical independent readings retain the schemas, projections and prompts in their manifests. The current production profiles use `listener-experience/14`, `fact-revision/5` and `editorial-recheck/3`. Historical reports cannot acquire newer audit decisions through replay.
+Readings use the reading-audit forms `listener-experience/14`, `fact-revision/5` and `editorial-recheck/3`. A manifest pins its schemas and prompts.

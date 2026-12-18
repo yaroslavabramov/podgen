@@ -3,7 +3,7 @@
 React + TypeScript + TanStack Query. The visual reference is `design/ui-mockup/`.
 The application uses the existing production coordinator through `podgen.web`.
 There is no demo database, fake playback, simulated progress or browser-owned
-production state. See [architecture and availability](../docs/podcast-production/web-interface.md).
+production state. See [deployment](../docs/operations/deployment.md) for the hosted setup.
 
 ## Run locally
 
@@ -96,7 +96,7 @@ in-flight work at the next safe boundary. SIGINT and SIGTERM drain active jobs.
 After a crash, a surviving or restarted worker marks only expired claims
 `interrupted`. A live worker renews its two-minute lease every 40 seconds.
 Continue interrupted work explicitly. The native journals preserve receipts
-and block unsafe resubmission. See the [queue contract](../docs/podcast-production/web-interface.md#worker-lifecycle).
+and block unsafe resubmission. See the [worker lifecycle](../docs/operations/deployment.md#worker-lifecycle).
 
 Show edits use compare-and-swap revisions. Episode inputs and downloaded media are
 bound to exact versions. The server checks access at each request. Audio supports

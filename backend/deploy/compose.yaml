@@ -1,5 +1,5 @@
 # Supply one immutable image and external PostgreSQL, S3 and OIDC services.
-# See ../../docs/podcast-production/hosted-deployment.md before enabling any paid lane.
+# See ../../docs/operations/deployment.md before enabling any paid lane.
 name: podgen
 
 x-base: &base

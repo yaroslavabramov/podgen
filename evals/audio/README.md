@@ -1,6 +1,6 @@
 # Speech evaluation
 
-The [Russian documentary fixture](fixtures/ru-documentary-v1/manifest.json) contains two continuous excerpts from complete, accepted scripts. Use the `fragments` array in [fragments.json](fixtures/ru-documentary-v1/fragments.json) with the [comparison schema](../../docs/podcast-production/audio/comparison.schema.json). This provides the texts and empty style direction. Profiles, credentials and spending limits belong in the operator's runtime configuration.
+The [Russian documentary fixture](fixtures/ru-documentary-v1/manifest.json) contains two continuous excerpts from complete, accepted scripts. Use the `fragments` array in [fragments.json](fixtures/ru-documentary-v1/fragments.json) with the comparison schema. This provides the texts and empty style direction. Profiles, credentials and spending limits belong in the operator's runtime configuration.
 
 | Clip | Source run | Utterances (zero-based) | Tokens | Characters | Estimated duration |
 | --- | --- | --- | ---: | ---: | --- |
@@ -13,4 +13,4 @@ The [episode records](fixtures/ru-documentary-v1/episodes/) contain full scripts
 
 The [comparison plan](listening/comparison-plan.json) defines 20 voice/model/excerpt cells. In the original comparison, ElevenLabs, Gemini, Inworld and Fish were configured on free plans, while MiniMax was unavailable. That allowed at most 16 cells before quota checks. Use the [blind listening protocol](listening/protocol.md) and [rating schema](listening/rating.schema.json) to record available samples and missing cells. The manifest lists deferred checks for additional names, decimals, endings and full episodes.
 
-The [Snow script](fixtures/snow-accepted-v1/source.txt), [source record](fixtures/snow-accepted-v1/source.json) and [two human-confirmed repair cases](repair/snow-human-cases.json) support local replacement evaluation. The [audio specification](../../docs/podcast-production/05-audio-production.md) describes the operative repair procedure.
+The [Snow script](fixtures/snow-accepted-v1/source.txt), [source record](fixtures/snow-accepted-v1/source.json) and [two human-confirmed repair cases](repair/snow-human-cases.json) support local replacement evaluation. The audio specification describes the operative repair procedure.

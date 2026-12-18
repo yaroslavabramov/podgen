@@ -1,6 +1,6 @@
 # Source retrieval benchmark
 
-This operator runs the production PostgreSQL search adapters and local ONNX models. It makes no writing, research or speech requests. Use a **disposable migrated database** with pgvector in `PODGEN_TEST_DATABASE_URL`. Each run creates a test project with its own source projections. Discard the database after testing. See [local model setup](../../../docs/podcast-production/source-search.md).
+This operator runs the production PostgreSQL search adapters and local ONNX models. It makes no writing, research or speech requests. Use a **disposable migrated database** with pgvector in `PODGEN_TEST_DATABASE_URL`. Each run creates a test project with its own source projections. Discard the database after testing. See local model setup.
 
 From the repository root, run each command separately.
 

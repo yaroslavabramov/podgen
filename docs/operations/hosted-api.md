@@ -20,10 +20,10 @@ browser request headers use `Omit<Operation["parameters"]["header"], "Origin">`
 where `Operation` is the selected write operation. Browsers send that header
 automatically.
 
-[Deployment](hosted-deployment.md) covers the two services that back this contract.
+[Deployment](deployment.md) covers the two services that back this contract.
 Serve the hosted client at `/` on the same HTTPS origin. Route `/api/` and
 `/openapi.json` to the backend.
-The existing [local UI](web-interface.md) uses a separate single-operator session.
+The existing [local UI](../../frontend/README.md) uses a separate single-operator session.
 A hosted client must select a workspace.
 
 ## Login and permissions

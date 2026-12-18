@@ -4,8 +4,8 @@ Start with one API process and one worker. The worker has one episode slot,
 one independent preview slot and one slot for acceptance and due research polls.
 Keep the API and worker near PostgreSQL and private storage. Increase replicas only after measuring
 queue delay, memory and database usage under real traffic. See the
-[deployment guide](../../docs/podcast-production/hosted-deployment.md),
-[browser contract](../../docs/podcast-production/hosted-api.md) and
+[deployment guide](../../docs/operations/deployment.md),
+[browser contract](../../docs/operations/hosted-api.md) and
 [engine measurements](operations.md#release-comparison-contract).
 
 These are local December 2026 measurements. External identity, research, model,
@@ -90,13 +90,13 @@ one synthesis and one recognition. Object reads fell from 3,120,696 to 3,120,617
 bytes and writes from 1,691,963 to 1,691,884. Each comparison produced
 the same master hash.
 
-The [four follow-ups](../../backend/benchmarks/test_episode_handoffs.py) include
+The four follow-ups include
 export and a completed resume. Both versions used 25 counts, 25 generations,
 16 tool calls, one research job, four Exa submissions and polls, five content
 lookups and one synthesis. Reads and writes remained 2,483,833 and 1,384,092
 bytes. Completed resume used four queries and repeated no provider work.
 The seconds column sums the measured phases for this workload. The outer
-timer also includes [server statistics snapshots](../../backend/benchmarks/episode_sql.py)
+timer also includes server statistics snapshots
 between phases. Its median was 14.1 → 13.67 seconds.
 
 Single runs with 1, 8 and 32 documents went from 723, 765 and 1,081 SQL calls
@@ -175,7 +175,7 @@ load and the retained 53-document run remain unverified.
 ## Source receipts and first ranked result after 2e971db1
 
 Compared `2e971db1` with `cfde12b9` on fresh PostgreSQL 17 databases. The
-[document fixture](../../backend/benchmarks/test_episode_operation_scaling.py)
+document fixture
 includes export and completed resume. The editor order includes 20 HTTP
 requests and four jobs. Each row shows one pair.
 
@@ -216,9 +216,9 @@ The retained 53-document episode still lacks its pre-writing database dump.
 
 ## Documents and research returns after 887ef715
 
-The [document case](../../backend/benchmarks/test_episode_operation_scaling.py)
+The document case
 grew by 444 application statements from one to 32 documents, down from 729.
-With staggered downloads it grew by 653. The [research case](../../backend/benchmarks/test_episode_handoffs.py)
+With staggered downloads it grew by 653. The research case
 added 913 statements from one to four returns, down from 1,004. Of the 913,
 420 covered research and source intake, 409 covered writing and tool execution,
 30 covered research export and 54 covered other work.
@@ -326,7 +326,7 @@ two active queries and no lock waits.
 
 ## One order and document growth after 59de0178
 
-PostgreSQL 17, local files and offline providers. The [editor journey](../../backend/tests/hosted/test_order_lifecycle.py) includes sign-in, member grant, duplicate submissions, research, production, playback, acceptance and download. Four fresh databases ran four orders each, in new, old, old, new version order. Warm rows use the median of orders 2–4 across the two databases per version. [Document](../../backend/benchmarks/test_episode_operation_scaling.py) and [return](../../backend/benchmarks/test_episode_handoffs.py) rows are single complete operations including export and completed resume, in matched sequences per version.
+PostgreSQL 17, local files and offline providers. The [editor journey](../../backend/tests/hosted/test_order_lifecycle.py) includes sign-in, member grant, duplicate submissions, research, production, playback, acceptance and download. Four fresh databases ran four orders each, in new, old, old, new version order. Warm rows use the median of orders 2–4 across the two databases per version. Document and return rows are single complete operations including export and completed resume, in matched sequences per version.
 
 | Operation | Application SQL | Transactions | PostgreSQL top-level calls | Server execution ms | Wall seconds | Peak RSS MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -351,7 +351,7 @@ All compared orders retained their WAV hashes and provider counts. Each editor o
 
 ## Research return and checkpoint costs
 
-Compared with `938f6991` on PostgreSQL 17. Each series starts on a migrated database and runs its cases in the same order. The editor order covers sign-in through download, while the [return fixture](../../backend/benchmarks/test_episode_handoffs.py) includes setup, HTTP preparation, production, completed resume, export and an unrelated revision. The [document fixture](../../backend/benchmarks/test_episode_operation_scaling.py) holds writing and audio turns constant.
+Compared with `938f6991` on PostgreSQL 17. Each series starts on a migrated database and runs its cases in the same order. The editor order covers sign-in through download, while the return fixture includes setup, HTTP preparation, production, completed resume, export and an unrelated revision. The document fixture holds writing and audio turns constant.
 
 | Case | Application SQL | Transactions | PostgreSQL top-level calls | Shared buffer hits | PostgreSQL execution ms | Peak RSS MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -364,7 +364,7 @@ Compared with `938f6991` on PostgreSQL 17. Each series starts on a migrated data
 | 8 documents | 1,188 → 1,143 | 388 | 2,028 → 1,983 | 98,991 → 114,817 | 326 → 666 | 1,035 → 1,042 |
 | 32 documents | 2,142 → 2,064 | 687 | 3,530 → 3,471 | 182,096 → 186,913 | 440 → 906 | 995 → 1,166 |
 
-The [budget](../../backend/benchmarks/episode_operation_probe.py) covers both the full operation and intermediate returns. With four returns, intermediate runs went from 406–412 statements to 323–329. Completed resume still took four statements. The editor production delivery went from 915 to 876 statements with no reduction in transaction count for the order.
+The budget covers both the full operation and intermediate returns. With four returns, intermediate runs went from 406–412 statements to 323–329. Completed resume still took four statements. The editor production delivery went from 915 to 876 statements with no reduction in transaction count for the order.
 
 Timing regressed in the table. Reversing the editor pair gave 1,021 → 597 ms of PostgreSQL execution. Even the same statements with identical call counts varied from 130 → 200 ms and 410 → 235 ms across those two pairs. A fresh isolated four-return pair took 19.29 → 22.83 seconds overall and 873 → 980 ms inside PostgreSQL. Fewer round trips have not demonstrated an end-to-end speedup.
 
@@ -382,7 +382,7 @@ Compared with `5809d3c7`, the [editor order](../../backend/tests/hosted/test_ord
 
 The hosted pair on fresh databases recorded 2,364 → 2,124 PostgreSQL top-level calls, 1,988 → 1,987 nested calls, 177,802 → 71,309 shared block hits, 2,177,471 → 2,175,158 WAL bytes and 321 → 243 ms of top-level execution. Test time was 9.00 → 8.18 s and peak RSS rose from 991 to 1,122 MiB. The preceding pairs below were slower. No consistent latency or memory improvement is established.
 
-[Document scaling](../../backend/benchmarks/test_episode_operation_scaling.py) used two databases cloned from one empty migrated database, each running 32, 1 and 8 documents in that order. [Research returns](../../backend/benchmarks/test_episode_handoffs.py) used separate databases and included HTTP preparation and the unrelated history control. All cases include export and completed resume. The WAV hashes, provider and search counts matched within each pair. Each document case made one fetch per source, 17 counts, 17 model submissions, 10 tool calls, one research request and one synthesis. The document tests omit the hosted queue and browser flow.
+Document scaling used two databases cloned from one empty migrated database, each running 32, 1 and 8 documents in that order. Research returns used separate databases and included HTTP preparation and the unrelated history control. All cases include export and completed resume. The WAV hashes, provider and search counts matched within each pair. Each document case made one fetch per source, 17 counts, 17 model submissions, 10 tool calls, one research request and one synthesis. The document tests omit the hosted queue and browser flow.
 
 | Case | Client SQL | Transactions | PostgreSQL calls | Buffer hits | SQL ms | Peak MiB | Bytes read | Bytes published | Elapsed s | WAL bytes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -398,7 +398,7 @@ Publication loads the receipt and its parents together. Byte checks use the lock
 
 An exploratory run on a reused database gave 2,450 → 2,143 statements for 32 documents, with buffer hits rising from 276,435 to 453,172. The largest increase was in project-locking statements. The table uses matched initial database states. Plans and buffer costs on a long-lived deployment remain unqualified.
 
-Across 1 to 32 documents, the average extra cost fell from 47.8 to 38.7 statements per source. The [probe](../../backend/benchmarks/episode_operation_probe.py) checks document budgets with `--episode-check-budgets`. Completed handoff resume still costs four statements. This earlier version averaged about 430 statements per additional research return. The 53-document retained replay lacks the admission dump in this checkout. These fixture tests do not establish production throughput.
+Across 1 to 32 documents, the average extra cost fell from 47.8 to 38.7 statements per source. The probe checks document budgets with `--episode-check-budgets`. Completed handoff resume still costs four statements. This earlier version averaged about 430 statements per additional research return. The 53-document retained replay lacks the admission dump in this checkout. These fixture tests do not establish production throughput.
 
 ## Runtime dependencies, worker claims and audio receipts
 
@@ -416,13 +416,13 @@ Two consecutive [editor orders](../../backend/tests/hosted/test_order_lifecycle.
 | Execution time, top level, ms | 502 | 791 |
 | Peak RSS, MiB | 1,102 | 1,201 |
 
-The production delivery used 926 statements. Dependency reads took 154 → 148 statements, returned 2,180 → 1,116 rows and recorded 95,204 → 14,027 shared block hits. PostgreSQL had scanned unrelated attempts for each link. Ordered key lookups now read the linked entry and group denials by input set. A revoked receipt still denies the result. The [history regression](../../backend/tests/test_execution_control_growth.py) adds 4,096 unrelated entries.
+The production delivery used 926 statements. Dependency reads took 154 → 148 statements, returned 2,180 → 1,116 rows and recorded 95,204 → 14,027 shared block hits. PostgreSQL had scanned unrelated attempts for each link. Ordered key lookups now read the linked entry and group denials by input set. A revoked receipt still denies the result. The history regression adds 4,096 unrelated entries.
 
 Reversing the run order reproduced the statement counts and WAV hash. Top-level block hits fell from 151,616 to 71,229 and SQL execution took 903 → 900 ms. Elapsed test time increased in both pairs (12.77 → 19.07 s and 19.68 → 24.14 s). An alternating read-only comparison on the same 61 records and 22 blob keys matched all source bindings and denial flags. Across 40 pairs after warm-up, median lookup time was 5.63 → 5.82 ms for the full closure and 1.48 → 1.43 ms for live facts alone.
 
 The worker uses the locked episode returned with its grant. A new request and its job authorization share one statement. Recognition publishes the manifest and its five byte references together, reuses matching schemas and hands the saved response to processing. The archive still owns recovery after interruption. A metadata-only evaluator write skips privacy propagation only when it has no existing consumers.
 
-The [handoff cases](../../backend/benchmarks/test_episode_handoffs.py) include export and completed resume. Provider calls, searches and audio hashes matched. Completed resume used four statements. The extra cost of each research return remains high.
+The handoff cases include export and completed resume. Provider calls, searches and audio hashes matched. Completed resume used four statements. The extra cost of each research return remains high.
 
 | Returns | Total SQL before → after | Shared block hits before → after | Execution ms before → after | Object bytes read / published after | Peak RSS after, MiB |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -452,7 +452,7 @@ The four worker deliveries used 65, 7, 1,011 and 17 statements respectively. The
 
 Runtime dependency traversal still returned 408 rows over 96 calls. Dropping reuse of immutable links increased that to 1,420 rows in an alternate run. Keep those links scoped to the operation. Keep the membership gate before traversal so an outsider cannot trigger a dependency walk. The table uses consecutive runs on the same machine. The old test took 16.90 s and the new one took 17.96 s. Checkpoint statements accounted for 145 → 223 ms of server execution and 20,537 → 21,894 shared block hits. The combined statement materializes locked facts and checks admission before the write. It saves a round trip but still performs both operations. Even unchanged runtime inserts varied from 89 to 110 ms. Earlier runs took 769 ms on the baseline and 984 and 1,593 ms on the changed code. Machine load varied and these measurements establish no speedup.
 
-The [handoff cases](../../backend/benchmarks/test_episode_handoffs.py) include assembly, export and completed resume. Provider requests, search counts and audio hashes matched. Each completed resume issued four statements.
+The handoff cases include assembly, export and completed resume. Provider requests, search counts and audio hashes matched. Each completed resume issued four statements.
 
 | Follow-ups | Total SQL before → after | Export SQL before → after | Object bytes read / published after | Peak RSS after, MiB |
 | ---: | ---: | ---: | ---: | ---: |
@@ -488,7 +488,7 @@ A repeat of 05591292 under the later machine load took 792 ms of top-level SQL t
 
 The API can read a certified outcome but cannot write its proof or read raw provider bytes. Missing proof on an existing outcome blocks reads and resume. The explicit audit remains available. A file-backed migration test verified rollback on a missing source and recovery after restoring it. Local MinIO covered cleanup and restore inventory. Migration from a populated S3 bucket was not exercised.
 
-The [handoff benchmark](../../backend/benchmarks/test_episode_handoffs.py) includes assembly, export and completed resume. The comparison uses the previous recorded release cases. Provider calls, search counts and audio hashes matched. Completed resume remained at four statements. Export fetches small provider bodies by page. Ordinary API and catalog reads omit these bytes.
+The handoff benchmark includes assembly, export and completed resume. The comparison uses the previous recorded release cases. Provider calls, search counts and audio hashes matched. Completed resume remained at four statements. Export fetches small provider bodies by page. Ordinary API and catalog reads omit these bytes.
 
 | Follow-ups | SQL before → after | Export SQL before → after | Object bytes read / published after | Peak RSS after, MiB |
 | ---: | ---: | ---: | ---: | ---: |
@@ -521,7 +521,7 @@ The application saved 111 statements and 30 transactions. Stage and query counts
 
 All 93 journal entries remain. Of these, 51 capture the intent to count, the count receipt with submission intent, and the provider response for 17 calls. They distinguish recoverable work from uncertain dispatch. The writer checks exact source bindings before upload and again at commit. Parent references are resolved before checking external inputs. Large reference sets retain paged checks. Stage configuration and history share one short snapshot. Evaluation and generation share the actor’s membership in this snapshot and check permissions independently. A new dispatch and public reads still require current access.
 
-The [handoff benchmark](../../backend/benchmarks/test_episode_handoffs.py) included assembly, completed resume and export. Every case preserved provider calls, audio hashes and object byte counts. Resume took four statements throughout. The fixtures vary research follow-ups and produce short audio.
+The handoff benchmark included assembly, completed resume and export. Every case preserved provider calls, audio hashes and object byte counts. Resume took four statements throughout. The fixtures vary research follow-ups and produce short audio.
 
 | Follow-ups | SQL before → after | Bytes read / published | Peak RSS before → after, MiB |
 | ---: | ---: | ---: | ---: |
@@ -554,7 +554,7 @@ One additional editor order on each side of the acknowledgement change used 1,57
 
 The [MinIO test](../../backend/tests/hosted/test_waveform_storage.py) observed no audio GET during waveform reads, concurrent opens, withdrawal or object restoration. Missing block hashes now fail before download. The API pool no longer reserves two sessions for checksum builders.
 
-The [index benchmark](../../backend/benchmarks/reusable_source_index.py) included construction and the first search on preloaded synthetic documents, with deterministic inference doubles. Each second pass used a fresh run ID on the same database.
+The index benchmark included construction and the first search on preloaded synthetic documents, with deterministic inference doubles. Each second pass used a fresh run ID on the same database.
 
 | Documents × 4,000 characters | Cold SQL before → after | Warm SQL before → after | Stored vector bytes on both revisions |
 | --- | ---: | ---: | ---: |
@@ -592,7 +592,7 @@ invalidate queued consent. The worker checks the current grant and delivery as
 it records each physical submission with the native intent. The installation
 stop switch and provider ceilings still apply. A replay or an uncertain response
 cannot authorize a second submission. A [repair retry](../../backend/tests/hosted/test_repair_recovery.py)
-requires a known refusal and fresh consent. [Upgrade tests](../../backend/tests/hosted/test_generation_migration.py)
+requires a known refusal and fresh consent. Upgrade tests
 cover old dispatch identities and the separation of archived account data.
 
 ### First playback and retries
@@ -694,7 +694,7 @@ Procrastinate worker increased the connection ceiling from 15 to 22.
 The timing ranges overlap. This short fixture cannot establish a throughput
 or memory improvement under sustained load.
 
-The [contention test](../../backend/tests/hosted/test_worker_contention.py)
+The contention test
 holds a production slot and finishes another project's acceptance. A completed
 poll hands the original command back to a production slot. Publication still
 requires the current delivery. The new and repaired masters include 256 RMS
@@ -781,7 +781,7 @@ credit and seven inside the synthetic recognizer. Local file snapshots kept open
 over object reads gave 62 statements and 16 transactions for the same unchanged
 poll. The comparison tracks the actual operations, including repeated charges,
 authorization and server work. The polling interval stays at 15 seconds.
-Use the [operation boundaries](../../docs/podcast-production/full-operation-persistence.md)
+Use the operation boundaries
 to assess what work belongs on each path.
 
 ## Account and library
@@ -805,7 +805,7 @@ With authenticated workspace resolution, GET session, shows, episode list,
 detail and history each used two statements in one transaction. Funding used
 three. Ordinary reads never submit research or run production. The offline
 schema matched the mounted API on 37 paths and 42 operations.
-The [TypeScript export](../../docs/podcast-production/hosted-api.md) compiled
+The [TypeScript export](../../docs/operations/hosted-api.md) compiled
 with strict checking, exact optional properties and checked indexed access.
 The client fixture covered session selection, the documented episode request,
 quote headers, confirmation, pause, repair, preview and both download formats.
@@ -824,7 +824,7 @@ scheduled checks and kept one dedicated LISTEN connection.
 
 A locked project previously stalled other workspaces and expired an unrelated
 preview. A writer could also publish after losing the lease during a lock wait.
-[Contention checks](../../backend/tests/hosted/test_worker_contention.py)
+Contention checks
 cover these cases. With bounded waits, a complete two-lane scheduler cycle
 went from 30 to 34 statements in 13 transactions. Four local settings bound
 the two claims, renewal and the wakeup scan. Across 15 interleaved pairs,
@@ -1077,7 +1077,7 @@ returned 200, a stale revision returned 409 and a different workspace
 received 404. The full audio digest and a range within it matched. The
 dispatch count stayed at 551. The six restored sessions here were artificial
 credentials retained for an isolated upgrade test. In a recovery, run
-[`isolate-restore`](../../docs/podcast-production/hosted-deployment.md#restore-and-rollback)
+[`isolate-restore`](../../docs/operations/deployment.md#restore-and-rollback)
 before giving users access.
 
 The fresh database also served a separate login rehearsal. A local HTTPS

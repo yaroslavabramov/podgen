@@ -4,7 +4,7 @@ At commit `4d56056`, the reviewer checked the source selections, PCM, output has
 
 | PCM | Frames | Rate | Range in the final master |
 | --- | ---: | ---: | --- |
-| Part 1 | 8,933,760 | 24 kHz | [0, 17,867,520) |
+| Part 1 | 8,933,760 | 24 kHz | 0, 17,867,520) |
 | Part 2 | 8,774,400 | 24 kHz | [17,867,520, 35,416,320) |
 | Assembly before gain | 17,708,160 | 24 kHz | Both complete parts |
 | Final master | 35,416,320 | 48 kHz | [0, 35,416,320) |
@@ -13,4 +13,4 @@ The pre-gain PCM matched the concatenation of both decoded parts byte for byte. 
 
 One independent ASR submission covered the entire playback. The submitted FLAC decoded to the same PCM and the recognizer received no expected text. The review found 67 script differences, one transcript/segment conflict and 59 zero-length timing diagnostics. All 68 candidate clips were within the master and extracted successfully. The recognized second part began around 372.53 seconds and the final segment ended at 737.52. The reviewer verified assembly and clip provenance without listening. Spoken-word fidelity and the audible quality of the join were still open.
 
-The [audio specification](../../../docs/podcast-production/05-audio-production.md) describes the subsequent human-confirmed local replacement workflow.
+The [audio specification describes the subsequent human-confirmed local replacement workflow.

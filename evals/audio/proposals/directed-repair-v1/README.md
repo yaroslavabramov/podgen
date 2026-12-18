@@ -1,6 +1,6 @@
 # Historical proposal for directed speech repair
 
-This archive compares a verbatim retake with a proposed per-turn style instruction. It records an unqualified experiment. The current [audio specification](../../../../docs/podcast-production/05-audio-production.md) describes the human-confirmed local replacement procedure.
+This archive compares a verbatim retake with a proposed per-turn style instruction. It records an unqualified experiment. The current audio specification describes the human-confirmed local replacement procedure.
 
 The [example directive](repair-directive.example.json) targets the preposition in “с семьями”, at characters [171, 180) of Snow utterance 0. ASR had flagged a potential omission. Human confirmation was absent. The [complete request comparison](request-comparison.unqualified.json) preserves the baseline and proposed bodies and sets `full_fragment_submission_allowed=false`.
 

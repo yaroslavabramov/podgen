@@ -1,6 +1,6 @@
 # Research and retrieval decisions
 
-These are observations from the December 2026 runs. The [production guide](../../docs/podcast-production/02-research-and-editor.md) describes the current implementation.
+These are observations from the December 2026 runs. The production guide describes the current implementation.
 
 ## Research breadth
 

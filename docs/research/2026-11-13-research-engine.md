@@ -1,5 +1,7 @@
 # Why the first research stage uses a hosted service
 
+Dated research note. It records what was known on that date and is not kept up to date.
+
 Research design recorded on 13 November 2026. A new episode needs enough reporting to tell a story and enough original material to check the finished script. The design uses a hosted service for the initial investigation and keeps evidence, selection and editorial judgment inside Podgen. The first integration was Gemini Deep Research. An OpenAI Responses run with hosted web search was the proposed comparison if the first service proved insufficient. [Gemini Deep Research](https://ai.google.dev/gemini-api/docs/deep-research) · [OpenAI web search](https://developers.openai.com/api/docs/guides/tools-web-search)
 
 ## The workflow
@@ -11,7 +13,7 @@ Research design recorded on 13 November 2026. A new episode needs enough reporti
 5. Send the accepted plan and selected material to the writer. Verify claims in the actual written script against retained source passages. Request specific additional material when needed.
 6. Pass an approved, exact script version to audio. The research service cannot choose the episode's scenes, determine final acceptance or authorize synthesis.
 
-[Hosted job implementation](2026-11-13-hosted-research-integration.md) · [Research materials](../research-materials-runtime.md) · [Corpus reading](../research-corpus-runtime.md)
+[Hosted job implementation](2026-11-13-hosted-research-integration.md) · Research materials · Corpus reading
 
 ## What research should produce
 
@@ -70,7 +72,7 @@ An interrupted run with a known job should continue that job. If submission is u
 
 An earlier implementation already handled HTML, PDF, rendered snapshots, error pages, safety checks, timeouts, interrupted work and concurrent acquisition. A historical adapter test run passed 113 cases in about 46 seconds with substituted dependencies. That result justified porting the useful extraction logic. It did not establish success against every live site or on a new OCR input.
 
-The port needed five changes. Retain original bytes and acquisition metadata. Bind extraction to the exact saved response. Enforce limits during streaming. Keep fallback representations distinct from the HTTP original. Publish through the current repository, object storage and revision contracts. A second HTTP request can return a different document, even at the same URL. When technical quality is low, record what was actually retrieved. [Acquisition runtime](../source-acquisition-runtime.md)
+The port needed five changes. Retain original bytes and acquisition metadata. Bind extraction to the exact saved response. Enforce limits during streaming. Keep fallback representations distinct from the HTTP original. Publish through the current repository, object storage and revision contracts. A second HTTP request can return a different document, even at the same URL. When technical quality is low, record what was actually retrieved. Acquisition runtime
 
 ## Planning and follow-up
 

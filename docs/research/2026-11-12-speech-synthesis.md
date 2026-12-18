@@ -1,6 +1,8 @@
 # Qualifying documentary speech synthesis
 
-This research note defines the listening protocol for the Russian documentary fixtures. It describes the candidates and proposed sample sizes on 12 November 2026. A protocol alone does not report a winner. The fixture manifest pins the scripts and exact excerpts by checksum. [Evaluation fixtures](../../../evals/audio/fixtures/ru-documentary-v1/manifest.json) · [Source episodes](../../../evals/reports/2026-11-12-two-topic-cycles/README.md)
+Dated research note. It records what was known on that date and is not kept up to date.
+
+This research note defines the listening protocol for the Russian documentary fixtures. It describes the candidates and proposed sample sizes on 12 November 2026. A protocol alone does not report a winner. The fixture manifest pins the scripts and exact excerpts by checksum. [Evaluation fixtures](../../evals/audio/fixtures/ru-documentary-v1/manifest.json) · Source episodes
 
 ## What the listener is judging
 
@@ -60,6 +62,6 @@ Use the rate effective for the selected account, model and date. The original co
 
 ## Handoff to production audio
 
-Bind a rendered candidate to the exact accepted reading outcome and script hash. Preserve voice rights, provider profile, direction, request, response, take identity and measured usage. The audio design separates performance, accepted takes, assembly, transcribed audio and release state. [Audio design](../05-audio-production.md) · [Validated outcome and audio descriptors](../validated-outcome-and-audio-descriptors.md)
+Bind a rendered candidate to the exact accepted reading outcome and script hash. Preserve voice rights, provider profile, direction, request, response, take identity and measured usage. The audio design separates performance, accepted takes, assembly, transcribed audio and release state. Audio design · Validated outcome and audio descriptors
 
 A retake can change pronunciation, direction or the context supplied to the synthesizer. If a transition is poor, regenerate a longer connected passage and review its joins. Preserve the good adjacent material and the original PCM. Track retake spending and expose an unresolved defect if the limit is exhausted. Completion for this protocol requires complete rain and Apollo listening passes, a reliable local repair and a record of the evidence behind the chosen voice.

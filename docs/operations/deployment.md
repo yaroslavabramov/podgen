@@ -1,7 +1,7 @@
 # Hosted deployment
 
 The [browser API](hosted-api.md) serves accounts, libraries, commands and private
-media. A separate [worker](web-interface.md#worker-lifecycle) claims durable
+media. A separate [worker](#worker-lifecycle) claims durable
 PostgreSQL jobs. Both use the same version of the production engine. The existing
 [local UI](../../frontend/README.md) targets a single operator. Serve a hosted
 client separately on the API origin. The [qualification report](../../evals/reports/hosted.md)
@@ -50,7 +50,7 @@ CREATE ROLE podgen_catalog NOLOGIN;
 ```
 
 Leave `podgen_catalog` without a login unless preparing
-[shared voice samples](show-casting.md#publishing-samples-to-hosted-workspaces).
+[shared voice samples](#publishing-voice-samples-to-hosted-workspaces).
 Use a separate trusted publisher for that offline job.
 
 The API and worker are trusted backend services. Database roles divide their
@@ -209,13 +209,13 @@ podgen_compose run --rm --no-deps \
    Disable shared caching and buffering of private streams. Apply fleet-wide
    rate limits, header and body limits, slow-client deadlines and TLS policy
    at the edge. The application also checks session, origin and CSRF.
-2. Enforce the [worker network policy](source-acquisition-runtime.md#hosted-worker-network-policy)
+2. Enforce the [worker network policy](#worker-network-policy)
    outside the application. Compose separates the two networks. Set the
    actual egress rules on the host or network before enabling generation.
    Restrict API egress to the pinned identity, storage and database services.
    The worker image omits Chromium and the separate OCR environment.
 3. Back up the database and object versions. Stop incompatible writers.
-   Run migrations once as the owner. [Migration 0061](execution-journal.md#writing-journal-ownership)
+   Run migrations once as the owner. Migration 0061
    stops if pre-release writing history is present. Preserve that database
    and its objects offline and use a separate database and bucket. Apply the
    [service grants](../../backend/deploy/privileges.sql) as the schema owner
@@ -285,7 +285,7 @@ deploy/sweep-storage.sh
 deploy/sweep-storage.sh --apply-to "$PODGEN_BUCKET"
 ```
 
-See [version retirement](blob-publication.md#version-retirement) for scope
+See [version retirement](#version-retirement) for scope
 and crash recovery.
 
 ## Pilot and operations
@@ -330,7 +330,7 @@ and crash recovery.
   the provider receipts and the saved stage.
   Give additional replicas distinct private ports or use service networking.
   Drain by SIGTERM. Avoid killing live submissions. Recover interrupted attempts
-  according to [worker lifecycle](web-interface.md#worker-lifecycle).
+  according to [worker lifecycle](#worker-lifecycle).
 - Scrape private ports 8101 and 8102 at `/metrics`, with jobs `podgen-api`
   and `podgen-worker`. Use the [alert rules](../../backend/deploy/alerts.yaml)
   and configure an alert receiver. Monitor `/livez` and `/readyz`. Startup
@@ -342,7 +342,7 @@ and crash recovery.
 ## Restore and rollback
 
 Stop the API and workers. Keep the proxy closed. Restore PostgreSQL and the
-corresponding object versions in isolation. Follow [retention and restore](blob-publication.md#retention-and-restore).
+corresponding object versions in isolation. Follow [retention and restore](#retention-and-restore).
 Apply the grants to the restored database. Point the operator and worker
 configuration at the isolated stores. Check the connection target independently
 and set `RESTORED_DATABASE` to the exact PostgreSQL database name.
@@ -372,3 +372,181 @@ schema, grants, preset pack and saved operations. Keep spending paused during
 the switch. Do not let an older consumer claim
 new commands. If no compatible image exists, keep the service closed and
 forward-fix the failing version.
+
+## Worker lifecycle
+
+Run `podgen.web_worker_cli` separately from the HTTP process. Commands and voice
+previews can enter the queue while workers are offline. The UI shows the
+queued state. A worker with the appropriate capability picks up the job when
+it returns. Workers register and send heartbeats through Procrastinate.
+
+Hosted commands rely on Procrastinate mutexes. A provider call releases the
+application connection. The poll worker checks the saved research cursor before
+the GET and commits the observation against the same revision. Local workers
+share an advisory lock session with their nested operations because the CLI
+can run separately.
+
+Procrastinate 3.12.0 owns delivery, scheduling, worker heartbeats
+and concurrency on the same PostgreSQL database. `web_commands` and
+`web_auditions` retain the authorized request, progress and outcome. A
+[trigger](../../backend/migrations/versions/0063_delivery_scope.py) binds a new
+delivery ID in the transaction that admits or defers work. No request text,
+credentials or customer identity travels in task arguments. Cancellation
+removes a pending delivery. A stale ID cannot activate a later confirmation.
+
+[Workers](../../backend/src/podgen/web/jobs/delivery.py) consume the oldest
+eligible delivery at equal priority. Busy projects can have consecutive turns.
+Generation and previews each have a separate mutex per project. Acceptance
+and research polling share a mutex per episode, so another episode can be
+accepted while generation runs or is paused. Delayed jobs yield until due.
+A reserved slot handles acceptance and polling. Up to three generation
+slots are split between episodes and previews. Each consumer polls once
+per second through the stock Psycopg connector. Each handoff waits for
+the previous task to release its mutex and the next consumer to poll.
+
+Only a queued operation matching the current delivery can start work.
+Procrastinate waits two seconds between admission attempts during a spending
+pause. A transient database failure can retry up to three times within the
+delivery attempt budget. A permanent SQL error interrupts admission immediately.
+`web_commands` and `web_auditions` own the operation status. Progress,
+dispatch, production writes and settlement require the row to be `running`
+with the same delivery ID. Procrastinate only delivers the job.
+Graceful shutdown lets Procrastinate drain the tasks and maintain its heartbeat.
+
+Every 30 seconds a worker uses Procrastinate's API to prune workers silent for
+30 seconds and abort their deliveries. An operation still queued gets a new
+delivery in the same transaction. A started operation without a live delivery
+becomes interrupted, so a worker that lost its heartbeat cannot write after
+that point. Restart
+requires explicit user action. A preview needs fresh confirmation. Reconcile
+uncertain provider submissions before any retry.
+
+A pending research response returns the same command to the queue after a
+15-second delay. The next attempt checks the new episode revision, keeps the
+admitted payload and reopens the existing research job. No slot waits on the
+poll interval. A terminal observation marks the original command ready in the
+same transaction. Only a production slot can consume it. Pause atomically cancels queued work or requests a stop at the
+next dispatch boundary. A later pause also invalidates a claimed resume that
+has yet to enter the production coordinator.
+
+The API checks workspace membership when it accepts work. Changing a member's
+role or suspending an account advances the affected membership revisions. In
+that transaction PostgreSQL interrupts the previous revision's active commands
+and auditions. Procrastinate cancels queued deliveries. A running delivery loses
+permission to start the next action or publish a result. A request already sent
+can still return a receipt. Session logout alone leaves accepted jobs intact.
+
+## Worker network policy
+
+The topic is text. Research can turn links in reports, citations and follow-up answers into source requests. A writing tool can also request a new URL directly. Treat every URL, DNS answer, redirect and document as untrusted.
+
+The operator export disables browser fallback in the hosted copy of each acquisition profile and computes new profile keys and a new pack fingerprint. Existing local profiles keep their settings. Re-export and review any old pack that enabled the browser or omitted the flag. Such profiles fail hosted pack validation, episode pricing, credit reservation and source loading. The worker also checks the pinned profile alongside model credentials before executing an earlier queued run or resume. Deploy the hosted worker without Chromium or Playwright.
+
+Hosted source requests use HTTP on port 80 or HTTPS on 443. Single-label names, credentials, scoped addresses and nonpublic destinations are rejected. Each native connection resolves the destination, checks all returned addresses and connects directly to a checked IP. Every new native request, redirect and range retry checks the current Procrastinate delivery, episode state and spend grant. A response already in flight may finish. Future requests require a fresh check.
+
+Exa discovery checks each URL and authorizes DNS in groups of up to five distinct hosts. Google citation redirects have their own access check and destination lookup. Replaying a captured Contents response requires no DNS or new POST. Before sending a previously planned but unsent batch, the worker rechecks the destinations. If any are disallowed, it leaves the saved request intact and uses guarded native acquisition for the batch.
+
+**Network isolation is required.** Enforce a default-deny outbound policy for the worker at the network boundary. Allow DNS only through the approved resolver, narrow private routes for the database and object store, and the necessary public web and provider traffic. Block access from source retrieval to internal and administrative services, host and cloud metadata, and private or special-use ranges over both IPv4 and IPv6. Include services with public addresses and routes that translate public destinations into private ones. Verify the effective routes and firewall rules for the deployed network. The application cannot infer these from global IP classification. A transparent egress gateway can enforce this separation. The source client ignores environment proxy settings. See the [OWASP SSRF prevention guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+## Object storage
+
+### Integrity and concurrency
+
+For new S3 objects, `PutObject` sends an explicit SHA256 checksum and `IfNoneMatch='*'`. Large objects use sequential multipart upload with bounded seekable file ranges. Each part has a server-validated SHA256. Completion is conditional and its composite SHA256 must match the locally computed checksum of part digests. The multipart metadata records actual part boundaries; the complete input SHA256 is checked while calculating them. ETags are only opaque part handles.
+
+A preexisting object is checked with `HeadObject(ChecksumMode='ENABLED')`: length, media type and the server's checksum must match the incoming staged content. A known checksum mismatch is an error, never a reason to overwrite. Multipart checksums are compared using the stored part boundaries. Historical objects without usable server SHA256 require one bounded streaming GET; user metadata or an ETag alone cannot establish integrity. This fallback never uploads a replacement.
+
+Two concurrent writers may both transfer bytes, particularly multipart parts, but conditional completion permits only one finalized object/version. The losing upload is aborted and the winner is verified. A 409 without an available winner is an explicit failure; a later operation retries the same content key. Lost responses and failed DB publication likewise reuse that key instead of creating a new random object. Filesystem publication uses an atomic hard link, checks stored bytes in bounded chunks, and fsyncs the parent chain including the store root.
+
+
+### Failure boundaries
+
+A successful object write followed by failed or denied database publication can leave **one unregistered content-addressed object**. A retry verifies and reuses it. It is deliberately not deleted on failure: another publisher may already reference the same object. Rolling deployment alongside an old random-key writer can also leave that one unused deterministic object when the legacy writer wins the DB constraint. The maintenance job can retire an abandoned deterministic version after the recovery window.
+
+Owned multipart uploads are aborted on ordinary errors, including losing a conditional race. Process death, a lost create-upload response, or a failed abort can leave incomplete parts. Deployments need an S3 `AbortIncompleteMultipartUpload` lifecycle rule. A process killed during local staging can leave `.upload-*` files; cleanup of abandoned staging and unregistered objects still requires reconciliation with a safety window. The existing platform lifecycle contract remains in effect.
+
+The S3-compatible endpoint must support conditional PUT/complete, SHA256 part/object receipts and checksum-enabled HEAD. New writes fail closed if it omits required integrity receipts; there is no silent weakening for an incompatible endpoint. The tested SDK floor is boto3/botocore 1.43.124. HEAD requires permissions sufficient to distinguish a missing key and retrieve stored checksums (including applicable KMS permissions).
+
+
+### Version retirement
+
+The [scheduled sweep](#scheduled-storage-cleanup) scans
+current keys one S3 page at a time. It checks old content-addressed keys against
+the `blobs` catalog in batches. Private journal bytes live in PostgreSQL
+from migration 0066 onward. Unknown projects, legacy paths,
+multiple versions, delete markers and missing or inconsistent upload metadata
+are outside its scope. It never downloads the body.
+
+For each candidate the operator takes the same project write lock as the
+publishers, rereads the catalog under READ COMMITTED and records the exact
+version in `retired_object_versions`. Only after commit does it request deletion
+of that version. A publisher that registered first keeps its object. A publisher
+that verified the retired version before losing the lock rolls back its whole
+registration. Concurrent repeatable-read writers
+retry SQL on serialization failure. A retry of the sweep can finish a failed or
+uncertain delete. Reuploading the same bytes creates an independent version.
+Keep retirement records with the project, including through restore. The table
+grows by one row per retired version.
+
+### Retention and restore
+
+- **Worker scratch.** Give each worker private temporary space. A job keeps
+  at most 128 anonymous Unicode projections and 256 MiB in total. One larger
+  document can occupy the cache alone, up to four times its original byte
+  length. Job exit, cancellation and handoff to a later poll close the files.
+  Size the volume for all concurrent jobs, their largest individual documents,
+  upload staging and codec scratch. A standalone text reader owns its projection
+  until that reader is released.
+- **Failed writes.** Set the incomplete multipart expiry later than the longest
+  allowed active upload. After a crash, clean named staging files only after
+  the owning process has stopped. Quarantine unregistered keys for longer than
+  the upload and retry window. Use version retirement for eligible S3 objects. For manual cleanup,
+  exclude active writers and reconcile historical keys and retained backups.
+  Avoid a bucket-wide expiry rule on completed objects.
+- **Shared and archived data.** Keep published objects and their versions while
+  any live, archived or recoverable record refers to them. Archiving an episode
+  changes its visibility in the library. Shared samples retain their native
+  receipts after a catalog revocation.
+- **Backups.** Protect database backups and object versions together. Record the
+  database restore point and corresponding bucket versions. Retain those versions
+  through the last backup that needs them. Set the retention period and deletion
+  process for the deployment before accepting customer data.
+- **Restore.** Keep dispatch and public access closed. Restore PostgreSQL and
+  object versions to the same point, then apply later suspensions and catalog
+  revocations and invalidate old sessions. Verify stored lengths
+  and SHA256 against the restored bindings. Exercise a range, a waveform and a
+  denied read under separate principals. Reconcile later receipts, outstanding
+  holds and uncertain paid calls before enabling workers.
+
+## Publishing voice samples to hosted workspaces
+
+Use a separate local-mode operator configuration. It must point to the hosted
+PostgreSQL database and [private S3 bucket](#object-storage).
+Its project must have no workspace and the configured actor must have the
+`operator` role. Select compatible synthesis profiles and languages in its
+presets. Use a dedicated, trusted database login with the `podgen_catalog`
+group from the [service grants](../../backend/deploy/privileges.sql).
+The group can append native audio receipts. It has no authority over customer
+sessions or job state. Grant the publisher temporary access to
+the shared bucket and required speech credentials separately from either
+runtime process. The hosted API
+lists built-in Gemini voices and approved catalog entries without a provider key.
+
+Run the following commands from the backend environment. The first discovers
+voices and releases an already prepared catalog. A zero spending cap stops the
+batch if new reservations are required. Only set a positive cap with an approved
+budget. Omitting `--publish-catalog` prepares private project samples as before.
+
+```sh
+python -m podgen.web_voice_samples_cli --config operator.json --publish-catalog --max-cost-usd 0
+python -m podgen.web_voice_samples_cli --config operator.json --revoke SAMPLE_KEY
+```
+
+The publication command prints each approved voice ID and its sample key. The
+second command permanently withdraws one key. It requires PostgreSQL alone.
+Rerunning publication skips withdrawn keys before budgeting. Once a complete
+batch succeeds, the catalog links each approved native listening copy without
+copying audio to tenant projects. Existing and new workspaces use these links
+immediately. Every playback request rechecks the caller, the publisher's role,
+the exact recording binding and catalog revocations. Personal previews and unreleased
+operator samples remain private.

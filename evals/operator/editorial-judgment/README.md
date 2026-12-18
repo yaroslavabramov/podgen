@@ -14,7 +14,7 @@ Seven paired choices exercise a planner's editor on a saved revision of the Nove
 
 ## Generate offline requests
 
-From the root of a checkout with the backend dependencies installed, run the [operator pair tests](../../../backend/tests/test_editorial_operator_pairs.py). Choose a new temporary directory for each run because pytest clears its supplied base directory.
+From the root of a checkout with the backend dependencies installed, run the operator pair tests. Choose a new temporary directory for each run because pytest clears its supplied base directory.
 
 ```sh
 uv run --offline --directory backend pytest -q tests/test_editorial_operator_pairs.py \

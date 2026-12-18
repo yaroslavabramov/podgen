@@ -1,6 +1,6 @@
 # Two-host conversation: what was tried and what worked
 
-**Outcome: a full 30-minute Atlantic cable episode recorded as a conversation between two host agents, working from the accepted plan and research without a prepared narrative or a speech sample, then put through the production reading cycle, was judged "quite listenable" by the user.** The production fact-check found twelve factual errors in the recording; the targeted revision fixed them and both rereadings returned `keep`. The resulting design is specified in [recorded conversation](../../../docs/podcast-production/dialogue-recording.md). Nothing is integrated into the episode pipeline yet.
+**Outcome: a full 30-minute Atlantic cable episode recorded as a conversation between two host agents, working from the accepted plan and research without a prepared narrative or a speech sample, then put through the production reading cycle, was judged "quite listenable" by the user.** The production fact-check found twelve factual errors in the recording; the targeted revision fixed them and both rereadings returned `keep`. The resulting design is specified in recorded conversation. Nothing is integrated into the episode pipeline yet.
 
 The recorded dialogue lasted 30:06 before the first listener revision and 29:05 afterwards. The final fact-checked text was a later version.
 

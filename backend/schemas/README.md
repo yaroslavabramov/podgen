@@ -36,10 +36,10 @@ In v2, `card_id` stays stable across display-name changes. `narrative_excerpt_in
 | Historical informed `review` or `revise` | One source of the plan and `--draft`; revision also requires `--feedback` |
 | `anchor-repair` | `--draft` and `--feedback` |
 
-Preview preserves the full request and reports its size. A live run also accounts for provider counts, output reservations and its pinned per-stage budget. Published limits and recovery options are in the [budget guide](../../docs/podcast-production/input-budget-recovery.md).
+Preview preserves the full request and reports its size. A live run estimates input locally, reserves output and tool cost against its pinned per-stage dollar budget, and settles provider-reported usage.
 
 ## Model-facing views and replay
 
 The run manifest records its projection, role-specific schema versions, prompts and input bindings. A saved run keeps these versions on resume. Older manifests without `role_projection_version` use their original `/1` projection. Unsupported versions fail before a provider call. The submitted response and its validated, persistent representation remain available separately.
 
-For the author, the accepted plan supplies the main question, listener promise, route and contributions expected of each speaker. For reviewers, the packet depends on the reading task and its pinned schema. See [independent readings](independent-readings.md), [addressed revisions](addressed-script-revision.md), [the v7 script handoff](../../docs/podcast-production/08-editorial-inputs.md#v7-audio-handoff) and [editorial choices and reference examples](../../docs/podcast-production/08-editorial-inputs.md#editorial-choices-and-reference-examples).
+For the author, the accepted plan supplies the main question, listener promise, route and contributions expected of each speaker. For reviewers, the packet depends on the reading task and its pinned schema. See [independent readings](independent-readings.md), [addressed revisions](addressed-script-revision.md), the v7 script handoff and editorial choices and reference examples.

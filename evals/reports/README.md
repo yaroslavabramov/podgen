@@ -2,6 +2,7 @@
 
 Start with the question you are testing. Each record separates the production decision, its evidence and what remains uncertain.
 
+These are dated records. Code paths and tests they mention may have been removed since; the conclusions describe what was measured then.
 | Question | Record |
 | --- | --- |
 | Which source reached the planner, and what did provider comparisons actually measure? | [Research and search](research.md) |
@@ -40,7 +41,7 @@ The same topic went on to synthesis, recognition of the whole master, automatic 
 
 [Opening a dialogue episode, 2 December](editorial.md#two-host-recording). The hosts introduce the show together before taking their usual turns. Includes comparisons with separate introductions and tests on the Wright brothers, GPS and Apollo 13.
 
-Two host agents recorded the full cable episode as a conversation from the accepted plan and research. A studio clock kept the length within 5% of the plan's budget, and the production fact-check found twelve errors that the targeted revision fixed. [Report](2026-11-24-dialogue-recording/README.md) · [Design](../../docs/podcast-production/dialogue-recording.md)
+Two host agents recorded the full cable episode as a conversation from the accepted plan and research. A studio clock kept the length within 5% of the plan's budget, and the production fact-check found twelve errors that the targeted revision fixed. [Report](2026-11-24-dialogue-recording/README.md) · Design
 
 ## From script to audio
 

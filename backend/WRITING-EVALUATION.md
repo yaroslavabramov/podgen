@@ -1,6 +1,6 @@
 # Writing and editorial evaluation
 
-Use `podgen.writing_cli` to run the writing stages against a saved dossier or research packet. It also supports replaying a specific draft or inspecting a model-facing request without calling a provider. For a new episode that needs research and audio, use the [episode coordinator](../docs/podcast-production/episode-production.md).
+Use `podgen.writing_cli` to run the writing stages against a saved dossier or research packet. It also supports replaying a specific draft or inspecting a model-facing request without calling a provider. For a new episode that needs research and audio, use the [episode coordinator](../docs/operations/running-an-episode.md).
 
 A writing run has a persistent ID. The planner proposes a plan, a separate editor reviews it, and the author receives the approved version. After the first draft, a listener editor reviews the spoken text and a fact reviewer checks its claims against the available sources. Both read the revised script before reaching a decision. Production uses the model profiles pinned to that run. The saved material, plan, scripts and both reviews are available individually.
 
@@ -79,7 +79,7 @@ pgwrite run --run-id "$RUN_UUID" --case gps-clock --plan-mode own-plan \
 - For an existing plan, use `--plan-mode fixed-plan --fixed-plan-input-ref "@$PODGEN_DEMO_DIR/fixed-ref.json"` and omit the two planning profiles.
 - For a saved script, import a complete `WriteOutput` using `pgwrite script-import --file "$SCRIPT_FILE" --out "$PODGEN_DEMO_DIR/script-ref.json"`. Use a new run ID, `--plan-mode fixed-plan` and `--initial-script-ref "@$PODGEN_DEMO_DIR/script-ref.json"`. The cycle begins with the two readings of the supplied text. A fixed plan reference is optional on this path.
 
-The standard allowance is one plan revision and up to two script revisions. For priced production profiles a fresh manifest pins a default **$5 writing budget** and the cumulative share reserved for each stage group. Hosted research and speech synthesis have separate accounting. Other runs use their pinned limits. The journal records provider counts, cache usage, reservations and completed receipts. See [budget and recovery](../docs/podcast-production/input-budget-recovery.md).
+The standard allowance is one plan revision and up to two script revisions. For priced production profiles a fresh manifest pins a default **$5 writing budget** and the cumulative share reserved for each stage group. Hosted research and speech synthesis have separate accounting. Other runs use their pinned limits. The journal records provider counts, cache usage, reservations and completed receipts. See budget and recovery.
 
 ## Inspect results and recover a run
 
@@ -95,6 +95,6 @@ Read `review-result.md` for the episode decision, then compare `draft.txt` and `
 pgwrite resume --run-id "$RUN_UUID" --export-dir "$RUN_DIR"
 ```
 
-Resume replaces a refused or unacknowledged request automatically within the technical recovery limit. An anchor repair selects from supplied passages only and preserves the original review and rejected response. For grants after a proven dollar refusal, use the limit and invocation specified in the [budget recovery guide](../docs/podcast-production/input-budget-recovery.md). See [technical recovery](../docs/podcast-production/technical-recovery.md) for paid submissions and [editorial continuation](../docs/podcast-production/editorial-continuation.md) for explicitly extending a finished evaluation.
+Resume replaces a refused or unacknowledged request automatically within the technical recovery limit. An anchor repair selects from supplied passages only and preserves the original review and rejected response. After a dollar refusal, resume with `--retry-total-input-budget REFUSED_INVOCATION_UUID --max-total-usd N`. `continue-editorial` explicitly extends a finished evaluation.
 
-Runs created before the independent-readings workflow (`informed-v1`, raw author materials) are no longer supported; start a new run.
+Runs created before the current writing path are not supported; start a new run.

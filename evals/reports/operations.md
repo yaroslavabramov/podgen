@@ -10,8 +10,8 @@ playback and recovery.
 ## Single writing journal
 
 Compared `691d5570` and `8d274f79` using separate PostgreSQL 17 databases,
-the file adapter and simulated providers. The [document](../../backend/benchmarks/test_episode_operation_scaling.py)
-and [handoff](../../backend/benchmarks/test_episode_handoffs.py) cases include
+the file adapter and simulated providers. The document
+and handoff cases include
 export and completed resume. The last column counts top-level and nested
 PostgreSQL statements whose SQL mentioned any retired table. A mention
 counts even when a branch did no work. These counts overlap client SQL.
@@ -34,17 +34,17 @@ The 32-document pair took 11.11 / 21.85 seconds and peaked at 984 / 573 MiB.
 Another pair on populated databases took 11.23 / 13.36 seconds and peaked at
 1,001 / 954 MiB. Production latency and memory remain unverified.
 
-[Migration tests](../../backend/tests/test_writing_migrations.py) verify that
+Migration tests verify that
 older experiments block removal and that a clean database has no former tables.
-[Projection tests](../../backend/tests/test_execution_projection_writes.py)
+Projection tests
 verify that existing current descriptors survive the upgrade and accept new
-events. The [stage lookup](../../backend/tests/test_execution_control_growth.py)
+events. The stage lookup
 reads one matching row with 4,096 unrelated attempts.
 
 ## Reusing writing results and reading live access facts
 
-The [document](../../backend/benchmarks/test_episode_operation_scaling.py) and
-[follow-up](../../backend/benchmarks/test_episode_handoffs.py) cases cover a
+The document and
+follow-up cases cover a
 whole episode through export and completed resume. Separate PostgreSQL 17
 databases ran the same case sequence for `68bf9ce3` and `3f6328c3`. Counts
 include fixture setup, file storage and simulated providers. The access column
@@ -97,8 +97,8 @@ episodes were outside this comparison.
 
 ## Execution after the architecture review
 
-The [document growth](../../backend/benchmarks/test_episode_operation_scaling.py)
-and [research handoff](../../backend/benchmarks/test_episode_handoffs.py)
+The document growth
+and research handoff
 tests include production, export and resume. Two copies of the same PostgreSQL
 17 database ran the cases in the same order. Only the second was migrated to
 0058. Each pair used the same embedding model, local storage and simulated
@@ -163,9 +163,9 @@ After separating the runtime, provider and storage packages, the same test used 
 
 The project access and episode checkpoint changes kept all four counters above unchanged. The first separate runs took 12.87 and 17.32 seconds, with other tests populating the database between runs. Repeating both versions back to back on that populated database took 13.84 and 13.36 seconds with peak process memory of 1.11 and 1.10 GB. Neither comparison establishes a speed change. Both used local transports and resumed without another provider call. The [interrupted reservation test](../../backend/tests/test_episode_progress.py) also stopped before the child journal existed and resumed the saved command without repeating research.
 
-The former journal lookup test read two parent records with two SQL statements at 0, 128 and 4,096 unrelated events. The query plan visited two rows at the largest size. The [event reader test](../../backend/tests/test_model_turn_batch_reads.py) checks the actual groups of identifiers sent to PostgreSQL and the full ordered contents of 129 events.
+The former journal lookup test read two parent records with two SQL statements at 0, 128 and 4,096 unrelated events. The query plan visited two rows at the largest size. The event reader test checks the actual groups of identifiers sent to PostgreSQL and the full ordered contents of 129 events.
 
-An older staging format still checks access to the entire input set. Revoking the unused fixed plan can therefore block an own-plan run even though the selector omitted the text. The [access regression tests](../../backend/tests/test_own_plan.py) distinguish selection from authorization.
+An older staging format still checks access to the entire input set. Revoking the unused fixed plan can therefore block an own-plan run even though the selector omitted the text. The access regression tests distinguish selection from authorization.
 
 ## Episode SQL baseline
 
@@ -196,7 +196,7 @@ that two permission decisions are interchangeable.
 After successive handoffs, [resume](../../backend/src/podgen/runtime/editorial/technical_recovery.py)
 refreshed 2, 4, 6 and 8 existing input sets. Refresh alone took 44, 88, 134 and
 180 statements. All 46 resource insertion batches during refresh matched earlier
-SQL and parameters. The [freshness check](../../backend/src/podgen/persistence/execution/live_query.py)
+SQL and parameters. The freshness check
 compares every owner’s project version, which also advances on unrelated artifact
 inserts. Investigate this first. Even eliminating all 446 refresh statements
 would leave most of the total.
@@ -204,12 +204,12 @@ would leave most of the total.
 This comparison also changes model turns and resumes. The difference cannot be
 attributed solely to research. Both runs used one synthetic audio response.
 Neither measured a real hour of audio, worker contention or total server work.
-See the [backend work order](../../docs/podcast-production/07-implementation-plan.md#backend-release-work-order)
+See the backend work order
 for the controlled comparisons required before drawing capacity conclusions.
 
 ### Release comparison contract
 
-The [handoff probe](../../backend/benchmarks/test_episode_handoffs.py) uses the
+The handoff probe uses the
 same HTTP and coordinator fixture as the hour-target regression. Each sample
 starts a fresh process with a clone of the same migrated PostgreSQL template.
 The test starts after shared fixtures and ends after completed resume. It
@@ -232,7 +232,7 @@ Each row adds 82 setup, 63 HTTP and 4 completed-resume statements to its
 coordinator total. Assembly accounts for 277 in the last invocation. With
 four handoffs there were 131 checkpoint inserts. The unrelated policy append
 caused nine replacements, 252 statements and 19 transactions on the next
-cold plan-history read. The [document probe](../../backend/benchmarks/test_episode_operation_scaling.py)
+cold plan-history read. The document probe
 includes export and two completed resumes. At 1, 8 and 32 documents it took
 5,541, 6,273 and 8,949 statements with 17 submissions, including both plan
 qualification readings.
@@ -251,8 +251,8 @@ these fixture-specific budgets belong to the opt-in probes.
 The populated template contains a completed episode and the journal growth
 fixtures (4,288 runtime records, 4,227 invocation events). The initial no-return
 sample again took 4,804 statements and 838 transactions. The
-[ownership matrix](../../docs/podcast-production/current-execution-state.md#execution-input-ownership)
-and [access cases](../../backend/tests/test_execution_dependencies.py) cover
+ownership matrix
+and access cases cover
 replacement, revocation, visibility through older ancestors and external
 catalog owners. Their decisions are independent of the expansion algorithm.
 
@@ -260,7 +260,7 @@ catalog owners. Their decisions are independent of the expansion algorithm.
 
 The populated four-handoff control also matched its fresh baseline (10,416
 statements, 1,822 transactions). Separately, the eight-generation action in
-the [dependency tests](../../backend/tests/test_execution_dependencies.py)
+the dependency tests
 was measured on the original and combined dependency/lock changes.
 
 | Trigger | Original SQL | New SQL | Generations rebuilt before / after |
@@ -304,8 +304,8 @@ A newly published identity, an access mutation or a savepoint change invalidates
 the affected facts. Remote object I/O releases read snapshots. Staging, provider
 requests and polling happen outside the publication retry. A failed commit with
 an uncertain result cannot enter the retry loop. See the
-[publication races](../../backend/tests/test_archive_authorization.py),
-[access checks](../../backend/tests/test_publication_role_facts.py) and
+publication races,
+access checks and
 [checkpoint interruption cases](../../backend/tests/test_checkpoint_publication.py).
 
 An isolated research publication comparison on schema 0045 included manifest,
@@ -339,7 +339,7 @@ and does not cap a query blocked on a lock.
 A cold source reader asked for one 24,246-byte document from an already admitted
 set. At 1, 8, 16 and 32 documents the earlier implementation opened all of them,
 using 29 / 64 / 104 / 185 statements and 4 / 11 / 19 / 35 transactions. The
-[bounded restoration path](../../backend/tests/test_source_handoff_index.py)
+bounded restoration path
 opened one object using 24 / 24 / 24 / 25 statements and three transactions in
 every case. Three cold reopens at eight documents gave identical work and no
 external requests. The material catalog and its authorization are still checked.
@@ -360,8 +360,8 @@ On the same four-handoff path, advancing hosted research (excluding Exa answer
 processing) changed from 670 statements / 113 transaction starts to 365 / 74.
 Before the additional access checks below,
 Exa contents loading changed from 120 / 40 to 80 / 30. The immutable intent is
-still committed before submission. A [response, its blob identity, job and
-cursor](../../backend/tests/test_hosted_research_head_persistence.py) now
+still committed before submission. A response, its blob identity, job and
+cursor now
 commit together. The live response is decoded once. A restart reopens committed
 bytes only when required. An interrupted upload can leave unreferenced object
 bytes. A missing receipt for an existing submission keeps the outcome unknown.
@@ -474,7 +474,7 @@ against measured peaks under load, including retrieval.
 
 #### Retained episode
 
-The [offline replay](../../backend/benchmarks/offline_episode_replay/README.md)
+The offline replay
 used the 14 November hieroglyphs episode. The original writer (`1bac25fc`)
 first committed the writing manifest using the retained research and fetch
 responses. Both revisions then migrated the same in-flight snapshot, before
@@ -520,7 +520,7 @@ the new deterministic order took effect, then stayed identical on the second
 rebuild. Eight older private journal cases passed with both retained and
 publicly reachable historical producer revisions.
 
-On the same completed episode the [HTTP probe](../../backend/benchmarks/web_interface/README.md)
+On the same completed episode the HTTP probe
 used 2 statements for the episode list, 2 for shows, 3 for detail, 14 for
 script, 11 for plan and 9 for sources on both revisions. History changed
 from 3 to 2. The first waveform request read 105,367,680 PCM bytes (25 SQL),
@@ -546,7 +546,7 @@ took 1.49 ms with the same withdrawals. A separate test with 21,710 private
 entries reached one hash only via a semantic link. At 4,096 and 65,536
 unrelated withdrawals that check took 0.62 and 0.70 ms. Revoking the selected
 hash closed access through the live, private, current and runtime readers.
-The [prepared-plan regression](../../backend/tests/test_live_authorization_plan.py)
+The prepared-plan regression
 checks both generic and custom plans. A twelve-set read with 65,536 past
 dependency changes took 38.4 / 0.49 ms after switching to an indexed lookup
 of the latest change per owner before checking individual subjects.
@@ -624,7 +624,7 @@ Three consecutive writing locks each built one Unicode projection for two
 bindings to the same bytes. All handles closed between locks. Eviction,
 oversized documents, failed decoding and delayed child reads are covered by
 [the projection tests](../../backend/tests/test_verified_text.py). See the
-[retention and restore procedure](../../docs/podcast-production/blob-publication.md#retention-and-restore).
+[retention and restore procedure](../../docs/operations/deployment.md#retention-and-restore).
 
 ### Hosted source requests
 
@@ -652,7 +652,7 @@ Real TCP connections also resolve and pin a validated IP. No external network
 or paid provider ran. The [worker test](../../backend/tests/hosted/test_source_access.py)
 revokes access during the first response and observes no DNS lookup or GET
 for the destination. Operators must separately verify the
-[deployed network boundary](../../docs/podcast-production/source-acquisition-runtime.md#hosted-worker-network-policy).
+[deployed network boundary](../../docs/operations/deployment.md#worker-network-policy).
 
 ## Release engine recheck
 
@@ -665,7 +665,7 @@ with full-size inputs. Both exclude external service latency.
 
 ### Speech delivery scaling
 
-The [scaling probe](../../backend/benchmarks/test_episode_operation_scaling.py)
+The scaling probe
 keeps a 4,565-character fixture fixed and changes only the speech request
 limit. Compare `84d57459` with `63a7acca` on separate clones of a clean
 PostgreSQL template. The figures below cover rendering only. Each case also
@@ -696,7 +696,7 @@ The selected version commits the supplier's usage before FFmpeg starts.
 both a rolled-back write and the acknowledgement of a committed result.
 Neither case resubmits speech.
 
-The [opt-in budget](../../backend/benchmarks/episode_operation_probe.py)
+The opt-in budget
 allows 160 statements plus 100 per part and 30 transactions plus 20 per
 part during rendering. It checks repeated reads within each transaction
 and the four-statement completed resume separately. The budgets leave some
