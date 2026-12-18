@@ -18,13 +18,5 @@ FROM artifact_revisions r WHERE r.revision_id=ANY({ids})
 """
 
 
-_WITH_INPUTS = """CAST(:ids AS uuid[]) || ARRAY(
-    SELECT l.input_id FROM artifact_revisions root
-    JOIN revision_links l ON l.project_id=root.project_id AND l.consumer_id=root.revision_id
-    WHERE root.revision_id=ANY(:ids) LIMIT :remaining
-)"""
-
-
-def load(tx, identities, *, remaining=0):
-    ids = _WITH_INPUTS if remaining else ":ids"
-    return query(tx, SQL.format(ids=ids), ids=list(identities), remaining=remaining).mappings()
+def load(tx, identities):
+    return query(tx, SQL.format(ids=":ids"), ids=list(identities)).mappings()

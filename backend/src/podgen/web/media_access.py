@@ -21,8 +21,7 @@ def _authorize(repo, source):
     with source.graph.bind(repo), read_operation(repo):
         with read_connection(repo) as tx:
             source.check_scope(tx)
-            with source.graph.repeated_binding(repo, tx, source.project, source.reference):
-                authorize_binding(repo, source.project, source.reference, source.blob)
+            authorize_binding(repo, source.project, source.reference, source.blob)
 
 
 @dataclass(frozen=True)

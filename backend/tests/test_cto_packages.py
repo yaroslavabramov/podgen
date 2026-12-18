@@ -119,4 +119,3 @@ def test_external_runtime_access_fails_closed_without_partial_publication(
     with pytest.raises(AccessDenied):
         PackageImporter(importer).import_package(*scope, p, tmp_path, producer=producer)
     assert counts(repo, scope[0]) == before
-

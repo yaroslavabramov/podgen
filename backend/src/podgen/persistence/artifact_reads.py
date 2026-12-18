@@ -17,8 +17,7 @@ def read_many(repo, project_id, references):
         repo.authorize_project(tx, project_id)
         facts = access_facts(repo, tx)
         identities = {ref.revision_id for ref in references}
-        facts.artifacts.expand(identities)
-        facts.prefetch_runtime_links()
+        facts.artifacts.load(identities)
         for ref in dict.fromkeys(references):
             repo._authorize_artifact(tx, project_id, ref)
         rows = query(

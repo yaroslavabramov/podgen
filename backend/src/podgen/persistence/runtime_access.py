@@ -29,13 +29,6 @@ class RuntimeFacts:
         self.cache_writes = cache_writes
         self.publication = publication
 
-    def for_reader(self, blobs):
-        """Share raw metadata, keeping the new reader's provenance checks independent."""
-        view = RuntimeFacts(self.tx, blobs, self.artifacts, publication=self.publication)
-        view.rows, view.references, view.missing = self.rows, self.references, self.missing
-        view.semantic_sources = self.semantic_sources
-        return view
-
     def reset(self):
         self.rows, self.references, self.missing = {}, {}, set()
         self.semantic_sources = {}
@@ -43,8 +36,10 @@ class RuntimeFacts:
     def prefetch(self, project, references, *, blob_keys=()):
         self._closure(project, [reference.record_id for reference in references], blob_keys=blob_keys)
 
-    def require(self, repo, project, references, *, blob_keys=(), use_bindings=False, reader=None):
-        self._closure(project, [reference.record_id for reference in references], blob_keys=blob_keys, reader=reader)
+    def require(self, repo, project, references, *, blob_keys=(), reader=None):
+        self._closure(
+            project, [reference.record_id for reference in references], blob_keys=blob_keys, reader=reader
+        )
 
     def row(self, project, reference):
         self._closure(project, [reference.record_id])
@@ -111,7 +106,6 @@ class RuntimeFacts:
             # A cached acquisition checkpoint can have no mutable runtime
             # edges. Establish membership before reading even its artifacts.
             reader.repo.authorize_project(self.tx, project)
-
 
     def _accept(self, row):
         key = row["project_id"], row["record_id"]

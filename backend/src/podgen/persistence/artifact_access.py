@@ -1,6 +1,5 @@
 """Batch read typed artifact inputs within one snapshot."""
 
-from collections import defaultdict
 from uuid import UUID
 
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
@@ -17,8 +16,7 @@ class ArtifactFacts:
     def reset(self):
         self.rows, self.bindings = {}, {}
         self.integrity_blobs = {}
-        self.missing, self.expanded = set(), set()
-        self.runtime_frontiers = defaultdict(set)
+        self.missing = set()
 
     def row(self, reference):
         self.load([reference.revision_id])
@@ -42,9 +40,7 @@ class ArtifactFacts:
     def _load_frontier(self, identities):
         from .artifact_frontier import load
 
-        # A warm snapshot may already own some of the inputs. Never fetch them twice.
-        remaining = 0 if self.rows or self.missing else FRONTIER - len(identities)
-        loaded = list(load(self.tx, identities, remaining=remaining))
+        loaded = list(load(self.tx, identities))
         self.accept_frontier(loaded, identities)
 
     def accept_frontier(self, loaded, identities=()):
@@ -72,26 +68,3 @@ class ArtifactFacts:
                     )
                 )
             row["runtimes"] = tuple(RuntimeRef.model_validate(link) for link in graph["runtimes"])
-            if row["runtimes"]:
-                self.runtime_frontiers[row["project_id"]].update(row["runtimes"])
-
-    def expand(self, identities):
-        if self.publication is not None:
-            self.publication.sync()
-        pending, visited = set(identities) - self.expanded, set()
-        if not pending:
-            return
-        while pending:
-            frontier = pending - visited
-            if not frontier:
-                break
-            self.load(frontier)
-            visited.update(frontier)
-            pending = {
-                ref.revision_id
-                for identity in frontier
-                if identity in self.rows
-                for ref in self.rows[identity]["input_refs"]
-                if ref.revision_id not in visited and ref.revision_id not in self.expanded
-            }
-        self.expanded.update(visited)

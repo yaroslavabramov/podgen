@@ -156,9 +156,8 @@ def validate_runtime_inputs(
     blobs = [ref.storage_key for ref in references if isinstance(ref, BlobRef)]
     with authorized_read(repo, tx):
         facts = access_facts(repo, tx)
-        facts.artifacts.expand(artifacts)
-        facts.runtimes.require(repo, project, runtimes, blob_keys=blobs, use_bindings=audience == "private")
-        facts.prefetch_runtime_links()
+        facts.artifacts.load(artifacts)
+        facts.runtimes.require(repo, project, runtimes, blob_keys=blobs)
         for linked in references:
             if isinstance(linked, ArtifactRef):
                 repo._authorize_artifact(tx, project, linked)

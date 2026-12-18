@@ -8,10 +8,8 @@ from .access_facts import access_facts
 def prefetch_sources(repo, tx, project, roots):
     """Load the bounded owner frontiers before checking each exact binding."""
     facts = access_facts(repo, tx)
-    facts.artifacts.expand({ref.revision_id for ref in roots if isinstance(ref, ArtifactRef)})
-    runtime_roots = [ref for ref in roots if isinstance(ref, RuntimeRef)]
-    facts.runtimes.prefetch(project, runtime_roots)
-    facts.prefetch_runtime_links()
+    facts.artifacts.load({ref.revision_id for ref in roots if isinstance(ref, ArtifactRef)})
+    facts.runtimes.prefetch(project, [ref for ref in roots if isinstance(ref, RuntimeRef)])
     return facts
 
 

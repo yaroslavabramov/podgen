@@ -11,7 +11,7 @@ def require_in_snapshot(repo, tx, project, references, *, existing_only=False):
     """One provenance and dependency policy for values, byte bindings and plain reads."""
     reader = access_facts(repo, tx)
     facts = reader.runtimes
-    facts.require(repo, project, references, use_bindings=True, reader=reader)
+    facts.require(repo, project, references, reader=reader)
     if existing_only:
         # Absence comes from the metadata query. A present row with the wrong
         # kind or an inaccessible dependency must fail the entire read.

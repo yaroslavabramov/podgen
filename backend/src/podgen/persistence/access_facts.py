@@ -7,7 +7,7 @@ from .read_authorization import authorization_state, checked_node
 from .runtime_access import RuntimeFacts
 
 
-def access_facts(repo, tx, *, same_inputs_as=None, owned_read_only=False):
+def access_facts(repo, tx, *, owned_read_only=False):
     state = authorization_state(repo, tx)
     if (
         state is None
@@ -16,11 +16,11 @@ def access_facts(repo, tx, *, same_inputs_as=None, owned_read_only=False):
         or (owned_read_only and state.owner is None)
     ):
         return None
-    return checked_node(repo, tx, ("access_facts",), lambda: AccessFacts(repo, tx, same_inputs_as))
+    return checked_node(repo, tx, ("access_facts",), lambda: AccessFacts(repo, tx))
 
 
 class AccessFacts:
-    def __init__(self, repo, tx, same_inputs_as=None):
+    def __init__(self, repo, tx):
         from .publication_scope import owner_for
 
         self.publication = owner_for(tx)
@@ -38,14 +38,6 @@ class AccessFacts:
         else:
             self.roles = {}
         self.blobs = BlobFacts(repo, tx, self.role, publication=self.publication)
-        # Only the paired audience checks of identical input refs opt in. An
-        # independent reader may compile a different set of required inputs.
-        if same_inputs_as is not None and same_inputs_as._can_share(repo, tx):
-            self.roles.update(same_inputs_as.roles)
-            self.blobs.rows = same_inputs_as.blobs.rows
-            self.artifacts = same_inputs_as.artifacts
-            self.runtimes = same_inputs_as.runtimes.for_reader(self.blobs)
-            return
         self.artifacts = ArtifactFacts(tx, self.blobs.rows, publication=self.publication)
         self.runtimes = RuntimeFacts(
             tx,
@@ -56,36 +48,12 @@ class AccessFacts:
             publication=self.publication,
         )
 
-    def _can_share(self, repo, tx):
-        state = authorization_state(self.repo, tx)
-        return (
-            self.tx is tx
-            and state is not None
-            and state.transaction is tx
-            and state.actor == repo.actor_id
-            and repo is not self.repo
-            and state.completed.get(("access_facts",)) is self
-            and (self.publication is not None or state.owner is not None)
-        )
-
     def reset(self, *, preserve_roles=False):
         if not preserve_roles:
             self.roles.clear()
         self.blobs.rows.clear()
         self.artifacts.reset()
         self.runtimes.reset()
-
-    def prefetch_runtime_links(self):
-        """Load artifact→runtime frontiers as a union, before scalar authorization.
-
-        This fetches metadata only. Every owner, kind, audience, grant, withdrawal
-        and active-path check still runs at the existing authorization boundary.
-        New runtime frontiers can discover more artifacts; each artifact's links
-        enter the queue once in this snapshot.
-        """
-        while self.artifacts.runtime_frontiers:
-            owner, references = self.artifacts.runtime_frontiers.popitem()
-            self.runtimes.prefetch(owner, references)
 
     def role(self, project):
         if self.repo.in_workspace(project):
