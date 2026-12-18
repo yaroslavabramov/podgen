@@ -1,7 +1,6 @@
 """Explicit Markdown includes. Text owns wording; Python owns composition and identity."""
 
 import hashlib
-import json
 from importlib.resources import files
 from pathlib import PurePosixPath
 
@@ -22,25 +21,19 @@ ROLES = {
     "anchor-repair": "anchor-repair",
 }
 ORDINARY = {"draft", "review", "revise", "plan", "plan-review", "plan-revise"}
-PASSTHROUGH = {"reader-review", "revision-verification", "anchor-repair"}
 
 
-def read(path, *, historical=False):
+def read(path):
     name = PurePosixPath(path)
     if name.is_absolute() or ".." in name.parts or not name.parts:
         raise ContractError("invalid_writing_prompt_path")
     from .snapshot import current
 
     snapshot = current()
-    key = (historical, path)
+    key = path
     if snapshot is not None and key in snapshot:
         return snapshot[key]
-    text = (
-        files("podgen.writing.prompts")
-        .joinpath("history" if historical else "current", *name.parts)
-        .read_bytes()
-        .decode("utf-8")
-    )
+    text = files("podgen.writing.prompts").joinpath("current", *name.parts).read_bytes().decode("utf-8")
     if snapshot is not None:
         snapshot[key] = text
     return text
@@ -75,31 +68,5 @@ def research(role, format):
     return body(role, format, sources="research")
 
 
-def historical_adapter(catalog, original, *, prefix=""):
-    index = json.loads(read(catalog, historical=True))
-    path = index.get(prefix + hashlib.sha256(original.encode("utf-8")).hexdigest())
-    return read(path, historical=True) if path else None
-
-
-def adapt_research(role, format, original):
-    if format not in ("solo", "dialogue"):
-        raise ContractError("unsupported_research_instruction_format")
-    if role in PASSTHROUGH:
-        return original
-    if role not in ROLES or role == "review":
-        raise ContractError("unsupported_research_instruction_role")
-    result = historical_adapter("research-adapters.json", original, prefix=role + "/" + format + "/")
-    if result is None:
-        raise ContractError("research_instruction_baseline_mismatch")
-    return result
-
-
 def sources_only(role, format):
     return body(role, format, sources="sources")
-
-
-def adapt_sources(original):
-    result = historical_adapter("source-adapters.json", original)
-    if result is None:
-        raise ContractError("fact_source_only_instruction_baseline_mismatch")
-    return result

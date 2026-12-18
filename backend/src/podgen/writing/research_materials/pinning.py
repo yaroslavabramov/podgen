@@ -5,8 +5,9 @@ from podgen.domain.errors import ContractError
 from podgen.research.materials.contracts import VERSION, is_research
 from podgen.research.materials.sections import SECTIONING
 
-from .instructions import VERSION as INSTRUCTIONS
 from .schemas import VERSION as SCHEMA
+
+INSTRUCTIONS = "research-material-reading/1"
 
 KEY = "research_material_contract"
 PROJECTION = "research-section-views/2"
@@ -36,14 +37,6 @@ def validate(materials, manifest):
         raise ContractError("unexpected_research_source_tool_contract")
     if expected is not None and not research:
         raise ContractError("research_source_tool_contract_missing")
-
-
-def instructions(materials, role, body):
-    if is_research(getattr(materials, "packet", None)):
-        from .instructions import adapt
-
-        return adapt(role, materials.format, body)
-    return body
 
 
 def role_instructions(materials, role, behavior, *, format=None):

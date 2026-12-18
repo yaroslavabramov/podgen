@@ -98,7 +98,7 @@ def test_candidate_source_selectors_follow_compound_raw_ranges(left, right):
 
 def test_historical_schema_and_report_shape_are_unchanged():
     path = (
-        Path(__file__).resolve().parents[2] / "docs/podcast-production/audio/fidelity-candidates.schema.json"
+        Path(__file__).resolve().parents[2] / "contracts/audio/fidelity-candidates.schema.json"
     )
     assert json.loads(path.read_text()) == CandidateReport.model_json_schema()
     current = report("слово", recognition("слово"))

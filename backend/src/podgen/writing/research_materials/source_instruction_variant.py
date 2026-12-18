@@ -26,9 +26,7 @@ def pin(behavior, role, format, original):
 
 def resolve(variant, original):
     if variant is None:
-        from .fact_source_instructions import adapt
-
-        return adapt(original)
+        raise ContractError("source_instruction_variant_required")
     if (
         not isinstance(variant, dict)
         or set(variant) != {"body", "sha256", "source_sha256", "version"}

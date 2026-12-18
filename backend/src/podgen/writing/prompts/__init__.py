@@ -1,4 +1,4 @@
-"""Editable current Markdown composition; immutable history is a separate namespace."""
+"""Editable current Markdown composition for writing roles."""
 
 from dataclasses import dataclass
 from typing import Literal
