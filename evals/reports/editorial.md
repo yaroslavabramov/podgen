@@ -71,6 +71,23 @@ but also suggested softening a punchline about selling a famous stolen painting.
 No listener complaint would have reached the writer under the required-only
 rule. Keep this sequence out of production. This comparison covers one script.
 
+Gemini 4 Carbon on high received the same single-pass instructions, user text
+and JSON schema. It exhausted the 10,000-token allowance on thinking. A second
+request changed only the ceiling to the production reader's 24,576 tokens and
+ended the same way. Both receipts reported MAX_TOKENS and zero candidate
+tokens. The two attempts cost $0.765. This is a delivery failure with no review
+to score.
+
+Changing only the model in Terra's single request to GPT-6.1 Sol (medium)
+cost $0.049. Both received 9,236 input tokens. Sol returned ten notes, five
+required, and all twelve quotes matched. It required a single spoken signature
+and flagged the time expression as optional. It missed the awkward precision
+of the dimensions and the final repetition of the group size. Only the signature
+would reach the writer under the current rule. It also caught the ambiguous
+pronouns around the theft of the statuettes and the reversed wording about
+credit for time served. Sol is the strongest candidate on this script. Check
+another episode before changing the default reader.
+
 ## Plan review
 
 A qualification is useful when it changes what the evidence establishes. Repeating the same warning about incomplete evidence in every scene distracts from the story. Removing every caveat can turn a defensible claim into a false one.
