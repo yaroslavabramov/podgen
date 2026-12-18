@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from podgen.audio.media.samples import samples
 from podgen.domain.errors import ContractError
 
 ALGORITHM = "pcm-rms-256/1"
@@ -30,17 +31,9 @@ def waveform(path):
                 raw = pcm.readframes(chunk)
                 if len(raw) != chunk * width * channels:
                     raise ContractError("blob_integrity_error")
-                if width == 3:
-                    b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3).astype(np.int32)
-                    samples = b[:, 0] | b[:, 1] << 8 | b[:, 2] << 16
-                    samples = (samples ^ 0x800000) - 0x800000
-                elif width == 1:
-                    samples = np.frombuffer(raw, dtype=np.uint8).astype(np.int16) - 128
-                else:
-                    samples = np.frombuffer(raw, dtype=f"<i{width}")
-                floating = samples.astype(np.float64)
+                floating = samples(raw, width)
                 total += float(np.sum(floating * floating))
-                samples_count += samples.size
+                samples_count += floating.size
                 count -= chunk
             peaks.append(float(np.sqrt(total / samples_count)) if samples_count else 0)
         largest = max(peaks) or 1

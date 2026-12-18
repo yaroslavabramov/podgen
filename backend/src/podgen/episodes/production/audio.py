@@ -5,6 +5,7 @@ from uuid import UUID, uuid5
 
 from pydantic import Field
 
+from podgen.audio.assembly.maps import recognition_ranges
 from podgen.audio.synthesis import speech
 from podgen.domain.contracts.common import DecimalString, RuntimeRef
 from podgen.domain.errors import ContractError
@@ -103,6 +104,7 @@ def render(
         assembly_id=uuid5(config.run_id, "audio-assembly/1"),
         comparison_run_id=audio.run_id,
         part_result_refs=refs,
+        join_policy=progress.get("audio_join_policy"),
     )
     ref = build(audio, assembly, samples=samples, outcomes=[validated])
     verification = config.settings.audio_verification
@@ -143,16 +145,15 @@ def render(
         if round_index == verification.max_repair_rounds:
             break
         frame_map = audio.repo.get_runtime(audio.project, RuntimeRef.model_validate(ref))["frame_map"]
+        ranges = list(recognition_ranges(frame_map))
         affected = sorted(
             {
                 position
                 for candidate in repairs
-                for position, part in enumerate(frame_map)
+                for position, (first, last) in enumerate(ranges)
                 # The review clip is padded on both sides; the heard words are not.
-                if part["master_start_frame"]
-                < candidate["audio_range"]["end_frame"] - candidate["audio_range"]["margin_frames"]
-                and candidate["audio_range"]["start_frame"] + candidate["audio_range"]["margin_frames"]
-                < part["master_end_frame"]
+                if first < candidate["audio_range"]["end_frame"] - candidate["audio_range"]["margin_frames"]
+                and candidate["audio_range"]["start_frame"] + candidate["audio_range"]["margin_frames"] < last
             }
         )
         reason = f"fidelity_automatic_repair:{audit}"
@@ -188,6 +189,7 @@ def render(
             assembly_id=uuid5(config.run_id, f"audio-assembly/1:repair:{round_index + 1}"),
             comparison_run_id=audio.run_id,
             part_result_refs=refs,
+            join_policy=assembly.join_policy,
         )
         ref = build(audio, assembly, samples=samples, outcomes=[validated])
         derived = _derive(audio, config, verification, ref, round_index + 1, audit, frame_map, parts)
@@ -227,15 +229,17 @@ def _derive(audio, config, settings, ref, round_index, previous, previous_map, p
     rate = assembled["normalization"]["sample_rate_hz"]
     old = _recognition(audio, previous)
     segments = []
-    for position, part in enumerate(assembled["frame_map"]):
+    ranges = recognition_ranges(previous_map)
+    for position, (part, (first, last)) in enumerate(zip(assembled["frame_map"], ranges, strict=True)):
         start = part["master_start_frame"] / rate
         if position in parts:
             words = [(s.text, s.start, s.end) for s in _recognition(audio, parts[position]).segments]
         else:
             before = previous_map[position]
-            low, high = before["master_start_frame"] / rate, before["master_end_frame"] / rate
+            origin = before["master_start_frame"] / rate
+            low, high = first / rate, last / rate
             words = [
-                (s.text, s.start - low, s.end - low)
+                (s.text, s.start - origin, s.end - origin)
                 for s in old.segments
                 if low <= (s.start + s.end) / 2 < high
             ]

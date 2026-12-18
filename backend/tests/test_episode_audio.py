@@ -98,6 +98,8 @@ def test_full_native_render_has_more_than_two_parts_and_exact_assembly_coverage(
     audio = AudioJournal(repo, scope[0], uuid5(config.run_id, "audio-render/1"))
     assert audio.get("manifest")["contract"] == "episode-audio-render-manifest/1"
     assert len(assembled["frame_map"]) == len(speech.calls)
+    assert assembled["pcm_assembly"]["inserted_silence"]
+    assert assembled["frame_map"][1]["master_start_frame"] > assembled["frame_map"][0]["master_end_frame"]
     assert assembled["coverage"]["full_script"] and assembled["coverage"]["utterances"] == 32
     assert not assembled["production_ready"] and assembled["acoustic_verdict"] == "pending"
     assert assembled["pcm_assembly"]["tempo_changed"] is False
@@ -128,6 +130,7 @@ def test_invented_content_is_resynthesized_once_and_verified_again(repo, scope, 
     assembled = repo.get_runtime(scope[0], RuntimeRef.model_validate(result["progress"]["assembly_ref"]))
     parts = len(assembled["frame_map"])
     assert len(speech.calls) == parts + 1 and len(recognizer.calls) == 2
+    assert assembled["pcm_assembly"]["inserted_silence"]
     from podgen.runtime.recording.attempts import prefix as take_prefix
 
     audio = AudioJournal(repo, scope[0], uuid5(config.run_id, "audio-render/2"))

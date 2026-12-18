@@ -4,6 +4,7 @@ from copy import deepcopy
 from typing import TypedDict
 from uuid import UUID
 
+from podgen.audio.assembly import pauses
 from podgen.audio.synthesis import speech
 from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict, ContractError
@@ -24,6 +25,7 @@ class Checkpoint(TypedDict, total=False):
     source_loader: str
     speech_projection: str
     audio_partition: str
+    audio_join_policy: str
     plan_editorial_policy: str
     episode_editorial_policy: str
     initial_writing_cost_usd: str
@@ -61,6 +63,7 @@ def initial_checkpoint(config: ProductionConfig) -> Checkpoint:
         "source_loader": CONTENTS,
         **speech.pin(config.hosts),
         speech_parts.KEY: speech_parts.VERSION,
+        "audio_join_policy": pauses.VERSION,
         plan_editing.KEY: plan_editing.DIRECT,
         episode_editorial_policy.KEY: episode_editorial_policy.VERSION,
         episode_editorial_policy.INITIAL_COST_KEY: (

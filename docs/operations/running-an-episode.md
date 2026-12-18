@@ -116,6 +116,20 @@ and loudness adjustment runs once on the assembled master. A local processing
 revision can reuse a saved successful synthesis response. Earlier errors and
 PCM remain in the archive.
 
+New episodes pin `speech-pauses/1` in the initial checkpoint. During assembly,
+the [join policy](../../backend/src/podgen/audio/assembly/pauses.py) measures
+quiet audio at both ends of each join in 10 ms windows below −46 dBFS.
+It fills only the shortfall to 500 ms between paragraphs, 380 ms between
+sentences within a turn, or 220 ms on a speaker change. A split within a
+sentence adds no pause. Longer natural pauses and all original samples remain
+intact. Short ramps inside the added padding soften nonzero endpoints.
+
+The assembly manifest records the target for each join. The result records
+the measured quiet spans and inserted frames under `pcm_assembly.joins`.
+The playback frame map excludes padding from each source span. Recognition
+uses the new master, and retakes recalculate spacing from the new recordings.
+Existing checkpoints without a join policy keep their original timing.
+
 `assembled` means the master exists and acoustic review is pending. `production_ready` remains false until the product’s release requirements have been satisfied.
 
 ## Assembled audio verification

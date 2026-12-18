@@ -1,10 +1,11 @@
-"""Read exact mono PCM spans and concatenate complete sources in bounded blocks."""
+"""Read exact mono PCM spans and assemble complete sources with optional speech spacing."""
 
 import hashlib
 import io
 import wave
 from contextlib import ExitStack, contextmanager
 
+from podgen.audio.assembly import pauses
 from podgen.domain.errors import ContractError
 
 
@@ -56,58 +57,61 @@ def matches(audio, params, frames, checksum):
     return actual_params == params and actual_frames == frames and hashlib.sha256(pcm).digest() == checksum
 
 
-def _blocks(stream, frames):
-    while frames:
-        count = min(frames, 65536)
-        yield _read_frames(stream, count)
-        frames -= count
-
-
-def concatenate(inputs):
+def concatenate(inputs, *, pause_targets_ms=None):
     target, expected = io.BytesIO(), hashlib.sha256()
     mapping = []
     offset = 0
+    spacing = pauses.Spacing(pause_targets_ms) if pause_targets_ms is not None else None
     with ExitStack() as stack:
-        for audio in inputs:
-            with _open(io.BytesIO(audio)) as (stream, params, frames):
-                if not mapping:
-                    first = params
-                    output = stack.enter_context(wave.open(target, "wb"))
-                    output.setparams((*first, 0, "NONE", "not compressed"))
-                elif params != first:
-                    raise ContractError("assembly_parts_pcm_format_mismatch")
-                checksum = hashlib.sha256()
-                for block in _blocks(stream, frames):
-                    checksum.update(block)
-                    expected.update(block)
-                    output.writeframesraw(block)
-                mapping.append(
-                    dict(
-                        source_start_frame=0,
-                        source_end_frame=frames,
-                        master_start_frame=offset,
-                        master_end_frame=offset + frames,
-                        source_audio_sha256=hashlib.sha256(audio).hexdigest(),
-                        source_pcm_sha256=checksum.hexdigest(),
-                    )
+        for index, audio in enumerate(inputs):
+            params, frames, span = view(audio)
+            _, width, rate = params
+            if not index:
+                first = params
+                output = stack.enter_context(wave.open(target, "wb"))
+                output.setparams((*first, 0, "NONE", "not compressed"))
+            elif params != first:
+                raise ContractError("assembly_parts_pcm_format_mismatch")
+            if spacing is not None:
+                gap = spacing.before_part(index, span, width, rate)
+                expected.update(gap)
+                output.writeframesraw(gap)
+                offset += len(gap) // width
+            expected.update(span)
+            output.writeframesraw(span)
+            mapping.append(
+                dict(
+                    source_start_frame=0,
+                    source_end_frame=frames,
+                    master_start_frame=offset,
+                    master_end_frame=offset + frames,
+                    source_audio_sha256=hashlib.sha256(audio).hexdigest(),
+                    source_pcm_sha256=hashlib.sha256(span).hexdigest(),
                 )
-                offset += frames
+            )
+            offset += frames
+            del span
     if not mapping:
         raise ContractError("assembly_requires_audio_parts")
     data = target.getvalue()
     if not matches(data, first, offset, expected.digest()):
         raise ContractError("assembly_pcm_not_bit_identical")
+    operations = (
+        spacing.proof()
+        if spacing is not None
+        else dict(
+            contract="exact-concatenated-pcm/1", operations=["concatenate_full_parts"], inserted_silence=False
+        )
+    )
     return data, dict(
-        contract="exact-concatenated-pcm/1",
         sample_rate_hz=first[2],
         channels=first[0],
         sample_width_bytes=first[1],
         sample_frames=offset,
         pcm_sha256=expected.hexdigest(),
         parts=mapping,
-        operations=["concatenate_full_parts"],
         cuts=False,
         crossfades=False,
-        inserted_silence=False,
         tempo_changed=False,
+        **operations,
     )

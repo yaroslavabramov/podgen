@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 
+from podgen.audio.assembly.pauses import Policy
 from podgen.domain.contracts.common import Contract, RuntimeRef
 
 from ..subject_contracts import AudioSubject, SynthesisPart
@@ -15,6 +16,7 @@ class AssemblyConfigBase(Contract):
     preferred_lufs: float = Field(default=-20, ge=-40, le=-14)
     true_peak_dbtp: float = Field(default=-1, ge=-6, le=-1)
     headroom_db: float = Field(default=0.3, ge=0.1, le=3)
+    join_policy: Policy | None = Field(default=None, exclude_if=lambda value: value is None)
     join_context_seconds: float = Field(default=5, ge=1, le=20)
 
     @model_validator(mode="after")

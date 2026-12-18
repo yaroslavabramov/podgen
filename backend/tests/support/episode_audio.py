@@ -54,6 +54,7 @@ class Recognizer:
         from podgen.runtime.recording.attempts import prefix as take_prefix
 
         self.calls.append(request)
+        starts = [0.0]
         if self.spliced is not None:
             # Localization of a local replacement hears exactly its synthesis text.
             parts = [" ".join(u["text"] for u in self.spliced()["synthesis_input"]["utterances"]).split()]
@@ -62,6 +63,8 @@ class Recognizer:
             cells = audio.get("manifest")["cells"]
             if len(self.calls) == 1:
                 # Each 3-second part says its own words; the middle part also invents a sentence.
+                master = audio.get(f"assembly:{uuid5(self.run_id, 'audio-assembly/1')}:result")
+                starts = [p["master_start_frame"] / p["master_sample_rate_hz"] for p in master["frame_map"]]
                 parts = [" ".join(texts(cell["request"]["body"])).split() for cell in cells]
                 parts[len(parts) // 2][1:1] = "Всё осложняется тем что крюка надо два".split()
             else:
@@ -73,9 +76,9 @@ class Recognizer:
         for index, said in enumerate(parts):
             step = 3 / (len(said) + 1)
             segments += [
-                dict(text=w, start=index * 3 + (i + 0.2) * step, end=index * 3 + (i + 0.7) * step)
+                dict(text=w, start=starts[index] + (i + 0.2) * step, end=starts[index] + (i + 0.7) * step)
                 for i, w in enumerate(said)
             ]
             words += said
-        value = dict(text=" ".join(words), duration=len(parts) * 3, segments=segments, request_id="fixture")
+        value = dict(text=" ".join(words), duration=starts[-1] + 3, segments=segments, request_id="fixture")
         return HttpReceipt(200, {"content-type": "application/json"}, json.dumps(value).encode(), 20)

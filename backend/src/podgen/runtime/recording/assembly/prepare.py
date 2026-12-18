@@ -1,3 +1,4 @@
+from podgen.audio.assembly import pauses
 from podgen.audio.media.processing import tools
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
@@ -55,6 +56,9 @@ def prepare(journal, config, *, samples=None, outcomes=()):
         ),
         production_ready=False,
     )
+
+    if config.join_policy == pauses.VERSION:
+        manifest["pause_targets_ms"] = pauses.targets(p["source"]["source"]["utterances"] for p in parts)
 
     def attach(blobs):
         return {
