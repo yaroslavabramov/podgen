@@ -2,7 +2,6 @@
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import json_text
-from podgen.persistence.execution.live_query import authorization_for
 from podgen.persistence.project_access import allows_private, member_sql
 
 
@@ -24,11 +23,8 @@ def selection(repo, project, command, references):
                   AND c.record_kind=ref->>'record_kind'
             )
         )"""
-    decision = "true"
-    if command.kind in ("submit_intent", "tool_intent"):
-        decision = authorization_for("SELECT CAST(:last_input_id AS bigint) AS last_input_id")
     sql = f"""member AS MATERIALIZED ({member_sql(repo, project, pinned=True)}), basis AS (
-        SELECT m.role AS member_role, ({decision}) AS allowed, {bound} AS bound
+        SELECT m.role AS member_role, {bound} AS bound
         FROM evaluation_writing_runs r
         JOIN writing_inputs s USING(project_id,run_id)
         CROSS JOIN member m
@@ -38,7 +34,7 @@ def selection(repo, project, command, references):
 
 
 def verify(repo, row):
-    if not row["allowed"] or not allows_private(row["member_role"]):
+    if not allows_private(row["member_role"]):
         raise AccessDenied()
     if not row["bound"]:
         raise ContractError("unbound_private_checkpoint_source")

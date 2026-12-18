@@ -104,10 +104,7 @@ def append_runtime(
     links = tuple(linked for _, _, linked in walk_values(payload))
     pending = links
     if provenance:
-        from .execution.live import authorized_in_snapshot
-
-        if authorized_in_snapshot(repo, tx, project, provenance.last_input_id):
-            pending = (link for link in links if link not in provenance.covered)
+        pending = (link for link in links if link not in provenance.covered)
     validate_runtime_inputs(repo, tx, project, pending, audience)
     entries = next(pages, ())
     body = json_text(payload)

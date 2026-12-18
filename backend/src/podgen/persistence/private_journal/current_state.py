@@ -1,11 +1,10 @@
 """Direct current descriptors, with fresh access to every contributing fact."""
 
-from uuid import UUID, uuid5
+from uuid import UUID
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
 from podgen.persistence.execution import live
-from podgen.persistence.execution.live_query import authorization_for
 from podgen.persistence.project_access import member_sql
 from podgen.persistence.read_authorization import read_connection
 
@@ -49,26 +48,16 @@ def authorize_history(repo, tx, project, run_id, attempts):
     authorize_many(repo, tx, project, row["sets"])
 
 
-def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step="", **params):
-    """Read only the selected descriptors and the access conditions behind them.
-
-    Public stage lookups require the run owner even when a stage has no rows.
-    A step lookup restricts both privacy and input checks to the same step.
-    """
-    decision = authorization_for(
-        f"""SELECT DISTINCT last_input_id FROM execution_entries
-        WHERE project_id=:p AND run_id=:r AND attempt_id={attempts}"""
-        + (f" AND step_id={step}" if step else "")
-    )
+def _descriptors(repo, tx, project, run_id, selection, *, owned, **params):
+    """Read the selected descriptors with the reader's role. Stage lookups require the run owner."""
     rows = (
         query(
             tx,
             f"""WITH selected AS MATERIALIZED ({selection}),
         authorized AS MATERIALIZED (
-            SELECT a.*, m.role AS reader_role
+            SELECT m.role AS reader_role
             FROM evaluation_writing_runs w
             CROSS JOIN ({member_sql(repo, project)}) m
-            CROSS JOIN ({decision}) a
             WHERE w.project_id=:p AND w.run_id=:r AND (NOT :owned OR w.actor_id=:actor)
               AND m.role=ANY(:evaluation_roles)
         )
@@ -83,7 +72,6 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
     )
     if not rows:
         raise AccessDenied()
-    live.check_result(rows[0])
     remember_role(repo, tx, project, rows[0]["reader_role"])
     return [identity_row(row["descriptor"]) for row in rows if row["descriptor"] is not None]
 
@@ -96,7 +84,6 @@ def attempts_many(repo, tx, project, run_id, stages):
         run_id,
         """SELECT attempt_id AS id,descriptor FROM execution_attempt_states
            WHERE project_id=:p AND run_id=:r AND stage=ANY(CAST(:stages AS text[]))""",
-        "ANY(ARRAY(SELECT id FROM selected))",
         owned=True,
         stages=list(stages),
     )
@@ -116,9 +103,6 @@ def turns(journal, tx, root, *, index=None):
         f"""SELECT DISTINCT ON (step_index) step_id AS id,descriptor FROM execution_step_states
            WHERE project_id=:p AND run_id=:r AND attempt_id=:a{step_filter}
            ORDER BY step_index,revision DESC""",
-        ":a",
-        step="COALESCE((SELECT id FROM selected),:missing)" if index is not None else "",
-        missing=uuid5(root["invocation_id"], f"source-turn:{index}") if index is not None else None,
         a=root["invocation_id"],
         n=index,
         owned=False,
