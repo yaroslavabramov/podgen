@@ -19,7 +19,7 @@ VERSION = "show-audition/1"
 
 
 def identity(preset, settings):
-    behavior = resolve_behavior("production/1", 1)
+    behavior = resolve_behavior("production/1")
     roles = (
         "plan",
         "plan-review",
