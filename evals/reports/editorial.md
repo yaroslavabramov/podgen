@@ -15,8 +15,25 @@ minimum or the calibrated 3,924-word minimum. The speed-of-light final script
 (3,899 words) clears the platform's 27-minute floor for Concierge. Its original
 30-minute floor was stricter and would have required confirmation.
 
-The replay tested routing. It did not generate new prose or measure whether
-the writer can add enough supported material without repetition.
+A fresh writing run reused the approved six-act plan. The draft payload changed
+only in timing and suggested words per act. The writer also received new pacing
+instructions. Puck's measured rate gave a 4,360-word target and a 3,924-word floor.
+
+| Stage | Words | Estimated time | Decision |
+| --- | ---: | ---: | --- |
+| New draft | 3,324 | 22:53 | Both reviewers requested local edits. The shortfall triggered a full rewrite. |
+| First revision | 4,005 | 27:34 | The reader cleared it. The fact checker challenged when the sentence had been served. |
+| Second revision | 4,016 | 27:38 | One sentence changed. Both reviewers cleared the script. |
+
+Witness accounts and letters to the thief's father gave the trial more context.
+The closing tour still spends too long on dates, visitor counts and opening hours.
+Keep the duration check. The draft missed the floor and the final estimate cleared
+it by just 38 seconds. No audio was generated. This case cannot isolate the effect
+of act targets from voice calibration or test planning.
+
+The first factual review needed an operator restart from its original brief after
+the provider rejected a context checkpoint. A later overload recovered on resume.
+The saved draft and reader report were reused. The completed review passed archive replay.
 
 ## Plan review
 
