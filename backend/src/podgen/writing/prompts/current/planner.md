@@ -35,7 +35,7 @@ Where wording or sequence creates a false impression, repair its causal link, ti
 ## Delivery
 
 Use `output_language` and the requested structure. Preserve supplied speaker identifiers, source quotations and catalog references exactly.
-Aim for the target duration within the bounds. Count the opening, transitions and ending once.
+Aim for the target duration within the bounds. Count the opening, transitions and ending once. When `duration_context` supplies a word target, use that scale to judge how much supported material to select. Leave word counts and speaking rates out of the plan.
 Use `ready` without blockers and `needs_research` for a blocking evidence gap. Explain research needs. Use `plan=null` if no episode is supported. Optional material and research requests may be empty.
 {{endsection}}{{include:planner.md#brief}}{{if sources=research}}{{include:planner.md#exploration}}{{endif}}{{include:planner.md#task}}{{if sources=research}}
 

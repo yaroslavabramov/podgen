@@ -135,6 +135,13 @@ After `episode_research_invalid_poll_response`, the worker stops automatic
 polling. Use `resume` to check the same provider job again. This keeps the
 original paid submission and does not consume another research allowance.
 
+When episode detail reports `episode_short_script_confirmation_required`,
+show the saved `/script` and the `current_words`, `minimum_words` and
+`target_words` from `shortfall`. Recording is on hold even if the previous
+command succeeded. Only after the user chooses to record that shorter script,
+send `resume` with `accept_short_script: true` and its `expected_revision`.
+If the revision changed, fetch the current episode and ask again.
+
 After `episode_audio_verification_provider_rejected`, the service permits
 one explicit `resume` with `retry_recognition: true` and a nonempty `reason`.
 Confirm this decision explicitly. It sends the stored recording for recognition

@@ -11,6 +11,7 @@ from podgen.persistence.runtime_graph import runtime_graph
 from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import text_projections
 
+from . import short_script
 from .control import ProductionPaused, ProductionSuperseded, verify
 from .progress import initial_checkpoint
 
@@ -143,19 +144,21 @@ class ProductionJournal:
                 epoch += 1
         return self._write(tx, row, desired_state=desired, status=status, epoch=epoch)
 
-    def claim(self, *, resume_revision=None):
+    def claim(self, *, resume_revision=None, accept_short_script=False):
         with self.repo.database.transaction() as tx:
             row = self._row(tx, lock=True)
             if resume_revision is not None and row["revision"] != resume_revision:
                 raise Conflict("episode_changed_reload_before_action")
             if row["status"] in FINISHED:
                 return row
+            short_script.check(row, accept=accept_short_script, revision=resume_revision)
             if row["desired_state"] == "paused" and resume_revision is None:
                 raise ProductionPaused()
             return self._write(
                 tx,
                 row,
                 epoch=row["epoch"] + 1,
+                progress=short_script.release(row) if accept_short_script else row["progress"],
                 desired_state="running",
                 status="waiting" if row["status"] == "waiting" else "running",
             )

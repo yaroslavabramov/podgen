@@ -42,6 +42,9 @@ class Checkpoint(TypedDict, total=False):
     material_question_results: dict[str, dict[str, dict]]
     continuation_script_ref: dict | None
     outcome_ref: dict
+    shortfall: dict
+    short_script_hash: str
+    accepted_short_script: dict
     assembly_ref: dict
     audio_verification: dict
     audio_master: dict

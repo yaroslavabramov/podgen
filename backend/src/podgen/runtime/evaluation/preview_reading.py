@@ -2,9 +2,7 @@
 
 from podgen.domain.errors import ContractError
 from podgen.runtime.requests import source_tool_contract
-from podgen.writing import (
-    fact_context,
-)
+from podgen.writing import duration_views, fact_context
 from podgen.writing.reading_audit.consistency import CURRENT as CONSISTENCY_VERSION
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 from podgen.writing.reading_views import reading_audience
@@ -55,14 +53,19 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         instructions = source_tool_contract.instructions(instructions, stage, tools)
     readings = None
     revision = None
+    gap = None
     if base == "revise":
         readings = dict(reader=inputs["reader_feedback"], fact=inputs["fact_feedback"])
         from .revision_preview import prepare as prepare_revision
 
+        # A standalone edit has no episode contract. Episode previews use its pinned minimum.
+        if snapshot:
+            gap = duration_views.shortfall(snapshot.manifest.get("solo_word_budget"), inputs["draft"])
         revision = prepare_revision(
             stage,
             snapshot,
             script=inputs["draft"],
+            shortfall=gap,
             readings=readings,
             composition=inputs.get("composition"),
             prompt_cache_layout=options["prompt_cache_layout"],
@@ -90,6 +93,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         readings=readings,
         decision=combine(
             readings,
+            shortfall=gap,
             consistency_contract=consistency_from_manifest(snapshot.manifest)
             if snapshot
             else CONSISTENCY_VERSION

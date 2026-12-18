@@ -1,0 +1,93 @@
+"""The host can listen to a shorter cut only after a revision-bound decision."""
+
+from uuid import UUID, uuid4
+
+from podgen.episodes.production import providers
+from podgen.episodes.production.journal import ProductionJournal
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.reading_outcome import audit_outcome
+from podgen.runtime.editorial.request_payload import request_payload
+from podgen.web.worker import Worker
+from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
+from tests.hosted_research_support import Provider, response
+from tests.research_material_provider import ResearchProvider
+from tests.support.delivery import DeliveryDriver
+
+from .browser import client, create_show, episode_body, login, prefix
+from .queue_support import isolate_queue
+
+
+def test_short_solo_is_saved_and_only_the_approved_version_can_run(
+    platform, issuer, database, repo, monkeypatch
+):
+    research = Provider(
+        response("completed", steps=[dict(type="model_output", content=[dict(type="text", text=REPORT)])])
+    )
+    models, speech = ResearchProvider(), Speech()
+    models.writer.fill_shortfall = False
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
+    monkeypatch.setattr(providers, "research_provider", lambda _: research)
+    monkeypatch.setattr(providers, "model_provider", lambda _: models)
+    monkeypatch.setattr(providers, "audio_transport", lambda: speech)
+    queue = DeliveryDriver(database, repo.objects, paid=True)
+    worker = Worker(queue)
+    with isolate_queue(database), client(platform) as browser:
+        session = login(browser, issuer)
+        root = prefix(session)
+        order = episode_body(create_show(browser, root), minutes=30)
+        assert browser.post(root + "/episodes/start", json=order).status_code == 202
+        job = queue.claim()
+        native = queue.repository(job)
+        project = job["project_id"]
+        journal = ProductionJournal(native, project, job["run_id"])
+        recognizer = ScriptRecognizer(native, project, job["run_id"])
+        monkeypatch.setattr(providers, "recognition_transport", lambda _: recognizer)
+        result = worker.execute(job)
+        assert result["status"] == "succeeded", result
+        assert not speech.calls and not recognizer.calls and queue.claim() is None
+
+        url = root + "/episodes/" + order["run_id"]
+        detail = browser.get(url).json()
+        assert detail["needs_attention"] and detail["status"] == "needs_attention"
+        assert detail["error_code"] == "episode_short_script_confirmation_required"
+        shortfall = detail["shortfall"]
+        script = browser.get(url + "/script").json()
+        assert script["checked"]
+        assert shortfall["current_words"] == sum(len(u["text"].split()) for u in script["utterances"])
+        assert shortfall["current_words"] < shortfall["minimum_words"] < shortfall["target_words"]
+        revisions = [
+            request_payload(b) for b in models.requests if b["metadata"]["podgen_stage"].startswith("revise-")
+        ]
+        assert len(revisions) == 2
+        assert revisions[0]["revision_tasks"][0]["origin"] == "fact"
+        assert revisions[1]["revision_tasks"] == []
+        for data in revisions:
+            assert data["revision_operation"]["mode"] == "structural"
+            assert data["revision_operation"]["shortfall"]["target_words"] == shortfall["target_words"]
+            assert (
+                sum(a["suggested_words"] for a in data["accepted_plan"]["acts"]) == shortfall["target_words"]
+            )
+
+        writing_id = UUID(journal.read()["progress"]["writing_run_id"])
+        outcome = audit_outcome(WritingJournal(native, project), writing_id)
+        assert outcome["shortfall"] == shortfall
+        before = len(research.calls), len(models.requests)
+        command = dict(command_id=str(uuid4()), operation="resume", expected_revision=detail["revision"])
+        endpoint = url + "/commands"
+        assert browser.post(endpoint, json=command).status_code == 409
+        command.update(accept_short_script=True)
+        assert browser.post(endpoint, json=dict(command, operation="run")).status_code == 422
+        assert (
+            browser.post(endpoint, json=dict(command, expected_revision=detail["revision"] - 1)).status_code
+            == 409
+        )
+        assert not speech.calls and queue.claim() is None
+        assert browser.post(endpoint, json=command).status_code == 202
+        assert browser.post(endpoint, json=command).status_code == 202
+        assert worker.execute(queue.claim())["status"] == "succeeded"
+        finished = browser.get(url).json()
+        assert finished["status"] == "assembled" and finished["shortfall"] is None
+        assert journal.read()["progress"]["accepted_short_script"]["script_hash"] == outcome["script_hash"]
+        assert (len(research.calls), len(models.requests)) == before
+        assert len(speech.calls) == len(recognizer.calls) == 1 and queue.claim() is None

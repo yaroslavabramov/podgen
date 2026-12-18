@@ -11,6 +11,8 @@ from tests.support.editorial_independence import invoke, payload, prepare
 
 
 class ReadingProvider:
+    fill_shortfall = True
+
     def __init__(self, decisions=("keep",), *, invalid=None, fact_need=False):
         self.decisions = decisions
         self.invalid, self.fact_need = invalid, fact_need
@@ -73,6 +75,17 @@ class ReadingProvider:
                         composition=composition,
                     )
                 else:
+                    if self.fill_shortfall and (gap := operation.get("shortfall")):
+                        rows = result["utterances"]
+                        remaining = gap["target_words"] - sum(len(row["text"].split()) for row in rows)
+                        for index in range(0, remaining, 20):
+                            text = f"Observation {index} in the chronology of the investigation. " * 3
+                            rows.append(
+                                dict(
+                                    speaker=rows[0]["speaker"],
+                                    text=" ".join(text.split()[: min(20, remaining - index)]),
+                                )
+                            )
                     result = dict(script=result, composition=composition)
         else:
             index = int(stage.rsplit("-", 1)[1]) if stage[-1].isdigit() else 0

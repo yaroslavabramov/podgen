@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
+from podgen.writing.duration_views import shortfall
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 
 from .episode_editorial_policy import may_rewrite
@@ -23,11 +24,23 @@ class AuditedRecords:
     fact: dict
 
 
-def decide(manifest, index, readings):
-    decision = combine(readings, consistency_contract=consistency_from_manifest(manifest))
+def decide(manifest, index, readings, script):
+    command = manifest["command"]
+    gap = shortfall(manifest.get("solo_word_budget"), script)
+    ordinary = index < command["max_script_revisions"]
+    decision = combine(
+        readings,
+        consistency_contract=consistency_from_manifest(manifest),
+        shortfall=gap if ordinary else None,
+    )
     status = decision["recommendation"]
     if status == "revise":
-        status = None if may_rewrite(manifest["command"], index, readings) else "revision_limit_exhausted"
+        # The extra pass is strictly local. It cannot take a whole-script brief.
+        allowed = may_rewrite(command, index, readings, short=bool(gap))
+        status = None if allowed else "revision_limit_exhausted"
+    elif gap and status == "keep":
+        # Both readings passed. Only the user can now release this script to audio.
+        decision["shortfall"] = gap
     return decision, status
 
 
@@ -38,6 +51,7 @@ def verify_terminal(manifest, index, record, outcome, script, expected_status):
         raise Conflict("independent_round_limit_mismatch")
     if (
         outcome["status"] != expected_status
+        or outcome.get("shortfall") != record["decision"].get("shortfall")
         or outcome["script_ref"] != record["script_ref"]
         or outcome["script_hash"] != digest(script["output"])
         or outcome["output"] != script["output"]

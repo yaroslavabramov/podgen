@@ -16,9 +16,9 @@ def repair_round(command):
     return None
 
 
-def may_rewrite(command, index, readings):
+def may_rewrite(command, index, readings, *, short):
     return index < command["max_script_revisions"] or (
-        repair_round(command) == index + 1 and _has_local_work(readings)
+        not short and repair_round(command) == index + 1 and _has_local_work(readings)
     )
 
 

@@ -75,6 +75,13 @@ def parser():
             child.add_argument(
                 "--hosts", type=Path, help="ShowHosts JSON; records the episode as a two-host conversation"
             )
+        if name == "resume":
+            child.add_argument(
+                "--accept-short-script",
+                type=int,
+                metavar="REVISION",
+                help="Authorize recording the saved short script at this exact episode revision.",
+            )
         if name in ("start", "run", "resume"):
             child.add_argument("--step", action="store_true", help="Return when research needs another poll")
             child.add_argument("--poll-seconds", type=float, default=15)
@@ -206,7 +213,11 @@ def operate(args, repo, project):
         if getattr(args, "export_dir", None):
             return export(journal, args.export_dir)
         return status(row)
-    if args.operation == "resume":
+    accepted_revision = getattr(args, "accept_short_script", None)
+    if args.operation == "resume" and accepted_revision is None:
+        from podgen.episodes.production import short_script
+
+        short_script.check(row, accept=False, revision=None)
         row = journal.request("running")
     if args.operation == "run" and row["desired_state"] == "paused":
         return status(row)
@@ -223,7 +234,12 @@ def operate(args, repo, project):
         audio_transport=providers.audio_transport(),
         recognition_transport=providers.recognition_transport(settings),
     )
-    row = runner.run(wait=not args.step, poll_seconds=args.poll_seconds)
+    row = runner.run(
+        wait=not args.step,
+        poll_seconds=args.poll_seconds,
+        resume_revision=accepted_revision,
+        accept_short_script=accepted_revision is not None,
+    )
     return export(journal, args.export_dir) if args.export_dir else status(row)
 
 

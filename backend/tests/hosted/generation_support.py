@@ -32,7 +32,12 @@ def verified(config, monkeypatch):
         )
     )
     return config.model_copy(
-        update=dict(settings=config.settings.model_copy(update=dict(audio_verification=verification)))
+        update=dict(
+            min_seconds=720,
+            target_seconds=810,
+            max_seconds=900,
+            settings=config.settings.model_copy(update=dict(audio_verification=verification)),
+        )
     )
 
 
@@ -42,7 +47,7 @@ def offer_for(database, repo, producer, monkeypatch):
     return store, verified(config, monkeypatch).model_copy(update=dict(target_seconds=840))
 
 
-def prepare_episode(store, config):
+def prepare_episode(store, config, *, minutes=14):
     from podgen.web import episodes
     from podgen.web.config import Preset, WorkspaceSettings
     from podgen.web.contracts import EpisodeInput
@@ -62,7 +67,7 @@ def prepare_episode(store, config):
             show_id=show["id"],
             show_revision=1,
             topic=config.topic,
-            minutes=14,
+            minutes=minutes,
             knowledge_cutoff="2026-12-01",
         ),
     )

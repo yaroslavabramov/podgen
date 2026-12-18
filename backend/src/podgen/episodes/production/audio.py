@@ -80,6 +80,9 @@ def render(
     checked = validated.outcome if validated else None
     if checked is None or checked["status"] != "keep":
         raise ContractError("episode_audio_requires_native_keep_outcome")
+    from .short_script import require_release
+
+    require_release(progress, checked)
     render_config = configuration(
         config,
         outcome,

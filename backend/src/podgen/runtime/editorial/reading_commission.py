@@ -86,6 +86,7 @@ def prepare(journal, generation, command, manifest, materials, source):
         reading_refs=reading_refs,
         speakers=materials.speaker_labels,
         reviewed=source.reviewed,
+        shortfall=(source.decision or {}).get("shortfall"),
         approved_plan=approved_plan
         or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None),
     )

@@ -6,7 +6,7 @@ from podgen.domain.errors import ContractError
 
 from . import fact_context
 from .craft_reference import attach_reference
-from .duration_views import duration_context
+from .duration_views import duration_context, pace_acts
 from .projection_versions import CURRENT
 from .projections import (
     assignment_view,
@@ -141,6 +141,7 @@ def reading_payload(
                 mode=revision_operation["mode"] if revision_operation is not None else None,
             )
         )
+        pace_acts(payload.get("accepted_plan"), payload["duration_context"])
         if revision_operation is not None:
             payload["revision_operation"] = deepcopy(revision_operation)
         compact = required_assignment(revision_context_contract)
@@ -163,7 +164,11 @@ def reading_payload(
         if compact:
             from .source_handoff import attach_task_passages
 
-            payload["revision_tasks"] = edit_assignment.tasks(readings, payload["support"])
+            payload["revision_tasks"] = edit_assignment.tasks(
+                readings,
+                payload["support"],
+                timing_repair=bool(revision_operation and revision_operation.get("shortfall")),
+            )
             attach_task_passages(payload, materials)
         else:
             legacy_feedback.attach_evidence(payload, packet, needed_labels)

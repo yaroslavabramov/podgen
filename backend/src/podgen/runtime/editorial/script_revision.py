@@ -57,7 +57,7 @@ def validate_manifest(manifest):
         raise Conflict("revision_output_contract_changed")
 
 
-def operation(script, readings, version, *, revision_context_contract=None, final_cut=False):
+def operation(script, readings, version, *, revision_context_contract=None, final_cut=False, shortfall=None):
     try:
         if final_cut:
             return dict(
@@ -66,6 +66,10 @@ def operation(script, readings, version, *, revision_context_contract=None, fina
                 targets=[terminal_cut.offered_target(script, readings)],
                 sequences=[],
                 terminal_cut=terminal_cut.VERSION,
+            )
+        if shortfall:
+            return dict(
+                mode="structural", script_version=version, targets=[], sequences=[], shortfall=shortfall
             )
         required_only = required_assignment(revision_context_contract)
         if required_only:
@@ -122,6 +126,8 @@ def model_operation(selection):
             for row in selection["sequences"]
         ],
     )
+    if "shortfall" in selection:
+        view["shortfall"] = deepcopy(selection["shortfall"])
     if "terminal_cut" in selection:
         view["constraint"] = (
             "Read the offered passage with the surviving script. Return one delete of the only target "
@@ -191,10 +197,16 @@ def verify_record(
     unresolved_questions=None,
     revision_context_contract=None,
     final_cut=False,
+    shortfall=None,
 ):
     revision = record["revision"]
     selection = operation(
-        script, readings, version, revision_context_contract=revision_context_contract, final_cut=final_cut
+        script,
+        readings,
+        version,
+        revision_context_contract=revision_context_contract,
+        final_cut=final_cut,
+        shortfall=shortfall,
     )
     output, state, replay = apply(
         selection,

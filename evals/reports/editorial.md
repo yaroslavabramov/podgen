@@ -2,6 +2,22 @@
 
 The numbers describe individual saved cases. They are not estimates of population-level quality.
 
+## Solo duration, 18 December
+
+The Louvre draft had 2,720 spoken words against a 3,300-word target. The reader
+reported the shortfall but commissioned local cuts and a wording repair. The
+writer could edit only those passages and the factual correction. Both readers
+then cleared 2,610 words. The Puck master lasted 17:57.
+
+Replaying those saved decisions with the new episode policy commissioned a
+whole-script repair for both versions, using either the original 2,970-word
+minimum or the calibrated 3,924-word minimum. The speed-of-light final script
+(3,899 words) clears the platform's 27-minute floor for Concierge. Its original
+30-minute floor was stricter and would have required confirmation.
+
+The replay tested routing. It did not generate new prose or measure whether
+the writer can add enough supported material without repetition.
+
 ## Plan review
 
 A qualification is useful when it changes what the evidence establishes. Repeating the same warning about incomplete evidence in every scene distracts from the story. Removing every caveat can turn a defensible claim into a false one.

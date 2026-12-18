@@ -63,12 +63,20 @@ class BudgetStop(BaseModel):
     can_continue: bool
 
 
+class Shortfall(BaseModel):
+    current_words: int
+    minimum_words: int
+    target_words: int
+
+
 class Detail(Episode):
+    shortfall: Shortfall | None
     budget_stop: BudgetStop | None
     command_candidate_ids: list[UUID] | None
 
 
 class LocalDetail(LocalEpisode):
+    shortfall: Shortfall | None
     budget_stop: dict[str, JsonValue] | None
 
 

@@ -78,7 +78,12 @@ def setup_episode(repo, scope, producer, monkeypatch, *, hosts=None, models=None
         run_id=uuid4(),
         topic="Как расшифровали египетские иероглифы",
         settings=settings,
-        **(dict(format="dialogue", hosts=hosts) if hosts is not None else {}),
+        # The solo transport supplies ten spoken words. Show orders set their own running time.
+        **(
+            dict(format="dialogue", hosts=hosts)
+            if hosts is not None
+            else dict(min_seconds=5, target_seconds=7, max_seconds=9)
+        ),
     )
     fetcher = Fetcher()
 

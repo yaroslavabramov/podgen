@@ -31,6 +31,8 @@ def execute(repo, project, job, *, paid, delivery_guard):
         if row["phase"] == "research" and not delayed and not row["progress"].get("research_status"):
             prepare_research_child(journal, row)
         options = dict(wait=False, resume_revision=revision)
+        if operation == "resume" and not delayed and payload.get("accept_short_script"):
+            options["accept_short_script"] = True
         if operation == "resume" and not delayed and payload.get("retry_recognition"):
             options["recognition_retry"] = recognition.Retry(payload["reason"])
         if operation == "continue_budget" and not delayed:

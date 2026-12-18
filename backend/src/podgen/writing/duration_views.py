@@ -1,4 +1,4 @@
-"""Compact text-length hints, not current audio measurements or acceptance gates.
+"""Text-length estimates for planning, writing and pre-synthesis decisions.
 
 The Russian solo reference is rounded from three local macOS Milena/130 readings
 of one episode: 2216/1204.895, 2310/1255.410, 2466/1333.313 words/seconds.
@@ -11,9 +11,13 @@ from math import ceil
 REFERENCE_WPM = 110
 
 
+def word_count(script):
+    return sum(len(row["text"].split()) for row in script["utterances"])
+
+
 def duration_context(assignment, script=None, *, include_requested=True):
     language = assignment.output_language.lower().replace("_", "-").split("-")[0]
-    words = sum(len(row["text"].split()) for row in script["utterances"]) if script is not None else None
+    words = word_count(script) if script is not None else None
     current = None
     if script is not None:
         current = (
@@ -49,3 +53,41 @@ def duration_context(assignment, script=None, *, include_requested=True):
         if words is not None:
             result["estimated_current_seconds"] = ceil(words * 60 / REFERENCE_WPM)
     return result
+
+
+def solo_budget(assignment):
+    """Pin the production brief once. An estimate is unavailable for some languages."""
+    if assignment.format != "solo":
+        return None
+    context = duration_context(assignment)
+    if "estimated_word_range" not in context:
+        return None
+    return dict(
+        minimum_words=context["estimated_word_range"]["min"],
+        target_words=context["estimated_word_target"],
+    )
+
+
+def shortfall(budget, script):
+    if budget and (words := word_count(script)) < budget["minimum_words"]:
+        return dict(**budget, current_words=words)
+    return None
+
+
+def pace_acts(story, context):
+    """Use the approved time proportions, including the opening and closing once."""
+    target = context.get("estimated_word_target")
+    if not target or not story or not story.get("acts"):
+        return
+    acts = story["acts"]
+    ranges = [act["estimated_seconds_range"] for act in acts]
+    weights = [span["min_seconds"] + span["max_seconds"] for span in ranges]
+    total = sum(weights)
+    if not total:
+        return
+    elapsed = allocated = 0
+    for act, weight in zip(acts, weights, strict=True):
+        elapsed += weight
+        through = (target * elapsed + total // 2) // total
+        act["suggested_words"] = through - allocated
+        allocated = through

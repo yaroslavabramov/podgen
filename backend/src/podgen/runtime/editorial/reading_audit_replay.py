@@ -121,7 +121,7 @@ def audit_outcome(journal, run_id, read_parent):
                         audit_materials,
                     )
                 readings[origin] = output["output"]
-            decision, status = decide(manifest, index, readings)
+            decision, status = decide(manifest, index, readings, script)
             if record["decision"] != decision:
                 raise Conflict("independent_round_decision_mismatch")
             if index < last:

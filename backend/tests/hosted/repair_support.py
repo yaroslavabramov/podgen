@@ -37,9 +37,10 @@ def reviewed_episode(database, repo, producer, monkeypatch):
     config, runner, hosted, _, speech, _ = setup_episode(
         repo, (project, None), producer, monkeypatch, enable_browser=False
     )
-    settings = verified(config, monkeypatch).settings.model_copy(update=dict(audio_max_part_characters=256))
+    config = verified(config, monkeypatch)
+    settings = config.settings.model_copy(update=dict(audio_max_part_characters=256))
     config = config.model_copy(update=dict(target_seconds=840, settings=settings))
-    models = LongScriptProvider()
+    models = LongScriptProvider(observations=15)
     recognizer = TwoFindings(repo, project, runner, config.run_id, misheard=True)
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
@@ -47,7 +48,7 @@ def reviewed_episode(database, repo, producer, monkeypatch):
     monkeypatch.setattr(providers, "model_provider", lambda _: models)
     monkeypatch.setattr(providers, "audio_transport", lambda: speech)
     monkeypatch.setattr(providers, "recognition_transport", lambda _: recognizer)
-    workspace_settings = prepare_episode(store, config)
+    workspace_settings = prepare_episode(store, config, minutes=3)
     queue = DeliveryDriver(database, repo.objects, paid=True)
     worker = Worker(queue)
 

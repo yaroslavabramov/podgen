@@ -12,6 +12,7 @@ from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION, materials_hash
 from podgen.writing import (
     author_plan,
+    duration_views,
     ending_guidance,
     fact_context,
     prompt_cache,
@@ -239,6 +240,9 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         manifest["limitations"][1] = (
             "independent model readings; not evidence of human listening or production approval"
         )
+    if command.episode_editorial_policy is not None:
+        if budget := duration_views.solo_budget(materials.packet.assignment):
+            manifest["solo_word_budget"] = budget
     if revised:
         from podgen.writing.revision.context import KEY as REVISION_CONTEXT_KEY
 

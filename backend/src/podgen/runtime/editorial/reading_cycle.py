@@ -1,7 +1,6 @@
 """Two isolated readings per exact version, bounded rewrites, and an immutable terminal outcome."""
 
 from podgen.domain.canonical import digest
-from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 
 from .contracts import RunFailure
 from .episode_editorial_policy import repair_round
@@ -44,7 +43,7 @@ def execute_reading_cycle(
 
     continuing = KEY in manifest
 
-    def rewrite(index, script, script_ref, readings, refs, reviewed=None):
+    def rewrite(index, script, script_ref, readings, refs, decision, reviewed=None):
         stage = round_stage("revise", index)
         guard.checkpoint()
         result = execute_reading_stage(
@@ -55,7 +54,7 @@ def execute_reading_cycle(
             readings=readings,
             reading_refs=refs,
             reviewed=reviewed,
-            decision=combine(readings, consistency_contract=consistency_from_manifest(manifest)),
+            decision=decision,
             approved_plan=own_plan["accepted_plan"] if own_plan else None,
         )
         if result.declined:
@@ -70,7 +69,8 @@ def execute_reading_cycle(
         totals.update(manifest[KEY]["inherited_usage"])
         script, script_ref, readings, refs = seed(journal, manifest)
         outputs["draft"], records["draft"] = script, script_ref
-        script_record, script_ref, active = rewrite(1, script, script_ref, readings, refs)
+        decision, _ = decide(manifest, 0, readings, script)
+        script_record, script_ref, active = rewrite(1, script, script_ref, readings, refs, decision)
         script = script_record["output"]
     elif command.initial_script_ref is not None:
         script_record = journal.repo.get_runtime(command.project_id, command.initial_script_ref)
@@ -112,7 +112,7 @@ def execute_reading_cycle(
             outputs[stage], records[stage] = result.output, refs[origin]
             totals["input"] += result.input_tokens
             totals["output"] += result.output_tokens_or_reservation
-        decision, status = decide(manifest, index, readings)
+        decision, status = decide(manifest, index, readings, script)
         round_record = dict(
             contract="independent-reading-round/1",
             review_workflow=VERSION,
@@ -143,6 +143,8 @@ def execute_reading_cycle(
                 semantic_acceptance=False,
                 production_ready=False,
             )
+            if gap := decision.get("shortfall"):
+                outcome["shortfall"] = gap
             if continuing:
                 from .editorial_continuation.budget import split_usage
 
@@ -157,5 +159,7 @@ def execute_reading_cycle(
             return complete(journal, command.run_id, manifest, outcome, round_record)
         journal.record(round_record, record_id=ref.record_id)
         reviewed = ReviewedScript(script_ref, script_record, reports)
-        script_record, script_ref, active = rewrite(index + 1, script, script_ref, readings, refs, reviewed)
+        script_record, script_ref, active = rewrite(
+            index + 1, script, script_ref, readings, refs, decision, reviewed
+        )
         script = script_record["output"]

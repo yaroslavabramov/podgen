@@ -32,6 +32,7 @@ def status(row):
         revisions_used=progress.get("revisions_used", 0),
         max_script_revisions=ORDINARY_PASSES + 1,
         error_code=progress.get("error_code") if row["status"] == "needs_attention" else None,
+        shortfall=progress.get("shortfall"),
         assembly_ref=progress.get("assembly_ref"),
         acoustic_review="pending",
         production_ready=False,

@@ -2,7 +2,7 @@
 
 from podgen.domain.cost_budget import microusd
 from podgen.domain.errors import Conflict, ContractError
-from podgen.episodes.production import recognition
+from podgen.episodes.production import recognition, short_script
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import one
 from podgen.runtime.editorial.total_input_recovery import COST_FAILURE
@@ -31,6 +31,12 @@ def validate(row, operation, payload, *, paid, hosted=False):
         raise ContractError("paid_actions_disabled_on_this_installation")
     if operation in PRODUCTION_COMMANDS and row["status"] in ("assembled", "accepted"):
         raise Conflict("episode_automatic_work_finished")
+    if payload.get("accept_short_script") and operation != "resume":
+        raise ContractError("episode_short_script_requires_resume")
+    if operation in PRODUCTION_COMMANDS:
+        short_script.check(
+            row, accept=payload.get("accept_short_script", False), revision=payload["expected_revision"]
+        )
     if operation == "run" and row["desired_state"] == "paused":
         raise Conflict("episode_paused_use_resume")
     if hosted and operation in PRODUCTION_COMMANDS:

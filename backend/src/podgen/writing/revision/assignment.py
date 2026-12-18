@@ -20,7 +20,7 @@ def required_readings(readings):
     return result
 
 
-def tasks(readings, support):
+def tasks(readings, support, *, timing_repair=False):
     cards = {card.get("card_id", card.get("label")): card for card in support}
     result = []
     for origin in ("reader", "fact"):
@@ -54,6 +54,6 @@ def tasks(readings, support):
                 if context:
                     task["support_refs"] = context
             result.append(task)
-    if not result:
+    if not result and not timing_repair:
         raise ContractError("revision_required_findings_missing")
     return result

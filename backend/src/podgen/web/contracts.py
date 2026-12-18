@@ -61,6 +61,12 @@ class CommandInput(Input):
     candidate_ids: list[UUID] = Field(default_factory=list, max_length=50)
     max_total_usd: RetryLimit | None = None
     budget_stop_id: UUID | None = None
+    accept_short_script: bool = Field(
+        default=False,
+        strict=True,
+        exclude_if=lambda value: not value,
+        description="Only for resume. Authorize recording the short script at expected_revision.",
+    )
 
 
 # Bind historical requests to their original hashes. Only exact replays can
@@ -103,7 +109,10 @@ class ArchiveInput(Input):
 
 
 DEFERRED = [
-    {"name": "Plan and script approval", "reason": "The coordinator has no user approval checkpoints."},
+    {
+        "name": "Plan and script approval",
+        "reason": "General approval is unavailable. A short reviewed script requires recording consent.",
+    },
     {
         "name": "Materials and supplied-only research",
         "reason": "Uploads are not connected to episode preparation.",

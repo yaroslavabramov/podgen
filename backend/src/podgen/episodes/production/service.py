@@ -11,7 +11,7 @@ from podgen.runtime.editorial import episode_editorial_policy
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.service import WritingService
 
-from . import audio, budget_recovery, material_requests, recognition, research, writing
+from . import audio, budget_recovery, material_requests, recognition, research, short_script, writing
 from .contracts import ProductionConfig
 from .control import ProductionPaused, ProductionSuperseded, bind
 from .journal import ProductionJournal
@@ -155,6 +155,13 @@ class EpisodeProduction:
                     ready, following = True, "writing"
                 case "writing":
                     following, validated = writing.advance(self.writer, self.state, self.project)
+                    if validated and (gap := validated.outcome.get("shortfall")):
+                        self.progress.update(
+                            shortfall=gap,
+                            short_script_hash=validated.outcome["script_hash"],
+                            error_code=short_script.PENDING,
+                        )
+                        return self._save(following, "needs_attention")
                     ready = True
                 case "research_handoff":
                     ready = self._research(UUID(self.progress["pending_research_run_id"]))
@@ -198,6 +205,7 @@ class EpisodeProduction:
         wait=True,
         poll_seconds=15,
         resume_revision=None,
+        accept_short_script=False,
         budget_extension: budget_recovery.Extension | None = None,
         recognition_retry: recognition.Retry | None = None,
     ):
@@ -214,7 +222,7 @@ class EpisodeProduction:
                     return row
                 if row["desired_state"] == "paused":
                     return self.journal.transition(row["epoch"], row["progress"], row["phase"], "paused")
-            row = self.journal.claim(resume_revision=resume_revision)
+            row = self.journal.claim(resume_revision=resume_revision, accept_short_script=accept_short_script)
             if row["status"] in ("assembled", "accepted"):
                 return row
             self.config = ProductionConfig.model_validate(row["configuration"])

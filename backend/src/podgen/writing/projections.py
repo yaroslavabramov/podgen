@@ -9,7 +9,7 @@ from . import story_planning as story
 from .card_catalog import card_id
 from .craft_reference import attach_reference
 from .creative_material import creative_card_view, creative_dossier_view
-from .duration_views import duration_context
+from .duration_views import duration_context, pace_acts
 from .packet_views import assignment_view as assignment_view
 from .packet_views import evidence_view as evidence_view
 from .packet_views import validate_model_content as validate_model_content
@@ -157,8 +157,9 @@ def role_payload(
     if stage == "draft":
         payload["duration_context"] = duration_context(packet.assignment, draft, include_requested=False)
     if stage.startswith("plan"):
-        if packet.assignment.duration_estimate is not None:
-            payload["duration_context"] = duration_context(packet.assignment, include_requested=False)
+        timing = duration_context(packet.assignment, include_requested=False)
+        if "estimated_word_target" in timing:
+            payload["duration_context"] = timing
         if packet.contract == "research-editorial-input/1":
             from .research_materials.views import planning_view
 
@@ -207,6 +208,7 @@ def role_payload(
             )
         else:
             raise ContractError("unknown_role_projection")
+        pace_acts(payload["story"], payload["duration_context"])
         attach_author_support(
             payload,
             packet,

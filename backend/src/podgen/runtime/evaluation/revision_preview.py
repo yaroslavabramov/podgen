@@ -22,6 +22,7 @@ def prepare(
     *,
     script,
     readings,
+    shortfall=None,
     composition=None,
     prompt_cache_layout=None,
     revision_context_contract=None,
@@ -61,6 +62,7 @@ def prepare(
         readings,
         int(stage.rsplit("-", 1)[1]) - 1 + offset(manifest),
         revision_context_contract=context,
+        shortfall=shortfall,
         final_cut=manifest.get("command", {}).get("editorial_terminal_cut", False),
     )
     return RevisionPreview(

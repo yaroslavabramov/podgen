@@ -91,6 +91,7 @@ def prepare(
     speakers,
     approved_plan,
     reviewed=None,
+    shortfall=None,
 ):
     if not stage.startswith("revise-") or not script_revision.enabled(manifest):
         return None
@@ -126,6 +127,7 @@ def prepare(
         readings,
         int(stage.rsplit("-", 1)[1]) - 1 + offset(manifest),
         revision_context_contract=revision_context_from_manifest(manifest),
+        shortfall=shortfall,
         final_cut=manifest["command"].get("editorial_terminal_cut", False),
     )
     return RevisionInvocation(

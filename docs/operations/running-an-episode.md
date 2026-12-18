@@ -41,8 +41,21 @@ natural delivery and a 48 kHz master.
 Preparation freezes the selected measurement for the run. Resuming an older
 run preserves its original timing, including the absence of a measurement.
 Unmeasured Russian solo scripts retain the 110 words per minute fallback.
-Dialogue uses the hosts' rate. Word targets guide planning, writing and review.
-Actual recording length can vary.
+Dialogue uses the hosts' rate. Actual recording length can vary.
+
+When a solo word estimate exists, the writer sees a suggested share of the
+target for each act based on its time range. Only the total minimum matters
+for recording. The coordinator counts spoken words after each draft or edit.
+Below the minimum it commissions a whole-script revision alongside required
+editorial repairs, within the two ordinary passes. Missing evidence still
+takes priority. The final local pass cannot expand the script.
+
+If both readings clear a script that remains short, the episode stops before
+synthesis with `episode_short_script_confirmation_required`. Read the saved
+script and inspect `shortfall` and `revision` in `status`. To authorize paid
+recording of that version, use `resume --accept-short-script REVISION`.
+Plain `run` and `resume` cannot release it. This decision cannot waive
+unresolved factual or editorial findings.
 
 ### Initial research instructions
 

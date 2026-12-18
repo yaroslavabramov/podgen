@@ -2,23 +2,18 @@
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 
 from .reading_workflow import round_stage
 
 
 def verify_rewrite(journal, run_id, index, previous, script, readings, reading_refs, manifest):
     from .editorial_continuation.manifest import offset
-    from .reading_workflow import combine
+    from .reading_decision import decide
     from .script_revision import enabled, verify_record
 
     rewrite = journal.invocation(run_id, round_stage("revise", index))
-    if (
-        combine(readings, consistency_contract=consistency_from_manifest(manifest))["recommendation"]
-        != "revise"
-        or not rewrite
-        or rewrite["status"] != "completed"
-    ):
+    decision, status = decide(manifest, index - 1, readings, script)
+    if status is not None or not rewrite or rewrite["status"] != "completed":
         raise Conflict("independent_round_rewrite_missing")
     rewritten = journal.output(rewrite)
     if rewritten["script_ref"] != previous or rewritten["reading_refs"] != reading_refs:
@@ -35,6 +30,7 @@ def verify_rewrite(journal, run_id, index, previous, script, readings, reading_r
             readings=readings,
             speakers={row["speaker"] for row in script["utterances"]},
             version=offset(manifest) + index - 1,
+            shortfall=decision.get("shortfall"),
             revision_context_contract=revision_context_from_manifest(manifest),
             final_cut=manifest["command"].get("editorial_terminal_cut", False),
             unresolved_questions=journal.read(

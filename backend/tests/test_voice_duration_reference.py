@@ -16,12 +16,14 @@ from podgen.episodes.production.duration_reference import resolve, validate
 from podgen.episodes.production.progress import initial_checkpoint
 from podgen.episodes.production.topic import assignment
 from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.reading_decision import decide
 from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.requests.role_request import compile_reading_request, compile_role_request
 from podgen.web.casting.compilation import compile_production, default_cast
 from podgen.web.profiles import Preset
 from podgen.writing.behavior import resolve_behavior
+from podgen.writing.duration_views import solo_budget
 from podgen.writing.editorial_contract import Assignment
 from podgen.writing.projection_versions import V9
 from tests.support.show_hosts import settings
@@ -67,6 +69,7 @@ def test_cast_change_freezes_the_new_voice_rate_without_retiming_older_jobs():
     assert measured == assignment(config).duration_estimate
     assert measured.words_for(1800) == 4360
     assert measured.seconds_for(2610) == 1078
+    assert solo_budget(assignment(config)) == dict(minimum_words=3924, target_words=4360)
     assert assignment(preset.config).duration_estimate.words_for(1800) == 4066
     assert assignment(config, progress={}).duration_estimate is None
     with pytest.raises(ContractError, match="voice_or_direction_mismatch"):
@@ -215,6 +218,9 @@ def test_real_production_compilers_expose_only_the_derived_duration_context(stag
     payload = request_payload(body)
     assert payload["duration_context"]["estimated_word_target"] == 4066
     assert payload["duration_context"]["audio_measured"] is False
+    if stage == "draft":
+        assert sum(act["suggested_words"] for act in payload["story"]["acts"]) == 4066
+        assert all("suggested_words" not in act for act in plan["plan"]["acts"])
     import json
 
     encoded = json.dumps(payload)
@@ -226,6 +232,31 @@ def test_real_production_compilers_expose_only_the_derived_duration_context(stag
         "reference_recording",
     ):
         assert private not in encoded
+
+
+def test_target_is_flexible_but_shortfall_cannot_waive_editorial_work():
+    version = dict(utterances=[dict(speaker="Narrator", text="One two three.")])
+    manifest = dict(
+        command=dict(max_script_revisions=2, episode_editorial_policy="episode-editorial/1"),
+        solo_word_budget=dict(minimum_words=3, target_words=4),
+    )
+    reviews = {
+        role: dict(recommendation="keep", findings=[], research_requests=[]) for role in ("reader", "fact")
+    }
+    decision, status = decide(manifest, 0, reviews, version)
+    assert status == "keep" and "shortfall" not in decision
+
+    version["utterances"][0]["text"] = "One two."
+    decision, status = decide(manifest, 1, reviews, version)
+    assert status is None and decision["shortfall"]["current_words"] == 2
+    reviews["fact"]["recommendation"] = "needs_material"
+    assert decide(manifest, 1, reviews, version)[1] == "needs_material"
+    reviews["fact"].update(
+        recommendation="revise",
+        revision_scope=dict(scale="local"),
+        findings=[dict(priority="important", anchors=[dict(utterance_index=0, quote="two")])],
+    )
+    assert decide(manifest, 2, reviews, version)[1] == "revision_limit_exhausted"
 
 
 def test_old_assignment_shape_and_language_scope():

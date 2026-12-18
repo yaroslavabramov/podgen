@@ -5,7 +5,7 @@ from podgen.persistence.database import query
 
 _ACTIVE = "(coalesce(j.status IN ('queued','running'),false){cli_active})"
 _NEEDS = f"""NOT {_ACTIVE} AND NOT coalesce(w.archived,false) AND r.status<>'accepted' AND
-    coalesce((r.status='assembled' AND r.progress->'audio_verification'->>'contract'='episode-audio-verification/3')
+    coalesce(r.progress->'shortfall' IS NOT NULL OR (r.status='assembled' AND r.progress->'audio_verification'->>'contract'='episode-audio-verification/3')
         OR j.status IN ('failed','interrupted'),false)"""
 _CATEGORIES = {
     "all": "",
@@ -52,6 +52,7 @@ WHERE r.project_id=:p AND r.actor_id=:a
 
 
 _DETAIL = """,
+    r.progress->'shortfall' AS shortfall,
     CASE WHEN j.operation='repair' THEN j.payload->'candidate_ids' END AS command_candidate_ids"""
 
 
