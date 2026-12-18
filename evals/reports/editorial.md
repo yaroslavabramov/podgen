@@ -323,6 +323,14 @@ At `75360210` the production compiler reproduced both user input blocks from the
 
 Both readings requested four important repairs. Both shortened the geology, varied the teller's confirmations and rebuilt the ending. The new reading kept 44 cm instead of half a degree and explicitly included the listener's follow-up in the repair. It also caught the reversed chronology of drainage and reopening. It praised the faxes for making the engineers’ caution tangible and requested no cuts in the first drilling scene. The earlier instruction kept those faxes while cutting both February dates, the daily volume and the number of passes. The new reading also left the trial foundation's location and diameter alone. The combined instruction recovered part of the earlier selection. One run cannot isolate the cause of the difference.
 
+### Pisa first reading with the original detail instruction restored, 19 December
+
+The shared judgment now opens with the exact detail instruction from the third Pisa trial. Both readings include it. Against the preceding run, only this block, its position and request IDs changed. The later guidance on precision, disputed details, callbacks and dependent replies stayed in place. One Terra first reading cost $0.075153 and passed validation.
+
+The reader requested five important edits. It cut both February dates and the two-pass limit, kept the faxes and 20 litres per day, and asked to remove the listener's dependent reference to two weeks. It retained half a degree for her next question and removed 44 cm from both the result and the ending. It asked to cut the engineer's return paperwork, which risks losing the signed instruction preserved in the original trial. It left the trial foundation's dimensions and the teller's repetitive confirmations alone.
+
+Keep the original block for now. It recovered the missing drilling edit on this draft. The wording and position changed together, and a single reading cannot establish a reliable advantage. An offline check with the saved fact review confirmed that the writer can edit both the dates and the reply. No new fact review, rewrite, second reading or audio ran.
+
 ### Other observations
 
 * The cable comparison uses an accepted solo plan with separate host turns. Some later cable listening cuts reused existing text. Label a new recording of a script separately from a new writing run.

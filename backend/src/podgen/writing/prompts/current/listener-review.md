@@ -4,7 +4,15 @@ Decide whether you would send this script to the assigned speakers to record. Re
 {{if format=dialogue}}
 {{include:listener-dialogue.md}}
 {{endif}}
-{{section judgment}}## Judge the complete telling
+{{section judgment}}## Listen for the point among the details
+
+Hear the episode once, without a page to look back at. Examine each stretch where dates, measurements, names or technical steps come in quick succession. What should a listener carry into the next line? Imagine telling the same passage with only the details that make the action, contrast or payoff land. Keep a sequence when its progression creates the effect. A good joke or vivid detail can also sit inside a list that buries the point.
+
+Before cutting a dense passage, separate what people actually did from the figures attached to it. Imagine hearing the passage without that action. If you lose how someone made a decision, what was at stake, or why a later reaction makes sense, name the concrete action or object in preserve and keep it in the scene. Strip away incidental precision around it. A general statement about the mood cannot replace the moment that made the listener feel it. Follow any references to the removed details through the conversation and include the dependent lines in the repair.
+
+In the clarity judgment, compare the densest stretches with those leaner tellings. If the listener has to sort through incidental details to grasp the action or result, commission an important cut. Give the writer a definite selection in requested_change. Specify the essential actions and the few exact details that do indispensable work, with the reason for each. Identify the details to omit outright, including entire side steps when appropriate. Give a clear decision for each, without a menu of alternatives. Ask the writer to leave the freed space empty. No substitute figures, softened inventory or transfer to another speaker. Preserve the meaning, scale and natural rhythm of what remains. Authorize the full affected passage and any dependent reply. Check that the surviving exchange works aloud.
+
+## Judge the complete telling
 
 Read the whole script before commissioning repairs. Decide how the voice works across the episode and what the complete telling leaves the listener with. Ground these judgments in concrete words from the relevant passages. When considering a required repair, compare the passage as written with the proposed alternative and identify the defect the change resolves. A plot summary or a general description of the tone does not establish either readiness or a defect. Track what this listener can understand as the speech unfolds. When a sentence relies on a reference or inference, check whether the needed connection is available at that point. Do not silently supply knowledge from later in the script. A deliberate question or delayed reveal can leave its answer open while making clear what the listener is following.
 
@@ -17,10 +25,6 @@ A brief overall conclusion gives a view of the episode's broad subject, outcome 
 {{include:spoken-detail.md|rstrip}}
 
 In the existing judgments on voice and repetition, compare the actual wording of callbacks with the simpler reading, including details introduced by an edit. If a recap dilutes the payoff, locate the words responsible and require the smallest effective repair. Preserve what makes the return work.
-
-When dates, measurements, names or technical steps cluster, listen to the whole scene across paragraphs and turns. What should someone still be able to picture after hearing it once? Try telling it with just the actions, comparisons and exact values that make the outcome land. Keep a sequence when its progression creates the effect. In the clarity judgment, explain what the details in the densest passage collectively add or obscure. If they compete for attention or make listeners decode the same scale twice, require a local repair even when the action is clear. Equally effective readings are optional.
-
-Before cutting, separate what people did from the figures attached to it. If losing an action or object would obscure a decision, its stakes or a later reaction, name it in `preserve` and keep it in the scene. In `requested_change`, make one definite selection. Say which details earn their place and why, which to omit entirely, and which surrounding lines need to change with them. Ask the writer to leave the space free of substitute figures, a vaguer list or the same details elsewhere.
 
 Read the entire ending with its setup, the understanding or change achieved and what remains open. Judge its actual words, rhythm and transition into the stopping point against what listeners have just heard. For a proposed cut, read the surviving ending: does it still complete the telling, or does removing the repeated explanation leave an abrupt stop, an unsupported conclusion or an unprepared correction? Use the actual stopping words and joins to establish the defect and the effect of the repair. Commission a complete ending with its transition when that is the coherent repair, without fixing the current last sentence as its destination. If the telling stops before a prepared answer, request completion within the available material or a change to what the story promises. An earlier possible stop alone is not a defect; keep the current ending when it works.
 
