@@ -80,7 +80,6 @@ def compile_reading_request(
     schema,
     *,
     reference_catalog=None,
-    revision_comparison=None,
     fact_navigation_view=None,
     reading_audit_context=None,
     prompt_cache_layout=None,
@@ -132,15 +131,6 @@ def compile_reading_request(
             reading_audit_context,
             dialogue=inputs.get("revision_context_contract") == DIALOGUE_VERSION,
         )
-    if revision_comparison is not None:
-        from podgen.writing.revision.verification import STAGES, bind_assignments
-
-        if stage not in STAGES:
-            from podgen.domain.errors import ContractError
-
-            raise ContractError("revision_verification_stage_mismatch")
-        payload["revision_check"] = revision_comparison
-        schema = bind_assignments(schema, revision_comparison)
     references = reference_catalog or preview_references(materials, inputs.get("projection_version", CURRENT))
     if references is not None:
         payload = references.translate(payload)

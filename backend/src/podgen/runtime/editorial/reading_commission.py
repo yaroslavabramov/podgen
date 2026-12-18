@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.contracts.configuration import ModelProfile
-from podgen.domain.errors import Conflict
+from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.editorial.contracts import run_manifest_ref
 from podgen.runtime.models import reader_transport
 from podgen.runtime.models.provider_contracts import tool_policy
@@ -18,7 +18,6 @@ from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
 )
-from podgen.writing.revision import verification
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
 from .profiles import stage_assignment
@@ -56,7 +55,6 @@ class Commission:
     model: type
     references: ModelReferences | None
     audit: AuditContext | None
-    recheck: dict | None
     revision: RevisionInvocation | None
     context: dict
     issued: tuple | None
@@ -72,19 +70,10 @@ def prepare(journal, generation, command, manifest, materials, source):
         audit = prepare_audit(
             journal, command.run_id, stage, manifest, materials, script, script_ref, active=source.active
         )
-    recheck_pin = manifest.get(verification.KEY)
-    recheck = None
-    if audit is None and verification.applies(stage, recheck_pin):
-        from . import recheck_source
-
-        _, recheck = recheck_source.load(
-            journal, command.run_id, stage, version=recheck_pin, script_ref=script_ref, script=script
-        )
+    if audit is None and base in ("reader-review", "fact-review"):
+        raise ContractError("reading_audit_contract_required")
     model = output_model(
         stage,
-        reader_schema_version=manifest.get("reader_review_schema_version"),
-        fact_schema_version=manifest.get("fact_review_schema_version"),
-        revision_verification_contract=recheck_pin,
         reading_audit_consistency_contract=manifest.get("reading_audit_consistency_contract"),
     )
     revision = prepare_revision(
@@ -117,8 +106,6 @@ def prepare(journal, generation, command, manifest, materials, source):
     )
     if references is not None:
         context[CATALOG_KEY] = references.as_payload()
-    if recheck is not None:
-        context["revision_verification"] = dict(contract=recheck_pin, comparison_hash=digest(recheck))
     if audit is not None:
         context["reading_audit"] = audit.binding
     if revision:
@@ -141,7 +128,6 @@ def prepare(journal, generation, command, manifest, materials, source):
             prompts[stage],
             revision,
             references,
-            recheck,
             audit,
         )
         invocation = journal.prepare_initial(command.run_id, stage, body, context)
@@ -158,13 +144,11 @@ def prepare(journal, generation, command, manifest, materials, source):
 
         verify_commission(issued[0], saved["context"], audit)
 
-    return Commission(
-        source, invocation, profile, model, references, audit, recheck, revision, context, issued, saved
-    )
+    return Commission(source, invocation, profile, model, references, audit, revision, context, issued, saved)
 
 
 def _request(
-    journal, run_id, manifest, materials, source, profile, instructions, revision, references, recheck, audit
+    journal, run_id, manifest, materials, source, profile, instructions, revision, references, audit
 ):
     from .research_annex import restore as restore_annex
 
@@ -195,7 +179,6 @@ def _request(
         author_plan_handoff=author_plan.from_manifest(manifest),
         author_source_excerpts=source_passages.from_manifest(manifest),
         revision_context_contract=revision_context_from_manifest(manifest),
-        revision_comparison=recheck,
         reading_audit_context=audit.view if audit is not None else None,
         craft_reference=pinned_reference(manifest),
         **(revision.inputs if revision else {}),

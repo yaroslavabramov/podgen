@@ -7,7 +7,6 @@ import pytest
 from podgen.domain.errors import ContractError
 from podgen.writing import fact_context
 from podgen.writing.projections import evidence_view
-from podgen.writing.revision.contracts import FACT_VERSION
 from tests.source_excerpt_cases import (
     data_and_profile,
 )
@@ -41,7 +40,7 @@ def test_nonprimary_quotes_are_context_without_loss_and_only_production_can_enab
     old = dict(
         behavior_profile="production/1",
         role_projection_version="editorial-role-projections/9",
-        fact_review_schema_version=FACT_VERSION,
+        fact_review_schema_version="fact-revision/2",
     )
     assert fact_context.from_manifest(old) is None
     for extra in (

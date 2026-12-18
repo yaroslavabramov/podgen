@@ -128,11 +128,7 @@ def test_only_new_pin_exposes_bidirectional_rule_to_the_model(stage):
     from tests.schema_cases import without_descriptions
     from tests.support.model_wire_schema import assert_reference_nodes
 
-    options = dict(
-        reader_schema_version=READER_SCHEMA,
-        fact_schema_version=FACT_SCHEMA,
-        revision_verification_contract=RECHECK_SCHEMA,
-    )
+    options = {}
     old = response_schema(stage, "editorial-role-packets/1", **options)
     new = response_schema(
         stage, "editorial-role-packets/1", reading_audit_consistency_contract=VERSION, **options

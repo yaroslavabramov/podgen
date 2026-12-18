@@ -7,8 +7,6 @@ from pydantic import Field
 from ..roles import FullText, RoleOutput, WriteOutput, WriteUtterance
 
 VERSION = "addressed-script-revision/1"
-FACT_V1 = "fact-revision/1"
-FACT_VERSION = "fact-revision/2"
 
 
 class Composition(RoleOutput):

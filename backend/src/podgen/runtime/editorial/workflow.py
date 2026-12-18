@@ -2,7 +2,7 @@
 
 from podgen.writing import plan_editing
 from podgen.writing.projection_versions import CURRENT
-from podgen.writing.roles import EditorialFeedback, WriteOutput
+from podgen.writing.roles import WriteOutput
 
 from .contracts import PLANNING_STAGES
 from .reading_workflow import base_stage, reading_stages
@@ -43,41 +43,20 @@ def profile_for(command, stage):
 def output_model(
     stage,
     *,
-    reader_schema_version=None,
-    fact_schema_version=None,
     projection_version=CURRENT,
-    revision_verification_contract=None,
     reading_audit_consistency_contract=None,
 ):
-    from podgen.writing.reading_audit import FACT_SCHEMA, READER_SCHEMA, RECHECK_SCHEMA
     from podgen.writing.reading_audit.registry import model as audit_model
 
-    base = base_stage(stage)
-    if base in ("reader-review", "fact-review") and (
-        reader_schema_version == READER_SCHEMA
-        or fact_schema_version == FACT_SCHEMA
-        or revision_verification_contract == RECHECK_SCHEMA
-    ):
+    if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_model(stage, consistency_contract=reading_audit_consistency_contract)
-    from podgen.writing.revision.verification import applies, feedback_model
-
-    if applies(stage, revision_verification_contract):
-        return feedback_model(revision_verification_contract)
     stage = base_stage(stage)
-    if stage == "fact-review":
-        from podgen.writing.fact_review import feedback_model
-
-        return feedback_model(fact_schema_version)
-    if stage == "reader-review":
-        from podgen.writing.reader_schema import feedback_model
-
-        return feedback_model(reader_schema_version)
     if stage.startswith("plan"):
         from podgen.writing.planning_roles import PlanReviewOutput
         from podgen.writing.planning_versions import planning_model
 
         return PlanReviewOutput if stage.startswith("plan-review") else planning_model(projection_version)
-    return EditorialFeedback if stage == "review" else WriteOutput
+    return WriteOutput
 
 
 def prompt_stage(stage):

@@ -12,7 +12,6 @@ from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
 )
 from podgen.writing.research_materials.pinning import role_instructions
-from podgen.writing.revision import verification
 
 from .preview_context import PreviewContext
 
@@ -20,7 +19,6 @@ from .preview_context import PreviewContext
 def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     run_id, stage, profile, materials = context.run_id, context.stage, context.profile, context.materials
     snapshot, behavior, tools = context.snapshot, context.behavior, context.tools
-    verification_pin = context.verification_pin
     options = context.role_options()
     revision_context = context.revision_context()
     from podgen.runtime.editorial.reading_workflow import base_stage, combine
@@ -44,13 +42,6 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     ):
         if audit_context is None or snapshot.script != inputs["draft"]:
             raise ContractError("preview_reading_audit_source_mismatch")
-    recheck = None
-    if audit_context is None and verification.applies(stage, verification_pin):
-        if snapshot is None:
-            raise ContractError("preview_revision_verification_requires_saved_rewrite")
-        if snapshot.script != inputs["draft"] or snapshot.revision_comparison is None:
-            raise ContractError("preview_revision_verification_source_mismatch")
-        recheck = snapshot.revision_comparison
     instructions = snapshot.instructions if snapshot else None
     if instructions is None:
         if snapshot:
@@ -90,7 +81,6 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         if snapshot
         else behavior.fact_context,
         revision_context_contract=revision_context,
-        revision_comparison=recheck,
         reading_audit_context=audit_context,
         fact_navigation_view=snapshot.fact_navigation_view if snapshot else None,
         audience=reading_audience(materials.packet.assignment, snapshot.manifest)

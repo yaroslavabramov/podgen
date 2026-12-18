@@ -157,13 +157,7 @@ def test_all_audit_schemas_have_provider_supported_reference_nodes(stage):
     from podgen.writing.revision.verification import bind_assignments
     from tests.support.model_wire_schema import assert_reference_nodes
 
-    native = response_schema(
-        stage,
-        "editorial-role-packets/1",
-        reader_schema_version=READER_SCHEMA,
-        fact_schema_version=FACT_SCHEMA,
-        revision_verification_contract=RECHECK_SCHEMA,
-    )
+    native = response_schema(stage, "editorial-role-packets/1")
     assert_reference_nodes(bind_assignments(native, dict(assignments=[dict(id="F1")])))
 
 

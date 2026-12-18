@@ -24,7 +24,6 @@ from podgen.writing.model_references import CATALOG_KEY, preview_references
 from podgen.writing.plan_review_descriptions import PRESERVE_KEY
 from podgen.writing.prompts import research_runtime
 from podgen.writing.prompts.snapshot import instruction_snapshot
-from podgen.writing.reader_schema import V2 as LEGACY_READER_SCHEMA_VERSION
 from podgen.writing.reading_audit.consistency import CURRENT as CONSISTENCY_VERSION
 from podgen.writing.reading_audit.consistency import KEY as CONSISTENCY_KEY
 from podgen.writing.reading_audit.memory_projection import KEY as MEMORY_KEY
@@ -65,7 +64,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     payload = materials.as_payload()
     cache_layout = prompt_cache.for_materials(behavior.prompt_cache_layout, materials) if editorial else None
     revised = supports_revision(command)
-    reader_version = behavior.reader_schema if revised else LEGACY_READER_SCHEMA_VERSION
+    reader_version = behavior.reader_schema
     reference = (
         behavior.craft(materials.output_language)
         if command.input_contract == "editorial-role-packets/1"
@@ -133,9 +132,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             projection_version=behavior.projection,
             plan_review_schema_version=behavior.plan_review_schema if editorial else None,
             planning_ending_guidance=behavior.planning_ending_guidance if editorial else None,
-            **({"revision_verification_contract": behavior.verification} if behavior.verification else {}),
-            reader_schema_version=reader_version,
-            fact_schema_version=behavior.fact_schema if revised else None,
             reading_audit_consistency_contract=CONSISTENCY_VERSION if behavior.reading_audit else None,
         )
     recording_roles = ()
@@ -162,11 +158,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         materials_hash=materials_hash(payload),
         prompt_refs=prompts,
         role_instructions_versions=prompt_versions,
-        **(
-            {research_runtime.KEY: research_runtime.pin()}
-            if tools
-            else {}
-        ),
+        **({research_runtime.KEY: research_runtime.pin()} if tools else {}),
         **({SOURCE_INSTRUCTIONS_KEY: source_variants} if source_variants else {}),
         anchor_repair_instructions=asdict(behavior.instructions("anchor-repair", materials.format)),
         behavior_profile=behavior.name,

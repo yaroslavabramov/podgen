@@ -8,7 +8,7 @@ from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
 from podgen.writing.projection_versions import CURRENT
-from podgen.writing.roles import EditorialFeedback, WriteOutput
+from podgen.writing.roles import WriteOutput
 
 REQUIRED = {
     "plan": set(),
@@ -98,26 +98,22 @@ def validate_preview_snapshots(
         if review.decision != "revise":
             raise ContractError("preview_plan_revision_not_required")
     if inputs.get("feedback") is not None:
-        from podgen.writing.fact_review import FactFeedback
+        from podgen.writing.fact_review import snapshot_model as fact_snapshot_model
+        from podgen.writing.reader_schema import snapshot_model
 
         model = (
-            FactFeedback
+            fact_snapshot_model(inputs["feedback"])
             if any("support_labels" in row for row in inputs["feedback"]["findings"])
-            else EditorialFeedback
-        )
-        if "revision_scope" in inputs["feedback"]:
-            from podgen.writing.reader_schema import snapshot_model
-
-            model = snapshot_model(
+            else snapshot_model(
                 inputs["feedback"], revision_verification_contract=revision_verification_contract
             )
+        )
         review = model.model_validate(inputs["feedback"])
         if stage != "anchor-repair" and review.reading_mode != "informed":
             raise ContractError("preview_review_access_mode_mismatch")
 
     for field, mode in (("reader_feedback", "script_only"), ("fact_feedback", "informed")):
         if inputs.get(field) is not None:
-            from podgen.writing.fact_review import FactFeedback
             from podgen.writing.fact_review import snapshot_model as fact_snapshot_model
             from podgen.writing.reader_schema import snapshot_model
 

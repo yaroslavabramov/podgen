@@ -1,7 +1,6 @@
 """Cheap production entrypoint, frozen-command and gateway-budget checks. No database or external calls."""
 
 import json
-from copy import deepcopy
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -14,7 +13,6 @@ from podgen.runtime.editorial.wire_budget import PRODUCTION_RUN_LIMITS
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.behavior import DEFAULT, PRODUCTION, resolve_behavior
 from podgen.writing_cli import parser
-from tests import FIXTURES
 from tests.source_tool_runtime_support import MemoryJournal
 
 
@@ -252,40 +250,6 @@ def test_ordinary_cli_run_builds_the_production_command(monkeypatch):
     ) == command_payload(admitted)
     assert production_command(fresh, frozen_manifest={}) == fresh
     assert fresh.review_anchor_policy == "strict"
-
-
-def test_production_reader_adds_audit_and_preserves_the_verified_archive_format():
-
-    from podgen.runtime.editorial.role_schema import response_schema
-    from podgen.runtime.evaluation.preview import preview_request
-    from tests.schema_cases import wire_hash, without_descriptions
-    from tests.support.v5_role_wire import fixture
-
-    expected = (FIXTURES / "reader-v5-schema.sha256").read_text().strip()
-    materials, _, _, template, script, *_ = fixture()
-    profile = deepcopy(template)
-    profile.provider, profile.api_family, profile.adapter_version = (
-        "openai",
-        "responses",
-        "openai-responses-v1",
-    )
-    profile.model_revision_or_alias = "gpt-6.1-terra"
-    profile.context_limit, profile.output_limit = 200000, 24576
-    profile.generation_parameters = dict(
-        reasoning=dict(effort="medium"), text=dict(verbosity="high"), store=False, background=False
-    )
-    current = preview_request(uuid4(), "reader-review", profile, materials, draft=script)
-    assert resolve_behavior().reader_schema == "listener-experience/14"
-    historical = response_schema(
-        "reader-review", "editorial-role-packets/1", reader_schema_version="listener-experience/5"
-    )
-    assert wire_hash(historical) == expected
-    assert current["text"]["format"]["schema"] != historical
-    assert "audit" in current["text"]["format"]["schema"]["properties"]
-    compact = response_schema(
-        "reader-review", "editorial-role-packets/1", reader_schema_version="listener-experience/13"
-    )
-    assert without_descriptions(compact) == without_descriptions(historical)
 
 
 def test_new_input_ceiling_has_headroom_and_preserves_explicit_and_frozen_limits():

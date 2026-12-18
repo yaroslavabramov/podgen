@@ -91,12 +91,6 @@ class PreviewContext:
         plan_review_version = (
             schema_version_from_manifest(snapshot.manifest) if snapshot else behavior.plan_review_schema
         )
-        reader_version = (
-            snapshot.manifest.get("reader_review_schema_version") if snapshot else behavior.reader_schema
-        )
-        fact_version = (
-            snapshot.manifest.get("fact_review_schema_version") if snapshot else behavior.fact_schema
-        )
 
         return research_schema(
             materials,
@@ -107,13 +101,6 @@ class PreviewContext:
                 projection_version=self.projection,
                 plan_review_schema_version=plan_review_version,
                 planning_ending_guidance=ending,
-                reader_schema_version=reader_version,
-                **(
-                    {"revision_verification_contract": behavior.verification}
-                    if behavior and behavior.verification
-                    else {}
-                ),
-                fact_schema_version=fact_version,
                 reading_audit_consistency_contract=consistency_from_manifest(snapshot.manifest)
                 if snapshot
                 else CONSISTENCY_VERSION

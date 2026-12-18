@@ -1,7 +1,6 @@
 """One editable component changes only its dependants, including in an installed wheel."""
 
 import hashlib
-import json
 
 import pytest
 
@@ -11,21 +10,18 @@ from tests.support.prompt_resources import deployed_python
 from tests.support.prompt_resources import installed_package as installed_package
 
 
-def test_installed_research_brief_and_revision_schema_match_source(installed_package):
+def test_installed_research_brief_matches_source(installed_package):
     from podgen.episodes.production import dossier
-    from podgen.writing.revision import verification
 
     deployed = deployed_python(
         installed_package,
         """
 import json
 from podgen.episodes.production import dossier
-from podgen.writing.revision import verification
-print(json.dumps([dossier.instructions(dossier.CURRENT), verification.schema("editorial-recheck/1")]))
+print(json.dumps([dossier.instructions(dossier.CURRENT)]))
 """,
     )
     assert deployed[0] == dossier.instructions(dossier.CURRENT)
-    assert json.dumps(deployed[1]) == json.dumps(verification.schema("editorial-recheck/1"))
 
 
 SNAPSHOT = """

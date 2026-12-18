@@ -15,7 +15,6 @@ class PreviewSnapshot:
     script: dict | None = None
     composition: dict | None = None
     planning_inputs: dict | None = None
-    revision_comparison: dict | None = None
     fact_plan: dict | None = None
     continuation_inputs: dict | None = None
     reading_audit_context: dict | None = None
@@ -73,21 +72,10 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
 
             script = journal.read(RuntimeRef.model_validate(source))["output"]
             composition = source_state(journal, source, script)
-    from podgen.runtime.editorial import recheck_source
-    from podgen.writing.revision import verification
-
     from .planning_continuation.preview import attach
 
-    comparison = None
-    if not manifest.get("reading_audit_contract") and verification.applies(
-        stage, manifest.get(verification.KEY)
-    ):
-        script, comparison = recheck_source.load(journal, run_id, stage, version=manifest[verification.KEY])
-
     fact_plan = None
-    snapshot = PreviewSnapshot(
-        manifest, instructions, script, composition, fact_plan=fact_plan, revision_comparison=comparison
-    )
+    snapshot = PreviewSnapshot(manifest, instructions, script, composition, fact_plan=fact_plan)
     from podgen.writing.research_materials.fact_navigation import enabled
 
     if enabled(manifest.get("source_tool_contract"), stage):

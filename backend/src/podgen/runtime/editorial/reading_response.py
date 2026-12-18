@@ -1,15 +1,11 @@
 """Parse, check and bind a reading or rewrite to its commissioned script."""
 
-from pydantic import ValidationError
-
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import Conflict, ContractError
+from podgen.domain.errors import Conflict
 from podgen.runtime.requests import source_tool_contract
-from podgen.writing.revision import verification
 from podgen.writing.roles import WriteOutput
 
-from .contracts import RunFailure
 from .reading_commission import Commission
 from .review_repair import apply_anchor_repair
 from .scripts import script_view
@@ -50,16 +46,10 @@ def _parse(journal, invocation, raw, manifest, materials, commission):
 def _review(journal, invocation, parsed, materials, commission):
     source = commission.source
     base, script, stage = source.base, source.script, source.stage
-    recheck, audit = commission.recheck, commission.audit
+    audit = commission.audit
     audit_report = None
     parsed.validate_against(WriteOutput.model_validate(script))
-    if recheck is not None:
-        parsed.verify_assignments(recheck)
-    expected = (
-        "script_only"
-        if base == "reader-review" and recheck is None and (audit is None or audit.view["phase"] == "first")
-        else "informed"
-    )
+    expected = "script_only" if base == "reader-review" and audit.view["phase"] == "first" else "informed"
     if parsed.reading_mode != expected:
         raise ValueError("reading_access_mode_mismatch")
     if base == "fact-review" and any(
@@ -161,27 +151,6 @@ def verify_record(journal, command, manifest, materials, commission, invocation,
             saved["context"],
             record,
         )
-    if commission.recheck is not None:
-        from . import recheck_source
-
-        try:
-            recheck_source.verify_saved(
-                journal,
-                command.run_id,
-                stage,
-                script_ref,
-                script,
-                invocation,
-                saved["context"],
-                record["output"],
-                version=manifest[verification.KEY],
-            )
-        except (ValidationError, ValueError, ContractError):
-            raise RunFailure(
-                "independent_reading_output_invalid",
-                run_id=command.run_id,
-                invocation_id=invocation["invocation_id"],
-            ) from None
 
     if recovered and commission.revision:
         commission.revision.verify(record)

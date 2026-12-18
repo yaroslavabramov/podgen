@@ -70,37 +70,10 @@ def export_readings(journal, run_id, manifest, write_json, write_text, *, names,
             if ru
             else ("Listener reading" if base_stage(stage) == "reader-review" else "Fact review")
         )
-        if "assignment_results" in review and "audit" not in review:
-            title = "Редакторская перечитка" if ru else "Review of the revision"
         from podgen.runtime.editorial.editorial_continuation.manifest import offset
 
         title += (" · версия " if ru else " · version ") + str(offset(manifest) + index + 1)
         lines.extend(["## " + title, "", review["recommendation"], "", review["listener_answer"], ""])
-        if "assignment_results" in review and "audit" not in review:
-            from podgen.runtime.editorial.recheck_source import load
-
-            _, comparison = load(journal, run_id, stage, version=manifest["revision_verification_contract"])
-            orders = {row["id"]: row for row in comparison["assignments"]}
-            lines.extend(
-                [
-                    "### " + ("Что изменила перепись" if ru else "Effect of the revision"),
-                    "",
-                    review["effect_on_episode"],
-                    "",
-                ]
-            )
-            for result in review["assignment_results"]:
-                order = orders[result["assignment_id"]]
-                assignment = (
-                    order["action"]
-                    if "action" in order
-                    else order["requested_change"]
-                    if "requested_change" in order
-                    else comparison["scopes"][order["scope"]]["reason"]
-                )
-                lines.extend(
-                    [f"**{order['id']} · {result['outcome']}**", "", assignment, "", result["judgment"], ""]
-                )
         if "audit" in review:
             from podgen.writing.reading_audit.report import render
 

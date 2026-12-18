@@ -5,7 +5,6 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import one
 from podgen.persistence.read_authorization import read_connection
-from podgen.writing.revision import verification
 
 from .episode_editorial_policy import repair_round
 from .reading_decision import AuditedRecords, decide, verify_terminal
@@ -120,20 +119,6 @@ def audit_outcome(journal, run_id, read_parent):
                         request["context"],
                         output,
                         audit_materials,
-                    )
-                elif verification.applies(stage, manifest.get(verification.KEY)):
-                    from .recheck_source import verify_saved
-
-                    verify_saved(
-                        journal,
-                        run_id,
-                        stage,
-                        previous,
-                        script,
-                        invocation,
-                        request["context"],
-                        output["output"],
-                        version=manifest[verification.KEY],
                     )
                 readings[origin] = output["output"]
             decision, status = decide(manifest, index, readings)

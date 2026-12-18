@@ -15,20 +15,16 @@ def compile_repair(context: PreviewContext, inputs):
     if stage != "anchor-repair":
         raise ContractError("unknown_repair_stage")
     from podgen.writing.anchor_selection import AnchorChoices, AnchorRepairPlan
-    from podgen.writing.fact_review import FactFeedback
-    from podgen.writing.roles import EditorialFeedback, WriteOutput
+    from podgen.writing.fact_review import snapshot_model as fact_snapshot_model
+    from podgen.writing.reader_schema import snapshot_model
+    from podgen.writing.roles import WriteOutput
 
+    fact = any("support_labels" in row for row in inputs["feedback"]["findings"])
     feedback_model = (
-        FactFeedback
-        if any("support_labels" in row for row in inputs["feedback"]["findings"])
-        else EditorialFeedback
+        fact_snapshot_model(inputs["feedback"])
+        if fact
+        else snapshot_model(inputs["feedback"], revision_verification_contract=context.verification_pin)
     )
-    if "revision_scope" in inputs["feedback"]:
-        from podgen.writing.reader_schema import snapshot_model
-
-        feedback_model = snapshot_model(
-            inputs["feedback"], revision_verification_contract=context.verification_pin
-        )
     plan = AnchorRepairPlan.build(
         WriteOutput.model_validate(inputs["draft"]), feedback_model.model_validate(inputs["feedback"])
     )
@@ -41,7 +37,7 @@ def compile_repair(context: PreviewContext, inputs):
         else behavior.instructions("anchor-repair", materials.format).body
     )
     model = AnchorChoices
-    role_stage = "fact-review" if feedback_model == FactFeedback else "review"
+    role_stage = "fact-review" if fact else "review"
     name = "anchor_choices"
     references = context.references() if snapshot else preview_references(materials, context.projection)
     if references is not None:

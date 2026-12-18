@@ -1,11 +1,9 @@
 """Versioned model-facing semantics; persisted fields and historical schemas retain their identities."""
 
 from podgen.writing import ending_guidance
-from podgen.writing.fact_review import describe_schema as describe_fact_schema
 from podgen.writing.plan_review_descriptions import describe_plan_review, validate_schema_version
 from podgen.writing.planning_schema import planning_schema
 from podgen.writing.projection_versions import CURRENT, validate_version
-from podgen.writing.reader_schema import describe_reader
 
 from .reading_workflow import base_stage
 from .workflow import output_model
@@ -35,39 +33,17 @@ def response_schema(
     input_contract,
     *,
     projection_version=CURRENT,
-    reader_schema_version=None,
-    fact_schema_version=None,
-    revision_verification_contract=None,
     plan_review_schema_version=None,
     planning_ending_guidance=None,
     reading_audit_consistency_contract=None,
 ):
-    from podgen.writing.reading_audit import FACT_SCHEMA, READER_SCHEMA, RECHECK_SCHEMA
     from podgen.writing.reading_audit.registry import schema as audit_schema
 
-    if base_stage(stage) in ("reader-review", "fact-review") and (
-        reader_schema_version == READER_SCHEMA
-        or fact_schema_version == FACT_SCHEMA
-        or revision_verification_contract == RECHECK_SCHEMA
-    ):
+    if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_schema(stage, consistency_contract=reading_audit_consistency_contract)
-    from podgen.writing.revision import verification
-
     ending_guidance.validate(planning_ending_guidance, projection_version)
     validate_schema_version(plan_review_schema_version, projection_version)
-    if verification.applies(stage, revision_verification_contract):
-        return verification.schema(
-            revision_verification_contract, reader_schema_version=reader_schema_version
-        )
-
-    schema = output_model(
-        stage,
-        reader_schema_version=reader_schema_version,
-        fact_schema_version=fact_schema_version,
-        projection_version=projection_version,
-    ).model_json_schema()
-    if base_stage(stage) == "reader-review":
-        describe_reader(schema, reader_schema_version)
+    schema = output_model(stage, projection_version=projection_version).model_json_schema()
     schema = planning_schema(schema)
     validate_version(projection_version)
     definitions = schema.get("$defs", {})
@@ -99,7 +75,7 @@ def response_schema(
 
         describe_review(schema)
     ending_guidance.describe(schema, stage, planning_ending_guidance)
-    return describe_fact_schema(schema, base_stage(stage), fact_schema_version)
+    return schema
 
 
 def stage_schema(command, materials, stage, references, **options):

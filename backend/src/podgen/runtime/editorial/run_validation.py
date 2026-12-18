@@ -53,10 +53,7 @@ def validate(command, manifest, materials, *, compiler_version):
             projection_version=manifest_version(manifest),
             plan_review_schema_version=plan_review_version,
             planning_ending_guidance=ending_version,
-            reader_schema_version=manifest.get("reader_review_schema_version"),
-            fact_schema_version=manifest.get("fact_review_schema_version"),
             reading_audit_consistency_contract=manifest.get("reading_audit_consistency_contract"),
-            revision_verification_contract=manifest.get("revision_verification_contract"),
         ):
             raise Conflict("role_output_contract_changed")
     from .script_revision import validate_manifest as validate_revision_manifest
