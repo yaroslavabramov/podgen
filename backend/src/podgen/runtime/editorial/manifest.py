@@ -164,7 +164,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         role_instructions_versions=prompt_versions,
         **(
             {research_runtime.KEY: research_runtime.pin()}
-            if tools and tools["version"] == source_tool_contract.CURRENT_RESEARCH_VERSION
+            if tools
             else {}
         ),
         **({SOURCE_INSTRUCTIONS_KEY: source_variants} if source_variants else {}),
