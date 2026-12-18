@@ -8,6 +8,12 @@ The [recorded Snow script](../audio/fixtures/snow-accepted-v1/source.txt) has se
 
 All three Louvre recordings used a custom narrator asked to share his surprise and amusement. The setup changed both the voice and the writing assignment. The two explicit declarations of liking a detail in the last recording (17:26 and 24:04) were already present in the sequential draft. Neither occurred in the whole draft on that plan. Both variants used the same character and source reads, but the section targets and delivery differed. This comparison cannot isolate a cause. For a voice-only comparison keep the writing assignment fixed.
 
+### Louvre draft with the default narrator
+
+The six-section replay used the same model, approved plan, word targets, two document reads and three searches. Each section continued its own draft. The replay used the platform's thoughtful narrator with Puck and the production author's revised attribution guidance. Both changes ran together. The comparison covers drafts before review, with no synthesis.
+
+The original had 4,145 words and the replay had 4,129. Seven occurrences of the singular pronouns *ya* and *mne* fell to zero. Both declarations of liking a detail disappeared. The inspection scene lost several qualifications, but the exact phrase *po rasskazam* occurred four times across the draft, up from two. This measures one expression only. The research report offered two locations for the chest. The narrator repeated both, then asserted one within the same paragraph. The disputed location adds nothing to the inspector's near miss. By contrast, identifying who reported the demand for money matters because the defendant denied it. The remaining problem is deciding which disputed details belong in the story.
+
 ## Solo duration, 18 December
 
 The Louvre draft had 2,720 spoken words against a 3,300-word target. The reader

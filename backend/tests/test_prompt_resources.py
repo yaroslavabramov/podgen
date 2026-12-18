@@ -24,24 +24,29 @@ print(json.dumps([dossier.instructions(dossier.CURRENT)]))
     assert deployed[0] == dossier.instructions(dossier.CURRENT)
 
 
-def test_spoken_detail_guidance_reaches_writing_and_both_listener_passes(installed_package):
+def test_spoken_guidance_reaches_the_intended_roles(installed_package):
     script = """
 import json
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.prompts import composition
 
 profile = resolve_behavior()
-guidance = composition.read("spoken-detail.md").strip()
+detail = composition.read("spoken-detail.md").strip()
+attribution = composition.render("author.md#attribution").strip()
+assert detail and attribution
 roles = ("draft", "dual-revise", "reader-review", "revision-verification",
          "fact-review", "fact-verification", "plan", "plan-review")
-print(json.dumps([
-    [role for role in roles
-     if guidance in profile.instructions(role, fmt, sources=sources).body]
-    for fmt in ("solo", "dialogue") for sources in ("cards", "research")
-]))
+results = []
+for fmt in ("solo", "dialogue"):
+    for sources in ("cards", "research"):
+        bodies = {role: profile.instructions(role, fmt, sources=sources).body for role in roles}
+        results.append([[role for role, text in bodies.items() if guidance in text]
+                        for guidance in (detail, attribution)])
+print(json.dumps(results))
 """
-    for roles in deployed_python(installed_package, script):
-        assert roles == ["draft", "dual-revise", "reader-review", "revision-verification"]
+    for detail_roles, attribution_roles in deployed_python(installed_package, script):
+        assert detail_roles == ["draft", "dual-revise", "reader-review", "revision-verification"]
+        assert attribution_roles == ["draft", "dual-revise"]
 
 
 SNAPSHOT = """
