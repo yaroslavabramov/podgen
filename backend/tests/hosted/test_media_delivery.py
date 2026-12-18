@@ -150,7 +150,7 @@ def test_two_streams_share_no_access_and_abort_after_revocation_or_disconnect(
     guest = workspace(db, repo.objects, secret)
     change(owner, guest.initiator_id, MemberChange(expected_revision=0, role="viewer"))
     viewer = workspace(db, repo.objects, secret, owner.project)
-    streams, metadata, repeated_roles = [], [], []
+    streams, repeated_roles = [], []
     original, start = repo.objects.open_range, Barrier(2)
 
     @contextmanager
@@ -174,8 +174,6 @@ def test_two_streams_share_no_access_and_abort_after_revocation_or_disconnect(
         assert not grant.graph.nodes
 
     def track(conn, cursor, sql, *args):
-        if "WITH RECURSIVE runtime_reach" in sql:
-            metadata.append(sql)
         if "SELECT role FROM project_members" in sql:
             repeated_roles.append(sql)
 
@@ -186,7 +184,7 @@ def test_two_streams_share_no_access_and_abort_after_revocation_or_disconnect(
     finally:
         event.remove(db.engine, "before_cursor_execute", track)
     assert not repeated_roles
-    assert len(metadata) == 2 and len(streams) == 2 and all(stream.closed for stream in streams)
+    assert len(streams) == 2 and all(stream.closed for stream in streams)
 
     async def disconnected(message):
         if message["type"] == "http.response.body":

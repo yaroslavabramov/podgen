@@ -39,36 +39,19 @@ class RuntimeFacts:
     def reset(self):
         self.rows, self.references, self.missing = {}, {}, set()
         self.semantic_sources = {}
-        self.checked_provenance = set()
-        self.bound_artifacts = set()
 
     def prefetch(self, project, references, *, blob_keys=()):
         self._closure(project, [reference.record_id for reference in references], blob_keys=blob_keys)
 
     def require(self, repo, project, references, *, blob_keys=(), use_bindings=False, reader=None):
-        from .private_journal.semantic_access import authorize_closure
-
-        # Compilation must walk every edge so it can emit complete resources.
-        # A normal evaluation read can discharge matching edges from a live set.
-        deferred = self._closure(
-            project,
-            [reference.record_id for reference in references],
-            blob_keys=blob_keys,
-            reader=reader,
-            defer_artifacts=use_bindings,
-        )
-        authorize_closure(repo, self, project, references, artifacts=deferred)
-        if deferred:
-            self.artifacts.expand(
-                ref.revision_id for ref in deferred if (project, ref) not in self.bound_artifacts
-            )
+        self._closure(project, [reference.record_id for reference in references], blob_keys=blob_keys, reader=reader)
 
     def row(self, project, reference):
         self._closure(project, [reference.record_id])
         row = self.rows.get((project, reference.record_id))
         return row if row is not None and row["record_kind"] == reference.record_kind else None
 
-    def _closure(self, project, identities, *, blob_keys=(), defer_artifacts=False, reader=None):
+    def _closure(self, project, identities, *, blob_keys=(), reader=None):
         from .runtime_frontier import load
 
         if self.publication is not None:
@@ -102,7 +85,6 @@ class RuntimeFacts:
                     self.references[key] = node.references
                     loaded.add(identity)
                     cached.add(identity)
-                    pending.update(ref.record_id for ref in node.references if isinstance(ref, RuntimeRef))
             if not unknown:
                 continue
             known = {identity for owner, identity in self.rows if owner == project}
@@ -114,26 +96,22 @@ class RuntimeFacts:
                 self._accept(row)
                 header, references = self.rows[key], self.references[key]
                 found.add(row["record_id"])
-                pending.update(ref.record_id for ref in references if isinstance(ref, RuntimeRef))
                 if graph is not None and self.cache_writes:
                     graph.remember(header, references)
             loaded.update(found)
             self.missing.update((project, identity) for identity in unknown - found)
         # Live blob/role/privacy facts are loaded into this snapshot only, even
         # when every immutable runtime edge came from the invocation owner.
-        artifacts, blob_keys = set(), set(blob_keys)
+        blob_keys = set(blob_keys)
         for identity in loaded:
             references = self.references[project, identity]
-            artifacts.update(ref for ref in references if isinstance(ref, ArtifactRef))
             blob_keys.update(ref.storage_key for ref in references if isinstance(ref, BlobRef))
         self._live_facts(project, cached, blob_keys, reader)
         if reader is not None:
             # A cached acquisition checkpoint can have no mutable runtime
             # edges. Establish membership before reading even its artifacts.
             reader.repo.authorize_project(self.tx, project)
-        if not defer_artifacts:
-            self.artifacts.expand(ref.revision_id for ref in artifacts)
-        return artifacts if defer_artifacts else None
+
 
     def _accept(self, row):
         key = row["project_id"], row["record_id"]

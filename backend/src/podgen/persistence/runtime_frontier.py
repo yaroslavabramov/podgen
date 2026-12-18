@@ -1,4 +1,4 @@
-"""One indexed metadata closure; successful loading is never an access decision."""
+"""Metadata and direct references of requested runtime records; loading is never an access decision."""
 
 from uuid import UUID
 
@@ -18,24 +18,8 @@ def sources(predicate):
     """
 
 
-# UNION bounds cycles by identity. The caller still validates every typed edge,
-# principal, audience and active-path cycle through ScopeAccess before returning.
-# Already loaded nodes have complete snapshot-local closures and need no reload.
 SQL = f"""
-WITH RECURSIVE runtime_reach(record_id) AS (
-    SELECT unnest(CAST(:ids AS uuid[]))
-    UNION
-    SELECT edge.target_record_id
-    FROM runtime_reach parent
-    -- Probe one parent at a time. After ANALYZE a flat join can scan all
-    -- project edges at every depth and recheck the owner for each child.
-    CROSS JOIN LATERAL (
-        SELECT a.target_record_id FROM runtime_runtime_refs a
-        WHERE a.project_id=:p AND a.record_id=parent.record_id AND a.read_required
-          AND NOT(a.target_record_id=ANY(CAST(:known AS uuid[])))
-        OFFSET 0
-    ) edge
-)
+WITH runtime_reach(record_id) AS (SELECT unnest(CAST(:ids AS uuid[])))
 SELECT r.project_id,r.record_id,r.record_kind,r.audience,r.reference_policy,
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'artifact_id',a.artifact_id,'revision_id',a.revision_id,'kind',a.kind))

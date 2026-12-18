@@ -1,9 +1,7 @@
 """Match local references to the immutable sources of a writing run."""
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.persistence.database import json_text, one
-
-from .live import authorized_in_snapshot, decision, verify_decision
+from podgen.persistence.database import json_text
 
 # Both dimensions are bounded. Keep lookup on the resource's owner, typed
 # identity, project and exact requested set, even for generic prepared plans.
@@ -32,22 +30,3 @@ def match_params(sets, refs):
 def candidates(refs):
     # Blob reads have their own audience and byte classification checks.
     return tuple(ref for ref in refs if isinstance(ref, (ArtifactRef, RuntimeRef)))
-
-
-def authorize_with_artifacts(repo, tx, project, requests, references):
-    """A live decision suffices only for matching edges, never speculative data."""
-    pending = [req for req in requests if not authorized_in_snapshot(repo, tx, project, req)]
-    refs = tuple(references)
-    sql, params = COVERED, dict(p=project)
-    if pending:
-        access, params = decision(repo, project, pending)
-        sql = f"SELECT a.*,b.covered FROM ({access}) a CROSS JOIN ({COVERED}) b"
-    row = one(
-        tx,
-        sql,
-        **params,
-        **match_params(requests, refs),
-    )
-    if pending:
-        verify_decision(repo, tx, project, pending, row)
-    return {(project, refs[position - 1]) for position in row["covered"]}
