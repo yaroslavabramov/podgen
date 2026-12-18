@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Discriminator, Field, JsonValue, Tag, model_validator
+from pydantic import Discriminator, Field, JsonValue, Tag, field_validator, model_validator
 
 from podgen.domain.contracts.common import ArtifactRef, Contract, Text
 
@@ -37,9 +37,9 @@ class LineResearchProfile(Contract):
 
     provider: Literal["line-research"] = "line-research"
     version: Literal["line-research/1", "line-synthesis/1"] = LINE_QUOTATIONS
-    model: Literal["gpt-6.1-terra"] = "gpt-6.1-terra"
-    reasoning_effort: Literal["medium"] = "medium"
-    search_context_size: Literal["low"] = "low"
+    model: Text = "gpt-6.1-terra"
+    reasoning_effort: Literal["low", "medium", "high"] = "medium"
+    search_context_size: Literal["low", "medium", "high"] = "low"
     credential_env: Text = "OPENAI_API_KEY"
     max_passes: int = Field(default=3, ge=1, le=5)
     max_turns_per_pass: int = Field(default=12, ge=2, le=40)
@@ -48,6 +48,15 @@ class LineResearchProfile(Contract):
     window_chars: int = Field(default=12000, ge=2000, le=40000)
     max_output_tokens: int = Field(default=24000, ge=2000, le=64000)
     request_timeout_seconds: float = Field(default=600, ge=1, le=1800)
+
+    @field_validator("model")
+    @classmethod
+    def _priced(cls, value):
+        from podgen.domain.cost_budget import RATES
+
+        if RATES.get(value, {}).get("provider") != "openai" or "web_search_call" not in RATES[value]:
+            raise ValueError("line_research_requires_priced_openai_search_model")
+        return value
 
 
 def _provider(value):

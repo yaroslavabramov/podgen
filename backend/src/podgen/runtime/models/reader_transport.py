@@ -6,14 +6,12 @@ from podgen.writing.model_policy import base_stage
 KEY = "reader_response_transport"
 VERSION = "openai-reader-background/1"
 POLICY_PERMISSION = "temporary_background_responses"
-MODEL = "gpt-6.1-terra"
 
 
 def _eligible(stage, profile):
     return (
         base_stage(stage) == "reader-review"
         and profile.provider == "openai"
-        and profile.model_revision_or_alias == MODEL
         and profile.generation_parameters.get("store") is False
         and profile.generation_parameters.get("background") is False
     )

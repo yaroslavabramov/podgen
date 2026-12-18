@@ -106,36 +106,10 @@ class BehaviorProfile:
         return assignment.listener_profile or "General listeners; no prior topic knowledge is assumed."
 
     def validate_model(self, stage, profile):
-        from podgen.writing import plan_editing
-
-        from ..model_policy import base_stage
-
-        kind = plan_editing.role(base_stage(stage))
-        model = {
-            "draft": "claude-opus-5-5",
-            "revise": "claude-opus-5-5",
-            "plan": "gpt-6.1-sol",
-            "plan-revise": "gpt-6.1-sol",
-        }.get(kind, "gpt-6.1-terra")
+        """Any supported provider profile may run a stage; the profile owns model and limits."""
         from ..model_policy import validate_profile
 
-        provider = "anthropic" if model == "claude-opus-5-5" else "openai"
-        if profile.provider != provider:
-            raise ContractError("behavior_model_profile_mismatch", stage)
         validate_profile(profile, "review" if stage == "anchor-repair" else stage)
-        if (
-            profile.model_revision_or_alias != model
-            or profile.output_limit != 24576
-            or profile.context_limit != 200000
-            or profile.generation_parameters
-            != {
-                "reasoning": {"effort": "medium"},
-                "text": {"verbosity": "high"},
-                "store": False,
-                "background": False,
-            }
-        ):
-            raise ContractError("behavior_model_profile_mismatch", stage)
 
 
 def resolve_behavior(name=None):

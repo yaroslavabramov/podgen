@@ -84,7 +84,7 @@ def priced_reader(repo, project):
     reference = create_profile(
         repo,
         project,
-        model=reader_transport.MODEL,
+        model="gpt-6.1-terra",
         context_limit=200000,
         output_limit=512,
         reasoning_effort="low",
@@ -107,7 +107,7 @@ def priced_reader(repo, project):
     manifest = dict(
         command=command_payload(command),
         stages=[stage],
-        **{reader_transport.KEY: version, cost_budget.KEY: cost_budget.policy([reader_transport.MODEL])},
+        **{reader_transport.KEY: version, cost_budget.KEY: cost_budget.policy(["gpt-6.1-terra"])},
     )
     journal.create_run(command, manifest)
     request = response_request(

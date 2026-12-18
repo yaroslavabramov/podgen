@@ -43,7 +43,6 @@ def create_profile(
         raise ValueError("background_requires_explicit_store")
     if allow_reader_background and (
         provider != "openai"
-        or model != reader_transport.MODEL
         or background
         or store
         or roles is not None
