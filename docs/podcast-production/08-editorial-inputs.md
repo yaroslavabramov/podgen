@@ -1,6 +1,6 @@
 # Inputs for writing and review
 
-The `editorial-role-packets/1` contract describes how Podgen compiles role-specific tasks from complete saved material. The archive retains the full inputs and exact model request. The role sees the information needed for its decision. [Writing behavior profiles](writing-behavior-profiles.md) describe version selection. [Research tools](research-materials-runtime.md) describe the hosted-report path.
+The `editorial-role-packets/1` contract describes how Podgen compiles role-specific tasks from complete saved material. The archive retains the full inputs and exact model request. The role sees the information needed for its decision. [Writing runs](writing-behavior-profiles.md) describe the stages. [Research tools](research-materials-runtime.md) describe the hosted-report path.
 
 ## Inputs and identity
 

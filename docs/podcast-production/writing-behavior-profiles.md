@@ -1,6 +1,6 @@
 # How a writing run works
 
-A writing run starts with an assignment, a dossier and four model-profile references. The behavior profile determines the instructions, schemas and handoffs. `production/1` is the default for the ordinary writing CLI. Model references determine which provider serves each role. The Snow evaluation used Sol for planning, Opus for writing and Terra for the reviews. [Writing CLI](../../backend/WRITING-EVALUATION.md)
+A writing run starts with an assignment, a dossier and four model-profile references. The `production/1` behavior profile determines the instructions, schemas and handoffs. Model references determine which provider serves each role. The Snow evaluation used Sol for planning, Opus for writing and Terra for the reviews. [Writing CLI](../../backend/WRITING-EVALUATION.md)
 
 | Stage | Input and decision |
 | --- | --- |
@@ -18,6 +18,6 @@ The draft author, rewrite author and fact reviewer can search and read sources p
 
 ## Reproducibility and cache
 
-A new run records the behavior profile, exact instructions, schemas, source inputs and model profiles in its manifest. Saved preview and resume use those pins. The research CLI exposes historical behavior profiles for controlled comparisons.
+A new run records the behavior profile, exact instructions, schemas, source inputs and model profiles in its manifest. Saved preview and resume use those pins. `production/1` is the only profile; experiments change its prompts or model profiles and compare the resulting runs.
 
 The adapter places reusable material at the beginning of the request. For rewrites this can include the plan's source passages and, for a whole-script rebuild, the accepted plan. The current script, required edits and newly supplied evidence follow. Drafting uses a different instruction and schema. The review roles have their own prefixes. Provider cache reuse depends on the role, request, provider and timing. Inspect cache creation, cache reads and ordinary input in the actual usage record.

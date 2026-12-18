@@ -78,7 +78,7 @@ SourceFamilyAssessment.payload = {
 2. Extract a readable representation with a pinned profile. A login page, publisher shell or maintenance notice can have plenty of text while providing no article. Record the reason and the available fallback.
 3. For a scan, retain the relation to the page image and mark OCR uncertainty. For HTML, retain meaningful structure such as a table’s caption, column labels and units. An excerpt stripped of a denominator can reverse a conclusion.
 4. Index the representation with the versioned extraction and retrieval settings. Search results are navigation. Reading an exact passage creates the evidence receipt that can accompany a judgment.
-5. If the source changes, keep the old revision and reopen affected conclusions against the new one. Respect access withdrawal in search, previews, model payloads and exports.
+5. If the source changes, keep the old revision and reopen affected conclusions against the new one. Respect workspace isolation in search, previews, model payloads and exports.
 
 The implementation separates [document acquisition](source-acquisition-runtime.md), [source search](source-search.md) and the [model-facing reading tools](research-materials-runtime.md). In a hosted research report, a provider citation establishes that a link was reported. Direct passages come from what Podgen could actually retain and read.
 

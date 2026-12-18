@@ -38,13 +38,13 @@ usage without reopening a superseded attempt.
 1. Estimate the serialized request locally with tiktoken (o200k_base). This
    estimate guides conversation rotation and reserves input cost. It is not
    provider usage. Both adapters submit directly with an output limit.
-2. The transaction that records submission checks the episode, input bindings,
+2. The transaction that records submission checks the episode, project role,
    live delivery, spending switch and budget including the pending reservation.
    A request may cost more than estimated, particularly with provider-side tools.
    Actual usage determines the remaining budget for the next call.
 3. PostgreSQL enforces unique dispatch identities. Commit before network I/O.
    A lost acknowledgement leaves a visible unresolved submission. Resume
-   can retrieve an identified response or use an explicit recovery action.
+   retrieves an identified response or retries within the technical limit.
 4. A priced response replaces the reservation for that operation. A definite
    rejection releases it. Missing price information keeps the prior exposure.
    A late response can settle an old operation while its replacement stays active.
@@ -53,8 +53,8 @@ usage without reopening a superseded attempt.
    results can be used on restart without calling the tool again.
 
 The API authorizes workspace roles and interrupts pending and active jobs on
-revocation. The worker checks delivery ownership. Private storage still checks
-input bindings and withdrawals. See [input ownership](current-execution-state.md),
+revocation. The worker checks that its command is still running. See
+[run inputs](current-execution-state.md#run-inputs),
 [budget recovery](input-budget-recovery.md) and [technical recovery](technical-recovery.md).
 
 ## Deployment and export
@@ -69,8 +69,9 @@ The API reads published results. Only workers and restore operators can read
 private writing records and provider bytes. Migration 0073 removes redundant
 validation certificates for published scripts. Submission flags,
 failure codes, response record IDs and required reservations are part of each new step descriptor.
-Migration 0074 keeps one row per admitted resource, converts older runtime
-links and withdrawals to step references and removes the input set history.
+Migration 0074 keeps one row per admitted resource and removes the input set
+history. Migration 0077 replaces the evaluator role and audience with owner
+access to a private archive. Migration 0078 removes source withdrawals.
 Migration 0075 keeps existing document links and removes the acquisition
 trigger, duplicate JSON references and redundant request hashes.
 Start new runs after upgrading. Prior development runs lack this state.

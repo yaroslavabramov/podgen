@@ -12,9 +12,16 @@ covers decisions and checks that require a real deployment.
 
 - [x] Store role and turn state with their results and reported usage.
 - [x] Bind sources when admitted to a run. Resume from the last input
-  saved for each step. Keep withdrawal checks scoped to the requested work.
+  saved for each step.
 - [x] Authenticate workspace actions in the API. Keep worker input references
   and private storage scoped to the admitted job.
+- [x] Keep one queue: the web command row owns job status; Procrastinate delivers
+  it through its public API. Retry refused or unacknowledged requests on resume.
+- [x] Check access per record (role, private archive, catalog publication) and
+  collect run dependencies with one recursive query. No source withdrawals or
+  evaluator audience. [Measurements](../../evals/reports/hosted.md#simplified-architecture)
+- [x] Keep only the production writing path (`production/1`, projection V9,
+  independent readings).
 - [ ] Verify a complete order with real providers and the deployment's object
   store before release. Exercise interruption, resumption, playback and acceptance.
 
@@ -37,8 +44,7 @@ account, storage, queue and provider limits work together.
   current creator-only filters on shows and episode runs explicitly. Preserve
   the initiating actor for audit. Test two users in one workspace and two
   unrelated workspaces, including direct IDs, history, samples, downloads,
-  queued jobs and membership withdrawal. A customer role must never imply
-  internal evaluator access.
+  queued jobs and membership removal. Private archives stay owner/operator only.
 - [x] **B3. Share storage across hosts.** Use the existing S3 adapter for hosted
   objects. Replace local path assumptions for audio, previews and voice samples
   with authorized range reads. Verify checksums and revision binding. Define
@@ -79,11 +85,11 @@ account, storage, queue and provider limits work together.
 
 | Milestone | Objective and evidence |
 | --- | --- |
-| M0 — Contracts and measurement | Durable identity, frozen evaluation cases, reproducible requests and separation of evaluator-only data. |
+| M0 — Contracts and measurement | Durable identity, frozen evaluation cases and reproducible requests. Reference answers stay out of generation inputs. |
 | M1 — Whole-episode quality | Compare complete scripts and actual audio from the same expert dossier. Calibrate the reviewers and evaluate the findings against human listening. |
 | M2 — Independent production | Start from a topic, perform research, repair substantive gaps and produce an episode with the same access granted to the baseline. |
 | M3 — Reliable user workflow | Exercise revisions, cancellation, resume, review, playback and export through real application boundaries. |
-| M4 — Qualification | Establish which languages, formats, durations, models and voices pass the agreed criteria on held-out cases. Exercise access withdrawal and restore. |
+| M4 — Qualification | Establish which languages, formats, durations, models and voices pass the agreed criteria on held-out cases. Exercise membership removal and restore. |
 | M5 — Cutover | New work selects qualified profiles, old work remains reproducible, and rollback is tested against in-flight runs. |
 
 | Package | Responsibility and exit criterion |
@@ -99,7 +105,7 @@ account, storage, queue and provider limits work together.
 | WP-09 | Durable execution. Retry and cancellation preserve paid work, exact bindings and one adopted outcome under concurrency. |
 | WP-10 | Release and invalidation. Assemble one compatible version set and re-evaluate current eligibility after later changes. |
 | WP-11 | User interface. A user can request an episode, inspect progress, listen, request a correction and export it without managing agents. |
-| WP-12 | Operations and isolation. Exercise withdrawal, deletion, restart, backup, restore and project isolation. |
+| WP-12 | Operations and isolation. Exercise membership removal, deletion, restart, backup, restore and project isolation. |
 | WP-13 | Qualification. Establish final quality, cost, reliability and supported combinations on held-out episodes. |
 | WP-14 | Cutover. Rehearse rollout and rollback with old and new saved operations. |
 
@@ -144,7 +150,7 @@ Record the baseline, exact configuration, all attempts, relevant cost and resour
 | AC-14 | Crashes around upload, transaction commit, integration and acceptance recover without dangling references or duplicate chapters. |
 | AC-15 | Cancellation, UI reconnect and resume respect mutation identity and prevent late adoption. |
 | AC-16 | Editing the script or policy during release assembly cannot produce a mixed-version release. |
-| AC-17 | Withdrawing evaluator annotations or private originals also removes them from prompts, retrieval, exports and restored systems. |
+| AC-17 | Reference answers and private originals never enter prompts, retrieval or exports of other workspaces. |
 | AC-18 | Blind listeners compare the dialogue alternatives on equal briefs, dossiers and plans, including a professional reference where possible. |
 | AC-19 | A user can listen, correct and export a complete episode in each advertised language and format. |
 | AC-20 | Deploy, outage, restore and rollback preserve the user's original intent, entitlement and pinned behavior. |

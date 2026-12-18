@@ -32,7 +32,7 @@ checks and a per-process CSRF token protect local actions.
    cancel a submitted operation. Interrupted jobs need explicit resumption.
 4. Implement the shell, library, show editor, composer, episode tabs and account.
 5. Bind actual WAV playback, findings, repairs, acceptance and downloads to the
-   exact episode revision. Serve media with HTTP ranges and fresh authorization.
+   exact episode revision. Serve media with HTTP ranges and a role check per request.
 6. Check API authorization, concurrency, restart and idempotency; check UI empty,
    error, pending, ready and accepted states; compare desktop/mobile to prototype.
 7. Record measurements, checks and remaining gaps here; commit only owned files.
@@ -215,10 +215,8 @@ positions come only from the current master's saved script timeline; missing
 positions remain absent. Editorial act/chapter timestamps are not invented from
 planned durations. Archived masters without that timeline remain playable.
 
-Input expansion is constraint metadata, not a new model-use grant. Binding and
-admission authorize all generation conditions in the same transaction.
-Revocation still closes reads. No source classification or
-archived request is changed to make an episode displayable.
+Input expansion is constraint metadata, not a new model-use grant. No archived
+request is changed to make an episode displayable.
 
 ### One-click episode launch and episode-specific host roles
 

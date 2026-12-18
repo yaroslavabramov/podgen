@@ -14,7 +14,7 @@ uv run --directory backend python -m podgen.retrieval prepare
 uv run --directory backend python -m podgen.retrieval check
 ```
 
-The bundled PostgreSQL 17 service includes pgvector. An external database needs that extension installed and permission to enable it. Migrations 0019 and 0020 introduced the projection and its withdrawal rules. The derived index can be rebuilt from retained source data.
+The bundled PostgreSQL 17 service includes pgvector. An external database needs that extension installed and permission to enable it. Migrations 0019 and 0020 introduced the projection. The derived index can be rebuilt from retained source data.
 
 `prepare` downloads roughly 270 MB of pinned models and tokenizers. It verifies each SHA-256 before atomic publication. Set `PODGEN_SEARCH_CACHE` to override the cache at `~/.cache/podgen/source-search/models`. The filesystem cache holds model assets. Source text and vectors stay in project-scoped storage. Local inference uses the E5 multilingual small encoder and the mMARCO multilingual MiniLM reranker. [Encoder](https://huggingface.co/intfloat/multilingual-e5-small) · [ONNX conversion](https://huggingface.co/Xenova/multilingual-e5-small) · [Reranker](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1)
 
@@ -46,4 +46,4 @@ The original bounded profile admits at most 64 primary documents, two million so
 
 ## Verification
 
-Database integration tests cover PostgreSQL/pgvector, scope across all branches, Russian FTS, project isolation, atomic publication, withdrawal and concurrent indexing. Offline tests exercise exact previews, byte limits, pagination, interrupted installations and resume of an unfinished tool without resubmitting to the model. Search quality requires separate queries against real source material and negative controls. [Integration tests](../../backend/tests/test_source_search_index.py) · [Offline search tests](../../backend/tests/test_hybrid_source_search.py) · [Tool runtime](../../backend/tests/test_source_tool_runtime.py)
+Database integration tests cover PostgreSQL/pgvector, scope across all branches, Russian FTS, project isolation, atomic publication and concurrent indexing. Offline tests exercise exact previews, byte limits, pagination, interrupted installations and resume of an unfinished tool without resubmitting to the model. Search quality requires separate queries against real source material and negative controls. [Integration tests](../../backend/tests/test_source_search_index.py) · [Offline search tests](../../backend/tests/test_hybrid_source_search.py) · [Tool runtime](../../backend/tests/test_source_tool_runtime.py)

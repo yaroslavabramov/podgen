@@ -61,11 +61,11 @@ The original HTTP body and acquisition record are saved first. The record captur
 
 The worker saves the downloaded bytes and extracted text separately. A retry can reuse either completed step. It publishes the source revision, metadata, extractor profile, representation and outcome together. A failed publication leaves the downloaded bytes and extracted text available for a retry. Explicit re-extraction reads the saved original without a network request.
 
-The artifact writer batches distinct dependency references and verifies subtype, lineage, current access, withdrawal and publication policy. Replaying an immutable revision leaves its links intact. Blob and selector checks are prepared outside SQL. A byte descriptor establishes content identity. Authorization is checked again at publication. [Blob publication](blob-publication.md)
+The artifact writer batches distinct dependency references and verifies subtype, lineage, current access and publication policy. Replaying an immutable revision leaves its links intact. Blob and selector checks are prepared outside SQL. A byte descriptor establishes content identity. Authorization is checked again at publication. [Blob publication](blob-publication.md)
 
 Empty or whitespace-only extractor output is an extraction failure. The original bytes and failure outcome are retained without publishing an empty text blob or representation. Configured fallbacks still run; a terminal unavailable source does not abort the corpus.
 
-All new original and extracted-byte receipts check publication rights inside the locked receipt transaction. Bytes whose SHA is private to the technical archive are never included in project-visible receipts or representations. An unpublishable original becomes a durable failed-fetch outcome without body/SHA references; unpublishable derived text becomes an extraction-failure outcome retaining its accessible original. Both allow configured fallbacks and reuse their saved outcomes on retry. Project membership loss, byte revocation and inaccessible retained inputs remain fatal. No private-byte protection is removed.
+All new original and extracted-byte receipts check the writer's project role inside the locked receipt transaction. Membership loss is fatal.
 
 MediaWiki responses, Jina responses, discovered PDFs and browser captures each have their own acquisition record and bytes. The result distinguishes technical availability, an unconfirmed document and a failed extraction. Check diagnostics for login or consent pages, challenges, publisher shells and error responses. A successful read can still describe an incomplete or factually incorrect document.
 

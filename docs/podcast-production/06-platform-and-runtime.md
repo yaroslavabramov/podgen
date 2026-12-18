@@ -15,7 +15,7 @@ A stable artifact identity groups immutable revisions. The project and actor det
 
 ## Manifests, admission and delivery
 
-A task manifest declares its initial authorized inputs, model, tools, schema and purpose. When research discovers a new document, record the chain that admits it and derive the next manifest from the previous one. Access is checked again immediately before the external request. A tool result on disk becomes a model-visible receipt only when it actually enters the dispatched request.
+A task manifest declares its initial authorized inputs, model, tools, schema and purpose. When research discovers a new document, record it as a run input with its dependencies. The worker checks the delivery, spending switch and budget immediately before the external request. A tool result on disk becomes a model-visible receipt only when it actually enters the dispatched request.
 
 ```text
 InputAdmissionRecord = {
@@ -78,16 +78,16 @@ ModelInvocation = {
 }
 ```
 
-The [writing state and archive guide](execution-journal.md) is the implementation reference for intents, counted requests, provider receipts, tool results and provider usage. The [budget contract](input-budget-recovery.md) separates provider count receipts, reservations, actual token/cache charges and the authorization to increase a refused limit. [Technical recovery](technical-recovery.md) describes eligible operator actions.
+The [writing state and archive guide](execution-journal.md) is the implementation reference for intents, provider receipts, tool results and provider usage. The [budget contract](input-budget-recovery.md) separates local estimates, reservations, actual token/cache charges and the authorization to increase a refused dollar limit. [Technical recovery](technical-recovery.md) describes automatic retries on resume.
 
-The [current execution-state contract](current-execution-state.md) defines the
-private journal's atomic current descriptors and fresh historical authorization.
+The [current execution-state contract](current-execution-state.md) defines
+access, run inputs and the saved step state.
 
 ## Invalidation and reuse
 
 A new document, corrected script or changed policy affects specific dependents. Preserve historical lineage separately from active semantic dependencies. The subject owner decides how a replacement changes the material. Runtime access rules and publication eligibility still apply even when an editorial dependency is removed.
 
-A search index can share immutable computations by content and configuration. Its project memberships and authorization must remain independent. Batch reads inside a bounded operation; preserve fresh authorization at public reads and external actions. [Reusable source index](reusable-source-index.md) and [full-operation persistence](full-operation-persistence.md) specify the boundaries.
+A search index can share immutable computations by content and configuration within a project. Batch reads inside a bounded operation. [Reusable source index](reusable-source-index.md) and [full-operation persistence](full-operation-persistence.md) specify the boundaries.
 
 ## Deployment and acceptance
 

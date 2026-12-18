@@ -2,7 +2,7 @@
 
 `Repository.save_blob` owns authorization and database publication. The object store owns immutable bytes and storage integrity. `blob_staging` owns one temporary file for the operation; it reads the caller's stream once, in 1 MiB blocks, and verifies any supplied SHA256/length before network I/O. Temporary files are removed on normal completion and exceptions.
 
-The repository checks membership before reading a caller’s stream. Internal batches already hold their bytes in memory and stage them in private temporary files. Filesystem staging uses the store root, so staging alone cannot create a project directory. Both paths check current membership, evaluator classification and revocation after staging. It looks up `(project, SHA256, media type)` before uploading. After storage work it checks authorization again before publishing or returning the handle. No S3 call runs inside a database transaction. Full reads verify the original SHA256. Audio ranges verify the aligned blocks described below.
+The repository checks membership before reading a caller’s stream. Internal batches already hold their bytes in memory and stage them in private temporary files. Filesystem staging uses the store root, so staging alone cannot create a project directory. Both paths check current membership after staging. It looks up `(project, SHA256, media type)` before uploading. After storage work it checks authorization again before publishing or returning the handle. No S3 call runs inside a database transaction. Full reads verify the original SHA256. Audio ranges verify the aligned blocks described below.
 
 New keys contain project, complete content SHA256 and complete media-type SHA256. Existing database references, including historical random S3 keys and filesystem paths, remain unchanged. Content identity never confers access. A different project or media type has its own key and database row.
 
@@ -43,9 +43,8 @@ completion and abort. Reserve version restoration and deletion for operators.
 The API accepts an episode revision, completed audition or approved catalog
 identity. It resolves the exact linked recording on the server. Permission to
 read one recording never grants storage access to its other inputs. Each response
-can reuse immutable runtime links. Session, membership, publication, revision
-and source withdrawals are checked again after storage reads before releasing
-audio. An interruption or a failed check closes the object stream. Clients can
+can reuse immutable runtime links. Session, membership, publication and revision are
+checked again after storage reads before releasing audio. An interruption or a failed check closes the object stream. Clients can
 resume with a new authorized range request and the original strong ETag.
 
 Staging computes SHA256 for each aligned 256 KiB audio block. The original blob

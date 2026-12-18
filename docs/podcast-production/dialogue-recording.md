@@ -51,7 +51,7 @@ Recording limits: number of turns, a cost ceiling, and per-response token limits
 
 ## Persistence, retries and accounting
 
-- Each request is a durable physical turn of the `draft` invocation, with its own request, count receipt, provider response and usage. Prepared and discarded paragraphs remain in the teller's response; only spoken ones enter the conversation.
+- Each request is a durable physical turn of the `draft` invocation, with its own request, provider response and usage. Prepared and discarded paragraphs remain in the teller's response; only spoken ones enter the conversation.
 - A rerun rebuilds the conversation from the saved turns; a submitted turn reuses its archived response, so completed paid work is not repeated. An uncertain turn outcome is resolved like other stages, never by resubmission.
 - The finished recording is the `draft` output record (`writing-evaluation-output-v1`) with the `ShowHosts` revision and the accepted plan reference. A material continuation revises that saved recording and does not record again.
 - Recording cost counts against the episode budget together with the writing stages; the episode report shows it on its own line.

@@ -96,7 +96,7 @@ Rerunning publication skips withdrawn keys before budgeting. Once a complete
 batch succeeds, the catalog links each approved native listening copy without
 copying audio to tenant projects. Existing and new workspaces use these links
 immediately. Every playback request rechecks the caller, the publisher's role,
-the exact recording binding and withdrawals. Personal previews and unreleased
+the exact recording binding and catalog revocations. Personal previews and unreleased
 operator samples remain private.
 
 ## Language and host count

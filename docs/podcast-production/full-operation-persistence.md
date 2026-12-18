@@ -8,14 +8,14 @@ boundaries to audit the [hosted journey](../../evals/reports/hosted.md#cost-of-o
 | --- | --- | --- |
 | Sign in and browse | Current session and workspace grant per HTTP request | Read the requested page and active command. No workspace provisioning on a repeat read. |
 | Order and retry | Show revision, preset, actor and request hash | Persist the checked command once. Owners and editors can generate. Viewers can read. |
-| Take work | Running command row and its delivery ID | Validate current membership, original consent and operator limits. No authorization survives an external wait. |
+| Take work | Running command row and its delivery ID | Validate current membership, original consent and operator limits. |
 | Submit research | Immutable approved commission and one provider job | Preserve intent before sending. Recover a known job by ID. Never resubmit an unknown outcome. |
 | Observe research | Provider job, active delivery and next wake time | One status GET. Preserve the response. While pending, release capacity with the same production revision. Advance once on completion. A failed reply must not replace the last valid job. |
 | Extend the evidence | Pending tool request, ordered admissions and child result | Process the new answer once, preserve its source bindings and continue the interrupted turn. Do not restart completed model work. |
-| Generate and review | Frozen run inputs, stage cursor and exact receipts | Check current rights before each action. Count a bound request once. Reuse the committed request and results in the active operation. Reopen archives on recovery. |
+| Generate and review | Frozen run inputs, stage cursor and exact receipts | Check the delivery, spending switch and budget before each paid call. Reuse the committed request and results in the active operation. |
 | Render, verify, repair | Accepted script, utterance and master identities | Reuse completed parts and charge only new work. Capture partial responses. Publish no incomplete master. |
-| Accept and play | Current master, checksums and live resource dependencies | Acceptance must not re-render. Resolve the named revision, verify the requested blocks and reauthorize after I/O. No reconstruction of the editorial process. |
-| Interrupt and reconcile | Original command and delivery ID, grant revision and provider receipts | Record late receipts, refuse stale publication, block uncertain requests and recover explicit retries from the last committed boundary. |
+| Accept and play | Current master and checksums | Acceptance must not re-render. Resolve the named revision and verify the requested blocks. No reconstruction of the editorial process. |
+| Interrupt and reconcile | Original command and delivery ID, grant revision and provider receipts | Record late receipts, refuse stale publication and retry refused or unacknowledged requests from the last committed boundary. |
 
 The same controls apply to preview recording and publication. Separate fixture
 preparation, external calls, metadata, stored bytes and delivery in measurements.
@@ -25,14 +25,14 @@ The cost of a repeated action matters even when it does not grow with history.
 
 One invocation can retain up to 4,096 immutable runtime records, 32,768 typed
 references and 2 MiB of serialized output. Only ordinary inserts committed by
-this invocation contribute bodies. A read checks current membership, purpose,
-provenance and withdrawals before returning a fresh copy. Eviction and restart
+this invocation contribute bodies. A read checks the caller's role and the
+record's audience before returning a fresh copy. Eviction and restart
 both fall back to the same durable record. Rollback discards pending outputs.
 
 For a hosted model call, the journal writes the intent and checks its delivery,
 episode, grant and spending switch in one statement. Only a new,
-committed intent authorizes dispatch. A received count survives rejection of
-the next submission. Recording a response remains possible after a pause.
+committed intent authorizes dispatch. Recording a response remains possible
+after a pause.
 
 Recognition saves the exact request before dispatch and the response before
 local processing. The worker passes these bytes directly to the next step.
@@ -50,35 +50,32 @@ citations. On a document exception, active workers finish their documents before
 the corpus lock is released. A retry resumes the saved document operations. The
 final corpus is published after every document has an outcome.
 
-Before a native download, the worker verifies access to the report that
-supplied the URL. A queued download rechecks the report and acquisition
-policy in one fresh snapshot. When a connector has already returned the
-text, the connector checks the report and receipt together at handoff.
+Before a native download, the worker reads the report that supplied the URL.
+Every URL passes the SSRF check before it is fetched.
 
 The original HTTP response becomes durable before extraction starts. A received
 body and its verified content descriptor can be passed to the next local stage;
 recovery loads the archived body instead of fetching it again.
 
 Artifact publication prepares and verifies bytes before opening its SQL transaction.
-Within the short transaction, it authorizes the unique dependency set and checks
-every field-specific binding. Deduplicating reads must not collapse different
-lineage, subtype or public/evaluator requirements on the same reference. A complete
+Within the short transaction, it checks each referenced record and every
+field-specific binding. A complete
 document transition publishes its artifacts and checkpoint together. Failed
 transactions expose neither half a representation nor a completed acquisition.
 The composite acquisition owner uses the existing `archive_write` callback:
 repeatable read, project fence and membership lock, with retries limited to
 rolled-back SQL. Prepared bytes remain outside; descriptors escape only after commit.
 
-Prepared bytes certify content and storage ownership, not access. Permissions and
-withdrawals are checked again at publication. No SQL snapshot crosses provider or
-remote storage I/O. The common package importer follows the same byte/publication
+Prepared bytes certify content and storage ownership, not access. Roles are
+checked again at publication. No SQL snapshot crosses provider or remote
+storage I/O. The common package importer follows the same byte/publication
 boundary; it is not a separate writer.
 
 ## Initial retrieval preparation
 
 The writing operation prepares its execution inputs and binds lazy source text
 before constructing retrieval. Index access uses that prepared input identity from
-its first batch, with fresh authorization on each inference/write boundary.
+its first batch.
 
 Each existing bounded passage batch uses one multirow insert. Its completion cursor
 advances in the same transaction. A failed insertion leaves both rows and cursor
@@ -87,17 +84,11 @@ run-specific source labels retain their existing contracts.
 
 ## Accepted planning selections
 
-The accepted clearance owns a versioned immutable supplemental-selection result,
+The accepted clearance owns an immutable supplemental-selection result,
 including an explicit empty selection. Its identity binds the exact clearance,
-candidate plan and accepting review. Planning history is inspected once when that
-result is published. A legacy clearance is adopted once without rewriting its
-record or model request.
-
-Stage preparation reads these selections; it does not replay tool history to
-rediscover them. Continuations retain their parent run provenance and exact plan
-hashes. Only the chosen plan's selected reports enter the author payload. Stored
-event identities support audit; they do not manufacture generic runtime references
-to private execution aliases.
+candidate plan and accepting review. Stage preparation reads these selections;
+it does not replay tool history to rediscover them. Only the chosen plan's
+selected reports enter the author payload.
 
 ## Accepted script validation and audio
 
@@ -120,7 +111,7 @@ and full-scale samples in blocks of 65,536 frames.
 ## Qualification
 
 Use a fresh pre-episode database snapshot, all retained source fetch/extraction
-responses, the complete model/count trace, and all paid audio receipts. Run actual
+responses, the complete model trace, and all paid audio receipts. Run actual
 acquisition, index preparation, tools, persistence, assembly and export with network
 dispatch forbidden. Compare native requests, final script identity and master WAV
 bytes. Repeat the completed operation to verify no new external work.
