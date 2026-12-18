@@ -33,6 +33,16 @@ The stricter trial kept the chest in the room without specifying its position an
 
 In a separate control, the listener reviewed the same earlier 4,145-word script with each change to the shared guidance. The original reading flagged a contradiction about the chest in the ending. The abstract rule still left the alternatives in the search scene. With the example, the listener requested removing both locations, the unsupported callback and six other incidental digressions while preserving the thief's testimony. It also caught the repeated explanations and the crowded opening hours. These are requested edits. No author revision or factual clearance followed in this comparison.
 
+### Standard review of the five marked sentences, 19 December
+
+At `8f4aaf97`, WritingService imported the 4,101-word draft with the same narrator, approved plan and research. Both reviewers received each full script without the five annotations. The cycle cost $1.71 across 28 model calls. No audio was generated.
+
+The reader flagged four of the five sentences in one finding. The first revision dropped three incidental claims and described how the letter sounded without guessing Geri's reaction. It kept the art historians' interpretation of Picasso's statuettes and the conflicting testimony about payment. The two recaps of the escape and most of the Milan timetable disappeared. The script fell to 4,007 words.
+
+Both reviewers returned the same passage about the delay in noticing the theft. The reader questioned the elapsed time. The fact checker's suggested fix still measured the delay from the disappearance. The author measured it from the last sighting instead, adding two qualifications to a paragraph that grew from 59 to 99 words. Neither revision had a duration shortfall. Both reviewers then returned `keep` at 4,047 words (estimated 27:51). Only one sentence met the original counting rule, which misses this new explanation of uncertainty.
+
+Review still missed the duplicated pronunciation of the signature and the combination of an approximate height with a precise centimetre count. The two passages cited for fingerprint indexing discuss the right hand without establishing the script's specific claim about sorting by the right thumb.
+
 ## Solo duration, 18 December
 
 The Louvre draft had 2,720 spoken words against a 3,300-word target. The reader
