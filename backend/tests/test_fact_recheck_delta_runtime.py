@@ -14,7 +14,6 @@ from podgen.runtime.editorial.workflow import profile_for
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
 from podgen.runtime.models.contracts import WireReply
-from podgen.writing.reading_audit.consistency import CURRENT, DELTA_VERSION
 from tests.reading_audit_provider import AuditProvider
 from tests.support.editorial_independence import invoke
 from tests.support.independent_readings import setup_review
@@ -106,7 +105,6 @@ def test_complete_delta_cycle_persists_full_audit_and_replays_without_provider(
     journal = WritingJournal(repo, project)
     run_id = options["run_id"]
     manifest = journal.manifest(run_id)
-    assert manifest["reading_audit_consistency_contract"] == CURRENT
     first = journal.output(journal.invocation(run_id, "fact-review"))
     stable = first["output"]["audit"]["claim_checks"][1]
     generation = generation_repo(repo)
@@ -170,5 +168,5 @@ def test_local_provider_stable_claim_does_not_inherit_required_defect():
     reply = DeltaProvider().submit(body, client_request_id="offline")
     value = json.loads(json.loads(reply.body)["output"][0]["content"][0]["text"])
     parsed = model("fact-review").model_validate(value)
-    validate(parsed.model_dump(mode="json"), SCRIPT, context, fact=True, consistency_contract=DELTA_VERSION)
+    validate(parsed.model_dump(mode="json"), SCRIPT, context, fact=True)
     assert value["audit"]["claim_checks"][1]["verdict"] == "supported"

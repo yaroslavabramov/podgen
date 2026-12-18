@@ -6,7 +6,6 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.writing.duration_views import shortfall
-from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 
 from .episode_editorial_policy import may_rewrite
 from .reading_workflow import combine
@@ -28,11 +27,7 @@ def decide(manifest, index, readings, script):
     command = manifest["command"]
     gap = shortfall(manifest.get("solo_word_budget"), script)
     ordinary = index < command["max_script_revisions"]
-    decision = combine(
-        readings,
-        consistency_contract=consistency_from_manifest(manifest),
-        shortfall=gap if ordinary else None,
-    )
+    decision = combine(readings, shortfall=gap if ordinary else None)
     status = decision["recommendation"]
     if status == "revise":
         # The extra pass is strictly local. It cannot take a whole-script brief.

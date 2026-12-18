@@ -6,15 +6,8 @@ from dataclasses import dataclass
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.writing.reading_audit import VERSION
-from podgen.writing.reading_audit.consistency import DELTA_VERSIONS
-from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 from podgen.writing.reading_audit.input import initial_context
-from podgen.writing.reading_audit.memory_projection import STABLE_REFERENCES
-from podgen.writing.reading_audit.memory_projection import from_manifest as memory_from_manifest
 from podgen.writing.reading_audit.recheck_evidence_budget import BUDGET_CHARS as EVIDENCE_BUDGET
-from podgen.writing.reading_audit.recheck_evidence_budget import KEY as EVIDENCE_KEY
-from podgen.writing.reading_audit.recheck_evidence_budget import VERSION as EVIDENCE_VERSION
-from podgen.writing.reading_audit.recheck_evidence_budget import from_manifest as evidence_from_manifest
 from podgen.writing.reading_audit.registry import from_manifest
 from podgen.writing.reading_audit.validation import decisions
 from podgen.writing.revision.context import DIALOGUE_VERSION
@@ -27,19 +20,6 @@ from .evidence import snapshots
 from .memory import current_packet, fingerprint, project
 from .reference_text import alias_number, fields, text_aliases
 
-RECHECK_RETRY = "recheck_evidence_retry"
-
-
-def bounded_recheck(journal, run_id, stage, manifest):
-    """Pinned by the run, or authorized for this stage's current attempt after it did not fit."""
-    if base_stage(stage) != "fact-review" or stage == base_stage(stage):
-        return False  # only a factual recheck receives previous evidence
-    if evidence_from_manifest(manifest) == EVIDENCE_VERSION:
-        return True
-
-    current = journal.invocation(run_id, stage)
-    return current is not None and current["attempt_kind"] == RECHECK_RETRY
-
 
 @dataclass(frozen=True)
 class AuditContext:
@@ -47,20 +27,12 @@ class AuditContext:
     binding: dict
     previous_evidence: dict
     snapshot_index: dict
-    consistency_contract: str | None = None
     retained_decisions: tuple[dict, ...] = ()
 
 
-def prepare(
-    journal, run_id, stage, manifest, materials, script, script_ref, *, bounded_evidence=None, active=None
-):
-    """`bounded_evidence` None infers the projection from the run pin and the stage's attempt."""
+def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, active=None):
     if from_manifest(manifest) is None or base_stage(stage) not in ("reader-review", "fact-review"):
         return None
-    if bounded_evidence is None:
-        bounded_evidence = bounded_recheck(journal, run_id, stage, manifest)
-    consistency = consistency_from_manifest(manifest)
-    memory_projection = memory_from_manifest(manifest)
     fact = base_stage(stage) == "fact-review"
     binding = dict(
         contract=VERSION,
@@ -69,24 +41,19 @@ def prepare(
         script_hash=digest(script),
         materials_hash=manifest["materials_hash"],
     )
-    if consistency is not None:
-        binding["consistency_contract"] = consistency
     snapshot_index = {row["key"]: row for row in snapshots(materials)} if fact else {}
     if fact:
         binding["source_snapshots"] = [
             {k: v for k, v in row.items() if k != "text"} for row in snapshot_index.values()
         ]
     packet = {}
-    if memory_projection is not None:
-        binding["memory_projection_contract"] = memory_projection
-        if fact:
-            packet = current_packet(materials, manifest, snapshot_index)
-            binding["packet_evidence_hash"] = fingerprint(packet)
+    if fact:
+        packet = current_packet(materials, manifest, snapshot_index)
+        binding["packet_evidence_hash"] = fingerprint(packet)
     view = initial_context(fact=fact)
     previous_evidence = {}
     retained_decisions = []
-    stable_references = fact and memory_projection == STABLE_REFERENCES
-    if stable_references:
+    if fact:
         binding["evidence_reference_max"] = 0
     if stage != base_stage(stage):
         prior_reading = previous_reading(journal, run_id, stage, script, script_ref, manifest, active)
@@ -112,27 +79,25 @@ def prepare(
         ):
             raise Conflict("audit_previous_context_changed")
         aliases = {}
+        text_references = None
         if fact:
-            if stable_references:
-                binding["evidence_reference_max"] = bound.get("evidence_reference_max", 0)
+            binding["evidence_reference_max"] = bound.get("evidence_reference_max", 0)
             aliases, previous_evidence, reused = project(
                 prior["reading_audit"]["resolved_evidence"],
                 packet,
                 materials,
                 snapshot_index,
-                shared=memory_projection is not None,
+                shared=True,
                 previous_max=binding.get("evidence_reference_max"),
             )
-            if stable_references:
-                text_references = text_aliases(prior["reading_audit"]["resolved_evidence"], aliases)
-                binding["evidence_reference_max"] = max(
-                    [binding["evidence_reference_max"], *(alias_number(key) for key in previous_evidence)]
-                )
-            if memory_projection is not None:
-                binding["reused_packet_evidence"] = reused
+            text_references = text_aliases(prior["reading_audit"]["resolved_evidence"], aliases)
+            binding["evidence_reference_max"] = max(
+                [binding["evidence_reference_max"], *(alias_number(key) for key in previous_evidence)]
+            )
+            binding["reused_packet_evidence"] = reused
         prior_decisions = []
         for native in decisions(prior["output"]):
-            row = fields(native, text_references) if stable_references else dict(native)
+            row = fields(native, text_references) if fact else dict(native)
             if fact:
                 row["source_refs"] = [
                     dict(aliases[f"{ref['from_review']}:{ref['evidence_id']}"])
@@ -144,7 +109,7 @@ def prepare(
             if fact:
                 compact["source_refs"] = [dict(ref) for ref in row["source_refs"]]
             prior_decisions.append(compact)
-            if fact and consistency in DELTA_VERSIONS:
+            if fact:
                 retained_decisions.append(row)
         compared = comparison(
             before,
@@ -166,10 +131,10 @@ def prepare(
             previous_script_in_order=compared["previous_script_in_order"],
             revision_operation=compared["revision_operation"],
         )
-        if fact and consistency in DELTA_VERSIONS:
+        if fact:
             from podgen.writing.reading_audit.recheck_changes import attach
 
-            attach(view, before, script, stable_occurrences=stable_references)
+            attach(view, before, script, stable_occurrences=True)
             if deferred := prior["reading_audit"].get("deferred_evidence_checks"):
                 from podgen.writing.reading_audit.uncited import require_reassessment
 
@@ -197,7 +162,7 @@ def prepare(
             )
             for alias, value in previous_evidence.items()
         ]
-        if consistency in DELTA_VERSIONS and view["phase"] == "recheck":
+        if view["phase"] == "recheck":
             from podgen.runtime.requests import source_tool_contract
 
             from .recheck_evidence import compact
@@ -214,12 +179,8 @@ def prepare(
                 materials,
                 snapshot_index,
                 read_source_available=readable,
-                budget=EVIDENCE_BUDGET if bounded_evidence else None,
+                budget=EVIDENCE_BUDGET,
             )
-            if bounded_evidence:
-                binding[EVIDENCE_KEY] = EVIDENCE_VERSION
     binding["memory_view_hash"] = digest(view)
     binding["previous_evidence_hash"] = digest(previous_evidence)
-    return AuditContext(
-        view, binding, previous_evidence, snapshot_index, consistency, tuple(retained_decisions)
-    )
+    return AuditContext(view, binding, previous_evidence, snapshot_index, tuple(retained_decisions))

@@ -49,12 +49,6 @@ class BehaviorProfile:
         return VERSION
 
     @property
-    def planning_ending_guidance(self):
-        from podgen.writing.ending_guidance import VERSION
-
-        return VERSION
-
-    @property
     def author_source_excerpts(self):
         from podgen.writing.source_passages import VERSION
 

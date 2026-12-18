@@ -34,14 +34,11 @@ def response_schema(
     *,
     projection_version=CURRENT,
     plan_review_schema_version=None,
-    planning_ending_guidance=None,
-    reading_audit_consistency_contract=None,
 ):
     from podgen.writing.reading_audit.registry import schema as audit_schema
 
     if base_stage(stage) in ("reader-review", "fact-review"):
-        return audit_schema(stage, consistency_contract=reading_audit_consistency_contract)
-    ending_guidance.validate(planning_ending_guidance, projection_version)
+        return audit_schema(stage)
     validate_schema_version(plan_review_schema_version, projection_version)
     schema = output_model(stage, projection_version=projection_version).model_json_schema()
     schema = planning_schema(schema)
@@ -74,7 +71,7 @@ def response_schema(
         from podgen.writing.planning_v9 import describe_review
 
         describe_review(schema)
-    ending_guidance.describe(schema, stage, planning_ending_guidance)
+    ending_guidance.describe(schema, stage)
     return schema
 
 

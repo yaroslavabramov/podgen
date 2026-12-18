@@ -44,12 +44,11 @@ def output_model(
     stage,
     *,
     projection_version=CURRENT,
-    reading_audit_consistency_contract=None,
 ):
     from podgen.writing.reading_audit.registry import model as audit_model
 
     if base_stage(stage) in ("reader-review", "fact-review"):
-        return audit_model(stage, consistency_contract=reading_audit_consistency_contract)
+        return audit_model(stage)
     stage = base_stage(stage)
     if stage.startswith("plan"):
         from podgen.writing.planning_roles import PlanReviewOutput

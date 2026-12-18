@@ -5,7 +5,6 @@ from copy import deepcopy
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.writing.reading_audit.consistency import DELTA_VERSION
 from podgen.writing.reading_audit.recheck_changes import attach, comparison
 from podgen.writing.reading_audit.recheck_merge import expand
 from podgen.writing.reading_audit.registry import model, schema
@@ -33,12 +32,12 @@ def setup(before=SCRIPT, after=SCRIPT):
 
 
 def admitted(value, context, prior, script=SCRIPT):
-    parsed = model("fact-review-1", consistency_contract=DELTA_VERSION).model_validate(value)
+    parsed = model("fact-review-1").model_validate(value)
     parsed.validate_against(script_model(script))
     complete, proof = expand(parsed.model_dump(mode="json"), context, prior)
     parsed = AuditedFact.model_validate(complete)
     parsed.validate_against(script_model(script))
-    validate(parsed.model_dump(mode="json"), script, context, fact=True, consistency_contract=DELTA_VERSION)
+    validate(parsed.model_dump(mode="json"), script, context, fact=True)
     return parsed.model_dump(mode="json"), proof
 
 
@@ -166,21 +165,6 @@ def test_invalid_delta_is_rejected(failure):
         admitted(value, context, prior)
 
 
-def test_new_wire_is_fact_recheck_only_and_legacy_schemas_stay_equal():
-    from podgen.writing.reading_audit.consistency import ADMISSIBILITY_VERSION, RETAINED_EVIDENCE_VERSION
-
-    for version in (ADMISSIBILITY_VERSION, RETAINED_EVIDENCE_VERSION):
-        assert model("fact-review-2", consistency_contract=version) is AuditedFact
-        assert (
-            "retained_confirmation" not in schema("fact-review-2", consistency_contract=version)["properties"]
-        )
-    assert (
-        "retained_confirmation" in schema("fact-review-2", consistency_contract=DELTA_VERSION)["properties"]
-    )
-    for stage in ("fact-review", "reader-review-1"):
-        assert "retained_confirmation" not in schema(stage, consistency_contract=DELTA_VERSION)["properties"]
-
-
 @pytest.mark.parametrize("unknown", [False, True])
 def test_native_finalization_resolves_exact_retained_evidence_and_rejects_unknown_split_ref(
     monkeypatch, unknown
@@ -204,8 +188,8 @@ def test_native_finalization_resolves_exact_retained_evidence_and_rejects_unknow
                 source_refs=[dict(from_review="previous", evidence_id="H999")],
             ),
         ]
-    audit = AuditContext(context, {}, dict(H1=values["E1"]), index, DELTA_VERSION, tuple(prior))
-    parsed = model("fact-review-1", consistency_contract=DELTA_VERSION).model_validate(value)
+    audit = AuditContext(context, {}, dict(H1=values["E1"]), index, tuple(prior))
+    parsed = model("fact-review-1").model_validate(value)
     root = dict(root, stage="fact-review-1", attempt_kind="role")
     if unknown:
         with pytest.raises(ContractError, match="audit_evidence_not_delivered"):
@@ -247,9 +231,7 @@ def test_new_schema_supports_provider_nodes_and_assignment_enum():
     from podgen.writing.revision.verification import bind_assignments
     from tests.support.model_wire_schema import assert_reference_nodes
 
-    current = bind_assignments(
-        schema("fact-review-2", consistency_contract=DELTA_VERSION), dict(assignments=[dict(id="F1")])
-    )
+    current = bind_assignments(schema("fact-review-2"), dict(assignments=[dict(id="F1")]))
     assert_reference_nodes(current)
     assert current["$defs"]["AssignmentResult"]["properties"]["assignment_id"]["enum"] == ["F1"]
 

@@ -28,7 +28,6 @@ def _rejected_feedback(journal, original, manifest):
         original,
         output_model(
             original["stage"],
-            reading_audit_consistency_contract=manifest.get("reading_audit_consistency_contract"),
         ),
         code="review_anchor_repair_not_eligible",
     )

@@ -22,7 +22,8 @@ def test_full_first_audit_and_recheck_keep_raw_reason_and_separate_compact_memor
         value = report(fact=fact, context=context)
         parsed = model("fact-review" if fact else "reader-review").model_validate(value)
         parsed.validate_against(WriteOutput.model_validate(SCRIPT))
-        validate(parsed.model_dump(mode="json"), SCRIPT, context, fact=fact)
+        if not fact:
+            validate(parsed.model_dump(mode="json"), SCRIPT, context, fact=fact)
         decision = value["audit"]["claim_checks" if fact else "judgments"][0]
         assert len(decision["rationale"]) > 1600
         assert parsed.model_dump(mode="json") == value

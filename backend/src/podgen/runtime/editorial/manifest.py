@@ -13,7 +13,6 @@ from podgen.runtime.requests.compiler import COMPILER_VERSION, materials_hash
 from podgen.writing import (
     author_plan,
     duration_views,
-    ending_guidance,
     fact_context,
     prompt_cache,
     source_passages,
@@ -25,12 +24,6 @@ from podgen.writing.model_references import CATALOG_KEY, preview_references
 from podgen.writing.plan_review_descriptions import PRESERVE_KEY
 from podgen.writing.prompts import research_runtime
 from podgen.writing.prompts.snapshot import instruction_snapshot
-from podgen.writing.reading_audit.consistency import CURRENT as CONSISTENCY_VERSION
-from podgen.writing.reading_audit.consistency import KEY as CONSISTENCY_KEY
-from podgen.writing.reading_audit.memory_projection import KEY as MEMORY_KEY
-from podgen.writing.reading_audit.memory_projection import STABLE_REFERENCES as MEMORY_VERSION
-from podgen.writing.reading_audit.recheck_evidence_budget import KEY as EVIDENCE_KEY
-from podgen.writing.reading_audit.recheck_evidence_budget import VERSION as EVIDENCE_VERSION
 from podgen.writing.research_materials.source_instruction_variant import KEY as SOURCE_INSTRUCTIONS_KEY
 from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
@@ -132,8 +125,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             references,
             projection_version=behavior.projection,
             plan_review_schema_version=behavior.plan_review_schema if editorial else None,
-            planning_ending_guidance=behavior.planning_ending_guidance if editorial else None,
-            reading_audit_consistency_contract=CONSISTENCY_VERSION if behavior.reading_audit else None,
         )
     recording_roles = ()
     if command.recording is not None:
@@ -211,8 +202,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
                 from podgen.research.line import pinning as supplemental
 
                 manifest[supplemental.KEY] = behavior.supplemental_research
-    if editorial and behavior.planning_ending_guidance is not None:
-        manifest[ending_guidance.KEY] = behavior.planning_ending_guidance
     if behavior.verification:
         manifest["revision_verification_contract"] = behavior.verification
     if story is not None:
@@ -230,9 +219,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     manifest["review_workflow"] = VERSION
     if behavior.reading_audit:
         manifest["reading_audit_contract"] = behavior.reading_audit
-        manifest[CONSISTENCY_KEY] = CONSISTENCY_VERSION
-        manifest[MEMORY_KEY] = MEMORY_VERSION
-        manifest[EVIDENCE_KEY] = EVIDENCE_VERSION
     if editorial and behavior.name == "production/1":
         from podgen.domain import cost_budget
 

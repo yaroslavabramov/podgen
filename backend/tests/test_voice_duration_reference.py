@@ -241,7 +241,14 @@ def test_target_is_flexible_but_shortfall_cannot_waive_editorial_work():
         solo_word_budget=dict(minimum_words=3, target_words=4),
     )
     reviews = {
-        role: dict(recommendation="keep", findings=[], research_requests=[]) for role in ("reader", "fact")
+        role: dict(
+            recommendation="keep",
+            findings=[],
+            research_requests=[],
+            audit=dict(judgments=[]),
+            finding_links=[],
+        )
+        for role in ("reader", "fact")
     }
     decision, status = decide(manifest, 0, reviews, version)
     assert status == "keep" and "shortfall" not in decision
@@ -255,6 +262,7 @@ def test_target_is_flexible_but_shortfall_cannot_waive_editorial_work():
         recommendation="revise",
         revision_scope=dict(scale="local"),
         findings=[dict(priority="important", anchors=[dict(utterance_index=0, quote="two")])],
+        finding_links=[dict(finding_index=0, decision_ids=[])],
     )
     assert decide(manifest, 2, reviews, version)[1] == "revision_limit_exhausted"
 

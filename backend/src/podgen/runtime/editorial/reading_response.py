@@ -62,7 +62,7 @@ def _review(journal, invocation, parsed, materials, commission):
         from .reading_audit.lifecycle import finalize
 
         normalized, audit_report = finalize(journal, invocation, parsed, audit, materials, script)
-        from podgen.writing.reading_audit.registry import model as admitted_model
+        from podgen.writing.reading_audit.registry import admitted_model
 
         parsed = admitted_model(stage).model_validate(normalized)
 

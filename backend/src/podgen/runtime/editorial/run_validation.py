@@ -4,7 +4,6 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.requests.compiler import materials_hash
 from podgen.writing import (
     author_plan,
-    ending_guidance,
     fact_context,
     prompt_cache,
     source_passages,
@@ -30,7 +29,6 @@ def validate(command, manifest, materials, *, compiler_version):
     author_plan.from_manifest(manifest)
     prompt_cache.from_manifest(manifest)
     fact_context.from_manifest(manifest)
-    ending_version = ending_guidance.from_manifest(manifest)
     source_passages.from_manifest(manifest)
     revision_context_from_manifest(manifest)
     audit_from_manifest(manifest)
@@ -52,8 +50,6 @@ def validate(command, manifest, materials, *, compiler_version):
             references,
             projection_version=manifest_version(manifest),
             plan_review_schema_version=plan_review_version,
-            planning_ending_guidance=ending_version,
-            reading_audit_consistency_contract=manifest.get("reading_audit_consistency_contract"),
         ):
             raise Conflict("role_output_contract_changed")
     from .script_revision import validate_manifest as validate_revision_manifest

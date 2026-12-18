@@ -3,8 +3,6 @@
 from podgen.domain.errors import ContractError
 from podgen.runtime.requests import source_tool_contract
 from podgen.writing import duration_views, fact_context
-from podgen.writing.reading_audit.consistency import CURRENT as CONSISTENCY_VERSION
-from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
@@ -94,11 +92,6 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         decision=combine(
             readings,
             shortfall=gap,
-            consistency_contract=consistency_from_manifest(snapshot.manifest)
-            if snapshot
-            else CONSISTENCY_VERSION
-            if behavior.reading_audit
-            else None,
         )
         if readings
         else None,

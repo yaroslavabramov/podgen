@@ -36,14 +36,14 @@ class FactRecheck(AuditedFact):
 
 
 def schema():
-    from .consistency import DELTA_VERSION, describe
+    from .consistency import describe
     from .descriptions import DEFINITIONS, describe_fact
 
     result = FactRecheck.model_json_schema()
     describe_fact(result)
     for key, description in DEFINITIONS["DecisionDisposition"].items():
         result["$defs"]["ChangedDecision"]["properties"][key]["description"] = description
-    describe(result, DELTA_VERSION)
+    describe(result)
     result["properties"]["previous_dispositions"]["description"] = (
         "Only previous decisions changed, split, merged or retired. Address every requires_update decision. Confirm the other decisions once in retained_confirmation; do not rewrite them."
     )

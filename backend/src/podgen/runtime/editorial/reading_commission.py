@@ -74,7 +74,6 @@ def prepare(journal, generation, command, manifest, materials, source):
         raise ContractError("reading_audit_contract_required")
     model = output_model(
         stage,
-        reading_audit_consistency_contract=manifest.get("reading_audit_consistency_contract"),
     )
     revision = prepare_revision(
         journal,

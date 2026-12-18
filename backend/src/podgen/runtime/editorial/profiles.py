@@ -42,11 +42,7 @@ def create_profile(
     if background and not store:
         raise ValueError("background_requires_explicit_store")
     if allow_reader_background and (
-        provider != "openai"
-        or background
-        or store
-        or roles is not None
-        and "editorial_reviewer" not in roles
+        provider != "openai" or background or store or roles is not None and "editorial_reviewer" not in roles
     ):
         raise ContractError("unsupported_reader_background_profile")
     policy = repo.create(

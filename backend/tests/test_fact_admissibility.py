@@ -7,26 +7,19 @@ import pytest
 
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.reading_cycle import combine
-from podgen.writing.reading_audit.admissibility import carry_retained
-from podgen.writing.reading_audit.consistency import (
-    ADMISSIBILITY_VERSION,
-    RETAINED_EVIDENCE_VERSION,
-    VERSION,
-)
 from podgen.writing.reading_audit.input import initial_context
-from podgen.writing.reading_audit.registry import model, schema
+from podgen.writing.reading_audit.registry import model
 from podgen.writing.reading_audit.validation import validate
 from tests import FIXTURES
 from tests.reading_audit_cases import SCRIPT, factual, recheck_context, report
 from tests.revision_cases import scope
-from tests.schema_cases import without_descriptions
 
 
-def check(value, context=None, *, version=ADMISSIBILITY_VERSION, script=SCRIPT):
+def check(value, context=None, *, script=SCRIPT):
     parsed = model("fact-review").model_validate(value)
     output = parsed.model_dump(mode="json")
-    validate(output, script, context or initial_context(fact=True), fact=True, consistency_contract=version)
-    return combine(dict(fact=output), consistency_contract=version)
+    validate(output, script, context or initial_context(fact=True), fact=True)
+    return combine(dict(fact=output))
 
 
 @pytest.mark.parametrize("gap", ["claim", "range", "area"])
@@ -46,8 +39,7 @@ def test_keep_cannot_hide_unchecked_work_in_a_report_or_terminal_outcome(gap):
     with pytest.raises(ContractError, match="audit_fact_keep_incomplete"):
         check(value)
     with pytest.raises(ContractError, match="audit_fact_keep_incomplete"):
-        combine(dict(fact=value), consistency_contract=ADMISSIBILITY_VERSION)
-    assert check(value, version=VERSION)["recommendation"] == "keep"
+        combine(dict(fact=value))
 
 
 @pytest.mark.parametrize("verdict", ["contradicted", "unsupported"])
@@ -57,7 +49,6 @@ def test_an_asserted_defect_cannot_be_downgraded_to_optional_accuracy(verdict):
     assert check(value)["recommendation"] == "revise"
     value["findings"][0]["priority"] = "optional"
     value.update(recommendation="keep", revision_scope=scope("none"))
-    assert check(value, version=VERSION)["recommendation"] == "keep"
     with pytest.raises(ContractError, match="audit_fact_defect_requires_repair"):
         check(value)
 
@@ -83,7 +74,6 @@ def test_checked_nearby_names_do_not_discharge_a_separate_unchecked_attribution(
     )
     value["audit"]["claim_checks"].append(missing)
     value["audit"]["coverage"][0]["decision_ids"].append("D2")
-    assert check(value, version=VERSION)["recommendation"] == "keep"
     with pytest.raises(ContractError, match="audit_fact_keep_incomplete"):
         check(value)
 
@@ -136,32 +126,6 @@ def test_retained_cannot_silently_replace_its_evidential_basis():
     assert check(value, context)["recommendation"] == "keep"
 
 
-def carried(value, context):
-    result = carry_retained(value, context)
-    return result, check(value, context, version=RETAINED_EVIDENCE_VERSION)
-
-
-def test_archived_v3_carries_frozen_evidence_instead_of_rejecting_its_omission():
-    value, context = retained()
-    value["audit"]["claim_checks"][0]["source_refs"] = [dict(from_review="current", evidence_id="E1")]
-    with pytest.raises(ContractError, match="audit_retained_evidence_missing"):
-        check(deepcopy(value), context)
-    result, outcome = carried(value, context)
-    assert outcome["recommendation"] == "keep"
-    assert value["audit"]["claim_checks"][0]["source_refs"] == [
-        dict(from_review="current", evidence_id="E1"),
-        dict(from_review="previous", evidence_id="H1"),
-    ]
-    assert result == [
-        dict(
-            previous_decision_id="D1",
-            current_decision_ids=["D1"],
-            source_refs=[dict(from_review="previous", evidence_id="H1")],
-        )
-    ]
-    assert carry_retained(value, context) == []
-
-
 def split(value, successor_id):
     second = deepcopy(value["audit"]["claim_checks"][0])
     second.update(decision_id="D2", source_refs=[dict(from_review="current", evidence_id="E1")])
@@ -175,38 +139,6 @@ def split(value, successor_id):
             area["decision_ids"] = [successor_id]
     value["previous_dispositions"][0]["current_decision_ids"] = [successor_id, "D2"]
     return value
-
-
-def test_split_retained_decision_carries_evidence_to_the_one_keeping_its_id():
-    value, context = retained()
-    split(value, "D1")
-    result, _ = carried(value, context)
-    refs = {row["decision_id"]: row["source_refs"] for row in value["audit"]["claim_checks"]}
-    assert dict(from_review="previous", evidence_id="H1") in refs["D1"]
-    assert dict(from_review="previous", evidence_id="H1") not in refs["D2"]
-    assert result[0]["current_decision_ids"] == ["D1"]
-
-
-def test_split_without_a_continuing_id_carries_evidence_to_every_successor():
-    value, context = retained()
-    split(value, "D3")
-    result, _ = carried(value, context)
-    assert all(
-        dict(from_review="previous", evidence_id="H1") in row["source_refs"]
-        for row in value["audit"]["claim_checks"]
-    )
-    assert result[0]["current_decision_ids"] == ["D3", "D2"]
-
-
-def test_new_contract_still_rejects_a_changed_retained_verdict():
-    value, context = retained()
-    value["audit"]["claim_checks"][0]["verdict"] = "unchecked"
-    value["recommendation"] = "needs_material"
-    for area in value["audit"]["areas"]:
-        area.update(status="unchecked")
-    carry_retained(value, context)
-    with pytest.raises(ContractError, match="audit_retained_verdict_changed"):
-        check(value, context, version=RETAINED_EVIDENCE_VERSION)
 
 
 def test_real_missed_error_can_reopen_with_its_existing_late_finding_basis():
@@ -242,21 +174,6 @@ def test_contextually_supported_decision_is_not_forced_into_a_stronger_claim(spe
     assert check(value, script=script)["recommendation"] == "keep"
 
 
-def test_only_the_new_pin_changes_fact_schema_descriptions():
-    frozen = schema("fact-review", consistency_contract=VERSION)
-    before = deepcopy(frozen)
-    current = schema("fact-review", consistency_contract=ADMISSIBILITY_VERSION)
-    assert frozen == before
-    assert without_descriptions(current) == without_descriptions(frozen)
-    assert "no unchecked claims" in current["properties"]["recommendation"]["description"]
-    assert "no unchecked claims" not in frozen["properties"]["recommendation"]["description"]
-    assert schema("reader-review", consistency_contract=ADMISSIBILITY_VERSION) == schema(
-        "reader-review", consistency_contract=VERSION
-    )
-    # The retained-evidence successor changes admission only, not the model-facing request.
-    assert schema("fact-review", consistency_contract=RETAINED_EVIDENCE_VERSION) == current
-
-
 def test_retained_hieroglyphs_keep_with_explicit_gaps_remains_historical_only():
     from podgen.writing.reading_audit.consistency import validate as consistency
 
@@ -266,6 +183,5 @@ def test_retained_hieroglyphs_keep_with_explicit_gaps_remains_historical_only():
     assert {
         row["decision_id"] for row in saved["audit"]["claim_checks"] if row["verdict"] == "unchecked"
     } == {"D4", "D7", "D12"}
-    consistency(saved, VERSION)
     with pytest.raises(ContractError, match="audit_fact_keep_incomplete"):
-        consistency(saved, ADMISSIBILITY_VERSION)
+        consistency(saved)

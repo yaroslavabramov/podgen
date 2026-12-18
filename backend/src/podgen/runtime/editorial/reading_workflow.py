@@ -38,11 +38,11 @@ def outcome_ref(run_id):
     return RuntimeRef(record_kind="tool_execution", record_id=uuid5(run_id, "independent-reading-outcome"))
 
 
-def combine(readings, *, consistency_contract=None, shortfall=None):
+def combine(readings, *, shortfall=None):
     from podgen.writing.reading_audit.consistency import validate
 
     for review in readings.values():
-        validate(review, consistency_contract)
+        validate(review)
     if any(r["research_requests"] or r["recommendation"] == "needs_material" for r in readings.values()):
         return dict(recommendation="needs_material", reason="necessary_material_requested")
     if shortfall:

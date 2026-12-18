@@ -7,12 +7,6 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.source_reading import read_sources
 from podgen.writing.model_references import context_references
 from podgen.writing.reading_audit import VERSION
-from podgen.writing.reading_audit.admissibility import carry_retained
-from podgen.writing.reading_audit.consistency import (
-    DELTA_VERSIONS,
-    EVIDENCE_VERSION,
-    RETAINED_EVIDENCE_VERSION,
-)
 from podgen.writing.reading_audit.validation import validate
 from podgen.writing.roles import WriteOutput
 from podgen.writing.source_tools import SourceCorpus
@@ -57,9 +51,8 @@ def _finalize(journal, invocation, parsed, audit, materials, script):
     fact = base_stage(invocation["stage"]) == "fact-review"
     parsed.validate_against(WriteOutput.model_validate(script))
     output = parsed.model_dump(mode="json")
-    contract = audit.consistency_contract
     delta = None
-    if fact and contract in DELTA_VERSIONS and audit.view["phase"] == "recheck":
+    if fact and audit.view["phase"] == "recheck":
         from podgen.writing.reading_audit.recheck_merge import expand
         from podgen.writing.reading_audit.schemas import AuditedFact
 
@@ -68,14 +61,11 @@ def _finalize(journal, invocation, parsed, audit, materials, script):
         complete.validate_against(WriteOutput.model_validate(script))
         output = complete.model_dump(mode="json")
     deferred = []
-    if fact and contract == EVIDENCE_VERSION and audit.view["phase"] == "first":
+    if fact and audit.view["phase"] == "first":
         from podgen.writing.reading_audit.uncited import defer_uncited
 
         deferred = defer_uncited(output)
-    carried = None
-    if fact and contract == RETAINED_EVIDENCE_VERSION:
-        carried = carry_retained(output, audit.view)
-    validate(output, script, audit.view, fact=fact, consistency_contract=contract)
+    validate(output, script, audit.view, fact=fact)
     retained = {}
     if fact:
         corpus = SourceCorpus(materials)
@@ -103,7 +93,7 @@ def _finalize(journal, invocation, parsed, audit, materials, script):
                         materials,
                         audit.snapshot_index,
                         corpus,
-                        require_unique=contract in DELTA_VERSIONS,
+                        require_unique=True,
                     )
                 )
                 retained[("previous:" if old else "current:") + alias] = deepcopy(value)
@@ -111,12 +101,8 @@ def _finalize(journal, invocation, parsed, audit, materials, script):
     report = dict(contract=VERSION, binding=deepcopy(audit.binding), resolved_evidence=retained)
     if deferred:
         report["deferred_evidence_checks"] = deferred
-    if carried is not None:
-        report["retained_evidence_carried"] = carried
     if delta is not None:
         report["recheck_delta"] = delta
-    if contract != audit.consistency_contract:
-        report["admission_contract"] = contract
     return output, report
 
 
@@ -155,9 +141,7 @@ def _verify_saved(
     from podgen.writing.reading_audit.registry import model
 
     raw = record["wire_output"]
-    parsed = model(stage, consistency_contract=audit.consistency_contract).model_validate(
-        references.translate(raw, inbound=True) if references else raw
-    )
+    parsed = model(stage).model_validate(references.translate(raw, inbound=True) if references else raw)
     # verify_saved already owns the source read. A replay must not admit
     # another generation of inputs into the run it is verifying.
     output, proof = _finalize(journal, invocation, parsed, audit, materials, script)

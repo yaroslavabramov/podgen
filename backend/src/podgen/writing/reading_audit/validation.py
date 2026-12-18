@@ -15,10 +15,10 @@ def decisions(output):
     return output["audit"].get("claim_checks", output["audit"].get("judgments", []))
 
 
-def validate(output, script, context, *, fact, consistency_contract=None):
+def validate(output, script, context, *, fact):
     from .consistency import validate as validate_consistency
 
-    validate_consistency(output, consistency_contract)
+    validate_consistency(output)
     _require(
         (output["effect_on_episode"] is None) == (context["phase"] == "first"), "audit_effect_phase_mismatch"
     )
@@ -143,9 +143,6 @@ def validate(output, script, context, *, fact, consistency_contract=None):
                 row["verdict"] not in ("supported", "contradicted") or row["source_refs"],
                 "audit_verdict_evidence_missing",
             )
-        from .consistency import ADMISSIBLE
+        from .admissibility import validate_retained
 
-        if consistency_contract in ADMISSIBLE:
-            from .admissibility import validate_retained
-
-            validate_retained(output, context)
+        validate_retained(output, context)
