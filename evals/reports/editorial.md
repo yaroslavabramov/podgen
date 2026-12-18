@@ -46,6 +46,20 @@ The first factual review needed an operator restart from its original brief afte
 the provider rejected a context checkpoint. A later overload recovered on resume.
 The saved draft and reader report were reused. The completed review passed archive replay.
 
+### Blind spoken-language review
+
+The production reader made one tool-free request per script version. The last
+two reviews returned no findings. A separate single request to the same model
+with the complete final script removed timing and review history and asked only
+for local listening issues. It missed all four listener complaints, including
+the duplicated signature, awkward dimensions, garbled time expression and
+repeated group size in the ending. All 11 quoted spans matched the script.
+
+Six suggestions were optional. The sole required note questioned the wrapping
+used during the theft versus storage. This trial cost $0.020 and produced no
+edits. It provides no case for adding this pass to production. It did not test
+shorter reading units or incremental feedback.
+
 ## Plan review
 
 A qualification is useful when it changes what the evidence establishes. Repeating the same warning about incomplete evidence in every scene distracts from the story. Removing every caveat can turn a defensible claim into a false one.
