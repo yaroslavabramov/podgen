@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
@@ -16,7 +17,15 @@ from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
 from podgen.writing.source_arguments import Search
-from podgen.writing.source_tools.corpus import PAGE_CHARS, Source
+from podgen.writing.source_tools.corpus import PAGE_CHARS
+
+
+@dataclass(frozen=True)
+class Source:
+    title: str
+    text: str
+    digest: str
+
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -86,7 +95,7 @@ def measure(engine, check, question):
 def evaluate(journal, case, docs, version):
     ref = journal.record(dict(contract="search-evaluation/1", sources=case["sources"]))
     search, profile = (HybridSearch, PROFILE) if version == "v1" else (StreamingSearch, streaming_profile())
-    index = StreamingSearchIndex(journal, ref, profile, run_id=uuid4())
+    index = StreamingSearchIndex(journal, ref, profile)
     engine = search(docs, {}, profile, index=index)
     return [measure(engine, check, question) for check in case["checks"] for question in check["queries"]]
 
