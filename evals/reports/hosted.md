@@ -12,6 +12,30 @@ These are local December 2026 measurements. External identity, research, model,
 speech and recognition providers used fixtures. No billable calls, public
 infrastructure, real payment events or customer traffic participated.
 
+## Simplified architecture
+
+Compared `7bf878a2` (before the simplification), `c4d44814` (single queue
+and direct writing steps) and `b09e2a50` (no evaluator split, no source
+withdrawals, flat per-record access, current writing path only) on local
+PostgreSQL 17 with fixture providers. Counts are client SQL statements and
+transactions on all engines during each test body; seconds are wall time.
+
+| Workload | 7bf878a2 | c4d44814 | b09e2a50 |
+| --- | ---: | ---: | ---: |
+| Hosted order to acceptance | 853 / 308 / 4.2 s | 718 / 278 / 4.3 s | 719 / 277 / 4.2 s |
+| Web episode, read, play, download | 2,056 / 640 / 9.5 s | 1,624 / 620 / 8.3 s | 1,485 / 619 / 7.5 s |
+| Hour episode, four research handoffs | 1,885 / 710 / 3.7 s | 1,742 / 660 / 3.1 s | 1,730 / 659 / 2.9 s |
+| Research workflow with sources | 894 / 283 / 2.1 s | 853 / 261 / 1.5 s | 723 / 260 / 1.2 s |
+| Topic to reviewed audio and export | 713 / 245 / 2.4 s | 645 / 222 / 1.8 s | 661 / 221 / 1.7 s |
+
+Removing remote token counts accounts for most of the first drop (17 count
+requests and their transactions per order). Flat per-record access mostly
+helps reads of source-backed records; the hosted order already skipped
+membership lookups inside a workspace. The full test suite runs in 5.5
+minutes instead of 18-25; most of that change comes from deleting tests of
+removed behavior, not from faster code. Real provider latency, object storage
+and concurrent traffic were not measured.
+
 ## Direct writing steps
 
 Compared the previous coordinator at `7bf878a2` with migration 0069 on PostgreSQL
