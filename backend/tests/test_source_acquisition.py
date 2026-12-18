@@ -341,10 +341,10 @@ async def test_native_pdfium_unicode_acquisition_preserves_original_text_and_rep
     fetcher = Fetcher({request.url: document(original, content_type="application/pdf")})
 
     def forbidden(*args):
-        pytest.fail("native PDFium extraction must succeed without Marker or PyPDF2")
+        pytest.fail("native PDFium extraction must succeed without Marker or pypdf")
 
     monkeypatch.setattr(pdf, "_run_marker_with_hard_timeout", forbidden)
-    monkeypatch.setattr(pdf, "_fallback_pypdf2", forbidden)
+    monkeypatch.setattr(pdf, "_fallback_pypdf", forbidden)
     result = await service.acquire_source(repo, scope[0], request, fetcher=fetcher)
     assert result.status == "available"
     source = result.sources[0]

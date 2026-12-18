@@ -1,4 +1,4 @@
-"""Legacy Marker worker with hard timeout and pypdfium2/PyPDF2 fallbacks."""
+"""Marker worker with a hard timeout and pypdfium2/pypdf text-layer fallbacks."""
 
 import asyncio
 import logging
@@ -77,11 +77,11 @@ def _fallback_pypdfium2(pdf_path: str) -> str:
         return ""
 
 
-def _fallback_pypdf2(pdf_path: str) -> str:
-    """Fallback extraction using PyPDF2 when pypdfium2 is unavailable."""
+def _fallback_pypdf(pdf_path: str) -> str:
+    """Fallback text-layer extraction when pypdfium2 returns nothing."""
     try:
-        from PyPDF2 import PdfReader
-        from PyPDF2.errors import PdfReadError
+        from pypdf import PdfReader
+        from pypdf.errors import PdfReadError
 
         reader = PdfReader(pdf_path)
         pages = []
@@ -92,7 +92,7 @@ def _fallback_pypdf2(pdf_path: str) -> str:
         return "\n\n".join(pages)
     except ImportError as exc:
         raise RuntimeError(
-            "PDF extraction fallback unavailable: neither pypdfium2 nor PyPDF2 can be used. "
+            "PDF extraction fallback unavailable: neither pypdfium2 nor pypdf can be used. "
             "Install one of them to extract PDF content."
         ) from exc
     except PdfReadError as error:
@@ -130,7 +130,7 @@ async def extract_pdf_bytes(
             failures.append("marker_disabled_text_layer_only")
         for name, function, package in (
             ("pypdfium2", _fallback_pypdfium2, "pypdfium2"),
-            ("PyPDF2", _fallback_pypdf2, "PyPDF2"),
+            ("pypdf", _fallback_pypdf, "pypdf"),
         ):
             try:
                 text = await asyncio.to_thread(function, str(path))

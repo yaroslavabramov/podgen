@@ -21,7 +21,6 @@ dependencies = [
     "langdetect>=1.0.9,<2",
     "trafilatura>=2,<3",
     "pypdfium2>=5.15.2,<6",
-    "pypdf2>=3,<4",
     "num2words==0.5.14",
     "pymorphy3==2.0.6",
     "fastapi>=0.115,<1",
@@ -32,6 +31,7 @@ dependencies = [
     "prometheus-client>=0.22,<1",
     "procrastinate==3.12.0",
     "tiktoken>=0.12,<1",
+    "pypdf>=6,<7",
 ]
 
 [project.optional-dependencies]

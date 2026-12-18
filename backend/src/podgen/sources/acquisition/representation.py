@@ -156,7 +156,7 @@ def publish_document(
         payload = dict(
             source_revision_ref=source_ref,
             representation_kind="document_layout"
-            if extracted.name in ("marker", "pypdfium2", "PyPDF2")
+            if extracted.name in ("marker", "pypdfium2", "pypdf")
             else "html_text",
             content_blob=text_proof.ref.model_dump(mode="json"),
             canonical_text_blob=text_proof.ref.model_dump(mode="json"),

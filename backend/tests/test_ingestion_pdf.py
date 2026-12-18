@@ -63,7 +63,7 @@ async def test_fake_pdf_html_and_empty_scans_are_explicit_errors(monkeypatch):
         await pdf.extract_pdf_bytes(b"<html>Access denied</html>")
     monkeypatch.setattr(pdf, "_run_marker_with_hard_timeout", lambda *args: "")
     monkeypatch.setattr(pdf, "_fallback_pypdfium2", lambda path: "")
-    monkeypatch.setattr(pdf, "_fallback_pypdf2", lambda path: "")
+    monkeypatch.setattr(pdf, "_fallback_pypdf", lambda path: "")
     with pytest.raises(ValueError, match="pdf_extraction_failed"):
         await pdf.extract_pdf_bytes(b"%PDF-scan")
 
