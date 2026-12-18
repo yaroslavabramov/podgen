@@ -274,6 +274,8 @@ does not settle either editorial concern. This case supports the feasibility
 of sequential solo drafting through revision. It does not establish that
 splitting requests improves prose across topics.
 
+The [production writer](../../backend/src/podgen/runtime/editorial/reading_cycle.py) still drafts the whole solo script with per-act word targets. The 4,101-word draft above also came from six separate calls and entered production at review. These trials reused saved source reads and changed section targets. Sequential drafting remains an open choice. Speech calibration, word targets and the stop before synthesis for an unresolved solo shortfall are active.
+
 ## Plan review
 
 A qualification is useful when it changes what the evidence establishes. Repeating the same warning about incomplete evidence in every scene distracts from the story. Removing every caveat can turn a defensible claim into a false one.
@@ -283,7 +285,9 @@ A qualification is useful when it changes what the evidence establishes. Repeati
 | Stronger first instruction, then planner self-review | Both left repeated qualifications in an eight-chapter history plan. Repeating an instruction gave no reliable check on what the planner had just written. | Keep an independent review. |
 | Single general reading with an extra instruction | It detected both known factual problems and none of the 12 annotated qualifications in one control. A dedicated reading found seven. | Give the general and qualification readings separate tasks. |
 | Direct copyedits to saved plans | Two passes removed ten of eleven marked instances in one comparison. Different samples had different denominators. Edited text alone did not test the planner's response to an assignment. | Retain the offline comparison. In production the editor reports findings and the planner makes the changes. |
-| Require every observation to disappear | Already acceptable text could return to revision over preferences. On the original cable plan five observations produced no required change. The original Snow plan had a real dating problem. Both revised controls passed. | Only required assignments trigger another pass. Recheck the revised plan against what was requested, including consequences elsewhere. |
+| Filter observations before revision, 5 December | Both revised controls passed. The filter later dismissed all seven observations on one history plan and all nine on another. Some supposed private notes were spoken. | Superseded on 9 December in `dc41fc43`. The planner decides which qualifications the story needs. |
+
+The [current rule](../../backend/src/podgen/writing/plan_editing/readings.py) sends every observation to the planner until the final reading. Replaying the same 5 December reviews on 19 December gave three assignments on the revised cable plan and one on Snow. Both qualified for a local edit. This measures routing of saved findings. It cannot predict what a fresh reader would flag. On the final reading, residual qualifications alone cannot block acceptance.
 
 The [operator controls](../operator/editorial-judgment/README.md) separate the old copyedit experiment from the production revision contract. For each comparison read the entire candidate, both reviews and the revision. An empty findings list is inconclusive on its own.
 
@@ -297,9 +301,27 @@ On 15 December the [accepted plan](research.md#research-breadth) led to 138 turn
 
 ## Two-host recording
 
+### Which recording used which settings?
+
+| Listening reference | What the teller received | Editing and decision |
+|---|---|---|
+| Pisa MP3, 12 December | Plan, report index and four document tools. The teller used them on 11 of 23 turns. | The third detail selection instruction ran on the first reading. Audio used the first revision, before a further requested edit. The production reader now uses the selection criteria below. |
+| Hour script discussed on 13 December, including Linda | The teller could open documents on demand and used tools on 43 of 65 turns. | The draft was imported for ordinary editing. Keep ordinary review. The separate repetition trial would also cut useful callbacks. |
+| Cross-cultural episode MP3, 15 December, 50:59 | The planner commissioned four follow-ups. The teller received seven report sections and X3 and X4 directly. All 69 teller requests had no tools. | Two revisions. The listening copy also had a manual voice retake. This is the reference for the current recording input, with the saved cast. |
+
+The [recording stage](../../backend/src/podgen/runtime/editorial/recording_stage.py) still supplies selected text. The earlier request to retain on-demand reading never reached that stage. Its four tools could browse existing documents only. On the same hour plan it added the prior court decision and details of a dismissal call, but 48 report reads covered eight distinct excerpts. The two drafts took 254 and 136 model responses respectively. Cast and opening also changed. Keep direct delivery for now. The comparison does not establish a better overall script with either approach.
+
+### Cutting incidental detail, 19 December
+
+In Pisa the ordinary edit kept eight numbers in the result. A shorter version lost the engineers' faxes. The third instruction kept the signed instructions and cut the result to four numbers. The [reader](../../backend/src/podgen/writing/prompts/current/listener-review.md) now assesses the whole scene on both readings, specifies the cut and protects the action that explains a decision or reply. The [writer](../../backend/src/podgen/writing/prompts/current/author-revision.md) leaves out replacement lists. The Louvre guidance on precision, attribution and callbacks remains active.
+
+Replaying the saved Pisa findings preserved all four listening assignments. The recorded author response produced the exact 46 utterances used for synthesis. On the cable control the writer could edit the reply about six months together with its setup. These are offline checks of the handoff. A fresh model response to the combined instruction has not been evaluated.
+
+### Other observations
+
 * The cable comparison uses an accepted solo plan with separate host turns. Some later cable listening cuts reused existing text. Label a new recording of a script separately from a new writing run.
 * Comparing introductions on the Wright brothers, GPS and Apollo 13 exposed speaker confusion and awkward invitations to respond. The shared opening establishes the show's name and both speakers. The teller then receives the story and selected material. The listener hears the conversation so far. The recording contract preserves earlier formats.
-* Paired pauses in Pisa did not settle the character question. A longer comparison with the earlier cable direction produced shorter listener turns. Dense strings of numbers also occurred in the older cable material. Giving the narrator research only on demand reduced some lists but left the busiest scene difficult to follow. The 15 December recording used the selected reports directly.
+* Paired pauses in Pisa did not settle the character question. A longer comparison with the earlier cable direction produced shorter listener turns. Dense strings of numbers also occurred in the older cable material.
 * An edit removed a duration from the teller while the listener still referred to it. Check changed turns in context and preserve the antecedent of a reply. The later review of callbacks, including the Linda passage, did not justify treating every repeated fact as an error.
 * In the 15 December run the listener spoke at all 68 pauses. A marked laugh first appeared in the listener's response at turn seven of the conversation, then became part of the history. There were 20 in the draft and 18 after editing. Ten prior drafts totalling 812 turns contained none in that notation. The same instruction had already been used in Pisa. The first occurrence has no established cause. The [audio rule](operations.md#listening) addresses delivery only.
 

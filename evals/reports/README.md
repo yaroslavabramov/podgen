@@ -3,9 +3,11 @@
 Start with the question you are testing. Each record separates the production decision, its evidence and what remains uncertain.
 
 These are dated records. Code paths and tests they mention may have been removed since; the conclusions describe what was measured then.
+
 | Question | Record |
 | --- | --- |
 | Which source reached the planner, and what did provider comparisons actually measure? | [Research and search](research.md) |
+| Which settings produced the Pisa and hour recordings? What shipped? | [Recording inputs and editing decisions](editorial.md#which-recording-used-which-settings) |
 | Why do longer assignments repeat material? Who handles qualifications and revisions? | [Planning, writing and host behaviour](editorial.md) |
 | What was exercised through the application? What needed manual repair? | [Operations, recording and listening](operations.md) |
 | How did separate API and worker processes handle access, provider limits, load and recovery? | [Hosted qualification](hosted.md) |

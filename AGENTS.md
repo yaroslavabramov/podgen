@@ -50,6 +50,10 @@ Never run paid generation without the user's authorization.
   with the last verified one and read the resulting output; for planning read
   both the plan and its review. Check [previous runs](evals/reports/README.md)
   before an experiment.
+- Record the decision in the relevant existing report with the change. Identify
+  the reference output, reused inputs, experimental overrides and any manual
+  edits. Verify the product request before marking a change integrated. Keep
+  open decisions visible when condensing reports.
 - Keep private files isolated between workspaces, fetch URLs through the SSRF
   guard, and keep credentials and provider bodies out of logs.
 - Test product behavior, not internals
