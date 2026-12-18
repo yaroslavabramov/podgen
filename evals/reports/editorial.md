@@ -57,8 +57,19 @@ repeated group size in the ending. All 11 quoted spans matched the script.
 
 Six suggestions were optional. The sole required note questioned the wrapping
 used during the theft versus storage. This trial cost $0.020 and produced no
-edits. It provides no case for adding this pass to production. It did not test
-shorter reading units or incremental feedback.
+edits.
+
+On the same 67 paragraphs, the same model and brief were used for ten consecutive
+passages of 357–438 words. Each tool call saved notes and advanced the reading,
+retaining earlier text and notes. A final request reviewed all 4,016 words and
+22 provisional notes. The eleven requests cost $0.092.
+
+Only the garbled time expression surfaced, as optional in both reads. The final
+review retained 19 notes, downgraded both required ones and added none. All 28
+final quotes matched. It caught a tangled sentence about helping Picasso dress
+but also suggested softening a punchline about selling a famous stolen painting.
+No listener complaint would have reached the writer under the required-only
+rule. Keep this sequence out of production. This comparison covers one script.
 
 ## Plan review
 
