@@ -14,6 +14,23 @@ The six-section replay used the same model, approved plan, word targets, two doc
 
 The original had 4,145 words and the replay had 4,129. Seven occurrences of the singular pronouns *ya* and *mne* fell to zero. Both declarations of liking a detail disappeared. The inspection scene lost several qualifications, but the exact phrase *po rasskazam* occurred four times across the draft, up from two. This measures one expression only. The research report offered two locations for the chest. The narrator repeated both, then asserted one within the same paragraph. The disputed location adds nothing to the inspector's near miss. By contrast, identifying who reported the demand for money matters because the defendant denied it. The remaining problem is deciding which disputed details belong in the story.
 
+### Choosing which disputed details reach the listener
+
+Three more six-section drafts used the same thoughtful narrator, Opus model, plan, section targets, report and five tool results as the 4,129-word draft above. Each continued its own preceding text. The comparison counts sentences invoking unnamed accounts, estimates or opinions, or citing archival descriptions. Manual review counted each sentence once and excluded testimony from named participants, ordinary expressions of uncertainty and documents that feature in the action. This measure is broader than the earlier phrase counts.
+
+| Trial | Words | Marked sentences by section | Total |
+| --- | ---: | --- | ---: |
+| Thoughtful narrator at `72df581e` | 4,129 | 1, 6, 7, 2, 6, 2 | 24 |
+| General rule with a timing analogy | 4,136 | 0, 4, 4, 1, 2, 0 | 11 |
+| Explicit selection rule and worked example | 4,101 | 0, 1, 2, 0, 2, 0 | 5 |
+| Same example and limits on reconstruction | 4,143 | 0, 0, 2, 0, 0, 0 | 2 |
+
+The general rule still produced alternative explanations for a stuck door, followed by an explanation that the difference did not matter. The worked example showed what to omit from a research note while keeping opposing claims about a consequential event. The door then simply failed to open. The writer also replaced two possible locations for the chest with a third location unsupported by the supplied material.
+
+Keep the example and confine imaginative detail to language and comparisons. The last draft kept the chest in the room without specifying its position and preserved the conflicting testimony about payment. Four references to archived letters and an examination record fall outside the count. The route out of the museum still conflates the thief's testimony with a later reconstruction flagged in the earlier fact review. Fewer source references do not establish factual accuracy. Each variant ran once on one story.
+
+In a separate control, the listener reviewed the same earlier 4,145-word script with each change to the shared guidance. The original reading flagged a contradiction about the chest in the ending. The abstract rule still left the alternatives in the search scene. With the example, the listener requested removing both locations, the unsupported callback and six other incidental digressions while preserving the thief's testimony. It also caught the repeated explanations and the crowded opening hours. These are requested edits. No author revision or factual clearance followed in this comparison.
+
 ## Solo duration, 18 December
 
 The Louvre draft had 2,720 spoken words against a 3,300-word target. The reader
