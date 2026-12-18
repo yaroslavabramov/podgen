@@ -170,6 +170,38 @@ draft also predates the writer's detail and repetition guidance, so this pair
 cannot isolate the effect of the plan. Keep the accepted plan fixed when
 testing how the writer develops individual scenes.
 
+### Six sequential sections on the same Louvre plan
+
+Replayed the last Opus draft request above with its five saved source results
+and no further tool calls. Each response covered one act and saw the full plan
+and all previous prose. The request and schema specified the current section.
+The 4,360 words followed the plan's explicit timings, including the opening in
+the first section and the ending in the last. This also changed the act hints,
+so the comparison cannot isolate the effect of splitting the calls.
+
+| Section | Whole draft | Section target | Sequential draft |
+| --- | ---: | ---: | ---: |
+| Discovery and opening | 386 | 545 | 461 |
+| Theft | 515 | 727 | 756 |
+| Investigation | 592 | 799 | 729 |
+| Police visit | 320 | 315 | 291 |
+| Florence | 747 | 1,102 | 1,057 |
+| Return, trial and ending | 768 | 872 | 851 |
+| Total | 3,328 | 4,360 | 4,145 |
+
+The first draft cleared the 3,924-word floor without a rewrite. Estimated
+duration rose from 22:54 to 28:31 (27:27 at 151 wpm). Draft cost was $0.739
+versus $0.555 including the original reads. Whole-draft boundaries are manual.
+The sequential trial reused those reads, so its cost excludes acquiring them.
+
+Florence connected the photographers from the opening to the pictures used
+for authentication. It also repeated the voluntary handover and introduced
+a hotel porter anecdote without support in the supplied context. The exact
+dimensions returned in the ending. Each of the last three sections came back
+as a single utterance containing several paragraphs. This offline comparison
+stopped before editing and synthesis. It supports testing sequential delivery
+further, with no change to production defaults.
+
 ## Plan review
 
 A qualification is useful when it changes what the evidence establishes. Repeating the same warning about incomplete evidence in every scene distracts from the story. Removing every caveat can turn a defensible claim into a false one.
