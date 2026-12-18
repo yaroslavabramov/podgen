@@ -331,6 +331,14 @@ The reader requested five important edits. It cut both February dates and the tw
 
 Keep the original block for now. It recovered the missing drilling edit on this draft. The wording and position changed together, and a single reading cannot establish a reliable advantage. An offline check with the saved fact review confirmed that the writer can edit both the dates and the reply. No new fact review, rewrite, second reading or audio ran.
 
+### Cross-cultural episode first reading, 19 December
+
+At `b779774f` the reader received the 15 December draft about attitudes across cultures and eras (140 turns, 7,870 words). The archived user input, settings, tools and response schema matched exactly. The system instruction matched the latest Pisa reading. The December 15 audio binding and the draft came from the same run. One Terra call cost $0.082271.
+
+The [consistency check](../../backend/src/podgen/writing/reading_audit/consistency.py) rejected the response. Two judgments requiring changes (D6 and D14) were missing from the links. Four of seven findings pointed to judgments about other passages. For example, the ending pointed to D4 and D5 instead of D14. The schema and raw response both put links before the findings and judgments they reference. The earlier five-finding response passed the same validation and merge checks. This single failure does not establish a prompt regression. Test references written after their targets before changing editorial criteria.
+
+The rejected review proposed cutting the Indian place names and adjusting the later joke. It kept the first meaningful return to the hinge metaphor and dropped two later recaps. Cutting both turns about the love charm would also remove the distinction between a rule and evidence of actual practice. Both readings missed the listener making the same point about description and endorsement in turns 58 and 60. Both lines survived in the recorded script. No review links were edited, no tasks were issued and no other generation ran.
+
 ### Other observations
 
 * The cable comparison uses an accepted solo plan with separate host turns. Some later cable listening cuts reused existing text. Label a new recording of a script separately from a new writing run.
