@@ -195,12 +195,43 @@ versus $0.555 including the original reads. Whole-draft boundaries are manual.
 The sequential trial reused those reads, so its cost excludes acquiring them.
 
 Florence connected the photographers from the opening to the pictures used
-for authentication. It also repeated the voluntary handover and introduced
-a hotel porter anecdote without support in the supplied context. The exact
-dimensions returned in the ending. Each of the last three sections came back
-as a single utterance containing several paragraphs. This offline comparison
-stopped before editing and synthesis. It supports testing sequential delivery
-further, with no change to production defaults.
+for authentication. It also repeated the voluntary handover. The writer had
+the hotel incident in a retained search result from S5. The initial evaluation
+missed it because the source called the porter a “front desk staff member”.
+A second account appeared in S78 during review. The exact dimensions returned
+in the ending. Each of the last three sections came back as a single utterance
+containing several paragraphs. This offline comparison stopped before editing
+and synthesis. It supports testing sequential delivery further, with no change
+to production defaults.
+
+### Standard review of the six-section Louvre draft
+
+At `93e0c6c8`, WritingService imported the exact 46 utterances above with
+their approved plan and research. Both reviewers received every word of each
+version. The reading cycle cost $2.013 across 44 model calls in about 28 minutes.
+The first factual reading accounted for 35 calls plus an automatic quote
+anchor repair. No plan, draft or audio was generated in this run.
+
+| Version | Words | Puck estimate | Reader / fact findings |
+| --- | ---: | ---: | ---: |
+| Imported draft | 4,145 | 28:32 | 5 / 5 |
+| First revision | 4,290 | 29:32 | 1 / 1 |
+| Second revision | 4,291 | 29:32 | 0 / 0 |
+
+The first revision removed the Florence recap, shortened the Milan schedule,
+dropped the final measurements and placed the letter to Peruggia’s father
+after the theft. It expanded the escape into two accounts and developed the
+fingerprint explanation. Both reviewers then caught the same inconsistency:
+a later reference still asserted that the panel went under the coat. Only
+the luggage paragraph changed in the second revision. Both readings returned
+`keep`. At the faster previous Puck pace of 151 wpm this would be 28:25.
+
+The reader explicitly defended the dimensions alongside the baking tray
+comparison during the theft. The frame is also described as dismantled before
+the narrator signals that accounts disagree on timing. Passing both reviews
+does not settle either editorial concern. This case supports the feasibility
+of sequential solo drafting through revision. It does not establish that
+splitting requests improves prose across topics.
 
 ## Plan review
 
