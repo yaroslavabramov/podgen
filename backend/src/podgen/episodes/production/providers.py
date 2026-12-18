@@ -10,7 +10,7 @@ from podgen.sources.acquisition.profile import parse_profile
 
 
 def credentials(repo, project, settings, progress=None):
-    generation = repo.for_purpose("generation")
+    generation = repo
     required = {settings.research_profile.credential_env, settings.audio_profile.credential_env}
     if (progress or {}).get("source_loader"):
         required.add(EXA_KEY)

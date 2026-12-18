@@ -5,7 +5,7 @@ from uuid import uuid4
 from podgen.domain.errors import AccessDenied, ContractError
 
 from .database import query
-from .project_access import EVALUATION_ROLES
+from .project_access import PRIVATE_ROLES
 from .read_authorization import access_mutation
 
 
@@ -14,7 +14,7 @@ def withdraw_source(repo, project_id, ref, *, reason):
     if not reason:
         raise ContractError("missing_withdrawal_reason")
     with repo.database.transaction() as tx:
-        if repo.authorize_project(tx, project_id) not in EVALUATION_ROLES:
+        if repo.authorize_project(tx, project_id) not in PRIVATE_ROLES:
             raise AccessDenied()
         repo._lock(tx, project_id)
         if repo._resolve(tx, project_id, ref)["project_id"] != project_id:

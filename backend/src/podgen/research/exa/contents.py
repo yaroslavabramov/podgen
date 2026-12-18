@@ -58,7 +58,7 @@ class Contents:
 
     def __init__(self, journal, client, guard, fallback=acquire_source, *, source_key):
         self.journal, self.client, self.guard, self.fallback = journal, client, guard, fallback
-        self.sources, self.source_key = journal.for_generation(), source_key
+        self.sources, self.source_key = journal, source_key
 
     def _check(self):
         self.guard()

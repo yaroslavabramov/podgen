@@ -31,7 +31,7 @@ class RunMaterials:
 
     @classmethod
     def for_replay(cls, repo):
-        return cls(repo, repo.for_purpose("generation"))
+        return cls(repo, repo)
 
     def resolver(self, command, materials, *, manifest=None):
         from podgen.research.materials.resolver import ResearchMaterialResolver

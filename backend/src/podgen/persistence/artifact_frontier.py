@@ -9,9 +9,7 @@ SELECT r.project_id,r.revision_id,r.artifact_id,r.kind,r.input_refs,r.audience,
         'blobs',COALESCE((SELECT jsonb_agg(to_jsonb(b)||jsonb_build_object(
             'binding_purpose',a.purpose,
             'access_revoked',EXISTS(SELECT 1 FROM blob_access_revocations v
-                WHERE v.project_id=b.project_id AND v.sha256=b.sha256),
-            'evaluator_only',EXISTS(SELECT 1 FROM protected_byte_hashes c
-                WHERE c.project_id=b.project_id AND c.sha256=b.sha256)))
+                WHERE v.project_id=b.project_id AND v.sha256=b.sha256)))
             FROM artifact_blobs a JOIN blobs b USING(project_id,storage_key)
             WHERE a.project_id=r.project_id AND a.revision_id=r.revision_id),'[]'::jsonb),
         'invalid',EXISTS(SELECT 1 FROM invalidations i WHERE i.project_id=r.project_id

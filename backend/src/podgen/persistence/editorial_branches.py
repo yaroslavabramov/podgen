@@ -82,7 +82,7 @@ class EditorialBranches:
 
         def write(tx):
             role = repo.authorize_project(tx, project_id, write=True)
-            if role not in ("owner", "editor", "evaluator"):
+            if role not in ("owner", "editor"):
                 raise AccessDenied()
             head = one(
                 tx,

@@ -24,7 +24,7 @@ def withdraw_blob(repo, project, blob):
             kind="code", component="outcome-proof-test", build_id="test-only", operation_id=uuid4()
         ),
         operation_id=uuid4(),
-        audience="evaluator",
+        audience="private",
     )
     return withdraw_source(repo, project, owner.ref, reason="Exact source withdrawal")
 

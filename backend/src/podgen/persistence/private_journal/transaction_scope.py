@@ -3,7 +3,7 @@
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import json_text
 from podgen.persistence.execution.live_query import authorization_for
-from podgen.persistence.project_access import allows_evaluation, member_sql
+from podgen.persistence.project_access import allows_private, member_sql
 
 
 def selection(repo, project, command, references):
@@ -44,7 +44,7 @@ def selection(repo, project, command, references):
 
 
 def verify(repo, row):
-    if not row["allowed"] or not allows_evaluation(repo.purpose, row["member_role"]):
+    if not row["allowed"] or not allows_private(row["member_role"]):
         raise AccessDenied()
     if not row["bound"]:
         raise ContractError("unbound_private_checkpoint_source")

@@ -19,7 +19,7 @@ from podgen.writing.behavior import PRODUCTION
 def test_production_strict_and_bounded_resume_restore_frozen_policy_but_reject_explicit_changes(monkeypatch):
     actor, project = uuid4(), uuid4()
     profile = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
-    repo = Repository(None, None, actor, purpose="evaluation")
+    repo = Repository(None, None, actor)
 
     for policy in ("strict", "bounded-selection-v1"):
         original = production_command(

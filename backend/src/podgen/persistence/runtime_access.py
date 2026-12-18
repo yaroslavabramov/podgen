@@ -14,7 +14,7 @@ _SOURCES = sources("l.runtime_record_id=ANY(CAST(:records AS uuid[]))")
 _SOURCES_WITH_BLOBS = f"""
 SELECT s.*,NULL::uuid AS project_id,NULL::text AS storage_key,NULL::text AS sha256,
        NULL::bigint AS byte_length,NULL::text AS media_type,
-       NULL::boolean AS access_revoked,NULL::boolean AS evaluator_only
+       NULL::boolean AS access_revoked
 FROM ({_SOURCES}) s
 UNION ALL SELECT NULL,NULL,NULL,b.* FROM ({BLOB_FACTS}) b
 """
@@ -56,7 +56,7 @@ class RuntimeFacts:
             [reference.record_id for reference in references],
             blob_keys=blob_keys,
             reader=reader,
-            defer_artifacts=use_bindings and repo.purpose == "evaluation",
+            defer_artifacts=use_bindings,
         )
         authorize_closure(repo, self, project, references, artifacts=deferred)
         if deferred:

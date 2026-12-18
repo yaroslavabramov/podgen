@@ -63,7 +63,7 @@ class RuntimeGraph:
         if facts is None:
             yield
             return
-        key = repo.actor_id, repo.purpose, project, reference
+        key = repo.actor_id, project, reference
         if self._binding_frontier is not None and self._binding_frontier[0] == key:
             facts.artifacts.load(self._binding_frontier[1])
         yield

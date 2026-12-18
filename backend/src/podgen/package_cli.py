@@ -37,7 +37,6 @@ def main():
         Database(os.environ["PODGEN_DATABASE_URL"]),
         FileObjectStore(args.objects),
         args.actor,
-        purpose="evaluation",
     )
     producer = CodeProducer(
         kind="code",

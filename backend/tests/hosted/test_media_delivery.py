@@ -281,7 +281,7 @@ def test_live_episode_revision_and_membership_share_one_read(database, repo, pro
     try:
         with read_connection(web.repo) as tx:
             web.authorize_episode(tx, config.run_id, saved["revision"])
-            assert web.repo.authorize_project(tx, web.project) == "evaluator"
+            assert web.repo.authorize_project(tx, web.project) == "owner"
             assert len(statements) == 1
     finally:
         event.remove(database.engine, "before_cursor_execute", capture)

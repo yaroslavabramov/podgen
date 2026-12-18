@@ -106,7 +106,7 @@ def test_fact_handoff_resumes_same_job_and_plan_after_empty_poll(repo, scope, pr
     project = scope[0]
     empty = repo.save_blob(project, io.BytesIO(b""), "application/json")
     private = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    repo.append_runtime(project, private, dict(body=empty.model_dump(mode="json")), audience="evaluator")
+    repo.append_runtime(project, private, dict(body=empty.model_dump(mode="json")), audience="private")
     models = ToolHandoffProvider()
     runner.writer.provider_factory = lambda _: models
     hosted = Provider(

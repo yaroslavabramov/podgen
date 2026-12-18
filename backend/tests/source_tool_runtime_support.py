@@ -36,7 +36,7 @@ class MemoryJournal:
         )
         self.root["request_record_id"] = self.store_request(body, context=context)
         self.roots = {self.root["invocation_id"]: self.root}
-        self.repo = Repository(None, None, uuid4(), purpose="evaluation")
+        self.repo = Repository(None, None, uuid4())
         self.execution = SimpleNamespace(
             take_first_start=lambda _: None,
             invocation=lambda _: None,

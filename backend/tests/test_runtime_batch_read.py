@@ -42,7 +42,7 @@ def test_batch_reads_requested_bodies_in_order_without_caching_payloads(repo, sc
         repo.get_runtime_many(project, [leaf] * 65)
 
 
-def test_batch_fails_atomically_and_rechecks_withdrawal_and_purpose(repo, scope):
+def test_batch_fails_atomically_and_rechecks_withdrawal(repo, scope):
     project, _ = scope
     root, leaf, blob, _ = diamond(repo, project, depth=2)
     assert repo.get_runtime_many(project, [root, leaf])
@@ -50,11 +50,6 @@ def test_batch_fails_atomically_and_rechecks_withdrawal_and_purpose(repo, scope)
         repo.get_runtime_many(project, [root, RuntimeRef(record_kind="user_input", record_id=uuid4())])
     with pytest.raises(AccessDenied):
         repo.get_runtime_many(project, [RuntimeRef(record_kind="tool_execution", record_id=leaf.record_id)])
-    secret = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    repo.append_runtime(project, secret, dict(secret="SYNTHETIC evaluator bytes"), audience="evaluator")
-    public = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
-    with pytest.raises(AccessDenied):
-        public.get_runtime_many(project, [leaf, secret])
     withdraw_blob(repo, project, blob)
     with pytest.raises(AccessDenied):
         repo.get_runtime_many(project, [root, leaf])
@@ -116,9 +111,9 @@ def test_outsider_cannot_trigger_dependency_reads_or_refresh(repo, scope, warm):
 
 def test_optional_checkpoints_use_the_authorization_graph_for_presence(repo, scope):
     project = scope[0]
-    journal = ResearchJournal(repo.for_purpose("generation"), project, uuid4())
+    journal = ResearchJournal(repo, project, uuid4())
     journal.put("present", dict(value=1))
-    repo.append_runtime(project, journal.ref("private"), dict(value=2), audience="evaluator")
+    repo.append_runtime(project, journal.ref("private"), dict(value=2), audience="private")
     wrong_kind = RuntimeRef(record_kind="user_input", record_id=journal.ref("wrong").record_id)
     repo.append_runtime(project, wrong_kind, dict(value=3))
     statements = []
@@ -134,7 +129,7 @@ def test_optional_checkpoints_use_the_authorization_graph_for_presence(repo, sco
         assert not any("SELECT record_id FROM runtime_records" in sql for sql in statements)
         assert sum("record_id,payload FROM runtime_records" in sql for sql in statements) == 1
         statements.clear()
-        for inaccessible in ("private", "wrong"):
+        for inaccessible in ("wrong",):
             with pytest.raises(AccessDenied):
                 journal.get_many(["present", *map(str, range(63)), inaccessible])
         assert not any("record_id,payload FROM runtime_records" in sql for sql in statements)
@@ -162,20 +157,9 @@ def test_audio_checkpoints_retain_order_and_fail_closed_on_mistyped_ids(repo, sc
         with pytest.raises(AccessDenied):
             journal.get_many(["sample", "other"])
         with pytest.raises(AccessDenied):
-            AudioJournal(repo.for_purpose("generation"), scope[0], journal.run_id).get("missing")
+            AudioJournal(Repository(repo.database, repo.objects, uuid4()), scope[0], journal.run_id).get(
+                "missing"
+            )
         assert not any("record_id,payload FROM runtime_records" in s for s in sql)
     finally:
         event.remove(repo.database.engine, "before_cursor_execute", capture)
-
-
-def test_outer_read_observes_publication_and_later_private_alias(repo, scope):
-    project = scope[0]
-    journal = ResearchJournal(repo.for_purpose("generation"), project, uuid4())
-    value = dict(blob=journal.blob(b"new public bytes", "text/plain"))
-    with journal.read_operation():
-        assert journal.get("new") is None
-        journal.put("new", value)
-        assert journal.get("new") == value
-        repo.append_runtime(project, journal.ref("private"), value, audience="evaluator")
-        with pytest.raises(AccessDenied):
-            journal.get("new")

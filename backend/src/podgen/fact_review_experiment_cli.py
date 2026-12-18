@@ -41,8 +41,8 @@ def main(argv=None):
         load_dotenv(args.env_file, override=False)
     database = Database(os.environ["PODGEN_DATABASE_URL"])
     objects = MeasuredObjects(args.objects)
-    repo = Repository(database, objects, args.actor, purpose="evaluation")
-    generation = Repository(database, objects, args.actor, purpose="generation")
+    repo = Repository(database, objects, args.actor)
+    generation = Repository(database, objects, args.actor)
     journal = WritingJournal(repo, args.project)
     metrics = Measurements(database, objects)
     try:

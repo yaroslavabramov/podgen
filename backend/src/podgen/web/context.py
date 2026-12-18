@@ -41,7 +41,7 @@ def _resolve(request, tx, *, presets):
     )
     state.traffic.check_account(grant.account_id, request.method)
     settings = state.config.bind(body, presets=presets)
-    repo = Repository(state.database, state.objects, grant.actor_id, purpose="evaluation")
+    repo = Repository(state.database, state.objects, grant.actor_id)
     store = WebStore(repo, grant.project_id, grant=grant)
     voices = VoiceLibrary(authorize=store.check_access, hosted=True, store=store)
     return WebContext(store, settings, voices, Auditions(store, offers=settings))

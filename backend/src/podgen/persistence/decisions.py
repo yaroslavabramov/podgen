@@ -2,7 +2,7 @@
 
 from podgen.domain.contracts.runtime import AcceptanceRecord, RevocationRecord
 from podgen.domain.errors import AccessDenied, ContractError
-from podgen.persistence.project_access import EVALUATION_ROLES
+from podgen.persistence.project_access import PRIVATE_ROLES
 
 from .database import json_text, one, query
 
@@ -22,7 +22,7 @@ class AcceptanceLedger:
     def _reviewer(self, tx, project_id, producer):
         repo = self.repo
         role = repo.authorize_project(tx, project_id)
-        if role not in EVALUATION_ROLES:
+        if role not in PRIVATE_ROLES:
             raise AccessDenied()
         # Qualification of model reviewers belongs to WP-05. Until then only authenticated humans.
         if producer.kind != "human_review" or producer.rater_id != repo.actor_id:

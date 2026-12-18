@@ -9,7 +9,7 @@ from podgen.domain.contracts import validate_payload
 from podgen.domain.contracts.common import ArtifactRef, ProducerRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
-from podgen.persistence.project_access import allows_evaluation
+from podgen.persistence.project_access import allows_private
 
 from .artifact_policy import HIDDEN_KINDS
 from .batch_insert import insert_rows
@@ -26,13 +26,13 @@ def publish(repo, tx, project, batch, *, identities=None):
         role = repo.authorize_project(tx, project, write=True)
         repo._lock(tx, project)
         batch.artifacts = tuple(
-            replace(node, audience="evaluator") if node.kind in HIDDEN_KINDS else node
+            replace(node, audience="private") if node.kind in HIDDEN_KINDS else node
             for node in batch.artifacts
         )
         for node in (*batch.artifacts, *batch.runtimes):
-            if node.audience not in ("project", "evaluator"):
+            if node.audience not in ("project", "private"):
                 raise ContractError("invalid_audience")
-            if node.audience == "evaluator" and (not allows_evaluation(repo.purpose, role)):
+            if node.audience == "private" and (not allows_private(role)):
                 raise AccessDenied()
         old, refs, runtimes = resolve(tx, project, batch)
         groups = {table: [] for table in TABLES}
@@ -126,7 +126,7 @@ def publish(repo, tx, project, batch, *, identities=None):
             # independent of the ordering or audience of unrelated batch nodes.
             occurrences.append(("project", rights))
         _acyclic(local, records, occurrences[: len(batch.artifacts) + len(batch.runtimes)])
-        existing_refs = {"project": [], "evaluator": []}
+        existing_refs = {"project": [], "private": []}
         for node in batch.artifacts:
             if node.operation_id in old:
                 existing_refs[node.audience].append(refs[node.key])
@@ -188,7 +188,7 @@ def publish(repo, tx, project, batch, *, identities=None):
                 repo,
                 tx,
                 effect=AccessChange()
-                if any(row["audience"] == "evaluator" for row in (*inserted, *pending_runtime))
+                if any(row["audience"] == "private" for row in (*inserted, *pending_runtime))
                 else Append(
                     artifacts=tuple(row["revision_id"] for row in inserted),
                     runtimes=tuple((project, row["record_id"]) for row in pending_runtime),

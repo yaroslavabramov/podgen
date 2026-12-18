@@ -12,7 +12,6 @@ from .publication_scope import AccessChange, changed
 class ReadAuthorization:
     transaction: object
     actor: object
-    purpose: str
     completed: dict = field(default_factory=dict)
     write_projects: set = field(default_factory=set)
     owner: object | None = None
@@ -29,17 +28,12 @@ def authorized_read(repo, transaction):
     if publication is not None:
         publication.sync()
     existing = repo._read_authorization.get()
-    if (
-        existing is not None
-        and existing.transaction is transaction
-        and existing.actor == repo.actor_id
-        and existing.purpose == repo.purpose
-    ):
+    if existing is not None and existing.transaction is transaction and existing.actor == repo.actor_id:
         # A nested pre-publication check shares this exact local snapshot.
         # Publication clears its facts before classification can change access.
         yield
         return
-    state = ReadAuthorization(transaction, repo.actor_id, repo.purpose)
+    state = ReadAuthorization(transaction, repo.actor_id)
     if publication is not None:
         publication.states.append((state, repo))
     token = repo._read_authorization.set(state)
@@ -106,12 +100,7 @@ def invalidate_transaction(transaction, *, current=None):
 
 def checked_node(repo, transaction, key, load):
     state = authorization_state(repo, transaction)
-    if (
-        state is None
-        or state.transaction is not transaction
-        or state.actor != repo.actor_id
-        or state.purpose != repo.purpose
-    ):
+    if state is None or state.transaction is not transaction or state.actor != repo.actor_id:
         return load()
     if key not in state.completed:
         # Only complete authorization enters the memo. The separate active-path guard catches cycles.
@@ -128,7 +117,7 @@ class ReadOperation:
     def __init__(self, repo, *others, lock=None):
         self.repo = repo
         self.lock = lock
-        self.states = [ReadAuthorization(None, r.actor_id, r.purpose, owner=self) for r in (repo, *others)]
+        self.states = [ReadAuthorization(None, r.actor_id, owner=self) for r in (repo, *others)]
         self.roles = {}
         self.transaction = None
         self.resources = ExitStack()
@@ -187,19 +176,12 @@ def read_operation(repo, *others, lock=None, fresh=False):
     A locked read owns a separate READ COMMITTED transaction. It must acquire
     and check its own locks afresh on each connection, including after object I/O.
     """
-    # Explicit participants share only the SQL snapshot. Each purpose
+    # Explicit participants share only the SQL snapshot. Each repository
     # has independent authorization facts. Storage waits clear them all.
     if others and (lock is not None or any(r.database is not repo.database for r in others)):
         raise ValueError("shared_read_requires_one_read_only_database")
     state = repo._read_authorization.get()
-    if (
-        not others
-        and not fresh
-        and lock is None
-        and state is not None
-        and state.actor == repo.actor_id
-        and state.purpose == repo.purpose
-    ):
+    if not others and not fresh and lock is None and state is not None and state.actor == repo.actor_id:
         yield
         return
     operation = ReadOperation(repo, *others, lock=lock)

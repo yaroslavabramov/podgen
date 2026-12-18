@@ -9,8 +9,7 @@ from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.catalog import ConfigRefResolver
 from podgen.persistence.database import query
 from podgen.persistence.decisions import AcceptanceLedger
-from podgen.persistence.repository import Repository, timestamp
-from tests.factories import Factory
+from podgen.persistence.repository import timestamp
 from tests.support.catalog import catalog as catalog
 
 
@@ -188,38 +187,6 @@ def test_safe_projection_and_explicit_audition_asset(catalog):
     resolver.revoke(f.project, publication.publication_id, "test")
     with pytest.raises(AccessDenied):
         resolver.read_published_asset(tenant, f.model.ref, blob.sha256, role="evaluator")
-
-
-def test_evaluation_gold_is_denied_through_artifact_and_runtime_wrappers(repo, scope, producer):
-    f = Factory(repo, *scope, producer).setup()
-    gold = f.make(
-        "EvaluationAnnotation",
-        dict(
-            episode_spec_ref=f.spec.ref.model_dump(mode="json"),
-            source_snapshot_refs=[],
-            source_assertions=[],
-            expected_understanding=[],
-            forbidden_inferences=[],
-            known_uncertainties=[],
-            scoring_policy_ref=f.policies["evaluation"],
-            annotator_assignment_ids=[],
-        ),
-    )
-    with pytest.raises(AccessDenied):
-        f.make("ResearchNote", f.note().payload, input_refs=[gold.ref])
-    wrapper = f.make("ResearchNote", f.note().payload, input_refs=[gold.ref], audience="evaluator")
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
-    for ref in (gold.ref, wrapper.ref):
-        with pytest.raises(AccessDenied):
-            generation.get(f.project, ref)
-    from podgen.domain.contracts.common import RuntimeRef
-
-    runtime = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    with pytest.raises(AccessDenied):
-        repo.append_runtime(f.project, runtime, {"gold": gold.ref.model_dump(mode="json")})
-    repo.append_runtime(f.project, runtime, {"gold": gold.ref.model_dump(mode="json")}, audience="evaluator")
-    with pytest.raises(AccessDenied):
-        generation.get_runtime(f.project, runtime)
 
 
 def test_revoked_published_audition_cannot_be_read_through_another_publication(catalog):

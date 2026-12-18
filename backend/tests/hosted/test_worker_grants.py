@@ -393,7 +393,7 @@ def test_claimed_worker_cannot_change_workspace_or_assume_operator_role(contende
     job = queue.claim(AUDITIONS)
     worker = queue.repository(job)
     with queue.database.read_transaction() as tx:
-        for reader in (worker, worker.for_purpose("generation")):
+        for reader in (worker, worker):
             reader.authorize_project(tx, owner.project, write=True)
             with pytest.raises(AccessDenied):
                 reader.authorize_project(tx, other.project)

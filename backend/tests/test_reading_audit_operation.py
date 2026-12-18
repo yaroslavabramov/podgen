@@ -17,7 +17,7 @@ from tests.authorization_helpers import withdraw_blob
 
 def test_final_audit_scopes_include_admissions_and_recheck_after_remote_read(repo, scope, monkeypatch):
     project, _ = scope
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = Repository(repo.database, repo.objects, repo.actor_id)
     journal = WritingJournal(repo, project)
     sources = []
     for raw in (b"SYNTHETIC warm source", b"SYNTHETIC withdrawn remote admission"):

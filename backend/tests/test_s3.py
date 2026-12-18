@@ -31,7 +31,7 @@ def test_real_s3_complete_bytes_checksums_versions_and_repository(
     from podgen.persistence.repository import Repository
     from tests.factories import Factory
 
-    actual = Repository(database, objects, repo.actor_id, purpose="evaluation")
+    actual = Repository(database, objects, repo.actor_id)
     f = Factory(actual, *scope, producer).setup()
     source, blob = f.source("ТЕСТОВЫЙ source через реальный PostgreSQL и MinIO 🛰️")
     assert actual.read_blob(scope[0], source.ref, blob).decode().endswith("🛰️")

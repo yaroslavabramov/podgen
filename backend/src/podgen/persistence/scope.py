@@ -2,7 +2,7 @@
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
-from podgen.persistence.project_access import require_evaluation
+from podgen.persistence.project_access import require_private
 
 from .artifact_policy import CONFIG_KINDS, HIDDEN_KINDS
 from .database import one
@@ -59,8 +59,8 @@ class ScopeAccess:
             raise AccessDenied()
         if row["project_id"] != project_id:
             self.repo._publication(tx, project_id, row)
-        if row["audience"] == "evaluator" or row["kind"] in HIDDEN_KINDS:
-            require_evaluation(self.repo, tx, row["project_id"])
+        if row["audience"] == "private" or row["kind"] in HIDDEN_KINDS:
+            require_private(self.repo, tx, row["project_id"])
         facts.artifacts.expand([ref.revision_id])
         facts.prefetch_runtime_links()
         for blob in facts.artifacts.bindings[row["revision_id"]]:
@@ -80,8 +80,8 @@ class ScopeAccess:
         facts.prefetch_runtime_links()
         if row is None:
             raise AccessDenied()
-        if row["audience"] == "evaluator":
-            require_evaluation(self.repo, tx, project_id)
+        if row["audience"] == "private":
+            require_private(self.repo, tx, project_id)
         from .private_journal.semantic_access import authorize_closure
 
         authorize_closure(self.repo, facts.runtimes, project_id, [ref])

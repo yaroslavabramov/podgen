@@ -102,9 +102,7 @@ def repository(args):
     if not all((project, actor, objects, url)):
         raise ContractError("episode_repository_configuration_required")
     database = Database(url)
-    return Repository(database, FileObjectStore(Path(objects)), UUID(str(actor)), purpose="evaluation"), UUID(
-        str(project)
-    )
+    return Repository(database, FileObjectStore(Path(objects)), UUID(str(actor))), UUID(str(project))
 
 
 def configuration(args, repo, project):

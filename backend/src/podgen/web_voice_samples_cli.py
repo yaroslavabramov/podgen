@@ -120,7 +120,7 @@ def main():
         if args.revoke is None:
             objects = open_store(config.objects)
             cleanup.callback(objects.close)
-        repo = Repository(database, objects, config.actor, purpose="evaluation")
+        repo = Repository(database, objects, config.actor)
         web = WebStore(repo, config.project)
         web.validate_installation()
         if args.revoke is not None:

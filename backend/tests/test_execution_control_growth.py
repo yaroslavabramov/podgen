@@ -73,7 +73,7 @@ def test_provenance_reads_only_the_linked_entries_with_unrelated_history(private
     repo, project, prepared = private
     save(WritingJournal(repo, project), prepared)
     result = RuntimeRef(record_id=uuid4(), record_kind="tool_execution")
-    repo.append_runtime(project, result, {"text": "synthetic"}, audience="evaluator")
+    repo.append_runtime(project, result, {"text": "synthetic"}, audience="private")
     with repo.database.transaction() as tx:
         query(
             tx,

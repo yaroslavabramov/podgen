@@ -34,7 +34,6 @@ expected AS MATERIALIZED (
         LEFT JOIN blobs t USING(project_id,storage_key,sha256,byte_length,media_type)
         WHERE b.project_id=:p AND b.record_id=e.record_id AND (
             t.storage_key IS NULL
-            OR EXISTS (SELECT FROM protected_byte_hashes h WHERE h.project_id=:p AND h.sha256=b.sha256)
             OR EXISTS (SELECT FROM blob_access_revocations v WHERE v.project_id=:p AND v.sha256=b.sha256)))
 ), complete AS (
     SELECT (SELECT count(*) FROM controls)=(SELECT count(*) FROM expected) AS allowed

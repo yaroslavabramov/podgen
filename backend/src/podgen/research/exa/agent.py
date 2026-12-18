@@ -50,7 +50,7 @@ class Agent:
             return status(journal, projection=projection)
         # A freshly decoded response may have been withdrawn at receipt commit.
         # Its links are not authorized by the caller's access to the technical archive.
-        sources = journal.for_generation()
+        sources = journal
         receipt_key = key + ":receipt"
         records = sources.get_many(("result", "manifest", receipt_key, "agent-fee"))
         if "result" in records:

@@ -11,7 +11,7 @@ from podgen.persistence.database import query
 from podgen.sources.acquisition import service
 from podgen.sources.acquisition.store import AcquisitionStore
 from podgen.sources.extraction.contracts import ExtractedDocument
-from tests.source_acquisition_support import ARTICLE, Fetcher, document, setup
+from tests.source_acquisition_support import Fetcher, setup
 
 
 def protect(repo, project, text):
@@ -20,52 +20,9 @@ def protect(repo, project, text):
         project,
         RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
         dict(private_blob=blob.model_dump(mode="json")),
-        audience="evaluator",
+        audience="private",
     )
     return blob
-
-
-@pytest.mark.parametrize("text", ["DSpace", ARTICLE], ids=["shell", "full-document"])
-@pytest.mark.asyncio
-async def test_private_text_is_not_published_and_browser_fallback_still_works(
-    repo, scope, producer, monkeypatch, text
-):
-    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
-    blob = protect(repo, scope[0], text)
-    request, _ = setup(repo, scope, producer, enable_browser=True)
-    direct = Fetcher({request.url: document("<html><p>Source page</p></html>", content_type="text/html")})
-    browser = Fetcher({request.url: document("Readable fallback. " + ARTICLE)})
-
-    class Extractor:
-        async def extract(self, doc, profile, *, role):
-            return ExtractedDocument(
-                text if role == "original" else "Readable fallback. " + ARTICLE, "fixture", "1"
-            )
-
-    result = await service.acquire_source(
-        repo, scope[0], request, fetcher=direct, browser_fetcher=browser, extractors=Extractor()
-    )
-    assert result.status == "available"
-    original, fallback = result.sources
-    assert original.status == "extraction_failed" and not original.representation_refs
-    assert original.diagnostics == ["RestrictedSourceBytes:source_bytes_private"]
-    assert fallback.status == "available"
-    store = AcquisitionStore(repo, scope[0], request.operation_id)
-    assert store.get("original:extracted") is None
-    assert (
-        await service.acquire_source(
-            repo, scope[0], request, fetcher=direct, browser_fetcher=browser, extractors=Extractor()
-        )
-        == result
-    )
-    assert len(direct.calls) == len(browser.calls) == 1
-    with pytest.raises(AccessDenied):
-        repo.append_runtime(
-            scope[0],
-            RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
-            dict(blob=blob.model_dump(mode="json")),
-            audience="project",
-        )
 
 
 @pytest.mark.asyncio

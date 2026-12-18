@@ -65,7 +65,7 @@ class AuthorMaterials:
 def load_author_materials(
     repo: Repository, project_id: UUID, author_ref: RuntimeRef, *, case_id: str
 ) -> AuthorMaterials:
-    if repo.purpose != "generation" or author_ref.record_kind != "user_input":
+    if author_ref.record_kind != "user_input":
         raise AccessDenied()
     if case_id not in ASSIGNMENTS:
         raise ContractError("unsupported_frozen_writing_case", case_id)

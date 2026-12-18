@@ -82,7 +82,7 @@ async def acquire_requests(repo, project, requests, process, *, transport=None, 
     from .store import AcquisitionStore, lock_sources
 
     local_slot = asyncio.Lock()
-    sources = repo.for_purpose("generation") if source_ref is not None else None
+    sources = repo if source_ref is not None else None
 
     async def window(group):
         receipts = ReceiptBatch(repo, project, shared=len(group) > 1)

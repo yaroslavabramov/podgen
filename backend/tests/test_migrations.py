@@ -154,7 +154,7 @@ def test_fresh_database_and_upgrade_preserve_canonical_history(migration_databas
     assert (
         repo.read_runtime_blob(project, author_runtime, author_blob) == b"SYNTHETIC legitimate author source"
     )
-    evaluation = Repository(db, repo.objects, actor, purpose="evaluation")
+    evaluation = Repository(db, repo.objects, actor)
     assert (
         evaluation.read_runtime_blob(project, hidden_runtime, gold_blob)
         == b"SYNTHETIC legacy evaluator-only bytes"

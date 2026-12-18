@@ -182,7 +182,7 @@ from podgen.runtime.models.contracts import WireReply, ProviderFault
 from podgen.writing.materials import AuthorDocument, AuthorMaterials
 config = json.loads(Path(sys.argv[1]).read_text())
 command = WritingRunCommand.model_validate(config["command"])
-repo = Repository(Database(config["url"]), FileObjectStore(Path(config["objects"])), command.actor_id, purpose="evaluation")
+repo = Repository(Database(config["url"]), FileObjectStore(Path(config["objects"])), command.actor_id)
 """
     script += inspect.getsource(FakeProvider) + "\n" + textwrap.dedent(inspect.getsource(loader))
     script += """

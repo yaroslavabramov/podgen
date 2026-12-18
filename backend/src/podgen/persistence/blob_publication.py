@@ -10,21 +10,15 @@ from .object_versions import publish_object
 from .read_authorization import object_io
 
 
-def check_identity(repo, tx, project_id, sha256, *, public_only=False):
+def check_identity(repo, tx, project_id, sha256):
     facts = one(
         tx,
-        """SELECT
-        EXISTS(SELECT 1 FROM protected_byte_hashes WHERE project_id=:p AND sha256=:sha) AS evaluator_only,
-        EXISTS(SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=:sha) AS access_revoked""",
+        """SELECT EXISTS(SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=:sha)
+        AS access_revoked""",
         p=project_id,
         sha=sha256,
     )
-    role = (
-        repo.authorize_project(tx, project_id)
-        if facts["evaluator_only"] and not public_only and repo.purpose == "evaluation"
-        else None
-    )
-    validate_identity(**dict(facts), purpose=repo.purpose, role=role, public_only=public_only)
+    validate_identity(**dict(facts))
 
 
 def save_blob(repo, project_id, stream, media_type, **kwargs):
@@ -34,7 +28,7 @@ def save_blob(repo, project_id, stream, media_type, **kwargs):
         return publish_staged(repo, project_id, [staged])[0]
 
 
-def publish_staged(repo, project, staged, *, publish=None, public_only=False):
+def publish_staged(repo, project, staged, *, publish=None):
     """One storage policy; optionally commit a receipt with its blob bindings.
 
     The callback is SQL-only. A legacy-key winner is verified outside the rolled
@@ -45,7 +39,7 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
     if not staged or len(staged) > 64:
         raise ContractError("invalid_blob_publication_size")
     with repo.database.transaction() as tx:
-        existing = _inspect_batch(repo, tx, project, staged, public_only=public_only)
+        existing = _inspect_batch(repo, tx, project, staged)
     published, versions = {}, {}
     with object_io(repo):
         for item in staged:
@@ -60,9 +54,7 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
                 published[key] = publish_object(repo.objects, project, item, versions)
 
     def acquire(tx):
-        return acquire_bindings(
-            repo, tx, project, published, staged, versions=versions, public_only=public_only
-        )
+        return acquire_bindings(repo, tx, project, published, staged, versions=versions)
 
     def verify(winners):
         if any((item.sha256, item.media_type) not in winners for item in staged):
@@ -85,7 +77,7 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
         if publish is None:
             return refs
         # Only the final locked check belongs to this publication snapshot.
-        # Readers still validate each exact binding, audience and purpose.
+        # Readers still validate each exact binding and audience.
         facts = access_facts(repo, tx)
         for row in rows:
             facts.blobs.rows[project, row["storage_key"]] = dict(row, project_id=project)
@@ -96,7 +88,7 @@ def publish_staged(repo, project, staged, *, publish=None, public_only=False):
             if publish is not None or published.keys() != existing.keys():
                 return archive_write(repo, project, commit, acquire=acquire)
             with repo.database.transaction() as tx:
-                return verify(_inspect_batch(repo, tx, project, staged, public_only=public_only))
+                return verify(_inspect_batch(repo, tx, project, staged))
         except _UnverifiedWinners as error:
             with object_io(repo):
                 for item, winner in error.changed:

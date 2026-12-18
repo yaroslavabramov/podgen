@@ -13,8 +13,6 @@ SOURCE_REF = TypeAdapter(ArtifactRef | RuntimeRef)
 
 
 def read_document(repo, project, ref, *, source_path, sha256, purpose):
-    if repo.purpose != "generation":
-        raise AccessDenied()
     if isinstance(ref, ArtifactRef):
         if ref.kind != "SourceRepresentation" or purpose not in ("primary",):
             raise ContractError("unsupported_editorial_source")

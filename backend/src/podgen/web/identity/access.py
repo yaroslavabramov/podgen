@@ -5,7 +5,7 @@ from uuid import UUID
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import one, query, read_only
-from podgen.persistence.project_access import EVALUATION_ROLES
+from podgen.persistence.project_access import PRIVATE_ROLES
 
 PAID_OPERATIONS = frozenset({"run", "resume", "continue_budget", "repair", "preview"})
 
@@ -62,7 +62,7 @@ def list_workspaces(tx, token_hash):
         ) g ON true
         WHERE {_SESSION} ORDER BY (g.role='owner') DESC,g.project_id""",
             token=token_hash,
-            roles=list(EVALUATION_ROLES),
+            roles=list(PRIVATE_ROLES),
         )
         .mappings()
         .all()
@@ -94,7 +94,7 @@ def resolve(tx, token_hash, project_id, *, bundle_hash=None):
         ) g ON true WHERE {_SESSION}""",
         token=token_hash,
         project=project_id,
-        roles=list(EVALUATION_ROLES),
+        roles=list(PRIVATE_ROLES),
         bundle=bundle_hash,
     )
     if row is None:
@@ -138,7 +138,7 @@ def authorize(tx, grant, *, write=False, manage=False, episode_id=None):
         account=grant.account_id,
         revision=grant.revision,
         actor=grant.actor_id,
-        roles=list(EVALUATION_ROLES),
+        roles=list(PRIVATE_ROLES),
     )
     if row is None or row["role"] != grant.role:
         raise AccessDenied()
@@ -162,5 +162,5 @@ def local_executor(tx, project_id, actor_id, *, lock=False, episode_id=None):
         p=project_id,
         episode=episode_id,
         actor=actor_id,
-        roles=list(EVALUATION_ROLES),
+        roles=list(PRIVATE_ROLES),
     )

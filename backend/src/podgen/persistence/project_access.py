@@ -4,8 +4,9 @@ from podgen.domain.errors import AccessDenied
 
 from .database import one, query
 
-EVALUATION_ROLES = ("owner", "evaluator", "operator")
-WRITE_ROLES = (*EVALUATION_ROLES, "editor")
+# Private technical archives are readable by owners and operators only.
+PRIVATE_ROLES = ("owner", "operator")
+WRITE_ROLES = (*PRIVATE_ROLES, "editor")
 
 # PostgreSQL creates a row version so a waiting repeatable-read writer
 # must retry rather than rely on a snapshot predating a withdrawal.
@@ -20,7 +21,7 @@ def member_sql(repo, project, *, pinned=False):
     still orders source withdrawals and concurrent writes for both callers.
     """
     if repo.in_workspace(project):
-        return "SELECT 'evaluator'::text AS role" + (" FROM pinned" if pinned else "")
+        return "SELECT 'owner'::text AS role" + (" FROM pinned" if pinned else "")
     if pinned:
         return """SELECT role FROM project_members m JOIN pinned USING(project_id)
                   WHERE m.project_id=:p AND m.actor_id=:actor FOR SHARE OF m"""
@@ -40,15 +41,12 @@ def lock_project(tx, project, *, repo=None):
     )
 
 
-def allows_evaluation(purpose, role):
+def allows_private(role):
     """For membership rows already read in this transaction."""
-    return purpose == "evaluation" and role in EVALUATION_ROLES
+    return role in PRIVATE_ROLES
 
 
-def require_evaluation(repo, tx, project, *, write=False):
+def require_private(repo, tx, project, *, write=False):
     """Check the current actor on the caller's transaction, including any locked role fact."""
-    if (
-        repo.purpose != "evaluation"
-        or repo.authorize_project(tx, project, write=write) not in EVALUATION_ROLES
-    ):
+    if repo.authorize_project(tx, project, write=write) not in PRIVATE_ROLES:
         raise AccessDenied()

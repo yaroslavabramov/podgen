@@ -76,7 +76,7 @@
     "audience": {
       "enum": [
         "project",
-        "evaluator"
+        "private"
       ],
       "title": "Audience",
       "type": "string"

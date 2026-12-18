@@ -12,7 +12,6 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import query
 from podgen.persistence.read_authorization import require_external_boundary
-from podgen.persistence.repository import Repository
 from podgen.persistence.runtime_graph import RuntimeGraph, runtime_graph
 from podgen.persistence.runtime_records import append_runtime
 from tests.authorization_helpers import withdraw_blob
@@ -113,24 +112,6 @@ def test_rollback_and_missing_nodes_never_publish_positive_or_negative_metadata(
         assert repo.get_runtime(project, ref)["text"] == "SYNTHETIC committed"
 
 
-def test_classification_changes_access_without_tainting_referenced_primary_input(repo, scope):
-    project, _ = scope
-    root, _, blob, _ = diamond(repo, project, depth=2)
-    public = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
-    with runtime_graph(repo), runtime_graph(public):
-        assert public.get_runtime(project, root)
-        evaluator = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-        repo.append_runtime(
-            project, evaluator, dict(input_ref=root.model_dump(mode="json")), audience="evaluator"
-        )
-        assert public.get_runtime(project, root)  # Forward classification cannot flow into its input.
-        direct = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-        repo.append_runtime(project, direct, dict(blob=blob.model_dump(mode="json")), audience="evaluator")
-        with pytest.raises(AccessDenied):
-            public.get_runtime(project, root)
-        assert repo.get_runtime(project, root)
-
-
 def test_committed_output_is_isolated_and_authorized_on_each_read(repo, scope):
     project, _ = scope
     ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
@@ -140,7 +121,7 @@ def test_committed_output_is_isolated_and_authorized_on_each_read(repo, scope):
         owner = repo._runtime_graph.get()
         value["items"].clear()
         assert owner.payload(project, ref) == {"items": ["original"]}
-        reader = repo.for_purpose("generation")
+        reader = repo
         reader.get_runtime(project, ref)["items"].append("changed")
         assert reader.get_runtime(project, ref) == {"items": ["original"]}
         with repo.database.transaction() as tx:

@@ -22,8 +22,6 @@ class WebStore:
         self.grant_revision = grant.revision if grant else None
 
     def authorize(self, tx, *, write=False, manage=False, episode_id=None):
-        if self.repo.purpose != "evaluation":
-            raise AccessDenied()
         if self.hosted:
             row = access.authorize(tx, self.grant, write=write, manage=manage, episode_id=episode_id)
         else:

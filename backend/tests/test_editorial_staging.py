@@ -4,7 +4,6 @@ from pathlib import Path
 import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
 from podgen.persistence.editorial_staging import EditorialStaging, snapshot
 from podgen.persistence.repository import Repository
@@ -17,12 +16,12 @@ ROOT = Path(
 )
 
 
-def test_current_real_editorial_packages_full_roundtrip_and_generation_isolation(repo, scope):
+def test_current_real_editorial_packages_full_roundtrip(repo, scope):
     report = EditorialStaging(repo).import_directory(scope[0], ROOT)
     files = snapshot(ROOT)
     assert report["semantic_acceptance"] is False and report["production_ready"] is False
     assert report["provenance"]["exact_model_id"] is None
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = Repository(repo.database, repo.objects, repo.actor_id)
     for case, ref in report["author_inputs"].items():
         visible = generation.get_runtime(scope[0], RuntimeRef.model_validate(ref))
         assert visible["case_id"] == case
@@ -30,15 +29,10 @@ def test_current_real_editorial_packages_full_roundtrip_and_generation_isolation
             value = generation.get_runtime(scope[0], RuntimeRef.model_validate(material))
             assert value["source_path"].startswith((f"author/{case}/", "sources/"))
             assert "evaluator-only/" not in value["source_path"]
-    with pytest.raises(AccessDenied):
-        generation.get_runtime(scope[0], RuntimeRef.model_validate(report["evaluator_index"]))
     for path, ref in report["file_refs"].items():
         value = repo.get_runtime(scope[0], RuntimeRef.model_validate(ref))
         if value["full_text"] is not None:
             assert value["full_text"].encode() == files[path]
-        if path.startswith("evaluator-only/"):
-            with pytest.raises(AccessDenied):
-                generation.get_runtime(scope[0], RuntimeRef.model_validate(ref))
         if path.endswith(("/draft.txt", "/final.txt")):
             assert value["staged_spoken_view"]
             for item in value["staged_spoken_view"]:

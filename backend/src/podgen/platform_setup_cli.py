@@ -28,7 +28,7 @@ def export_pack(args):
     database = Database(config.database_url, hide_parameters=True)
     objects = open_store(config.objects)
     try:
-        repo = Repository(database, objects, config.actor, purpose="generation")
+        repo = Repository(database, objects, config.actor)
         bundle = export(
             repo, config.project, config.presets, omit_duration_reference=args.omit_duration_reference
         )

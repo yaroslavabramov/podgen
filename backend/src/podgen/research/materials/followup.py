@@ -61,7 +61,7 @@ def open_job(resolver, store, key, arguments, operation_id, line):
     child = ResearchJournal(store.repo, store.project, uuid5(operation_id, "targeted-research"))
     request = store.ref(key + ":handoff")
     manifest, result = child.ref("manifest"), child.ref("result")
-    inputs = store.for_generation()
+    inputs = store
     with inputs.read_operation():
         persisted = inputs.repo.get_existing_runtimes(store.project, (request, manifest, result))
         saved = persisted.get(request)
@@ -72,7 +72,7 @@ def open_job(resolver, store, key, arguments, operation_id, line):
             ):
                 raise Conflict("research_handoff_binding_changed")
             return child, saved, persisted.get(result)
-        parent = None if line else original.for_generation().get("manifest")["config"]
+        parent = None if line else original.get("manifest")["config"]
     config = configuration(child.run_id, resolver.materials, arguments, line, parent)
 
     def handoff(value):
@@ -81,5 +81,5 @@ def open_job(resolver, store, key, arguments, operation_id, line):
     prepared = prepare(child, config, handoff=handoff)
     # A pre-existing child can finish while its parent is being attached.
     # A new commission cannot have a report yet.
-    report = child.for_generation().get("result") if manifest in persisted else None
+    report = child.get("result") if manifest in persisted else None
     return child, _binding(original, child, arguments, prepared), report

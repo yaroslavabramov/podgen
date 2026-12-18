@@ -30,7 +30,7 @@ uv run --directory backend python -m podgen.staging_cli \
   --objects "$PODGEN_DEMO_DIR/objects" --out "$PODGEN_DEMO_DIR/staging.json"
 ```
 
-Staging checks the package against `inventory.sha256.json` before publication. It verifies the exact bytes, script order and Unicode offsets, repeats the import to check idempotency, and tests generation access to evaluator-only material. The report contains the project ID, actor ID and per-file references needed for the [writing walkthrough](WRITING-EVALUATION.md). A staged draft or reference answer retains its original provenance and review status.
+Staging checks the package against `inventory.sha256.json` before publication. It verifies the exact bytes, script order and Unicode offsets, and repeats the import to check idempotency. Reference scripts are stored as private records and are never part of the author inputs. The report contains the project ID, actor ID and per-file references needed for the [writing walkthrough](WRITING-EVALUATION.md). A staged draft or reference answer retains its original provenance and review status.
 
 A smaller synthetic GPS walkthrough exercises canonical artifacts and their relationships:
 
@@ -78,6 +78,6 @@ The [OCR worker](ocr/pyproject.toml) runs in its own Python environment. Run its
 
 Canonical artifact revisions are immutable. Runtime records have separate identities and permissions. An import checks references, access, selectors and dependency cycles in one database transaction. Blob uploads can precede this transaction; a failed import may leave unreferenced bytes. Oversized semantic inputs fail explicitly.
 
-Reading a record requires current project authorization. Evaluator-only content follows its bytes through aliases and derived records; ordinary generation cannot retrieve it through another reference. Quality dispositions and privacy restrictions have independent lifetimes. A task run binds its own manifest, model, prompts and tools.
+Reading a record requires current project authorization. Private technical archives (provider requests, responses and reference scripts) are readable by owners and operators only. Quality dispositions and privacy restrictions have independent lifetimes. A task run binds its own manifest, model, prompts and tools.
 
 The execution journal records a submission intent before every paid action. A known response can be retrieved or revalidated; ambiguous submissions remain visible for recovery. A completed stage keeps its paid result across a retry. See [technical recovery](../docs/podcast-production/technical-recovery.md) and [execution journal](../docs/podcast-production/execution-journal.md).

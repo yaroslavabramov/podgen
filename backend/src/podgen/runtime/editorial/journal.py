@@ -9,7 +9,7 @@ from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import query
-from podgen.persistence.project_access import require_evaluation
+from podgen.persistence.project_access import require_private
 from podgen.persistence.runtime_records import append_runtime
 from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import text_projections
@@ -39,7 +39,7 @@ class WritingJournal:
         return read_operation(self.repo, *participants)
 
     def authorize(self, tx):
-        require_evaluation(self.repo, tx, self.project)
+        require_private(self.repo, tx, self.project)
 
     @contextmanager
     def lock(self, run_id):
@@ -84,7 +84,7 @@ class WritingJournal:
         ):
             self.complete(payload, reference=ref)
         else:
-            self.repo.append_runtime(self.project, ref, payload, "evaluator", replay=True)
+            self.repo.append_runtime(self.project, ref, payload, "private", replay=True)
         return ref
 
     def read(self, ref):
@@ -136,7 +136,7 @@ class WritingJournal:
 
         def write(tx):
             self.authorize(tx)
-            append_runtime(self.repo, tx, self.project, ref, manifest, "evaluator", replay=True)
+            append_runtime(self.repo, tx, self.project, ref, manifest, "private", replay=True)
             query(
                 tx,
                 """INSERT INTO evaluation_writing_runs(project_id,run_id,actor_id,input_fingerprint,manifest_id,status)

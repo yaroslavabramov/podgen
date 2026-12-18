@@ -50,7 +50,7 @@ def process(journal, current, *, projection=None):
     key, value = current
     if value["status"] != "completed":
         return status(journal, projection=projection)
-    records = journal.for_generation().get_many(("result", key + ":receipt"))
+    records = journal.get_many(("result", key + ":receipt"))
     if "result" in records:
         return status(journal, projection=projection)
     material = report(value)
@@ -79,7 +79,7 @@ def advance(journal, provider, *, operation="resume", approval_if_missing=None, 
     with journal.lock():
         # The job ID and every report input must still be usable for generation.
         # Preserve the original archive writer for receipts arriving after dispatch.
-        inputs = journal.for_generation()
+        inputs = journal
         with inputs.read_operation():
             value = authorized(inputs, approval_if_missing, hosted_only=True)
             exa = value["request"].get("kind") == EXA_AGENT

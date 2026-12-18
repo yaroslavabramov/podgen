@@ -17,7 +17,7 @@ def test_legacy_invocation_upgrade_and_repair_parent_constraint(migration_databa
         query(tx, "INSERT INTO projects VALUES(:p,'tenant')", p=project)
         query(
             tx,
-            "INSERT INTO runtime_records VALUES(:p,:r,'tool_execution','{}'::jsonb,'evaluator')",
+            "INSERT INTO runtime_records VALUES(:p,:r,'tool_execution','{}'::jsonb,'owner')",
             p=project,
             r=record,
         )

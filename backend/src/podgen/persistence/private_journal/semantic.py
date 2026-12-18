@@ -37,7 +37,7 @@ def _transform(value, aliases):
 def restore_locators(value):
     """Decode only after the caller has authorized the semantic record.
 
-    This restores the evaluator archive view, not a grant to private bytes.
+    This restores the private archive view, not a grant to private bytes.
     Each subsequent private read still goes through ExecutionArchiveAdapter.
     """
     if isinstance(value, dict):
@@ -135,7 +135,7 @@ def publish(repo, tx, project, command):
         project,
         result.reference,
         payload,
-        audience="evaluator",
+        audience="private",
         replay=True,
         existing=prior,
         provenance=provenance,

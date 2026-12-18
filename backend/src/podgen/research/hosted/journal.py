@@ -26,12 +26,6 @@ class ResearchJournal:
 
         return read_operation(self.repo)
 
-    def for_generation(self):
-        """Use only shareable inputs even when an evaluator owns the technical archive."""
-        if self.repo.purpose == "generation":
-            return self
-        return ResearchJournal(self.repo.for_purpose("generation"), self.project, self.run_id)
-
     def authorize(self, *keys):
         """Check complete runtime dependencies without loading reports or HTTP bodies."""
         self.repo.authorize_runtime_many(self.project, [self.ref(key) for key in keys])
@@ -65,7 +59,7 @@ class ResearchJournal:
         from podgen.persistence.blob_publication import publish_staged
 
         with self.repo.objects.stage(self.project, io.BytesIO(body), media) as staged:
-            return publish_staged(self.repo, self.project, [staged], publish=write, public_only=True)
+            return publish_staged(self.repo, self.project, [staged], publish=write)
 
     def create_manifest(self, value, *, handoff=None):
         from podgen.domain.canonical import canonical_bytes

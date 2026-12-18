@@ -21,7 +21,7 @@ INPUT_CONTRACT = "editorial-role-packets/1"
 
 def import_shared(repo, project, data, source_map, *, original_bytes=None):
     packet = EditorialInput.model_validate(data)
-    generation = type(repo)(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = type(repo)(repo.database, repo.objects, repo.actor_id)
     bindings = {}
     docs = {}
     for spec in packet.documents:
@@ -71,7 +71,7 @@ def import_fixed(repo, project, data, source_map, shared_ref, *, original_bytes=
     if fixed.document.source_path not in source_map:
         raise ContractError("editorial_source_mapping_missing")
     ref = SOURCE_REF.validate_python(source_map[fixed.document.source_path])
-    generation = type(repo)(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = type(repo)(repo.database, repo.objects, repo.actor_id)
     original = read_document(
         generation,
         project,
@@ -226,7 +226,7 @@ def load_editorial_materials(repo, project, shared_ref, *, case_id, fixed_ref=No
 
 
 def generation_repo(repo):
-    return type(repo)(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    return type(repo)(repo.database, repo.objects, repo.actor_id)
 
 
 def save_original(repo, project, data, original_bytes):

@@ -2,7 +2,7 @@
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
-from podgen.persistence.project_access import allows_evaluation
+from podgen.persistence.project_access import allows_private
 from podgen.persistence.read_authorization import checked_node
 
 
@@ -19,7 +19,7 @@ def run_access(repo, tx, project, run_id, *, write=False):
             r=run_id,
         ),
     )
-    if row is None or not allows_evaluation(repo.purpose, role):
+    if row is None or not allows_private(role):
         raise AccessDenied()
     if write and row["actor_id"] != repo.actor_id:
         raise AccessDenied()

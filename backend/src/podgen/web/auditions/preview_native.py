@@ -141,7 +141,7 @@ def admit(store, production, payload, version):
         else None,
         limits=LIMITS,
     )
-    return run_preparation.prepare(RunMaterials(store.repo, store.repo.for_purpose("generation")), command)
+    return run_preparation.prepare(RunMaterials(store.repo, store.repo), command)
 
 
 @instruction_snapshot()

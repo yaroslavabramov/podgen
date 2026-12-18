@@ -42,8 +42,8 @@ def main():
     load_dotenv()
     db = Database(state["database_url"])
     objects = MeasuredObjects(Path(state["objects"]))
-    repo = Repository(db, objects, UUID(state["actor"]), purpose="evaluation")
-    generation = Repository(db, objects, repo.actor_id, purpose="generation")
+    repo = Repository(db, objects, UUID(state["actor"]))
+    generation = Repository(db, objects, repo.actor_id)
     journal = WritingJournal(repo, UUID(state["project"]))
     metrics = Measurements(db, objects)
     folder = args.destination

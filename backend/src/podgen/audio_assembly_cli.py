@@ -35,7 +35,7 @@ def main(argv=None):
     config = load_assembly_config(args.config.read_text())
     db = Database(os.environ["PODGEN_DATABASE_URL"])
     journal = AudioJournal(
-        Repository(db, FileObjectStore(args.objects), args.actor, purpose="evaluation"),
+        Repository(db, FileObjectStore(args.objects), args.actor),
         args.project,
         config.comparison_run_id,
     )

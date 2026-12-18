@@ -10,7 +10,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.editorial_staging import StagedEditorialFile, staged_spoken_view
 from podgen.domain.errors import Conflict, ContractError
-from podgen.persistence.project_access import require_evaluation
+from podgen.persistence.project_access import require_private
 
 from .archive_authorization import archive_write
 from .runtime_records import append_runtime
@@ -101,7 +101,7 @@ class EditorialStaging:
     def import_directory(self, project, root):
         repo = self.repo
         with repo.database.transaction() as tx:
-            require_evaluation(repo, tx, project, write=True)
+            require_private(repo, tx, project, write=True)
         files = snapshot(root)
         hashes = {path: hashlib.sha256(data).hexdigest() for path, data in files.items()}
         package_hash = digest(hashes)
@@ -124,12 +124,12 @@ class EditorialStaging:
             raise Conflict("editorial_package_changed_during_import")
 
         def write(tx):
-            require_evaluation(repo, tx, project, write=True)
+            require_private(repo, tx, project, write=True)
             author_inputs = {case: [] for case in CASE_SOURCES}
             script_views = {}
             for path, data in files.items():
                 case = author_case(path)
-                audience = "project" if case else "evaluator"
+                audience = "project" if case else "private"
                 if case:
                     author_inputs[case].append(refs[path])
                 text = (
@@ -208,7 +208,7 @@ class EditorialStaging:
                     package_hash=package_hash,
                     files={p: r.model_dump(mode="json") for p, r in refs.items()},
                 ),
-                audience="evaluator",
+                audience="private",
                 replay=True,
             )
             return author_refs, evaluator, script_views

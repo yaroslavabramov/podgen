@@ -19,15 +19,13 @@ def load(repo, project, references):
         return {}
     with read_operation(repo):
         with read_connection(repo) as tx:
-            role = repo.authorize_project(tx, project)
+            repo.authorize_project(tx, project)
             rows = list(
                 query(
                     tx,
                     """SELECT r.*,
                 EXISTS(SELECT 1 FROM runtime_blob_refs b JOIN blob_access_revocations v
-                    USING(project_id,sha256) WHERE b.project_id=r.project_id AND b.record_id=r.record_id) AS denied,
-                EXISTS(SELECT 1 FROM runtime_blob_refs b JOIN protected_byte_hashes h
-                    USING(project_id,sha256) WHERE b.project_id=r.project_id AND b.record_id=r.record_id) AS protected
+                    USING(project_id,sha256) WHERE b.project_id=r.project_id AND b.record_id=r.record_id) AS denied
                 FROM runtime_records r WHERE project_id=:p AND record_id=ANY(:ids)""",
                     p=project,
                     ids=[ref.record_id for ref in references],
@@ -37,12 +35,7 @@ def load(repo, project, references):
             for row in rows:
                 if row["reference_policy"] != VERSION:
                     raise AccessDenied()
-                validate_identity(
-                    evaluator_only=row["protected"],
-                    access_revoked=row["denied"],
-                    purpose=repo.purpose,
-                    role=role,
-                )
+                validate_identity(access_revoked=row["denied"])
                 if row["audience"] != "project" or row["record_kind"] != "acquisition_record":
                     raise AccessDenied()
                 if row["journal_binding"]["stage"] in ("outcome", "result"):

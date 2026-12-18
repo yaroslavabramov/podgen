@@ -16,7 +16,7 @@ class MemoryJournal:
     def __init__(self):
         self.run_id = uuid4()
         self.project = uuid4()
-        self.repo = Repository(None, None, uuid4(), purpose="evaluation")
+        self.repo = Repository(None, None, uuid4())
         self.records, self.blobs = {}, {}
         self.projection = None
 

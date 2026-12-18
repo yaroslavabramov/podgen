@@ -32,7 +32,7 @@ def database():
 
 @pytest.fixture
 def repo(database, tmp_path):
-    return Repository(database, FileObjectStore(tmp_path / "objects"), uuid4(), purpose="evaluation")
+    return Repository(database, FileObjectStore(tmp_path / "objects"), uuid4())
 
 
 @pytest.fixture

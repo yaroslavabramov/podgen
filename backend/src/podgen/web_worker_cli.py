@@ -44,7 +44,7 @@ def worker_database(config, *, command_slots, preview_slots):
 def build_worker(config, database, objects, *, command_slots, preview_slots):
     local = None
     if not config.hosted:
-        repo = Repository(database, objects, config.actor, purpose="evaluation")
+        repo = Repository(database, objects, config.actor)
         WebStore(repo, config.project).validate_installation()
         local = config.project, config.actor
     queue = JobExecution(

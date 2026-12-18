@@ -176,7 +176,7 @@ def export(repo, project, presets, *, omit_duration_reference=False):
             )
         )
     profiles, keys = _export_profiles(
-        repo.for_purpose("generation"),
+        repo,
         project,
         (ref for item in templates for ref in _references(item.configuration)),
     )
@@ -224,7 +224,7 @@ class Installer:
                     key, profile.kind, profile.payload, producer, op, input_keys=tuple(profile.inputs)
                 )
             )
-        repo = Repository(self.database, self.objects, actor, purpose="generation")
+        repo = Repository(self.database, self.objects, actor)
         revisions = publish(repo, tx, project, PublicationBatch(artifacts=tuple(nodes)))
         refs = {key: rev.ref for key, rev in revisions.items()}
         body = self.bundle.materialize(refs, project, workspace["created"].isoformat())

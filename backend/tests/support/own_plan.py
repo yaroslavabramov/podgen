@@ -21,7 +21,7 @@ def own_dataset(database, tmp_path_factory):
     # This dataset is imported by many independent modules. Release each copy
     # when its last consumer finishes, even when pytest keeps its base directory.
     with TemporaryDirectory(prefix="own-plan-", dir=tmp_path_factory.getbasetemp()) as directory:
-        repo = Repository(database, FileObjectStore(Path(directory)), uuid4(), purpose="evaluation")
+        repo = Repository(database, FileObjectStore(Path(directory)), uuid4())
         project = uuid4()
         with database.transaction() as tx:
             query(tx, "INSERT INTO projects VALUES(:p,'tenant')", p=project)

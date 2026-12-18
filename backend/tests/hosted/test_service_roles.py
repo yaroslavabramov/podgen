@@ -170,11 +170,11 @@ def test_api_reads_bound_inputs_but_only_worker_can_publish_them(restricted_role
     roles = restricted_roles
     owner = workspace(roles.api, None, sign_in(roles.api))
     project = owner.project
-    worker = Repository(roles.worker, None, owner.repo.actor_id, purpose="evaluation")
+    worker = Repository(roles.worker, None, owner.repo.actor_id)
     command = prepare_private(worker, project)
     save(WritingJournal(worker, project), command)
     result = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    worker.append_runtime(project, result, {"result": "ok"}, audience="evaluator")
+    worker.append_runtime(project, result, {"result": "ok"}, audience="private")
     with roles.worker.transaction() as tx:
         query(
             tx,
@@ -206,7 +206,7 @@ def test_api_reads_bound_inputs_but_only_worker_can_publish_them(restricted_role
 def test_api_can_read_but_never_publish_the_workers_script(restricted_roles, repo, producer, monkeypatch):
     roles = restricted_roles
     owner = workspace(roles.api, repo.objects, sign_in(roles.api))
-    worker = Repository(roles.worker, repo.objects, owner.repo.actor_id, purpose="evaluation")
+    worker = Repository(roles.worker, repo.objects, owner.repo.actor_id)
     _, run_id = native(worker, (owner.project, None), producer, monkeypatch)
     row = dict(progress=dict(writing_run_id=str(run_id)), configuration={})
     script = editorial.script(owner.repo, owner.project, row)
@@ -224,7 +224,7 @@ def test_catalog_can_prepare_release_and_withdraw_without_customer_credentials(
     with roles.owner.transaction() as tx:
         query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'operator')", p=project, a=actor)
-    publisher = WebStore(Repository(roles.catalog, repo.objects, actor, purpose="evaluation"), project)
+    publisher = WebStore(Repository(roles.catalog, repo.objects, actor), project)
     config = operator.config.model_dump(mode="json")
     config["settings"]["audio_profile"]["synthesis"].update(
         provider="gemini", model_id="gemini-3.8-flash-tts"

@@ -63,7 +63,7 @@ class MaterialJournal(ResearchJournal):
     @contextmanager
     def checkout(self, *, guard=lambda: None, keys=()):
         with super().lock():
-            records = self.for_generation().get_many(("material-inheritance", *keys))
+            records = self.get_many(("material-inheritance", *keys))
             frozen = records.pop("material-inheritance", None)
             if frozen is None:
                 frozen = freeze(self.journal, self, self.materials, guard, self.parents)

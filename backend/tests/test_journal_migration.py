@@ -34,7 +34,7 @@ def test_step_records_survive_upgrade_with_exact_bodies_and_independent_files(mi
         query(tx, "INSERT INTO project_members VALUES(:p,:actor,'owner')", **params)
         query(
             tx,
-            "INSERT INTO runtime_records VALUES(:p,:manifest,'context_assembly','{}','evaluator')",
+            "INSERT INTO runtime_records VALUES(:p,:manifest,'context_assembly','{}','owner')",
             **params,
         )
         query(
@@ -82,7 +82,7 @@ def test_step_records_survive_upgrade_with_exact_bodies_and_independent_files(mi
                 tx,
                 """INSERT INTO runtime_records(project_id,record_id,record_kind,payload,audience,
                             execution_run_id,execution_input_set_id)
-                   VALUES(:p,:record,'tool_execution',CAST(:payload AS jsonb),'evaluator',:run,:inputs)""",
+                   VALUES(:p,:record,'tool_execution',CAST(:payload AS jsonb),'private',:run,:inputs)""",
                 **params,
                 record=source.record_id,
                 payload=json_text(dict(saved=True)),
@@ -95,7 +95,7 @@ def test_step_records_survive_upgrade_with_exact_bodies_and_independent_files(mi
             event=uuid4(),
         )
     migrate("head")
-    repo = Repository(db, FileObjectStore(tmp_path / "store"), actor, purpose="evaluation")
+    repo = Repository(db, FileObjectStore(tmp_path / "store"), actor)
     journal = WritingJournal(repo, project)
     assert journal.read_many(refs) == payloads
     assert journal.read_blob(refs[1], obj.reference) == obj.body

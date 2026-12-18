@@ -177,7 +177,7 @@ def test_nonblocking_uncertainty_is_not_a_research_gate(own_dataset):
 
 def test_selector_never_opens_fixed_plan_and_ref_aliases_have_no_fallback(own_dataset, monkeypatch):
     repo, project, report, _, _ = own_dataset
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = Repository(repo.database, repo.objects, repo.actor_id)
     forbidden = {
         RuntimeRef.model_validate(ref).record_id
         for path, ref in report["file_refs"].items()
@@ -303,7 +303,7 @@ def test_legacy_selector_omits_fixed_text_but_execution_authorizes_the_whole_sta
     withdraw_blob(repo, project, BlobRef.model_validate(fixed["original_blob"]))
     command = command_for(data)
     materials = load_own_plan_materials(
-        Repository(repo.database, repo.objects, repo.actor_id, purpose="generation"),
+        Repository(repo.database, repo.objects, repo.actor_id),
         project,
         command.author_ref,
         case_id=command.case_id,
@@ -343,7 +343,7 @@ def test_access_withdrawal_closes_all_planning_archives(own_dataset):
     source = next(
         d
         for d in load_own_plan_materials(
-            Repository(repo.database, repo.objects, repo.actor_id, purpose="generation"),
+            Repository(repo.database, repo.objects, repo.actor_id),
             project,
             command.author_ref,
             case_id="gps-clock",
@@ -363,7 +363,7 @@ def test_access_withdrawal_closes_all_planning_archives(own_dataset):
     assert len(provider.requests) == 5
     snow = RuntimeRef.model_validate(report["author_inputs"]["snow-pump"])
     assert load_own_plan_materials(
-        Repository(repo.database, repo.objects, repo.actor_id, purpose="generation"),
+        Repository(repo.database, repo.objects, repo.actor_id),
         project,
         snow,
         case_id="snow-pump",

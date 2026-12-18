@@ -43,9 +43,9 @@ def read_many(repo, project, references, *, existing_only=False, evaluation=Fals
             selected.update((ref.record_id, ref) for ref in checked)
         if evaluation:
             # Use the role already returned with the root metadata in this snapshot.
-            from .project_access import require_evaluation
+            from .project_access import require_private
 
-            require_evaluation(repo, tx, project)
+            require_private(repo, tx, project)
         # Authorize the whole batch first, including committed local outputs.
         values = {}
         if graph := repo._runtime_graph.get():

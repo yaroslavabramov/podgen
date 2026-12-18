@@ -24,7 +24,7 @@ def no_dns(monkeypatch):
 
 
 def production(repo):
-    return Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    return Repository(repo.database, repo.objects, repo.actor_id)
 
 
 def revisions(repo, project, kind):

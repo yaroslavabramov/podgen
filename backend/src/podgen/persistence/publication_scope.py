@@ -44,7 +44,7 @@ def publication_scope(tx, project, actor, member):
 class Scope:
     def __init__(self, tx, project, actor, member):
         self.tx, self.project, self.states = tx, project, []
-        # A role is a fact about this exact membership. Each purpose still checks
+        # A role is a fact about this exact membership. Each reader still checks
         # what that role permits. Unknown writes and savepoints drop the fact.
         self.locked_roles = {actor: {project: member}}
         self.scope = self.identity()

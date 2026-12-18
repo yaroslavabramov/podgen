@@ -22,7 +22,7 @@ from podgen.runtime.editorial.journal import WritingJournal
 state = json.loads(Path(os.environ["PODGEN_REPLAY_STATE"]).read_text())
 database = Database(state["database_url"])
 repo = Repository(
-    database, FileObjectStore(Path(state["objects"])), UUID(state["actor"]), purpose="evaluation"
+    database, FileObjectStore(Path(state["objects"])), UUID(state["actor"])
 )
 journal = WritingJournal(repo, UUID(state["project"]))
 run_id = UUID("a07cc6d1-c399-5979-a698-084ece565c47")
@@ -59,13 +59,13 @@ try:
             )
             with database.read_transaction() as tx, authorized_read(repo, tx):
                 journal.authorize(tx)
-                validate_runtime_inputs(repo, tx, journal.project, payload, "evaluator")
+                validate_runtime_inputs(repo, tx, journal.project, payload, "private")
             probes.append(current)
             current = None
         validation_cpu = time.process_time() - cpu_started
         validation_wall = time.perf_counter() - wall_started
         profiler.disable()
-    generation = Repository(database, repo.objects, repo.actor_id, purpose="generation")
+    generation = Repository(database, repo.objects, repo.actor_id)
     references = [RuntimeRef.model_validate(manifest["command"]["author_ref"])]
     if manifest["command"].get("fixed_plan_input_ref"):
         references.append(RuntimeRef.model_validate(manifest["command"]["fixed_plan_input_ref"]))

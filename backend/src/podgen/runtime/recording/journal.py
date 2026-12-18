@@ -8,7 +8,7 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
-from podgen.persistence.project_access import require_evaluation
+from podgen.persistence.project_access import require_private
 from podgen.persistence.read_authorization import read_connection, read_operation
 from podgen.persistence.runtime_graph import runtime_graph
 from podgen.persistence.runtime_publication import MAX_RECORDS, append_evaluation_batch
@@ -36,7 +36,7 @@ class AudioJournal:
         return read_operation(self.repo)
 
     def authorize(self, tx):
-        require_evaluation(self.repo, tx, self.project)
+        require_private(self.repo, tx, self.project)
 
     def read(self, ref):
         return self.read_many((ref,))[0]
@@ -56,7 +56,7 @@ class AudioJournal:
 
     def record(self, value, *, ref=None):
         ref = ref or RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-        self.repo.append_runtime(self.project, ref, value, "evaluator", replay=True)
+        self.repo.append_runtime(self.project, ref, value, "private", replay=True)
         return ref
 
     def put(self, key, value):

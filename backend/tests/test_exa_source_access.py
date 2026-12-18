@@ -5,16 +5,18 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.contracts.common import BlobRef
 from podgen.domain.dispatch import bind
 from podgen.domain.errors import AccessDenied
 from podgen.episodes.production.research import source_loader
+from podgen.persistence.database import query
 from podgen.research.exa import pages
 from podgen.research.exa.agent import INSTRUCTIONS, Agent
 from podgen.research.exa.contents import VERSION, costs
 from podgen.research.hosted.contracts import Approval, ExaProfile, ResearchConfig
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import advance, prepare
+from tests.authorization_helpers import withdraw_blob
 from tests.support.exa_production import Exa
 
 
@@ -22,17 +24,23 @@ from tests.support.exa_production import Exa
 def journal(repo, scope, monkeypatch):
     monkeypatch.setenv("EXA_API_KEY", "fixture")
     monkeypatch.setattr(pages, "_check_ssrf", lambda _: None)
-    return ResearchJournal(repo, scope[0], uuid4())
+    journal = ResearchJournal(repo, scope[0], uuid4())
+    anchor = BlobRef.model_validate(journal.blob(b"withdrawal anchor", "text/plain"))
+    journal.withdrawal = withdraw_blob(repo, scope[0], anchor)
+    return journal
 
 
 def restrict(journal, key, field="raw_response_blob"):
-    """A private alias makes these bytes unavailable for generation."""
-    journal.repo.append_runtime(
-        journal.project,
-        RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
-        dict(body=journal.get(key)[field]),
-        audience="evaluator",
-    )
+    """Withdraw the saved bytes without another repository read."""
+    blob = journal.get(key)[field]
+    with journal.repo.database.transaction() as tx:
+        query(
+            tx,
+            "INSERT INTO blob_access_revocations VALUES(:p,:sha,:event,'Withdrawn in test')",
+            p=journal.project,
+            sha=blob["sha256"],
+            event=journal.withdrawal,
+        )
 
 
 @pytest.mark.parametrize("withdrawn", ["exchange:1:receipt", "exchange:2:receipt"])
@@ -75,7 +83,6 @@ def test_followup_checks_receipt_before_polling_or_opening_materials(journal, mo
     expected = [("submit", "low")]
     if withdrawn == "exchange:2:receipt":
         expected.append(("get", "agent_run_1"))
-        assert journal.get("agent-fee")["cost_usd"] == "0.025"
     else:
         assert journal.get("agent-fee") is None
     assert client.calls == expected
@@ -120,6 +127,7 @@ async def test_withdrawal_stops_page_processing_and_all_later_requests(journal, 
         assert not lookups and not client.calls
     else:
         assert client.calls == [("contents", urls[:10])]
+    if when in ("in_flight", "between_batches"):
         # A withdrawal during the paid request must not discard its receipt.
         assert costs(journal) == dict(batches=1, known_usd=0.01, unpriced_batches=0)
     assert journal.get("contents:1:intent") is None

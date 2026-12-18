@@ -177,7 +177,7 @@ def main(argv=None):
         load_dotenv(args.env_file, override=False)
     db = Database(os.environ["PODGEN_DATABASE_URL"])
     journal = AudioJournal(
-        Repository(db, FileObjectStore(args.objects), args.actor, purpose="evaluation"),
+        Repository(db, FileObjectStore(args.objects), args.actor),
         args.project,
         args.run_id,
     )

@@ -55,7 +55,7 @@ def prepare(store, config, body, voices):
         audience=body.audience,
     )
     semantic = dict(settings, cast=semantics(cast))
-    generation = store.repo.for_purpose("generation")
+    generation = store.repo
     if store.web.hosted:
         template = _production(preset, settings, preset.config.run_id)
         order, _ = native.order(generation, store.project, template)

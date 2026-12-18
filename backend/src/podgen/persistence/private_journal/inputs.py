@@ -56,7 +56,7 @@ def bind(repo, project, run_id, *, generation=(), evaluation=()):
             r=run_id,
             actor=repo.actor_id,
         )
-        if row is None or repo.purpose != "evaluation":
+        if row is None:
             raise AccessDenied()
         return dict(role=row["role"]), row
 
@@ -68,10 +68,9 @@ def bind(repo, project, run_id, *, generation=(), evaluation=()):
         refs = _public_inputs(repo, tx, project, run_id, evaluation)
         if not refs and not generation and last is None:
             refs = (RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"]),)
-        for purpose, roots in (("generation", generation), ("evaluation", refs)):
-            if roots:
-                reader = repo.for_purpose(purpose)
-                last = bind_references(reader, tx, project, run_id, roots) or last
+        roots = (*generation, *refs)
+        if roots:
+            last = bind_references(repo, tx, project, run_id, roots) or last
         return last
 
     return archive_write(repo, project, write, acquire=acquire)

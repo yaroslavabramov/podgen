@@ -20,7 +20,7 @@ def test_submit_fault_only_protects_received_response_bytes(repo, scope, produce
     factory = Factory(repo, *scope, producer)
     factory.setup()
     source, source_blob = factory.source("")
-    public = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    public = Repository(repo.database, repo.objects, repo.actor_id)
     assert public.read_blob(project, source.ref, source_blob) == b""
 
     requests = []

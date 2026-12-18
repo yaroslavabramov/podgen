@@ -36,7 +36,7 @@ def execute(store, job, model_provider=None, audio_transport=None):
     production = ProductionConfig.model_validate(prepared["production"])
     if production.run_id != job["audition_id"]:
         raise ContractError("audition_preview_inputs_changed")
-    generation = store.repo.for_purpose("generation")
+    generation = store.repo
     journal = WritingJournal(store.repo, store.project)
     if version == preview_native.HOSTED_VERSION:
         manifest = preview_native.materialize(store, journal, generation, production, prepared)

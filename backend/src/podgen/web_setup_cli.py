@@ -23,9 +23,7 @@ def main():
     state = json.loads(args.reference_state.read_text())
     db = Database(state["database_url"])
     try:
-        repo = Repository(
-            db, FileObjectStore(Path(state["objects"])), UUID(state["actor"]), purpose="evaluation"
-        )
+        repo = Repository(db, FileObjectStore(Path(state["objects"])), UUID(state["actor"]))
         project = UUID(state["project"])
         saved = ProductionJournal(repo, project, args.episode_run).read()
         config = ProductionConfig.model_validate(saved["configuration"])

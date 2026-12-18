@@ -6,9 +6,9 @@ from .database import query
 class ArtifactInputs:
     """Only retain requested bodies after the batch authorized their dependency union."""
 
-    def __init__(self, repo, tx, project, public_reader):
+    def __init__(self, repo, tx, project):
         self.repo, self.tx, self.project = repo, tx, project
-        self.public_reader, self.rows = public_reader, {}
+        self.rows = {}
 
     def load(self, references):
         pending = list({ref.revision_id for ref in references if ref.revision_id not in self.rows})
@@ -25,7 +25,5 @@ class ArtifactInputs:
         # authorized here; only explicitly requested business bodies are retained.
         self.repo._authorize_artifact(self.tx, self.project, ref)
         if ref.revision_id not in self.rows:
-            if self.public_reader is not None and self.public_reader is not self.repo:
-                self.public_reader._authorize_artifact(self.tx, self.project, ref)
             self.load([ref])
         return self.rows[ref.revision_id]

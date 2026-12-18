@@ -13,7 +13,6 @@ def access_facts(repo, tx, *, same_inputs_as=None, owned_read_only=False):
         state is None
         or state.transaction is not tx
         or state.actor != repo.actor_id
-        or state.purpose != repo.purpose
         or (owned_read_only and state.owner is None)
     ):
         return None
@@ -35,7 +34,6 @@ class AccessFacts:
             and state.owner is not None
             and state.owner.lock is None
         ):
-            # Membership alone is independent of purpose in one read-only snapshot.
             self.roles = state.owner.roles.setdefault(repo.actor_id, {})
         else:
             self.roles = {}
@@ -65,7 +63,7 @@ class AccessFacts:
             and state is not None
             and state.transaction is tx
             and state.actor == repo.actor_id
-            and state.purpose != repo.purpose
+            and repo is not self.repo
             and state.completed.get(("access_facts",)) is self
             and (self.publication is not None or state.owner is not None)
         )
@@ -91,7 +89,7 @@ class AccessFacts:
 
     def role(self, project):
         if self.repo.in_workspace(project):
-            return dict(role="evaluator")
+            return dict(role="owner")
         if self.publication is not None:
             self.publication.sync()
         if project not in self.roles:

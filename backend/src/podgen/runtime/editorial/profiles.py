@@ -60,7 +60,7 @@ def create_profile(
                 "external_provider": provider,
                 "provider_response_storage": store,
                 **({reader_transport.POLICY_PERMISSION: True} if allow_reader_background else {}),
-                "app_archive_audience": "evaluator",
+                "app_archive_audience": "private",
                 "production_qualification": False,
             },
         ),

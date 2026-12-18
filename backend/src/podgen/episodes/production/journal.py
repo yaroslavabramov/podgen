@@ -6,7 +6,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, one, query
-from podgen.persistence.project_access import EVALUATION_ROLES, member_sql, require_evaluation
+from podgen.persistence.project_access import PRIVATE_ROLES, member_sql, require_private
 from podgen.persistence.runtime_graph import runtime_graph
 from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import text_projections
@@ -28,11 +28,10 @@ class ProductionJournal:
             # The hosted guard locks this episode after checking the executor
             # and originating grant in the same statement.
             locked = self.delivery_guard(tx)
-            if (
-                locked is None
-                or self.repo.purpose != "evaluation"
-                or (locked["project_id"], locked["run_id"], locked["actor_id"])
-                != (self.project, self.run_id, self.repo.actor_id)
+            if locked is None or (locked["project_id"], locked["run_id"], locked["actor_id"]) != (
+                self.project,
+                self.run_id,
+                self.repo.actor_id,
             ):
                 raise AccessDenied()
             return locked
@@ -51,9 +50,9 @@ class ProductionJournal:
             p=self.project,
             r=self.run_id,
             actor=self.repo.actor_id,
-            roles=list(EVALUATION_ROLES),
+            roles=list(PRIVATE_ROLES),
         )
-        if row is None or self.repo.purpose != "evaluation":
+        if row is None:
             raise AccessDenied()
         result = dict(row)
         if facts is not None:
@@ -77,7 +76,7 @@ class ProductionJournal:
                 return self.prepare(config, tx=connection)
         raw = config.model_dump(mode="json")
         fingerprint = digest(raw)
-        require_evaluation(self.repo, tx, self.project, write=True)
+        require_private(self.repo, tx, self.project, write=True)
         query(
             tx,
             """INSERT INTO episode_production_runs

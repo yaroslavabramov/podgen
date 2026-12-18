@@ -30,14 +30,13 @@ def test_episode_reader_role_is_local_to_the_joined_actor_project_and_snapshot(
     config, runner, *_ = setup_episode(repo, scope, producer, monkeypatch, enable_browser=False)
     project, journal = scope[0], runner.journal
     saved = journal.prepare(config)
-    stranger = Repository(repo.database, repo.objects, uuid4(), purpose="evaluation")
+    stranger = Repository(repo.database, repo.objects, uuid4())
     with read_connection(repo) as tx:
         assert journal.read(tx=tx) == saved
         assert access_facts(repo, tx).roles == {project: dict(role="owner")}
         for reader, owner in (
             (stranger, project),
             (repo, uuid4()),
-            (repo.for_purpose("generation"), project),
         ):
             with pytest.raises(AccessDenied):
                 ProductionJournal(reader, owner, config.run_id).read(tx=tx)
@@ -67,10 +66,8 @@ def test_locked_role_is_not_selected_again_in_same_transaction(repo, scope, boun
 
     def write(tx):
         journal.authorize(tx)
-        for purpose in ("generation", "evaluation"):
-            reader = repo.for_purpose(purpose)
-            with authorized_read(reader, tx):
-                assert reader.authorize_project(tx, project) == "owner"
+        with authorized_read(repo, tx):
+            assert repo.authorize_project(tx, project) == "owner"
         append_evaluation_batch(
             repo,
             tx,
@@ -105,7 +102,7 @@ def test_locked_role_is_not_selected_again_in_same_transaction(repo, scope, boun
 def test_locked_role_matches_actor_project_and_transaction_state(repo, scope):
     project = scope[0]
     stranger = Repository(repo.database, repo.objects, uuid4())
-    public = repo.for_purpose("generation")
+    public = repo
 
     def write(tx):
         with authorized_read(stranger, tx), authorized_read(public, tx):
@@ -188,7 +185,7 @@ def test_episode_reads_and_writes_recheck_membership_across_interfaces(repo, sco
     episode.prepare(config)
     writing = WritingJournal(repo, project)
     web = WebStore(repo, project)
-    for role in ("viewer", "operator", "editor", "evaluator", "owner"):
+    for role in ("viewer", "operator", "editor", "owner"):
         with repo.database.transaction() as tx:
             query(
                 tx,
@@ -211,8 +208,6 @@ def test_episode_reads_and_writes_recheck_membership_across_interfaces(repo, sco
                 assert episode.read() == episode.prepare(config)
                 writing.authorize(tx)
                 web.authorize(tx, write=True)
-    with pytest.raises(AccessDenied):
-        ProductionJournal(repo.for_purpose("generation"), project, config.run_id).read()
 
 
 def test_journal_record_checks_replay_and_locked_member_together(repo, scope):
@@ -253,8 +248,8 @@ def test_shared_read_reuses_membership_only_until_snapshot_release(repo, scope):
     from podgen.persistence.read_authorization import read_operation
 
     project = scope[0]
-    generation = repo.for_purpose("generation")
-    stranger = Repository(repo.database, repo.objects, uuid4(), purpose="generation")
+    generation = repo
+    stranger = Repository(repo.database, repo.objects, uuid4())
     with read_operation(repo, generation, stranger):
         with read_connection(repo) as tx:
             assert repo.authorize_project(tx, project) == "owner"

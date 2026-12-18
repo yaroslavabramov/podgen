@@ -31,8 +31,8 @@ def test_foreign_evaluator_archive_access_is_fresh_and_does_not_grant_run_owners
     save(WritingJournal(repo, project), command)
     actor = uuid4()
     with repo.database.transaction() as tx:
-        query(tx, "INSERT INTO project_members VALUES(:p,:a,'evaluator')", p=project, a=actor)
-    other = Repository(repo.database, repo.objects, actor, purpose="evaluation")
+        query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=actor)
+    other = Repository(repo.database, repo.objects, actor)
     archive, journal = ExecutionArchiveAdapter(other, project), WritingJournal(other, project)
     assert archive.read(reference) == dict(synthetic="complete private record")
     with pytest.raises(AccessDenied):

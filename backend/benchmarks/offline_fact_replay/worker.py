@@ -32,8 +32,8 @@ output = Path(os.environ["PODGEN_REPLAY_OUT"])
 output.mkdir(parents=True, exist_ok=True)
 database = Database(state["database_url"])
 objects = MeasuredObjects(Path(state["objects"]))
-repo = Repository(database, objects, UUID(state["actor"]), purpose="evaluation")
-generation = Repository(database, objects, repo.actor_id, purpose="generation")
+repo = Repository(database, objects, UUID(state["actor"]))
+generation = Repository(database, objects, repo.actor_id)
 journal = WritingJournal(repo, UUID(state["project"]))
 with database.read_transaction() as tx:
     input_index = dict(

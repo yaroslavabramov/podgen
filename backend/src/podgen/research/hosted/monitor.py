@@ -13,7 +13,7 @@ from .state import describe, head
 
 def _recover(journal, job_id):
     """Confirm the active provider job before resuming the episode."""
-    saved = head(journal.for_generation())
+    saved = head(journal)
     if not saved["current"] or saved["current"]["id"] != job_id:
         raise Conflict("hosted_research_provider_job_changed")
     if saved.get("integrity_error"):

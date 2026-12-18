@@ -97,7 +97,7 @@ def load_materials(repo, project, ref, *, case_id, fixed_ref=None):
             # A journal clearance is evaluator-owned. The primary corpus still
             # passes ordinary generation authorization; reuse never publishes it.
 
-            repo.for_purpose("evaluation").authorize_runtime(project, fixed_ref)
+            repo.authorize_runtime(project, fixed_ref)
         return materials
 
 

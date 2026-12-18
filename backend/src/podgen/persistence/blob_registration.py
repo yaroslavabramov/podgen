@@ -1,7 +1,7 @@
 """One identity and access policy before storage and at the publication fence."""
 
 from podgen.domain.contracts.common import BlobRef
-from podgen.domain.errors import AccessDenied, Conflict
+from podgen.domain.errors import Conflict
 
 from .blob_access import validate_identity
 from .database import json_text, query
@@ -11,7 +11,6 @@ from .project_access import WRITE_ROLES, locked_member, member_sql
 
 _INSPECT = """
 SELECT wanted.sha256,wanted.media_type,m.role,b.storage_key,b.byte_length,
-    EXISTS(SELECT 1 FROM protected_byte_hashes c WHERE c.project_id=:p AND c.sha256=wanted.sha256) AS evaluator_only,
     EXISTS(SELECT 1 FROM blob_access_revocations v WHERE v.project_id=:p AND v.sha256=wanted.sha256) AS access_revoked
 FROM {batch} AS wanted
 LEFT JOIN {member} m ON true
@@ -19,22 +18,11 @@ LEFT JOIN blobs b ON b.project_id=:p AND b.sha256=wanted.sha256 AND b.media_type
 """
 
 
-class PrivateBlob(AccessDenied):
-    """An evaluator can read these bytes but may not expose them to the project."""
-
-
-def _checked(repo, rows, *, public_only):
+def _checked(repo, rows):
     found = {}
     for row in rows:
-        role = repo._require_role(row["role"], write=True)
-        validate_identity(
-            evaluator_only=row["evaluator_only"],
-            access_revoked=row["access_revoked"],
-            purpose=repo.purpose,
-            role=role,
-        )
-        if public_only and row["evaluator_only"]:
-            raise PrivateBlob()
+        repo._require_role(row["role"], write=True)
+        validate_identity(access_revoked=row["access_revoked"])
         if row["storage_key"] is not None:
             found[row["sha256"], row["media_type"]] = BlobRef(
                 **{key: row[key] for key in ("storage_key", "sha256", "byte_length", "media_type")}
@@ -42,7 +30,7 @@ def _checked(repo, rows, *, public_only):
     return found
 
 
-def inspect_batch(repo, tx, project, staged, *, public_only=False):
+def inspect_batch(repo, tx, project, staged):
     identities = {(item.sha256, item.media_type) for item in staged}
     sql = _INSPECT.format(
         batch="(SELECT * FROM jsonb_to_recordset(CAST(:identities AS jsonb)) AS t(sha256 text,media_type text))",
@@ -55,10 +43,10 @@ def inspect_batch(repo, tx, project, staged, *, public_only=False):
         actor=repo.actor_id,
         identities=json_text([dict(sha256=sha, media_type=media) for sha, media in identities]),
     ).mappings()
-    return _checked(repo, rows, public_only=public_only)
+    return _checked(repo, rows)
 
 
-def acquire_bindings(repo, tx, project, published, staged, *, versions, public_only=False):
+def acquire_bindings(repo, tx, project, published, staged, *, versions):
     """Lock the member, inspect winners and register new bytes in one snapshot.
 
     The transaction rolls back on any failed identity check. A competing
@@ -82,7 +70,7 @@ def acquire_bindings(repo, tx, project, published, staged, *, versions, public_o
             WHERE i.storage_key IS NULL AND i.role=ANY(:writers)
             ON CONFLICT DO NOTHING RETURNING *
         ){media}
-        SELECT {retirement} AS retired, i.sha256,i.media_type,i.role,i.evaluator_only,i.access_revoked,
+        SELECT {retirement} AS retired, i.sha256,i.media_type,i.role,i.access_revoked,
             COALESCE(i.storage_key,a.storage_key) AS storage_key,
             COALESCE(i.byte_length,a.byte_length) AS byte_length
         FROM inspected i LEFT JOIN added a USING(sha256,media_type)""",
@@ -99,7 +87,7 @@ def acquire_bindings(repo, tx, project, published, staged, *, versions, public_o
         .mappings()
         .all()
     )
-    checked = _checked(repo, rows, public_only=public_only)
+    checked = _checked(repo, rows)
     if rows[0]["retired"]:
         raise Conflict("storage_version_retired")
     return dict(role=rows[0]["role"]), (checked, rows)

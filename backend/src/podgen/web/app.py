@@ -125,7 +125,7 @@ def create_app(config, *, repository=None, voice_library=None, identity_transpor
         app.add_middleware(BrowserBoundary, origin=config.provider.public_origin)
         app.add_middleware(RequestGate, traffic=app.state.traffic, metrics=app.state.metrics)
     else:
-        repo = repository or Repository(database, objects, config.actor, purpose="evaluation")
+        repo = repository or Repository(database, objects, config.actor)
         api = _local(app, repo, config, voice_library, secrets.token_urlsafe(32))
         _routes(app, api, hosted=False)
         if config.frontend.is_dir():

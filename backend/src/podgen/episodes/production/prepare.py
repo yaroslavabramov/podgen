@@ -14,7 +14,7 @@ from .topic import initial_research
 
 def validate_configuration(repo, project, config):
     config = ProductionConfig.model_validate(config)
-    generation = repo.for_purpose("generation")
+    generation = repo
     settings = config.settings
     roles = {
         "draft": settings.writer_profile_ref,

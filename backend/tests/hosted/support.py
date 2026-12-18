@@ -15,5 +15,5 @@ def workspace(database, objects, secret, project=None):
         project = sessions.describe(database, secret)["workspaces"][0]["project_id"]
     with database.read_transaction() as tx:
         grant, _ = access.resolve(tx, sessions.fingerprint(secret), project)
-    repo = Repository(database, objects, grant.actor_id, purpose="evaluation")
+    repo = Repository(database, objects, grant.actor_id)
     return WebStore(repo, project, grant=grant)

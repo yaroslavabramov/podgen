@@ -55,7 +55,7 @@ def test_nonempty_cards_real_backend_rebuild_scope_and_no_cross_project_reuse(re
     before = network.embedded
     SourceCorpus(data, retrieval=profile(), index=StreamingSearchIndex(other_journal, other_ref, profile()))
     assert network.embedded > before
-    stranger = Repository(repo.database, repo.objects, uuid4(), purpose="evaluation")
+    stranger = Repository(repo.database, repo.objects, uuid4())
     forbidden = StreamingSearchIndex(WritingJournal(stranger, project), ref, profile())
     with pytest.raises(AccessDenied):
         forbidden.candidates("bacteria", network.query("q"), {"S1"}, 6)

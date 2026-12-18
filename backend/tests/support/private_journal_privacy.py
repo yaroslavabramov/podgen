@@ -23,7 +23,7 @@ def private_scope(repo, scope, producer):
         operation_id=uuid4(),
     )
     manifest = RuntimeRef(record_kind="context_assembly", record_id=uuid4())
-    repo.append_runtime(project, manifest, dict(synthetic=True), audience="evaluator")
+    repo.append_runtime(project, manifest, dict(synthetic=True), audience="private")
     run_id = uuid4()
     with repo.database.transaction() as tx:
         query(

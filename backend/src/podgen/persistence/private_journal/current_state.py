@@ -59,10 +59,7 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
 
     Public stage lookups require the run owner even when a stage has no rows.
     A step lookup restricts both privacy and input checks to the same step.
-    Historical turn reads by evaluators retain their original project scope.
     """
-    if repo.purpose != "evaluation":
-        raise AccessDenied()
     selector = f"e.run_id=:r AND e.attempt_id={attempts}" + (f" AND e.step_id={step}" if step else "")
     decision = authorization_for(
         f"""SELECT DISTINCT last_input_id FROM execution_entries

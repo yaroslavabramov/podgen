@@ -1,6 +1,5 @@
 """Adversarial SQL publication lifetimes; no provider or media processing is involved."""
 
-from contextlib import ExitStack
 from dataclasses import replace
 from io import BytesIO
 from uuid import uuid4
@@ -16,7 +15,6 @@ from podgen.persistence.private_journal.semantic import publish as publish_seman
 from podgen.persistence.private_journal.store import save
 from podgen.persistence.read_authorization import authorized_read
 from podgen.persistence.repository import Repository
-from podgen.persistence.runtime_publication import append_evaluation_batch
 from podgen.persistence.runtime_records import append_runtime
 from podgen.runtime.editorial.journal import WritingJournal
 from tests.support.private_journal_privacy import private_scope as private_scope
@@ -27,7 +25,7 @@ def reference():
 
 
 def generation(repo):
-    return Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    return Repository(repo.database, repo.objects, repo.actor_id)
 
 
 def blob(repo, project, body):
@@ -43,37 +41,6 @@ def event(repo, project, producer):
         operation_id=uuid4(),
     )
     return withdraw_source(repo, project, owner.ref, reason="SYNTHETIC event witness")
-
-
-@pytest.mark.parametrize("publication", ["scalar", "batch"])
-def test_classification_invalidates_both_active_purpose_views(repo, scope, publication):
-    project = scope[0]
-    shared = blob(repo, project, b"SYNTHETIC formerly public bytes")
-    root = reference()
-    repo.append_runtime(project, root, dict(blob=shared.model_dump(mode="json")))
-    public = generation(repo)
-
-    def write(tx):
-        with authorized_read(public, tx):
-            for reader in (repo, public):
-                reader._runtime(tx, project, root)
-                reader._check_blob(tx, project, shared)
-            secret = reference()
-            payload = dict(blob=shared.model_dump(mode="json"))
-            if publication == "scalar":
-                append_runtime(repo, tx, project, secret, payload, audience="evaluator")
-            else:
-                append_evaluation_batch(repo, tx, project, [(secret, payload, False)])
-            repo._runtime(tx, project, root)
-            repo._check_blob(tx, project, shared)
-            with pytest.raises(AccessDenied):
-                public._runtime(tx, project, root)
-            with pytest.raises(AccessDenied):
-                public._check_blob(tx, project, shared)
-            with pytest.raises(AccessDenied):
-                repo._check_blob(tx, project, shared, public_only=True)
-
-    archive_write(repo, project, write)
 
 
 def test_missing_runtime_becomes_readable_in_both_views_after_publication(repo, scope):
@@ -120,46 +87,7 @@ def test_missing_artifact_becomes_readable_in_both_views_after_publication(
     archive_write(repo, project, write)
 
 
-@pytest.mark.parametrize("depth", [1, 2])
-def test_savepoint_rollback_discards_positive_descriptors_and_decisions(repo, scope, depth):
-    project, reused, public = scope[0], reference(), generation(repo)
-    old = blob(repo, project, b"SYNTHETIC rolled-back topology")
-    current = blob(repo, project, b"SYNTHETIC replacement topology")
-
-    def write(tx):
-        with authorized_read(public, tx):
-            with pytest.raises(RuntimeError, match="rollback publication"):
-                with ExitStack() as nested:
-                    for _ in range(depth):
-                        nested.enter_context(tx.begin_nested())
-                    append_runtime(repo, tx, project, reused, dict(blob=old.model_dump(mode="json")))
-                    for reader in (repo, public):
-                        reader._runtime(tx, project, reused)
-                    raise RuntimeError("rollback publication")
-            # This must fail at authorization, before any missing payload SELECT.
-            for reader in (repo, public):
-                with pytest.raises(AccessDenied):
-                    reader._runtime(tx, project, reused)
-            append_runtime(repo, tx, project, reused, dict(blob=current.model_dump(mode="json")))
-            append_runtime(
-                repo,
-                tx,
-                project,
-                reference(),
-                dict(blob=old.model_dump(mode="json")),
-                audience="evaluator",
-            )
-            # A stale positive descriptor would still bind reused to the protected old SHA.
-            for reader in (repo, public):
-                reader._runtime(tx, project, reused)
-                reader._check_blob(tx, project, current)
-            with pytest.raises(AccessDenied):
-                public._check_blob(tx, project, old)
-
-    archive_write(repo, project, write)
-
-
-@pytest.mark.parametrize("mutation", ["classification", "withdrawal"])
+@pytest.mark.parametrize("mutation", ["withdrawal"])
 def test_savepoint_rollback_restores_access_after_a_denial(repo, scope, producer, mutation):
     project, root, public = scope[0], reference(), generation(repo)
     shared = blob(repo, project, b"SYNTHETIC reversible access facts")
@@ -186,7 +114,7 @@ def test_savepoint_rollback_restores_access_after_a_denial(repo, scope, producer
                             project,
                             reference(),
                             dict(blob=shared.model_dump(mode="json")),
-                            audience="evaluator",
+                            audience="private",
                         )
                     else:
                         revoke_content(tx, project, owner.ref.revision_id, witness, "SYNTHETIC withdrawal")
@@ -217,7 +145,7 @@ def test_late_semantic_links_require_source_authorization_after_cached_plain_run
     )
     save(WritingJournal(case.repo, case.project), command)
     result, payload = reference(), dict(output="SYNTHETIC semantic result")
-    case.repo.append_runtime(case.project, result, payload, audience="evaluator")
+    case.repo.append_runtime(case.project, result, payload, audience="private")
     publication = replace(
         command,
         semantic_result=SemanticResult(result, payload),

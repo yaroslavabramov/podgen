@@ -186,7 +186,6 @@ def main(argv=None, *, research=False):
         Database(os.environ["PODGEN_DATABASE_URL"]),
         FileObjectStore(args.objects),
         args.actor,
-        purpose="evaluation",
     )
     try:
         if args.command == "recover-source-result":

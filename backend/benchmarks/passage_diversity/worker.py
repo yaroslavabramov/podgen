@@ -75,12 +75,12 @@ def main():
     urllib.request.urlopen = forbidden
     database = Database(os.environ["PODGEN_DATABASE_URL"])
     repo = Repository(
-        database, FileObjectStore(Path(state["objects"])), UUID(state["actor"]), purpose="evaluation"
+        database, FileObjectStore(Path(state["objects"])), UUID(state["actor"])
     )
     journal = WritingJournal(repo, UUID(state["project"]))
     run_id = UUID(state["run_id"])
     manifest = journal.manifest(run_id)
-    generation = Repository(database, repo.objects, repo.actor_id, purpose="generation")
+    generation = Repository(database, repo.objects, repo.actor_id)
     materials = load_materials(
         generation,
         journal.project,

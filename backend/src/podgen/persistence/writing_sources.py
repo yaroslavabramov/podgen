@@ -11,7 +11,7 @@ from .editorial_staging import CASE_SOURCES, author_case
 
 
 def own_plan_sources(repo, project, author_ref, case):
-    if repo.purpose != "generation" or author_ref.record_kind != "user_input" or case not in CASE_SOURCES:
+    if author_ref.record_kind != "user_input" or case not in CASE_SOURCES:
         raise AccessDenied()
     with repo.database.transaction() as tx:
         repo.authorize_project(tx, project)

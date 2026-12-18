@@ -32,7 +32,6 @@ def main():
         Database(state["database_url"]),
         FileObjectStore(Path(state["objects"])),
         UUID(state["actor"]),
-        purpose="generation",
     )
     materials = load_materials(
         repo,

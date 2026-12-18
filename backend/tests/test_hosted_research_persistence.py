@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.exc import DBAPIError
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
 from podgen.persistence.repository import Repository
@@ -65,7 +65,7 @@ def test_research_journal_survives_reopen_and_enforces_project_scope(repo, scope
 
 def test_research_publication_retries_after_concurrent_demotion(repo, scope):
     project = scope[0]
-    journal = ResearchJournal(repo.for_purpose("generation"), project, uuid4())
+    journal = ResearchJournal(repo, project, uuid4())
     fences = []
     started = Event()
 
@@ -148,23 +148,6 @@ def test_research_publication_locks_membership_and_rechecks_on_replay(repo, scop
         journal.put("result", result)
 
 
-def test_new_and_replayed_research_records_require_public_dependencies(repo, scope):
-    project = scope[0]
-    journal = ResearchJournal(repo, project, uuid4())
-    source = dict(blob=journal.blob(b"formerly public", "text/plain"))
-    ref = journal.put("source", source)
-    result = dict(source=ref.model_dump(mode="json"))
-    journal.put("result", result)
-    private = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    repo.append_runtime(project, private, source, audience="evaluator")
-
-    assert journal.get("result") == result  # The evaluator still has archive access.
-    for key in ("result", "another"):
-        with pytest.raises(AccessDenied):
-            journal.put(key, result)
-    assert journal.get("another") is None
-
-
 def test_handoff_and_request_rollback_together(repo, scope, monkeypatch):
     project = scope[0]
     child = ResearchJournal(repo, project, uuid4())
@@ -187,22 +170,6 @@ def test_handoff_and_request_rollback_together(repo, scope, monkeypatch):
     assert child.get("manifest") == manifest
     assert parent.get("handoff") == link[1]
     assert child.head()["revision"] == 0
-
-
-def test_private_parent_blocks_entire_research_handoff(repo, scope):
-    project = scope[0]
-    child = ResearchJournal(repo, project, uuid4())
-    parent = ResearchJournal(repo, project, uuid4())
-    ref = parent.ref("private")
-    repo.append_runtime(project, ref, dict(assignment="private"), audience="evaluator")
-    handoff = dict(
-        request_ref=child.ref("manifest").model_dump(mode="json"),
-        parent_report_ref=ref.model_dump(mode="json"),
-    )
-    with pytest.raises(AccessDenied):
-        child.create_manifest(dict(request={"assignment": "test"}), handoff=(parent.ref("handoff"), handoff))
-    assert child.head() is None
-    assert child.get("manifest") is None and parent.get("handoff") is None
 
 
 def test_report_registration_rolls_back_with_interrupted_publication(repo, scope, monkeypatch):

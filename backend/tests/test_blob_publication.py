@@ -187,7 +187,7 @@ def test_multipart_failure_aborts_owned_upload_and_publishes_nothing(storage):
     assert s3.counts["abort_multipart"] == 1
 
 
-@pytest.mark.parametrize("blocked", ["revoked", "classified", "role"])
+@pytest.mark.parametrize("blocked", ["revoked", "role"])
 @pytest.mark.parametrize("when", ["before", "staging", "upload", "existing_head"])
 def test_fresh_authorization_before_network_and_before_return(storage, blocked, when):
     repo, s3, db, project = storage

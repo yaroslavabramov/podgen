@@ -101,19 +101,23 @@ def test_external_runtime_access_fails_closed_without_partial_publication(
     if variant == "foreign":
         repo.append_runtime(foreign, ref, {"private": "foreign"})
     if variant in ("hidden", "hidden-wrapper"):
-        repo.append_runtime(scope[0], ref, {"gold": "private evaluator annotation"}, audience="evaluator")
+        repo.append_runtime(scope[0], ref, {"gold": "private evaluator annotation"}, audience="private")
     if variant == "hidden-wrapper":
         wrapper = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-        repo.append_runtime(scope[0], wrapper, {"ref": ref.model_dump(mode="json")}, audience="evaluator")
+        repo.append_runtime(scope[0], wrapper, {"ref": ref.model_dump(mode="json")}, audience="private")
         ref = wrapper
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    importer = repo
+    if variant in ("hidden", "hidden-wrapper"):
+        importer = Repository(repo.database, repo.objects, uuid4())
+        with repo.database.transaction() as tx:
+            query(tx, "INSERT INTO project_members VALUES(:p,:a,'editor')", p=scope[0], a=importer.actor_id)
     p = package(
         [artifact("first", {"innocent": True}), artifact("blocked", {"ref": {"$runtime": "external"}})],
         external_runtime_refs={"external": ref.model_dump(mode="json")},
     )
     before = counts(repo, scope[0])
     with pytest.raises(AccessDenied):
-        PackageImporter(generation).import_package(*scope, p, tmp_path, producer=producer)
+        PackageImporter(importer).import_package(*scope, p, tmp_path, producer=producer)
     assert counts(repo, scope[0]) == before
 
 

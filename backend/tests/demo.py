@@ -24,7 +24,7 @@ def main():
         query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=actor)
         query(tx, "INSERT INTO episodes VALUES(:p,:e)", p=project, e=episode)
-    repo = Repository(db, FileObjectStore(args.objects), actor, purpose="evaluation")
+    repo = Repository(db, FileObjectStore(args.objects), actor)
     producer = CodeProducer(
         kind="code", component="SYNTHETIC-ENGINEERING-DEMO", build_id="wp01-v1", operation_id=uuid4()
     )

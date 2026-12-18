@@ -4,7 +4,7 @@ from itertools import batched
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
-from podgen.persistence.project_access import EVALUATION_ROLES
+from podgen.persistence.project_access import PRIVATE_ROLES
 from podgen.persistence.read_authorization import authorization_state, checked_node
 
 from .live_query import authorization_for
@@ -17,7 +17,7 @@ def authorize(repo, tx, project, last_input_id):
 
 
 def principal(repo, project):
-    return dict(p=project, actor=repo.actor_id, evaluation_roles=list(EVALUATION_ROLES))
+    return dict(p=project, actor=repo.actor_id, evaluation_roles=list(PRIVATE_ROLES))
 
 
 def decision(repo, project, requests):
@@ -46,7 +46,6 @@ def authorized_in_snapshot(repo, tx, project, last_input_id):
         state is not None
         and state.transaction is tx
         and state.actor == repo.actor_id
-        and state.purpose == repo.purpose
         and ("execution_inputs", project, last_input_id) in state.completed
     )
 

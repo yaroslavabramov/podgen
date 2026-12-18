@@ -16,19 +16,18 @@ class BatchInputs:
         self.repo, self.tx, self.project = repo, tx, project
         self.locals, self.runtime_rows, self.groups = local_artifacts, local_runtimes, groups
 
-        public = repo if repo.purpose == "generation" else repo.for_purpose("generation")
         self.external = {
-            "project": ArtifactInputs(repo, tx, project, public),
-            "evaluator": ArtifactInputs(repo, tx, project, None),
+            "project": ArtifactInputs(repo, tx, project),
+            "private": ArtifactInputs(repo, tx, project),
         }
-        self.body_refs = {"project": set(), "evaluator": set()}
+        self.body_refs = {"project": set(), "private": set()}
 
     def authorize(self, occurrences, existing):
-        """Public and evaluator dependency unions remain distinct."""
+        """Project and private dependency unions remain distinct."""
         stack = ExitStack()
         stack.enter_context(authorized_read(self.repo, self.tx))
         try:
-            external = {"project": {}, "evaluator": {}}
+            external = {"project": {}, "private": {}}
             for audience, references in occurrences:
                 for ref in references:
                     key = (

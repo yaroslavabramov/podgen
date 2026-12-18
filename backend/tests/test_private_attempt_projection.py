@@ -59,7 +59,7 @@ def _wire(row):
 def attempts_case(private_scope):
     case = private_scope
     case.request = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    case.repo.append_runtime(case.project, case.request, dict(synthetic=True), audience="evaluator")
+    case.repo.append_runtime(case.project, case.request, dict(synthetic=True), audience="private")
     old = _header(case, "draft")
     old.update(status="validation_failed", input_tokens=7)
     selected = _header(case, "draft", 1, old["invocation_id"])

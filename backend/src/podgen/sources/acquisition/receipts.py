@@ -10,14 +10,8 @@ from podgen.domain.errors import Conflict
 from podgen.persistence import artifact_batch
 from podgen.persistence.acquisition_contracts import JournalBinding
 from podgen.persistence.blob_publication import publish_staged
-from podgen.persistence.blob_registration import PrivateBlob
 from podgen.persistence.blob_staging import StagedBlob
 from podgen.persistence.publication_plan import PublicationBatch, RuntimeNode
-
-
-class RestrictedSourceBytes(ValueError):
-    def __init__(self):
-        super().__init__("source_bytes_private")
 
 
 @dataclass
@@ -64,17 +58,7 @@ class ReceiptBatch:
             artifact_batch.publish(self.repo, tx, self.project, PublicationBatch(runtimes=nodes))
 
         try:
-            publish_staged(
-                self.repo, self.project, [item.staged for item in group], publish=publish, public_only=True
-            )
-        except PrivateBlob:
-            # The database rolled back the group. Keep the private document
-            # unavailable without discarding unrelated public originals.
-            if len(group) == 1:
-                group[0].error = RestrictedSourceBytes()
-            else:
-                for item in group:
-                    self._commit([item])
+            publish_staged(self.repo, self.project, [item.staged for item in group], publish=publish)
         except Exception as error:
             if isinstance(error, Conflict) and error.code == "runtime_id_reused_with_different_input":
                 error = Conflict("source_acquisition_record_changed")

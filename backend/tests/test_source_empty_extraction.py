@@ -5,51 +5,9 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.domain.errors import AccessDenied
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.sources.acquisition import service
-from podgen.sources.acquisition.store import AcquisitionStore
 from tests.source_acquisition_support import ARTICLE, Fetcher, document, setup
-
-
-@pytest.mark.parametrize("status,body", [(418, "<html><body></body></html>"), (200, " \n\t ")])
-@pytest.mark.asyncio
-async def test_empty_extraction_retains_original_without_publishing_protected_text(
-    repo, scope, producer, monkeypatch, status, body
-):
-    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
-    project = scope[0]
-    empty = repo.save_blob(project, io.BytesIO(b""), "text/plain; charset=utf-8")
-    repo.append_runtime(
-        project,
-        RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
-        dict(private_blob=empty.model_dump(mode="json")),
-        audience="evaluator",
-    )
-    request, _ = setup(repo, scope, producer, enable_browser=False)
-    fetcher = Fetcher({request.url: document(body, status=status, content_type="text/html")})
-    result = await service.acquire_source(repo, project, request, fetcher=fetcher)
-    assert result.status == "unavailable"
-    source = result.sources[0]
-    assert source.status == "extraction_failed" and not source.representation_refs
-    assert source.diagnostics == ["ValueError:source_extraction_empty"]
-    revision = repo.get(project, source.source_revision_ref).payload
-    assert (
-        repo.read_blob(project, source.source_revision_ref, BlobRef.model_validate(revision["original_blob"]))
-        == body.encode()
-    )
-    store = AcquisitionStore(repo, project, request.operation_id)
-    assert store.get("original:extracted") is None
-    assert await service.acquire_source(repo, project, request, fetcher=fetcher) == result
-    assert len(fetcher.calls) == 1
-    # Empty extraction does not weaken the existing private-byte boundary.
-    with pytest.raises(AccessDenied):
-        repo.append_runtime(
-            project,
-            RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
-            dict(blob=empty.model_dump(mode="json")),
-            audience="project",
-        )
 
 
 @pytest.mark.asyncio
@@ -90,7 +48,7 @@ async def test_corpus_completes_with_unpublishable_and_readable_sources(
         scope[0],
         RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
         dict(private_blob=protected.model_dump(mode="json")),
-        audience="evaluator",
+        audience="private",
     )
     journal = MemoryJournal()
     journal.repo, journal.project = repo, scope[0]

@@ -4,7 +4,7 @@ from podgen.domain.canonical import canonical_bytes
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
-from podgen.persistence.project_access import require_evaluation
+from podgen.persistence.project_access import require_private
 
 from .batch_insert import insert_rows
 from .database import json_text, query
@@ -15,7 +15,7 @@ MAX_RECORDS = 64
 
 
 def append_evaluation_batch(repo, tx, project, records):
-    append_runtime_batch(repo, tx, project, records, audience="evaluator")
+    append_runtime_batch(repo, tx, project, records, audience="private")
 
 
 def append_runtime_batch(repo, tx, project, records, *, audience):
@@ -29,8 +29,8 @@ def append_runtime_batch(repo, tx, project, records, *, audience):
         raise ContractError("invalid_runtime_publication_size")
     repo.authorize_project(tx, project, write=True)
     repo._lock(tx, project)
-    if audience == "evaluator":
-        require_evaluation(repo, tx, project)
+    if audience == "private":
+        require_private(repo, tx, project)
     elif audience != "project":
         raise ContractError("invalid_audience")
     identities = {ref.record_id: ref for ref, _, _ in records}
@@ -87,7 +87,7 @@ def append_runtime_batch(repo, tx, project, records, *, audience):
         repo,
         tx,
         effect=AccessChange()
-        if audience == "evaluator"
+        if audience == "private"
         and any(isinstance(ref, BlobRef) for refs in dependencies.values() for ref in refs)
         else Append(runtimes=tuple((project, row["record_id"]) for row in pending)),
     )

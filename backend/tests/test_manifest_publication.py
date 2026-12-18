@@ -16,7 +16,7 @@ from podgen.runtime.editorial.profiles import create_profile, load_profiles
 def test_roles_sharing_a_profile_still_require_each_permission(repo, scope):
     project = scope[0]
     ref = create_profile(repo, project, model="gpt-6.1-sol", context_limit=100000, roles=["writer"]).ref
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = Repository(repo.database, repo.objects, repo.actor_id)
     reads = []
 
     def opened(conn):

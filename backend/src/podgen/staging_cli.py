@@ -7,7 +7,6 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import Database, query
 from podgen.persistence.editorial_staging import EditorialStaging
 from podgen.persistence.objects import FileObjectStore
@@ -37,27 +36,12 @@ def main():
             query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=args.project, a=args.actor)
     if not args.project or not args.actor:
         parser.error("Supply an existing authorized --project/--actor or --new-test-project")
-    repo = Repository(db, FileObjectStore(args.objects), args.actor, purpose="evaluation")
+    repo = Repository(db, FileObjectStore(args.objects), args.actor)
     report = EditorialStaging(repo).import_directory(args.project, args.root)
     if EditorialStaging(repo).import_directory(args.project, args.root) != report:
         raise AssertionError("Staging retry is not identical")
-    generation = Repository(db, repo.objects, args.actor, purpose="generation")
     for ref in report["author_inputs"].values():
-        generation.get_runtime(args.project, RuntimeRef.model_validate(ref))
-    try:
-        generation.get_runtime(args.project, RuntimeRef.model_validate(report["evaluator_index"]))
-    except AccessDenied:
-        pass
-    else:
-        raise AssertionError("Evaluator index leaked to generation")
-    for path, ref in report["file_refs"].items():
-        if path.startswith("evaluator-only/"):
-            try:
-                generation.get_runtime(args.project, RuntimeRef.model_validate(ref))
-            except AccessDenied:
-                pass
-            else:
-                raise AssertionError("Gold or candidate scripts leaked to generation")
+        repo.get_runtime(args.project, RuntimeRef.model_validate(ref))
     report.update(
         project_id=str(args.project),
         actor_id=str(args.actor),
@@ -65,8 +49,7 @@ def main():
             "all bytes and full text round-trip",
             "all draft/final utterances in exact code-point order",
             "identical repeat without duplicate runtime records",
-            "generation reads only author/source projections",
-            "evaluator index and every evaluator-only file denied to generation",
+            "author inputs read back",
         ],
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)

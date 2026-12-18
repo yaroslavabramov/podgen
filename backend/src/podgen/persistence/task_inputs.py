@@ -130,8 +130,6 @@ class TaskInputs:
             task = self._get(tx, project, "task_spec", run.task_id)
             if run.current_manifest_id != TaskSpec.model_validate(task).input_manifest_id:
                 raise ContractError("run_initial_manifest_mismatch")
-            if run.purpose == "evaluation" and repo.purpose != "evaluation":
-                raise AccessDenied()
             self._append(tx, project, "task_run", run.run_id, run.model_dump(mode="json"))
             query(
                 tx,

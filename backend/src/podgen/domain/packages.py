@@ -20,7 +20,7 @@ class PackageArtifact(Contract):
     kind: ArtifactKind
     payload: dict[str, JsonValue]
     input_keys: list[str]
-    audience: Literal["project", "evaluator"]
+    audience: Literal["project", "private"]
     identity_of: str | None
 
 
@@ -43,7 +43,7 @@ class PackageRuntime(Contract):
         "evaluation_reading",
     ]
     payload: dict[str, JsonValue]
-    audience: Literal["project", "evaluator"]
+    audience: Literal["project", "private"]
 
 
 class ArtifactPackage(Contract):

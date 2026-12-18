@@ -3,7 +3,7 @@ from uuid import uuid4
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.contracts.runtime import CatalogPublication
 from podgen.domain.errors import AccessDenied, ContractError
-from podgen.persistence.project_access import require_evaluation
+from podgen.persistence.project_access import require_private
 
 from .artifact_policy import CONFIG_KINDS
 from .database import json_text, one, query
@@ -39,7 +39,7 @@ class ConfigRefResolver:
                 created_at=timestamp(),
             )
             for asset in publication.published_assets:
-                repo._check_blob(tx, project_id, asset.blob_ref, public_only=True)
+                repo._check_blob(tx, project_id, asset.blob_ref)
                 repo.objects.read(project_id, asset.blob_ref)
             query(
                 tx,
@@ -146,9 +146,9 @@ class ConfigRefResolver:
             row = repo._resolve(tx, consumer_project, ref)
             publication = repo._publication(tx, consumer_project, row)
             if role == "evaluator":
-                require_evaluation(repo, tx, consumer_project)
+                require_private(repo, tx, consumer_project)
             for asset in CatalogPublication.model_validate(publication["config"]).published_assets:
                 if asset.blob_ref.sha256 == asset_sha256 and role in asset.allowed_roles:
-                    repo._check_blob(tx, row["project_id"], asset.blob_ref, public_only=True)
+                    repo._check_blob(tx, row["project_id"], asset.blob_ref)
                     return repo.objects.read(row["project_id"], asset.blob_ref)
             raise AccessDenied()

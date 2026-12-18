@@ -104,7 +104,7 @@ def main():
     folder.mkdir(parents=True)
     print(folder, flush=True)
     try:
-        repo = Repository(db, FileObjectStore(folder / "objects"), actor, purpose="evaluation")
+        repo = Repository(db, FileObjectStore(folder / "objects"), actor)
         with db.transaction() as tx:
             query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
             query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=actor)

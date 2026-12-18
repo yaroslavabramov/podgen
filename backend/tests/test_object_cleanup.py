@@ -36,7 +36,7 @@ def _count(repo, project, table):
 
 def test_sweep_preserves_external_catalog_unknown_keys_and_history(versioned_store, repo, scope):
     store, project = versioned_store, scope[0]
-    actual = Repository(repo.database, store, repo.actor_id, purpose="evaluation")
+    actual = Repository(repo.database, store, repo.actor_id)
     blob = actual.save_blob(project, io.BytesIO(b"public"), "text/plain")
     private = prepare(b"private", project)
     writer.save(
@@ -70,7 +70,7 @@ def test_sweep_preserves_external_catalog_unknown_keys_and_history(versioned_sto
 
 def test_retirement_wins_before_registration(versioned_store, repo, scope, monkeypatch):
     store, project = versioned_store, scope[0]
-    actual = Repository(repo.database, store, repo.actor_id, purpose="evaluation")
+    actual = Repository(repo.database, store, repo.actor_id)
     value = prepare(b"late writer", project)
     table = "blobs"
     before = _count(actual, project, table)
@@ -97,7 +97,7 @@ def test_retirement_wins_before_registration(versioned_store, repo, scope, monke
 
 def test_delete_retry_and_winner_during_scan(versioned_store, repo, scope, monkeypatch):
     store, project = versioned_store, scope[0]
-    actual = Repository(repo.database, store, repo.actor_id, purpose="evaluation")
+    actual = Repository(repo.database, store, repo.actor_id)
     ref = store.put(project, io.BytesIO(b"retry"), "text/plain")
 
     def uncertain(**kwargs):

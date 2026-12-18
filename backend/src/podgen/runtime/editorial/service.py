@@ -32,7 +32,7 @@ class WritingService:
         self.repo, self.provider_factory = repo, provider_factory
         self.legacy_offline_transport = legacy_offline_transport
         self.gateway_options = gateway_options or {}
-        self.generation = repo.for_purpose("generation")
+        self.generation = repo
         self.materials = RunMaterials(repo, self.generation, materials_loader, material_acquirer)
 
     def material_resolver(self, command, materials, *, manifest=None):

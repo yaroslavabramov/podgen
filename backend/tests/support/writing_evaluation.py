@@ -114,7 +114,6 @@ def setup_writer(repo, scope):
     repo.append_runtime(project, author, {"synthetic_author_text": text})
 
     def loader(generation, project_id, author_ref, *, case_id):
-        assert generation.purpose == "generation"
         payload = generation.get_runtime(project_id, author_ref)
         return AuthorMaterials(
             case_id,

@@ -39,7 +39,7 @@ def recover(repo, project, run_id, *, stage, invocation_id, call_id):
         request_record = journal.read(
             RuntimeRef(record_kind="tool_execution", record_id=evidence.root["request_record_id"])
         )
-        generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+        generation = Repository(repo.database, repo.objects, repo.actor_id)
         profile = load_profile(
             generation, project, ArtifactRef.model_validate(request_record["context"]["profile_ref"]), stage
         )

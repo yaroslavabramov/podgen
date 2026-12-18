@@ -7,5 +7,5 @@ from tests.blob_store_fakes import DiskS3
 
 def stored_repo(repo, tmp_path):
     s3 = DiskS3(tmp_path / "s3")
-    actual = Repository(repo.database, S3ObjectStore(s3, "bucket"), repo.actor_id, purpose=repo.purpose)
+    actual = Repository(repo.database, S3ObjectStore(s3, "bucket"), repo.actor_id)
     return actual, s3

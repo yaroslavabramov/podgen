@@ -109,7 +109,7 @@ class VoiceSamples:
             raise AccessDenied()
         web, repo = self.web, self.web.repo
         if web.hosted:
-            repo = Repository(repo.database, repo.objects, saved["published_by"], purpose="evaluation")
+            repo = Repository(repo.database, repo.objects, saved["published_by"])
 
         def check(tx):
             web.authorize(tx)

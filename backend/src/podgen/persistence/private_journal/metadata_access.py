@@ -4,12 +4,12 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
 from podgen.persistence.execution.entry_denials import ENTRY_DENIED
-from podgen.persistence.project_access import allows_evaluation, member_sql
+from podgen.persistence.project_access import allows_private, member_sql
 from podgen.persistence.read_authorization import authorization_state, checked_node
 
 
 def remember_role(repo, tx, project, role):
-    if not allows_evaluation(repo.purpose, role):
+    if not allows_private(role):
         raise AccessDenied()
     facts = access_facts(repo, tx)
     if facts is not None:

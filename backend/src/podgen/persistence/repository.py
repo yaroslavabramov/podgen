@@ -26,33 +26,15 @@ class Repository:
         object_store,
         actor_id: UUID,
         *,
-        purpose="generation",
         workspace_id: UUID | None = None,
         inline_limit=16 * 1024 * 1024,
     ):
-        if purpose not in ("generation", "evaluation"):
-            raise ValueError("invalid_access_purpose")
         self.database, self.objects, self.actor_id = database, object_store, actor_id
-        self.purpose, self.inline_limit = purpose, inline_limit
+        self.inline_limit = inline_limit
         self.workspace_id = workspace_id
         self._read_authorization = ContextVar("podgen_read_authorization", default=None)
         self._runtime_graph = ContextVar("podgen_runtime_graph", default=None)
         self._read_path = ContextVar("podgen_read_path", default=frozenset())
-
-    def for_purpose(self, purpose):
-        """Create an independent access context for this actor on the same stores."""
-        reader = Repository(
-            self.database,
-            self.objects,
-            self.actor_id,
-            purpose=purpose,
-            workspace_id=self.workspace_id,
-            inline_limit=self.inline_limit,
-        )
-        # Both readers see the same committed identities in this invocation.
-        # SQL snapshots and all purpose-specific decisions stay independent.
-        reader._runtime_graph = self._runtime_graph
-        return reader
 
     @contextmanager
     def _reading(self, kind, identity):
@@ -79,7 +61,7 @@ class Repository:
         from .access_facts import access_facts
 
         if self.in_workspace(project_id):
-            return self._require_role("evaluator", write=write, operator=operator)
+            return self._require_role("owner", write=write, operator=operator)
         facts = access_facts(self, tx)
         if facts is not None:
             member = facts.role(project_id)
@@ -183,15 +165,15 @@ class Repository:
 
         return save_blob(self, project_id, stream, media_type, **kwargs)
 
-    def _check_blob(self, tx, project_id, ref, *, public_only=False):
+    def _check_blob(self, tx, project_id, ref):
         from .access_facts import access_facts
         from .blob_publication import check_identity
 
         facts = access_facts(self, tx)
         if facts is not None:
-            facts.blobs.check(project_id, ref, public_only=public_only)
+            facts.blobs.check(project_id, ref)
             return
-        check_identity(self, tx, project_id, ref.sha256, public_only=public_only)
+        check_identity(self, tx, project_id, ref.sha256)
 
         row = one(
             tx, "SELECT * FROM blobs WHERE project_id=:p AND storage_key=:k", p=project_id, k=ref.storage_key

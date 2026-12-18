@@ -173,7 +173,7 @@ def main():
     for doc in documents.values():
         language(doc.text[:16000])
     with tempfile.TemporaryDirectory(prefix="podgen-index-measurement-") as directory:
-        repo = Repository(database, FileObjectStore(Path(directory)), actor, purpose="evaluation")
+        repo = Repository(database, FileObjectStore(Path(directory)), actor)
         with database.transaction() as tx:
             query(tx, "INSERT INTO projects(project_id,namespace_kind) VALUES(:p,'tenant')", p=project)
             query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=actor)

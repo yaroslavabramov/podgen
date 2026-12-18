@@ -1,7 +1,6 @@
 """One append boundary for immutable runtime records, including package and staging imports."""
 
 from collections.abc import Iterable
-from contextlib import ExitStack
 from dataclasses import dataclass
 from itertools import batched
 from uuid import UUID
@@ -11,7 +10,7 @@ from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.dispatch import record_intent_insert
 from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
-from podgen.persistence.project_access import EVALUATION_ROLES, WRITE_ROLES, locked_member, require_evaluation
+from podgen.persistence.project_access import PRIVATE_ROLES, WRITE_ROLES, locked_member, require_private
 
 from .database import json_text, one, query
 from .publication_scope import owner_for
@@ -47,7 +46,7 @@ def publish_runtime(repo, project, ref, payload, audience, *, replay):
                   AND r.project_id=:p AND r.record_id=:r""",
             p=project,
             actor=repo.actor_id,
-            roles=list(EVALUATION_ROLES if audience == "evaluator" else WRITE_ROLES),
+            roles=list(PRIVATE_ROLES if audience == "private" else WRITE_ROLES),
             r=ref.record_id,
         )
         if row is None:
@@ -74,13 +73,13 @@ def append_runtime(
 ):
     repo.authorize_project(tx, project, write=True)
     repo._lock(tx, project)
-    if audience not in ("project", "evaluator"):
+    if audience not in ("project", "private"):
         raise ContractError("invalid_audience")
-    if audience == "evaluator":
-        require_evaluation(repo, tx, project)
+    if audience == "private":
+        require_private(repo, tx, project)
     canonical_bytes(payload)
     pages = batched(provenance.entries if provenance else (), 128)
-    if provenance and audience != "evaluator":
+    if provenance and audience != "private":
         raise ContractError("invalid_semantic_audience")
     if existing is ...:
         existing = one(
@@ -133,7 +132,7 @@ def append_runtime(
         repo,
         tx,
         effect=AccessChange()
-        if audience == "evaluator" and any(isinstance(link, BlobRef) for link in links)
+        if audience == "private" and any(isinstance(link, BlobRef) for link in links)
         else Append(runtimes=((project, ref.record_id),)),
     )
     if owner := owner_for(tx):
@@ -145,7 +144,7 @@ def append_runtime(
 def validate_runtime_inputs(
     repo, tx, project, references: Iterable[ArtifactRef | BlobRef | RuntimeRef], audience
 ):
-    """Check each purpose on the same typed references, retaining every binding."""
+    """Check the typed references, retaining every binding."""
     from .access_facts import access_facts
     from .read_authorization import authorized_read
 
@@ -155,26 +154,17 @@ def validate_runtime_inputs(
     artifacts = [ref.revision_id for ref in references if isinstance(ref, ArtifactRef)]
     runtimes = [ref for ref in references if isinstance(ref, RuntimeRef)]
     blobs = [ref.storage_key for ref in references if isinstance(ref, BlobRef)]
-    readers = [repo]
-    if audience == "project" and repo.purpose != "generation":
-        readers.append(repo.for_purpose("generation"))
-    with ExitStack() as stack:
-        inputs = None
-        for reader in readers:
-            stack.enter_context(authorized_read(reader, tx))
-            facts = access_facts(reader, tx, same_inputs_as=inputs)
-            inputs = facts
-            facts.artifacts.expand(artifacts)
-            facts.runtimes.require(
-                reader, project, runtimes, blob_keys=blobs, use_bindings=audience == "evaluator"
-            )
-            facts.prefetch_runtime_links()
-            for linked in references:
-                if isinstance(linked, ArtifactRef):
-                    reader._authorize_artifact(tx, project, linked)
-                elif isinstance(linked, RuntimeRef):
-                    reader._runtime(tx, project, linked)
-                elif isinstance(linked, BlobRef):
-                    facts.blobs.check(project, linked, public_only=audience == "project")
-                else:
-                    raise ContractError("invalid_publication_reference")
+    with authorized_read(repo, tx):
+        facts = access_facts(repo, tx)
+        facts.artifacts.expand(artifacts)
+        facts.runtimes.require(repo, project, runtimes, blob_keys=blobs, use_bindings=audience == "private")
+        facts.prefetch_runtime_links()
+        for linked in references:
+            if isinstance(linked, ArtifactRef):
+                repo._authorize_artifact(tx, project, linked)
+            elif isinstance(linked, RuntimeRef):
+                repo._runtime(tx, project, linked)
+            elif isinstance(linked, BlobRef):
+                facts.blobs.check(project, linked)
+            else:
+                raise ContractError("invalid_publication_reference")

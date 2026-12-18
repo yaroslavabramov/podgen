@@ -27,7 +27,7 @@ def test_fixed_plan_byte_alias_under_new_package_allowed_path_is_rejected_withou
     )
     alias = RuntimeRef(record_kind="user_input", record_id=uuid5(identity, path))
     root = RuntimeRef(record_kind="user_input", record_id=uuid5(identity, "author:gps-clock"))
-    index = RuntimeRef(record_kind="user_input", record_id=uuid5(identity, "evaluator"))
+    index = RuntimeRef(record_kind="user_input", record_id=uuid5(identity, "private"))
     repo.append_runtime(project, alias, dict(fixed, source_path=path))
     repo.append_runtime(
         project,
@@ -48,9 +48,9 @@ def test_fixed_plan_byte_alias_under_new_package_allowed_path_is_rejected_withou
             package_hash=package_hash,
             files={path: alias.model_dump(mode="json")},
         ),
-        audience="evaluator",
+        audience="private",
     )
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = Repository(repo.database, repo.objects, repo.actor_id)
     monkeypatch.setattr(
         generation, "get_runtime", lambda *args: pytest.fail("selector must not open excluded/alias bodies")
     )

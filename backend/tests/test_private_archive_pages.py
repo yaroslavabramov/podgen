@@ -89,7 +89,7 @@ def archive_case(private_scope):
     case = private_scope
     case.root = dict(run_id=case.run_id, invocation_id=uuid4())
     case.request = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    case.repo.append_runtime(case.project, case.request, dict(synthetic=True), audience="evaluator")
+    case.repo.append_runtime(case.project, case.request, dict(synthetic=True), audience="private")
     with case.repo.database.transaction() as tx:
         rows = []
         for index in reversed(range(130)):

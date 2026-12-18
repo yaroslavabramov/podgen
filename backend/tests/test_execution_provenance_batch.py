@@ -39,7 +39,7 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
         )
         save(WritingJournal(repo, project), checkpoint)
         result = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-        repo.append_runtime(project, result, {"stage": revision}, audience="evaluator")
+        repo.append_runtime(project, result, {"stage": revision}, audience="private")
         with repo.database.transaction() as tx:
             query(
                 tx,
@@ -56,7 +56,7 @@ def test_audio_style_read_checks_overlapping_generations_once_per_snapshot(priva
         "audio": audio.model_dump(mode="json"),
         "results": [ref.model_dump(mode="json") for ref in roots],
     }
-    repo.append_runtime(project, subject, payload, audience="evaluator")
+    repo.append_runtime(project, subject, payload, audience="private")
     checks, frontiers = [], []
 
     def observe(connection, cursor, sql, parameters, context, many):

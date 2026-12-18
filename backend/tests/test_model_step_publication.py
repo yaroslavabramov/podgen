@@ -293,7 +293,7 @@ def test_same_bytes_can_be_a_source_and_a_private_response(repo, scope):
     blob = repo.save_blob(project, io.BytesIO(body), "text/plain")
     source = RuntimeRef(record_kind="user_input", record_id=uuid4())
     repo.append_runtime(project, source, dict(blob=blob.model_dump(mode="json")))
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = Repository(repo.database, repo.objects, repo.actor_id)
     assert generation.get_runtime(project, source)
     journal.execution.prepare(root["run_id"], generation=[source])
     phase = journal.publication(root)

@@ -29,7 +29,7 @@ from podgen.writing.source_tools import SourceCorpus
 state = json.loads(Path(os.environ["PODGEN_REPLAY_STATE"]).read_text())
 database = Database(state["database_url"])
 repo = Repository(
-    database, FileObjectStore(Path(state["objects"])), UUID(state["actor"]), purpose="evaluation"
+    database, FileObjectStore(Path(state["objects"])), UUID(state["actor"])
 )
 journal = WritingJournal(repo, UUID(state["project"]))
 run_id = UUID("a07cc6d1-c399-5979-a698-084ece565c47")

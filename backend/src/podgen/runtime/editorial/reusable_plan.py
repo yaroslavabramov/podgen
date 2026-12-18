@@ -38,7 +38,7 @@ def export_plan_ref(journal, run_id):
 
 def load_approved_plan(repo, project, shared_ref, packet, clearance):
     # Only evaluation-capable actors may reuse evaluation-only clearances.
-    scoped = repo.for_purpose("evaluation")
+    scoped = repo
     journal = WritingJournal(scoped, project)
     with scoped.database.read_transaction() as tx:
         journal.authorize(tx)

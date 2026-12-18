@@ -120,49 +120,7 @@ def test_reextraction_parent_must_be_the_requested_sources_original(repo, scope,
     assert store.get("original:extracted") == correct
 
 
-def test_evaluator_first_node_cannot_change_a_public_receipts_rights_view(repo, scope, producer):
-    project = scope[0]
-    request, _ = setup(repo, scope, producer)
-    secret = repo.save_blob(
-        project, BytesIO(b"SYNTHETIC policy bytes later classified private"), "text/plain"
-    )
-    policy = repo.create(
-        project,
-        "Policy",
-        dict(policy_kind="data", rules=dict(blob=secret.model_dump(mode="json"))),
-        producer=producer,
-        operation_id=uuid4(),
-    )
-    request = request.model_copy(
-        update=dict(
-            rights=request.rights.model_copy(update=dict(storage_policy_ref=policy.ref)),
-        )
-    )
-    value = case(repo, scope, producer, request=request)
-    repo.append_runtime(
-        project,
-        RuntimeRef(record_kind="tool_execution", record_id=uuid4()),
-        dict(blob=secret.model_dump(mode="json")),
-        audience="evaluator",
-    )
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
-    with pytest.raises(AccessDenied):
-        generation.get(project, policy.ref)
-    private = ArtifactNode(
-        "private-first",
-        "Policy",
-        dict(policy_kind="data", rules=dict(synthetic=True)),
-        producer,
-        uuid4(),
-        audience="evaluator",
-    )
-    original = value.store.node("original:original", value.original)
-    with pytest.raises(AccessDenied):
-        publish_batch(repo, project, PublicationBatch(artifacts=(private,), runtimes=(original,)))
-    assert value.store.get("original:original") is None
-
-
-@pytest.mark.parametrize("audience", ["project", "evaluator"])
+@pytest.mark.parametrize("audience", ["project", "private"])
 def test_source_metadata_runtime_refs_keep_ordinary_authorization(repo, scope, producer, audience):
     value = case(repo, scope, producer)
     value.store.put("original:original", value.original)
@@ -182,12 +140,8 @@ def test_source_metadata_runtime_refs_keep_ordinary_authorization(repo, scope, p
         reference_policy=SOURCE,
     )
     batch = PublicationBatch(artifacts=(node,), prepared=prepared)
-    if audience == "evaluator":
-        with pytest.raises(AccessDenied):
-            publish_batch(repo, scope[0], batch)
-        return
     published = publish_batch(repo, scope[0], batch)["source"]
-    generation = Repository(repo.database, repo.objects, repo.actor_id, purpose="generation")
+    generation = Repository(repo.database, repo.objects, repo.actor_id)
     assert generation.get(scope[0], published.ref).ref == published.ref
     with repo.database.read_transaction() as tx:
         assert (
@@ -280,7 +234,7 @@ def test_project_nodes_cannot_hide_evaluator_inputs_in_a_mixed_dag(repo, scope, 
         dict(policy_kind="data", rules=dict(synthetic="evaluator input")),
         producer,
         uuid4(),
-        audience="evaluator",
+        audience="private",
     )
     runtime = RuntimeNode(
         "middle",
@@ -304,7 +258,6 @@ def test_project_nodes_cannot_hide_evaluator_inputs_in_a_mixed_dag(repo, scope, 
 
 def test_user_contract_string_does_not_select_the_technical_reference_policy(repo, scope):
     secret = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    repo.append_runtime(scope[0], secret, dict(synthetic="private configuration"), audience="evaluator")
     binding = JournalBinding(uuid4(), "original", "original")
     node = RuntimeNode(
         "forged",

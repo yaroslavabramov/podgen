@@ -22,9 +22,9 @@ class ExecutionArchiveAdapter:
         self.repo, self.project = repo, project
 
     def authorize(self, tx):
-        from podgen.persistence.project_access import require_evaluation
+        from podgen.persistence.project_access import require_private
 
-        require_evaluation(self.repo, tx, self.project)
+        require_private(self.repo, tx, self.project)
 
     def read_operation(self):
         return read_operation(self.repo)

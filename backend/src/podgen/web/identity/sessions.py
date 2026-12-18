@@ -116,7 +116,7 @@ def _personal_workspace(tx, account_id, provision):
             RETURNING project_id
         ), executor AS (
             INSERT INTO project_members(project_id,actor_id,role)
-            SELECT project_id,:actor,'evaluator' FROM project RETURNING project_id,actor_id
+            SELECT project_id,:actor,'owner' FROM project RETURNING project_id,actor_id
         ), workspace AS (
             INSERT INTO web_workspaces(project_id,actor_id,owner_id)
             SELECT project_id,actor_id,:account FROM executor RETURNING project_id,owner_id

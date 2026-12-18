@@ -89,7 +89,7 @@ def capture(journal, observation, exchange, receipt, updated, body, fee):
     from podgen.persistence.blob_publication import publish_staged
 
     previous = observation.previous
-    repo = journal.for_generation().repo
+    repo = journal.repo
     old = observation.previous_blob
     if body and not fee and len(body) == old.byte_length and sha256(body).hexdigest() == old.sha256:
         payload = dict(receipt, raw_response_blob=old.model_dump(mode="json"))

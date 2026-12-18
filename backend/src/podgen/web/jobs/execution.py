@@ -35,7 +35,6 @@ class JobExecution:
             self.database,
             self.objects,
             job["actor_id"],
-            purpose="evaluation",
             workspace_id=job["project_id"] if self.local is None else None,
         )
 

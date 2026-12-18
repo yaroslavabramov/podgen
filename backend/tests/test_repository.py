@@ -29,7 +29,7 @@ def test_ac01_full_long_roundtrip_streaming_and_limits(factory):
     assert loaded.payload["answer_markdown"] == text
     assert loaded.content_hash == note.content_hash
     small = Repository(
-        f.repo.database, f.repo.objects, f.repo.actor_id, purpose="evaluation", inline_limit=1024
+        f.repo.database, f.repo.objects, f.repo.actor_id, inline_limit=1024
     )
     with pytest.raises(ContractError, match="full artifact document streaming"):
         small.create(f.project, "ResearchNote", note.payload, producer=f.producer, operation_id=uuid4())

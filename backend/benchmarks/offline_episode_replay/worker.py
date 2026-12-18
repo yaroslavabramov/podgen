@@ -42,7 +42,7 @@ root = Path(os.environ["PODGEN_EPISODE_REPLAY_EXPORT"])
 writing_root = root / "writing" / json.loads((root / "status.json").read_text())["writing_run_id"] / "archive"
 db = Database(state["database_url"])
 objects = MeasuredObjects(Path(state["objects"]))
-repo = Repository(db, objects, UUID(state["actor"]), purpose="evaluation")
+repo = Repository(db, objects, UUID(state["actor"]))
 project = UUID(state["project"])
 probe = Probe(db, out / "replay-profile.json")
 config = ProductionConfig.model_validate_json((root / "private/manifest.json").read_bytes())

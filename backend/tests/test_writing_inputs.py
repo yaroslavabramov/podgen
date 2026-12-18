@@ -41,15 +41,6 @@ def test_input_extension_keeps_previous_sources_and_run_scope(private):
         assert str(ref.record_id) not in sources(other.run_id, other.last_input_id)
 
 
-def test_generation_cannot_import_a_private_runtime(private):
-    repo, project, command = private
-    ref = RuntimeRef(record_kind="user_input", record_id=uuid4())
-    repo.append_runtime(project, ref, dict(text="internal"), audience="evaluator")
-    bind(repo, project, command.run_id, evaluation=[ref])
-    with pytest.raises(AccessDenied):
-        bind(repo, project, command.run_id, generation=[ref])
-
-
 def test_concurrent_additions_keep_both_inputs_and_retry_without_duplicates(private):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier

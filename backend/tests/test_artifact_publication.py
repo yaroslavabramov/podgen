@@ -111,29 +111,6 @@ def test_byte_withdrawal_after_verification_cannot_publish(factory, monkeypatch)
         f.make("SourceRevision", source.payload | dict(source_id=str(uuid4())))
 
 
-def test_evaluator_classification_after_verification_cannot_publish_public_alias(factory, monkeypatch):
-    f = factory
-    source, blob = f.source()
-    original = f.repo.objects.iter_read
-    classified = False
-
-    def classify(*args, **kwargs):
-        nonlocal classified
-        yield from original(*args, **kwargs)
-        if not classified:
-            classified = True
-            f.make(
-                "Policy",
-                dict(policy_kind="data", rules=dict(owned_blob=blob.model_dump(mode="json"))),
-                audience="evaluator",
-            )
-
-    monkeypatch.setattr(f.repo.objects, "iter_read", classify)
-    with pytest.raises(AccessDenied):
-        f.make("SourceRevision", source.payload | dict(source_id=str(uuid4())))
-    assert classified
-
-
 def test_remote_verification_releases_outer_snapshot_and_rechecks_withdrawal(factory):
     f = factory
     source, _ = f.source()
@@ -145,7 +122,7 @@ def test_remote_verification_releases_outer_snapshot_and_rechecks_withdrawal(fac
             withdraw_source(f.repo, f.project, source.ref, reason="Remote read withdrawal")
             yield from f.repo.objects.iter_read(project, ref)
 
-    remote = Repository(f.repo.database, RemoteStore(), f.repo.actor_id, purpose=f.repo.purpose)
+    remote = Repository(f.repo.database, RemoteStore(), f.repo.actor_id)
     with read_operation(remote):
         remote.get(f.project, source.ref)
         assert remote._read_authorization.get().transaction is not None

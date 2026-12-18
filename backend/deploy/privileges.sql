@@ -20,7 +20,7 @@ GRANT SELECT ON
   revocations, invalidations,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   operational_records, task_input_heads,
-  protected_byte_hashes, semantic_execution_links, episode_production_runs, episode_production_events,
+  semantic_execution_links, episode_production_runs, episode_production_events,
   episode_milestones, hosted_research_heads, evaluation_writing_runs,
   execution_entries, writing_usage, execution_attempt_states, execution_step_states,
   writing_inputs,
@@ -97,7 +97,7 @@ GRANT SELECT (project_id,run_id,actor_id) ON evaluation_writing_runs TO podgen_c
 GRANT SELECT ON projects, project_members, blobs, blob_access_revocations, media_block_hashes,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   semantic_execution_links,
-  protected_byte_hashes, execution_entry_denials, revision_links,
+  execution_entry_denials, revision_links,
   artifact_blobs, catalog_publications, execution_entries, writing_inputs TO podgen_catalog;
 GRANT INSERT ON runtime_records, runtime_links, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs,
   blobs, media_block_hashes TO podgen_catalog;

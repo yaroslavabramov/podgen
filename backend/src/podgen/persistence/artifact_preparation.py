@@ -37,7 +37,7 @@ class PreparedPublication:
             raise ContractError("artifact_bytes_not_prepared")
 
 
-def prepare_blobs(repo, project, references, *, public_only, verified=(), text_refs=()):
+def prepare_blobs(repo, project, references, *, verified=(), text_refs=()):
     value = PreparedPublication(repo.objects, project)
     for proof in verified:
         if proof.owner is not repo.objects or proof.project != project:
@@ -51,7 +51,7 @@ def prepare_blobs(repo, project, references, *, public_only, verified=(), text_r
             facts = access_facts(repo, tx)
             facts.blobs.load(project, [ref.storage_key for ref in missing])
             for ref in missing:
-                facts.blobs.check(project, ref, public_only=public_only)
+                facts.blobs.check(project, ref)
         with object_io(repo):
             for ref in missing:
                 checksum, length = hashlib.sha256(), 0
@@ -75,10 +75,8 @@ def prepare_blobs(repo, project, references, *, public_only, verified=(), text_r
 
 
 def prepare(repo, project, kind, payload, *, audience="project", verified=()):
-    from .artifact_policy import HIDDEN_KINDS
-
     validate_payload(kind, payload)
-    if audience not in ("project", "evaluator"):
+    if audience not in ("project", "private"):
         raise ContractError("invalid_audience")
     required = {ref for _, _, ref in walk_values(payload) if isinstance(ref, BlobRef)}
     text_refs = []
@@ -92,7 +90,6 @@ def prepare(repo, project, kind, payload, *, audience="project", verified=()):
         repo,
         project,
         required,
-        public_only=audience == "project" and kind not in HIDDEN_KINDS,
         verified=verified,
         text_refs=text_refs,
     )
@@ -125,4 +122,4 @@ def prepare_package_blobs(repo, project, package, refs, runtimes, blobs):
             substitute(body.get("canonical_text_blob") or body["content_blob"], refs, runtimes, blobs)
         )
         texts.add(blob)
-    return prepare_blobs(repo, project, required, public_only=False, text_refs=texts)
+    return prepare_blobs(repo, project, required, text_refs=texts)
