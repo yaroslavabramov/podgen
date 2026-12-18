@@ -5,7 +5,7 @@ from uuid import uuid5
 from podgen.research.hosted.contracts import ResearchConfig
 from podgen.writing.editorial_contract import Assignment
 
-from . import dossier
+from . import dossier, duration_reference
 
 
 def speakers(config):
@@ -23,7 +23,7 @@ def speakers(config):
     ]
 
 
-def assignment(config):
+def assignment(config, *, progress=None):
     return Assignment(
         key=str(config.run_id),
         title=config.topic,
@@ -39,10 +39,7 @@ def assignment(config):
             max_seconds=config.max_seconds,
         ),
         knowledge_cutoff=config.knowledge_cutoff,
-        # A measured voice estimate describes one narrator; a recording converts time with the hosts' rate.
-        duration_estimate=config.settings.duration_reference.estimate
-        if config.settings.duration_reference and config.hosts is None
-        else None,
+        duration_estimate=duration_reference.for_assignment(config, progress),
         required_topics=[],
         excluded_topics=[],
         style_guidance=[],

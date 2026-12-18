@@ -6,15 +6,51 @@ from pydantic import ValidationError
 
 from podgen.domain.errors import ContractError
 from podgen.domain.references import walk_values
-from podgen.episodes.production.prepare import validate_configuration
+from podgen.episodes.production.prepare import prepare, validate_configuration
+from podgen.episodes.production.topic import assignment
 from podgen.persistence.database import one
-from podgen.web.bundles import Bundle, Installer
+from podgen.web.bundles import Bundle, Installer, export
 from podgen.web.config import WebConfig
 from podgen.web.identity.access import resolve
 from podgen.web.identity.sessions import fingerprint
-from podgen.web.profiles import parse_presets
+from podgen.web.profiles import Preset, parse_presets
+from podgen.web_setup_cli import preset_from_episode
+from tests.episode_production_support import setup_episode
 
 from .support import sign_in, workspace
+
+
+def test_solo_measurement_survives_installation_without_source_access(repo, scope, producer, monkeypatch):
+    project = scope[0]
+    config, runner, *_ = setup_episode(repo, (project, None), producer, monkeypatch)
+    prepare(repo, project, config)
+    source = preset_from_episode(repo, project, runner.run())
+    private = source.settings.duration_reference
+    presets = {"solo": Preset("solo", "Studio", source)}
+    pack = export(repo, project, presets)
+    wire = pack.model_dump_json()
+    for value in (
+        private.assembly_ref.record_id,
+        private.source_script_ref.record_id,
+        private.source_script_hash,
+    ):
+        assert str(value) not in wire
+    assert (
+        "duration_reference"
+        not in export(repo, project, presets, omit_duration_reference=True)
+        .presets[0]
+        .configuration["settings"]
+    )
+    installed = Bundle.model_validate_json(wire).check()
+    db = repo.database
+    secret = sign_in(db, provision=Installer(db, repo.objects, installed, installed.fingerprint))
+    store = workspace(db, repo.objects, secret)
+    with db.read_transaction() as tx:
+        _, rows = resolve(tx, fingerprint(secret), store.project, bundle_hash=installed.fingerprint)
+    target = parse_presets(rows)["solo"].config
+    assert store.project != project
+    row = prepare(store.repo, store.project, target)
+    assert assignment(target, progress=row["progress"]).duration_estimate == private.estimate
 
 
 def test_signup_installs_only_approved_settings_bound_to_one_project(repo, scope, operator, bundle):

@@ -25,6 +25,25 @@ python -m podgen.episode_cli \
 
 Research is polled every 15 seconds by default. `--step` returns control when the coordinator must wait for another poll. Reuse the episode UUID to inspect or resume that episode. A different topic or configuration requires a new UUID.
 
+### Solo voice timing
+
+For a new solo episode, the preset measurement takes priority. Without one,
+production checks the [studio readings](../../backend/src/podgen/audio/duration_reference.py)
+for an exact match on provider, model, voice, language, audio settings and
+direction. The two Russian readings use Gemini `gemini-3.8-flash-tts` with
+natural delivery and a 48 kHz master.
+
+| Voice | Script words | Master frames | Target words for 30 minutes |
+| --- | ---: | ---: | ---: |
+| `ru-ru-concierge-1` | 1,653 | 35,122,560 | 4,066 |
+| `Puck` | 2,610 | 51,718,560 | 4,360 |
+
+Preparation freezes the selected measurement for the run. Resuming an older
+run preserves its original timing, including the absence of a measurement.
+Unmeasured Russian solo scripts retain the 110 words per minute fallback.
+Dialogue uses the hosts' rate. Word targets guide planning, writing and review.
+Actual recording length can vary.
+
 ### Initial research instructions
 
 Web and CLI preparation use the same [brief selector](../../backend/src/podgen/episodes/production/dossier.py). Omit `research_instructions` in new settings to use the bundled brief. Earlier installations copied a stock text into the settings. Only its exact fingerprint after the provider's trailing-whitespace normalization selects the bundled brief for new episodes. A custom instruction remains authoritative. Preset fingerprints and saved show revisions stay intact.

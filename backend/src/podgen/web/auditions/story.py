@@ -18,7 +18,7 @@ PATH = "audition/story.txt"
 def packet(production):
     from podgen.episodes.production.topic import assignment
 
-    a = assignment(production).model_dump(mode="json")
+    a = assignment(production).model_dump(mode="json", exclude={"duration_estimate"})
     a["style_guidance"] = ["Это проба ведущих по вымышленной истории, а не документальный выпуск."]
     return dict(
         contract="editorial-input/1",

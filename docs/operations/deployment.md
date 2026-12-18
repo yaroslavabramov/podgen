@@ -84,9 +84,16 @@ An invalid key or exhausted supplier account can still fail at delivery.
 Export approved profiles from the local installation that owns them. This
 reads the profiles offline and disables browser fallback in the exported pack.
 Review the pack for private data, provider configuration and voice rights.
-Use `--omit-duration-reference` to exclude the reference when necessary.
 Require audio verification in every offered profile. The fingerprint printed
 by the exporter covers the validated pack, independent of JSON whitespace.
+
+On a database migrated to the running backend, `web_setup_cli --episode-run`
+measures the selected assembled or accepted solo recording. Export rechecks
+the script and assembly in the source project. The pack carries the synthesis
+profile, direction, word count, frame count and sample rate. The script, audio,
+script hash and episode references stay in the source project.
+Use `--omit-duration-reference` to omit this preset measurement.
+[Studio defaults](running-an-episode.md#solo-voice-timing) still apply.
 
 ```sh
 uv run --locked python -m podgen.platform_setup_cli export \

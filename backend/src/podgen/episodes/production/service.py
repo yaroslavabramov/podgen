@@ -94,7 +94,7 @@ class EpisodeProduction:
             operation_id=uuid5(self.config.run_id, "materials/1"),
             research_run_id=research_id,
             acquisition=self.config.settings.acquisition,
-            assignment=assignment(self.config),
+            assignment=assignment(self.config, progress=self.progress),
         )
         options = dict(acquire=self.acquire) if self.acquire is not None else {}
         if self.progress.get("source_loader"):

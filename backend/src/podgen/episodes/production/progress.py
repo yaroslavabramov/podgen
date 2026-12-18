@@ -12,7 +12,7 @@ from podgen.runtime.editorial import episode_editorial_policy
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
 from podgen.writing import plan_editing
 
-from . import dossier, speech_parts
+from . import dossier, duration_reference, speech_parts
 from .contracts import ProductionConfig
 
 
@@ -20,6 +20,7 @@ class Checkpoint(TypedDict, total=False):
     """Persisted fields accumulate as production advances."""
 
     initial_research_brief: str
+    studio_duration: dict
     source_loader: str
     speech_projection: str
     audio_partition: str
@@ -52,7 +53,7 @@ class Checkpoint(TypedDict, total=False):
 
 def initial_checkpoint(config: ProductionConfig) -> Checkpoint:
     """Pin current policies only for a newly inserted episode."""
-    return {
+    checkpoint: Checkpoint = {
         dossier.KEY: dossier.select(config.settings.research_instructions),
         "source_loader": CONTENTS,
         **speech.pin(config.hosts),
@@ -63,6 +64,9 @@ def initial_checkpoint(config: ProductionConfig) -> Checkpoint:
             config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
         ),
     }
+    if reading := duration_reference.studio_reading(config):
+        checkpoint["studio_duration"] = reading.model_dump(mode="json")
+    return checkpoint
 
 
 class EpisodeProgress:

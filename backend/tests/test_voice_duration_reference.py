@@ -11,14 +11,20 @@ from podgen.audio.synthesis.contracts import SparseDirection, SynthesisProfile
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
+from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.duration_reference import resolve, validate
+from podgen.episodes.production.progress import initial_checkpoint
+from podgen.episodes.production.topic import assignment
 from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
 from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.requests.role_request import compile_reading_request, compile_role_request
+from podgen.web.casting.compilation import compile_production, default_cast
+from podgen.web.profiles import Preset
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import Assignment
 from podgen.writing.projection_versions import V9
+from tests.support.show_hosts import settings
 from tests.support.v5_role_wire import fixture
 
 
@@ -34,6 +40,50 @@ def estimate():
         sample_frames=35122560,
         sample_rate_hz=48000,
     )
+
+
+def studio_preset():
+    raw = settings().model_dump(mode="json")
+    raw["audio_profile"]["synthesis"] = synthesis().model_dump(mode="json")
+    raw["duration_reference"] = {"estimate": estimate().model_dump(mode="json")}
+    return Preset("studio", "Studio", ProductionConfig(run_id=uuid4(), topic="Topic", settings=raw))
+
+
+def test_cast_change_freezes_the_new_voice_rate_without_retiming_older_jobs():
+    preset = studio_preset()
+    cast = default_cast(preset)
+    cast.hosts[0].voice_id = "Puck"
+    config = compile_production(
+        preset,
+        dict(cast=cast, audience="Listeners"),
+        run_id=uuid4(),
+        topic="Topic",
+        minutes=30,
+        cutoff="2026-12-18",
+    )
+    assert config.settings.duration_reference is None
+    progress = initial_checkpoint(config)
+    measured = assignment(config, progress=progress).duration_estimate
+    assert measured == assignment(config).duration_estimate
+    assert measured.words_for(1800) == 4360
+    assert measured.seconds_for(2610) == 1078
+    assert assignment(preset.config).duration_estimate.words_for(1800) == 4066
+    assert assignment(config, progress={}).duration_estimate is None
+    with pytest.raises(ContractError, match="voice_or_direction_mismatch"):
+        assignment(config, progress={"studio_duration": estimate().model_dump(mode="json")})
+
+
+@pytest.mark.parametrize(
+    "profile",
+    [dict(voice_id="unmeasured"), dict(output_language="en"), dict(options={"speed": 1.2})],
+)
+def test_studio_recording_requires_the_exact_synthesis_profile(profile):
+    raw = studio_preset().config.model_dump(mode="json")
+    raw["settings"].pop("duration_reference")
+    raw["settings"]["audio_profile"]["synthesis"].update(profile)
+    raw["output_language"] = profile.get("output_language", "ru")
+    config = ProductionConfig.model_validate(raw)
+    assert assignment(config, progress=initial_checkpoint(config)).duration_estimate is None
 
 
 class MetadataRepo:

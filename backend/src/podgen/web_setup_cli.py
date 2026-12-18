@@ -6,11 +6,29 @@ import os
 from pathlib import Path
 from uuid import UUID
 
-from podgen.episodes.production.contracts import AudioVerification, ProductionConfig
+from podgen.domain.contracts.common import RuntimeRef
+from podgen.episodes.production import duration_reference
+from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import Database
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
+
+
+def preset_from_episode(repo, project, saved):
+    """The selected solo recording can calibrate its own preset, including a new voice."""
+    config = ProductionConfig.model_validate(saved["configuration"])
+    raw = config.model_dump(mode="json")
+    settings = raw["settings"]
+    if config.settings.audio_verification is None:
+        from podgen.episode_cli import DEFAULT_AUDIO_VERIFICATION
+
+        settings["audio_verification"] = DEFAULT_AUDIO_VERIFICATION
+    if config.format == "solo" and saved["status"] in ("assembled", "accepted"):
+        ref = RuntimeRef.model_validate(saved["progress"]["assembly_ref"])
+        measurement = duration_reference.resolve(repo, project, ref, config.settings.audio_profile.synthesis)
+        settings["duration_reference"] = measurement.model_dump(mode="json")
+    return ProductionConfig.model_validate(raw)
 
 
 def main():
@@ -26,19 +44,7 @@ def main():
         repo = Repository(db, FileObjectStore(Path(state["objects"])), UUID(state["actor"]))
         project = UUID(state["project"])
         saved = ProductionJournal(repo, project, args.episode_run).read()
-        config = ProductionConfig.model_validate(saved["configuration"])
-        if config.settings.audio_verification is None:
-            from podgen.episode_cli import DEFAULT_AUDIO_VERIFICATION
-
-            config = config.model_copy(
-                update={
-                    "settings": config.settings.model_copy(
-                        update={
-                            "audio_verification": AudioVerification.model_validate(DEFAULT_AUDIO_VERIFICATION)
-                        }
-                    )
-                }
-            )
+        config = preset_from_episode(repo, project, saved)
         installation = dict(
             database_url=state["database_url"],
             project=str(project),

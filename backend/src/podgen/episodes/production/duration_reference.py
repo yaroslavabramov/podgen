@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from podgen.audio.duration_reference import VoiceDurationEstimate
+from podgen.audio.duration_reference import VoiceDurationEstimate, studio_estimate
 from podgen.audio.synthesis.contracts import SparseDirection, SynthesisProfile
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import Contract, RuntimeRef
@@ -12,16 +12,44 @@ from podgen.domain.errors import ContractError
 from podgen.writing.roles import WriteOutput
 
 
-class SavedDurationReference(Contract):
-    contract: Literal["saved-voice-duration-reference/1"] = "saved-voice-duration-reference/1"
-    assembly_ref: RuntimeRef
-    source_script_ref: RuntimeRef
-    source_script_hash: str = Field(pattern="^[0-9a-f]{64}$")
+class VoiceCalibration(Contract):
+    """An operator-approved measurement with no links into a source workspace."""
+
     estimate: VoiceDurationEstimate
 
     def require_voice(self, synthesis, direction):
         if self.estimate.synthesis != synthesis or self.estimate.direction != direction:
             raise ContractError("duration_reference_voice_or_direction_mismatch")
+
+
+class SavedDurationReference(VoiceCalibration):
+    contract: Literal["saved-voice-duration-reference/1"] = "saved-voice-duration-reference/1"
+    assembly_ref: RuntimeRef
+    source_script_ref: RuntimeRef
+    source_script_hash: str = Field(pattern="^[0-9a-f]{64}$")
+
+
+def studio_reading(config):
+    """Explicit references are already frozen in the configuration."""
+    if config.hosts or config.settings.duration_reference is not None:
+        return None
+    return studio_estimate(config.settings.audio_profile.synthesis, SparseDirection())
+
+
+def for_assignment(config, progress):
+    if config.hosts:
+        return None
+    if reference := config.settings.duration_reference:
+        return reference.estimate
+    # A preview uses today's catalog. An existing job keeps the original
+    # measurement (including its absence) across a restart or a catalog change.
+    if progress is None:
+        return studio_reading(config)
+    if "studio_duration" not in progress:
+        return None
+    reference = VoiceCalibration(estimate=progress["studio_duration"])
+    reference.require_voice(config.settings.audio_profile.synthesis, SparseDirection())
+    return reference.estimate
 
 
 def resolve(repo, project, assembly_ref, synthesis, direction=None):
@@ -79,6 +107,8 @@ def resolve(repo, project, assembly_ref, synthesis, direction=None):
 
 def validate(repo, project, reference, synthesis):
     reference.require_voice(synthesis, SparseDirection())
+    if not isinstance(reference, SavedDurationReference):
+        return
     expected = resolve(repo, project, reference.assembly_ref, synthesis)
     if reference != expected:
         raise ContractError("duration_reference_measurement_changed")

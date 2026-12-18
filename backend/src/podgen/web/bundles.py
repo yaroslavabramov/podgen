@@ -13,6 +13,7 @@ from podgen.domain.contracts.common import ArtifactRef, CodeProducer
 from podgen.domain.errors import ContractError
 from podgen.domain.packages import substitute
 from podgen.domain.references import walk_values
+from podgen.episodes.production import duration_reference
 from podgen.persistence.artifact_batch import publish
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.publication_plan import ArtifactNode, PublicationBatch
@@ -64,8 +65,8 @@ class Bundle(Input):
                 "output_language",
             }:
                 raise ContractError("workspace_template_contains_episode_fields")
-            if config["settings"].get("duration_reference") is not None:
-                raise ContractError("workspace_template_contains_episode_measurement")
+            if (reference := config["settings"].get("duration_reference")) is not None:
+                duration_reference.VoiceCalibration.model_validate(reference)
             config.update(
                 run_id=str(uuid5(project, "preset/" + item.id)), topic=item.name, knowledge_cutoff=created
             )
@@ -163,10 +164,14 @@ def export(repo, project, presets, *, omit_duration_reference=False):
             hosts.pop("show_title", None)
             hosts.pop("revision_id")
             hosts["revision_id"] = str(uuid5(NAMESPACE_URL, "podgen:hosts:" + digest(hosts)))
-        if config["settings"].get("duration_reference"):
-            if not omit_duration_reference:
-                raise ContractError("workspace_template_contains_episode_measurement")
-            del config["settings"]["duration_reference"]
+        settings = preset.config.settings
+        config["settings"].pop("duration_reference", None)
+        if settings.duration_reference and not omit_duration_reference and not preset.config.hosts:
+            reference = settings.duration_reference
+            duration_reference.validate(repo, project, reference, settings.audio_profile.synthesis)
+            config["settings"]["duration_reference"] = duration_reference.VoiceCalibration(
+                estimate=reference.estimate
+            ).model_dump(mode="json")
         templates.append(
             Template(
                 id=preset.id,

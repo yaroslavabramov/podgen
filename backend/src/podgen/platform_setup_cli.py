@@ -95,7 +95,11 @@ def main(argv=None):
     build = sub.add_parser("export")
     build.add_argument("--config", type=Path, required=True)
     build.add_argument("--out", type=Path, required=True)
-    build.add_argument("--omit-duration-reference", action="store_true")
+    build.add_argument(
+        "--omit-duration-reference",
+        action="store_true",
+        help="Skip the preset recording measurement. Studio defaults still apply.",
+    )
     deploy = sub.add_parser("install")
     deploy.add_argument("--pack", type=Path, required=True)
     deploy.add_argument("--bundle-hash", required=True)

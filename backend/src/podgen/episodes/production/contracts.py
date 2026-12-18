@@ -14,7 +14,7 @@ from podgen.runtime.recording.contracts import VoiceCandidate
 from podgen.runtime.recording.fidelity.contracts import RecognitionPrice
 from podgen.writing.hosts import ShowHosts
 
-from .duration_reference import SavedDurationReference
+from .duration_reference import SavedDurationReference, VoiceCalibration
 
 
 class AudioVerification(Contract):
@@ -43,7 +43,7 @@ class ProductionSettings(Contract):
     audio_max_cost_usd: DecimalString
     audio_max_part_characters: int = Field(default=6000, ge=256, le=20000)
     accepts_variable_research_cost: Literal[True]
-    duration_reference: SavedDurationReference | None = None
+    duration_reference: SavedDurationReference | VoiceCalibration | None = None
     audio_verification: AudioVerification | None = None
 
     @model_serializer(mode="wrap")
