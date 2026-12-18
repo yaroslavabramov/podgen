@@ -16,6 +16,7 @@ from podgen.runtime.models.research_window import checkpoint_request
 from podgen.runtime.requests import source_tool_contract as contract
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projections import role_payload
+from podgen.writing.prompts import research_runtime
 from podgen.writing.research_materials import fact_source_mode
 from tests.support.research_navigation_contract import _plan, _profile
 from tests.support.research_navigation_contract import research_materials as materials_fixture
@@ -102,7 +103,9 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
         for name in ("read_work_history", "read_source", "read_research_result", "read_material"):
             assert "9600" in tools[name]["description"]
         assert "last after reads" in tools["save_working_state"]["description"]
-    saved = checkpoint_request(again)
+    saved = checkpoint_request(
+        again, instructions=research_runtime.from_manifest({research_runtime.KEY: research_runtime.pin()})
+    )
     assert saved["tools"] == [by_name(body["tools"])["save_working_state"]]
 
 

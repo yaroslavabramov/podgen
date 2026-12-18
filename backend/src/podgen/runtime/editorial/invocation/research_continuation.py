@@ -4,6 +4,7 @@ import json
 from copy import deepcopy
 
 from podgen.domain.canonical import digest
+from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.invocation.tool_execution import execute_tool
 from podgen.runtime.models.research_binding import structured_call as structured_call
 from podgen.runtime.models.research_binding import structured_requests as structured_requests
@@ -32,9 +33,8 @@ def resolve_structured(
     *,
     runtime_texts=None,
 ):
-    from podgen.writing.prompts.research_runtime import legacy
-
-    runtime_texts = runtime_texts if runtime_texts is not None else legacy()
+    if runtime_texts is None:
+        raise ContractError("research_runtime_instructions_required")
 
     turn = step["turn_index"]
     calls = [

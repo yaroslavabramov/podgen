@@ -20,21 +20,6 @@ from .validation import load_unique_json
 from .workflow import output_model
 
 
-# Frozen compatibility for manifests created before repair instructions were pinned.
-def legacy_repair_instructions():
-    from hashlib import sha256
-
-    from podgen.writing.prompts.composition import read
-
-    text = read("repairs/anchor-selection-v1.md", historical=True)
-    if (
-        sha256(text.encode()).hexdigest()
-        != "b0ce4671ccc75b88e77889bc92223a5feb4b841a329374bf696e654f478161fa"
-    ):
-        raise ContractError("legacy_anchor_repair_instructions_changed")
-    return text
-
-
 def _rejected_feedback(journal, original, manifest):
     if not is_reading(original["stage"]):
         raise RunFailure("review_anchor_repair_not_eligible")
@@ -100,8 +85,6 @@ def prepare_anchor_repair(journal, original, *, draft, draft_ref, guard, manifes
         podgen_parent_invocation_id=str(original["invocation_id"]),
     )
     pinned = manifest.get("anchor_repair_instructions")
-    if "anchor_repair_instructions" not in manifest:
-        pinned = dict(version="anchor-repair/1", body=legacy_repair_instructions())
     if (
         not isinstance(pinned, dict)
         or set(pinned) != {"version", "body"}

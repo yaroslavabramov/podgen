@@ -5,7 +5,7 @@ from copy import deepcopy
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
-from podgen.domain.errors import Conflict
+from podgen.domain.errors import Conflict, ContractError
 
 from .web_search import context_limit
 
@@ -25,9 +25,8 @@ def needs_checkpoint(body, profile, measured_input, policy):
 
 
 def checkpoint_request(body, *, prior_input_items=None, instructions=None):
-    from podgen.writing.prompts.research_runtime import legacy
-
-    instructions = instructions if instructions is not None else legacy()
+    if instructions is None:
+        raise ContractError("research_runtime_instructions_required")
     inputs = body["input"]
     instruction = instructions["checkpoint"]
     if prior_input_items is not None:

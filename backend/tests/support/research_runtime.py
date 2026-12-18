@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import httpx2
 
 from podgen.runtime.requests.source_tool_contract import create
+from podgen.writing.prompts import research_runtime
 from tests.support.source_tool_runtime import call as call
 from tests.support.source_tool_runtime import final as final
 from tests.support.source_tool_runtime import setup
@@ -20,7 +21,7 @@ def research_setup(monkeypatch):
     body["tools"] = contract["definitions"]
     body["metadata"]["podgen_prompt_cache_layout"] = "research-role-prefix/2"
     journal.root["request_record_id"] = journal.store_request(body)
-    journal.snapshot.update(source_tool_contract=contract)
+    journal.snapshot.update(source_tool_contract=contract, **{research_runtime.KEY: research_runtime.pin()})
     corpus.material_resolver = None
     return journal, profile, limits, corpus
 
