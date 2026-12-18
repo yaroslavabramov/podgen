@@ -13,7 +13,6 @@ def frame_view(
     composition,
     *,
     projection_version,
-    plan_selection_contract,
     author_plan_handoff,
     prompt_cache_layout,
     scoped,
@@ -24,9 +23,7 @@ def frame_view(
         (
             author_plan.story(plan)
             if author_plan_handoff
-            else editorial_frame(
-                plan, projection_version=projection_version, plan_selection_contract=plan_selection_contract
-            )
+            else editorial_frame(plan, projection_version=projection_version)
         )
         if plan
         else None

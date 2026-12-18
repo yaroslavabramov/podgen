@@ -14,7 +14,6 @@ from podgen.domain.errors import ContractError
 from podgen.runtime.requests.compiler import COMPILER_VERSION, validate_profile
 from podgen.writing import author_plan, source_passages, story_planning
 from podgen.writing.model_references import run_references
-from podgen.writing.plan_selection import from_manifest as selection_from_manifest
 from podgen.writing.projection_versions import manifest_version
 from podgen.writing.projections import role_payload
 from podgen.writing.recording import (
@@ -111,7 +110,6 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
         materials,
         projection_version=manifest_version(manifest),
         approved_plan=teller_plan(plan),
-        plan_selection_contract=selection_from_manifest(manifest),
         author_plan_handoff=author_plan.from_manifest(manifest),
         author_source_excerpts=source_passages.from_manifest(manifest),
         research_navigation=navigation,

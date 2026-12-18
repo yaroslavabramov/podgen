@@ -14,7 +14,6 @@ from .packet_views import assignment_view as assignment_view
 from .packet_views import evidence_view as evidence_view
 from .packet_views import validate_model_content as validate_model_content
 from .plan_views import candidate_view
-from .planning_duration import validate as validate_planning_duration
 from .projection_versions import CURRENT, validate_version
 from .source_passages import card_source_passages
 from .source_passages import validate_strategy as validate_excerpt_strategy
@@ -86,7 +85,6 @@ def attach_author_support(
     draft,
     selected,
     projection_version,
-    plan_selection_contract,
     author_plan_handoff=None,
     author_source_excerpts=None,
     research_materials=None,
@@ -144,8 +142,6 @@ def role_payload(
     approved_plan=None,
     draft=None,
     feedback=None,
-    plan_selection_contract=None,
-    planning_duration_contract=None,
     author_plan_handoff=None,
     author_source_excerpts=None,
     research_navigation=None,
@@ -153,7 +149,6 @@ def role_payload(
 ):
     validate_version(projection_version)
     validate_excerpt_strategy(author_source_excerpts, projection_version)
-    validate_planning_duration(planning_duration_contract, projection_version)
     packet = materials.packet
     payload = dict(output_language=materials.output_language)
     payload["assignment"] = assignment_view(packet)
@@ -162,7 +157,7 @@ def role_payload(
     if stage == "draft":
         payload["duration_context"] = duration_context(packet.assignment, draft, include_requested=False)
     if stage.startswith("plan"):
-        if planning_duration_contract is not None or packet.assignment.duration_estimate is not None:
+        if packet.assignment.duration_estimate is not None:
             payload["duration_context"] = duration_context(packet.assignment, include_requested=False)
         if packet.contract == "research-editorial-input/1":
             from .research_materials.views import planning_view
@@ -208,7 +203,6 @@ def role_payload(
                 else narrative_decisions(
                     plan,
                     projection_version=projection_version,
-                    plan_selection_contract=plan_selection_contract,
                 )
             )
         else:
@@ -224,7 +218,6 @@ def role_payload(
             research_navigation=research_navigation,
             author_source_excerpts=author_source_excerpts,
             projection_version=projection_version,
-            plan_selection_contract=plan_selection_contract,
         )
     attach_reference(payload, stage, craft_reference)
     if packet.contract != "research-editorial-input/1":

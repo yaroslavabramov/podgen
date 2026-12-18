@@ -9,7 +9,6 @@ from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.role_request import compile_role_request
 from podgen.writing import story_planning
 from podgen.writing.behavior import resolve_behavior
-from podgen.writing.planning_duration import from_manifest as duration_from_manifest
 from podgen.writing.projection_versions import manifest_version
 from podgen.writing.prompts.snapshot import instruction_snapshot
 from podgen.writing.research_materials.pinning import role_instructions
@@ -127,7 +126,6 @@ def preview_request(
             from podgen.writing.plan_editing import contract as plan_contract
 
             instructions = plan_contract.instructions(stage, instructions)
-    duration = duration_from_manifest(snapshot.manifest) if snapshot else behavior.planning_duration
     return compile_role_request(
         run_id,
         stage,
@@ -135,7 +133,6 @@ def preview_request(
         materials,
         instructions,
         context.schema(),
-        planning_duration_contract=duration,
         story_planning=story,
         **context.role_options(),
         **inputs,

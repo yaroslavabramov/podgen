@@ -22,8 +22,6 @@ from podgen.writing.author_reply import contract_pin, offered
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.model_references import CATALOG_KEY, preview_references
 from podgen.writing.plan_review_descriptions import PRESERVE_KEY
-from podgen.writing.planning_choice import KEY as PLANNING_KEY
-from podgen.writing.planning_duration import KEY as DURATION_KEY
 from podgen.writing.prompts import research_runtime
 from podgen.writing.prompts.snapshot import instruction_snapshot
 from podgen.writing.reader_schema import V2 as LEGACY_READER_SCHEMA_VERSION
@@ -63,7 +61,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     from podgen.writing.plan_editing import contract as plan_editor
     from podgen.writing.plan_editing import role as plan_role
 
-    planning_contract = behavior.planning_contract if editorial and command.plan_mode == "own-plan" else None
     story = behavior.story_planning if editorial and command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
     cache_layout = prompt_cache.for_materials(behavior.prompt_cache_layout, materials) if editorial else None
@@ -110,7 +107,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         from podgen.writing.research_materials.pinning import role_instructions
 
         if command.plan_editorial_policy and stage in DEDICATED:
-            instructions = plan_editor.instructions(stage, "", planning_contract=planning_contract)
+            instructions = plan_editor.instructions(stage, "")
         else:
             prompt = role_instructions(
                 materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
@@ -136,7 +133,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             projection_version=behavior.projection,
             plan_review_schema_version=behavior.plan_review_schema if editorial else None,
             planning_ending_guidance=behavior.planning_ending_guidance if editorial else None,
-            planning_output_contract=planning_contract,
             **({"revision_verification_contract": behavior.verification} if behavior.verification else {}),
             reader_schema_version=reader_version,
             fact_schema_version=behavior.fact_schema if revised else None,
@@ -226,11 +222,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         manifest[ending_guidance.KEY] = behavior.planning_ending_guidance
     if behavior.verification:
         manifest["revision_verification_contract"] = behavior.verification
-    if planning_contract is not None:
-        manifest[PLANNING_KEY] = planning_contract
-    planning_duration = behavior.planning_duration if editorial and command.plan_mode == "own-plan" else None
-    if planning_duration is not None:
-        manifest[DURATION_KEY] = planning_duration
     if story is not None:
         manifest[story_planning.KEY] = story
     if reference is not None:
@@ -242,8 +233,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
 
         script = load_script(repo, command.project_id, command.initial_script_ref, materials.speaker_labels)
         manifest["initial_script_hash"] = materials_hash(script)
-    if behavior.reading_audience_from_brief:
-        manifest["reading_audience"] = behavior.audience(materials.packet.assignment)
     manifest["reader_review_schema_version"] = reader_version
     manifest["review_workflow"] = VERSION
     if behavior.reading_audit:
@@ -269,8 +258,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         manifest["script_revision_contract"] = REVISION_VERSION
         manifest["revision_response_schemas"] = revision_schemas(prompt_cache_layout=cache_layout)
     if command.input_contract == "editorial-role-packets/1":
-        from podgen.writing.plan_selection import KEY as SELECTION_KEY
-
         manifest["role_projection_version"] = behavior.projection
         if cache_layout:
             manifest[prompt_cache.KEY] = cache_layout
@@ -278,9 +265,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             manifest[source_passages.KEY] = behavior.author_source_excerpts
         if behavior.author_plan_handoff:
             manifest[author_plan.KEY] = behavior.author_plan_handoff
-        selection = behavior.selection
-        if selection is not None:
-            manifest[SELECTION_KEY] = selection
         if offered("draft", behavior.projection):
             manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
     if command.plan_mode == "own-plan":

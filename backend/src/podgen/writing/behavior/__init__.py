@@ -22,12 +22,8 @@ ROOT = files(__name__)
 class BehaviorProfile:
     name: ProfileName
     resources: Mapping
-    planning_contract: str | None
-    planning_duration: str | None
-    selection: str | None
     revision_context: str | None
     reader_schema: str
-    reading_audience_from_brief: bool
     projection: str = V9
 
     @property
@@ -107,11 +103,7 @@ class BehaviorProfile:
         return dict(language="ru", text=text, sha256=hashlib.sha256(text.encode()).hexdigest())
 
     def audience(self, assignment):
-        return (
-            (assignment.listener_profile or assignment.audience)
-            if self.reading_audience_from_brief
-            else (assignment.listener_profile or "General listeners; no prior topic knowledge is assumed.")
-        )
+        return assignment.listener_profile or "General listeners; no prior topic knowledge is assumed."
 
     def validate_model(self, stage, profile):
         from podgen.writing import plan_editing
@@ -154,10 +146,6 @@ def resolve_behavior(name=None):
     return BehaviorProfile(
         PRODUCTION,
         CurrentResources(),
-        None,
-        None,
-        None,
         "script-edit-assignment/3",
         "listener-experience/14",
-        False,
     )

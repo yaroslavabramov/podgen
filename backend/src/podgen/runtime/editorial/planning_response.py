@@ -3,7 +3,6 @@
 from podgen.writing import story_planning
 from podgen.writing.plan_editing import BLIND, JUDGMENT, ORDINARY, POLISH
 from podgen.writing.plan_views import candidate_view
-from podgen.writing.planning_choice import from_manifest as planning_from_manifest
 from podgen.writing.projection_versions import CURRENT, manifest_version
 
 from .plan_editing import stage as editing
@@ -19,9 +18,7 @@ def interpret_response(stage, reply, command, manifest, materials, references, c
     if stage in (*BLIND, *JUDGMENT) or (stage == POLISH and output.get("complete") is False):
         return wire_output, output
     projection = manifest_version(manifest)
-    model = output_model(
-        stage, planning_output_contract=planning_from_manifest(manifest), projection_version=projection
-    )
+    model = output_model(stage, projection_version=projection)
     wire = model.model_validate(wire_output)
     parsed = model.model_validate(output) if references else wire
     if command.plan_editorial_policy and stage in ORDINARY and parsed.decision == "revise":

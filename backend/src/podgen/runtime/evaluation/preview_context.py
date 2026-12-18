@@ -16,8 +16,6 @@ from podgen.writing.behavior import BehaviorProfile
 from podgen.writing.craft_reference import AUTHOR_STAGES, pinned_reference
 from podgen.writing.model_references import run_references
 from podgen.writing.plan_review_descriptions import schema_version_from_manifest
-from podgen.writing.plan_selection import from_manifest as selection_from_manifest
-from podgen.writing.planning_choice import from_manifest as planning_from_manifest
 from podgen.writing.projections import CONTRACT
 from podgen.writing.reading_audit.consistency import CURRENT as CONSISTENCY_VERSION
 from podgen.writing.reading_audit.consistency import from_manifest as consistency_from_manifest
@@ -60,7 +58,6 @@ class PreviewContext:
         excerpts = (
             source_passages.from_manifest(snapshot.manifest) if snapshot else behavior.author_source_excerpts
         )
-        selection = selection_from_manifest(snapshot.manifest) if snapshot else behavior.selection
         if stage not in AUTHOR_STAGES or (
             stage.startswith("revise-") and self.revision_context() is not None
         ):
@@ -76,7 +73,6 @@ class PreviewContext:
             source_tool_contract=self.tools,
             messages_tool_policy=self.messages_tool_policy,
             prompt_cache_layout=self.cache_layout(),
-            plan_selection_contract=selection,
             author_plan_handoff=handoff,
             author_source_excerpts=excerpts,
             craft_reference=reference,
@@ -87,9 +83,6 @@ class PreviewContext:
         stage, materials = self.stage, self.materials
         if snapshot and stage in snapshot.manifest["response_schemas"]:
             return snapshot.manifest["response_schemas"][stage]
-        planning_contract = (
-            planning_from_manifest(snapshot.manifest) if snapshot else behavior.planning_contract
-        )
         ending = (
             ending_guidance.from_manifest(snapshot.manifest)
             if snapshot
@@ -112,7 +105,6 @@ class PreviewContext:
                 stage,
                 CONTRACT,
                 projection_version=self.projection,
-                planning_output_contract=planning_contract,
                 plan_review_schema_version=plan_review_version,
                 planning_ending_guidance=ending,
                 reader_schema_version=reader_version,

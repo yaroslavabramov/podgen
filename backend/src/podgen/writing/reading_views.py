@@ -48,7 +48,6 @@ def reading_payload(
     craft_reference=None,
     revision_operation=None,
     composition=None,
-    plan_selection_contract=None,
     revision_context_contract=None,
     author_plan_handoff=None,
     author_source_excerpts=None,
@@ -135,7 +134,6 @@ def reading_payload(
                 plan,
                 composition,
                 projection_version=projection_version,
-                plan_selection_contract=plan_selection_contract,
                 author_plan_handoff=author_plan_handoff,
                 prompt_cache_layout=prompt_cache_layout,
                 scoped="revision_scope" in readings["reader"],
@@ -161,7 +159,6 @@ def reading_payload(
             research_navigation=research_navigation,
             selected=selected,
             projection_version=projection_version,
-            plan_selection_contract=plan_selection_contract,
         )
         if compact:
             from .source_handoff import attach_task_passages

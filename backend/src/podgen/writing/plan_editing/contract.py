@@ -11,7 +11,7 @@ from .readings import IndependentReading, QualificationJudgment
 from .recheck import _schema
 
 
-def instructions(stage, normal, *, planning_contract=None):
+def instructions(stage, normal):
     return _instructions(stage, normal)
 
 

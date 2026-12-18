@@ -65,7 +65,6 @@ def test_released_production_is_one_catalog_and_omitted_command_fields_keep_thei
     production = resolve_behavior()
     assert production.name == DEFAULT == PRODUCTION == "production/1"
     assert production.author_plan_handoff == "approved-story/1"
-    assert production.planning_contract is None
     assert production.planning_ending_guidance == "story-resolution/5"
     assert production.reader_schema == "listener-experience/14"
     assert production.verification == "editorial-recheck/3"

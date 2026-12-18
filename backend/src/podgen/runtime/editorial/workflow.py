@@ -46,7 +46,6 @@ def output_model(
     reader_schema_version=None,
     fact_schema_version=None,
     projection_version=CURRENT,
-    planning_output_contract=None,
     revision_verification_contract=None,
     reading_audit_consistency_contract=None,
 ):
@@ -77,11 +76,7 @@ def output_model(
         from podgen.writing.planning_roles import PlanReviewOutput
         from podgen.writing.planning_versions import planning_model
 
-        return (
-            PlanReviewOutput
-            if stage.startswith("plan-review")
-            else planning_model(projection_version, planning_output_contract=planning_output_contract)
-        )
+        return PlanReviewOutput if stage.startswith("plan-review") else planning_model(projection_version)
     return EditorialFeedback if stage == "review" else WriteOutput
 
 

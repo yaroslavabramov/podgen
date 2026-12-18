@@ -12,7 +12,6 @@ from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import response_request
 from podgen.writing import prompt_cache, story_planning
 from podgen.writing.model_references import CATALOG_KEY, run_references
-from podgen.writing.planning_duration import from_manifest as duration_from_manifest
 from podgen.writing.projection_versions import manifest_version
 
 from .contracts import RunFailure, run_manifest_ref
@@ -138,7 +137,6 @@ def execute_planning_stage(
                 projection_version=manifest_version(manifest),
                 reference_catalog=references,
                 prompt_cache_layout=prompt_cache.from_manifest(manifest),
-                planning_duration_contract=duration_from_manifest(manifest),
                 story_planning=story_planning.from_manifest(manifest),
                 source_tool_contract=manifest.get(source_tool_contract.KEY),
                 messages_tool_policy=tool_policy(manifest, stage),

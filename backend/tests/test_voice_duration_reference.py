@@ -128,7 +128,6 @@ def materials_with_estimate():
 def test_real_production_compilers_expose_only_the_derived_duration_context(stage):
     materials, plan, profile, script, reader, fact, review = materials_with_estimate()
     behavior = resolve_behavior("production/1")
-    assert behavior.planning_duration is None
     schema = response_schema("draft", "editorial-role-packets/1", projection_version=V9)
     common = dict(projection_version=V9, author_plan_handoff=behavior.author_plan_handoff)
     if stage in ("reader-review", "revise"):
@@ -160,7 +159,6 @@ def test_real_production_compilers_expose_only_the_derived_duration_context(stag
             materials,
             "English instructions",
             schema,
-            planning_duration_contract=behavior.planning_duration,
             **common,
             **inputs,
         )

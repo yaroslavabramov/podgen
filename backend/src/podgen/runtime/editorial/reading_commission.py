@@ -14,7 +14,6 @@ from podgen.runtime.requests.role_request import compile_reading_request
 from podgen.writing import author_plan, fact_context, prompt_cache, source_passages
 from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences, run_references
-from podgen.writing.plan_selection import from_manifest as selection_from_manifest
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
@@ -193,7 +192,6 @@ def _request(
         messages_tool_policy=tool_policy(manifest, stage),
         reader_response_transport=reader_transport.for_stage(manifest, stage),
         fact_context_contract=fact_context.from_manifest(manifest),
-        plan_selection_contract=selection_from_manifest(manifest),
         author_plan_handoff=author_plan.from_manifest(manifest),
         author_source_excerpts=source_passages.from_manifest(manifest),
         revision_context_contract=revision_context_from_manifest(manifest),

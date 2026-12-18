@@ -37,7 +37,6 @@ def response_schema(
     projection_version=CURRENT,
     reader_schema_version=None,
     fact_schema_version=None,
-    planning_output_contract=None,
     revision_verification_contract=None,
     plan_review_schema_version=None,
     planning_ending_guidance=None,
@@ -61,12 +60,8 @@ def response_schema(
             revision_verification_contract, reader_schema_version=reader_schema_version
         )
 
-    from podgen.writing.planning_choice import validate as validate_planning_contract
-
-    validate_planning_contract(planning_output_contract, projection_version)
     schema = output_model(
         stage,
-        planning_output_contract=planning_output_contract,
         reader_schema_version=reader_schema_version,
         fact_schema_version=fact_schema_version,
         projection_version=projection_version,
@@ -98,10 +93,6 @@ def response_schema(
         from podgen.writing.planning_v9 import describe_plan
 
         describe_plan(schema)
-        if planning_output_contract is not None:
-            from podgen.writing.planning_choice import describe_schema
-
-            describe_schema(schema)
     if stage.startswith("plan-review"):
         describe_plan_review(schema, version=plan_review_schema_version)
         from podgen.writing.planning_v9 import describe_review

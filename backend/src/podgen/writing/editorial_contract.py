@@ -10,7 +10,6 @@ from podgen.research.materials.assignment import EditorialSpeaker as EditorialSp
 from podgen.research.materials.assignment import SourceDocument as SourceDocument
 
 from .card_catalog import catalog
-from .planning_choice import PlanningChoiceOutput
 from .planning_roles import PlanningOutput
 from .planning_v9 import PlanningOutputV9
 from .roles import FullText, RoleOutput
@@ -115,7 +114,7 @@ class FixedSourceDocument(RoleOutput):
     sha256: str = Field(pattern="^[0-9a-f]{64}$")
 
 
-EditorialPlan = PlanningChoiceOutput | PlanningOutputV9 | PlanningOutput
+EditorialPlan = PlanningOutputV9 | PlanningOutput
 
 
 class FixedEditorialInput(RoleOutput):

@@ -5,7 +5,6 @@ from copy import deepcopy
 from podgen.domain.errors import ContractError
 
 from .card_catalog import catalog
-from .plan_selection import attach as attach_selection
 from .projection_versions import CURRENT
 
 
@@ -25,7 +24,7 @@ def selected_labels(plan, packet):
     return set(refs)
 
 
-def narrative_decisions(plan, *, projection_version=CURRENT, plan_selection_contract=None):
+def narrative_decisions(plan, *, projection_version=CURRENT):
     source = plan["plan"]
     if source is None:
         raise ContractError("writing_plan_required")
@@ -64,7 +63,6 @@ def narrative_decisions(plan, *, projection_version=CURRENT, plan_selection_cont
     result["unresolved_questions"] = [
         dict(question=q["question"], why_needed=q["why_needed"]) for q in plan["research_requests"]
     ]
-    attach_selection(result, plan, version=plan_selection_contract, projection=projection_version)
     return result
 
 
@@ -86,7 +84,7 @@ def story_intent(plan):
     )
 
 
-def editorial_frame(plan, *, projection_version=CURRENT, plan_selection_contract=None):
+def editorial_frame(plan, *, projection_version=CURRENT):
     if plan is None or plan.get("plan") is None:
         raise ContractError("writing_plan_required")
     body = plan["plan"]
@@ -101,5 +99,4 @@ def editorial_frame(plan, *, projection_version=CURRENT, plan_selection_contract
             dict(question=q["question"], why_needed=q["why_needed"]) for q in plan["research_requests"]
         ],
     )
-    attach_selection(result, plan, version=plan_selection_contract, projection=projection_version)
     return result

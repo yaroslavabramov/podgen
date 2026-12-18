@@ -61,11 +61,7 @@ def preview(run_id, stage, profile, materials, snapshot, behavior, projection, i
             if snapshot
             else preview_references(materials, projection)
         )
-        instructions = (
-            snapshot.instructions
-            if snapshot
-            else contract.instructions(stage, "", planning_contract=behavior.planning_contract)
-        )
+        instructions = snapshot.instructions if snapshot else contract.instructions(stage, "")
         schema = snapshot.manifest["response_schemas"][stage] if snapshot else contract.schema(stage, None)
         return request(
             run_id,
