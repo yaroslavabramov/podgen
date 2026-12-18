@@ -35,7 +35,10 @@ const preset: Preset = {
   hash: 'a'.repeat(64),
   language: 'ru',
   format: 'dialogue',
-  hosts: [],
+  hosts: [
+    { name: 'Pavel', role: 'teller', character: 'Dry humor' },
+    { name: 'Anna', role: 'listener', character: 'Quick and direct' },
+  ],
   default_cast: cast,
 };
 let show: Show, rows: Audition[], starts: number, preparations: number;
@@ -203,6 +206,18 @@ beforeEach(() => {
     }),
   );
 });
+it('keeps inherited hosts when saving unrelated changes', async () => {
+  show.cast = null;
+  const user = userEvent.setup();
+  boot();
+  expect(await screen.findByDisplayValue('Quick and direct')).toBeTruthy();
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), ' today');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('Saved show');
+  expect(show.name).toBe('Decoded today');
+  expect(show.cast).toBeNull();
+});
+
 it('persists editable casting, swaps roles and saves without buying a preview', async () => {
   const user = userEvent.setup();
   boot();

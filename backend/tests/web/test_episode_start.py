@@ -19,6 +19,8 @@ def test_start_pins_selected_storyteller_and_replays_after_progress(
     preset = Preset("pair", "Pair", production)
     config.presets[preset.id] = preset
     cast = default_cast(preset).model_dump(mode="json")
+    cast["hosts"][0].update(manner="Tells dry jokes.", manner_preset=None)
+    cast.update(relationship="They grew up together.", relationship_preset=None)
     show = client.post(
         "/api/shows", json=dict(show_body, preset_id=preset.id, preset_hash=preset.fingerprint, cast=cast)
     ).json()
@@ -42,6 +44,8 @@ def test_start_pins_selected_storyteller_and_replays_after_progress(
     hosts = row["configuration"]["hosts"]["hosts"]
     assert {h["speaker_id"]: h["role"] for h in hosts} == {"host-1": "listener", "host-2": "teller"}
     assert [h["voice_id"] for h in hosts] == [h["voice_id"] for h in cast["hosts"]]
+    assert [h["character"] for h in hosts] == [h["manner"] for h in cast["hosts"]]
+    assert row["configuration"]["hosts"]["situation"] == cast["relationship"]
     assert client.get("/api/shows").json()[0]["cast"] == cast
     journal.transition(row["epoch"], row["progress"], "research", "running")
     again = client.post("/api/episodes/start", json=body)

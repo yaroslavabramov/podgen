@@ -6,7 +6,12 @@ import { useSession, useShows } from '../../lib/queries';
 import { api } from '../../lib/api';
 import type { ShowInput, ShowCast, Voice, Preset } from '../../lib/types';
 import { coverStyle, Field, Section } from '../../components/Primitives';
-import { LanguagePicker, HostCountPicker, switchConfiguration } from './ShowConfiguration';
+import {
+  LanguagePicker,
+  HostCountPicker,
+  showCast,
+  switchConfiguration,
+} from './ShowConfiguration';
 import { CastEditor } from './casting/CastEditor';
 import { clearDraft, draftKey, readDraft, saveDraft } from './showDraft';
 import { AuditionPanel } from './casting/AuditionPanel';
@@ -35,7 +40,7 @@ function ShowEditorForm({ id }: { id?: string }) {
     const p = session.data.presets[0];
     if (original) {
       const selected = session.data.presets.find((p) => p.id === original.preset_id);
-      const initial = { ...original, cast: original.cast || selected?.default_cast };
+      const initial = { ...original, cast: showCast(original, selected) };
       setDraft(initial);
       setBaseline(initial);
       setRevision(original.revision);
@@ -58,7 +63,15 @@ function ShowEditorForm({ id }: { id?: string }) {
     }
   }, [draft, original, id, session.data, shows.data]);
   const mutation = useMutation({
-    mutationFn: () => api.saveShow(draft!, id, revision, createId),
+    mutationFn: () => {
+      const keepInherited = original && !original.cast && draft!.cast === baseline?.cast;
+      return api.saveShow(
+        keepInherited ? { ...draft!, cast: null } : draft!,
+        id,
+        revision,
+        createId,
+      );
+    },
     onSuccess: async (s) => {
       setSaved(true);
       if (!id) clearDraft(draftStorageKey, createId);

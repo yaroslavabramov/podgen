@@ -9,7 +9,7 @@ from podgen.episodes.production.journal import ProductionJournal
 from podgen.episodes.production.prepare import validate_configuration
 from podgen.persistence.database import one
 
-from .casting.compilation import compile_production, normalize
+from .casting.compilation import compile_production
 from .contracts import EpisodeInput
 from .limits import validate_offer
 
@@ -50,18 +50,6 @@ class Prepared:
         return row
 
 
-def _with_storyteller(preset, show, identity):
-    if identity is None:
-        return show
-    cast = normalize(preset, show.get("cast"))
-    if len(cast.hosts) != 2 or identity not in {h.id for h in cast.hosts}:
-        raise ContractError("episode_storyteller_unavailable")
-    value = cast.model_dump(mode="json")
-    for host in value["hosts"]:
-        host["role"] = "teller" if host["id"] == identity else "listener"
-    return dict(show, cast=value)
-
-
 def _limits(store, preset, body, state, policy):
     if store.hosted and state["configuration_hash"]:
         # Starting a prepared assignment preserves its settings, even if the
@@ -90,6 +78,8 @@ def prepare(store, config, body, *, start_id=None):
         state = one(
             tx,
             """SELECT v.payload,r.configuration_hash,r.actor_id,
+                    CASE WHEN e.request_hash = :request AND r.actor_id = :actor AND c.request_hash IS NULL
+                         THEN r.configuration END AS prepared_config,
                     r.configuration->'hosts'->>'show_title' AS title,
                     r.configuration->'settings'->>'writing_max_cost_usd' AS writing_limit,
                     (r.configuration->'settings'->>'max_research_jobs')::int AS research_limit,
@@ -101,6 +91,7 @@ def prepare(store, config, body, *, start_id=None):
                 WHERE s.project_id=:p AND s.actor_id=:actor AND s.show_id=:show AND v.revision=:v""",
             p=store.project,
             actor=store.repo.actor_id,
+            request=request_hash,
             run=body.run_id,
             show=body.show_id,
             v=body.show_revision,
@@ -124,10 +115,17 @@ def prepare(store, config, body, *, start_id=None):
         if state["title"] is None:
             show = {key: value for key, value in show.items() if key != "name"}
     preset = config.preset(show["preset_id"], show["preset_hash"])
+    if state["prepared_config"] is not None:
+        # An identical, authorized request already has a cast and limits. Starting
+        # it after a release must not reinterpret the original storyteller choice.
+        production = ProductionConfig.model_validate(state["prepared_config"])
+        validate_configuration(store.repo, store.project, production)
+        return Prepared(body, request_hash, production)
     writing, research = _limits(store, preset, body, state, config.limits)
     production = compile_production(
         preset,
-        _with_storyteller(preset, show, body.storyteller_id),
+        show,
+        storyteller_id=body.storyteller_id,
         run_id=body.run_id,
         topic=body.topic,
         minutes=body.minutes,

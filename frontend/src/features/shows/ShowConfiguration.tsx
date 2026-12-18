@@ -2,6 +2,21 @@ import type { ReactNode } from 'react';
 import type { Preset, ShowInput, ShowCast, Voice } from '../../lib/types';
 import { Field } from '../../components/Primitives';
 
+// A saved show without a cast uses the provisioned hosts. Neutral suggestions
+// initialize a new show, but do not describe the people in an existing one.
+export function showCast(show?: ShowInput, preset?: Preset): ShowCast | undefined {
+  if (show?.cast) return show.cast;
+  const defaults = preset?.default_cast;
+  if (!defaults || !preset || !show || show.preset_hash !== preset.hash) return undefined;
+  return {
+    ...defaults,
+    hosts: defaults.hosts.map((host, i) => {
+      const manner = preset.hosts[i]?.character;
+      return manner ? { ...host, manner, manner_preset: null } : host;
+    }),
+  };
+}
+
 export function LanguagePicker({
   presets,
   selected,

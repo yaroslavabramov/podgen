@@ -98,6 +98,9 @@ def record_hour(web, show_body, episode, *, phase=nullcontext):
             run_id=str(production.run_id),
             show_id=show["id"],
             show_revision=1,
+            storyteller_id=next(
+                h["id"] for h in preset.public()["default_cast"]["hosts"] if h["role"] == "teller"
+            ),
             topic="Which discoveries changed navigation?",
             minutes=60,
             knowledge_cutoff="2026-12-15",
@@ -127,6 +130,10 @@ def record_hour(web, show_body, episode, *, phase=nullcontext):
         return json.loads(request["input"][0]["content"][0]["text"])
 
     assert first("record-opening")["show_title"] == show["name"]
+    for role in ("record-teller", "record-listener"):
+        view = first(role)
+        assert view["situation"] == production.hosts.situation
+        assert [h["character"] for h in view["hosts"]] == [h.character for h in production.hosts.hosts]
     reports = first("record-teller").get("supplemental_research", [])
     assert {r["result_id"] for r in reports} == set(studio.selected)
     assert all(f"Finding agent_{r['result_id'][1:]}." in r["text"] for r in reports)

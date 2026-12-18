@@ -7,6 +7,7 @@ import { api } from '../../lib/api';
 import { Cover, Field, Section } from '../../components/Primitives';
 import { Empty, ErrorNotice, Loading, Unavailable } from '../../components/Feedback';
 import { StorytellerPicker } from './StorytellerPicker';
+import { showCast } from '../shows/ShowConfiguration';
 const key = 'podgen-unsent-brief/1';
 interface Draft {
   id: string;
@@ -86,7 +87,7 @@ export function Composer() {
     preset = session.data?.presets.find(
       (p) => p.id === show?.preset_id && p.hash === show?.preset_hash,
     );
-  const cast = show?.cast || preset?.default_cast;
+  const cast = showCast(show, preset);
   const storyteller =
     cast?.hosts.length === 2
       ? cast.hosts.find((h) => h.id === draft?.storyteller)?.id ||

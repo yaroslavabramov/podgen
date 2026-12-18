@@ -70,7 +70,10 @@ consent under the old grant, even if the same role is later restored.
 
 Use `GET /shows` and `POST /shows`. Supply a new `show_id` UUID, `name`,
 `audience`, `preset_id` and `preset_hash` from the selected workspace preset.
-Omitting `cast` uses its default hosts. To update, PUT the complete body to
+Omitting `cast` inherits the preset's hosts and their characters. The editable
+`default_cast` contains neutral suggestions for new shows. Preserve a null
+`cast` when editing other fields on a show that inherits its hosts.
+To update, PUT the complete body to
 `/shows/{id}` with `expected_revision` in place of `show_id`. A recording pins
 one show revision. Editing the show affects future recordings.
 
@@ -91,7 +94,9 @@ it until the outcome is known. A minimal body looks like this.
 Use the actual show ID and revision. Minutes are a target. Apply the preset's
 `min_minutes`, `max_minutes`, `max_research_jobs` and optional
 `long_episode_limits` when displaying offers. A dialogue can specify
-`storyteller_id`. To save a prepared assignment without queuing work, use
+`storyteller_id` from the saved cast, or the matching `default_cast` ID for
+inherited hosts. The choice applies only to this episode. It preserves both
+characters and voices. To save a prepared assignment without queuing work, use
 `POST /episodes` instead and later submit a `run` command.
 
 A 202 confirms admission. After a lost response, retry the identical request

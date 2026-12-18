@@ -83,7 +83,7 @@ class Preset:
             default_cast=default_cast(self).model_dump(mode="json"),
             hosts=[dict(name=h.display_name, character=h.character, role=h.role) for h in config.hosts.hosts]
             if config.hosts
-            else [dict(name=config.speaker_label, character="", role="teller")],
+            else [dict(name=config.speaker_label, character=config.narrator_character or "", role="teller")],
         )
 
     def public(self):

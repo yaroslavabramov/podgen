@@ -11,13 +11,19 @@ from .contracts import CastInput
 KNOWLEDGE = "An educated adult who hears this story for the first time. Specific names, dates and technical facts come from the storyteller."
 
 
+def _neutral_relationship():
+    from .presets import RELATIONSHIPS
+
+    return next(item for item in RELATIONSHIPS if item["id"] == "colleagues")
+
+
 def default_cast(preset):
-    from .presets import MANNERS, RELATIONSHIPS
+    from .presets import MANNERS
 
     manners = {item["id"]: item["description"] for item in MANNERS}
-    relation = next(item for item in RELATIONSHIPS if item["id"] == "colleagues")
     hosts = preset.config.hosts
     if hosts:
+        relation = _neutral_relationship()
         return CastInput(
             hosts=[
                 dict(
@@ -90,7 +96,16 @@ def semantics(cast):
 
 
 def compile_production(
-    preset, show, *, run_id, topic, minutes, cutoff, writing_max_cost_usd=None, max_research_jobs=None
+    preset,
+    show,
+    *,
+    run_id,
+    topic,
+    minutes,
+    cutoff,
+    storyteller_id=None,
+    writing_max_cost_usd=None,
+    max_research_jobs=None,
 ):
     raw = preset.config.model_dump(mode="json")
     if max_research_jobs is not None:
@@ -110,11 +125,35 @@ def compile_production(
     if show.get("cast"):
         _apply_cast(raw, preset, show["cast"])
     hosts = raw.get("hosts")
+    if storyteller_id is not None:
+        _select_storyteller(hosts, storyteller_id, inherited=not show.get("cast"))
     title = show.get("name")
     if hosts and title and hosts.get("show_title") != title:
         hosts["show_title"] = title
         hosts["revision_id"] = str(uuid5(UUID(hosts["revision_id"]), "show-title/1:" + title))
     return preset.config.model_validate(raw)
+
+
+def _select_storyteller(hosts, identity, *, inherited):
+    """Assign episode roles on the compiled show, never on a new pair of suggested hosts."""
+    if not hosts:
+        raise ContractError("episode_storyteller_unavailable")
+    # The picker addresses preset hosts by position. Their recording IDs may be arbitrary.
+    pair = {
+        (f"host-{i}" if inherited else host["speaker_id"]): host for i, host in enumerate(hosts["hosts"], 1)
+    }
+    if identity not in pair:
+        raise ContractError("episode_storyteller_unavailable")
+    if pair[identity]["role"] == "teller":
+        return
+    if inherited:
+        # The provisioned situation can name the original teller explicitly.
+        hosts["situation"] = _neutral_relationship()["description"]
+    for key, host in pair.items():
+        host["role"] = "teller" if key == identity else "listener"
+        host["knowledge_boundary"] = None if key == identity else KNOWLEDGE
+    hosts["speech_rate_basis"] = "inherited_estimate"
+    hosts["revision_id"] = str(uuid5(UUID(hosts["revision_id"]), "storyteller:" + identity))
 
 
 def _apply_cast(raw, preset, value):
