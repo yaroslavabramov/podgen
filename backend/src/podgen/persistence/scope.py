@@ -1,6 +1,5 @@
-"""Live namespace, audience, catalog and privacy checks for every read."""
+"""Project, audience and catalog checks for one record; references are checked when they are read."""
 
-from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.project_access import require_private
 
@@ -61,14 +60,6 @@ class ScopeAccess:
             self.repo._publication(tx, project_id, row)
         if row["audience"] == "private" or row["kind"] in HIDDEN_KINDS:
             require_private(self.repo, tx, row["project_id"])
-        facts.artifacts.expand([ref.revision_id])
-        facts.prefetch_runtime_links()
-        for blob in facts.artifacts.bindings[row["revision_id"]]:
-            facts.blobs.check(row["project_id"], blob)
-        for child in row["input_refs"]:
-            self.repo._authorize_artifact(tx, project_id, child)
-        for link in row["runtimes"]:
-            self.repo._runtime(tx, row["project_id"], link)
         return row
 
     def runtime(self, tx, project_id, ref):
@@ -77,21 +68,8 @@ class ScopeAccess:
 
         facts = access_facts(self.repo, tx)
         row = facts.runtimes.row(project_id, ref)
-        facts.prefetch_runtime_links()
         if row is None:
             raise AccessDenied()
         if row["audience"] == "private":
             require_private(self.repo, tx, project_id)
-        from .private_journal.semantic_access import authorize_closure
-
-        authorize_closure(self.repo, facts.runtimes, project_id, [ref])
-        references = facts.runtimes.references[project_id, ref.record_id]
-        for linked in references:
-            if isinstance(linked, ArtifactRef):
-                if (project_id, linked) not in facts.runtimes.bound_artifacts:
-                    self.repo._authorize_artifact(tx, project_id, linked)
-            elif isinstance(linked, RuntimeRef):
-                self.repo._runtime(tx, project_id, linked)
-            else:
-                facts.blobs.check(project_id, linked)
         return {key: row[key] for key in ("project_id", "record_id", "record_kind", "audience")}

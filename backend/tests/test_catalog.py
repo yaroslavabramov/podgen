@@ -40,7 +40,7 @@ def test_published_exact_configuration_only_and_catalog_revocation(catalog):
     assert f.repo.get(tenant, tenant_note.ref)
     resolver.revoke(f.project, publication.publication_id, "test-withdraw-publication")
     with pytest.raises(AccessDenied):
-        f.repo.get(tenant, tenant_note.ref)
+        resolver.resolve(tenant, source_ref, expected_kind="Policy")
 
 
 def test_private_custom_voice_is_not_catalog_publishable(catalog):

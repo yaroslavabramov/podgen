@@ -1,9 +1,8 @@
-"""Authorize source roots and collect tenant-local blobs for withdrawal tracking."""
+"""Authorize source roots and collect their dependencies."""
 
-from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
+from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 
 from .access_facts import access_facts
-from .read_authorization import authorization_state
 
 
 def prefetch_sources(repo, tx, project, roots):
@@ -17,27 +16,14 @@ def prefetch_sources(repo, tx, project, roots):
 
 
 def resolved_inputs(repo, tx, project, roots):
-    """Yield the exact resources authorized in a fresh source read, excluding prefetched rows."""
-    facts = prefetch_sources(repo, tx, project, roots)
+    """Authorize the roots, then yield them with every record and file they require."""
+    from .dependencies import dependency_closure
+
     for ref in roots:
         if isinstance(ref, ArtifactRef):
             repo._authorize_artifact(tx, project, ref)
         elif isinstance(ref, RuntimeRef):
             repo._runtime(tx, project, ref)
         else:
-            facts.blobs.check(project, ref)
-            yield project, ref
-
-    for key, row in tuple(authorization_state(repo, tx).completed.items()):
-        if key[0] == "artifact":
-            owner = row["project_id"]
-            ref = ArtifactRef(**{k: row[k] for k in ("artifact_id", "revision_id", "kind")})
-            yield owner, ref
-            for blob in facts.artifacts.bindings[ref.revision_id]:
-                yield owner, blob
-        elif key[0] == "runtime":
-            _, owner, kind, identity = key
-            yield owner, RuntimeRef(record_id=identity, record_kind=kind)
-            for linked in facts.runtimes.references[owner, identity]:
-                if isinstance(linked, BlobRef):
-                    yield owner, linked
+            repo._check_blob(tx, project, ref)
+    yield from dependency_closure(tx, project, roots)

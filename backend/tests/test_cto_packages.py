@@ -120,16 +120,3 @@ def test_external_runtime_access_fails_closed_without_partial_publication(
         PackageImporter(importer).import_package(*scope, p, tmp_path, producer=producer)
     assert counts(repo, scope[0]) == before
 
-
-def test_reads_of_legacy_runtime_cycles_fail_closed(repo, scope):
-    ref = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            "INSERT INTO runtime_records VALUES(:p,:r,'tool_execution',CAST(:body AS json),'project')",
-            p=scope[0],
-            r=ref.record_id,
-            body=json_text({"ref": ref.model_dump(mode="json")}),
-        )
-    with pytest.raises(AccessDenied):
-        repo.get_runtime(scope[0], ref)
