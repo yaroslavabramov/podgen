@@ -7,7 +7,6 @@ from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import json_text, one, query
 from podgen.persistence.project_access import PRIVATE_ROLES, member_sql, require_private
-from podgen.persistence.runtime_graph import runtime_graph
 from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import text_projections
 
@@ -204,5 +203,5 @@ class ProductionJournal:
             busy=Conflict("episode_production_busy"),
             authorize=lambda tx: self._row(tx, control_only=True),
         ):
-            with text_projections(), runtime_graph(self.repo):
+            with text_projections():
                 yield

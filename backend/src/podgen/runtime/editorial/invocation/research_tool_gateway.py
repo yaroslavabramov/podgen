@@ -43,17 +43,16 @@ def _refused_saves(history, last):
 
 
 def invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
-    with gateway.journal.runtime_graph():
-        return _invoke(
-            gateway,
-            root,
-            profile,
-            contract,
-            limits=limits,
-            totals=totals,
-            guard=guard,
-            manifest_snapshot=manifest_snapshot,
-        )
+    return _invoke(
+        gateway,
+        root,
+        profile,
+        contract,
+        limits=limits,
+        totals=totals,
+        guard=guard,
+        manifest_snapshot=manifest_snapshot,
+    )
 
 
 def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):

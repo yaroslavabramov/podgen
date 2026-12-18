@@ -13,7 +13,6 @@ from podgen.domain.references import walk_values
 from podgen.persistence.project_access import PRIVATE_ROLES, WRITE_ROLES, locked_member, require_private
 
 from .database import json_text, one, query
-from .publication_scope import owner_for
 
 
 @dataclass(frozen=True)
@@ -132,8 +131,6 @@ def append_runtime(
         if audience == "private" and any(isinstance(link, BlobRef) for link in links)
         else Append(runtimes=((project, ref.record_id),)),
     )
-    if owner := owner_for(tx):
-        owner.inserted(repo, project, ref, audience, links, body)
     record_intent_insert(tx)
     return ref
 

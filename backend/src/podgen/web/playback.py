@@ -6,7 +6,6 @@ from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import json_text, one
 from podgen.persistence.read_authorization import read_operation
-from podgen.persistence.runtime_graph import RuntimeGraph
 from podgen.runtime.recording.assembly.subject import resolve
 from podgen.runtime.recording.journal import AudioJournal
 
@@ -53,8 +52,7 @@ def audition(request, store, auditions, identity):
         ):
             raise AccessDenied()
 
-    graph = RuntimeGraph()
-    with graph.bind(repo), read_operation(repo):
+    with read_operation(repo):
         if result.get("kind") in ("voice", "preview"):
             saved = journal.read(ref)
             if saved.get("contract") != "audio-sample-result/1":
@@ -65,5 +63,5 @@ def audition(request, store, auditions, identity):
         if blob.sha256 != result["audio_sha256"]:
             raise Conflict("audition_audio_binding_changed")
 
-        deliver = prepare(request, AudioSource(repo, project, ref, blob, check, graph))
+        deliver = prepare(request, AudioSource(repo, project, ref, blob, check))
     return deliver()

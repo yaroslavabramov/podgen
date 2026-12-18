@@ -10,7 +10,6 @@ from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
 from podgen.persistence.project_access import require_private
 from podgen.persistence.read_authorization import read_connection, read_operation
-from podgen.persistence.runtime_graph import runtime_graph
 from podgen.persistence.runtime_publication import MAX_RECORDS, append_evaluation_batch
 from podgen.persistence.runtime_reads import read_many
 from podgen.persistence.session_locks import session_locks
@@ -172,6 +171,5 @@ class AudioJournal:
                 busy=Conflict("audio_run_busy"),
                 authorize=self.authorize,
             ),
-            runtime_graph(self.repo),
         ):
             yield

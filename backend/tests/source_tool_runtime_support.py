@@ -44,9 +44,6 @@ class MemoryJournal:
             current_head=lambda _: dict(revision=self.revision),
         )
 
-    def runtime_graph(self):
-        return nullcontext()
-
     def read_operation(self):
         return nullcontext()
 

@@ -1,6 +1,6 @@
 """Frontier reads of typed runtime references, without retaining semantic payloads."""
 
-from itertools import batched, zip_longest
+from itertools import batched
 
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 
@@ -20,13 +20,9 @@ UNION ALL SELECT NULL,NULL,b.* FROM ({BLOB_FACTS}) b
 
 
 class RuntimeFacts:
-    def __init__(self, tx, blobs, artifacts, *, graph=None, cache_writes=False, publication=None):
-        self.tx, self.blobs, self.artifacts, self.graph = tx, blobs, artifacts, graph
+    def __init__(self, tx, blobs, artifacts, *, publication=None):
+        self.tx, self.blobs, self.artifacts = tx, blobs, artifacts
         self.reset()
-        # Only the owned READ ONLY transaction can publish positive metadata.
-        # A writable archive transaction may reuse committed metadata, but its
-        # inserts must never escape a rollback through this invocation owner.
-        self.cache_writes = cache_writes
         self.publication = publication
 
     def reset(self):
@@ -51,7 +47,6 @@ class RuntimeFacts:
 
         if self.publication is not None:
             self.publication.sync()
-        graph = self.graph
         pending = {
             identity
             for identity in identities
@@ -63,48 +58,21 @@ class RuntimeFacts:
             if blob_keys:
                 self.blobs.load(project, blob_keys)
             return
-        loaded, cached = set(), set()
-        while pending:
-            requested = pending
-            pending = set()
-            unknown = set()
-            for identity in requested:
-                key = project, identity
-                if key in self.rows or key in self.missing:
-                    continue
-                node = graph.nodes.get(key) if graph is not None else None
-                if node is None:
-                    unknown.add(identity)
-                else:
-                    self.rows[key] = node.header()
-                    self.references[key] = node.references
-                    loaded.add(identity)
-                    cached.add(identity)
-            if not unknown:
-                continue
-            known = {identity for owner, identity in self.rows if owner == project}
-            if graph is not None:
-                known.update(identity for owner, identity in graph.nodes if owner == project)
-            found = set()
-            for row in load(self.tx, project, unknown, known, reader=reader):
-                key = project, row["record_id"]
-                self._accept(row)
-                header, references = self.rows[key], self.references[key]
-                found.add(row["record_id"])
-                if graph is not None and self.cache_writes:
-                    graph.remember(header, references)
-            loaded.update(found)
-            self.missing.update((project, identity) for identity in unknown - found)
+        known = {identity for owner, identity in self.rows if owner == project}
+        found = set()
+        for row in load(self.tx, project, pending, known, reader=reader):
+            self._accept(row)
+            found.add(row["record_id"])
+        loaded = found
+        self.missing.update((project, identity) for identity in pending - found)
         # Live blob/role/privacy facts are loaded into this snapshot only, even
         # when every immutable runtime edge came from the invocation owner.
         blob_keys = set(blob_keys)
         for identity in loaded:
             references = self.references[project, identity]
             blob_keys.update(ref.storage_key for ref in references if isinstance(ref, BlobRef))
-        self._live_facts(project, cached, blob_keys, reader)
+        self._live_facts(project, blob_keys, reader)
         if reader is not None:
-            # A cached acquisition checkpoint can have no mutable runtime
-            # edges. Establish membership before reading even its artifacts.
             reader.repo.authorize_project(self.tx, project)
 
     def _accept(self, row):
@@ -121,8 +89,6 @@ class RuntimeFacts:
         }
         refs = [ArtifactRef.model_validate(value) for value in row["artifact_references"]]
         refs.extend(RuntimeRef.model_validate(value) for value in row["runtime_references"])
-        # Only immutable references enter RuntimeGraph. Actual registrations
-        # and semantic denials belong to this transaction alone.
         for item in row["blob_references"]:
             ref = BlobRef.model_validate(item["reference"])
             refs.append(ref)
@@ -131,25 +97,19 @@ class RuntimeFacts:
         self.semantic_sources[key] = row["semantic_sources"]
         self.references[key] = refs
 
-    def _live_facts(self, project, loaded, blob_keys, reader):
-        sources = []
-        for identity in loaded:
-            key = project, identity
-            self.semantic_sources[key] = []
-            if self.rows[key].get("reference_policy") != "acquisition-journal/2":
-                sources.append(identity)
+    def _live_facts(self, project, blob_keys, reader):
         keys = self.blobs.pending(project, blob_keys)
-        for records, blobs in zip_longest(batched(sources, 64), batched(keys, 64)):
-            if not records and reader is None:
+        for blobs in batched(keys, 64):
+            if reader is None:
                 self.blobs.load(project, blobs)
                 continue
             for row in visible_rows(
                 self.tx,
                 project,
                 reader,
-                _SOURCES_WITH_BLOBS if blobs else _SOURCES,
-                records=list(records or ()),
-                keys=list(blobs or ()),
+                _SOURCES_WITH_BLOBS,
+                records=[],
+                keys=list(blobs),
             ):
                 if row["runtime_record_id"] is not None:
                     self.semantic_sources[project, row["runtime_record_id"]].append(

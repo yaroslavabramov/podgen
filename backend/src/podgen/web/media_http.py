@@ -42,10 +42,7 @@ def _ranges(value, size):
 
 
 def _verified(source, hashes, parts, ending):
-    try:
-        yield from _parts(source, hashes, parts, ending)
-    finally:
-        source.graph.clear()
+    yield from _parts(source, hashes, parts, ending)
 
 
 def _parts(source, hashes, parts, ending):

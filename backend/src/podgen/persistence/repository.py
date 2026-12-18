@@ -33,7 +33,6 @@ class Repository:
         self.inline_limit = inline_limit
         self.workspace_id = workspace_id
         self._read_authorization = ContextVar("podgen_read_authorization", default=None)
-        self._runtime_graph = ContextVar("podgen_runtime_graph", default=None)
         self._read_path = ContextVar("podgen_read_path", default=frozenset())
 
     @contextmanager

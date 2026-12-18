@@ -171,7 +171,6 @@ def test_two_streams_share_no_access_and_abort_after_revocation_or_disconnect(
                 body(response)
         else:
             assert len(body(response)) == binding[1].byte_length
-        assert not grant.graph.nodes
 
     def track(conn, cursor, sql, *args):
         if "SELECT role FROM project_members" in sql:

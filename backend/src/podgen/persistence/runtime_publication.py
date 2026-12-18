@@ -8,7 +8,6 @@ from podgen.persistence.project_access import require_private
 
 from .batch_insert import insert_rows
 from .database import json_text, query
-from .publication_scope import owner_for
 from .runtime_records import validate_runtime_inputs
 
 MAX_RECORDS = 64
@@ -91,7 +90,3 @@ def append_runtime_batch(repo, tx, project, records, *, audience):
         and any(isinstance(ref, BlobRef) for refs in dependencies.values() for ref in refs)
         else Append(runtimes=tuple((project, row["record_id"]) for row in pending)),
     )
-    if owner := owner_for(tx):
-        for row in pending:
-            ref = identities[row["record_id"]]
-            owner.inserted(repo, project, ref, audience, dependencies[ref], row["payload"])

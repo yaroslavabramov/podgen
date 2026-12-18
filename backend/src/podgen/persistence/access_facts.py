@@ -39,14 +39,7 @@ class AccessFacts:
             self.roles = {}
         self.blobs = BlobFacts(repo, tx, self.role, publication=self.publication)
         self.artifacts = ArtifactFacts(tx, self.blobs.rows, publication=self.publication)
-        self.runtimes = RuntimeFacts(
-            tx,
-            self.blobs,
-            self.artifacts,
-            graph=repo._runtime_graph.get(),
-            cache_writes=state is not None and state.transaction is tx and state.owner is not None,
-            publication=self.publication,
-        )
+        self.runtimes = RuntimeFacts(tx, self.blobs, self.artifacts, publication=self.publication)
 
     def reset(self, *, preserve_roles=False):
         if not preserve_roles:

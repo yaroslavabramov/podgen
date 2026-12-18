@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from uuid import UUID
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
@@ -11,14 +11,13 @@ from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.blob_binding import authorize_binding
 from podgen.persistence.read_authorization import read_connection, read_operation
 from podgen.persistence.repository import Repository
-from podgen.persistence.runtime_graph import RuntimeGraph
 from podgen.runtime.recording.journal import AudioJournal
 
 from . import content
 
 
 def _authorize(repo, source):
-    with source.graph.bind(repo), read_operation(repo):
+    with read_operation(repo):
         with read_connection(repo) as tx:
             source.check_scope(tx)
             authorize_binding(repo, source.project, source.reference, source.blob)
@@ -31,9 +30,6 @@ class AudioSource:
     reference: RuntimeRef
     blob: BlobRef
     check_scope: Callable
-    # A response can switch worker threads between two reads. Bind only inside
-    # each metadata phase. Never retain a read snapshot across storage or sends.
-    graph: RuntimeGraph = field(default_factory=RuntimeGraph, compare=False, repr=False)
 
     def authorize(self):
         _authorize(self.repo, self)
@@ -55,8 +51,7 @@ def episode_recording(store, identity, revision):
     def check(tx):
         store.authorize_episode(tx, identity, revision)
 
-    graph = RuntimeGraph()
-    with graph.bind(repo), read_operation(repo):
+    with read_operation(repo):
         with read_connection(repo) as tx:
             store.authorize(tx)
             row = ProductionJournal(repo, project, identity).read(tx=tx)
@@ -64,5 +59,5 @@ def episode_recording(store, identity, revision):
             raise Conflict("episode_master_changed_reload_before_playback")
         audio, binding, subject = content.master(repo, project, row)
         blob = BlobRef.model_validate(subject["audio_blob"])
-        source = AudioSource(repo, project, binding.ref, blob, check, graph)
+        source = AudioSource(repo, project, binding.ref, blob, check)
         yield Recording(source, audio, subject, row["configuration"])
