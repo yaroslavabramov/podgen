@@ -3,11 +3,8 @@
 import base64
 import hashlib
 import io
-import json
 import shutil
 from collections import Counter
-from contextlib import contextmanager
-from contextvars import ContextVar
 from pathlib import Path
 from threading import RLock
 from uuid import uuid4
@@ -27,119 +24,6 @@ def failure(code):
         },
         "S3",
     )
-
-
-class Rows:
-    def __init__(self, rows):
-        self.rows = rows
-
-    def mappings(self):
-        return self
-
-    def __iter__(self):
-        return iter(self.rows)
-
-    def all(self):
-        return self.rows
-
-    def first(self):
-        return self.rows[0] if self.rows else None
-
-
-class BlobDatabase:
-    def __init__(self):
-        self.rows = {}
-        self.queries = Counter()
-        self.role, self.revoked = "owner", False
-        self.lock = RLock()
-        self.active = ContextVar("storage_test_tx", default=False)
-        self.fail_commit = False
-
-    @contextmanager
-    def transaction(self):
-        with self.lock:
-            token = self.active.set(True)
-            before = dict(self.rows)
-            try:
-                yield self
-                if self.fail_commit and self.rows != before:
-                    raise RuntimeError("commit failed")
-            except BaseException:
-                self.rows = before
-                raise
-            finally:
-                self.active.reset(token)
-
-    snapshot_transaction = transaction
-
-    def get_transaction(self):
-        return self
-
-    def get_nested_transaction(self):
-        return None
-
-    def execute(self, statement, params=None):
-        sql = " ".join(str(statement).split())
-        self.queries[sql] += 1
-        if sql.startswith("SELECT role FROM project_members"):
-            return Rows([{"role": self.role}] if self.role else [])
-        if sql == (
-            "SELECT EXISTS(SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=:sha) "
-            "AS access_revoked"
-        ):
-            return Rows([{"access_revoked": self.revoked}])
-        if sql.startswith("SELECT 1 FROM blob_access_revocations"):
-            return Rows([{"exists": 1}] if self.revoked else [])
-        register = sql.startswith("WITH pinned AS") and "INSERT INTO blobs" in sql
-        if register or sql.startswith("SELECT wanted.sha256"):
-            results = []
-            if register:
-                batch = [
-                    dict(project_id=params["p"], storage_key=k, sha256=h, byte_length=n, media_type=m)
-                    for k, h, n, m in zip(
-                        params["keys"], params["sha"], params["sizes"], params["types"], strict=True
-                    )
-                ]
-            else:
-                batch = json.loads(params["identities"])
-            for wanted in batch:
-                found = next(
-                    (
-                        row
-                        for (project, _), row in self.rows.items()
-                        if project == params["p"]
-                        and row["sha256"] == wanted["sha256"]
-                        and row["media_type"] == wanted["media_type"]
-                    ),
-                    None,
-                )
-                if register and not found and self.role in params["writers"]:
-                    found = self.rows[params["p"], wanted["storage_key"]] = wanted
-                results.append(
-                    dict(
-                        sha256=wanted["sha256"],
-                        retired=False,
-                        role=self.role,
-                        storage_key=found["storage_key"] if found else None,
-                        byte_length=found["byte_length"] if found else None,
-                        media_type=found["media_type"] if found else None,
-                        access_revoked=self.revoked,
-                    )
-                )
-            return Rows(results)
-        if sql.startswith("SELECT sha AS sha256"):
-            return Rows([dict(sha256=sha, access_revoked=self.revoked) for sha in params["hashes"]])
-        if sql.startswith("SELECT * FROM blobs") and "hashes" in params:
-            return Rows(
-                [
-                    row
-                    for (project, _), row in self.rows.items()
-                    if project == params["p"]
-                    and row["sha256"] in params["hashes"]
-                    and row["media_type"] in params["media"]
-                ]
-            )
-        raise AssertionError(sql)
 
 
 class CountingBody:

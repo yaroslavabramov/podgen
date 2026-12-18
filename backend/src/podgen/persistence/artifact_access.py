@@ -23,12 +23,7 @@ class ArtifactFacts:
     def row(self, reference):
         self.load([reference.revision_id])
         row = self.rows.get(reference.revision_id)
-        if (
-            row is None
-            or row["invalid"]
-            or row["artifact_id"] != reference.artifact_id
-            or row["kind"] != reference.kind
-        ):
+        if row is None or row["artifact_id"] != reference.artifact_id or row["kind"] != reference.kind:
             return None
         return row
 
@@ -64,7 +59,6 @@ class ArtifactFacts:
                 continue
             self.rows[identity] = row
             self.bindings[identity], self.integrity_blobs[identity] = [], []
-            row["invalid"] = graph["invalid"]
             row["input_refs"] = tuple(ArtifactRef.model_validate(value) for value in row["input_refs"])
             for blob in graph["blobs"]:
                 blob["project_id"] = UUID(blob["project_id"])

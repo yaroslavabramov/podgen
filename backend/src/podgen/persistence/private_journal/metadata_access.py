@@ -3,7 +3,6 @@
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
-from podgen.persistence.execution.entry_denials import ENTRY_DENIED
 from podgen.persistence.project_access import allows_private, member_sql
 from podgen.persistence.read_authorization import authorization_state, checked_node
 
@@ -107,7 +106,7 @@ def read_entries(repo, tx, project, columns, selector, **params):
         query(
             tx,
             f"""SELECT {columns},w.actor_id AS run_actor,
-        m.role AS reader_role,({ENTRY_DENIED}) AS denied
+        m.role AS reader_role
         FROM execution_entries e JOIN writing_records c USING(project_id,entry_id)
         JOIN evaluation_writing_runs w USING(project_id,run_id)
         LEFT JOIN ({member_sql(repo, project)}) m ON true
@@ -120,8 +119,6 @@ def read_entries(repo, tx, project, columns, selector, **params):
     if not rows:
         return rows
     remember_role(repo, tx, project, rows[0]["reader_role"])
-    if any(row["denied"] for row in rows):
-        raise AccessDenied()
     from podgen.persistence.execution.live import authorize_many
 
     for row in rows:

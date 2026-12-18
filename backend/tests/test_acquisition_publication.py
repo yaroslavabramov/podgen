@@ -219,38 +219,6 @@ async def test_source_pipeline_storage_never_holds_a_transaction(repo, scope, pr
     assert reads == []
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("withdraw", ["original", "policy"])
-async def test_extraction_cannot_publish_after_input_withdrawal(repo, scope, producer, withdraw):
-    from podgen.domain.contracts.common import BlobRef
-    from podgen.persistence.privacy import withdraw_source
-    from tests.authorization_helpers import withdraw_blob
-
-    request, _ = setup(repo, scope, producer)
-    store = AcquisitionStore(repo, scope[0], request.operation_id)
-
-    class RevokingExtractor(Extractor):
-        async def extract(self, document, profile, *, role):
-            original = store.get("original:original")
-            if withdraw == "original":
-                withdraw_blob(repo, scope[0], BlobRef.model_validate(original["original_blob"]))
-            else:
-                withdraw_source(
-                    repo,
-                    scope[0],
-                    request.rights.storage_policy_ref,
-                    reason="SYNTHETIC withdrawal",
-                )
-            return ExtractedDocument("Different extracted bytes", "saved-text", "1")
-
-    with pytest.raises(AccessDenied):
-        await service.acquire_source(
-            repo, scope[0], request, fetcher=Fetcher(), extractors=RevokingExtractor()
-        )
-    assert store.get("original:extracted") is None
-    assert store.get("result") is None
-
-
 def store_checkpoint_absent(repo, project, operation):
     store = AcquisitionStore(repo, project, operation)
     return store.get("original:source") is None and store.get("original:representation") is None

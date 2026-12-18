@@ -2,23 +2,10 @@
 
 from podgen.domain.errors import ContractError
 
-from .blob_access import validate_identity
 from .blob_registration import acquire_bindings
 from .blob_registration import inspect_batch as _inspect_batch
-from .database import one
 from .object_versions import publish_object
 from .read_authorization import object_io
-
-
-def check_identity(repo, tx, project_id, sha256):
-    facts = one(
-        tx,
-        """SELECT EXISTS(SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=:sha)
-        AS access_revoked""",
-        p=project_id,
-        sha=sha256,
-    )
-    validate_identity(**dict(facts))
 
 
 def save_blob(repo, project_id, stream, media_type, **kwargs):

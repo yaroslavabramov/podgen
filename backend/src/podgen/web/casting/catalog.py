@@ -18,8 +18,6 @@ _ACTIVE = """
     JOIN project_members m ON m.project_id=c.project_id AND m.actor_id=c.published_by AND m.role='operator'
     WHERE NOT EXISTS (SELECT FROM web_workspaces w WHERE w.project_id=c.project_id)
       AND NOT EXISTS (SELECT FROM web_voice_catalog_revocations v WHERE v.sample_key=c.sample_key)
-      AND NOT EXISTS (SELECT FROM blob_access_revocations v
-                      WHERE v.project_id=c.project_id AND v.sha256=s.audio_blob->>'sha256')
 """
 
 
@@ -117,10 +115,7 @@ def excluded(web, keys):
             for row in query(
                 tx,
                 """SELECT c.sample_key,c.project_id,c.published_by,
-                          (v.sample_key IS NOT NULL OR EXISTS (
-                              SELECT FROM blob_access_revocations b WHERE b.project_id=s.project_id
-                              AND b.sha256=s.audio_blob->>'sha256'
-                          )) AS withdrawn
+                          (v.sample_key IS NOT NULL) AS withdrawn
                    FROM web_voice_catalog c JOIN web_voice_samples s USING(project_id,sample_key)
                    LEFT JOIN web_voice_catalog_revocations v USING(sample_key)
                    WHERE c.sample_key=ANY(CAST(:keys AS text[]))""",

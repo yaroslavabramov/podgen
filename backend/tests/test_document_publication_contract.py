@@ -6,14 +6,11 @@ from uuid import uuid4, uuid5
 import pytest
 
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
-from podgen.domain.errors import AccessDenied
 from podgen.domain.packages import ArtifactPackage
 from podgen.persistence.database import query
 from podgen.persistence.packages import PackageImporter
-from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.repository import Repository
 from podgen.sources.acquisition import service
-from podgen.sources.acquisition.store import AcquisitionStore
 from podgen.sources.extraction.contracts import ExtractedDocument
 from tests.source_acquisition_support import ARTICLE, Fetcher, document, setup
 
@@ -99,74 +96,6 @@ async def test_source_is_published_once_with_final_metadata_after_durable_origin
     assert current.read_blob(project, source.representation_refs[0], text).decode() == ARTICLE
 
 
-@pytest.mark.asyncio
-async def test_pending_saved_request_reauthorizes_rights_before_fetch(repo, scope, producer):
-    request, _ = setup(repo, scope, producer)
-    current, project = production(repo), scope[0]
-    store = AcquisitionStore(current, project, request.operation_id)
-    store.put("request", request.model_dump(mode="json"))
-    assert store.get("original:original") is None
-    withdraw_source(
-        repo,
-        project,
-        request.rights.storage_policy_ref,
-        reason="SYNTHETIC rights withdrawal before resuming a saved pending request",
-    )
-    fetcher, extractor = Fetcher(), Extractor()
-    with pytest.raises(AccessDenied):
-        await service.acquire_source(current, project, request, fetcher=fetcher, extractors=extractor)
-    assert fetcher.calls == []
-    assert extractor.calls == 0
-    assert not revisions(repo, project, "SourceRevision")
-    assert not revisions(repo, project, "SourceRepresentation")
-
-
-@pytest.mark.asyncio
-async def test_rights_withdrawn_during_fetch_cannot_be_bypassed_by_a_new_unrevoked_sha(repo, scope, producer):
-    request, _ = setup(repo, scope, producer)
-    current, project = production(repo), scope[0]
-
-    class WithdrawDuringFetch(Fetcher):
-        async def fetch(self, *args, **kwargs):
-            fetched = await super().fetch(*args, **kwargs)
-            # No original blob/receipt exists yet for the privacy closure to mark.
-            withdraw_source(
-                repo,
-                project,
-                request.rights.storage_policy_ref,
-                reason="SYNTHETIC rights withdrawal while HTTP response is in flight",
-            )
-            return fetched
-
-    fetcher, extractor = WithdrawDuringFetch(), Extractor()
-    with pytest.raises(AccessDenied):
-        await service.acquire_source(current, project, request, fetcher=fetcher, extractors=extractor)
-    assert len(fetcher.calls) == 1 and extractor.calls == 0
-    assert not revisions(repo, project, "SourceRevision")
-    assert not revisions(repo, project, "SourceRepresentation")
-
-
-@pytest.mark.asyncio
-async def test_rights_withdrawn_during_extraction_prevent_a_half_ready_document(repo, scope, producer):
-    request, _ = setup(repo, scope, producer)
-    current, project = production(repo), scope[0]
-
-    def withdraw(_):
-        withdraw_source(
-            repo,
-            project,
-            request.rights.publication_policy_ref,
-            reason="SYNTHETIC rights withdrawal after receiving original bytes",
-        )
-
-    fetcher, extractor = Fetcher(), Extractor(withdraw)
-    with pytest.raises(AccessDenied):
-        await service.acquire_source(current, project, request, fetcher=fetcher, extractors=extractor)
-    assert len(fetcher.calls) == extractor.calls == 1
-    assert not revisions(repo, project, "SourceRevision")
-    assert not revisions(repo, project, "SourceRepresentation")
-
-
 @pytest.mark.parametrize("different_parent_profile", [False, True])
 @pytest.mark.asyncio
 async def test_extractor_profile_identity_reuses_equal_payloads_and_keeps_distinct_parent_refs(
@@ -205,23 +134,6 @@ async def test_extractor_profile_identity_reuses_equal_payloads_and_keeps_distin
     assert (profiles[0] != profiles[1]) is different_parent_profile
     assert len(revisions(repo, project, "SourceRevision")) == 2
     assert len(fetcher.calls) == extractor.calls == 2
-
-
-@pytest.mark.asyncio
-async def test_completed_resume_reauthorizes_outputs_without_fetch_or_extraction(repo, scope, producer):
-    request, _ = setup(repo, scope, producer)
-    current, project = production(repo), scope[0]
-    fetcher, extractor = Fetcher(), Extractor()
-    result = await service.acquire_source(current, project, request, fetcher=fetcher, extractors=extractor)
-    withdraw_source(
-        repo,
-        project,
-        result.sources[0].source_revision_ref,
-        reason="SYNTHETIC source withdrawal after successful publication",
-    )
-    with pytest.raises(AccessDenied):
-        await service.acquire_source(current, project, request, fetcher=fetcher, extractors=extractor)
-    assert len(fetcher.calls) == extractor.calls == 1
 
 
 @pytest.mark.parametrize("error_type", [RuntimeError, OSError])

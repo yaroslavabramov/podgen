@@ -35,9 +35,7 @@ def audio_hashes(repo, project, ref):
             tx,
             """SELECT b.sha256,b.byte_length,b.media_type,m.block_bytes,m.hashes
            FROM blobs b LEFT JOIN media_block_hashes m USING(project_id,storage_key)
-           WHERE b.project_id=:p AND b.storage_key=:k AND NOT EXISTS (
-               SELECT FROM blob_access_revocations v WHERE v.project_id=b.project_id AND v.sha256=b.sha256
-           )""",
+           WHERE b.project_id=:p AND b.storage_key=:k""",
             p=project,
             k=ref.storage_key,
         )

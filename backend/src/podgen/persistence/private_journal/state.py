@@ -5,7 +5,6 @@ from uuid import uuid5
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one
 from podgen.persistence.execution import live
-from podgen.persistence.execution.entry_denials import ENTRY_DENIED
 from podgen.persistence.project_access import member_sql
 from podgen.persistence.read_authorization import read_connection
 
@@ -18,7 +17,7 @@ def head(repo, project, run_id):
         row = one(
             tx,
             f"""
-            SELECT m.role AS reader_role, ({ENTRY_DENIED}) AS denied,
+            SELECT m.role AS reader_role,
                 e.revision, e.entry_id AS last_entry_id, e.last_input_id,
                 a.attempt_id AS active_attempt_id, coalesce(s.step_id,a.attempt_id) AS active_step_id,
                 s.step_index, a.descriptor->>'status' AS phase,
@@ -40,7 +39,7 @@ def head(repo, project, run_id):
             r=run_id,
             actor=repo.actor_id,
         )
-        if row is None or row["denied"]:
+        if row is None:
             raise AccessDenied()
         metadata_access.remember_role(repo, tx, project, row["reader_role"])
         if row["last_entry_id"] is None:
@@ -49,7 +48,7 @@ def head(repo, project, run_id):
         if "generation_calls" in row["accounting"]:
             row["accounting"].setdefault("output_reserved", 0)
         row["accounting"].setdefault("uncertain_calls", 0)
-        return {key: value for key, value in row.items() if key not in ("reader_role", "denied")}
+        return {key: value for key, value in row.items() if key != "reader_role"}
 
 
 def step_records(repo, project, run_id, *, attempt_id, step_id):

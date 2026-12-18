@@ -108,22 +108,6 @@ def test_unavailable_override_cannot_leave_a_readable_document(repo, scope, prod
     assert not SourceCorpus(m).documents
 
 
-def test_report_reads_reauthorize_source_blob_withdrawal(repo, scope, producer, monkeypatch):
-    from podgen.domain.contracts.common import BlobRef
-    from tests.authorization_helpers import withdraw_blob
-
-    ref, _, acquisition, _ = saved(repo, scope, producer, monkeypatch)
-    materials = load(repo, scope[0], ref)
-    corpus = SourceCorpus(materials)
-    representation = acquisition.sources[0].representation_refs[0]
-    value = repo.get(scope[0], representation).payload
-    withdraw_blob(repo, scope[0], BlobRef.model_validate(value["canonical_text_blob"]))
-    with pytest.raises(AccessDenied):
-        corpus.execute(
-            "read_material", dict(material_id="M1", start=0, end=None, context=False), read_id="E1"
-        )
-
-
 def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer, monkeypatch):
     import json
 
@@ -172,49 +156,3 @@ def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer
             lambda: None,
             history,
         )
-
-
-def test_freezing_source_reads_each_local_dependency_once_and_rechecks_remote_bytes(
-    repo, scope, producer, monkeypatch
-):
-    from collections import Counter
-
-    from podgen.domain.contracts.common import BlobRef
-    from podgen.persistence import artifact_frontier
-    from podgen.research.materials.sources import freeze_sources
-    from tests.authorization_helpers import withdraw_blob
-    from tests.support.runtime_operation_boundaries import RemoteStore
-
-    _, _, acquired, _ = saved(repo, scope, producer, monkeypatch)
-    project = scope[0]
-    selected = acquired.sources[0]
-    ref = selected.representation_refs[0]
-    payload = repo.get(project, ref).payload
-    blob = BlobRef.model_validate(payload["canonical_text_blob"] or payload["content_blob"])
-    url = "https://example.com/article"
-    selection = dict(sources=[dict(reported_url=url, acquisition=acquired.model_dump(mode="json"))])
-    loads, load = Counter(), artifact_frontier.load
-
-    def track(tx, identities, **options):
-        for row in load(tx, identities, **options):
-            loads[row["revision_id"]] += 1
-            yield row
-
-    def freeze():
-        return freeze_sources(
-            repo,
-            project,
-            dict(material=dict(reported_sources=[])),
-            {1: dict(url=url, label="Article")},
-            [(None, selection)],
-            [],
-        )
-
-    monkeypatch.setattr(artifact_frontier, "load", track)
-    _, documents, _ = freeze()
-    assert documents[0].sha256 == blob.sha256
-    assert loads[ref.revision_id] == loads[selected.source_revision_ref.revision_id] == 1
-    repo.objects = RemoteStore(repo, lambda: withdraw_blob(repo, project, blob))
-    with pytest.raises(AccessDenied):
-        freeze()
-    assert repo._read_authorization.get() is None

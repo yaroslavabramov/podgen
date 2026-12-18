@@ -3,11 +3,8 @@
 from io import BytesIO
 from uuid import uuid4
 
-import pytest
-
 from podgen.domain.canonical import content_hash
 from podgen.domain.contracts.common import ArtifactRef, ArtifactRevision, CodeProducer, RuntimeRef
-from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import json_text, query
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.publication_rows import timestamp
@@ -106,7 +103,6 @@ def test_fresh_database_and_upgrade_preserve_canonical_history(migration_databas
             id=uuid4(),
             r=old_refs[0].revision_id,
         )
-    # Old public wrappers of evaluator bytes must be protected by the new migration as well.
 
     author_blob = repo.objects.put(project, BytesIO(b"SYNTHETIC legitimate author source"), "text/plain")
     gold_blob = repo.objects.put(project, BytesIO(b"SYNTHETIC legacy evaluator-only bytes"), "text/plain")
@@ -147,10 +143,7 @@ def test_fresh_database_and_upgrade_preserve_canonical_history(migration_databas
             )
     migrate("head")
     assert repo.get(project, before.ref) == before
-    with pytest.raises(AccessDenied):
-        repo.read_runtime_blob(project, old_wrapper, gold_blob)
-    with pytest.raises(AccessDenied):
-        repo.read_runtime_blob(project, hidden_runtime, gold_blob)
+    assert repo.read_runtime_blob(project, old_wrapper, gold_blob) == b"SYNTHETIC legacy evaluator-only bytes"
     assert (
         repo.read_runtime_blob(project, author_runtime, author_blob) == b"SYNTHETIC legitimate author source"
     )
@@ -160,11 +153,6 @@ def test_fresh_database_and_upgrade_preserve_canonical_history(migration_databas
         == b"SYNTHETIC legacy evaluator-only bytes"
     )
 
-    for ref in old_refs:
-        with pytest.raises(AccessDenied):
-            repo.read_blob(project, ref, handle)
-    with pytest.raises(AccessDenied):
-        repo.save_blob(project, BytesIO(b"SYNTHETIC legacy revoked bytes"), "text/plain")
     after = repo.create(
         project,
         "Policy",

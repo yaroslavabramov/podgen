@@ -3,15 +3,13 @@
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict
 
-from .blob_access import validate_identity
 from .database import json_text, query
 from .media_integrity import index_new_audio
 from .object_versions import retired
 from .project_access import WRITE_ROLES, locked_member, member_sql
 
 _INSPECT = """
-SELECT wanted.sha256,wanted.media_type,m.role,b.storage_key,b.byte_length,
-    EXISTS(SELECT 1 FROM blob_access_revocations v WHERE v.project_id=:p AND v.sha256=wanted.sha256) AS access_revoked
+SELECT wanted.sha256,wanted.media_type,m.role,b.storage_key,b.byte_length
 FROM {batch} AS wanted
 LEFT JOIN {member} m ON true
 LEFT JOIN blobs b ON b.project_id=:p AND b.sha256=wanted.sha256 AND b.media_type=wanted.media_type
@@ -22,7 +20,6 @@ def _checked(repo, rows):
     found = {}
     for row in rows:
         repo._require_role(row["role"], write=True)
-        validate_identity(access_revoked=row["access_revoked"])
         if row["storage_key"] is not None:
             found[row["sha256"], row["media_type"]] = BlobRef(
                 **{key: row[key] for key in ("storage_key", "sha256", "byte_length", "media_type")}
@@ -70,7 +67,7 @@ def acquire_bindings(repo, tx, project, published, staged, *, versions):
             WHERE i.storage_key IS NULL AND i.role=ANY(:writers)
             ON CONFLICT DO NOTHING RETURNING *
         ){media}
-        SELECT {retirement} AS retired, i.sha256,i.media_type,i.role,i.access_revoked,
+        SELECT {retirement} AS retired, i.sha256,i.media_type,i.role,
             COALESCE(i.storage_key,a.storage_key) AS storage_key,
             COALESCE(i.byte_length,a.byte_length) AS byte_length
         FROM inspected i LEFT JOIN added a USING(sha256,media_type)""",

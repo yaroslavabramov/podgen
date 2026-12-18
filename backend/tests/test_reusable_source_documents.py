@@ -179,46 +179,6 @@ def test_persisted_pages_survive_corpus_growth_and_document_reuse(repo, scope):
         other.search(args)
 
 
-@pytest.mark.parametrize("withdrawn_dependency", ["document", "scope"])
-def test_withdrawal_purges_affected_content_and_blocks_stale_builders(
-    repo, scope, producer, withdrawn_dependency
-):
-    from podgen.persistence.privacy import withdraw_source
-    from tests.factories import Factory
-
-    factory = Factory(repo, *scope, producer).setup()
-    doc = document("Private retained bacteria source.")
-    source, _ = factory.source(
-        doc.text if withdrawn_dependency == "document" else "Private parent scope dependency."
-    )
-    journal, _ = admitted(repo, scope[0])
-    ref = journal.record(dict(source_ref=source.ref.model_dump(mode="json")))
-    network = TinyModels()
-    first = build(journal, ref, {"S1": doc}, network)
-    second = build(journal, ref, {"S4": doc}, network)
-    saved = second.search(search_args())
-    withdraw_source(repo, scope[0], source.ref, reason="withdraw original")
-    assert table_count(repo, scope[0], "source_search_results") == 0
-    for table in ("source_search_documents", "source_search_document_chunks"):
-        assert bool(table_count(repo, scope[0], table)) == (withdrawn_dependency == "scope")
-    if withdrawn_dependency == "scope":
-        _, independent = admitted(repo, scope[0])
-        before = network.embedded
-        build(journal, independent, {"S5": doc}, network)
-        assert network.embedded == before
-    for current in (first, second):
-        with pytest.raises(AccessDenied):
-            current.search(
-                SimpleNamespace(
-                    query="bacteria", within=None, offset=0, result_version=saved["result_version"]
-                )
-            )
-    with pytest.raises(AccessDenied):
-        build(journal, ref, {"S1": doc}, network)
-    with pytest.raises(AccessDenied):
-        first.index.append_batch("S1", doc, [], "en", np.empty((0, 384)), previous=0, cursor=len(doc.text))
-
-
 def test_membership_withdrawal_blocks_cached_pages_without_deleting_shared_document(repo, scope):
     journal, ref = admitted(repo, scope[0])
     network = TinyModels()
@@ -244,36 +204,3 @@ def test_reusable_document_data_is_never_shared_between_projects(repo, scope):
     other, other_ref = admitted(repo, project)
     build(other, other_ref, {"S1": doc}, network)
     assert network.embedded > before
-
-
-def test_withdrawal_commits_during_inference_and_prevents_shared_chunk_publication(repo, scope, producer):
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
-
-    from podgen.persistence.privacy import withdraw_source
-    from tests.factories import Factory
-
-    factory = Factory(repo, *scope, producer).setup()
-    doc = document("Private source withdrawn during document inference.")
-    source, _ = factory.source(doc.text)
-    journal, _ = admitted(repo, scope[0])
-    ref = journal.record(dict(source_ref=source.ref.model_dump(mode="json")))
-    entered, release = Event(), Event()
-
-    class PausedModels(TinyModels):
-        def embed(self, texts):
-            entered.set()
-            assert release.wait(5)
-            return super().embed(texts)
-
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        future = executor.submit(build, journal, ref, {"S1": doc}, PausedModels())
-        assert entered.wait(5)
-        try:
-            withdraw_source(repo, scope[0], source.ref, reason="withdraw during inference")
-        finally:
-            release.set()
-        with pytest.raises(AccessDenied):
-            future.result(timeout=5)
-    assert table_count(repo, scope[0], "source_search_documents") == 0
-    assert table_count(repo, scope[0], "source_search_document_chunks") == 0

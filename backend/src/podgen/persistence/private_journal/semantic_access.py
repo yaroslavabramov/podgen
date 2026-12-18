@@ -1,7 +1,6 @@
 """Check the provenance of required runtime roots together in one snapshot."""
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied
 from podgen.persistence.execution.live import INPUT_BATCH, authorize_many
 from podgen.persistence.execution.runtime_bindings import authorize_with_artifacts
 
@@ -17,8 +16,6 @@ def authorize_closure(repo, facts, project, references, *, artifacts=None):
             continue
         visited.add(key)
         for source in facts.semantic_sources.get(key, ()):
-            if source["denied"]:
-                raise AccessDenied()
             sets.add(source["last_input_id"])
         pending.extend(ref.record_id for ref in facts.references.get(key, ()) if isinstance(ref, RuntimeRef))
     if sets:

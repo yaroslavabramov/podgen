@@ -5,7 +5,6 @@ import io
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from threading import Barrier
-from uuid import uuid4
 
 import pytest
 from sqlalchemy import event
@@ -13,7 +12,6 @@ from starlette.requests import ClientDisconnect, Request
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.media_blocks import BATCH_BYTES, BLOCK_BYTES
-from podgen.persistence.privacy import withdraw_source
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.web.identity.memberships import MemberChange, change
 from podgen.web.media_access import AudioSource
@@ -198,63 +196,3 @@ def test_two_streams_share_no_access_and_abort_after_revocation_or_disconnect(
     with pytest.raises(ClientDisconnect):
         asyncio.run(response({"type": "http", "asgi": {"spec_version": "2.4"}}, None, disconnected))
     assert streams[-1].closed
-
-
-def test_nested_source_withdrawn_during_first_fetch_blocks_even_the_headers(repo, scope, monkeypatch):
-    from podgen.domain.contracts.common import RuntimeRef
-    from podgen.web.store import WebStore
-    from tests.authorization_helpers import withdraw_blob
-
-    project = scope[0]
-    web = WebStore(repo, project)
-    audio = repo.save_blob(project, io.BytesIO(b"derived voice"), "audio/wav")
-    original = repo.save_blob(project, io.BytesIO(b"underlying source"), "text/plain")
-    child, root = (RuntimeRef(record_kind="user_input", record_id=uuid4()) for _ in range(2))
-    repo.append_runtime(project, child, dict(document=original.model_dump(mode="json")))
-    repo.append_runtime(
-        project, root, dict(origin=child.model_dump(mode="json"), audio=audio.model_dump(mode="json"))
-    )
-    serving = source(web, (root, audio))
-    opened = repo.objects.open_range
-    handles = []
-
-    @contextmanager
-    def withdrawn(*args):
-        with opened(*args) as stream:
-            handles.append(stream)
-            withdraw_blob(repo, project, original)
-            yield stream
-
-    monkeypatch.setattr(repo.objects, "open_range", withdrawn)
-    with pytest.raises(AccessDenied):
-        serve(request(), serving)
-    assert len(handles) == 1 and handles[0].closed and not serving.graph.nodes
-
-
-def test_withdrawal_between_multipart_ranges_stops_delivery(repo, producer):
-    web = workspace(repo.database, repo.objects, sign_in(repo.database))
-    repo, project = web.repo, web.project
-    source_ref = repo.create(
-        project,
-        "Policy",
-        dict(policy_kind="data", rules={"private": True}),
-        producer=producer,
-        operation_id=uuid4(),
-    ).ref
-    dependency = repo.create(
-        project,
-        "Policy",
-        dict(policy_kind="data", rules={}),
-        input_refs=[source_ref],
-        producer=producer,
-        operation_id=uuid4(),
-    ).ref
-    blob = repo.save_blob(project, io.BytesIO(b"two slices"), "audio/wav")
-    root = WritingJournal(repo, project).record(
-        dict(input=dependency.model_dump(mode="json"), audio=blob.model_dump(mode="json"))
-    )
-    response = serve(request("bytes=0-2,4-9"), source(web, (root, blob)))
-    assert not repo.database.engine.pool.checkedout()
-    withdraw_source(repo, project, source_ref, reason="withdrawn")
-    with pytest.raises(AccessDenied):
-        body(response)

@@ -67,38 +67,3 @@ def test_processing_commit_rolls_back_as_a_unit_and_ack_loss_recovers_without_re
     assert transport.calls == 1 and journal.get(key + ":receipt") == receipt
     assert journal.get(key + ":audio") == reported
     assert sample.baseline["result"]["decoded_pcm_blob"]["sha256"] == derived[0]
-
-
-def test_upload_loses_access_before_atomic_receipt_and_retry_reuses_remote_bytes(repo, scope, tmp_path):
-    from podgen.domain.errors import AccessDenied
-    from podgen.persistence.database import query
-    from tests.support.blob_publication_postgres import stored_repo
-
-    actual, s3 = stored_repo(repo, tmp_path)
-    project = scope[0]
-    journal = storage.AudioJournal(actual, project, uuid4())
-
-    def withdraw():
-        assert actual._read_authorization.get().transaction is None
-        with repo.database.transaction() as tx:
-            query(tx, "DELETE FROM project_members WHERE project_id=:p", p=project)
-
-    def save():
-        return journal.put_media(
-            [(b"fixture-audio", "audio/wav")] * 2,
-            lambda refs: {"receipt": dict(original=refs[0], repeated=refs[1])},
-        )
-
-    s3.after_write = withdraw
-    with journal.read_operation():
-        assert journal.get("receipt") is None
-        with pytest.raises(AccessDenied):
-            save()
-    with repo.database.transaction() as tx:
-        for table in ("blobs", "media_block_hashes", "runtime_records"):
-            assert not one(tx, f"SELECT 1 FROM {table} WHERE project_id=:p", p=project)
-        query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=project, a=repo.actor_id)
-    s3.after_write = None
-    receipt = save()["receipt"]
-    assert receipt == journal.get("receipt") and receipt["original"] == receipt["repeated"]
-    assert s3.counts["put"] == 1

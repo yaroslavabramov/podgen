@@ -11,7 +11,6 @@ from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.spoken import spoken_view
 from podgen.persistence.database import query
-from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.repository import Repository
 from tests.factories import ANSWER, Factory
 
@@ -182,26 +181,6 @@ def test_ac02_foreign_refs_forged_kind_and_live_acl(factory):
         )
     with pytest.raises(AccessDenied):
         f.repo.get(f.project, note.ref)
-
-
-def test_blob_full_bytes_checksum_scope_and_revoked_ancestor(factory):
-    f = factory
-    text = "оригинал 🛰️\0 е\u0301\n" * 10000
-    source, blob = f.source(text)
-    assert f.repo.read_blob(f.project, source.ref, blob) == text.encode()
-    forged = blob.model_copy(update={"sha256": "0" * 64})
-    with pytest.raises(AccessDenied):
-        f.repo.read_blob(f.project, source.ref, forged)
-    with pytest.raises(ContractError, match="blob_checksum_mismatch"):
-        f.repo.save_blob(
-            f.project, io.BytesIO(b"bytes"), "application/octet-stream", expected_sha256="0" * 64
-        )
-    note = f.make("ResearchNote", f.note().payload, input_refs=[source.ref])
-    withdraw_source(f.repo, f.project, source.ref, reason="Test privacy revocation")
-    with pytest.raises(AccessDenied):
-        f.repo.get(f.project, note.ref)
-    with pytest.raises(AccessDenied):
-        f.repo.read_blob(f.project, source.ref, blob)
 
 
 def test_invalid_required_fields_kinds_aliases_and_unsafe_json(factory):

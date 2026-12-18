@@ -1,10 +1,8 @@
-import io
 from uuid import uuid4
 
 import pytest
 
 from podgen.domain.contracts.common import ArtifactRef
-from podgen.domain.contracts.runtime import PublishedAsset
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.catalog import ConfigRefResolver
 from podgen.persistence.database import query
@@ -66,20 +64,3 @@ def test_private_custom_voice_is_not_catalog_publishable(catalog):
         ConfigRefResolver(f.repo).publish(
             f.project, ArtifactRef.model_validate(f.policies["source"]), [tenant]
         )
-
-
-def test_revoked_published_audition_cannot_be_read_through_another_publication(catalog):
-    f, tenant = catalog
-    resolver = ConfigRefResolver(f.repo)
-    resolver.publish(f.project, ArtifactRef.model_validate(f.policies["data"]), [tenant])
-    blob = f.repo.save_blob(f.project, io.BytesIO(b"SYNTHETIC private audition"), "audio/test")
-    asset = PublishedAsset(blob_ref=blob, media_metadata={"test_data": True}, allowed_roles=["evaluator"])
-    resolver.publish(f.project, f.model.ref, [tenant], published_assets=[asset])
-    alias = f.make("ModelProfile", f.model.payload | {"model_id": "synthetic-audition-alias"})
-    resolver.publish(f.project, alias.ref, [tenant], published_assets=[asset])
-    assert resolver.read_published_asset(tenant, alias.ref, blob.sha256, role="evaluator")
-    from podgen.persistence.privacy import withdraw_source
-
-    withdraw_source(f.repo, f.project, f.model.ref, reason="SYNTHETIC audition withdrawal")
-    with pytest.raises(AccessDenied):
-        resolver.read_published_asset(tenant, alias.ref, blob.sha256, role="evaluator")

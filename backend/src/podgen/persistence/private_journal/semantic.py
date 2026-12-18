@@ -3,11 +3,10 @@
 from uuid import UUID
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import AccessDenied, Conflict, ContractError
+from podgen.domain.errors import Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.database import one
 from podgen.persistence.execution import live, runtime_bindings
-from podgen.persistence.execution.entry_denials import ENTRY_DENIED
 from podgen.persistence.read_authorization import invalidate_publication_facts
 from podgen.persistence.runtime_records import Provenance, append_runtime
 
@@ -74,7 +73,7 @@ def _sources(repo, tx, project, command, references):
             SELECT attempt_id,descriptor FROM execution_attempt_states
             WHERE project_id=:p AND run_id=:run AND stage=:stage
         ), selected AS (
-            SELECT e.entry_id,e.run_id,e.last_input_id,({ENTRY_DENIED}) AS denied
+            SELECT e.entry_id,e.run_id,e.last_input_id
             FROM execution_entries e WHERE e.project_id=:p AND (
                 e.entry_id=:entry OR e.entry_id IN (SELECT entry_id FROM cited)
                 OR (e.run_id=:run AND e.attempt_id IN (SELECT attempt_id FROM attempts))
@@ -85,7 +84,6 @@ def _sources(repo, tx, project, command, references):
              WHERE r.project_id=:p AND r.record_id=:record) AS existing_record,
             ARRAY(SELECT DISTINCT run_id FROM selected) AS runs,
             ARRAY(SELECT DISTINCT last_input_id FROM selected) AS sets,
-            EXISTS(SELECT FROM selected WHERE denied) AS denied,
             (SELECT descriptor FROM attempts ORDER BY (descriptor->>'attempt_index')::integer DESC LIMIT 1) AS descriptor,
             ARRAY(SELECT entry_id FROM semantic_execution_links
                   WHERE project_id=:p AND runtime_record_id=:record) AS linked,
@@ -98,8 +96,6 @@ def _sources(repo, tx, project, command, references):
         refs=list(ids | {record}),
         **runtime_bindings.match_params([command.last_input_id], candidates),
     )
-    if row["denied"]:
-        raise AccessDenied()
     if set(row["runs"]) - {command.run_id} and not set(row["runs"]) <= set(
         lineage(tx, project, command.run_id)
     ):

@@ -5,7 +5,6 @@ from uuid import UUID, uuid5
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import one, query
 from podgen.persistence.execution import live
-from podgen.persistence.execution.entry_denials import selected_entries_denied
 from podgen.persistence.execution.live_query import authorization_for
 from podgen.persistence.project_access import member_sql
 from podgen.persistence.read_authorization import read_connection
@@ -35,18 +34,14 @@ def identity_row(value):
 def authorize_history(repo, tx, project, run_id, attempts):
     if not attempts:
         return
-    check = selected_entries_denied("e.run_id=:r AND e.attempt_id=ANY(CAST(:ids AS uuid[]))")
     row = one(
         tx,
-        f"""SELECT ARRAY(SELECT DISTINCT last_input_id FROM execution_entries
-          WHERE project_id=:p AND run_id=:r AND attempt_id=ANY(CAST(:ids AS uuid[]))) AS sets,
-          {check} AS denied""",
+        """SELECT ARRAY(SELECT DISTINCT last_input_id FROM execution_entries
+          WHERE project_id=:p AND run_id=:r AND attempt_id=ANY(CAST(:ids AS uuid[]))) AS sets""",
         p=project,
         r=run_id,
         ids=list(attempts),
     )
-    if row["denied"]:
-        raise AccessDenied()
     # execution_entries has an exact (project, run, set) foreign key.
     # Callers have authorized this run. Check the live resources for every set.
     from podgen.persistence.execution.live import authorize_many
@@ -60,7 +55,6 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
     Public stage lookups require the run owner even when a stage has no rows.
     A step lookup restricts both privacy and input checks to the same step.
     """
-    selector = f"e.run_id=:r AND e.attempt_id={attempts}" + (f" AND e.step_id={step}" if step else "")
     decision = authorization_for(
         f"""SELECT DISTINCT last_input_id FROM execution_entries
         WHERE project_id=:p AND run_id=:r AND attempt_id={attempts}"""
@@ -71,7 +65,7 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
             tx,
             f"""WITH selected AS MATERIALIZED ({selection}),
         authorized AS MATERIALIZED (
-            SELECT a.*, m.role AS reader_role, {selected_entries_denied(selector)} AS denied
+            SELECT a.*, m.role AS reader_role
             FROM evaluation_writing_runs w
             CROSS JOIN ({member_sql(repo, project)}) m
             CROSS JOIN ({decision}) a
@@ -87,7 +81,7 @@ def _descriptors(repo, tx, project, run_id, selection, attempts, *, owned, step=
         .mappings()
         .all()
     )
-    if not rows or rows[0]["denied"]:
+    if not rows:
         raise AccessDenied()
     live.check_result(rows[0])
     remember_role(repo, tx, project, rows[0]["reader_role"])

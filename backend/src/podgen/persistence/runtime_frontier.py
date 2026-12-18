@@ -6,14 +6,12 @@ from podgen.domain.errors import AccessDenied
 
 from .blob_access import BLOB_COLUMNS
 from .database import query
-from .execution.entry_denials import ENTRY_DENIED
 
 
 def sources(predicate):
-    """Group steps that used the same sources and keep any explicit denial."""
+    """Group steps that used the same sources."""
     return f"""
-    SELECT l.runtime_record_id,e.last_input_id,
-        bool_or({ENTRY_DENIED}) AS denied
+    SELECT l.runtime_record_id,e.last_input_id
     FROM semantic_execution_links l JOIN execution_entries e USING(project_id,entry_id)
     WHERE l.project_id=:p AND {predicate}
     GROUP BY l.runtime_record_id,e.last_input_id

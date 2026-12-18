@@ -15,16 +15,15 @@ GRANT USAGE ON SCHEMA public TO podgen_api, podgen_worker, podgen_operator, podg
 -- API, generation and account operations share immutable publication inputs, references and visibility proofs.
 GRANT SELECT ON
   projects, project_members, episodes, artifacts, artifact_revisions,
-  revision_links, artifact_blobs, blobs, blob_access_revocations, media_block_hashes,
+  revision_links, artifact_blobs, blobs, media_block_hashes,
   acceptance_records, branch_heads, catalog_publications, catalog_references, catalog_revocations,
-  revocations, invalidations,
+  revocations,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   operational_records, task_input_heads,
   semantic_execution_links, episode_production_runs, episode_production_events,
   episode_milestones, hosted_research_heads, evaluation_writing_runs,
   execution_entries, writing_usage, execution_attempt_states, execution_step_states,
   writing_inputs,
-  execution_entry_denials,
   web_workspaces, web_episodes, web_commands, web_auditions,
   web_spend_control, alembic_version
   TO podgen_api, podgen_worker, podgen_operator;
@@ -94,10 +93,10 @@ GRANT SELECT ON web_voice_samples TO podgen_operator;
 -- queue, customer account, credit or provider billing privileges are required.
 GRANT SELECT (project_id) ON web_workspaces TO podgen_catalog;
 GRANT SELECT (project_id,run_id,actor_id) ON evaluation_writing_runs TO podgen_catalog;
-GRANT SELECT ON projects, project_members, blobs, blob_access_revocations, media_block_hashes,
+GRANT SELECT ON projects, project_members, blobs, media_block_hashes,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   semantic_execution_links,
-  execution_entry_denials, revision_links,
+  revision_links,
   artifact_blobs, catalog_publications, execution_entries, writing_inputs TO podgen_catalog;
 GRANT INSERT ON runtime_records, runtime_links, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs,
   blobs, media_block_hashes TO podgen_catalog;

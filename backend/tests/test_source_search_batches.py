@@ -198,30 +198,6 @@ def test_fresh_public_read_cannot_reuse_an_older_outer_role(repo, scope):
             repo.authorize_project(tx, scope[0])
 
 
-def test_prepared_scope_checks_project_hash_denial_before_every_write(repo, scope, producer, monkeypatch):
-    from io import BytesIO
-
-    from tests.authorization_helpers import withdraw_blob
-
-    corpus, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
-    index = corpus.retrieval.index
-    doc = document("Separate projection outside the original set.")
-    blob = repo.save_blob(scope[0], BytesIO(doc.text.encode()), "text/plain")
-    index.begin_document("S2", doc, "en")
-    withdraw_blob(repo, scope[0], blob)
-    # A still-readable execution set is insufficient after project-local withdrawal.
-    corpus._authorize_materials()
-    with pytest.raises(AccessDenied):
-        index.begin_document("S3", document("Other input."), "en")
-    with pytest.raises(AccessDenied):
-        index.append_batch("S2", doc, [], "en", [], previous=0, cursor=len(doc.text), texts=[])
-    with pytest.raises(AccessDenied):
-        index.result("b" * 64, dict(query="revoked"), [])
-    with repo.database.read_transaction() as tx:
-        assert not query(tx, "SELECT 1 FROM source_search_results WHERE project_id=:p", p=scope[0]).first()
-    assert "S3" not in index.document_keys
-
-
 def test_competing_result_publications_return_the_same_saved_json(repo, scope, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
@@ -241,39 +217,3 @@ def test_competing_result_publications_return_the_same_saved_json(repo, scope, m
     assert first in ([dict(rank=1)], [dict(rank=2)])
     with pytest.raises(Conflict, match="source_search_result_binding_changed"):
         index.result(key, dict(query="changed"), [])
-
-
-def test_publication_waiting_for_withdrawal_reads_the_committed_denial(repo, scope, producer, monkeypatch):
-    from concurrent.futures import ThreadPoolExecutor
-    from time import monotonic, sleep
-
-    from podgen.persistence.privacy import withdraw_source
-    from tests.factories import Factory
-
-    anchor = Factory(repo, *scope, producer).make(
-        "Policy", dict(policy_kind="data", rules=dict(fixture=True))
-    )
-    withdrawal = withdraw_source(repo, scope[0], anchor.ref, reason="SYNTHETIC independent byte revocation")
-    corpus, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
-    index = corpus.retrieval.index
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        with repo.database.transaction() as tx:
-            # The withdrawal trigger locks the project without changing the project row.
-            query(
-                tx,
-                "INSERT INTO blob_access_revocations VALUES(:p,:sha,:event,'SYNTHETIC revoked text')",
-                p=scope[0],
-                sha=corpus.documents["S1"].text.blob.sha256,
-                event=withdrawal,
-            )
-            pending = pool.submit(index.result, "c" * 64, dict(query="blocked"), [])
-            deadline = monotonic() + 5
-            while not query(
-                tx,
-                """SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
-                   AND pg_backend_pid()=ANY(pg_blocking_pids(pid))""",
-            ).first():
-                assert monotonic() < deadline
-                sleep(0.01)
-        with pytest.raises(AccessDenied):
-            pending.result(timeout=5)

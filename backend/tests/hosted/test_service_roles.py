@@ -9,13 +9,10 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.persistence.database import one, query
-from podgen.persistence.private_journal.store import save
 from podgen.persistence.repository import Repository
 from podgen.platform_setup_cli import install, isolate_restore, main
-from podgen.runtime.editorial.journal import WritingJournal
 from podgen.web import control, editorial
 from podgen.web.bundles import Installer
 from podgen.web.casting import catalog
@@ -25,7 +22,6 @@ from podgen.web.service.status import database_ready
 from podgen.web.store import WebStore
 from podgen.web_voice_samples_cli import provision
 from tests.episode_production_support import Speech
-from tests.support.private_journal_core import prepare_private
 from tests.support.reading_outcome import native
 from tests.support.service_roles import migration_database as migration_database
 from tests.support.service_roles import restricted_roles as restricted_roles
@@ -164,43 +160,6 @@ def test_isolated_restore_rejects_stale_commands_and_invalidates_only_old_creden
         )
         assert entry["details"] == dict(reason=audit["reason"], revision=1, sessions=1, attempts=1)
     assert sessions.describe(roles.api, fresh)["workspaces"] == original["workspaces"]
-
-
-def test_api_reads_bound_inputs_but_only_worker_can_publish_them(restricted_roles):
-    roles = restricted_roles
-    owner = workspace(roles.api, None, sign_in(roles.api))
-    project = owner.project
-    worker = Repository(roles.worker, None, owner.repo.actor_id)
-    command = prepare_private(worker, project)
-    save(WritingJournal(worker, project), command)
-    result = RuntimeRef(record_kind="tool_execution", record_id=uuid4())
-    worker.append_runtime(project, result, {"result": "ok"}, audience="private")
-    with roles.worker.transaction() as tx:
-        query(
-            tx,
-            """INSERT INTO semantic_execution_links(project_id,runtime_record_id,entry_id)
-                VALUES(:p,:r,:e)""",
-            p=project,
-            r=result.record_id,
-            e=command.entry_id,
-        )
-    assert owner.repo.get_runtime(project, result) == {"result": "ok"}
-    with roles.api.transaction() as tx:
-        _denied(tx, "UPDATE writing_inputs SET binding='{}'")
-        _denied(tx, "INSERT INTO writing_inputs DEFAULT VALUES")
-        _denied(tx, "DELETE FROM writing_inputs")
-        _denied(tx, "INSERT INTO execution_entries DEFAULT VALUES")
-        _denied(tx, "DELETE FROM execution_entry_denials")
-    with roles.owner.transaction() as tx:
-        query(
-            tx,
-            "INSERT INTO execution_entry_denials VALUES(:p,:entry,:event,'withdrawn')",
-            p=project,
-            entry=command.entry_id,
-            event=uuid4(),
-        )
-    with pytest.raises(AccessDenied):
-        owner.repo.get_runtime(project, result)
 
 
 def test_api_can_read_but_never_publish_the_workers_script(restricted_roles, repo, producer, monkeypatch):

@@ -50,34 +50,3 @@ async def test_membership_lost_after_extraction_is_not_downgraded_to_source_fail
         query(tx, "INSERT INTO project_members VALUES(:p,:a,'owner')", p=scope[0], a=repo.actor_id)
     store = AcquisitionStore(repo, scope[0], request.operation_id)
     assert store.get("result") is None and store.get("original:outcome") is None
-
-
-@pytest.mark.asyncio
-async def test_revoked_text_still_stops_acquisition(repo, scope, producer, monkeypatch):
-    from podgen.persistence.privacy import withdraw_source
-    from tests.factories import Factory
-
-    monkeypatch.setattr(service, "_check_ssrf", lambda url: None)
-    blob = protect(repo, scope[0], "DSpace")
-    request, _ = setup(repo, scope, producer, enable_browser=False)
-    anchor = Factory(repo, *scope, producer).make(
-        "Policy", dict(policy_kind="data", rules=dict(fixture=True))
-    )
-    event = withdraw_source(repo, scope[0], anchor.ref, reason="SYNTHETIC independent byte revocation")
-    with repo.database.transaction() as tx:
-        query(
-            tx,
-            "INSERT INTO blob_access_revocations VALUES(:p,:sha,:event,'SYNTHETIC revoked text')",
-            p=scope[0],
-            sha=blob.sha256,
-            event=event,
-        )
-
-    class Extractor:
-        async def extract(self, *args, **kwargs):
-            return ExtractedDocument("DSpace", "fixture", "1")
-
-    with pytest.raises(AccessDenied):
-        await service.acquire_source(repo, scope[0], request, fetcher=Fetcher(), extractors=Extractor())
-    store = AcquisitionStore(repo, scope[0], request.operation_id)
-    assert store.get("result") is None and store.get("original:outcome") is None

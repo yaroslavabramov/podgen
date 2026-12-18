@@ -24,15 +24,9 @@ def selection(repo, project, command, references):
                   AND c.record_kind=ref->>'record_kind'
             )
         )"""
-    # A response is evidence of work already done. Check withdrawals before
-    # external actions and when publishing results, never while recording a reply.
     decision = "true"
     if command.kind in ("submit_intent", "tool_intent"):
-        params["dispatch_attempt"] = command.attempt_id
-        allowed = authorization_for("SELECT CAST(:last_input_id AS bigint) AS last_input_id")
-        decision = f"""({allowed}) AND NOT EXISTS(
-            SELECT FROM execution_entry_denials d JOIN execution_entries e USING(project_id,entry_id)
-            WHERE d.project_id=:p AND e.run_id=:r AND e.attempt_id=:dispatch_attempt)"""
+        decision = authorization_for("SELECT CAST(:last_input_id AS bigint) AS last_input_id")
     sql = f"""member AS MATERIALIZED ({member_sql(repo, project, pinned=True)}), basis AS (
         SELECT m.role AS member_role, ({decision}) AS allowed, {bound} AS bound
         FROM evaluation_writing_runs r

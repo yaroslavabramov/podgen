@@ -231,57 +231,6 @@ def test_provider_id_does_not_overwrite_staged_status(repo, scope, monkeypatch, 
     assert model_turns.rows(journal, root)[0]["status"] == "response_completed"
 
 
-def test_turn_uses_new_sources_without_changing_earlier_requests(repo, scope):
-    from io import BytesIO
-
-    from tests.authorization_helpers import withdraw_blob
-
-    journal, root, tj, turn, _, snapshot, manifest, profile, limits, _ = setup(repo, scope)
-    blob = repo.save_blob(scope[0], BytesIO(b"SYNTHETIC later admission"), "text/plain")
-    admission = RuntimeRef(record_kind="user_input", record_id=uuid4())
-    repo.append_runtime(scope[0], admission, dict(blob=blob.model_dump(mode="json")))
-    journal.execution.admit_sources(
-        root["run_id"],
-        [SimpleNamespace(text="source", catalog=dict(admission_ref=admission.model_dump(mode="json")))],
-    )
-    body = snapshot[0]
-    turn, phase, snapshot = tj.stage_prepare(body)
-    provider = SimpleNamespace(
-        submit=lambda body, **kwargs: WireReply(
-            json.dumps(
-                dict(
-                    id="resp_synthetic",
-                    model=body["model"],
-                    metadata=body["metadata"],
-                    status="completed",
-                    output=[],
-                    usage=dict(input_tokens=100, output_tokens=10),
-                )
-            ).encode()
-        ),
-    )
-    gateway = ModelGateway(tj, lambda _: provider)
-    gateway.invoke_once(
-        turn,
-        profile,
-        limits=limits,
-        totals=dict(input=0, output=0),
-        guard=lambda: None,
-        full_response=True,
-        prepared_phase=phase,
-        request_snapshot=snapshot,
-        manifest_snapshot=manifest,
-    )
-    record = journal.read(RuntimeRef(record_kind="tool_execution", record_id=turn["request_record_id"]))
-    assert "runtime_admission_refs" not in record["context"]
-    assert tj.request(turn) == body
-    withdraw_blob(repo, scope[0], blob)
-    reader = WritingJournal(repo, scope[0])
-    with pytest.raises(AccessDenied):
-        reader.read(RuntimeRef(record_kind="tool_execution", record_id=turn["request_record_id"]))
-    assert reader.read(RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"]))
-
-
 def test_same_bytes_can_be_a_source_and_a_private_response(repo, scope):
     import io
 
@@ -416,38 +365,6 @@ def test_new_commission_hands_off_exact_bytes_once_even_if_the_caller_changes_it
     assert cold.execution.take_first_start(row) is None
     assert journal.execution.take_first_start(row) == cold.request_snapshot(row)
     assert journal.execution.take_first_start(row) is None
-
-
-def test_withdrawn_request_cannot_dispatch_from_the_local_handoff(repo, scope, monkeypatch):
-    from podgen.persistence.database import query
-    from tests.support.model_step_publication import priced_reader
-
-    project, _ = scope
-    journal, command, row, profile, _ = priced_reader(repo, project)
-    manifest = journal.manifest(command.run_id)
-    with repo.database.transaction() as tx:
-        result = query(
-            tx,
-            """INSERT INTO execution_entry_denials
-               SELECT project_id,entry_id,:event,'request withdrawn' FROM execution_entries
-               WHERE project_id=:p AND run_id=:r AND attempt_id=:a""",
-            event=uuid4(),
-            p=project,
-            r=command.run_id,
-            a=row["invocation_id"],
-        )
-        assert result.rowcount == 1
-    monkeypatch.setattr(journal, "request_snapshot", lambda *_: pytest.fail("request was reloaded"))
-    provider = SimpleNamespace(submit=lambda *args, **kwargs: pytest.fail("submitted a withdrawn request"))
-    with pytest.raises(AccessDenied):
-        ModelGateway(journal, lambda _: provider).invoke(
-            row,
-            profile,
-            limits=command.limits,
-            totals=dict(input=0, output=0),
-            guard=lambda: None,
-            manifest_snapshot=manifest,
-        )
 
 
 def test_interruption_before_dispatch_expires_the_pending_handoff(repo, scope):

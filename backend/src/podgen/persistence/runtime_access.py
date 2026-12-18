@@ -13,10 +13,9 @@ _SOURCES = sources("l.runtime_record_id=ANY(CAST(:records AS uuid[]))")
 # independent frontiers together without multiplying their cardinalities.
 _SOURCES_WITH_BLOBS = f"""
 SELECT s.*,NULL::uuid AS project_id,NULL::text AS storage_key,NULL::text AS sha256,
-       NULL::bigint AS byte_length,NULL::text AS media_type,
-       NULL::boolean AS access_revoked
+       NULL::bigint AS byte_length,NULL::text AS media_type
 FROM ({_SOURCES}) s
-UNION ALL SELECT NULL,NULL,NULL,b.* FROM ({BLOB_FACTS}) b
+UNION ALL SELECT NULL,NULL,b.* FROM ({BLOB_FACTS}) b
 """
 
 
@@ -182,7 +181,7 @@ class RuntimeFacts:
             ):
                 if row["runtime_record_id"] is not None:
                     self.semantic_sources[project, row["runtime_record_id"]].append(
-                        {field: row[field] for field in ("runtime_record_id", "last_input_id", "denied")}
+                        {field: row[field] for field in ("runtime_record_id", "last_input_id")}
                     )
                 else:
                     self.blobs.rows[project, row["storage_key"]] = row

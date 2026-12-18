@@ -6,9 +6,6 @@ import pytest
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
-from podgen.persistence.privacy import withdraw_source
-from podgen.persistence.read_authorization import read_operation
-from podgen.persistence.repository import Repository
 from tests.factories import Factory
 from tests.support.artifact_publication import transaction_guard
 
@@ -63,42 +60,3 @@ def test_blob_verification_is_outside_transaction_and_acl_is_fresh(factory, monk
     with pytest.raises(AccessDenied):
         f.make("SourceRevision", source.payload | dict(source_id=str(uuid4())))
     assert withdrawn
-
-
-def test_byte_withdrawal_after_verification_cannot_publish(factory, monkeypatch):
-    f = factory
-    source, _ = f.source()
-    original = f.repo.objects.iter_read
-
-    def withdraw(*args, **kwargs):
-        yield from original(*args, **kwargs)
-        withdraw_source(f.repo, f.project, source.ref, reason="Withdrawal during verification")
-
-    monkeypatch.setattr(f.repo.objects, "iter_read", withdraw)
-    with pytest.raises(AccessDenied):
-        f.make("SourceRevision", source.payload | dict(source_id=str(uuid4())))
-
-
-def test_remote_verification_releases_outer_snapshot_and_rechecks_withdrawal(factory):
-    f = factory
-    source, _ = f.source()
-
-    class RemoteStore:
-        def iter_read(self, project, ref):
-            state = remote._read_authorization.get()
-            assert state is not None and state.transaction is None
-            withdraw_source(f.repo, f.project, source.ref, reason="Remote read withdrawal")
-            yield from f.repo.objects.iter_read(project, ref)
-
-    remote = Repository(f.repo.database, RemoteStore(), f.repo.actor_id)
-    with read_operation(remote):
-        remote.get(f.project, source.ref)
-        assert remote._read_authorization.get().transaction is not None
-        with pytest.raises(AccessDenied):
-            remote.create(
-                f.project,
-                "SourceRevision",
-                source.payload | dict(source_id=str(uuid4())),
-                producer=f.producer,
-                operation_id=uuid4(),
-            )

@@ -167,14 +167,11 @@ class Repository:
 
     def _check_blob(self, tx, project_id, ref):
         from .access_facts import access_facts
-        from .blob_publication import check_identity
 
         facts = access_facts(self, tx)
         if facts is not None:
             facts.blobs.check(project_id, ref)
             return
-        check_identity(self, tx, project_id, ref.sha256)
-
         row = one(
             tx, "SELECT * FROM blobs WHERE project_id=:p AND storage_key=:k", p=project_id, k=ref.storage_key
         )

@@ -1,7 +1,6 @@
 """A scheduled research observation never opens the writing or recording stack."""
 
 from dataclasses import dataclass
-from uuid import uuid4
 
 import pytest
 
@@ -9,7 +8,6 @@ from podgen.episodes.production import providers
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.episodes.production.topic import initial_research_id
 from podgen.persistence.database import query
-from podgen.persistence.privacy import withdraw_source
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.transport import Response
 from podgen.web.commands import pause
@@ -127,32 +125,6 @@ def test_expiry_during_get_keeps_receipt_but_cannot_reschedule(waiting, monkeypa
     assert waiting.child.bytes("exchange:2:receipt", receipt["raw_response_blob"]) == fresh.body
     assert saved(queue, job)["status"] == "interrupted"
     assert waiting.child.head()["submissions"] == 1
-
-
-def test_revoked_receipt_after_claim_stops_the_timer_before_http(waiting, producer):
-    job = waiting.claim()
-    child = waiting.child
-    receipt = child.get("exchange:1:receipt")
-    anchor = child.repo.create(
-        child.project,
-        "Policy",
-        dict(policy_kind="data", rules=dict(fixture=True)),
-        producer=producer,
-        operation_id=uuid4(),
-    )
-    event = withdraw_source(child.repo, child.project, anchor.ref, reason="Withdrawal after scheduler claim")
-    with child.repo.database.transaction() as tx:
-        query(
-            tx,
-            "INSERT INTO blob_access_revocations VALUES(:p,:sha,:event,'Receipt denial')",
-            p=child.project,
-            sha=receipt["raw_response_blob"]["sha256"],
-            event=event,
-        )
-    waiting.worker.execute(job)
-    assert [kind for kind, _ in waiting.provider.calls] == ["submit"]
-    assert saved(waiting.worker.queue, job)["error_code"] == "reference_unavailable"
-    assert waiting.parent.read()["status"] == "needs_attention"
 
 
 def test_completed_observation_hands_original_command_back_to_production(waiting, monkeypatch):

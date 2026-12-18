@@ -1,6 +1,4 @@
-"""Match explicit withdrawals to the sources admitted by a run."""
-
-from .entry_denials import ENTRY_DENIED
+"""Check that the requested input sets exist and their catalog sources are still published."""
 
 
 def authorization_for(requested):
@@ -18,17 +16,6 @@ def authorization_for(requested):
     )
     SELECT NOT EXISTS (SELECT FROM inputs WHERE run_id IS NULL)
         AND NOT EXISTS (
-            SELECT FROM sources s JOIN invalidations v ON v.project_id=s.project_id AND v.revision_id=s.id
-                WHERE s.kind='artifact' AND v.category='access'
-            UNION ALL
             SELECT FROM sources s JOIN catalog_revocations v ON v.publication_id=s.id WHERE s.kind='catalog'
-            UNION ALL
-            SELECT FROM sources s JOIN blob_access_revocations v USING(project_id,sha256)
-            UNION ALL
-            SELECT FROM sources s JOIN semantic_execution_links l ON l.project_id=s.project_id
-                AND ((s.kind='runtime' AND l.runtime_record_id=s.id) OR
-                     (s.kind='artifact' AND l.artifact_revision_id=s.id))
-                JOIN execution_entries e ON e.project_id=l.project_id AND e.entry_id=l.entry_id
-                WHERE ({ENTRY_DENIED})
         ) AS allowed
     """

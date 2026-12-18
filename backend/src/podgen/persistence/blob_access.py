@@ -3,18 +3,12 @@
 from podgen.domain.errors import AccessDenied
 
 BLOB_COLUMNS = """
-b.project_id,b.storage_key,b.sha256,b.byte_length,b.media_type,
-EXISTS(SELECT 1 FROM blob_access_revocations v WHERE v.project_id=b.project_id AND v.sha256=b.sha256) AS access_revoked
+b.project_id,b.storage_key,b.sha256,b.byte_length,b.media_type
 """.strip()
 
 BLOB_FACTS = f"""
 SELECT {BLOB_COLUMNS} FROM blobs b WHERE project_id=:p AND storage_key=ANY(:keys)
 """
-
-
-def validate_identity(*, access_revoked):
-    if access_revoked:
-        raise AccessDenied()
 
 
 def validate_binding(reference, row):
@@ -56,4 +50,3 @@ class BlobFacts:
         self.load(project, [reference.storage_key])
         row = self.rows.get((project, reference.storage_key))
         validate_binding(reference, row)
-        validate_identity(access_revoked=row["access_revoked"])

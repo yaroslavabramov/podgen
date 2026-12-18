@@ -33,14 +33,7 @@ def _key(project, last_input_id, reference, blob):
 
 
 def source_decision(repo, project, requests, source_hashes):
-    """Apply project-local text withdrawals in addition to the bound execution checks."""
-    sql, params = decision(repo, project, requests)
-    if source_hashes:
-        sql = f"""SELECT d.allowed AND NOT EXISTS(
-            SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=ANY(CAST(:hashes AS text[]))
-        ) AS allowed FROM ({sql}) d"""
-        params.update(hashes=sorted(source_hashes))
-    return sql, params
+    return decision(repo, project, requests)
 
 
 def check_bindings(repo, tx, project, last_input_id, bindings, *, source_hashes=()):

@@ -198,49 +198,6 @@ def test_reused_plan_freezes_original_admissions_and_reserves_ids(
     assert len(fetcher.calls) == 3
 
 
-def test_resume_reads_only_new_admissions_and_detects_withdrawn_prefix(repo, scope, producer, monkeypatch):
-    from sqlalchemy import event
-
-    from podgen.domain.errors import AccessDenied
-    from podgen.persistence.text_source import VerifiedText
-    from tests.authorization_helpers import withdraw_blob
-
-    materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
-    journal, run = WritingJournal(repo, scope[0]), uuid4()
-    resolver = ResearchMaterialResolver(journal, materials, acquire=acquire)
-    first = resolver.resolve(
-        "request_source",
-        dict(url="https://example.com/new", reason="Read"),
-        operation_id=uuid4(),
-        run_id=run,
-        guard=lambda: None,
-    ).admissions[0]
-    from dataclasses import replace
-
-    first_ref = RuntimeRef.model_validate(first.catalog["admission_ref"])
-    current = replace(materials, admission_prefix=AdmissionPrefix(run, materials.shared_ref, (first,)))
-    resolver = ResearchMaterialResolver(journal, current)
-    original = repo.get_runtime_many
-
-    def no_old_rows(project, refs):
-        assert first_ref not in refs
-        return original(project, refs)
-
-    monkeypatch.setattr(repo, "get_runtime_many", no_old_rows)
-    monkeypatch.setattr(VerifiedText, "_ensure", lambda *_: pytest.fail("reopened old source bytes"))
-    snapshots = []
-    started = snapshots.append
-    event.listen(repo.database.engine, "begin", started)
-    try:
-        assert resolver.restore(run_id=run, guard=lambda: None) == (first,)
-    finally:
-        event.remove(repo.database.engine, "begin", started)
-    assert len(snapshots) == 1
-    withdraw_blob(repo, scope[0], first.text.blob)
-    with pytest.raises(AccessDenied):
-        resolver.restore(run_id=run, guard=lambda: None)
-
-
 def test_anchored_targeted_research_uses_special_task_and_validates_retained_excerpt(
     repo, scope, producer, monkeypatch
 ):

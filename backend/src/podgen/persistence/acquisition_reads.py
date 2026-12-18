@@ -8,7 +8,7 @@ from podgen.domain.references import walk_values
 
 from .acquisition_policy import VERSION
 from .artifact_frontier import SQL as ARTIFACT_FRONTIER
-from .blob_access import BLOB_COLUMNS, validate_identity
+from .blob_access import BLOB_COLUMNS
 from .database import bounded_rows, query
 from .read_authorization import read_connection, read_operation
 
@@ -23,9 +23,7 @@ def load(repo, project, references):
             rows = list(
                 query(
                     tx,
-                    """SELECT r.*,
-                EXISTS(SELECT 1 FROM runtime_blob_refs b JOIN blob_access_revocations v
-                    USING(project_id,sha256) WHERE b.project_id=r.project_id AND b.record_id=r.record_id) AS denied
+                    """SELECT r.*
                 FROM runtime_records r WHERE project_id=:p AND record_id=ANY(:ids)""",
                     p=project,
                     ids=[ref.record_id for ref in references],
@@ -35,7 +33,6 @@ def load(repo, project, references):
             for row in rows:
                 if row["reference_policy"] != VERSION:
                     raise AccessDenied()
-                validate_identity(access_revoked=row["denied"])
                 if row["audience"] != "project" or row["record_kind"] != "acquisition_record":
                     raise AccessDenied()
                 if row["journal_binding"]["stage"] in ("outcome", "result"):

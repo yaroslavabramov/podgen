@@ -6,7 +6,6 @@ from uuid import UUID
 from sqlalchemy.exc import SQLAlchemyError
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
-from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
 from podgen.persistence.read_authorization import authorized_read, read_connection, read_operation
@@ -160,11 +159,4 @@ class IndexAccess:
             for owner, ref in resolved_inputs(journal.repo, tx, journal.project, roots)
             if owner == journal.project and isinstance(ref, BlobRef)
         }
-        if hashes and one(
-            tx,
-            "SELECT 1 FROM blob_access_revocations WHERE project_id=:p AND sha256=ANY(:hashes)",
-            p=journal.project,
-            hashes=sorted(hashes),
-        ):
-            raise AccessDenied()
         return hashes
