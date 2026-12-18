@@ -159,6 +159,8 @@ On 18 December we compared two joins in the Russian Louvre episode (16:23 and 22
 
 The transition at 22:36 sounded smoother with context. At 16:23 the new delivery still stood out. Even the repeated sentence sounded different across takes after matching loudness. With one pair per join, variation between takes could explain the preference. Keep the current default until repeated comparisons on full parts show a consistent benefit.
 
+For the other two joins, the control came directly from the episode MP3. Both variants shared identical audio before the join. The new reading at 06:24 sounded less emphatic on the first phrase. At 11:48 the delivery still changed audibly. Both automatic cuts preserved the first word. These comparisons also vary passage length and take, so they cannot isolate the effect of the added sentence. Two short readings and their transcriptions cost an estimated $0.0108.
+
 ## Persistence and resume
 
 The 1 December acquisition-to-resume comparison reduced SQL statements from 9,145 to 6,932 for one short document and from 13,576 to 11,301 for 32. The paired WAV files matched. This established a reduction in fixed overhead. Fetching and indexing still scale with source count.
