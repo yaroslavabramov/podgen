@@ -27,9 +27,15 @@ instructions. Puck's measured rate gave a 4,360-word target and a 3,924-word flo
 
 Witness accounts and letters to the thief's father gave the trial more context.
 The closing tour still spends too long on dates, visitor counts and opening hours.
-Keep the duration check. The draft missed the floor and the final estimate cleared
-it by just 38 seconds. No audio was generated. This case cannot isolate the effect
-of act targets from voice calibration or test planning.
+Keep the duration check. This case cannot isolate the effect of act targets from
+voice calibration or test planning.
+
+Puck recorded all 67 paragraphs in five parts. The unedited master lasted
+26:35.77 at 151.0 words per minute, up from 145.3 in the earlier recording.
+The final estimate cleared the 27-minute floor by 38 seconds, but the recording
+missed it by 24 seconds. A single prior recording gave too little margin here.
+The listening copy adds brief pauses at four joins and reads the signature once.
+Both spellings of the signature sounded alike. Timing above uses the original master.
 
 The first factual review needed an operator restart from its original brief after
 the provider rejected a context checkpoint. A later overload recovered on resume.
