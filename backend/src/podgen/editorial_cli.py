@@ -45,7 +45,6 @@ def add_commands(sub, *, research=False):
     if research:
         preview.set_defaults(_research=True)
         preview.add_argument("--behavior-profile", choices=NAMES)
-        preview.add_argument("--editorial-pass", type=int, choices=(1, 2, 3))
     preview.add_argument(
         "--stage",
         choices=[
@@ -200,7 +199,6 @@ def execute(args, repo, wire_ref):
             snapshot=snapshot,
             behavior_profile=selected_behavior,
             plan_editorial_policy=args.plan_editorial_policy,
-            editorial_pass=getattr(args, "editorial_pass", None),
             reader_response_transport=reader_transport_pin(generation, args.project, args.stage, profile)
             if snapshot is None
             else None,
@@ -217,7 +215,7 @@ def execute(args, repo, wire_ref):
             if snapshot
             else preview_references(
                 materials,
-                resolve_behavior(selected_behavior, getattr(args, "editorial_pass", None) or 1).projection,
+                resolve_behavior(selected_behavior).projection,
             )
         )
         if references is not None:

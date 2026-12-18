@@ -11,26 +11,16 @@ from podgen.writing.projection_versions import V9
 from podgen.writing.prompts import RoleInstructions, load_role
 from podgen.writing.prompts.composition import read
 
-ProfileName = Literal[
-    "production/1",
-    "existing/1",
-    "narrative-rebuild/1",
-    "narrative-rebuild/2",
-    "editorial-candidate/1",
-    "editorial-candidate/2",
-]
+ProfileName = Literal["production/1", "existing/1"]
 PRODUCTION: ProfileName = "production/1"
 DEFAULT: ProfileName = PRODUCTION
-CANDIDATES = ("editorial-candidate/1", "editorial-candidate/2")
-NARRATIVES = ("narrative-rebuild/1", "narrative-rebuild/2")
-NAMES = (PRODUCTION, "existing/1", *NARRATIVES, *CANDIDATES)
+NAMES = (PRODUCTION, "existing/1")
 ROOT = files(__name__)
 
 
 @dataclass(frozen=True)
 class BehaviorProfile:
     name: ProfileName
-    editorial_pass: int
     resources: Mapping
     planning_contract: str | None
     planning_duration: str | None
@@ -97,13 +87,11 @@ class BehaviorProfile:
     def plan_review_schema(self):
         from podgen.writing.plan_review_descriptions import PRESERVE_VERSION
 
-        return PRESERVE_VERSION if self.name in ("narrative-rebuild/2", PRODUCTION) else None
+        return PRESERVE_VERSION if self.name == PRODUCTION else None
 
     @property
     def verification(self):
-        if self.name == PRODUCTION:
-            return "editorial-recheck/3"
-        return "editorial-recheck/1" if self.name in CANDIDATES else None
+        return "editorial-recheck/3" if self.name == PRODUCTION else None
 
     def revision_context_for(self, format):
         from podgen.writing.revision.context import DIALOGUE_VERSION
@@ -124,7 +112,7 @@ class BehaviorProfile:
             "revision-verification",
             "fact-verification",
         ):
-            key = f"reader-review-{self.editorial_pass}" if role == "reader-review" else role
+            key = "reader-review-1" if role == "reader-review" else role
             entry = self.resources["readings"][key]
         else:
             entry = self.resources["formats"][format][role]
@@ -190,14 +178,9 @@ def _body(entry):
     return raw.decode("utf-8")
 
 
-def resolve_behavior(name=None, editorial_pass=1):
+def resolve_behavior(name=None):
     name = DEFAULT if name is None else name
-    if (
-        name not in NAMES
-        or editorial_pass not in (1, 2, 3)
-        or name in ("existing/1", PRODUCTION)
-        and editorial_pass != 1
-    ):
+    if name not in NAMES:
         raise ContractError("unknown_writing_behavior")
     modern = name == "existing/1"
     if name == PRODUCTION:
@@ -205,32 +188,17 @@ def resolve_behavior(name=None, editorial_pass=1):
 
         resources = CurrentResources()
     else:
-        catalog = ("existing-1" if modern else "narrative-rebuild-1") + ".json"
         from .resources import ReleasedResources
 
-        overlays = CANDIDATES[: CANDIDATES.index(name) + 1] if name in CANDIDATES else ()
-        if name == "narrative-rebuild/2":
-            overlays = (name,)
-        resources = ReleasedResources(
-            catalog, tuple(release.replace("/", "-") + ".json" for release in overlays)
-        )
+        resources = ReleasedResources("existing-1.json", ())
     return BehaviorProfile(
         name,
-        editorial_pass,
         resources,
-        "planning-scene-development/1"
-        if name in CANDIDATES
-        else "planning-story-choice/1"
-        if modern
-        else None,
+        "planning-story-choice/1" if modern else None,
         "planning-duration-context/1" if modern else None,
         "plan-material-selection/2" if modern else None,
-        "script-edit-assignment/3" if name == PRODUCTION else "script-edit-assignment/1" if modern else None,
-        "listener-experience/14"
-        if name == PRODUCTION
-        else "listener-experience/6"
-        if modern
-        else "listener-experience/5",
+        "script-edit-assignment/3" if name == PRODUCTION else "script-edit-assignment/1",
+        "listener-experience/14" if name == PRODUCTION else "listener-experience/6",
         modern,
         prompt_source="current" if name == PRODUCTION else "history",
     )

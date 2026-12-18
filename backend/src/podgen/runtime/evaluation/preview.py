@@ -29,7 +29,6 @@ def preview_request(
     *,
     snapshot=None,
     behavior_profile=None,
-    editorial_pass=None,
     plan_editorial_policy=None,
     reader_response_transport=None,
     **inputs,
@@ -50,15 +49,14 @@ def preview_request(
     if not snapshot and plan_editorial_policy and stage in plan_editing.ORDINARY[1:]:
         raise ContractError("preview_requires_prepared_plan_reading")
 
-    if snapshot and (
-        behavior_profile is not None
+    if (
+        snapshot
+        and behavior_profile is not None
         and behavior_profile != snapshot.manifest.get("behavior_profile")
-        or editorial_pass is not None
-        and editorial_pass != snapshot.manifest.get("editorial_pass", 1)
     ):
         raise ContractError("preview_behavior_profile_mismatch")
     messages_tool_policy = tool_policy(snapshot.manifest, stage) if snapshot else TOOL_POLICY
-    behavior = None if snapshot else resolve_behavior(behavior_profile, editorial_pass or 1)
+    behavior = None if snapshot else resolve_behavior(behavior_profile)
     tools = (
         source_tool_contract.from_manifest(snapshot.manifest)
         if snapshot

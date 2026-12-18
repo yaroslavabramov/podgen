@@ -157,10 +157,20 @@ def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer
     result = execute_tool(journal, journal.root, corpus, contract, call, 0, step, lambda: None, history)
     assert result["material_passage"]["read_id"] == "R1"
     monkeypatch.setattr(corpus, "execute", lambda *a, **k: pytest.fail("A frozen read was executed twice"))
-    assert execute_tool(journal, journal.root, corpus, contract, call, 0, step, lambda: None, history) == result
+    assert (
+        execute_tool(journal, journal.root, corpus, contract, call, 0, step, lambda: None, history) == result
+    )
     with pytest.raises(Conflict):
         execute_tool(
-            journal, journal.root, corpus, contract, dict(call, arguments="{}"), 0, step, lambda: None, history
+            journal,
+            journal.root,
+            corpus,
+            contract,
+            dict(call, arguments="{}"),
+            0,
+            step,
+            lambda: None,
+            history,
         )
 
 

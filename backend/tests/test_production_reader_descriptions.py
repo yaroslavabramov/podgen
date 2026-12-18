@@ -51,12 +51,7 @@ def test_production_reader_changes_only_field_descriptions_in_all_rounds():
 def test_other_profiles_and_other_roles_keep_their_previous_schemas():
     assert resolve_behavior("production/1").reader_schema == "listener-experience/14"
     assert resolve_behavior("existing/1").reader_schema == VERSION
-    for name in (
-        "narrative-rebuild/1",
-        "narrative-rebuild/2",
-        "editorial-candidate/1",
-        "editorial-candidate/2",
-    ):
+    for name in ():
         assert resolve_behavior(name).reader_schema == V5
     for stage in (
         "plan",

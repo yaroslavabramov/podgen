@@ -96,4 +96,3 @@ def test_root_replacement_failure_remains_sticky(repo, scope):
 
     with pytest.raises(RuntimeError, match="publication_root_transaction_changed"):
         archive_write(repo, scope[0], write)
-

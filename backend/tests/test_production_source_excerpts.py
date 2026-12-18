@@ -45,13 +45,7 @@ def test_complete_saved_excerpts_preserve_duplicates_positions_and_cross_card_co
         source_passages.from_manifest(dict(behavior_profile="production/1", role_projection_version=V9))
         is None
     )
-    for name in (
-        "existing/1",
-        "narrative-rebuild/1",
-        "narrative-rebuild/2",
-        "editorial-candidate/1",
-        "editorial-candidate/2",
-    ):
+    for name in ("existing/1",):
         assert resolve_behavior(name).author_source_excerpts is None
     for version, projection, behavior in [
         ("unknown", V9, "production/1"),

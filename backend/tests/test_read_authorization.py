@@ -1,6 +1,5 @@
 """Memoize only a complete authorization in one read snapshot, never across public calls."""
 
-
 import pytest
 from sqlalchemy import event
 
@@ -55,4 +54,3 @@ def test_concurrent_withdrawal_uses_one_snapshot_and_next_read_is_fresh(repo, sc
         assert withdrawn
         with pytest.raises(AccessDenied):
             repo.get_runtime(project, root)
-

@@ -12,7 +12,7 @@ from tests.support.v5_role_wire import fixture
 def test_production_model_registration_requires_its_provider_and_the_canonical_endpoint_adapter():
     _, _, _, template, *_ = fixture()
     production = resolve_behavior("production/1")
-    historical = resolve_behavior("narrative-rebuild/1")
+    historical = resolve_behavior("existing/1")
     for stage, model, provider in (
         ("draft", "claude-opus-5-5", "anthropic"),
         ("revise-1", "claude-opus-5-5", "anthropic"),

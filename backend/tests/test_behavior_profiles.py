@@ -2,21 +2,13 @@
 
 import json
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_documents import import_document
-from podgen.runtime.editorial.contracts import RunLimits, WritingRunCommand
-from podgen.runtime.editorial.editorial_inputs import import_shared, load_editorial_materials
-from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.profiles import create_profile
-from podgen.runtime.editorial.reading_outcome import read_outcome
-from podgen.runtime.editorial.reusable_plan import export_plan_ref
-from podgen.runtime.editorial.service import WritingService
+from podgen.runtime.editorial.editorial_inputs import import_shared
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.writing.behavior import DEFAULT, resolve_behavior
@@ -74,78 +66,6 @@ class ArchiveProvider:
         return WireReply(json.dumps(receipt).encode())
 
 
-def test_recreate_three_historical_readings_with_identical_requests_and_final_text(repo, scope):
-    project = scope[0]
-    journal = WritingJournal(repo, project)
-    shared = archived_input(repo, project)
-
-    def profile(model, roles):
-        return create_profile(
-            repo,
-            project,
-            model=model,
-            roles=roles,
-            context_limit=200000,
-            output_limit=24576,
-            reasoning_effort="medium",
-            verbosity="high",
-        ).ref
-
-    writer = profile("claude-opus-5-5", ["writer"])
-    reviewer = profile("gpt-6.1-terra", ["editorial_reviewer", "plan_reviewer"])
-    planner = profile("gpt-6.1-sol", ["planner"])
-    replay = read(FIXTURES / "replay.json")
-    provider = ArchiveProvider(replay["calls"])
-    app = WritingService(repo, lambda _: provider)
-    common = dict(
-        case_id="snow-pump",
-        project_id=project,
-        actor_id=repo.actor_id,
-        author_ref=shared,
-        writer_profile_ref=writer,
-        reviewer_profile_ref=reviewer,
-        behavior_profile="narrative-rebuild/1",
-        review_anchor_policy="bounded-selection-v1",
-        limits=RunLimits(
-            max_total_input_tokens=600000, max_total_output_tokens=300000, max_elapsed_seconds=14400
-        ),
-    )
-    plan_ref = script = None
-    for index, limit in enumerate([2, 1, 2], 1):
-        rid = uuid4()
-        kwargs = (
-            dict(plan_mode="own-plan", planner_profile_ref=planner, plan_reviewer_profile_ref=reviewer)
-            if index == 1
-            else dict(plan_mode="fixed-plan", fixed_plan_input_ref=plan_ref, initial_script_ref=script)
-        )
-        command = WritingRunCommand(
-            **common, **kwargs, run_id=rid, editorial_pass=index, max_script_revisions=limit
-        )
-        app.run(command)
-        outcome = read_outcome(journal, rid)
-        assert outcome is not None, journal.run(rid)
-        script = RuntimeRef.model_validate(outcome["script_ref"])
-        assert outcome["script_hash"] == replay["script_hashes"][index - 1] == digest(outcome["output"])
-        manifest = journal.manifest(rid)
-        assert manifest["behavior_profile"] == "narrative-rebuild/1" and manifest["editorial_pass"] == index
-        # New admissions hash their actual complete text; saved historical request
-        # bodies above remain byte-identical, including the older framed ID era.
-        from hashlib import sha256
-
-        from podgen.domain.contracts.common import ArtifactRef
-
-        for stage, version in manifest["role_instructions_versions"].items():
-            saved = repo.get(project, ArtifactRef.model_validate(manifest["prompt_refs"][stage]))
-            assert version.endswith(sha256(saved.payload["template"].encode()).hexdigest())
-        if index == 1:
-            plan_ref = export_plan_ref(journal, rid)
-            with pytest.raises(ContractError, match="expected_planning_clearance"):
-                load_editorial_materials(
-                    app.generation, project, shared, case_id="snow-pump", fixed_ref=script
-                )
-    assert provider.completed == len(provider.calls) == 27
-
-
 def test_default_and_named_profile_use_immutable_resources(monkeypatch):
     from podgen.writing import prompts
 
@@ -156,8 +76,6 @@ def test_default_and_named_profile_use_immutable_resources(monkeypatch):
     monkeypatch.setattr(prompts, "load_reading_instructions", changed)
     assert resolve_behavior().name == DEFAULT == "production/1"
     assert resolve_behavior().instructions("draft", "solo").body
-    assert resolve_behavior("narrative-rebuild/1", 1).instructions(
-        "reader-review", "solo"
-    ) != resolve_behavior("narrative-rebuild/1", 3).instructions("reader-review", "solo")
+    assert resolve_behavior("existing/1").instructions("reader-review", "solo").body
     with pytest.raises(ContractError):
-        resolve_behavior("existing/1", 3)
+        resolve_behavior("narrative-rebuild/1")

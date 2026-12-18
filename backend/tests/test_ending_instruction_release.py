@@ -115,4 +115,4 @@ def test_revision_inherits_one_complete_planning_task_and_craft_reference_stays_
     assert revision.startswith(plan) and revision.count(plan) == 1
     assert behavior.instructions("plan", "dialogue").body == plan
     assert behavior.instructions("plan-revise", "dialogue").body == revision
-    assert behavior.craft("ru") == resolve_behavior("narrative-rebuild/1").craft("ru")
+    assert behavior.craft("ru") == resolve_behavior("existing/1").craft("ru")

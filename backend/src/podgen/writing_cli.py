@@ -81,7 +81,6 @@ def parser(*, research=False):
 
     if research:
         run.add_argument("--behavior-profile", choices=NAMES, default="existing/1")
-        run.add_argument("--editorial-pass", type=int, choices=(1, 2, 3), default=1)
     run.add_argument("--fixed-plan-input-ref")
 
     run.add_argument(
@@ -283,7 +282,6 @@ def main(argv=None, *, research=False):
                 actor_id=args.actor,
                 case_id=args.case,
                 behavior_profile=getattr(args, "behavior_profile", "production/1"),
-                editorial_pass=getattr(args, "editorial_pass", 1),
                 fixed_plan_input_ref=wire_ref(args.fixed_plan_input_ref, RuntimeRef)
                 if args.fixed_plan_input_ref
                 else None,

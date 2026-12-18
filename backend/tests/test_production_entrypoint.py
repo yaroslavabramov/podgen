@@ -44,7 +44,7 @@ def test_normal_cli_uses_production_own_plan_and_keeps_research_options_out_of_r
     ordinary = parser().parse_args(args)
     assert ordinary.plan_mode == "own-plan" and ordinary.review_mode == "independent-readings/1"
     assert ordinary.max_script_revisions == 2
-    assert not hasattr(ordinary, "behavior_profile") and not hasattr(ordinary, "editorial_pass")
+    assert not hasattr(ordinary, "behavior_profile")
     assert {k: getattr(ordinary, k) for k in PRODUCTION_RUN_LIMITS} == PRODUCTION_RUN_LIMITS
     for command in ("run", "preview"):
         sub = next(
@@ -52,15 +52,13 @@ def test_normal_cli_uses_production_own_plan_and_keeps_research_options_out_of_r
             for action in parser()._actions
             if hasattr(action, "choices") and isinstance(action.choices, dict)
         ).choices[command]
-        assert "--behavior-profile" not in sub.format_help() and "--editorial-pass" not in sub.format_help()
+        assert "--behavior-profile" not in sub.format_help()
         if command == "run":
             assert "--review-mode" not in sub.format_help()
     with pytest.raises(SystemExit):
-        parser().parse_args([*args, "--behavior-profile", "editorial-candidate/2"])
-    research = parser(research=True).parse_args(
-        [*args, "--behavior-profile", "narrative-rebuild/1", "--editorial-pass", "1"]
-    )
-    assert research.behavior_profile == "narrative-rebuild/1" and research.editorial_pass == 1
+        parser().parse_args([*args, "--behavior-profile", "existing/1"])
+    research = parser(research=True).parse_args([*args, "--behavior-profile", "existing/1"])
+    assert research.behavior_profile == "existing/1"
     assert ordinary.max_total_input_tokens >= 13 * 65536
     assert ordinary.max_total_output_tokens >= 13 * 24576
 
@@ -73,7 +71,7 @@ def test_released_production_is_one_catalog_and_old_missing_command_fields_keep_
     assert production.planning_ending_guidance == "story-resolution/5"
     assert production.reader_schema == "listener-experience/14"
     assert production.verification == "editorial-recheck/3"
-    base = resolve_behavior("narrative-rebuild/1")
+    base = resolve_behavior("existing/1")
     for fmt in ("solo", "dialogue"):
         draft = production.instructions("draft", fmt)
         original = base.instructions("draft", fmt)
@@ -87,13 +85,7 @@ def test_released_production_is_one_catalog_and_old_missing_command_fields_keep_
             assert production.instructions(role, fmt) == base.instructions(role, fmt)
         for role in ("reader-review", "fact-review"):
             assert production.instructions(role, fmt) != base.instructions(role, fmt)
-    for name in (
-        "existing/1",
-        "narrative-rebuild/1",
-        "narrative-rebuild/2",
-        "editorial-candidate/1",
-        "editorial-candidate/2",
-    ):
+    for name in ("existing/1",):
         assert resolve_behavior(name).author_plan_handoff is None
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     old = WritingRunCommand(

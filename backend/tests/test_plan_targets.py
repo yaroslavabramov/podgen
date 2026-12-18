@@ -1,6 +1,5 @@
 """Strict review context is shared; only explicitly selected broken addresses can change."""
 
-
 from podgen.writing.plan_targets import allowed_review_targets
 from podgen.writing.planning_roles import PlanningOutput, PlanReviewOutput
 from tests.own_plan_provider import proposal, question

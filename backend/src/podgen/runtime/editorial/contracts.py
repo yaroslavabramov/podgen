@@ -6,7 +6,7 @@ from pydantic import AfterValidator, Field, StringConstraints, field_validator, 
 
 from podgen.domain.contracts.common import UUID, ArtifactRef, Contract, PositiveInt, RuntimeRef
 from podgen.domain.errors import RunFailure as RunFailure
-from podgen.writing.behavior import CANDIDATES, NARRATIVES, PRODUCTION, ProfileName
+from podgen.writing.behavior import PRODUCTION, ProfileName
 from podgen.writing.recording import RecordingSpec
 
 
@@ -85,7 +85,6 @@ class WritingRunCommand(Contract):
     review_mode: Literal["informed-v1", "independent-readings/1"] = "independent-readings/1"
     max_script_revisions: Literal[0, 1, 2] = 2
     behavior_profile: ProfileName | None = None
-    editorial_pass: Literal[1, 2, 3] = 1
     initial_script_ref: RuntimeRef | None = None
     planning_parent_run_id: UUID | None = None
     planning_continuation_limit: PositiveInt | None = None
@@ -211,15 +210,7 @@ class WritingRunCommand(Contract):
             raise ValueError("independent_readings_require_editorial_inputs")
         if self.initial_script_ref is not None and self.plan_mode == "own-plan":
             raise ValueError("initial_script_does_not_require_new_plan")
-        if self.behavior_profile == PRODUCTION and self.editorial_pass != 1:
-            raise ValueError("production_uses_one_editorial_configuration")
-        if self.editorial_pass > 1 and (
-            self.behavior_profile not in (*NARRATIVES, *CANDIDATES)
-            or self.initial_script_ref is None
-            or self.plan_mode != "fixed-plan"
-        ):
-            raise ValueError("editorial_rereading_requires_imported_script_and_named_profile")
-        if self.behavior_profile in (PRODUCTION, *NARRATIVES, *CANDIDATES) and (
+        if self.behavior_profile == PRODUCTION and (
             self.review_mode != "independent-readings/1" or self.input_contract != "editorial-role-packets/1"
         ):
             raise ValueError("editorial_behavior_requires_independent_readings")
@@ -243,8 +234,6 @@ def command_payload(command):
         payload.pop("material_parent_run_id")
     if command.behavior_profile is None:
         payload.pop("behavior_profile")
-    if command.editorial_pass == 1:
-        payload.pop("editorial_pass")
     if command.planning_parent_run_id is None:
         payload.pop("planning_parent_run_id")
         payload.pop("planning_continuation_limit")

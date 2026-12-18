@@ -28,9 +28,7 @@ def test_ac01_full_long_roundtrip_streaming_and_limits(factory):
     loaded = f.repo.get(f.project, note.ref)
     assert loaded.payload["answer_markdown"] == text
     assert loaded.content_hash == note.content_hash
-    small = Repository(
-        f.repo.database, f.repo.objects, f.repo.actor_id, inline_limit=1024
-    )
+    small = Repository(f.repo.database, f.repo.objects, f.repo.actor_id, inline_limit=1024)
     with pytest.raises(ContractError, match="full artifact document streaming"):
         small.create(f.project, "ResearchNote", note.payload, producer=f.producer, operation_id=uuid4())
     from podgen.persistence.database import json_text

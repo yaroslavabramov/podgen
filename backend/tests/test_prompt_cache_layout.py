@@ -212,13 +212,7 @@ def test_missing_pin_preserves_exact_single_part_wire_and_other_profiles_remain_
     assert (
         prompt_cache.from_manifest(dict(behavior_profile="production/1", role_projection_version=V9)) is None
     )
-    for name in (
-        "existing/1",
-        "narrative-rebuild/1",
-        "narrative-rebuild/2",
-        "editorial-candidate/1",
-        "editorial-candidate/2",
-    ):
+    for name in ("existing/1",):
         assert resolve_behavior(name).prompt_cache_layout is None
     for value, projection, behavior in (
         ("unknown", V9, "production/1"),

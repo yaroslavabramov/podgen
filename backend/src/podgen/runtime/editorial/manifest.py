@@ -57,7 +57,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         from .planning_continuation.manifest import create
 
         return create(command, journal, materials)
-    behavior = resolve_behavior(command.behavior_profile, command.editorial_pass)
+    behavior = resolve_behavior(command.behavior_profile)
     editorial = command.input_contract == "editorial-role-packets/1"
     from podgen.writing.plan_editing import DEDICATED
     from podgen.writing.plan_editing import contract as plan_editor
@@ -174,7 +174,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         **({SOURCE_INSTRUCTIONS_KEY: source_variants} if source_variants else {}),
         anchor_repair_instructions=asdict(behavior.instructions("anchor-repair", materials.format)),
         behavior_profile=behavior.name,
-        editorial_pass=behavior.editorial_pass,
         response_schemas=schemas,
         created_at=timestamp(),
         purpose="evaluation",

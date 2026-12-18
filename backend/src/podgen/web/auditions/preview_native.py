@@ -35,7 +35,7 @@ MAX_TURNS = 10
 def prompts(config):
     if config.hosts:
         return {role: digest(read(role + ".md")) for role in prompt_roles()}
-    return {"draft": resolve_behavior(PRODUCTION, 1).instructions("draft", "solo").version}
+    return {"draft": resolve_behavior(PRODUCTION).instructions("draft", "solo").version}
 
 
 def scene(config):
@@ -73,7 +73,7 @@ def order(generation, project, config):
         "reader-review": settings.reviewer_profile_ref,
     }
     profiles = load_profiles(generation, project, roles)
-    behavior = resolve_behavior(PRODUCTION, 1)
+    behavior = resolve_behavior(PRODUCTION)
     for stage, ref in roles.items():
         behavior.validate_model(stage, profiles[ref])
     writer = profiles[settings.writer_profile_ref]

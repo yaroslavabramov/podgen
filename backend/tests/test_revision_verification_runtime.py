@@ -21,7 +21,7 @@ from tests.support.revision_verification import reconstruct
 from tests.support.revision_verification_runtime import CheckingProvider
 
 
-@pytest.mark.parametrize("profile_name", ["editorial-candidate/1", "narrative-rebuild/1", "production/1"])
+@pytest.mark.parametrize("profile_name", ["production/1"])
 def test_pinned_second_editorial_reading_is_bound_to_each_real_revision_and_replays(
     own_dataset, tmp_path, monkeypatch, profile_name
 ):

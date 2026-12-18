@@ -30,13 +30,7 @@ def without_descriptions(value):
 def test_ending_tasks_change_only_planning_descriptions_and_leave_other_roles_exact():
     behavior = resolve_behavior("production/1")
     assert behavior.planning_ending_guidance == ending_guidance.VERSION
-    for name in (
-        "existing/1",
-        "narrative-rebuild/1",
-        "narrative-rebuild/2",
-        "editorial-candidate/1",
-        "editorial-candidate/2",
-    ):
+    for name in ("existing/1",):
         assert resolve_behavior(name).planning_ending_guidance is None
     for name in (
         "plan",
@@ -145,7 +139,7 @@ def test_missing_pin_replays_legacy_descriptions_and_unknown_pin_fails_explicitl
     for value, projection, behavior in (
         ("unknown", V9, "production/1"),
         (ending_guidance.VERSION, V8, "production/1"),
-        (ending_guidance.VERSION, V9, "narrative-rebuild/1"),
+        (ending_guidance.VERSION, V9, "existing/1"),
     ):
         with pytest.raises(ContractError, match="unsupported_planning_ending_guidance"):
             ending_guidance.from_manifest(

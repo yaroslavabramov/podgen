@@ -217,7 +217,7 @@ def pin_before_reading_audit(monkeypatch):
     behavior = replace(
         resolve_behavior("production/1"),
         reader_schema="listener-experience/13",
-        resources={**resolve_behavior("narrative-rebuild/1").resources, **resources},
+        resources={**resolve_behavior("existing/1").resources, **resources},
         prompt_source="history",
     )
     monkeypatch.setattr(BehaviorProfile, "reading_audit", property(lambda self: None))
