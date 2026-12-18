@@ -34,8 +34,13 @@ Puck recorded all 67 paragraphs in five parts. The unedited master lasted
 26:35.77 at 151.0 words per minute, up from 145.3 in the earlier recording.
 The final estimate cleared the 27-minute floor by 38 seconds, but the recording
 missed it by 24 seconds. A single prior recording gave too little margin here.
-The listening copy adds brief pauses at four joins and reads the signature once.
-Both spellings of the signature sounded alike. Timing above uses the original master.
+
+Use the unedited master for listening comparisons. At 11:46 the next sentence
+starts almost immediately after the interrogation scene. The assembler preserves
+the spacing supplied by the synthesizer. At 17:14 the script gives a signature
+in two alphabets, which Puck reads identically. Both initial MP3 copies had
+manually added pauses at all four joins. One also removed the repeated signature.
+Neither edit was performed by the product.
 
 The first factual review needed an operator restart from its original brief after
 the provider rejected a context checkpoint. A later overload recovered on resume.
