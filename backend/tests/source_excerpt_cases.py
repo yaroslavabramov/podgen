@@ -203,55 +203,6 @@ def release(monkeypatch, materials, profile):
     return store, journal, command, manifest
 
 
-def pin_before_reading_audit(monkeypatch):
-    """Create an explicit historical /13, /4, /2 release with its original prompt assets."""
-    import json
-    from dataclasses import replace
-    from pathlib import Path
-
-    from podgen.writing.behavior import BehaviorProfile, resolve_behavior
-
-    resources = json.loads(
-        (Path(__file__).parent / "fixtures/production-before-reading-audit.json").read_text()
-    )
-    behavior = replace(
-        resolve_behavior("production/1"),
-        reader_schema="listener-experience/13",
-        resources={**resolve_behavior("existing/1").resources, **resources},
-        prompt_source="history",
-    )
-    monkeypatch.setattr(BehaviorProfile, "reading_audit", property(lambda self: None))
-    monkeypatch.setattr(BehaviorProfile, "fact_schema", property(lambda self: "fact-revision/4"))
-    monkeypatch.setattr(BehaviorProfile, "verification", property(lambda self: "editorial-recheck/2"))
-    from podgen.writing import behavior as behavior_module
-    from tests.writing_instruction_history import historical_instructions
-
-    previous_body = behavior_module._body
-    monkeypatch.setattr(
-        behavior_module,
-        "_body",
-        lambda entry: (
-            historical_instructions(entry["sha256"]) if "fixture" in entry else previous_body(entry)
-        ),
-    )
-    monkeypatch.setattr(manifests, "resolve_behavior", lambda *args, **kwargs: behavior)
-    return behavior
-
-
-def pin_ending_release(monkeypatch):
-    """Historical two-host planning and the original reader and fact-check forms."""
-    from podgen.writing.behavior import BehaviorProfile
-
-    monkeypatch.setattr(BehaviorProfile, "story_planning", property(lambda self: None))
-    return pin_before_reading_audit(monkeypatch)
-
-
-def release_before_reading_audit(monkeypatch, materials, profile):
-    with monkeypatch.context() as historical:
-        pin_before_reading_audit(historical)
-        return release(monkeypatch, materials, profile)
-
-
 def assert_sources(body, materials, selected):
     actual = {card["card_id"]: card for card in payload(body)["support"]}
     refs = preview_references(materials, V9)

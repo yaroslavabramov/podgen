@@ -14,7 +14,6 @@ from podgen.writing import (
 )
 from podgen.writing.behavior import BehaviorProfile
 from podgen.writing.craft_reference import AUTHOR_STAGES, pinned_reference
-from podgen.writing.materials import AuthorMaterials
 from podgen.writing.model_references import run_references
 from podgen.writing.plan_review_descriptions import schema_version_from_manifest
 from podgen.writing.plan_selection import from_manifest as selection_from_manifest
@@ -33,7 +32,7 @@ class PreviewContext:
     run_id: UUID
     stage: str
     profile: ModelProfile
-    materials: AuthorMaterials | ResearchMaterials
+    materials: ResearchMaterials
     snapshot: PreviewSnapshot | None
     behavior: BehaviorProfile | None
     projection: str

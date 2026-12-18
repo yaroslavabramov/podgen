@@ -1,4 +1,4 @@
-"""Behavior policies with editable production prompts and immutable historical releases."""
+"""The production writing behavior: current prompts, schemas and handoff versions."""
 
 import hashlib
 from collections.abc import Mapping
@@ -8,13 +8,13 @@ from typing import Literal
 
 from podgen.domain.errors import ContractError
 from podgen.writing.projection_versions import V9
-from podgen.writing.prompts import RoleInstructions, load_role
+from podgen.writing.prompts import load_role
 from podgen.writing.prompts.composition import read
 
-ProfileName = Literal["production/1", "existing/1"]
+ProfileName = Literal["production/1"]
 PRODUCTION: ProfileName = "production/1"
 DEFAULT: ProfileName = PRODUCTION
-NAMES = (PRODUCTION, "existing/1")
+NAMES = (PRODUCTION,)
 ROOT = files(__name__)
 
 
@@ -29,103 +29,82 @@ class BehaviorProfile:
     reader_schema: str
     reading_audience_from_brief: bool
     projection: str = V9
-    prompt_source: Literal["current", "history"] = "history"
 
     @property
     def fact_context(self):
         from podgen.writing.fact_context import SIGNATURE_VERSION
 
-        return SIGNATURE_VERSION if self.name == PRODUCTION else None
+        return SIGNATURE_VERSION
 
     @property
     def fact_schema(self):
-        from podgen.writing.revision.contracts import FACT_VERSION
-
-        return "fact-revision/5" if self.name == PRODUCTION else FACT_VERSION
+        return "fact-revision/5"
 
     @property
     def reading_audit(self):
         from podgen.writing.reading_audit import VERSION
 
-        return VERSION if self.name == PRODUCTION else None
+        return VERSION
 
     @property
     def prompt_cache_layout(self):
         from podgen.writing.prompt_cache import VERSION
 
-        return VERSION if self.name == PRODUCTION else None
+        return VERSION
 
     @property
     def planning_ending_guidance(self):
         from podgen.writing.ending_guidance import VERSION
 
-        return VERSION if self.name == PRODUCTION else None
+        return VERSION
 
     @property
     def author_source_excerpts(self):
         from podgen.writing.source_passages import VERSION
 
-        return VERSION if self.name == PRODUCTION else None
+        return VERSION
 
     @property
     def supplemental_research(self):
         from podgen.research.line.pinning import VERSION
 
-        return VERSION if self.name == PRODUCTION else None
+        return VERSION
 
     @property
     def story_planning(self):
         from podgen.writing.story_planning import VERSION
 
-        return VERSION if self.name == PRODUCTION else None
+        return VERSION
 
     @property
     def author_plan_handoff(self):
-        return "approved-story/1" if self.name == PRODUCTION else None
+        return "approved-story/1"
 
     @property
     def plan_review_schema(self):
         from podgen.writing.plan_review_descriptions import PRESERVE_VERSION
 
-        return PRESERVE_VERSION if self.name == PRODUCTION else None
+        return PRESERVE_VERSION
 
     @property
     def verification(self):
-        return "editorial-recheck/3" if self.name == PRODUCTION else None
+        return "editorial-recheck/3"
 
     def revision_context_for(self, format):
         from podgen.writing.revision.context import DIALOGUE_VERSION
 
-        if self.name == PRODUCTION and format == "dialogue":
+        if format == "dialogue":
             return DIALOGUE_VERSION
         return self.revision_context
 
     def instructions(self, role, format, *, sources="cards"):
-        if self.prompt_source == "current":
-            return load_role(role, format, sources=sources)
-        if role == "anchor-repair":
-            entry = self.resources["repairs"][role]
-        elif role in (
-            "reader-review",
-            "fact-review",
-            "dual-revise",
-            "revision-verification",
-            "fact-verification",
-        ):
-            key = "reader-review-1" if role == "reader-review" else role
-            entry = self.resources["readings"][key]
-        else:
-            entry = self.resources["formats"][format][role]
-        return RoleInstructions(entry["version"], _body(entry))
+        return load_role(role, format, sources=sources)
 
     def craft(self, language):
         if language.lower().replace("_", "-").split("-")[0] != "ru":
             return None
-        if self.prompt_source == "current":
-            text = read("style-reference-ru.md")
-            return dict(language="ru", text=text, sha256=hashlib.sha256(text.encode()).hexdigest())
-        entry = self.resources["craft_ru"]
-        return dict(language="ru", text=_body(entry), sha256=entry["sha256"])
+        text = read("style-reference-ru.md")
+        return dict(language="ru", text=text, sha256=hashlib.sha256(text.encode()).hexdigest())
 
     def audience(self, assignment):
         return (
@@ -135,8 +114,6 @@ class BehaviorProfile:
         )
 
     def validate_model(self, stage, profile):
-        if self.name == "existing/1":
-            return
         from podgen.writing import plan_editing
 
         from ..model_policy import base_stage
@@ -148,14 +125,12 @@ class BehaviorProfile:
             "plan": "gpt-6.1-sol",
             "plan-revise": "gpt-6.1-sol",
         }.get(kind, "gpt-6.1-terra")
-        if self.name == PRODUCTION:
-            from ..model_policy import validate_profile
+        from ..model_policy import validate_profile
 
-            provider = "anthropic" if model == "claude-opus-5-5" else "openai"
-            if profile.provider != provider:
-                raise ContractError("behavior_model_profile_mismatch", stage)
-            validation_stage = "review" if stage == "anchor-repair" else stage
-            validate_profile(profile, validation_stage)
+        provider = "anthropic" if model == "claude-opus-5-5" else "openai"
+        if profile.provider != provider:
+            raise ContractError("behavior_model_profile_mismatch", stage)
+        validate_profile(profile, "review" if stage == "anchor-repair" else stage)
         if (
             profile.model_revision_or_alias != model
             or profile.output_limit != 24576
@@ -171,34 +146,18 @@ class BehaviorProfile:
             raise ContractError("behavior_model_profile_mismatch", stage)
 
 
-def _body(entry):
-    raw = read(entry["path"], historical=True).encode("utf-8")
-    if hashlib.sha256(raw).hexdigest() != entry["sha256"]:
-        raise ContractError("released_writing_asset_hash_mismatch")
-    return raw.decode("utf-8")
-
-
 def resolve_behavior(name=None):
-    name = DEFAULT if name is None else name
-    if name not in NAMES:
+    if name not in (None, PRODUCTION):
         raise ContractError("unknown_writing_behavior")
-    modern = name == "existing/1"
-    if name == PRODUCTION:
-        from .resources import CurrentResources
+    from .resources import CurrentResources
 
-        resources = CurrentResources()
-    else:
-        from .resources import ReleasedResources
-
-        resources = ReleasedResources("existing-1.json", ())
     return BehaviorProfile(
-        name,
-        resources,
-        "planning-story-choice/1" if modern else None,
-        "planning-duration-context/1" if modern else None,
-        "plan-material-selection/2" if modern else None,
-        "script-edit-assignment/3" if name == PRODUCTION else "script-edit-assignment/1",
-        "listener-experience/14" if name == PRODUCTION else "listener-experience/6",
-        modern,
-        prompt_source="current" if name == PRODUCTION else "history",
+        PRODUCTION,
+        CurrentResources(),
+        None,
+        None,
+        None,
+        "script-edit-assignment/3",
+        "listener-experience/14",
+        False,
     )

@@ -42,7 +42,6 @@ def export_saved(journal, directory, monkeypatch):
     monkeypatch.setattr(
         "podgen.runtime.evaluation.editorial_input_export.export_inputs", lambda *args, **kwargs: None
     )
-    monkeypatch.setattr("podgen.runtime.editorial.finalization.read_finalization", lambda *args: None)
     monkeypatch.setattr(
         exporting,
         "snapshot",

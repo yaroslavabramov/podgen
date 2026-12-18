@@ -117,20 +117,6 @@ def _render(journal, row, directory, archive):
             write_json=write_json,
             write_bytes=lambda name, data: _write(directory / name, data),
         )
-        from podgen.runtime.editorial.finalization import final_ref, finalization_view, read_finalization
-
-        final = read_finalization(journal, run_id)
-        if final is not None:
-            result["finalization"] = finalization_view(final, final_ref(run_id))
-            for name in ("final", "revise"):
-                write_json(Path(name + ".json"), final)
-                _write(
-                    directory / (name + ".txt"),
-                    (
-                        "\n\n".join(u["speaker"] + ": " + u["text"] for u in final["output"]["utterances"])
-                        + "\n"
-                    ).encode(),
-                )
     if (
         row["status"] != "plan_ready"
         and manifest.get("review_workflow") == VERSION

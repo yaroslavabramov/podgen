@@ -1,16 +1,8 @@
 """Shared writing evaluation test inputs and helpers."""
 
 import json
-from uuid import uuid4
 
-import pytest
-
-from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.editorial.contracts import WritingRunCommand
-from podgen.runtime.editorial.profiles import create_profile
-from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import ProviderFault, WireReply
-from podgen.writing.materials import AuthorDocument, AuthorMaterials
 
 
 class FakeProvider:
@@ -104,54 +96,3 @@ class FakeProvider:
         self.retrieves.append(response_id)
         response = self.last | {"id": "resp_another_operation", "status": "completed"}
         return WireReply(json.dumps(response, ensure_ascii=False).encode())
-
-
-@pytest.fixture
-def setup_writer(repo, scope):
-    project, _ = scope
-    author = RuntimeRef(record_kind="user_input", record_id=uuid4())
-    text = "СИНТЕТИЧЕСКОЕ досье\n" + ("Не усекать полный смысл 🛰️е́\n" * 2000) + "ПОСЛЕДНИЙ АБЗАЦ"
-    repo.append_runtime(project, author, {"synthetic_author_text": text})
-
-    def loader(generation, project_id, author_ref, *, case_id):
-        payload = generation.get_runtime(project_id, author_ref)
-        return AuthorMaterials(
-            case_id,
-            "dialogue",
-            ("НИНА", "ИЛЬЯ"),
-            (
-                AuthorDocument(
-                    "author/gps-clock/dossier.md",
-                    payload["synthetic_author_text"],
-                    "synthetic-sha",
-                    author_ref,
-                ),
-            ),
-            output_language="ru",
-        )
-
-    profile = create_profile(
-        repo, project, model="synthetic-pinned-snapshot", context_limit=1050000, output_limit=65536
-    )
-    command = WritingRunCommand(
-        behavior_profile="existing/1",
-        input_contract="legacy-author-materials/1",
-        run_id=uuid4(),
-        project_id=project,
-        actor_id=repo.actor_id,
-        case_id="gps-clock",
-        author_ref=author,
-        writer_profile_ref=profile.ref,
-        reviewer_profile_ref=profile.ref,
-    )
-    return command, loader, text
-
-
-def run(repo, command, loader, provider, *, repair=False):
-    return WritingService(
-        repo,
-        lambda profile: provider,
-        materials_loader=loader,
-        legacy_offline_transport=provider,
-        gateway_options={"poll_seconds": 0},
-    ).run(command, repair_review_anchors=repair)

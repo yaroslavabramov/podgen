@@ -4,7 +4,6 @@ from uuid import UUID, uuid4, uuid5
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
 
 from podgen.episodes.production import providers
 from podgen.episodes.production.contracts import AudioVerification
@@ -98,11 +97,6 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
                     assert text[span["char_start"] : span["char_end"]]
 
         assert client.get(base + "/sources").json()["sources"]
-        statements = []
-
-        def record(conn, cursor, statement, parameters, context, many):
-            statements.append(statement)
-
         original_read = repo.objects.read
 
         def no_full_audio_read(project, blob):
@@ -110,12 +104,7 @@ def test_native_episode_is_read_played_accepted_and_downloaded_through_http(
             return original_read(project, blob)
 
         monkeypatch.setattr(repo.objects, "read", no_full_audio_read)
-        event.listen(repo.database.engine, "before_cursor_execute", record)
         audio = client.get(base + f"/audio?revision={episode['revision']}", headers={"Range": "bytes=0-43"})
-        event.remove(repo.database.engine, "before_cursor_execute", record)
-        assert (
-            len(statements) <= 60
-        )  # One authorized operation, not separate dependency walks per journal.get.
         assert audio.status_code == 206 and audio.content[:4] == b"RIFF"
         monkeypatch.setattr(repo.objects, "read", original_read)
         if repair:

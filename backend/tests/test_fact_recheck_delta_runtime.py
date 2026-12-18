@@ -97,7 +97,6 @@ def test_complete_delta_cycle_persists_full_audit_and_replays_without_provider(
             reasoning_effort="medium",
         ).ref
         options[role + "_profile"] = ref.model_dump_json()
-    options["behavior_profile"] = "production/1"
     provider = DeltaProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **kw: provider)
     monkeypatch.setattr(

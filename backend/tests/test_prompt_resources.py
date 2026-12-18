@@ -1,22 +1,14 @@
 """One editable component changes only its dependants, including in an installed wheel."""
 
 import hashlib
-import inspect
 import json
-import shutil
-import subprocess
-import textwrap
 
 import pytest
 
-from podgen.domain.contracts.common import ArtifactRef
-from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing import prompts
 from podgen.writing.prompts import composition
 from tests.support.prompt_resources import deployed_python
 from tests.support.prompt_resources import installed_package as installed_package
-from tests.support.writing_evaluation import FakeProvider, run
-from tests.support.writing_evaluation import setup_writer as setup_writer
 
 
 def test_installed_research_brief_and_revision_schema_match_source(installed_package):
@@ -38,18 +30,14 @@ print(json.dumps([dossier.instructions(dossier.CURRENT), verification.schema("ed
 
 SNAPSHOT = """
 import hashlib, json
-from podgen.writing.prompts import load_anchor_repair_instructions, load_instruction_set, role_instructions, role_instructions_for_version
+from podgen.writing.prompts import load_anchor_repair_instructions, load_instruction_set, role_instructions
 active = {}
-history = {}
 for format in ("solo", "dialogue"):
     for stage, prompt in load_instruction_set(format).items():
         assert role_instructions(stage, format) == prompt.body
         active[stage + "/" + format] = dict(version=prompt.version, body=prompt.body)
-        for version in ("whole-episode-a/1", "whole-episode-a/2", "whole-episode-a/3"):
-            body = role_instructions_for_version(stage, format, version=version)
-            history[stage + "/" + format + "/" + version] = hashlib.sha256(body.encode()).hexdigest()
 repair = load_anchor_repair_instructions()
-print(json.dumps(dict(active=active, history=history, repair=dict(version=repair.version, body=repair.body))))
+print(json.dumps(dict(active=active, repair=dict(version=repair.version, body=repair.body))))
 """
 
 
@@ -65,7 +53,6 @@ def test_edit_one_installed_component_changes_only_applicable_bodies(installed_p
         # A real single-file edit, including exact CRLF bytes; no generated files or registration.
         path.write_bytes(original + b"\nSYNTHETIC component edit.\r\n")
         after = deployed_python(target, SNAPSHOT)
-        assert after["history"] == before["history"]
         assert (after["repair"] != before["repair"]) == (component == "anchor-repair")
         for key, old in before["active"].items():
             stage, format = key.split("/")
@@ -78,12 +65,6 @@ def test_edit_one_installed_component_changes_only_applicable_bodies(installed_p
             assert (after["active"][key]["body"] != old["body"]) == affected
             if affected:
                 assert "SYNTHETIC component edit.\r\n" in after["active"][key]["body"]
-        with pytest.raises(subprocess.CalledProcessError):
-            deployed_python(
-                target,
-                f"""from podgen.writing.prompts import role_instructions_for_version
-role_instructions_for_version("review", "solo", version={before["active"]["review/solo"]["version"]!r})""",
-            )
     finally:
         path.write_bytes(original)
     assert deployed_python(target, SNAPSHOT) == before
@@ -105,136 +86,11 @@ def test_content_id_hashes_actual_bytes_and_includes_are_explicit(monkeypatch, t
         prompts.load_role("review", "solo")
 
 
-@pytest.mark.parametrize(
-    "historical_version", [None, "whole-episode-a/1", "whole-episode-a/2", "whole-episode-a/3"]
-)
-def test_installed_resume_and_replay_use_archived_bodies_without_prompt_files(
-    repo, setup_writer, installed_package, tmp_path, monkeypatch, historical_version
-):
-    command, loader, _ = setup_writer
-    if historical_version:
-        from podgen.writing.behavior import BehaviorProfile
-
-        released = BehaviorProfile.instructions
-
-        def recorded_role(profile, stage, format):
-            if stage not in ("draft", "review", "revise"):
-                return released(profile, stage, format)
-            return prompts.RoleInstructions(
-                historical_version,
-                prompts.role_instructions_for_version(stage, format, version=historical_version),
-            )
-
-        monkeypatch.setattr(BehaviorProfile, "instructions", recorded_role)
-        create_run = WritingJournal.create_run
-
-        def legacy_manifest(journal, command, manifest):
-            # Reproduce the old manifest shape before its first immutable persistence.
-            legacy = dict(manifest, role_instructions_version=historical_version)
-            legacy.pop("anchor_repair_instructions", None)
-            return create_run(journal, command, legacy)
-
-        monkeypatch.setattr(WritingJournal, "create_run", legacy_manifest)
-    provider = FakeProvider()
-
-    from podgen.runtime.editorial.invocation.gateway import ModelGateway
-
-    invoke = ModelGateway.invoke
-
-    def interrupt_before_review_count(gateway, invocation, *args, **kwargs):
-        if invocation["stage"] == "review":
-            raise KeyboardInterrupt()
-        return invoke(gateway, invocation, *args, **kwargs)
-
-    with monkeypatch.context() as interruption:
-        interruption.setattr(ModelGateway, "invoke", interrupt_before_review_count)
-        with pytest.raises(KeyboardInterrupt):
-            run(repo, command, loader, provider)
-    journal = WritingJournal(repo, command.project_id)
-    manifest = journal.manifest(command.run_id)
-    assert journal.invocation(command.run_id, "revise") is None
-    target = tmp_path / "deployed"
-    shutil.copytree(installed_package, target)
-    # Neither active nor numbered source packages remain on this deployed host.
-    resource_root = target / "podgen/writing/prompts"
-    for name in ("current", "history"):
-        shutil.rmtree(resource_root / name)
-    config = tmp_path / "resume.json"
-    config.write_text(
-        json.dumps(
-            dict(
-                url=repo.database.engine.url.render_as_string(hide_password=False),
-                objects=str(repo.objects.root),
-                command=command.model_dump(mode="json"),
-            )
-        )
-    )
-    # Ship only the offline provider/loader fixtures to the isolated interpreter, never the checkout.
-    script = """
-import json
-from pathlib import Path
-from podgen.persistence.database import Database
-from podgen.persistence.objects import FileObjectStore
-from podgen.persistence.repository import Repository
-from podgen.runtime.editorial.contracts import WritingRunCommand
-from podgen.runtime.editorial.service import WritingService
-from podgen.runtime.models.contracts import WireReply, ProviderFault
-from podgen.writing.materials import AuthorDocument, AuthorMaterials
-config = json.loads(Path(sys.argv[1]).read_text())
-command = WritingRunCommand.model_validate(config["command"])
-repo = Repository(Database(config["url"]), FileObjectStore(Path(config["objects"])), command.actor_id)
-"""
-    script += inspect.getsource(FakeProvider) + "\n" + textwrap.dedent(inspect.getsource(loader))
-    script += """
-provider = FakeProvider()
-app = WritingService(repo, lambda profile: provider, materials_loader=loader, legacy_offline_transport=provider)
-result = app.run(command)
-assert app.run(command) == result
-assert len(provider.requests) == 2
-print(json.dumps(dict(result=result, requests=provider.requests)))
-"""
-    result = deployed_python(target, script, config)
-    assert result["result"]["status"] == "completed_unaccepted"
-    assert journal.manifest(command.run_id) == manifest
-    for request in result["requests"]:
-        stage = request["metadata"]["podgen_stage"]
-        archived = repo.get(command.project_id, ArtifactRef.model_validate(manifest["prompt_refs"][stage]))
-        assert request["instructions"] == archived.payload["template"]
-        if historical_version:
-            assert (
-                request["instructions"].split(";", 1)[0].removeprefix("Instructions: ") == historical_version
-            )
-        else:
-            assert not request["instructions"].startswith("Instructions: ")
-            assert manifest["role_instructions_versions"][stage].startswith("whole-episode-a/sha256:")
-
-
-@pytest.mark.parametrize("version", ["whole-episode-a/1", "whole-episode-a/2", "whole-episode-a/3"])
-def test_numbered_history_preserves_original_universal_newline_semantics(version, monkeypatch, tmp_path):
-    before = {
-        (stage, format): prompts.role_instructions_for_version(stage, format, version=version)
-        for stage in ("draft", "review", "revise")
-        for format in ("solo", "dialogue")
-    }
-    directory = "v" + version.rsplit("/", 1)[1]
-    shutil.copytree(
-        composition.files("podgen.writing.prompts").joinpath("history", "numbered", directory),
-        tmp_path / "history" / "numbered" / directory,
-    )
-    common = tmp_path / "history" / "numbered" / directory / "common.md"
-    common.write_bytes(common.read_bytes().replace(b"\n", b"\r\n"))
-    monkeypatch.setattr(composition, "files", lambda _: tmp_path)
-    for (stage, format), body in before.items():
-        assert prompts.role_instructions_for_version(stage, format, version=version) == body
-
-
 @pytest.mark.parametrize("stage", ["plan", "plan-review", "plan-revise"])
 @pytest.mark.parametrize("format", ["solo", "dialogue"])
 def test_planning_current_public_api_matches_run_assembly(stage, format):
     assembled = prompts.load_instruction_set(format, include_planning=True)
     assert prompts.role_instructions(stage, format) == assembled[stage].body
-    with pytest.raises(ValueError, match="unknown_historical_writing_role"):
-        prompts.role_instructions_for_version(stage, format, version="whole-episode-a/3")
 
 
 def test_edit_installed_plan_review_only_changes_plan_review_in_both_formats(installed_package):

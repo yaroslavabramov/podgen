@@ -5,17 +5,14 @@ from datetime import datetime, timezone
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.read_authorization import read_operation
 from podgen.runtime.requests.compiler import COMPILER_VERSION
-from podgen.writing.materials import load_author_materials
 
 from . import author_material, run_admission, run_gateway, run_preparation, run_validation
-from .contracts import STAGES, RunFailure, WritingRunCommand
+from .contracts import RunFailure, WritingRunCommand
 from .journal import WritingJournal
 from .planning import execute_planning
 from .planning_checkpoint import result as plan_ready_result
-from .reading_workflow import independent
 from .recovery import RecoveryRequest
 from .run_materials import RunMaterials
-from .stage import execute_stage
 
 
 class WritingService:
@@ -25,15 +22,12 @@ class WritingService:
         provider_factory,
         *,
         gateway_options=None,
-        materials_loader=load_author_materials,
-        legacy_offline_transport=None,
         material_acquirer=None,
     ):
         self.repo, self.provider_factory = repo, provider_factory
-        self.legacy_offline_transport = legacy_offline_transport
         self.gateway_options = gateway_options or {}
         self.generation = repo
-        self.materials = RunMaterials(repo, self.generation, materials_loader, material_acquirer)
+        self.materials = RunMaterials(repo, self.generation, material_acquirer)
 
     def material_resolver(self, command, materials, *, manifest=None):
         return self.materials.resolver(command, materials, manifest=manifest)
@@ -94,7 +88,6 @@ class WritingService:
                     recovery,
                     stop_after_plan=stop_after_plan,
                     max_elapsed_seconds=max_elapsed_seconds,
-                    allow_legacy=self.legacy_offline_transport is not None,
                 )
             if isinstance(run, run_admission.FinishedRun):
                 return run
@@ -103,11 +96,7 @@ class WritingService:
             references = run_validation.validate(
                 command, manifest, materials, compiler_version=COMPILER_VERSION
             )
-            factory = (
-                (lambda _: self.legacy_offline_transport)
-                if command.input_contract == "legacy-author-materials/1"
-                else self.provider_factory
-            )
+            factory = self.provider_factory
 
             def checkpoint_guard():
                 now = datetime.now(timezone.utc)
@@ -187,76 +176,29 @@ class WritingService:
                     checkpoint.mark(journal, "paused", datetime.now(timezone.utc))
                     journal.status(command.run_id, "plan_ready")
                     return run_admission.FinishedRun(plan_ready_result(command, own_plan, totals))
-            if independent(command):
-                from .reading_cycle import execute_reading_cycle
+            from .reading_cycle import execute_reading_cycle
 
-                validated = execute_reading_cycle(
-                    journal=journal,
-                    gateway=gateway,
-                    generation=self.generation,
-                    command=command,
-                    manifest=manifest,
-                    materials=materials,
-                    outputs=outputs,
-                    records=records,
-                    totals=totals,
-                    guard=guard,
-                    own_plan=own_plan,
-                    repair_review_anchors=repair_review_anchors
-                    or command.review_anchor_policy == "bounded-selection-v1",
-                )
-                finished = run_admission.FinishedRun.reviewed(command, validated)
-                journal.status(command.run_id, finished.result["status"], finished.result["failure_code"])
-                return finished
-            finalization = None
-            for stage in STAGES:
-                guard.checkpoint()
-                if stage == "revise" and command.input_contract == "editorial-role-packets/1":
-                    from .finalization import finalization_view, finalize_keep, review_action
-
-                    if review_action(outputs["review"]) == "keep":
-                        ref, record = finalize_keep(journal, command, outputs, records)
-                        records["revise"] = ref.model_dump(mode="json")
-                        finalization = finalization_view(record, ref)
-                        break
-                result = execute_stage(
-                    stage,
-                    journal=journal,
-                    gateway=gateway,
-                    generation=self.generation,
-                    command=command,
-                    manifest=manifest,
-                    materials=materials,
-                    outputs=outputs,
-                    records=records,
-                    totals=totals,
-                    guard=guard,
-                    own_plan=own_plan,
-                    repair_review_anchors=(
-                        repair_review_anchors or command.review_anchor_policy == "bounded-selection-v1"
-                    ),
-                )
-                outputs[stage] = result.output
-                records[stage] = result.ref.model_dump(mode="json")
-                totals["input"] += result.input_tokens
-                totals["output"] += result.output_tokens_or_reservation
-            journal.status(command.run_id, "completed_unaccepted")
+            validated = execute_reading_cycle(
+                journal=journal,
+                gateway=gateway,
+                generation=self.generation,
+                command=command,
+                manifest=manifest,
+                materials=materials,
+                outputs=outputs,
+                records=records,
+                totals=totals,
+                guard=guard,
+                own_plan=own_plan,
+                repair_review_anchors=repair_review_anchors
+                or command.review_anchor_policy == "bounded-selection-v1",
+            )
+            finished = run_admission.FinishedRun.reviewed(command, validated)
+            journal.status(command.run_id, finished.result["status"], finished.result["failure_code"])
+            return finished
         except author_material.NeedsWritingMaterial as stop:
             journal.status(command.run_id, stop.result["status"], stop.result["failure_code"])
             return run_admission.FinishedRun(stop.result)
         except (RunFailure, ContractError) as error:
             journal.status(command.run_id, "needs_attention", error.code)
             raise
-        result = dict(
-            run_id=str(command.run_id),
-            case_id=command.case_id,
-            status="completed_unaccepted",
-            output_refs=records,
-            semantic_acceptance=False,
-            production_ready=False,
-            token_usage_or_reservation=totals,
-        )
-
-        if finalization is not None:
-            result["finalization"] = finalization
-        return run_admission.FinishedRun(result)

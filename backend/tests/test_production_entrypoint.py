@@ -42,7 +42,7 @@ def test_normal_cli_uses_production_own_plan_and_keeps_research_options_out_of_r
         "/tmp/unused-production-test-export",
     ]
     ordinary = parser().parse_args(args)
-    assert ordinary.plan_mode == "own-plan" and ordinary.review_mode == "independent-readings/1"
+    assert ordinary.plan_mode == "own-plan"
     assert ordinary.max_script_revisions == 2
     assert not hasattr(ordinary, "behavior_profile")
     assert {k: getattr(ordinary, k) for k in PRODUCTION_RUN_LIMITS} == PRODUCTION_RUN_LIMITS
@@ -56,14 +56,12 @@ def test_normal_cli_uses_production_own_plan_and_keeps_research_options_out_of_r
         if command == "run":
             assert "--review-mode" not in sub.format_help()
     with pytest.raises(SystemExit):
-        parser().parse_args([*args, "--behavior-profile", "existing/1"])
-    research = parser(research=True).parse_args([*args, "--behavior-profile", "existing/1"])
-    assert research.behavior_profile == "existing/1"
+        parser().parse_args([*args, "--behavior-profile", "production/1"])
     assert ordinary.max_total_input_tokens >= 13 * 65536
     assert ordinary.max_total_output_tokens >= 13 * 24576
 
 
-def test_released_production_is_one_catalog_and_old_missing_command_fields_keep_their_meaning():
+def test_released_production_is_one_catalog_and_omitted_command_fields_keep_their_meaning():
     production = resolve_behavior()
     assert production.name == DEFAULT == PRODUCTION == "production/1"
     assert production.author_plan_handoff == "approved-story/1"
@@ -71,22 +69,6 @@ def test_released_production_is_one_catalog_and_old_missing_command_fields_keep_
     assert production.planning_ending_guidance == "story-resolution/5"
     assert production.reader_schema == "listener-experience/14"
     assert production.verification == "editorial-recheck/3"
-    base = resolve_behavior("existing/1")
-    for fmt in ("solo", "dialogue"):
-        draft = production.instructions("draft", fmt)
-        original = base.instructions("draft", fmt)
-        assert draft != original
-        if fmt == "solo":  # dialogue writing guidance changed with the recorded conversation
-            assert (
-                draft.body.partition("# Write the episode")[0]
-                == original.body.partition("# Write the episode")[0]
-            )
-        for role in ("anchor-repair",):
-            assert production.instructions(role, fmt) == base.instructions(role, fmt)
-        for role in ("reader-review", "fact-review"):
-            assert production.instructions(role, fmt) != base.instructions(role, fmt)
-    for name in ("existing/1",):
-        assert resolve_behavior(name).author_plan_handoff is None
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     old = WritingRunCommand(
         run_id=uuid4(),
@@ -178,7 +160,7 @@ def test_production_reserves_input_and_output_within_context_and_run_limits(monk
             assert [e["event_kind"] for e in journal.events(row)].count("submit_intent") == 1
 
 
-def test_ordinary_cli_run_and_historical_resume_build_the_expected_commands(monkeypatch):
+def test_ordinary_cli_run_builds_the_production_command(monkeypatch):
     from podgen import writing_cli
     from podgen.runtime.editorial.run_configuration import production_command
 
@@ -234,34 +216,10 @@ def test_ordinary_cli_run_and_historical_resume_build_the_expected_commands(monk
         == 0
     )
     current = captured[-1]
-    assert current.behavior_profile == PRODUCTION and current.plan_mode == "own-plan"
+    assert current.plan_mode == "own-plan"
     assert current.review_anchor_policy == "bounded-selection-v1"
     assert current.limits.model_dump(exclude={"schema_version"}) == PRODUCTION_RUN_LIMITS
 
-    historical = WritingRunCommand(
-        run_id=run_id,
-        project_id=project,
-        actor_id=actor,
-        case_id="saved",
-        author_ref=shared,
-        writer_profile_ref=ref,
-        reviewer_profile_ref=ref,
-        input_contract="legacy-author-materials/1",
-    )
-    stored.update(command_payload(historical))
-    assert (
-        "behavior_profile" not in stored
-        and "plan_mode" not in stored
-        and "review_anchor_policy" not in stored
-    )
-    assert (
-        writing_cli.main(
-            [*prefix, "resume", "--run-id", str(run_id), "--export-dir", "/tmp/unused-cli-unit-export"]
-        )
-        == 0
-    )
-    assert command_payload(captured[-1]) == stored
-    assert captured[-1].review_anchor_policy == "strict"
     fresh = WritingRunCommand(
         run_id=run_id,
         project_id=project,
@@ -286,12 +244,7 @@ def test_ordinary_cli_run_and_historical_resume_build_the_expected_commands(monk
     assert production_command(public_python).review_anchor_policy == "bounded-selection-v1"
     assert WritingRunCommand.model_validate(command_payload(public_python)).plan_mode == "own-plan"
     admitted = production_command(fresh)
-    from pydantic import ValidationError
 
-    misleading = fresh.model_copy(update=dict(review_mode="informed-v1"))
-    with pytest.raises(ValidationError, match="editorial_behavior_requires_independent_readings"):
-        production_command(misleading)
-    assert production_command(misleading, frozen_manifest={}) is misleading
     assert admitted.behavior_profile == PRODUCTION and admitted.review_anchor_policy == "bounded-selection-v1"
     assert command_payload(
         production_command(

@@ -84,62 +84,6 @@ class ConfigRefResolver:
             raise ContractError("configuration_subtype_mismatch")
         return revision
 
-    def resolve_for_cell(
-        self,
-        consumer_project,
-        ref,
-        *,
-        expected_kind,
-        role,
-        language,
-        format,
-        duration_seconds,
-        companion_profile_refs=(),
-    ):
-        configuration = self.resolve(consumer_project, ref, expected_kind=expected_kind)
-        projection = self.qualification(consumer_project, ref)
-        companions = {json_text(r) for r in companion_profile_refs}
-        for scope in projection["qualified_scopes"]:
-            for cell in scope["supported_cells"]:
-                interval = cell["duration_interval"]
-                if (
-                    role in cell["roles"]
-                    and language == cell["language"]
-                    and format == cell["format"]
-                    and interval["min_seconds"] <= duration_seconds <= interval["max_seconds"]
-                    and {json_text(r) for r in cell["companion_profile_refs"]} == companions
-                ):
-                    return configuration
-        raise ContractError("profile_not_qualified_for_cell")
-
-    def qualification(self, consumer_project, ref):
-        """Safe backend projection: no raw results, case refs, gold or diagnostic payloads."""
-        repo = self.repo
-        with repo.database.transaction() as tx:
-            row = repo._resolve(tx, consumer_project, ref)
-            records = query(
-                tx,
-                """SELECT a.payload FROM acceptance_records a WHERE a.project_id=:p AND a.subject_id=:r
-                                    AND a.check_kind='profile_qualification' AND a.decision='accepted'
-                                    AND NOT EXISTS(SELECT 1 FROM revocations v WHERE v.project_id=a.project_id
-                                                   AND v.acceptance_record_id=a.record_id)""",
-                p=row["project_id"],
-                r=ref.revision_id,
-            ).mappings()
-            safe_scopes = []
-            for record in records:
-                visible = []
-                for cell in record["payload"]["assessment_scope"]["supported_cells"]:
-                    try:
-                        for companion in cell["companion_profile_refs"]:
-                            repo._resolve(tx, consumer_project, ArtifactRef.model_validate(companion))
-                    except AccessDenied:
-                        continue
-                    visible.append(cell)
-                if visible:
-                    safe_scopes.append(dict(supported_cells=visible))
-            return dict(profile_ref=ref.model_dump(mode="json"), qualified_scopes=safe_scopes)
-
     def read_published_asset(self, consumer_project, ref, asset_sha256, *, role):
         repo = self.repo
         with repo.database.transaction() as tx:

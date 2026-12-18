@@ -61,7 +61,6 @@ def test_full_audit_memory_retains_old_read_without_reexecuting_it_and_replays(
             reasoning_effort="medium",
         ).ref
         options[role + "_profile"] = ref.model_dump_json()
-    options["behavior_profile"] = "production/1"
     provider = AuditProvider()
     monkeypatch.setattr(writing_cli, "OpenAIProvider", lambda *a, **k: provider)
     monkeypatch.setattr(

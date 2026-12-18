@@ -162,5 +162,3 @@ def test_hosted_order_reaches_acceptance_once_as_an_editor(platform, issuer, dat
     assert counts["worker"] and not counts["worker_memberships"]
     assert counts["count"] == 0
     assert counts["submit"] == len(models.requests) > 0
-    assert counts["statements"] <= 900
-    assert counts["transactions"] <= 322

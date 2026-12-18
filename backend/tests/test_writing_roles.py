@@ -11,7 +11,6 @@ from podgen.writing.roles import (
     EditorialFeedback,
     WriteOutput,
     role_instructions,
-    role_instructions_for_version,
 )
 
 
@@ -165,57 +164,3 @@ def test_json_schema_is_closed_and_contains_no_text_length_limit(model):
     }
     encoded = json.dumps(schema, sort_keys=True, ensure_ascii=False).encode()
     assert hashlib.sha256(encoded).hexdigest() == frozen_schema_hashes[model.__name__]
-
-
-@pytest.mark.parametrize(
-    "stage,format,expected_sha256",
-    [
-        ("draft", "solo", "4e18d784d019d454c09ce3e7ec913b3f290e88ac024e8d1ba6a63b16f48a73d4"),
-        ("draft", "dialogue", "1e7b4169cadbc77d2cb95ef0cec65ae4e862cd2b96b83c2aec9a50bab01656fd"),
-        ("review", "solo", "5ce6a27af12e38467fed6fa616e80969c5b1f41c9923a7d5ab31e1044c2200fa"),
-        ("review", "dialogue", "bb60a7fa856cead50e21420fd7c8683bc9aa627059c2adb8273349a12562ed81"),
-        ("revise", "solo", "bc55e39c389569a73dd086667641bb460ea65d4f1c14aad72da8b3da948473c7"),
-        ("revise", "dialogue", "f4b083fe184994a73116f883b992a2de0f4e52b4bb7b9b756166ea2778bc71db"),
-    ],
-)
-def test_archived_v1_instructions_are_byte_identical(stage, format, expected_sha256):
-    text = role_instructions_for_version(stage, format, version="whole-episode-a/1")
-    assert hashlib.sha256(text.encode()).hexdigest() == expected_sha256
-
-
-@pytest.mark.parametrize(
-    "stage,format,expected_sha256",
-    [
-        ("draft", "solo", "58cf539c58a48fffa4ce99fbe7b33b1ef61aaac3fc35c3ed424356df711872a7"),
-        ("draft", "dialogue", "f55d7220ab4ca79a444c342d95199daff71d0eb186042b26312a8bfca21aab01"),
-        ("review", "solo", "070bf397d1de1cf8cfa03430ce3dd5c40cf0b13abaa26064d19f55d831c2a24b"),
-        ("review", "dialogue", "d2b22990b820a7daed1be291beb0dbef6c04e5eef8fa489b77252c3d9e7217f4"),
-        ("revise", "solo", "816d8388b61fa29db5cfdec88b156cc55fd30e7d0f257e4c8a754a49d01aa89e"),
-        ("revise", "dialogue", "6fde2b0cbbc81d99a7f3f502aad402a5e9cf461780209025cbda52fd0a4f9ffa"),
-    ],
-)
-def test_archived_v2_instructions_are_byte_identical(stage, format, expected_sha256):
-    text = role_instructions_for_version(stage, format, version="whole-episode-a/2")
-    assert hashlib.sha256(text.encode()).hexdigest() == expected_sha256
-
-
-@pytest.mark.parametrize("version", ["unpublished", "../v1", None])
-def test_unknown_version_never_falls_back_to_current(version):
-    with pytest.raises(ValueError, match="unknown_writing_instruction_version"):
-        role_instructions_for_version("draft", "solo", version=version)
-
-
-@pytest.mark.parametrize(
-    "stage,format,expected_sha256",
-    [
-        ("draft", "solo", "2fd6ee403e1ea3b4386fc80c1db210d15d848b65b50adc79f2be782a47106d94"),
-        ("draft", "dialogue", "4c46ac69d2f8f789d88ac280ebd40defd3c473fec6a05e0757144f9928872b3a"),
-        ("review", "solo", "8778691b8328f55c89760ec131bce6f2b96006cd996a7bd68fe6444d37728348"),
-        ("review", "dialogue", "2c67377bfd87d423cacd3be745d28582c98f8e3cc621724146da958a174afa37"),
-        ("revise", "solo", "a85e7c071cac4029d903ffa5d46f8e954b4487f2dcfce32c0b184d44a517d043"),
-        ("revise", "dialogue", "1d8c3f19b84bcabcf2e58b2e7b670b24f6415891ba23cec2462cfb321265bf22"),
-    ],
-)
-def test_archived_v3_instructions_are_byte_identical(stage, format, expected_sha256):
-    text = role_instructions_for_version(stage, format, version="whole-episode-a/3")
-    assert hashlib.sha256(text.encode()).hexdigest() == expected_sha256

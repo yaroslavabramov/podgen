@@ -15,15 +15,9 @@ from podgen.writing.revision.replies import offer_replies
 from podgen.writing.revision.sequences import sequence_catalog
 from podgen.writing.revision.targets import model_targets, target_catalog
 
-from .reading_workflow import independent
-
 
 def supports(command):
-    return (
-        independent(command)
-        and command.input_contract == "editorial-role-packets/1"
-        and getattr(command, "writing_strategy", "whole_episode") == "whole_episode"
-    )
+    return getattr(command, "writing_strategy", "whole_episode") == "whole_episode"
 
 
 def enabled(manifest):

@@ -16,7 +16,7 @@ from podgen.runtime.editorial.wire_budget import visible_sizes
 from podgen.writing.projections import CONTRACT
 
 
-def add_commands(sub, *, research=False):
+def add_commands(sub):
     preparation = sub.add_parser("research-materials-prepare")
     preparation.add_argument("--input", type=Path, required=True)
     preparation.add_argument("--out", type=Path, required=True)
@@ -40,11 +40,6 @@ def add_commands(sub, *, research=False):
     preview.add_argument("--shared-ref", required=True)
     preview.add_argument("--fixed-ref")
     preview.add_argument("--case", required=True)
-    from podgen.writing.behavior import NAMES
-
-    if research:
-        preview.set_defaults(_research=True)
-        preview.add_argument("--behavior-profile", choices=NAMES)
     preview.add_argument(
         "--stage",
         choices=[
@@ -188,16 +183,12 @@ def execute(args, repo, wire_ref):
         snapshot = load_preview_snapshot(
             WritingJournal(repo, args.project), generation, args.run_id, args.stage, materials
         )
-        selected_behavior = getattr(args, "behavior_profile", None)
-        if snapshot is None and getattr(args, "_research", False):
-            selected_behavior = selected_behavior or "existing/1"
         body = preview_request(
             args.run_id,
             args.stage,
             profile,
             materials,
             snapshot=snapshot,
-            behavior_profile=selected_behavior,
             plan_editorial_policy=args.plan_editorial_policy,
             reader_response_transport=reader_transport_pin(generation, args.project, args.stage, profile)
             if snapshot is None
@@ -215,7 +206,7 @@ def execute(args, repo, wire_ref):
             if snapshot
             else preview_references(
                 materials,
-                resolve_behavior(selected_behavior).projection,
+                resolve_behavior().projection,
             )
         )
         if references is not None:

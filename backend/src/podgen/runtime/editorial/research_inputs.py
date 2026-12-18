@@ -6,13 +6,13 @@ from itertools import batched
 from typing import Callable
 
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
+from podgen.domain.editorial_staging import AuthorDocument
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_source_reader import SOURCE_REF
 from podgen.research.materials.catalog import AdmissionPrefix
 from podgen.research.materials.contracts import ResearchPacket
 from podgen.research.materials.directory import open_directory
 from podgen.research.materials.sections import partition, source_mapping
-from podgen.writing.materials import AuthorDocument
 
 
 @dataclass(frozen=True)

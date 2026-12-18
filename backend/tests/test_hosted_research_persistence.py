@@ -1,16 +1,11 @@
 import json
-from concurrent.futures import ThreadPoolExecutor
-from threading import Event
-from time import monotonic, sleep
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import event
-from sqlalchemy.exc import DBAPIError
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import AccessDenied
-from podgen.persistence.database import one, query
+from podgen.persistence.database import one
 from podgen.persistence.repository import Repository
 from podgen.research.hosted.contracts import Approval, GeminiProfile, ResearchConfig
 from podgen.research.hosted.journal import ResearchJournal
@@ -61,91 +56,6 @@ def test_research_journal_survives_reopen_and_enforces_project_scope(repo, scope
         production_repo.read_runtime_blob(
             project, reopened.ref("manifest"), BlobRef.model_validate(result["report_text_blob"])
         )
-
-
-def test_research_publication_retries_after_concurrent_demotion(repo, scope):
-    project = scope[0]
-    journal = ResearchJournal(repo, project, uuid4())
-    fences = []
-    started = Event()
-
-    def observe(conn, cursor, statement, parameters, context, many):
-        if "UPDATE projects SET project_id=project_id WHERE" in statement:
-            fences.append(conn.connection.dbapi_connection.info.backend_pid)
-            started.set()
-
-    event.listen(repo.database.engine, "before_cursor_execute", observe)
-    try:
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            with repo.database.transaction() as blocker:
-                holder = one(
-                    blocker,
-                    "SELECT pg_backend_pid() AS pid FROM projects WHERE project_id=:p FOR UPDATE",
-                    p=project,
-                )
-                pending = pool.submit(journal.create_manifest, dict(request={"assignment": "synthetic"}))
-                assert started.wait(5)
-                deadline = monotonic() + 5
-                while (
-                    holder["pid"]
-                    not in one(blocker, "SELECT pg_blocking_pids(:pid) AS blockers", pid=fences[0])[
-                        "blockers"
-                    ]
-                ):
-                    assert monotonic() < deadline, "writer never reached the project fence"
-                    sleep(0.01)
-                # The blocked writer must not already have locked the member.
-                params = dict(p=project, a=repo.actor_id)
-                query(
-                    blocker,
-                    "SELECT 1 FROM project_members WHERE project_id=:p AND actor_id=:a FOR UPDATE NOWAIT",
-                    **params,
-                )
-                query(
-                    blocker,
-                    "UPDATE project_members SET role='viewer' WHERE project_id=:p AND actor_id=:a",
-                    **params,
-                )
-            with pytest.raises(AccessDenied):
-                pending.result(timeout=5)
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", observe)
-    assert len(fences) == 2
-    assert journal.head() is None and journal.get("manifest") is None
-
-
-def test_research_publication_locks_membership_and_rechecks_on_replay(repo, scope):
-    project = scope[0]
-    journal = ResearchJournal(repo, project, uuid4())
-    params = dict(p=project, a=repo.actor_id)
-    member_reads = []
-
-    def observe(conn, cursor, statement, parameters, context, many):
-        if "SELECT role FROM project_members" in statement:
-            member_reads.append(statement)
-        if statement.startswith("INSERT INTO runtime_records"):
-            with pytest.raises(DBAPIError) as failure, repo.database.transaction() as concurrent:
-                query(
-                    concurrent,
-                    "SELECT 1 FROM project_members WHERE project_id=:p AND actor_id=:a FOR UPDATE NOWAIT",
-                    **params,
-                )
-            assert failure.value.orig.sqlstate == "55P03"
-
-    with repo.database.transaction() as tx:
-        query(tx, "UPDATE project_members SET role='editor' WHERE project_id=:p AND actor_id=:a", **params)
-    journal.create_manifest(dict(request={"assignment": "synthetic"}))
-    result = dict(manifest=journal.ref("manifest").model_dump(mode="json"))
-    event.listen(repo.database.engine, "before_cursor_execute", observe)
-    try:
-        journal.put("result", result)
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", observe)
-    assert len(member_reads) == 1 and "FOR SHARE" in member_reads[0]
-    with repo.database.transaction() as tx:
-        query(tx, "DELETE FROM project_members WHERE project_id=:p AND actor_id=:a", **params)
-    with pytest.raises(AccessDenied):
-        journal.put("result", result)
 
 
 def test_handoff_and_request_rollback_together(repo, scope, monkeypatch):

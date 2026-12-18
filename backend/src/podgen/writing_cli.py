@@ -28,7 +28,7 @@ def wire_ref(value, model):
     return model.model_validate(data)
 
 
-def parser(*, research=False):
+def parser():
     root = argparse.ArgumentParser(
         description="Frozen episode writing with independent listener and factual readings"
     )
@@ -77,10 +77,6 @@ def parser(*, research=False):
     run = sub.add_parser("run")
     run.add_argument("--run-id", type=UUID, required=True)
     run.add_argument("--case", required=True)
-    from podgen.writing.behavior import NAMES
-
-    if research:
-        run.add_argument("--behavior-profile", choices=NAMES, default="existing/1")
     run.add_argument("--fixed-plan-input-ref")
 
     run.add_argument(
@@ -90,20 +86,10 @@ def parser(*, research=False):
     )
     run.add_argument("--writer-profile", required=True)
     run.add_argument("--reviewer-profile", required=True)
-    run.add_argument(
-        "--plan-mode", choices=["fixed-plan", "own-plan"], default="fixed-plan" if research else "own-plan"
-    )
+    run.add_argument("--plan-mode", choices=["fixed-plan", "own-plan"], default="own-plan")
     run.add_argument("--planner-profile")
     run.add_argument("--plan-reviewer-profile")
     run.add_argument("--max-plan-revisions", type=int, choices=[0, 1], default=1)
-    if research:
-        run.add_argument(
-            "--review-mode",
-            choices=["informed-v1", "independent-readings/1"],
-            default="independent-readings/1",
-        )
-    else:
-        run.set_defaults(review_mode="independent-readings/1")
     run.add_argument("--max-script-revisions", type=int, choices=[0, 1, 2], default=2)
     run.add_argument("--initial-script-ref", help="Saved complete script RuntimeRef JSON or @file")
     run.add_argument("--repeat-index", type=int, default=0)
@@ -112,22 +98,22 @@ def parser(*, research=False):
     run.add_argument(
         "--max-total-input-tokens",
         type=int,
-        default=196608 if research else PRODUCTION_RUN_LIMITS["max_total_input_tokens"],
+        default=PRODUCTION_RUN_LIMITS["max_total_input_tokens"],
     )
     run.add_argument(
         "--max-total-output-tokens",
         type=int,
-        default=131072 if research else PRODUCTION_RUN_LIMITS["max_total_output_tokens"],
+        default=PRODUCTION_RUN_LIMITS["max_total_output_tokens"],
     )
     run.add_argument(
         "--max-elapsed-seconds",
         type=int,
-        default=7200 if research else PRODUCTION_RUN_LIMITS["max_elapsed_seconds"],
+        default=PRODUCTION_RUN_LIMITS["max_elapsed_seconds"],
     )
     run.add_argument(
         "--review-anchor-policy",
         choices=["strict", "bounded-selection-v1"],
-        default="strict" if research else "bounded-selection-v1",
+        default="bounded-selection-v1",
     )
     run.add_argument("--export-dir", type=Path, required=True)
     from podgen.runtime.evaluation.source_result_recovery_cli import add_command as add_source_recovery
@@ -157,7 +143,7 @@ def parser(*, research=False):
     from podgen.editorial_cli import add_commands
     from podgen.runtime.evaluation.planning_continuation.cli import add_command
 
-    add_commands(sub, research=research)
+    add_commands(sub)
     continuation = add_command(sub)
     from podgen.runtime.evaluation.editorial_continuation.cli import add_command as add_editorial_continuation
 
@@ -172,8 +158,8 @@ def parser(*, research=False):
 
 
 @text_projections()
-def main(argv=None, *, research=False):
-    args = parser(research=research).parse_args(argv)
+def main(argv=None):
+    args = parser().parse_args(argv)
     if args.env_file:
         from dotenv import load_dotenv
 
@@ -256,9 +242,7 @@ def main(argv=None, *, research=False):
         journal = WritingJournal(repo, args.project)
         if args.command == "resume":
             data = journal.manifest(args.run_id)["command"]
-            command = WritingRunCommand.model_validate(
-                {"input_contract": "legacy-author-materials/1", "review_mode": "informed-v1", **data}
-            )
+            command = WritingRunCommand.model_validate(data)
         elif args.command == "continue-editorial":
             from podgen.runtime.evaluation.editorial_continuation.cli import command_for, prepare
 
@@ -281,7 +265,6 @@ def main(argv=None, *, research=False):
                 project_id=args.project,
                 actor_id=args.actor,
                 case_id=args.case,
-                behavior_profile=getattr(args, "behavior_profile", "production/1"),
                 fixed_plan_input_ref=wire_ref(args.fixed_plan_input_ref, RuntimeRef)
                 if args.fixed_plan_input_ref
                 else None,
@@ -296,7 +279,6 @@ def main(argv=None, *, research=False):
                 if args.plan_reviewer_profile
                 else None,
                 max_plan_revisions=args.max_plan_revisions,
-                review_mode=args.review_mode,
                 max_script_revisions=args.max_script_revisions,
                 initial_script_ref=wire_ref(args.initial_script_ref, RuntimeRef)
                 if args.initial_script_ref

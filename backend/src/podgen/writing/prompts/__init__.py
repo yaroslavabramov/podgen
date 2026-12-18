@@ -7,7 +7,6 @@ from . import composition
 
 Stage = Literal["draft", "review", "revise", "plan", "plan-review", "plan-revise"]
 Format = Literal["solo", "dialogue"]
-_HISTORICAL = {"whole-episode-a/1": "v1", "whole-episode-a/2": "v2", "whole-episode-a/3": "v3"}
 
 
 @dataclass(frozen=True)
@@ -36,19 +35,6 @@ def load_anchor_repair_instructions():
 
 def role_instructions(stage: Stage, format: Format):
     return load_role(stage, format).body
-
-
-def role_instructions_for_version(stage: Stage, format: Format, *, version: str):
-    if stage not in ("draft", "review", "revise") or format not in ("solo", "dialogue"):
-        raise ValueError("unknown_historical_writing_role")
-    if version not in _HISTORICAL:
-        raise ValueError(f"unknown_writing_instruction_version: {version!r}")
-    prefix = "numbered/" + _HISTORICAL[version] + "/"
-    parts = [
-        composition.read(prefix + name + ".md", historical=True).replace("\r\n", "\n").replace("\r", "\n")
-        for name in ("common", format, stage)
-    ]
-    return f"Instructions: {version}; stage={stage}; format={format}\n\n" + "\n\n".join(parts)
 
 
 def load_reading_instructions(stage):

@@ -18,7 +18,7 @@ from podgen.writing.projection_versions import manifest_version
 from podgen.writing.reading_audit.registry import from_manifest as audit_from_manifest
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
-from .reading_workflow import VERSION, independent
+from .reading_workflow import VERSION
 from .role_schema import stage_schema
 from .workflow import stages_for
 
@@ -41,7 +41,7 @@ def validate(command, manifest, materials, *, compiler_version):
     audit_from_manifest(manifest)
     planning_contract = planning_from_manifest(manifest)
     plan_review_version = schema_version_from_manifest(manifest)
-    if independent(command) and manifest.get("review_workflow") != VERSION:
+    if manifest.get("review_workflow") != VERSION:
         raise ContractError("review_workflow_changed")
     if manifest["compiler_version"] != compiler_version:
         raise ContractError("compiler_version_changed")

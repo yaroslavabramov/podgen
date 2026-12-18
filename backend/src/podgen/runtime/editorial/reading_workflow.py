@@ -26,10 +26,6 @@ ALL_READING_STAGES = reading_stages(3)[1:]
 REVISION_STAGES = tuple(stage for stage in ALL_READING_STAGES if base_stage(stage) == "revise")
 
 
-def independent(command):
-    return command.review_mode == VERSION
-
-
 def is_reading(stage):
     return stage == "review" or base_stage(stage) in BASES
 

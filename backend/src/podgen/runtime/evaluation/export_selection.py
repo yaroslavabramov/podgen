@@ -7,7 +7,6 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.private_journal.archive import ExecutionArchiveAdapter
 from podgen.persistence.private_journal.archive_pages import authorize_attempts
-from podgen.runtime.editorial.contracts import STAGES
 from podgen.runtime.requests.source_tool_contract import applies, from_manifest
 
 
@@ -31,7 +30,7 @@ class ExportSelection:
         )
         self._remember([self.manifest_ref.model_dump(mode="json")])
         self.manifest_value = journal.manifest(run_id)
-        self.stages = self.manifest_value.get("stages", STAGES)
+        self.stages = self.manifest_value["stages"]
         self.by_stage = journal.attempts_many(run_id, self.stages)
         self.attempt_rows = [row for stage in self.stages for row in self.by_stage[stage]]
         self.records = {self.manifest_ref: self.manifest_value}

@@ -71,9 +71,7 @@ class WritingRunCommand(Contract):
     project_id: UUID
     actor_id: UUID
     case_id: str = Field(min_length=1)
-    input_contract: Literal["editorial-role-packets/1", "legacy-author-materials/1"] = (
-        "editorial-role-packets/1"
-    )
+    input_contract: Literal["editorial-role-packets/1"] = "editorial-role-packets/1"
     fixed_plan_input_ref: RuntimeRef | None = None
     author_ref: RuntimeRef
     writer_profile_ref: ArtifactRef
@@ -82,7 +80,7 @@ class WritingRunCommand(Contract):
     planner_profile_ref: ArtifactRef | None = None
     plan_reviewer_profile_ref: ArtifactRef | None = None
     max_plan_revisions: Literal[0, 1] = 1
-    review_mode: Literal["informed-v1", "independent-readings/1"] = "independent-readings/1"
+    review_mode: Literal["independent-readings/1"] = "independent-readings/1"
     max_script_revisions: Literal[0, 1, 2] = 2
     behavior_profile: ProfileName | None = None
     initial_script_ref: RuntimeRef | None = None
@@ -105,12 +103,6 @@ class WritingRunCommand(Contract):
     @model_validator(mode="before")
     @classmethod
     def restore_or_infer_workflow(cls, value):
-        if (
-            isinstance(value, dict)
-            and value.get("input_contract") == "legacy-author-materials/1"
-            and "review_mode" not in value
-        ):
-            value = {**value, "review_mode": "informed-v1"}
         # An omitted mode in archived fixed-plan commands has no planning profiles.
         # A new programmatic request supplying both planners can select own-plan unambiguously.
         if (
@@ -204,10 +196,6 @@ class WritingRunCommand(Contract):
             self.planner_profile_ref is not None or self.plan_reviewer_profile_ref is not None
         ):
             raise ValueError("planning_profiles_require_own_plan")
-        if self.review_mode == "informed-v1" and self.initial_script_ref is not None:
-            raise ValueError("initial_script_requires_independent_readings")
-        if self.review_mode != "informed-v1" and self.input_contract != "editorial-role-packets/1":
-            raise ValueError("independent_readings_require_editorial_inputs")
         if self.initial_script_ref is not None and self.plan_mode == "own-plan":
             raise ValueError("initial_script_does_not_require_new_plan")
         if self.behavior_profile == PRODUCTION and (
@@ -244,17 +232,8 @@ def command_payload(command):
             "editorial_additional_output_tokens",
         ):
             payload.pop(field)
-    if command.review_mode == "informed-v1":
-        for field in ("review_mode", "max_script_revisions", "initial_script_ref"):
-            payload.pop(field)
     if command.review_anchor_policy == "strict":
         payload.pop("review_anchor_policy")
-    if command.input_contract == "legacy-author-materials/1":
-        payload.pop("input_contract")
-        payload.pop("fixed_plan_input_ref")
-    if command.plan_mode == "own-plan" and command.input_contract == "legacy-author-materials/1":
-        # The broad root is a selector, not a source dependency: its plan must not enter the read closure.
-        payload["author_ref"] = {"selector": "staged-author", "record_id": str(command.author_ref.record_id)}
     if command.plan_mode == "fixed-plan":
         for field in ("plan_mode", "planner_profile_ref", "plan_reviewer_profile_ref", "max_plan_revisions"):
             payload.pop(field)

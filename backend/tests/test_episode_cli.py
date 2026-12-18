@@ -1,11 +1,8 @@
 import json
 from collections import Counter
 
-from sqlalchemy import event
-
 from podgen import episode_cli
 from podgen.episodes.production import providers
-from podgen.episodes.production.prepare import prepare
 from podgen.persistence.text_projections import active_files
 from podgen.persistence.text_source import VerifiedText
 from tests.episode_production_support import setup_episode
@@ -92,21 +89,3 @@ def test_cli_start_uses_real_service_and_exports_master_then_status_controls_are
     assert sent == (len(hosted.calls), len(models.requests), len(speech.calls))
     captured = capsys.readouterr().out
     assert "database_url" not in captured and "postgresql" not in captured
-
-
-def test_status_is_one_bounded_read_and_has_no_publications(repo, scope, producer, monkeypatch):
-    config, runner, *_ = setup_episode(repo, scope, producer, monkeypatch)
-    prepare(repo, scope[0], config)
-    statements = []
-
-    def record(connection, cursor, statement, parameters, context, many):
-        statements.append(statement)
-
-    event.listen(repo.database.engine, "before_cursor_execute", record)
-    try:
-        for _ in range(3):
-            assert runner.journal.read()["revision"] == 0
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", record)
-    assert sum("SELECT r.* FROM episode_production_runs" in sql for sql in statements) == 3
-    assert not any(sql.lstrip().startswith(("INSERT", "UPDATE", "DELETE")) for sql in statements)

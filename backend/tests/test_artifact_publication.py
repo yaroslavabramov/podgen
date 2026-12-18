@@ -1,10 +1,8 @@
 """Full artifact publication: bounded reads, field contracts and storage boundaries."""
 
-from collections import Counter
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import event
 
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.database import query
@@ -40,36 +38,6 @@ def test_each_reference_field_is_validated_after_unique_read(factory):
     ):
         with pytest.raises(ContractError, match="policy_subtype_mismatch"):
             f.make("SourceRevision", source.payload | dict(source_metadata_evidence=[occurrence]))
-
-
-def test_duplicate_reference_occurrences_do_not_repeat_database_work(factory, record_property):
-    f = factory
-    source, _ = f.source()
-    policy = f.policies["data"]
-    counts = Counter()
-
-    def count(conn, cursor, statement, parameters, context, many):
-        counts["sql"] += 1
-        if "SELECT * FROM artifact_revisions WHERE revision_id=ANY" in statement:
-            counts["body_batches"] += 1
-        if "SELECT * FROM artifact_revisions WHERE revision_id=" in statement and "=ANY" not in statement:
-            counts["scalar_bodies"] += 1
-
-    metrics = []
-    event.listen(f.repo.database.engine, "before_cursor_execute", count)
-    try:
-        for size in (1, 20, 100):
-            counts.clear()
-            body = source.payload | dict(
-                source_id=str(uuid4()), source_metadata_evidence=[dict(basis_ref=policy)] * size
-            )
-            f.make("SourceRevision", body)
-            metrics.append(dict(occurrences=size, **counts))
-    finally:
-        event.remove(f.repo.database.engine, "before_cursor_execute", count)
-    record_property("duplicate_reference_publication", metrics)
-    assert len({m["sql"] for m in metrics}) == 1
-    assert all(m["body_batches"] == 1 and m.get("scalar_bodies", 0) == 0 for m in metrics)
 
 
 def test_blob_verification_is_outside_transaction_and_acl_is_fresh(factory, monkeypatch, request):

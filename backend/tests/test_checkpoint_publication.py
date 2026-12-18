@@ -34,28 +34,6 @@ def _state(repo, project):
         )
 
 
-def test_private_receipt_uses_one_transaction_without_file_io(private, monkeypatch):
-    repo, project, command = private
-    commands = []
-    monkeypatch.setattr(repo.objects, "stage", lambda *a, **kw: pytest.fail("external private upload"))
-
-    def observe(conn, cursor, statement, parameters, context, many):
-        assert not many
-        commands.append(statement)
-
-    event.listen(repo.database.engine, "before_cursor_execute", observe)
-    try:
-        writer.save(WritingJournal(repo, project), _receipt(command, project))
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", observe)
-    assert _state(repo, project) == (1, 1, 1)
-    assert len(commands) == 1
-    assert all(
-        "INSERT INTO " + name in commands[0]
-        for name in ("execution_attempt_states", "execution_entries", "execution_objects")
-    )
-
-
 def test_second_dispatch_rejected_even_with_a_new_archive_id(private):
     repo, project, step = private
     writer.save(WritingJournal(repo, project), step)

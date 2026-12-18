@@ -160,7 +160,6 @@ class ReadingProvider:
 
 def setup_review(dataset, directory, monkeypatch):
     prefix, common, _, _, _ = prepare(dataset, "snow-pump", directory, monkeypatch)
-    common.pop("review_mode")  # Exercise the ordinary default, not a special review harness.
     script = json.loads((FIXTURES / "scripts/snow-draft.json").read_text())
     source, ref = directory / "script.json", directory / "script-ref.json"
     source.write_text(json.dumps(script, ensure_ascii=False))

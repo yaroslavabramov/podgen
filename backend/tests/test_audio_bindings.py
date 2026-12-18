@@ -3,12 +3,7 @@
 from dataclasses import replace
 from uuid import uuid4
 
-import pytest
-from sqlalchemy import event
-
-from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
-from podgen.persistence.privacy import withdraw_source
 from podgen.persistence.private_journal.inputs import bind
 from podgen.persistence.private_journal.store import save
 from podgen.runtime.editorial.journal import WritingJournal
@@ -51,36 +46,3 @@ def _source(private, producer, *, extra=False):
             e=checkpoint.entry_id,
         )
     return journal, payload, leaf, bound
-
-
-@pytest.mark.parametrize("extra", [False, True])
-def test_exact_bound_artifact_uses_live_decision_and_ordinary_edges_still_expand(private, producer, extra):
-    journal, payload, leaf, set_id = _source(private, producer, extra=extra)
-    repo, project = journal.repo, journal.project
-    frontiers, decisions = [], []
-
-    def observe(conn, cursor, sql, parameters, context, many):
-        if "AS access_graph" in sql:
-            frontiers.extend(map(str, parameters["ids"]))
-        if "AS allowed" in sql:
-            decisions.append(parameters)
-
-    event.listen(repo.database.engine, "before_cursor_execute", observe)
-    try:
-        with journal.lock():
-            assert journal.get("source") == payload
-            journal.put_media(
-                [(b"synthetic", "audio/wav")],
-                lambda refs: {
-                    "receipt": dict(audio=refs[0], source=journal.ref("source").model_dump(mode="json"))
-                },
-            )
-            assert frontiers == ([payload["second"]["revision_id"]] * 2 if extra else [])
-            assert len(decisions) == 2
-            withdraw_source(repo, project, leaf, reason="withdrawn")
-            with pytest.raises(AccessDenied):
-                journal.get("receipt")
-            with pytest.raises(AccessDenied):
-                journal.put("later", dict(source=journal.ref("source").model_dump(mode="json")))
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", observe)

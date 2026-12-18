@@ -9,12 +9,12 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.domain.editorial_staging import AuthorDocument
 from podgen.research.materials.contracts import ResearchPacket, ResearchSource
 from podgen.research.materials.sections import partition, source_mapping
 from podgen.runtime.editorial.research_inputs import ResearchMaterials
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.editorial_contract import Assignment, SourceDocument
-from podgen.writing.materials import AuthorDocument
 from podgen.writing.source_tools import SourceCorpus
 from tests.own_plan_provider import proposal
 

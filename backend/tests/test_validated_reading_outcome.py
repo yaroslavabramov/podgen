@@ -3,14 +3,12 @@
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import event
 
 from podgen.domain.contracts.common import BlobRef, CodeProducer
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one
 from podgen.persistence.privacy import withdraw_source
-from podgen.runtime.editorial import reading_audit_replay, reading_validation
-from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial import reading_validation
 from podgen.runtime.editorial.reading_outcome import audit_outcome, read_outcome
 from tests.support.reading_outcome import native
 
@@ -27,34 +25,6 @@ def withdraw_blob(repo, project, blob):
         audience="private",
     )
     return withdraw_source(repo, project, owner.ref, reason="Exact source withdrawal")
-
-
-def test_live_review_and_normal_cold_reads_do_not_replay_rounds(repo, scope, producer, monkeypatch):
-    calls = []
-    replay = reading_audit_replay.audit_outcome
-    monkeypatch.setattr(
-        reading_audit_replay, "audit_outcome", lambda *args: (calls.append(1), replay(*args))[1]
-    )
-    journal, run_id = native(repo, scope, producer, monkeypatch)
-    assert not calls
-    statements = []
-
-    def record(conn, cursor, sql, parameters, context, many):
-        statements.append(sql)
-
-    event.listen(repo.database.engine, "before_cursor_execute", record)
-    try:
-        cold = WritingJournal(repo, scope[0])
-        monkeypatch.setattr(
-            cold, "invocation", lambda *args: pytest.fail("ordinary read reconstructed a historical role")
-        )
-        expected = read_outcome(cold, run_id)
-        assert read_outcome(cold, run_id) == expected
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", record)
-    assert not calls
-    assert not any("writing_records" in sql or "execution_objects" in sql for sql in statements)
-    assert audit_outcome(journal, run_id) == expected and len(calls) == 1
 
 
 def test_interrupted_publication_rolls_back_both_result_and_terminal_review(

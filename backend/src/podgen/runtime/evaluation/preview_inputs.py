@@ -1,8 +1,6 @@
 """Admit only stage inputs that the ordinary runner can supply."""
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.finalization import review_action
 from podgen.runtime.editorial.reading_workflow import ALL_READING_STAGES, BASES, REVISION_STAGES, base_stage
 from podgen.writing import plan_editing
 from podgen.writing import story_planning as story
@@ -118,14 +116,6 @@ def validate_preview_snapshots(
         review = model.model_validate(inputs["feedback"])
         if stage != "anchor-repair" and review.reading_mode != "informed":
             raise ContractError("preview_review_access_mode_mismatch")
-        if stage == "revise":
-            review.validate_against(WriteOutput.model_validate(inputs["draft"]))
-            try:
-                action = review_action(inputs["feedback"])
-            except RunFailure as error:
-                raise ContractError(error.code) from None
-            if action != "revise":
-                raise ContractError("preview_revision_not_required")
 
     for field, mode in (("reader_feedback", "script_only"), ("fact_feedback", "informed")):
         if inputs.get(field) is not None:

@@ -5,19 +5,19 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
-from podgen.research_writing_cli import main as research_main
 from podgen.runtime.editorial.request_payload import request_payload
+from podgen.writing_cli import main as writing_main
 from tests.editorial_boundary import inject_reviewed_leaks
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
 def invoke(prefix, command, **options):
-    """Replay explicit historical/synthetic cases through the isolated research entrypoint."""
+    """Run the ordinary writing CLI."""
     args = [*prefix, command]
     for key, value in options.items():
         args.extend(["--" + key.replace("_", "-"), str(value)])
-    return research_main(args)
+    return writing_main(args)
 
 
 def prepare(dataset, case, directory, monkeypatch, *, contaminated=False):
@@ -36,8 +36,7 @@ def prepare(dataset, case, directory, monkeypatch, *, contaminated=False):
         invoke(prefix, "editorial-import", input=directory / "shared.json", source_map=mapping, out=ref) == 0
     )
     common = dict(
-        behavior_profile="existing/1",
-        review_mode="informed-v1",
+        plan_mode="fixed-plan",
         run_id=uuid4(),
         case=case,
         author_ref="@" + str(ref),

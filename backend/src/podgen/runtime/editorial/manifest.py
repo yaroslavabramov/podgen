@@ -40,7 +40,7 @@ from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
 from .contracts import command_payload
 from .manifest_prompts import publish_prompts
 from .profiles import load_profiles
-from .reading_workflow import VERSION, base_stage, independent
+from .reading_workflow import VERSION, base_stage
 from .role_schema import stage_schema
 from .script_revision import schemas as revision_schemas
 from .script_revision import supports as supports_revision
@@ -99,7 +99,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         base = base_stage(stage)
         if stage == "reader-review":
             reader_response_transport = reader_transport.pin(generation, command.project_id, stage, profile)
-        if independent(command) and base in ("reader-review", "fact-review", "revise"):
+        if base in ("reader-review", "fact-review", "revise"):
             role = "dual-revise" if base == "revise" else base
             if base == "reader-review" and stage != base and behavior.verification:
                 role = "revision-verification"
@@ -138,7 +138,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             planning_ending_guidance=behavior.planning_ending_guidance if editorial else None,
             planning_output_contract=planning_contract,
             **({"revision_verification_contract": behavior.verification} if behavior.verification else {}),
-            reader_schema_version=reader_version if independent(command) else None,
+            reader_schema_version=reader_version,
             fact_schema_version=behavior.fact_schema if revised else None,
             reading_audit_consistency_contract=CONSISTENCY_VERSION if behavior.reading_audit else None,
         )
@@ -237,21 +237,20 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         manifest["craft_reference"] = reference
     if references is not None:
         manifest[CATALOG_KEY] = references.as_payload()
-    if independent(command) and command.initial_script_ref is not None:
+    if command.initial_script_ref is not None:
         from .script_import import load_script
 
         script = load_script(repo, command.project_id, command.initial_script_ref, materials.speaker_labels)
         manifest["initial_script_hash"] = materials_hash(script)
-    if independent(command):
-        if behavior.reading_audience_from_brief:
-            manifest["reading_audience"] = behavior.audience(materials.packet.assignment)
-        manifest["reader_review_schema_version"] = reader_version
-        manifest["review_workflow"] = VERSION
-        if behavior.reading_audit:
-            manifest["reading_audit_contract"] = behavior.reading_audit
-            manifest[CONSISTENCY_KEY] = CONSISTENCY_VERSION
-            manifest[MEMORY_KEY] = MEMORY_VERSION
-            manifest[EVIDENCE_KEY] = EVIDENCE_VERSION
+    if behavior.reading_audience_from_brief:
+        manifest["reading_audience"] = behavior.audience(materials.packet.assignment)
+    manifest["reader_review_schema_version"] = reader_version
+    manifest["review_workflow"] = VERSION
+    if behavior.reading_audit:
+        manifest["reading_audit_contract"] = behavior.reading_audit
+        manifest[CONSISTENCY_KEY] = CONSISTENCY_VERSION
+        manifest[MEMORY_KEY] = MEMORY_VERSION
+        manifest[EVIDENCE_KEY] = EVIDENCE_VERSION
     if editorial and behavior.name == "production/1":
         from podgen.domain import cost_budget
 

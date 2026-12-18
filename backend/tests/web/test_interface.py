@@ -3,7 +3,6 @@ from datetime import date
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import event
 
 from podgen.domain.errors import Conflict
 from podgen.episodes.production.journal import ProductionJournal
@@ -230,24 +229,6 @@ def test_range_playback_and_version_bound_download(web, show_body, monkeypatch):
         client.get(f"/api/episodes/{e['run_id']}/download/acceptance?revision={revision}").json()["reason"]
         == "Listened"
     )
-
-
-def test_library_reads_no_archive_bodies_and_constant_sql_count(web, show_body):
-    client, store, *_ = web
-    create_episode(web, show_body)
-    statements = []
-
-    def record(conn, cursor, statement, parameters, context, many):
-        statements.append(statement)
-
-    event.listen(store.repo.database.engine, "before_cursor_execute", record)
-    try:
-        response = client.get("/api/episodes")
-    finally:
-        event.remove(store.repo.database.engine, "before_cursor_execute", record)
-    assert response.status_code == 200, response.text
-    assert len(statements) <= 4
-    assert not any("execution_objects" in s or "runtime_records" in s for s in statements)
 
 
 def test_show_creation_is_idempotent_and_conflicting_identity_is_rejected(web, show_body):

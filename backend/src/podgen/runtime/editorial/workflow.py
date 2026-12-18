@@ -4,8 +4,8 @@ from podgen.writing import plan_editing
 from podgen.writing.projection_versions import V1
 from podgen.writing.roles import EditorialFeedback, WriteOutput
 
-from .contracts import ALL_STAGES, PLANNING_STAGES, STAGES
-from .reading_workflow import base_stage, independent, reading_stages
+from .contracts import PLANNING_STAGES
+from .reading_workflow import base_stage, reading_stages
 
 
 def stages_for(command):
@@ -18,15 +18,13 @@ def stages_for(command):
             continuation=command.planning_parent_run_id is not None, policy=command.plan_editorial_policy
         )
         ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
-        return (*planning, *(reading_stages(ceiling) if independent(command) else STAGES))
-    if command.planning_parent_run_id is not None:
-        writing = reading_stages(command.max_script_revisions) if independent(command) else STAGES
-        return ("plan-revise", "plan-review-revised", *writing)
-    if independent(command):
-        planning = PLANNING_STAGES if command.plan_mode == "own-plan" else ()
-        ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
         return (*planning, *reading_stages(ceiling))
-    return ALL_STAGES if command.plan_mode == "own-plan" else STAGES
+    if command.planning_parent_run_id is not None:
+        writing = reading_stages(command.max_script_revisions)
+        return ("plan-revise", "plan-review-revised", *writing)
+    planning = PLANNING_STAGES if command.plan_mode == "own-plan" else ()
+    ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
+    return (*planning, *reading_stages(ceiling))
 
 
 def profile_for(command, stage):

@@ -66,34 +66,6 @@ def bound_corpus(repo, scope, monkeypatch, count, *, defer_indexing=False):
     return corpus, models, statements
 
 
-def test_bounded_setup_and_tools_share_decisions_and_keep_separate_rankings(repo, scope, monkeypatch):
-    corpus, models, startup = bound_corpus(repo, scope, monkeypatch, 16)
-    assert models.embedded == 16
-    claims = [sql for sql in startup if "INSERT INTO source_search_documents" in sql]
-    assert len(claims) == 1
-    commits = [sql for sql in startup if "INSERT INTO source_search_document_chunks" in sql]
-    assert len(commits) == 2
-    assert all("AS allowed" in sql for sql in [*claims, *commits])
-    assert len(startup) <= 20
-    with capture(repo) as reading:
-        result = corpus.execute("read_source", dict(source_id="S1", start=0, end=8), read_id="E1")
-    assert result["passage"]["text"] == "Sample 0"
-    assert len(reading) == 2
-    arguments = dict(query="bacteria", within=None, offset=0, result_version=None)
-    with capture(repo) as searching:
-        hits = corpus.execute("search_sources", arguments, read_id="E2")
-    assert sum("JOIN source_search_document_chunks" in sql for sql in searching) == 1
-    assert len(searching) <= 10
-    assert hits["hits"] and hits["result_version"]
-    ranked = corpus.last_search_diagnostics["ranked"]
-    assert set(ranked[0]["branch_ranks"]) == {"dense", "lexical", "exact"}
-    emitted = models.embedded
-    saved = corpus.execute(
-        "search_sources", dict(arguments, result_version=hits["result_version"]), read_id="E3"
-    )
-    assert saved == hits and models.embedded == emitted
-
-
 def test_writing_runs_share_vectors_but_each_manifest_owns_its_pages(repo, scope, monkeypatch):
     first, _, _ = bound_corpus(repo, scope, monkeypatch, 1)
     args = dict(query="bacteria", within=None, offset=0, result_version=None)

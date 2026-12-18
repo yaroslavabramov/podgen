@@ -3,13 +3,11 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.domain.contracts.common import ArtifactRef, HumanProducer
-from podgen.domain.contracts.runtime import AcceptanceRecord, PublishedAsset
+from podgen.domain.contracts.common import ArtifactRef
+from podgen.domain.contracts.runtime import PublishedAsset
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.catalog import ConfigRefResolver
 from podgen.persistence.database import query
-from podgen.persistence.decisions import AcceptanceLedger
-from podgen.persistence.repository import timestamp
 from tests.support.catalog import catalog as catalog
 
 
@@ -70,125 +68,6 @@ def test_private_custom_voice_is_not_catalog_publishable(catalog):
         )
 
 
-def test_safe_projection_and_explicit_audition_asset(catalog):
-    f, tenant = catalog
-    resolver = ConfigRefResolver(f.repo)
-    data = ArtifactRef.model_validate(f.policies["data"])
-    resolver.publish(f.project, data, [tenant])
-    blob = f.repo.save_blob(f.project, io.BytesIO(b"TEST ONLY: no real audition"), "audio/test-only")
-    publication = resolver.publish(
-        f.project,
-        f.model.ref,
-        [tenant],
-        published_assets=[
-            PublishedAsset(blob_ref=blob, media_metadata={"test_data": True}, allowed_roles=["evaluator"])
-        ],
-    )
-    report = f.make(
-        "CapabilityReport",
-        dict(
-            profile_ref=f.model.ref.model_dump(mode="json"),
-            tested_configuration_fingerprint=f.model.content_hash,
-            adapter_version="test-v1",
-            checks=[
-                dict(capability="test-only", expected=True, observed=True, outcome="pass", diagnostic_refs=[])
-            ],
-            observed_limits={},
-            probe_run_ids=[],
-            probe_invocation_ids=[],
-            limitations=["SYNTHETIC; not a real model test"],
-        ),
-    )
-    record = AcceptanceRecord(
-        record_id=uuid4(),
-        subject_ref=f.model.ref,
-        check_kind="profile_qualification",
-        decision="accepted",
-        policy_ref=f.bundle.ref,
-        reviewed_input_refs=[report.ref, f.evaluation_result(f.model).ref],
-        assessment_scope=dict(
-            supported_cells=[
-                dict(
-                    roles=["writer"],
-                    language="ru",
-                    format="dialogue",
-                    duration_interval=dict(min_seconds=60, max_seconds=60),
-                    companion_profile_refs=[],
-                )
-            ]
-        ),
-        findings=[],
-        reviewer_ref=HumanProducer(kind="human_review", review_session_id=uuid4(), rater_id=f.repo.actor_id),
-        created_at=timestamp(),
-    )
-    AcceptanceLedger(f.repo).append(f.project, record)
-    assert (
-        resolver.resolve_for_cell(
-            tenant,
-            f.model.ref,
-            expected_kind="ModelProfile",
-            role="writer",
-            language="ru",
-            format="dialogue",
-            duration_seconds=60,
-        ).ref
-        == f.model.ref
-    )
-    with pytest.raises(ContractError, match="profile_not_qualified_for_cell"):
-        resolver.resolve_for_cell(
-            tenant,
-            f.model.ref,
-            expected_kind="ModelProfile",
-            role="writer",
-            language="ru",
-            format="dialogue",
-            duration_seconds=60,
-            companion_profile_refs=[f.voice.ref],
-        )
-    for field, value in [
-        ("language", "en"),
-        ("format", "solo"),
-        ("duration_seconds", 61),
-        ("role", "researcher"),
-    ]:
-        kwargs = dict(
-            expected_kind="ModelProfile", role="writer", language="ru", format="dialogue", duration_seconds=60
-        )
-        kwargs[field] = value
-        with pytest.raises(ContractError, match="profile_not_qualified_for_cell"):
-            resolver.resolve_for_cell(tenant, f.model.ref, **kwargs)
-    for inputs in [[report.ref], [record.reviewed_input_refs[1]]]:
-        with pytest.raises(ContractError, match="qualification_requires_exact_capability_and_evaluation"):
-            AcceptanceLedger(f.repo).append(
-                f.project, record.model_copy(update={"record_id": uuid4(), "reviewed_input_refs": inputs})
-            )
-    wrong = record.assessment_scope.model_copy(
-        update={
-            "supported_cells": [
-                record.assessment_scope.supported_cells[0].model_copy(update={"language": "en"})
-            ]
-        }
-    )
-    with pytest.raises(ContractError, match="qualification_cell_has_no_matching_evaluation"):
-        AcceptanceLedger(f.repo).append(
-            f.project, record.model_copy(update={"record_id": uuid4(), "assessment_scope": wrong})
-        )
-    projection = resolver.qualification(tenant, f.model.ref)
-    assert set(projection) == {"profile_ref", "qualified_scopes"}
-    assert len(projection["qualified_scopes"]) == 1
-    assert "diagnostic_refs" not in str(projection)
-    assert resolver.read_published_asset(tenant, f.model.ref, blob.sha256, role="evaluator").startswith(
-        b"TEST ONLY"
-    )
-    with pytest.raises(AccessDenied):
-        resolver.read_published_asset(tenant, f.model.ref, blob.sha256, role="writer")
-    with pytest.raises(AccessDenied):
-        f.repo.read_blob(tenant, f.model.ref, blob)
-    resolver.revoke(f.project, publication.publication_id, "test")
-    with pytest.raises(AccessDenied):
-        resolver.read_published_asset(tenant, f.model.ref, blob.sha256, role="evaluator")
-
-
 def test_revoked_published_audition_cannot_be_read_through_another_publication(catalog):
     f, tenant = catalog
     resolver = ConfigRefResolver(f.repo)
@@ -204,67 +83,3 @@ def test_revoked_published_audition_cannot_be_read_through_another_publication(c
     withdraw_source(f.repo, f.project, f.model.ref, reason="SYNTHETIC audition withdrawal")
     with pytest.raises(AccessDenied):
         resolver.read_published_asset(tenant, alias.ref, blob.sha256, role="evaluator")
-
-
-def test_exact_nonempty_companion_combination_and_private_scope_projection(catalog):
-    f, tenant = catalog
-    resolver = ConfigRefResolver(f.repo)
-    resolver.publish(f.project, ArtifactRef.model_validate(f.policies["data"]), [tenant])
-    resolver.publish(f.project, f.model.ref, [tenant])
-    companion = f.make("ModelProfile", f.model.payload | {"model_id": "synthetic-companion"})
-    extra = f.make("ModelProfile", f.model.payload | {"model_id": "synthetic-extra"})
-    cap = f.make(
-        "CapabilityReport",
-        dict(
-            profile_ref=f.model.ref.model_dump(mode="json"),
-            tested_configuration_fingerprint=f.model.content_hash,
-            adapter_version="test",
-            checks=[
-                dict(capability="test", expected=True, observed=True, outcome="pass", diagnostic_refs=[])
-            ],
-            observed_limits={},
-            probe_run_ids=[],
-            probe_invocation_ids=[],
-            limitations=["SYNTHETIC"],
-        ),
-    )
-    result = f.evaluation_result(f.model, [companion])
-    record = AcceptanceRecord(
-        record_id=uuid4(),
-        subject_ref=f.model.ref,
-        check_kind="profile_qualification",
-        decision="accepted",
-        policy_ref=f.bundle.ref,
-        reviewed_input_refs=[cap.ref, result.ref],
-        assessment_scope=dict(
-            supported_cells=[
-                dict(
-                    roles=["writer"],
-                    language="ru",
-                    format="dialogue",
-                    duration_interval=dict(min_seconds=60, max_seconds=60),
-                    companion_profile_refs=[companion.ref],
-                )
-            ]
-        ),
-        findings=[],
-        reviewer_ref=HumanProducer(kind="human_review", review_session_id=uuid4(), rater_id=f.repo.actor_id),
-        created_at=timestamp(),
-    )
-    AcceptanceLedger(f.repo).append(f.project, record)
-    assert resolver.qualification(tenant, f.model.ref)["qualified_scopes"] == []
-    resolver.publish(f.project, companion.ref, [tenant])
-    kwargs = dict(
-        expected_kind="ModelProfile", role="writer", language="ru", format="dialogue", duration_seconds=60
-    )
-    assert (
-        resolver.resolve_for_cell(tenant, f.model.ref, companion_profile_refs=[companion.ref], **kwargs).ref
-        == f.model.ref
-    )
-    for companions in ([], [companion.ref, extra.ref]):
-        with pytest.raises(ContractError, match="profile_not_qualified_for_cell"):
-            resolver.resolve_for_cell(tenant, f.model.ref, companion_profile_refs=companions, **kwargs)
-    from podgen.persistence.privacy import withdraw_source
-
-    withdraw_source(f.repo, f.project, companion.ref, reason="SYNTHETIC companion privacy")
-    assert resolver.qualification(tenant, f.model.ref)["qualified_scopes"] == []

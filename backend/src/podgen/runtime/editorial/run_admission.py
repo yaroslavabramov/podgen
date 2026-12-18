@@ -7,13 +7,11 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.requests.compiler import materials_hash
 
 from . import author_material
-from .completion import completed_result
-from .contracts import STAGES, RunFailure, WritingRunCommand, command_payload
+from .contracts import RunFailure, WritingRunCommand, command_payload
 from .elapsed_budget import ElapsedBudget
 from .manifest import create_manifest
 from .planning_checkpoint import PlanningCheckpoint
 from .reading_validation import ValidatedOutcome, read_descriptor
-from .reading_workflow import independent
 from .run_configuration import production_command
 
 
@@ -56,26 +54,14 @@ def _terminal(journal, command, manifest, materials):
         from .editorial_continuation.source import verify
 
         verify(journal, command, manifest, materials())
-    if terminal is None and independent(command):
+    if terminal is None:
         validated = read_descriptor(journal, command.run_id)
         if validated is not None:
             return FinishedRun.reviewed(command, validated)
     return FinishedRun(terminal) if terminal is not None else None
 
 
-def _completed(journal, command, existing):
-    saved = journal.attempts_many(command.run_id, STAGES)
-    if command.input_contract == "editorial-role-packets/1":
-        from .finalization import read_finalization
-
-        if read_finalization(journal, command.run_id) is not None:
-            return True
-    return existing["status"] == "completed_unaccepted" or all(
-        rows and rows[-1]["status"] == "completed" for rows in saved.values()
-    )
-
-
-def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_seconds, allow_legacy):
+def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_seconds):
     existing = journal.run(command.run_id)
     if max_elapsed_seconds is not None and not existing:
         raise ContractError("elapsed_extension_requires_existing_run")
@@ -95,11 +81,6 @@ def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_se
         return loaded
 
     if existing:
-        historical = manifest["command"]
-        if "input_contract" not in historical and "input_contract" not in command.model_fields_set:
-            command = command.model_copy(update={"input_contract": "legacy-author-materials/1"})
-        if "review_mode" not in historical and "review_mode" not in command.model_fields_set:
-            command = command.model_copy(update={"review_mode": "informed-v1"})
         if existing["input_fingerprint"] != digest(command_payload(command)):
             raise Conflict("run_id_reused_with_different_input")
 
@@ -119,16 +100,8 @@ def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_se
             recovery.check_completed(journal, command)
             journal.status(command.run_id, terminal.result["status"], terminal.result["failure_code"])
             return terminal
-        if _completed(journal, command, existing):
-            recovery.check_completed(journal, command)
-            result = completed_result(source.generation, journal, command, manifest)
-            if existing["status"] != "completed_unaccepted":
-                journal.status(command.run_id, "completed_unaccepted")
-            return FinishedRun(result)
     elif recovery.requested:
         raise RunFailure("credit_refusal_retry_not_eligible", run_id=command.run_id)
-    if command.input_contract == "legacy-author-materials/1" and not allow_legacy:
-        raise ContractError("legacy_outbound_disabled_start_compact_run")
     if not existing:
         manifest = create_manifest(
             source.repo, source.generation, command, journal, materials(), assignments=journal.open_stages

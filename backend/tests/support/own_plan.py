@@ -6,12 +6,10 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import query
 from podgen.persistence.editorial_staging import EditorialStaging
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
-from podgen.runtime.editorial.contracts import RunLimits, WritingRunCommand
 from podgen.runtime.editorial.profiles import create_profile
 from tests.support.writing_cli import ROOT
 
@@ -43,24 +41,3 @@ def _dataset(repo, project):
         roles=["planner", "plan_reviewer"],
     )
     return repo, project, report, writer.ref, planner.ref
-
-
-def command_for(data, case="gps-clock", **changes):
-    repo, project, report, writer, planner = data
-    changes.setdefault("behavior_profile", "existing/1")
-    # These fixtures include the entire source archive in each synthetic model request.
-    changes.setdefault("limits", RunLimits(max_total_input_tokens=1_050_000))
-    return WritingRunCommand(
-        input_contract="legacy-author-materials/1",
-        run_id=uuid4(),
-        project_id=project,
-        actor_id=repo.actor_id,
-        case_id=case,
-        author_ref=RuntimeRef.model_validate(report["author_inputs"][case]),
-        writer_profile_ref=writer,
-        reviewer_profile_ref=writer,
-        planner_profile_ref=planner,
-        plan_reviewer_profile_ref=planner,
-        plan_mode="own-plan",
-        **changes,
-    )

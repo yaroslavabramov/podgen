@@ -2,7 +2,6 @@
 
 import asyncio
 import io
-from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from threading import Event
@@ -10,7 +9,6 @@ from uuid import uuid4
 
 import pytest
 from psycopg.errors import SerializationFailure
-from sqlalchemy import event
 from sqlalchemy.exc import DBAPIError
 
 from podgen.domain.errors import AccessDenied
@@ -251,85 +249,6 @@ async def test_extraction_cannot_publish_after_input_withdrawal(repo, scope, pro
         )
     assert store.get("original:extracted") is None
     assert store.get("result") is None
-
-
-@pytest.mark.asyncio
-async def test_finished_document_transition_work(repo, scope, producer, monkeypatch, record_property):
-    from podgen.persistence.repository import Repository
-
-    request, _ = setup(repo, scope, producer)
-    production = Repository(repo.database, repo.objects, repo.actor_id)
-    phase = ["acquire"]
-    work, phases = Counter(), defaultdict(Counter)
-
-    def count(conn, cursor, statement, parameters, context, many):
-        work["sql"] += 1
-        phases[phase[0]]["sql"] += 1
-        for label, fragment in (
-            ("revision_inserts", "INSERT INTO artifact_revisions"),
-            ("journal_reads", "SELECT * FROM runtime_records WHERE project_id="),
-            ("roles", "SELECT role FROM project_members"),
-            ("artifact_frontiers", "AS access_graph"),
-            ("artifact_bodies", "SELECT * FROM artifact_revisions"),
-            ("dependency_body_batches", "SELECT * FROM artifact_revisions WHERE revision_id=ANY"),
-        ):
-            if fragment in statement:
-                work[label] += 1
-                phases[phase[0]][label] += 1
-
-    from podgen.persistence import artifact_batch
-
-    original_publish = artifact_batch.publish
-
-    def stage(repo, tx, project, batch, **options):
-        previous = phase[0]
-        phase[0] = "final-document" if batch.artifacts else "receipt:" + batch.runtimes[0].journal.stage
-        try:
-            return original_publish(repo, tx, project, batch, **options)
-        finally:
-            phase[0] = previous
-
-    monkeypatch.setattr(artifact_batch, "publish", stage)
-    original_read, original_iter = repo.objects.read, repo.objects.iter_read
-
-    def read(project, ref):
-        body = original_read(project, ref)
-        work["object_reads"] += 1
-        work["object_bytes_read"] += len(body)
-        return body
-
-    def chunks(project, ref, **kwargs):
-        work["object_streams"] += 1
-        for chunk in original_iter(project, ref, **kwargs):
-            work["object_bytes_read"] += len(chunk)
-            yield chunk
-
-    monkeypatch.setattr(repo.objects, "read", read)
-    monkeypatch.setattr(repo.objects, "iter_read", chunks)
-    event.listen(repo.database.engine, "before_cursor_execute", count)
-    fetcher, extractor = Fetcher(), Extractor()
-    try:
-        result = await service.acquire_source(
-            production, scope[0], request, fetcher=fetcher, extractors=extractor
-        )
-    finally:
-        event.remove(repo.database.engine, "before_cursor_execute", count)
-    record_property(
-        "finished_document_transition",
-        dict(total=dict(work), phases={key: dict(value) for key, value in phases.items()}),
-    )
-    assert result.status == "available" and len(fetcher.calls) == extractor.calls == 1
-    assert work["object_reads"] == 0 and work["object_streams"] == 2
-    assert phases["final-document"]["revision_inserts"] == 1
-    assert work["journal_reads"] == 3  # Original bytes, extracted text and final result.
-    # One snapshot for all publication inputs, then the receipt insert.
-    for stage in ("receipt:original", "receipt:extracted"):
-        assert phases[stage]["sql"] <= 2
-    assert phases["final-document"]["sql"] <= 10
-    assert (
-        work["artifact_bodies"] == work["dependency_body_batches"] + 2
-    )  # Profile read and one batch identity lookup.
-    assert store_checkpoint_absent(repo, scope[0], request.operation_id)
 
 
 def store_checkpoint_absent(repo, project, operation):

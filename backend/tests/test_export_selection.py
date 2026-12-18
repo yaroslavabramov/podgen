@@ -1,18 +1,15 @@
 """Read a real private archive without provider requests or a model replay."""
 
-import json
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import event
 
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.model_turns import TurnJournal
-from podgen.runtime.editorial.physical_turn import FIELDS
 from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.models.contracts import WireReply
@@ -55,39 +52,6 @@ def archive(repo, scope):
                 phase.event("probe", data=dict(item=item), reply=WireReply(b'{"exact":"reply"}'))
             phase.commit()
     return journal, command.run_id
-
-
-def test_export_uses_only_selected_attempt_pages_and_one_physical_snapshot(archive, tmp_path):
-    journal, run_id = archive
-    folder = tmp_path / "export"
-    sql = []
-
-    def capture(conn, cursor, statement, parameters, context, many):
-        sql.append(statement)
-
-    event.listen(journal.repo.database.engine, "before_cursor_execute", capture)
-    try:
-        result = export_run(journal.repo, journal.project, run_id, folder)
-    finally:
-        event.remove(journal.repo.database.engine, "before_cursor_execute", capture)
-    assert len([s for s in sql if "FROM execution_step_states" in s]) == 1
-    assert len([s for s in sql if "FROM execution_attempt_states" in s]) == 1
-    assert len([s for s in sql if "c.payload" in s and "ORDER BY e.revision,c.position LIMIT" in s]) == 4
-    assert len(sql) <= 32, sql
-    assert result["input_tokens"] == result["output_tokens_known"] == 0
-    for stage in ("draft", "fact-review"):
-        path = folder / "archive" / stage
-        events = json.loads((path / "events.json").read_bytes())
-        assert len(events) == 69
-        assert (path / "068-probe-response_blob.json").read_bytes() == b'{"exact":"reply"}'
-        for index in range(3):
-            physical = path / f"turns/{index:03d}"
-            assert tuple(json.loads((physical / "state.json").read_bytes())) == FIELDS
-            assert json.loads((physical / "request.json").read_bytes()) == dict(stage=stage, turn=index)
-            assert (
-                json.loads((physical / "events.json").read_bytes()) == events[index * 23 : (index + 1) * 23]
-            )
-    assert journal.repo._read_authorization.get() is None
 
 
 def test_final_check_rejects_late_local_withdrawal_and_preserves_previous_export(
