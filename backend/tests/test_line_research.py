@@ -9,7 +9,6 @@ from podgen.research.hosted.contracts import Approval
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import approve
 from podgen.research.line.engine import advance
-from podgen.research.line.instructions import INSTRUCTIONS
 from tests.support.line_research import PAGES, THIRD, Client, Reader, make_line, message, reading
 
 
@@ -176,60 +175,6 @@ def test_budget_forces_a_final_answer_without_tools(line, monkeypatch):
     assert len(client.bodies) == 2
 
 
-def test_untargeted_request_research_is_answered_by_the_line_researcher(repo, scope, producer, monkeypatch):
-    from uuid import UUID
-
-    from podgen.research.materials.line_reader import RunSourceReader
-    from podgen.research.materials.resolver import ResearchMaterialResolver
-    from podgen.runtime.editorial.journal import WritingJournal
-    from tests.support.research_material_resolver import fixture
-
-    materials, _, acquire, fetcher = fixture(repo, scope, producer, monkeypatch)
-    resolver = ResearchMaterialResolver(
-        WritingJournal(repo, scope[0]), materials, acquire=acquire, research_backend="line-research/1"
-    )
-    run_id, operation = uuid4(), uuid4()
-    args = dict(question="Roman inscriptions about the clock", reason="The act lacks concrete material.")
-    pending = resolver.resolve(
-        "request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None
-    )
-    assert pending.result["status"] == "pending"
-    child = ResearchJournal(repo, scope[0], UUID(pending.result["child_run_id"]))
-    config = child.get("manifest")["config"]
-    assert config["profile"]["provider"] == "line-research" and config["instructions"] == INSTRUCTIONS
-    approve(
-        child,
-        Approval(
-            request_hash=child.get("manifest")["request_hash"],
-            reason="fixture",
-            accepts_variable_provider_cost=True,
-        ),
-    )
-    reader = RunSourceReader(resolver, resolver.store(run_id))
-    answer = json.dumps(
-        dict(findings=[finding("Hedgehog", "https://example.com/new", "Ёжик и точные часы.")], leads=[])
-    )
-    empty = json.dumps(dict(findings=[], leads=[]))
-    client = Client([reading(["https://example.com/new"], 1), message(answer, 2), message(empty, 3)])
-    assert advance(child, client, reader)["state"] == "completed"
-    assert len(fetcher.calls) == 2
-    done = resolver.resolve(
-        "request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None
-    )
-    assert done.result["status"] == "resolved" and done.result["report_id"] == "X1"
-    assert done.result["reported_source_map"] == [
-        dict(
-            reported_url="https://example.com/new",
-            report_numbers=[],
-            source_id="S12",
-            availability="available",
-        )
-    ]
-    assert [a.source_id for a in done.admissions] == ["S12", "X1"]
-    assert "Source S12, characters 0–18: https://example.com/new" in str(done.admissions[1].text)
-    assert len(fetcher.calls) == 2
-
-
 def test_episode_dispatches_a_line_commission_to_the_line_runner_not_the_hosted_provider(line):
     from types import SimpleNamespace
 
@@ -322,67 +267,6 @@ def test_pages_are_indexed_while_the_next_turn_waits_and_drained_before_the_resu
     assert "Source S7, characters" in report
 
 
-@pytest.mark.parametrize("backend", ["line-research/1", "line-research/4"])
-def test_the_planner_search_reuses_pages_the_researcher_indexed(repo, scope, producer, monkeypatch, backend):
-    from uuid import UUID
-
-    from podgen.research.materials.line_reader import RunSourceReader
-    from podgen.research.materials.resolver import ResearchMaterialResolver
-    from podgen.retrieval.config import streaming_profile
-    from podgen.runtime.editorial.journal import WritingJournal
-    from podgen.runtime.editorial.research_indexing import RunIndexer
-    from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
-    from podgen.writing.source_tools import SourceCorpus
-    from tests.source_search_support import TinyModels
-    from tests.support.research_material_resolver import fixture
-
-    materials, _, acquire, _ = fixture(repo, scope, producer, monkeypatch)
-    journal, profile, run_id = WritingJournal(repo, scope[0]), streaming_profile(), uuid4()
-
-    def stage_search(network):
-        monkeypatch.setattr("podgen.retrieval.streaming.models", lambda _: network)
-        index = StreamingSearchIndex(journal, materials.shared_ref, profile)
-        return SourceCorpus(materials, retrieval=profile, index=index)
-
-    stage_search(TinyModels())  # The planner's first stage indexed the original dossier.
-    resolver = ResearchMaterialResolver(journal, materials, acquire=acquire, research_backend=backend)
-    args = dict(question="Hedgehogs and clocks", reason="The act lacks concrete material.")
-    operation = uuid4()
-    pending = resolver.resolve(
-        "request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None
-    )
-    child = ResearchJournal(repo, scope[0], UUID(pending.result["child_run_id"]))
-    approve(
-        child,
-        Approval(
-            request_hash=child.get("manifest")["request_hash"],
-            reason="fixture",
-            accepts_variable_provider_cost=True,
-        ),
-    )
-    network = TinyModels()
-    indexer = RunIndexer(StreamingSearchIndex(journal, materials.shared_ref, profile), profile, network)
-    reader = RunSourceReader(resolver, resolver.store(run_id), admitted=indexer.add)
-    answer = json.dumps(
-        dict(findings=[finding("Hedgehog", "https://example.com/new", "Ёжик и точные часы.")], leads=[])
-    )
-    empty = json.dumps(dict(findings=[], leads=[]))
-    replies = [reading(["https://example.com/new"], 1), message(answer, 2), message(empty, 3)]
-    if backend == "line-research/4":
-        # A reported URL also reaches the index when the model did not call read_url.
-        replies = [
-            message(json.dumps(dict(findings=[dict(what="A clock.", url="https://example.com/new")])), 1)
-        ]
-    client = Client(replies)
-    assert advance(child, client, reader, indexer=indexer)["state"] == "completed"
-    assert network.embedded > 0 and indexer.diagnostics == []
-    resolver.resolve("request_research", args, operation_id=operation, run_id=run_id, guard=lambda: None)
-    materials.runtime_admissions[:] = resolver.restore(run_id=run_id, guard=lambda: None)
-    resumed = TinyModels()
-    corpus = stage_search(resumed)
-    assert "S12" in corpus.documents and resumed.embedded == 0
-
-
 def test_the_archive_holds_every_attempt_and_the_priced_status(line, tmp_path):
     from podgen.research.export import export
     from podgen.research.line.errors import Unknown
@@ -464,14 +348,12 @@ def test_a_question_bound_to_the_script_is_one_shared_order_the_researcher_execu
 
     resolver, ask, fetcher = bound_question(repo, scope, producer, monkeypatch)
     # Without the researcher, and with one pinned for open questions only, the order is the hosted one.
-    hosted = [ask(backend, uuid4()).result for backend in (None, pinning.OPEN_QUESTIONS)]
-    assert hosted[0]["research_order_id"] == hosted[1]["research_order_id"]
-    assert hosted[0]["child_run_id"] == hosted[1]["child_run_id"]
+    hosted = [ask(None, uuid4()).result]
     hosted_child = ResearchJournal(repo, scope[0], UUID(hosted[0]["child_run_id"]))
     assert hosted_child.get("manifest")["config"]["profile"].get("provider", "gemini") == "gemini"
 
     first_run, operation = uuid4(), uuid4()
-    pending = ask(pinning.BOUND_QUESTIONS, first_run, operation)
+    pending = ask(pinning.VERSION, first_run, operation)
     assert pending.result["status"] == "pending"
     assert pending.result["contract"] == "targeted-research-handoff/2" and pending.result["script_binding"]
     assert pending.result["research_order_id"] != hosted[0]["research_order_id"]
@@ -488,11 +370,11 @@ def test_a_question_bound_to_the_script_is_one_shared_order_the_researcher_execu
     assert order["scope"]["instructions"] == BOUND_INSTRUCTIONS
     assert order["scope"]["profile"] == config["profile"]
 
-    reader = RunSourceReader(resolver(pinning.BOUND_QUESTIONS), resolver(None).store(first_run))
+    reader = RunSourceReader(resolver(pinning.VERSION), resolver(None).store(first_run))
     client = Client([reading([NEW], 1), message(ANSWER, 2)])
     assert advance(child, client, reader)["state"] == "completed" and len(client.bodies) == 2
     fetched = len(fetcher.calls)
-    done = ask(pinning.BOUND_QUESTIONS, first_run, operation).result
+    done = ask(pinning.VERSION, first_run, operation).result
     assert done["status"] == "resolved" and done["report_id"] == "X1"
     # The report cites the page by URL; this run, which read it, maps it to its own source.
     assert f"Source: {NEW}" in done["report_excerpt"]["text"] and "S12" not in done["report_excerpt"]["text"]
@@ -500,7 +382,7 @@ def test_a_question_bound_to_the_script_is_one_shared_order_the_researcher_execu
 
     # Another run asking the same question about the same script receives the same completed order:
     # no second commission, no model call, no page fetched. The page is not its source until it asks.
-    other = ask(pinning.BOUND_QUESTIONS, uuid4()).result
+    other = ask(pinning.VERSION, uuid4()).result
     assert other["status"] == "resolved" and other["research_order_id"] == done["research_order_id"]
     assert other["report_excerpt"] == done["report_excerpt"]
     assert [row.get("source_id") for row in other["sources"]] == [None]
@@ -518,16 +400,16 @@ def test_a_shared_order_resumed_by_another_run_binds_its_reads_to_that_runs_sour
     other_page = "https://example.com/other"
     fetcher.documents[other_page] = document("Другая страница о часах. " * 100, url=other_page)
     first_run, second_run = uuid4(), uuid4()
-    child = approved(repo, scope, ask(pinning.BOUND_QUESTIONS, first_run))
-    first = RunSourceReader(resolver(pinning.BOUND_QUESTIONS), resolver(None).store(first_run))
+    child = approved(repo, scope, ask(pinning.VERSION, first_run))
+    first = RunSourceReader(resolver(pinning.VERSION), resolver(None).store(first_run))
     with pytest.raises(RuntimeError):  # The first run read the page, then died before the answer.
         advance(child, Client([reading([NEW], 1)], fail_at=2), first)
     assert child.get("line:1:0:tools")["outputs"][0]["result"]["source_id"] == "S12"
 
     # In the second run S12 already names a different page.
-    second = RunSourceReader(resolver(pinning.BOUND_QUESTIONS), resolver(None).store(second_run))
+    second = RunSourceReader(resolver(pinning.VERSION), resolver(None).store(second_run))
     assert second.read(other_page, 0, 100)["source_id"] == "S12"
-    ask(pinning.BOUND_QUESTIONS, second_run)
+    ask(pinning.VERSION, second_run)
     client = Client([message(ANSWER, 2)])
     assert advance(child, client, second)["state"] == "completed"
     findings = child.get("result")["line_research"]["findings"]

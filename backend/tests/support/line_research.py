@@ -7,7 +7,7 @@ from podgen.persistence.repository import Repository
 from podgen.research.hosted.contracts import Approval, LineResearchProfile, ResearchConfig
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import approve, prepare
-from podgen.research.line.instructions import INSTRUCTIONS
+from podgen.research.line.instructions import BOUND_INSTRUCTIONS as INSTRUCTIONS
 
 PAGES = {
     "https://example.org/a": ("S7", "The poet wrote: Pedicabo ego vos et irrumabo, to answer his critics."),

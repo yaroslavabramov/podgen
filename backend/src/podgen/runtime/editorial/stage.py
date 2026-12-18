@@ -10,7 +10,7 @@ from podgen.domain.errors import ContractError
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION
-from podgen.writing import author_plan, prompt_cache, source_passages, story_planning
+from podgen.writing import prompt_cache, story_planning
 from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.projection_versions import manifest_version
@@ -82,8 +82,6 @@ def execute_stage(
         prompt_cache_layout=prompt_cache.from_manifest(manifest),
         source_tool_contract=contract,
         messages_tool_policy=tool_policy(manifest, stage),
-        author_plan_handoff=author_plan.from_manifest(manifest),
-        author_source_excerpts=source_passages.from_manifest(manifest),
         story_planning=story_planning.from_manifest(manifest),
         craft_reference=pinned_reference(manifest),
         approved_plan=own_plan["accepted_plan"] if own_plan else None,

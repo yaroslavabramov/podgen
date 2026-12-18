@@ -7,9 +7,7 @@ from podgen.domain.contracts.configuration import ModelProfile
 from podgen.runtime.editorial.research_inputs import ResearchMaterials
 from podgen.runtime.editorial.role_schema import response_schema
 from podgen.writing import (
-    author_plan,
     prompt_cache,
-    source_passages,
 )
 from podgen.writing.behavior import BehaviorProfile
 from podgen.writing.craft_reference import AUTHOR_STAGES, pinned_reference
@@ -51,10 +49,6 @@ class PreviewContext:
     def role_options(self):
         snapshot, behavior = self.snapshot, self.behavior
         stage, materials = self.stage, self.materials
-        handoff = author_plan.from_manifest(snapshot.manifest) if snapshot else behavior.author_plan_handoff
-        excerpts = (
-            source_passages.from_manifest(snapshot.manifest) if snapshot else behavior.author_source_excerpts
-        )
         if stage not in AUTHOR_STAGES or (
             stage.startswith("revise-") and self.revision_context() is not None
         ):
@@ -70,8 +64,6 @@ class PreviewContext:
             source_tool_contract=self.tools,
             messages_tool_policy=self.messages_tool_policy,
             prompt_cache_layout=self.cache_layout(),
-            author_plan_handoff=handoff,
-            author_source_excerpts=excerpts,
             craft_reference=reference,
         )
 

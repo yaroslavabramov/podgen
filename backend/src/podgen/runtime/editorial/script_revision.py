@@ -9,7 +9,7 @@ from podgen.writing.reading_audit.scopes import select_mode
 from podgen.writing.revision import terminal_cut
 from podgen.writing.revision.apply import materialize
 from podgen.writing.revision.assignment import required_readings
-from podgen.writing.revision.context import DIALOGUE_VERSION, required_assignment
+from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.contracts import VERSION, SequenceRevision, StructuralRevision, TargetedRevision
 from podgen.writing.revision.replies import offer_replies
 from podgen.writing.revision.sequences import sequence_catalog
@@ -71,16 +71,12 @@ def operation(script, readings, version, *, revision_context_contract=None, fina
             return dict(
                 mode="structural", script_version=version, targets=[], sequences=[], shortfall=shortfall
             )
-        required_only = required_assignment(revision_context_contract)
-        if required_only:
-            readings = required_readings(readings)
+        readings = required_readings(readings)
         mode = select_mode(readings)
         sequences = sequence_catalog(script, readings) if mode == "sequence" else []
         targets = []
         if mode != "structural":
-            targets = target_catalog(
-                script, readings, require_targets=mode == "targeted", required_only=required_only
-            )
+            targets = target_catalog(script, readings, require_targets=mode == "targeted", required_only=True)
             if revision_context_contract == DIALOGUE_VERSION:
                 offer_replies(script, targets, sequences)
         return dict(mode=mode, script_version=version, targets=targets, sequences=sequences)

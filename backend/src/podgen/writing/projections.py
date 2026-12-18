@@ -16,8 +16,7 @@ from .packet_views import validate_model_content as validate_model_content
 from .plan_views import candidate_view
 from .projection_versions import CURRENT, validate_version
 from .source_passages import card_source_passages
-from .source_passages import validate_strategy as validate_excerpt_strategy
-from .story_views import narrative_decisions, selected_labels
+from .story_views import selected_labels
 
 CONTRACT = "editorial-role-packets/1"
 
@@ -57,9 +56,7 @@ def knowledge_view(packet, *, labels, selected=None):
     return cards
 
 
-def creative_knowledge_view(
-    packet, *, labels, selected=None, projection_version=None, author_source_excerpts=None
-):
+def creative_knowledge_view(packet, *, labels, selected=None, projection_version=None):
     documents = {doc.key: doc for doc in packet.documents}
     result = []
     for card in packet.dossier.knowledge_cards:
@@ -68,7 +65,7 @@ def creative_knowledge_view(
             continue
         value = creative_card_view(card, sources=[documents[quote.document].title for quote in card.excerpts])
         if projection_version is not None:
-            passages = card_source_passages(card, documents, strategy=author_source_excerpts)
+            passages = card_source_passages(card, documents)
             if passages:
                 value["source_excerpts"] = passages
         if labels:
@@ -85,8 +82,6 @@ def attach_author_support(
     draft,
     selected,
     projection_version,
-    author_plan_handoff=None,
-    author_source_excerpts=None,
     research_materials=None,
     research_navigation=None,
 ):
@@ -99,10 +94,9 @@ def attach_author_support(
         return
     payload["support"] = creative_knowledge_view(
         packet,
-        labels=bool(author_plan_handoff),
+        labels=True,
         selected=selected,
         projection_version=projection_version,
-        author_source_excerpts=author_source_excerpts,
     )
 
 
@@ -142,13 +136,10 @@ def role_payload(
     approved_plan=None,
     draft=None,
     feedback=None,
-    author_plan_handoff=None,
-    author_source_excerpts=None,
     research_navigation=None,
     story_planning=None,
 ):
     validate_version(projection_version)
-    validate_excerpt_strategy(author_source_excerpts, projection_version)
     packet = materials.packet
     payload = dict(output_language=materials.output_language)
     payload["assignment"] = assignment_view(packet)
@@ -198,14 +189,7 @@ def role_payload(
             else None
         )
         if stage == "draft":
-            payload["story"] = (
-                author_plan.story(plan)
-                if author_plan_handoff
-                else narrative_decisions(
-                    plan,
-                    projection_version=projection_version,
-                )
-            )
+            payload["story"] = author_plan.story(plan)
         else:
             raise ContractError("unknown_role_projection")
         pace_acts(payload["story"], payload["duration_context"])
@@ -215,10 +199,8 @@ def role_payload(
             plan,
             draft=True,
             selected=selected_labels(plan, packet),
-            author_plan_handoff=author_plan_handoff,
             research_materials=materials,
             research_navigation=research_navigation,
-            author_source_excerpts=author_source_excerpts,
             projection_version=projection_version,
         )
     attach_reference(payload, stage, craft_reference)

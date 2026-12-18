@@ -27,12 +27,6 @@ class BehaviorProfile:
     projection: str = V9
 
     @property
-    def fact_context(self):
-        from podgen.writing.fact_context import SIGNATURE_VERSION
-
-        return SIGNATURE_VERSION
-
-    @property
     def fact_schema(self):
         return "fact-revision/5"
 
@@ -49,12 +43,6 @@ class BehaviorProfile:
         return VERSION
 
     @property
-    def author_source_excerpts(self):
-        from podgen.writing.source_passages import VERSION
-
-        return VERSION
-
-    @property
     def supplemental_research(self):
         from podgen.research.line.pinning import VERSION
 
@@ -65,10 +53,6 @@ class BehaviorProfile:
         from podgen.writing.story_planning import VERSION
 
         return VERSION
-
-    @property
-    def author_plan_handoff(self):
-        return "approved-story/1"
 
     @property
     def plan_review_schema(self):

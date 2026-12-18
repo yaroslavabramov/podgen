@@ -67,9 +67,7 @@ class RunSourceReader:
         return self.resolver.retain_links(self.store, urls, self.guard)
 
     def read_many(self, requests, window):
-        from podgen.research.line.pinning import BATCH_READS, EXA, SYNTHESIS
-
-        if self.resolver.research_backend not in (BATCH_READS, SYNTHESIS, EXA):
+        if self.resolver.research_backend is None:
             return [self.read(url, start, window) for url, start in requests]
         with self.store.checkout(guard=self.guard):
             resolutions = self.resolver.documents(self.store, [url for url, _ in requests], self.guard)

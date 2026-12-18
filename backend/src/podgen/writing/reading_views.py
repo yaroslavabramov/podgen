@@ -11,18 +11,13 @@ from .projection_versions import CURRENT
 from .projections import (
     assignment_view,
     attach_author_support,
-    evidence_view,
     indexed_draft,
     knowledge_view,
     validate_model_content,
 )
 from .prompt_cache import validate as validate_cache_layout
 from .revision import assignment as edit_assignment
-from .revision import feedback as legacy_feedback
-from .revision.context import VERSION as EDIT_ASSIGNMENT
-from .revision.context import compact_assignment, required_assignment
 from .revision.frame import frame_view
-from .source_passages import validate_strategy as validate_excerpt_strategy
 from .story_views import selected_labels
 
 
@@ -49,15 +44,10 @@ def reading_payload(
     revision_operation=None,
     composition=None,
     revision_context_contract=None,
-    author_plan_handoff=None,
-    author_source_excerpts=None,
     prompt_cache_layout=None,
-    fact_context_contract=None,
     research_navigation=None,
 ):
-    fact_context.validate(fact_context_contract, projection_version)
     validate_cache_layout(prompt_cache_layout, projection_version)
-    validate_excerpt_strategy(author_source_excerpts, projection_version)
     packet = materials.packet
     payload = dict(
         script=indexed_draft(script),
@@ -85,37 +75,28 @@ def reading_payload(
         )
         if assignment.excluded_topics:
             payload["factual_remit"]["excluded_topics"] = list(assignment.excluded_topics)
-        if fact_context_contract is not None:
-            primary_evidence, context_excerpts = fact_context.evidence_for_materials(
-                materials, fact_context_contract
-            )
-            context = knowledge_view(packet, labels=True)
-            for card in context:
-                card.pop("limitations", None)
-            payload.update(
-                evidence=primary_evidence,
-                source_bibliography=(
-                    research_navigation.entry(offset=0)
-                    if research_navigation
-                    else fact_context.bibliography(materials)
-                ),
-                context=context,
-                research_cautions=(
-                    research_navigation.entry(includes="coverage_and_limitations")
-                    if research_navigation
-                    else fact_context.research_cautions(packet)
-                ),
-            )
-            if packet.contract == "research-editorial-input/1":
-                payload["research_contents"] = payload.pop("context")
-            if context_excerpts:
-                payload["context_excerpts"] = context_excerpts
-        else:
-            payload.update(
-                support=knowledge_view(packet, labels=True),
-                evidence=evidence_view(packet),
-                necessary_limits=list(packet.dossier.throughline_constraints),
-            )
+        primary_evidence, context_excerpts = fact_context.evidence_for_materials(materials)
+        context = knowledge_view(packet, labels=True)
+        for card in context:
+            card.pop("limitations", None)
+        payload.update(
+            evidence=primary_evidence,
+            source_bibliography=(
+                research_navigation.entry(offset=0)
+                if research_navigation
+                else fact_context.bibliography(materials)
+            ),
+            context=context,
+            research_cautions=(
+                research_navigation.entry(includes="coverage_and_limitations")
+                if research_navigation
+                else fact_context.research_cautions(packet)
+            ),
+        )
+        if packet.contract == "research-editorial-input/1":
+            payload["research_contents"] = payload.pop("context")
+        if context_excerpts:
+            payload["context_excerpts"] = context_excerpts
     else:
         if readings is None or set(readings) != {"reader", "fact"}:
             raise ContractError("independent_readings_required")
@@ -133,52 +114,32 @@ def reading_payload(
             frame_view(
                 plan,
                 composition,
-                projection_version=projection_version,
-                author_plan_handoff=author_plan_handoff,
-                prompt_cache_layout=prompt_cache_layout,
                 scoped="revision_scope" in readings["reader"],
-                compact=compact_assignment(revision_context_contract),
                 mode=revision_operation["mode"] if revision_operation is not None else None,
             )
         )
         pace_acts(payload.get("accepted_plan"), payload["duration_context"])
         if revision_operation is not None:
             payload["revision_operation"] = deepcopy(revision_operation)
-        compact = required_assignment(revision_context_contract)
-        if not compact:
-            payload["revision_guidance"] = legacy_feedback.guidance(
-                readings, projection_version=projection_version, addressed=revision_operation is not None
-            )
         attach_author_support(
             payload,
             packet,
             plan,
             draft=False,
-            author_plan_handoff=author_plan_handoff,
-            author_source_excerpts=author_source_excerpts,
             research_materials=materials,
             research_navigation=research_navigation,
             selected=selected,
             projection_version=projection_version,
         )
-        if compact:
-            from .source_handoff import attach_task_passages
+        from .source_handoff import attach_task_passages
 
-            payload["revision_tasks"] = edit_assignment.tasks(
-                readings,
-                payload["support"],
-                timing_repair=bool(revision_operation and revision_operation.get("shortfall")),
-            )
-            attach_task_passages(payload, materials)
-        else:
-            legacy_feedback.attach_evidence(payload, packet, needed_labels)
-        if not compact:
-            payload["decision"] = deepcopy(decision)
-    if stage == "revise" and revision_context_contract == EDIT_ASSIGNMENT:
-        # The editor's actionable and positive observations already address the supplied script.
-        for review in payload["revision_guidance"]:
-            review.pop("listener_understanding", None)
-    elif not (stage == "revise" and required_assignment(revision_context_contract)):
+        payload["revision_tasks"] = edit_assignment.tasks(
+            readings,
+            payload["support"],
+            timing_repair=bool(revision_operation and revision_operation.get("shortfall")),
+        )
+        attach_task_passages(payload, materials)
+    if stage != "revise":
         attach_reference(payload, stage, craft_reference)
     if packet.contract != "research-editorial-input/1":
         validate_model_content(payload)

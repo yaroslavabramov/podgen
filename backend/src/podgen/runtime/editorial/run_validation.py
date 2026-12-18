@@ -3,10 +3,7 @@
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.requests.compiler import materials_hash
 from podgen.writing import (
-    author_plan,
-    fact_context,
     prompt_cache,
-    source_passages,
 )
 from podgen.writing.model_references import run_references
 from podgen.writing.plan_review_descriptions import schema_version_from_manifest
@@ -26,10 +23,7 @@ def validate(command, manifest, materials, *, compiler_version):
     ):
         raise ContractError("role_input_contract_changed")
 
-    author_plan.from_manifest(manifest)
     prompt_cache.from_manifest(manifest)
-    fact_context.from_manifest(manifest)
-    source_passages.from_manifest(manifest)
     revision_context_from_manifest(manifest)
     audit_from_manifest(manifest)
     plan_review_version = schema_version_from_manifest(manifest)

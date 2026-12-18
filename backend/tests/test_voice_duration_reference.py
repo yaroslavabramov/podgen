@@ -22,7 +22,6 @@ from podgen.runtime.editorial.role_schema import response_schema
 from podgen.runtime.requests.role_request import compile_reading_request, compile_role_request
 from podgen.web.casting.compilation import compile_production, default_cast
 from podgen.web.profiles import Preset
-from podgen.writing.behavior import resolve_behavior
 from podgen.writing.duration_views import solo_budget
 from podgen.writing.editorial_contract import Assignment
 from podgen.writing.projection_versions import V9
@@ -180,9 +179,8 @@ def materials_with_estimate():
 @pytest.mark.parametrize("stage", ["plan", "plan-review", "plan-revise", "draft", "reader-review", "revise"])
 def test_real_production_compilers_expose_only_the_derived_duration_context(stage):
     materials, plan, profile, script, reader, fact, review = materials_with_estimate()
-    behavior = resolve_behavior("production/1")
     schema = response_schema("draft", "editorial-role-packets/1", projection_version=V9)
-    common = dict(projection_version=V9, author_plan_handoff=behavior.author_plan_handoff)
+    common = dict(projection_version=V9)
     if stage in ("reader-review", "revise"):
         body = compile_reading_request(
             uuid4(),

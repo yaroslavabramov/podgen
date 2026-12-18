@@ -25,7 +25,7 @@ def hosted_bound_questions(monkeypatch):
     """These runs pin the researcher for open questions only, so bound orders are hosted jobs."""
     from podgen.research.line import pinning
 
-    monkeypatch.setattr(pinning, "VERSION", pinning.OPEN_QUESTIONS)
+    monkeypatch.setattr(pinning, "VERSION", None)
 
 
 SCRIPT = ["The investigation begins here.", "Согласный на письме один и тот же.", "The account ends here."]

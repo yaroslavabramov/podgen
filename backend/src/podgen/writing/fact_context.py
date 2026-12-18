@@ -1,30 +1,7 @@
 """Production-only evidence views from the complete, frozen editorial materials."""
 
-from podgen.domain.errors import ContractError
-
 from .card_catalog import card_id
-from .projection_versions import V9, manifest_version
 from .source_bibliography import bibliography as bibliography
-
-KEY = "fact_review_context"
-VERSION = "contextual-evidence/1"
-SIGNATURE_VERSION = "contextual-evidence/2"
-
-
-def validate(value, projection):
-    if value is not None and (value not in (VERSION, SIGNATURE_VERSION) or projection != V9):
-        raise ContractError("unsupported_fact_review_context")
-    return value
-
-
-def from_manifest(manifest):
-    value = validate(manifest.get(KEY), manifest_version(manifest))
-    if value is not None and (
-        manifest.get("behavior_profile") != "production/1"
-        or manifest.get("fact_review_schema_version") != "fact-revision/5"
-    ):
-        raise ContractError("unsupported_fact_review_context")
-    return value
 
 
 def research_cautions(packet):
@@ -63,17 +40,12 @@ def evidence_views(packet):
     return list(primary.values()), list(context.values())
 
 
-def evidence_for_materials(materials, contract):
+def evidence_for_materials(materials):
     """The same canonical packet rows supply delivery and lossless audit-memory matching."""
     if materials.packet.contract == "research-editorial-input/1":
         return [], []
-    if contract is None:
-        from .packet_views import evidence_view
+    from .source_signatures import signature_evidence
 
-        return evidence_view(materials.packet), []
     primary, context = evidence_views(materials.packet)
-    if contract == SIGNATURE_VERSION:
-        from .source_signatures import signature_evidence
-
-        primary.extend(signature_evidence(materials))
+    primary.extend(signature_evidence(materials))
     return primary, context

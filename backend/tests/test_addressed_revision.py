@@ -91,6 +91,8 @@ def test_one_editor_can_choose_whole_episode_without_a_count_heuristic(editor):
     reviews[editor]["revision_scope"]["scale"] = "whole_episode"
     if editor == "fact":
         reviews["fact"]["findings"] = reviews["fact"]["findings"][:1]
+    for finding in reviews[editor]["findings"]:
+        finding["priority"] = "important"
     assert script_revision.operation(script, reviews, 0)["mode"] == "structural"
 
 

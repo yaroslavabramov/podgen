@@ -19,6 +19,7 @@ def test_explicit_middle_sequence_preserves_the_opening_and_all_other_text():
     readings = reviews_for(script, "First clue.", 1)
     readings["reader"].update(
         recommendation="revise",
+        findings=[dict(anchors=[dict(utterance_index=1, quote="First clue.")], priority="important")],
         revision_scope=scope(
             "sequence",
             anchors=[dict(utterance_index=0, quote="Good opening.")],
@@ -71,5 +72,9 @@ def test_explicit_middle_sequence_preserves_the_opening_and_all_other_text():
 def test_legacy_sequence_without_explicit_boundaries_is_not_reported_as_bounded():
     script = dict(utterances=[dict(speaker="A", text="A clue.")])
     readings = reviews_for(script, "A clue.")
-    readings["reader"].update(recommendation="revise", revision_scope=scope("sequence"))
+    readings["reader"].update(
+        recommendation="revise",
+        revision_scope=scope("sequence"),
+        findings=[dict(anchors=[dict(utterance_index=0, quote="A clue.")], priority="important")],
+    )
     assert script_revision.operation(script, readings, 0)["mode"] == "structural"

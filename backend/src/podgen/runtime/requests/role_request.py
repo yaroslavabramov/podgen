@@ -119,7 +119,7 @@ def compile_reading_request(
             payload["research_results"] = (
                 fact_navigation_view if fact_navigation_view is not None else entry_catalog(materials)
             )
-    from podgen.writing.revision.context import DIALOGUE_VERSION, compact_assignment
+    from podgen.writing.revision.context import DIALOGUE_VERSION
 
     if reading_audit_context is not None:
         from podgen.writing.reading_audit.input import attach
@@ -140,7 +140,7 @@ def compile_reading_request(
     from podgen.writing.story_views import selected_labels
 
     stable_support_ids = None
-    if base_stage(stage) == "revise" and compact_assignment(inputs.get("revision_context_contract")):
+    if base_stage(stage) == "revise":
         plan = inputs.get("approved_plan") or (
             materials.fixed.plan.model_dump(mode="json") if materials.fixed else None
         )

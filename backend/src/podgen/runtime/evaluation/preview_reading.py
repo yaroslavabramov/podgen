@@ -2,7 +2,7 @@
 
 from podgen.domain.errors import ContractError
 from podgen.runtime.requests import source_tool_contract
-from podgen.writing import duration_views, fact_context
+from podgen.writing import duration_views
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
@@ -78,9 +78,6 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         revision.schema if revision else context.schema(),
         source_instruction_variant=source_variant_for_request(snapshot.manifest, stage) if snapshot else None,
         reader_response_transport=reader_response_transport,
-        fact_context_contract=fact_context.from_manifest(snapshot.manifest)
-        if snapshot
-        else behavior.fact_context,
         revision_context_contract=revision_context,
         reading_audit_context=audit_context,
         fact_navigation_view=snapshot.fact_navigation_view if snapshot else None,

@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass
 
-from podgen.research.hosted.contracts import LINE_SYNTHESIS, ExaProfile, LineResearchProfile
+from podgen.research.hosted.contracts import ExaProfile, LineResearchProfile
 
-from . import pinning
-from .instructions import BOUND_INSTRUCTIONS, INSTRUCTIONS, SYNTHESIS_INSTRUCTIONS
+from .instructions import BOUND_INSTRUCTIONS
+from .pinning import validate
 
 
 @dataclass(frozen=True)
@@ -15,16 +15,10 @@ class Commission:
 
 
 def commission(backend, *, bound):
-    if not pinning.answers(backend, bound=bound):
+    if validate(backend) is None:
         return None
     if bound:
         return Commission(BOUND_INSTRUCTIONS, LineResearchProfile(max_passes=1, max_usd=0.75))
-    if backend == pinning.EXA:
-        from podgen.research.hosted.exa_request import INSTRUCTIONS as EXA_INSTRUCTIONS
+    from podgen.research.hosted.exa_request import INSTRUCTIONS as EXA_INSTRUCTIONS
 
-        return Commission(EXA_INSTRUCTIONS, ExaProfile())
-    if backend == pinning.SYNTHESIS:
-        # One investigation can search and read repeatedly. Its length in findings is no reason
-        # to commission an independent investigation after the model gives its answer.
-        return Commission(SYNTHESIS_INSTRUCTIONS, LineResearchProfile(version=LINE_SYNTHESIS, max_passes=1))
-    return Commission(INSTRUCTIONS, LineResearchProfile())
+    return Commission(EXA_INSTRUCTIONS, ExaProfile())

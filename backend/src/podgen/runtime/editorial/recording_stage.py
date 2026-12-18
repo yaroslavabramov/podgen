@@ -12,7 +12,7 @@ from uuid import uuid5
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.requests.compiler import COMPILER_VERSION, validate_profile
-from podgen.writing import author_plan, source_passages, story_planning
+from podgen.writing import story_planning
 from podgen.writing.model_references import run_references
 from podgen.writing.projection_versions import manifest_version
 from podgen.writing.projections import role_payload
@@ -110,8 +110,6 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
         materials,
         projection_version=manifest_version(manifest),
         approved_plan=teller_plan(plan),
-        author_plan_handoff=author_plan.from_manifest(manifest),
-        author_source_excerpts=source_passages.from_manifest(manifest),
         research_navigation=navigation,
     )
     if story_planning.from_manifest(manifest):

@@ -14,7 +14,7 @@ from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.writing import author_plan
-from podgen.writing.revision.context import COMPACT_VERSION, KEY, REQUIRED_VERSION
+from podgen.writing.revision.context import COMPACT_VERSION, KEY
 from podgen.writing.revision.frame import FIELDS
 from podgen.writing.story_views import selected_labels
 from tests.assignment_cases import audited_case
@@ -33,7 +33,6 @@ def test_live_preview_current_frame_sources_and_cache_survive_both_rewrites(monk
     assert manifest[KEY] == COMPACT_VERSION
     assert manifest["prompt_cache_layout"] == "stable-role-prefix/1"
     old = deepcopy(manifest)
-    old[KEY] = REQUIRED_VERSION
     cached = None
     starting = author_plan.story(plan)
     for number in (1, 2):

@@ -107,23 +107,6 @@ def test_failed_batch_reuses_paid_answer_and_completed_downloads(reader, repo, s
     assert [o["result"].get("source_id") for o in outputs] == ["S12", None, "S13", "S14", "S15", "S16"]
 
 
-@pytest.mark.parametrize("version", [pinning.OPEN_QUESTIONS, pinning.BOUND_QUESTIONS])
-def test_previous_runs_keep_serial_reads(reader, monkeypatch, version):
-    reader.resolver.research_backend = version
-    active = False
-
-    async def fetch(self, url, profile, **kwargs):
-        nonlocal active
-        assert not active
-        active = True
-        await asyncio.sleep(0)
-        active = False
-        return document(url=url)
-
-    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
-    assert len(reader.read_many([(url, 0) for url in URLS[:2]], 20)) == 2
-
-
 def test_redirect_alias_and_partial_admission_resume_keep_ids(reader, monkeypatch):
     from podgen.research.materials.report_contract import VERSION
 

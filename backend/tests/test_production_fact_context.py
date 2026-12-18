@@ -2,9 +2,6 @@
 
 from copy import deepcopy
 
-import pytest
-
-from podgen.domain.errors import ContractError
 from podgen.writing import fact_context
 from podgen.writing.projections import evidence_view
 from tests.source_excerpt_cases import (
@@ -37,15 +34,3 @@ def test_nonprimary_quotes_are_context_without_loss_and_only_production_can_enab
     )
     primary, context = fact_context.evidence_views(packet)
     assert primary == [] and context == evidence_view(packet)
-    old = dict(
-        behavior_profile="production/1",
-        role_projection_version="editorial-role-projections/9",
-        fact_review_schema_version="fact-revision/2",
-    )
-    assert fact_context.from_manifest(old) is None
-    for extra in (
-        {fact_context.KEY: "unknown"},
-        {fact_context.KEY: fact_context.VERSION},
-    ):
-        with pytest.raises(ContractError, match="unsupported_fact_review_context"):
-            fact_context.from_manifest(dict(old, **extra))

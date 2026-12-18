@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.canonical import digest
-from podgen.writing.fact_context import evidence_for_materials, from_manifest
+from podgen.writing.fact_context import evidence_for_materials
 from podgen.writing.reading_audit.input import packet_index
 
 from .evidence import packet_catalog, validate_retained
@@ -23,7 +23,7 @@ def fingerprint(catalog):
 
 
 def current_packet(materials, manifest, snapshot_index):
-    primary, context = evidence_for_materials(materials, from_manifest(manifest))
+    primary, context = evidence_for_materials(materials)
     payload = dict(evidence=primary, context_excerpts=context)
     payload["audit_context"] = dict(packet_evidence_index=packet_index(payload))
     return packet_catalog(payload, materials, snapshot_index)

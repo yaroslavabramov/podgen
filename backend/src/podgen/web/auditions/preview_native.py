@@ -84,8 +84,6 @@ def order(generation, project, config):
         behavior=behavior.name,
         projection=behavior.projection,
         prompt_cache=behavior.prompt_cache_layout,
-        author_plan=behavior.author_plan_handoff,
-        source_excerpts=behavior.author_source_excerpts,
         tools=digest(source_tool_contract.create(behavior)) if not config.hosts else None,
         prompts=prompts(config),
         craft=digest(behavior.craft(config.output_language)),

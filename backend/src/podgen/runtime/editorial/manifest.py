@@ -11,11 +11,8 @@ from podgen.runtime.models import reader_transport
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION, materials_hash
 from podgen.writing import (
-    author_plan,
     duration_views,
-    fact_context,
     prompt_cache,
-    source_passages,
     story_planning,
 )
 from podgen.writing.author_reply import contract_pin, offered
@@ -235,18 +232,12 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         if context := behavior.revision_context_for(materials.format):
             manifest[REVISION_CONTEXT_KEY] = context
         manifest["fact_review_schema_version"] = behavior.fact_schema
-        if editorial and behavior.fact_context is not None:
-            manifest[fact_context.KEY] = behavior.fact_context
         manifest["script_revision_contract"] = REVISION_VERSION
         manifest["revision_response_schemas"] = revision_schemas(prompt_cache_layout=cache_layout)
     if command.input_contract == "editorial-role-packets/1":
         manifest["role_projection_version"] = behavior.projection
         if cache_layout:
             manifest[prompt_cache.KEY] = cache_layout
-        if behavior.author_source_excerpts:
-            manifest[source_passages.KEY] = behavior.author_source_excerpts
-        if behavior.author_plan_handoff:
-            manifest[author_plan.KEY] = behavior.author_plan_handoff
         if offered("draft", behavior.projection):
             manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
     if command.plan_mode == "own-plan":

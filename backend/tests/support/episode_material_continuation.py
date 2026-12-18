@@ -131,10 +131,6 @@ class LineModel:
                 quote=ARTICLE[:60],
             )
         ]
-        from podgen.research.line.instructions import SYNTHESIS_INSTRUCTIONS
-
-        if body["instructions"] == SYNTHESIS_INSTRUCTIONS:
-            del found[0]["quote"]
         text = json.dumps(dict(findings=found, leads=[]))
         message = dict(type="message", content=[dict(type="output_text", text=text)])
         return dict(id=f"line_{n}", status="completed", output=[message], usage=usage)

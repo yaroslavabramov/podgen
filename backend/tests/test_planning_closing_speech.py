@@ -2,9 +2,7 @@
 
 from copy import deepcopy
 
-from podgen.writing import author_plan
 from podgen.writing.projections import role_payload
-from podgen.writing.reading_views import reading_payload
 from tests.source_excerpt_cases import data_and_profile
 from tests.support.planning_v9 import selected
 
@@ -32,17 +30,9 @@ def test_final_act_and_complete_closing_intent_reach_both_author_packets_lossles
     act["intended_change_in_understanding"] = "The final act develops its own observation and explanation."
     act["transitions"]["toward_next"] = "Its own last words realize the closing intent about the whole story."
     frozen = deepcopy(candidate)
-    args = dict(approved_plan=candidate, author_plan_handoff=author_plan.VERSION)
+    args = dict(approved_plan=candidate)
     draft = role_payload("draft", materials, **args)
-    rewrite = reading_payload(
-        "revise",
-        materials,
-        script=script,
-        readings=dict(reader=reader, fact=fact),
-        decision=dict(recommendation="revise"),
-        **args,
-    )
-    for story in (draft["story"], rewrite["editorial_frame"]):
+    for story in (draft["story"],):
         assert story["ending"] == candidate["plan"]["ending"]
         assert (
             story["acts"][-1]["intended_change_in_understanding"] == act["intended_change_in_understanding"]
