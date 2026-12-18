@@ -14,6 +14,8 @@ A brief overall conclusion gives a view of the episode's broad subject, outcome 
 
 {{include:spoken-detail.md|rstrip}}
 
+When the assignment calls for a leaner passage, keep the action that explains the decision or reaction. Let the passage get shorter. Do not replace cut details with other figures, summarize the same list or move it to another speaker. If the episode also needs more material, develop a different underexplained moment within the authorized scope.
+
 Check each new detail against both the surviving speech and your other edits. When expanding a scene, let the detail live where it has the most force. Reconsider any later echoes within the authorized edits. When an assigned ending needs recomposing, write the complete passage with its transition for the intended result, without fixing the current last sentence as its destination.
 
 `revision_operation` alone defines edit permissions. Follow its `mode` and offered targets or ranges. In targeted mode choose replacement, deletion or insertion within the allowed locations. In sequence mode, return the complete replacement `utterances` for each edited `range_id`, including everything to keep within it in the intended order. Rebuild the scene's development and connections rather than limiting yourself to substitutions at the quoted problems; you may merge, move or remove material inside the offered range. Preserve speech outside the offered locations and respect the requested output form. Fit duration through selection and pacing. If extra explanation is needed, consider where a cut can make room. An accurate but dispensable number and its dependent comparisons can be removed together.
