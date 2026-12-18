@@ -315,7 +315,13 @@ The [recording stage](../../backend/src/podgen/runtime/editorial/recording_stage
 
 In Pisa the ordinary edit kept eight numbers in the result. A shorter version lost the engineers' faxes. The third instruction kept the signed instructions and cut the result to four numbers. The [reader](../../backend/src/podgen/writing/prompts/current/listener-review.md) now assesses the whole scene on both readings, specifies the cut and protects the action that explains a decision or reply. The [writer](../../backend/src/podgen/writing/prompts/current/author-revision.md) leaves out replacement lists. The Louvre guidance on precision, attribution and callbacks remains active.
 
-Replaying the saved Pisa findings preserved all four listening assignments. The recorded author response produced the exact 46 utterances used for synthesis. On the cable control the writer could edit the reply about six months together with its setup. These are offline checks of the handoff. A fresh model response to the combined instruction has not been evaluated.
+Replaying the saved Pisa findings preserved all four listening assignments. The recorded author response produced the exact 46 utterances used for synthesis. On the cable control the writer could edit the reply about six months together with its setup. These offline checks cover the handoff. The live reading below tested the combined instruction.
+
+### Pisa first reading with the combined instruction, 19 December
+
+At `75360210` the production compiler reproduced both user input blocks from the third Pisa trial byte for byte (48 draft turns, 2,521 words). Model, reasoning and tool settings matched. The system instruction and two descriptions of dependent passages changed. One Terra call cost $0.067474 and passed validation. No manual edits, fact review, rewrite or synthesis ran.
+
+Both readings requested four important repairs. Both shortened the geology, varied the teller's confirmations and rebuilt the ending. The new reading kept 44 cm instead of half a degree and explicitly included the listener's follow-up in the repair. It also caught the reversed chronology of drainage and reopening. It praised the faxes for making the engineers’ caution tangible and requested no cuts in the first drilling scene. The earlier instruction kept those faxes while cutting both February dates, the daily volume and the number of passes. The new reading also left the trial foundation's location and diameter alone. The combined instruction recovered part of the earlier selection. One run cannot isolate the cause of the difference.
 
 ### Other observations
 
