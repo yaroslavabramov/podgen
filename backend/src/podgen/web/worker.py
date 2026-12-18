@@ -36,12 +36,8 @@ class Worker:
                 self.slots[COMMANDS] = command_slots
         if queue.previews and preview_slots:
             self.slots[AUDITIONS] = preview_slots
-        if (
-            min(command_slots, preview_slots) < 0
-            or not self.slots
-            or command_slots + (preview_slots if queue.previews else 0) > 3
-        ):
-            raise ValueError("worker_requires_one_to_three_active_slots")
+        if min(command_slots, preview_slots) < 0 or not self.slots:
+            raise ValueError("worker_requires_an_active_slot")
         self.stopping = Event()
         self.active = Counter()
         self.consumers = []

@@ -406,8 +406,8 @@ eligible delivery at equal priority. Busy projects can have consecutive turns.
 Generation and previews each have a separate mutex per project. Acceptance
 and research polling share a mutex per episode, so another episode can be
 accepted while generation runs or is paused. Delayed jobs yield until due.
-A reserved slot handles acceptance and polling. Up to three generation
-slots are split between episodes and previews. Each consumer polls once
+A reserved slot handles acceptance and polling. Generation slots for
+episodes and previews are set with `--command-slots` and `--preview-slots`. Each consumer polls once
 per second through the stock Psycopg connector. Each handoff waits for
 the previous task to release its mutex and the next consumer to poll.
 
