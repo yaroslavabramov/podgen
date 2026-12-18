@@ -1,6 +1,8 @@
 """Execute one exact synthesis attempt; paid receipts and results stay with this operation."""
 
 import os
+from contextlib import contextmanager
+from dataclasses import dataclass
 from decimal import Decimal
 
 from podgen.audio.synthesis.contracts import PreparedRequest
@@ -8,6 +10,8 @@ from podgen.audio.synthesis.contracts import PreparedRequest
 from . import sample_delivery
 from .accounting import OperationLedger
 from .accounting import ledger as ledger
+from .contracts import VoiceCandidate
+from .descriptors import SampleResult
 from .history_snapshot import baseline as baseline
 from .history_snapshot import history as history
 from .history_snapshot import usable as usable
@@ -22,19 +26,52 @@ def execute(journal, manifest, cell, config, transport, **options):
 def execute_sample(journal, manifest, cell, config, transport, *, retake_reason=None, operation_ledger=None):
     operation = operation_ledger or OperationLedger(journal, manifest)
     operation.totals(journal, manifest)
+    started = start_sample(operation, cell, config, retake_reason=retake_reason)
+    if isinstance(started, Submission):
+        response = transport.submit(started.request, started.credential)
+        return finish_sample(operation, started, config, response)
+    return started
+
+
+@dataclass(frozen=True, repr=False)
+class Submission:
+    cell: dict
+    row: dict
+    profile: VoiceCandidate
+    request: PreparedRequest
+    credential: str
+
+
+@contextmanager
+def _account(operation, cell):
     try:
-        status = _execute(journal, manifest, cell, config, transport, operation, retake_reason)
+        yield
+        operation.update(cell)
     except BaseException:
-        # SQL/object publication may have committed before its acknowledgement
-        # was lost. Never trust this cell's in-memory state after an exception.
+        # Publication may have committed before its acknowledgement was lost.
         operation.invalidate(cell)
         raise
-    finally:
-        # Numeric accounting and immutable results are updated from the work just
-        # performed, including a submit whose acknowledgement was lost.
-        if not operation.is_dirty(cell):
-            operation.update(cell)
-    return operation.result(cell, status)
+
+
+def start_sample(
+    operation, cell, config, *, retake_reason=None, pending=False
+) -> SampleResult | Submission | None:
+    """Return a saved result, an authorized submission, or None to wait for a reservation."""
+    operation.totals(operation.journal, operation.manifest)
+    with _account(operation, cell):
+        started = _start(operation, cell, config, retake_reason, pending)
+    if isinstance(started, str):
+        return operation.result(cell, started)
+    return started
+
+
+def finish_sample(operation, submission, config, response):
+    with _account(operation, submission.cell):
+        sample_delivery.capture(operation.journal, submission.row, response)
+        status = _process(
+            operation.journal, submission.row, submission.profile, config, submission.request, response
+        )
+    return operation.result(submission.cell, status)
 
 
 def _processed(row, processed):
@@ -55,8 +92,10 @@ def _processed(row, processed):
     return processed.status
 
 
-def _execute(journal, manifest, cell, config, transport, operation, retake_reason):
-    from .results import process_result, processing_contract
+def _start(operation, cell, config, retake_reason, pending):
+    from .results import processing_contract
+
+    journal = operation.journal
 
     profile = next(p for p in config.profiles if p.profile_id == cell["profile_id"])
     previous = operation.rows[cell["cell_id"]]
@@ -88,8 +127,11 @@ def _execute(journal, manifest, cell, config, transport, operation, retake_reaso
             return row["failure"]["status"]
         if row["intent"] and row["receipt"] is None:
             return "outcome_unknown"
+    request = PreparedRequest.model_validate(cell["request"])
+    if row and row["receipt"]:
+        return _process(journal, row, profile, config, request, sample_delivery.replay(journal, row))
     credential = os.environ.get(profile.credential_env)
-    if not credential and not (row and row["receipt"]):
+    if not credential:
         journal.put(
             f"unavailable:{cell['cell_id']}",
             dict(
@@ -99,14 +141,16 @@ def _execute(journal, manifest, cell, config, transport, operation, retake_reaso
             ),
         )
         return "not_configured"
-    request = PreparedRequest.model_validate(cell["request"])
+    count, committed = operation.attempts, operation.committed
+    insufficient = committed + Decimal(profile.reservation_usd) > Decimal(config.max_cost_usd)
+    if insufficient and pending:
+        # Actual usage can release enough of an in-flight reservation for this part.
+        return None
     if row is None:
         row = sample_delivery.prepare_attempt(journal, cell, profile, request, previous, retake_reason)
         previous.append(row)
-    key, receipt = row["key"], row["receipt"]
-    if receipt is None:
-        count, committed = operation.totals(journal, manifest)
-        if committed + Decimal(profile.reservation_usd) > Decimal(config.max_cost_usd):
+    if insufficient:
+        if row["budget"] is None:
             budget = dict(
                 contract="audio-budget-block/1",
                 status="budget_exhausted",
@@ -114,13 +158,17 @@ def _execute(journal, manifest, cell, config, transport, operation, retake_reaso
                 cost_or_reservation_usd=str(committed),
                 max_cost_usd=config.max_cost_usd,
             )
-            if row["budget"] is None:
-                journal.put(key + ":budget", budget)
-                row["budget"] = budget
-            return "budget_exhausted"
-        response = sample_delivery.submit(journal, row, request, transport, credential)
-    else:
-        response = sample_delivery.replay(journal, row)
+            journal.put(row["key"] + ":budget", budget)
+            row["budget"] = budget
+        return "budget_exhausted"
+    sample_delivery.authorize(journal, row)
+    return Submission(cell, row, profile, request, credential)
+
+
+def _process(journal, row, profile, config, request, response):
+    from .results import process_result
+
+    key = row["key"]
     failure = None
     if not response.complete:
         failure = dict(

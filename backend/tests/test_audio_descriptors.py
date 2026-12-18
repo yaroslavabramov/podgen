@@ -8,17 +8,7 @@ from podgen.domain.errors import ContractError
 from podgen.episodes.production.audio import FullRenderConfig
 from podgen.runtime.recording import results
 from podgen.runtime.recording.attempts import OperationLedger, execute_sample, history, prefix
-from tests.support.audio_evaluation import Transport, fixture
-
-
-def prepared(monkeypatch):
-    journal, config, manifest, cell = fixture(monkeypatch)
-    monkeypatch.setattr(results, "tools", lambda: dict(ffmpeg="fixture", ffprobe="fixture"))
-    monkeypatch.setattr(results, "decode", lambda audio: (b"original-pcm", dict(full_decode=True)))
-    monkeypatch.setattr(
-        results, "normalize", lambda *args: (b"listening-pcm", dict(normalization_type="linear"))
-    )
-    return journal, config, manifest, cell
+from tests.support.audio_evaluation import Transport, prepared
 
 
 def test_success_transfers_result_and_charge_without_rereading_receipt_or_history(monkeypatch):

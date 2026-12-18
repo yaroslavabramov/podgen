@@ -62,7 +62,7 @@ def prepare_attempt(journal, cell, profile, request, previous, retake_reason):
     )
 
 
-def submit(journal, row, request, transport, credential):
+def authorize(journal, row):
     key = row["key"]
     intent = dict(
         contract="audio-submit-intent/1",
@@ -72,7 +72,10 @@ def submit(journal, row, request, transport, credential):
     with publishing("audio_submit", f"{journal.run_id}:{row['prepared']['cell_id']}:{row['take']}"):
         journal.put(key + ":submit", intent)
     row["intent"] = intent
-    response = transport.submit(request, credential)
+
+
+def capture(journal, row, response):
+    key = row["key"]
     receipt = dict(
         contract="audio-http-receipt/1",
         prepared_ref=journal.ref(key + ":prepared").model_dump(mode="json"),
@@ -92,7 +95,6 @@ def submit(journal, row, request, transport, credential):
         response.headers.get("content-type", "application/octet-stream"),
     )
     row["receipt"] = receipt
-    return response
 
 
 def replay(journal, row):

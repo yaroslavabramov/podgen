@@ -12,9 +12,9 @@ from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.reading_validation import read_descriptor
 from podgen.runtime.editorial.reading_workflow import outcome_ref
+from podgen.runtime.recording.accounting import OperationLedger
 from podgen.runtime.recording.assembly.contracts import AssemblyConfig
 from podgen.runtime.recording.assembly.service import build
-from podgen.runtime.recording.attempts import OperationLedger, execute_sample
 from podgen.runtime.recording.contracts import Fragment, TargetedComparisonConfig
 from podgen.runtime.recording.journal import AudioJournal
 from podgen.runtime.recording.prepare import prepare
@@ -24,6 +24,7 @@ from .recognition import audit_config, render_id, verify
 from .recognition import retry_recognition as retry_recognition
 from .speech_parts import KEY as PARTITION_KEY
 from .speech_parts import limits_for, partition
+from .synthesis import synthesize
 
 
 class FullRenderConfig(TargetedComparisonConfig):
@@ -95,11 +96,8 @@ def render(
     with audio.lock():
         manifest = prepare(audio, render_config, outcomes=[validated])
         ledger = OperationLedger(audio, manifest)
-        refs, samples = [], []
-        for cell in manifest["cells"]:
-            result = _sample(audio, manifest, cell, render_config, transport, ledger)
-            refs.append(RuntimeRef.model_validate(result.result_ref))
-            samples.append(result)
+        samples = synthesize(ledger, render_config, transport, manifest["cells"])
+        refs = [RuntimeRef.model_validate(sample.result_ref) for sample in samples]
     assembly = AssemblyConfig(
         assembly_id=uuid5(config.run_id, "audio-assembly/1"),
         comparison_run_id=audio.run_id,
@@ -158,19 +156,9 @@ def render(
         )
         reason = f"fidelity_automatic_repair:{audit}"
         with audio.lock():
-            for position in affected:
-                cell = manifest["cells"][position]
-                retaken = any(row["prepared"].get("reason") == reason for row in ledger.rows[cell["cell_id"]])
-                _sample(audio, manifest, cell, render_config, transport, ledger, None if retaken else reason)
-                # The sample descriptor names the baseline take; the new master uses the repair take.
-                take = next(
-                    row["take"]
-                    for row in ledger.rows[cell["cell_id"]]
-                    if row["prepared"].get("reason") == reason
-                )
-                result = ledger.result(cell, "completed", take=take)
-                if result.result_ref is None:
-                    raise ContractError("episode_audio_repair_take_unusable")
+            cells = [manifest["cells"][position] for position in affected]
+            retakes = synthesize(ledger, render_config, transport, cells, repair_reason=reason)
+            for position, result in zip(affected, retakes, strict=True):
                 refs[position], samples[position] = RuntimeRef.model_validate(result.result_ref), result
         # Only re-synthesized parts are recognized; the new master's recognition is composed.
         parts = {}
@@ -195,15 +183,6 @@ def render(
         derived = _derive(audio, config, verification, ref, round_index + 1, audit, frame_map, parts)
         audits.append(str(derived))
     raise ContractError("episode_audio_repair_exhausted")
-
-
-def _sample(audio, manifest, cell, config, transport, ledger, retake_reason=None):
-    result = execute_sample(
-        audio, manifest, cell, config, transport, retake_reason=retake_reason, operation_ledger=ledger
-    )
-    if result.status != "completed":
-        raise ContractError("episode_audio_" + result.status)
-    return result
 
 
 def _report(audio, audit_id):

@@ -1,6 +1,8 @@
 """Complete speech coverage, including oversize utterances and more than two native parts."""
 
 import json
+from itertools import count
+from threading import Event
 from uuid import UUID, uuid4, uuid5
 
 import pytest
@@ -88,6 +90,20 @@ def test_full_native_render_has_more_than_two_parts_and_exact_assembly_coverage(
     # The operator permits 6,000 characters, but this adapter accepts at most 2,000.
     provider = LongScriptProvider(observations=31)
     runner.writer.provider_factory = lambda _: provider
+    # Hold one response until the other slot has served two parts.
+    submit = speech.submit
+    calls = count()
+    third_started = Event()
+
+    def out_of_order(request, credential):
+        position = next(calls)
+        if position == 0:
+            assert third_started.wait(timeout=10), "synthesis stalled behind the first response"
+        elif position == 2:
+            third_started.set()
+        return submit(request, credential)
+
+    monkeypatch.setattr(speech, "submit", out_of_order)
     prepare(repo, scope[0], config)
     result = runner.run()
     assert result["status"] == "assembled" and len(speech.calls) > 2

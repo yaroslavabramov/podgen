@@ -49,3 +49,15 @@ def fixture(monkeypatch, *, journal=None):
     journal.put("manifest", manifest)
     monkeypatch.setenv("TEST_SYNTHESIS_KEY", "not-persisted")
     return journal, settings, manifest, cell
+
+
+def prepared(monkeypatch):
+    from podgen.runtime.recording import results
+
+    journal, config, manifest, cell = fixture(monkeypatch)
+    monkeypatch.setattr(results, "tools", lambda: dict(ffmpeg="fixture", ffprobe="fixture"))
+    monkeypatch.setattr(results, "decode", lambda audio: (b"original-pcm", dict(full_decode=True)))
+    monkeypatch.setattr(
+        results, "normalize", lambda *args: (b"listening-pcm", dict(normalization_type="linear"))
+    )
+    return journal, config, manifest, cell
