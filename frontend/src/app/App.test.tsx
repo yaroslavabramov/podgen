@@ -210,6 +210,33 @@ describe('Product flows', () => {
       max_research_jobs: 5,
     });
   });
+  it('requires a separate recording decision for the exact short script', async () => {
+    episodes = [
+      {
+        ...episode,
+        revision: 12,
+        phase: 'audio',
+        status: 'needs_attention',
+        command_status: 'succeeded',
+        error_code: 'episode_short_script_confirmation_required',
+        shortfall: { current_words: 2610, minimum_words: 3924, target_words: 4360 },
+      },
+    ];
+    const user = userEvent.setup();
+    boot('/e/episode');
+    await user.click(await screen.findByRole('button', { name: 'Record this shorter script' }));
+    expect(screen.queryByRole('button', { name: 'Continue saved work' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Not yet' }));
+    expect(commands).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Record this shorter script' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm paid recording' }));
+    await waitFor(() => expect(commands).toHaveLength(1));
+    expect(commands[0]).toMatchObject({
+      operation: 'resume',
+      expected_revision: 12,
+      accept_short_script: true,
+    });
+  });
   it('continues stopped writing only after the user authorizes a higher total', async () => {
     episodes = [
       {

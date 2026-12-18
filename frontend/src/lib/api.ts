@@ -111,6 +111,7 @@ export const api = {
     candidates: string[],
     commandId: string,
     budget?: { stopId: string; maxTotalUsd: string },
+    acceptShortScript = false,
   ) =>
     request(`/episodes/${e.run_id}/commands`, {
       method: 'POST',
@@ -120,6 +121,7 @@ export const api = {
         expected_revision: e.revision,
         reason,
         candidate_ids: candidates,
+        ...(acceptShortScript && { accept_short_script: true }),
         ...(budget && { budget_stop_id: budget.stopId, max_total_usd: budget.maxTotalUsd }),
       }),
     }),

@@ -57,6 +57,7 @@ export interface Episode {
   updated_at: string;
   error_code: string | null;
   budget_stop?: WritingBudgetStop | null;
+  shortfall?: { current_words: number; minimum_words: number; target_words: number } | null;
   verified_audio: boolean;
   active: boolean;
   needs_attention: boolean;

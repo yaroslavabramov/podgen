@@ -12,6 +12,7 @@ import { Listen } from './Listen';
 import { EditorialTab } from './EditorialTab';
 import { HistoryTab } from './HistoryTab';
 import { SourcesTab } from './SourcesTab';
+import { ShortScript } from './ShortScript';
 import { WritingBudget } from './WritingBudget';
 const editorialStops: Record<string, string> = {
   episode_final_local_repair_exhausted:
@@ -66,12 +67,7 @@ export function Episode() {
       : 'progress';
   const operation = e.desired_state === 'paused' ? 'resume' : 'run';
   const editorialStop = e.status === 'needs_attention' && editorialStops[e.error_code || ''];
-  const canRun =
-    !editorialStop &&
-    !ready &&
-    !pending(e) &&
-    !e.active &&
-    session.data?.paid_actions;
+  const canRun = !editorialStop && !ready && !pending(e) && !e.active && session.data?.paid_actions;
   return (
     <div className="page">
       <div className="ep-head">
@@ -127,7 +123,9 @@ export function Episode() {
                         ? phaseNames[e.phase] || 'In production'
                         : e.budget_stop
                           ? 'Writing budget reached'
-                          : 'Production stopped'}
+                          : e.shortfall
+                            ? 'Script shorter than requested'
+                            : 'Production stopped'}
               </h2>
               <div className="kv">
                 <span>Last updated</span>
@@ -149,7 +147,16 @@ export function Episode() {
                   canContinue={!!canRun}
                 />
               )}
-              {canRun && !e.budget_stop && (
+              {e.shortfall && !pending(e) && !e.active && (
+                <ShortScript
+                  key={`${e.run_id}:${e.revision}`}
+                  episode={e}
+                  shortfall={e.shortfall}
+                  onRead={() => setParams({ tab: 'script' })}
+                  canRecord={!!canRun}
+                />
+              )}
+              {canRun && !e.budget_stop && !e.shortfall && (
                 <button
                   className="btn grad lg"
                   disabled={command.isPending}
@@ -208,7 +215,7 @@ export function Episode() {
       {tab === 'listen' && (
         <Listen key={`${e.run_id}:${e.revision}`} episode={e} color={show?.color || 0} />
       )}
-      {confirm && (
+      {confirm && !e.shortfall && (
         <Dialog
           title={operation === 'resume' ? 'Resume production?' : 'Start production?'}
           onClose={() => {
