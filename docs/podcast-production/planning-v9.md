@@ -80,14 +80,6 @@ New V9 own-plan runs pin `planning_duration_contract=planning-duration-context/1
 
 The input pin is independent of `planning_output_contract=planning-story-choice/1` and projection V9. Output schemas and writer inputs are unchanged. Missing pins preserve the exact previous planning payload; saved previews, resume and planning descendants retain their manifest's original pin and archived instructions. New previews use the current input pin. Offline tests compare all four planning payloads with the real Snow/GPS author payloads, check the uncalibrated cases, and reproduce complete old V8/V9 requests without the new field. No live plan or frozen experiment is executed or changed by this fix.
 
-## Scene development
-
-The historical `editorial-candidate/1` bundle uses the separate `planning-scene-development/1` contract. The opening, each act and the ending carry a `development` field and material references. The planner describes what the listener encounters, in what order and what changes by the end of the scene. Acts also carry a title, priority and duration estimate.
-
-The comparison of story concepts and rationale for the selected version belong to planning. Where an editorial choice or the meaning of a claim depends on particular evidence, the planner can create a scene-addressed entry in `editorial_notes` with supporting references. The list may be empty. The plan editor and revising planner receive the full plan and excerpts referenced by those notes. The fact reviewer receives claim boundaries and their supporting material. The cold reader receives the spoken story.
-
-The writer receives the developed scenes and their selected materials. The reviser also receives the assigned change and the current composition. The archive retains the planner's original response, including its notes. Imported plans follow their own contracts. Historical plan fields are preserved without reinterpreting their free text.
-
 ## Plan review before the writer
 
 New production own-plan runs pin `plan-editorial/2`. The ordinary editor reviews the complete plan with the usual sources. A separate reader sees the current plan and flags unnecessary qualifications. Every observation of that reader goes to the planner as required work; the planner decides what a qualification must keep. Either reading can require a change. A blocking research request stops the handoff.

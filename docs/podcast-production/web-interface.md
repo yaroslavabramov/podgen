@@ -215,10 +215,9 @@ positions come only from the current master's saved script timeline; missing
 positions remain absent. Editorial act/chapter timestamps are not invented from
 planned durations. Archived masters without that timeline remain playable.
 
-Input expansion is constraint metadata, not a new model-use grant. Evaluators may
-refresh an old archive's constraints after a source becomes evaluator-only;
-binding/admission still explicitly authorizes all generation conditions in the
-same transaction. Revocation still closes reads. No source classification or
+Input expansion is constraint metadata, not a new model-use grant. Binding and
+admission authorize all generation conditions in the same transaction.
+Revocation still closes reads. No source classification or
 archived request is changed to make an episode displayable.
 
 ### One-click episode launch and episode-specific host roles
