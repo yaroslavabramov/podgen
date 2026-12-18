@@ -2,6 +2,12 @@
 
 The numbers describe individual saved cases. They are not estimates of population-level quality.
 
+## Solo narration in the Snow and Louvre recordings
+
+The [recorded Snow script](../audio/fixtures/snow-accepted-v1/source.txt) has seven attribution phrases beginning with the Russian preposition *po* in 1,883 words. All point to an identifiable person. The earlier 4,016-word Louvre script has 20 such phrases, including named accounts, and the 4,291-word recording has 15. These counts cover a sentence construction only. They exclude subject-first references such as “Cooper writes”. At 19:59–20:30 in the last recording, the narrator introduces a source or account four times during one inspection, with an additional hedge about authenticity. A count alone misses this local effect.
+
+All three Louvre recordings used a custom narrator asked to share his surprise and amusement. The setup changed both the voice and the writing assignment. The two explicit declarations of liking a detail in the last recording (17:26 and 24:04) were already present in the sequential draft. Neither occurred in the whole draft on that plan. Both variants used the same character and source reads, but the section targets and delivery differed. This comparison cannot isolate a cause. For a voice-only comparison keep the writing assignment fixed.
+
 ## Solo duration, 18 December
 
 The Louvre draft had 2,720 spoken words against a 3,300-word target. The reader
