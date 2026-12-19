@@ -27,9 +27,9 @@ def stage_prompt(stage, materials, tools, story=None):
     body = ""
     if stage not in plan_editing.DEDICATED:
         format = story_planning.format_for(stage, materials.format, story)
-        prompt = role_instructions(materials, role, format=format)
-        body = with_tools(prompt.body, stage, tools)
+        body = role_instructions(materials, role, format=format).body
     body = plan_contract.instructions(stage, body)
+    body = with_tools(body, stage, tools)
     return RoleInstructions(identity(role, body), body)
 
 

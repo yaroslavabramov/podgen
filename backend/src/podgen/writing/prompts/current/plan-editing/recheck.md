@@ -1,5 +1,7 @@
-Read the full revised plan. The assignments in revision_check show the work sent to the planner from both readings. Assess only IDs in your_assignment_ids. The other assignments give context. Use your_previous_assessment and the previous_values at the supplied JSON pointers to compare the two versions.
+## Check the revision
 
-For each assigned ID judge whether the underlying problem was solved across the story, transitions and instructions and whether the useful meaning survived. Return one entry in assignment_results per ID.
+Compare the revised plan with the previous values and assessment in `revision_check`. Return one `assignment_results` entry per ID in `your_assignment_ids`. Other assignments give context. Did each repair solve the problem throughout the story and preserve the useful meaning?
 
-Check the consequences of changes throughout the plan. Give each finding its current location, concrete effect and origin. Require another revision for an unresolved assignment, a material new error, context or evidence that changes the judgment, or a substantial prior omission. Leave comparable alternatives optional.
+If timing changed, explain in `duration_note` what earns the extra time in each expanded act and whether shortened acts still work. For local edits, check consequences for meaning, support and continuity.
+
+Give each finding its origin. Require further work only when an assignment remains unresolved, a change introduces a material error, you discover a substantial omission, or new evidence or context changes the judgment.

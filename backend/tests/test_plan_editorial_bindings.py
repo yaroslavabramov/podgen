@@ -3,9 +3,30 @@ from copy import deepcopy
 import pytest
 
 from podgen.runtime.editorial.workflow import stage_schema
-from podgen.writing.plan_editing import polish
+from podgen.runtime.requests import source_tool_contract
+from podgen.runtime.requests.role_request import stage_prompt
+from podgen.writing.plan_editing import BLIND, ORDINARY, polish
 from podgen.writing.plan_editing.readings import combine
 from podgen.writing.plan_editing.recheck import comparison, wire_comparison
+from tests.support.research_navigation_contract import research_materials as research_materials
+
+
+def test_plan_readings_receive_only_their_own_review_duties(research_materials):
+    tools = source_tool_contract.create(research_materials)
+    for stage in (*ORDINARY, *BLIND):
+        body = stage_prompt(stage, research_materials, tools).body
+        fields = stage_schema(None, research_materials, stage, None)["properties"]
+        if stage in ORDINARY:
+            assert fields["duration_note"]["description"]
+            assert "select_research_result" in body
+        else:
+            assert set(fields) == {"findings"}
+            assert "select_research_result" not in body
+        recheck = stage in ORDINARY[1:]
+        assert ("assignment_results" in fields) == recheck
+        assert ("your_assignment_ids" in body) == recheck
+        if recheck:
+            assert "duration_note" in body
 
 
 @pytest.mark.parametrize("stage", ["plan-review-revised", "plan-review-polished"])

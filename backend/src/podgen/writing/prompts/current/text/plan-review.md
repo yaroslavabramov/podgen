@@ -1,35 +1,31 @@
-{{section PlanReviewFinding.preserve}}
-Preserve a useful story choice or the supported meaning of a claim. A factual boundary limits what the revision can imply; it calls for an explicit explanation only when the listener needs it to understand the retained claim. May be empty.
+{{section listener_answer}}
+What listeners learn about the client's question and which developments get them there.
 {{endsection}}
 
-{{section strengths}}
-Addressed properties that help this particular story and genre work. Explain their contribution; praise does not freeze the current selection or sequence.
+{{section duration_note}}
+Whether the material supports the requested length. Explain what the largest allocations contribute and any important tradeoff.
 {{endsection}}
 
 {{section decision_reason}}
-Concrete reason for the decision following from the preceding story assessment and addressed findings, including their consequence for this audience and request.
-{{endsection}}
-
-{{section decision}}
-Decision reached after assessing the story enabled by this plan. Factual accuracy alone does not establish that its chosen telling works; a good plan need not be changed.
+Why the plan is ready or what prevents acceptance.
 {{endsection}}
 
 {{section PlanReviewStrength.reason}}
-What this addressed choice contributes to the story and listening experience; wording and position remain revisable.
+What this choice contributes. The writer can preserve its effect while changing the details.
 {{endsection}}
 
-{{section observation}}
-Specific effect of this choice on the story the listener would receive, whether or not its facts are correct.
+{{section PlanReviewFinding.priority}}
+Both important and blocking require work. Use optional for suggestions the planner can decline.
 {{endsection}}
 
-{{section listener_answer}}
-The listening experience enabled by the selected plan: opening premises, developments, disclosures, chronology and ending.
+{{section PlanReviewFinding.observation}}
+The specific effect of this passage on the intended audience.
 {{endsection}}
 
-{{section findings}}
-Addressed defects and optional improvements in the proposed telling, with the changes they need. May be empty.
+{{section PlanReviewFinding.requested_change}}
+What the planner should change here and in dependent passages, and to what end.
 {{endsection}}
 
-{{section requested_change}}
-Concrete change to the addressed plan passage, its intended listening effect and any dependent passages to change together.
+{{section PlanReviewFinding.preserve}}
+Useful effects and supported meaning at risk. A factual limit needs a spoken explanation only when the listener would otherwise misunderstand the claim. May be empty.
 {{endsection}}

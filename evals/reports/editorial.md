@@ -291,6 +291,44 @@ The [current rule](../../backend/src/podgen/writing/plan_editing/readings.py) se
 
 The [operator controls](../operator/editorial-judgment/README.md) separate the old copyedit experiment from the production revision contract. For each comparison read the entire candidate, both reviews and the revision. An empty findings list is inconclusive on its own.
 
+### Selection and timing in plan review, 20 December
+
+In `d0e04218` the first review caught two similar Roman epigrams, a thin
+comparison with Kinsey and missing context for Clinton. Revision shortened
+Rome from 8:00 to 6:20 and expanded the two closing US acts from 17:00 to
+18:40. The next review explained the cuts but did not assess what earned
+the extra time in each expanded act. In the new first plan `b714dd8b`,
+three of five numbered steps in the 7:30 Roman act concern one poem.
+Counting steps cannot settle whether the treatment works.
+
+The general editor now weighs the most developed case against alternatives
+that could change the answer to the brief. All general readings assess what
+sustains each act. Rechecks follow redistributed time into both shorter and
+longer acts. The planner retains its scene estimate. The separate reading
+tests likely spoken interruptions while protecting guidance the writer
+can follow silently. Assignment routing and final acceptance are unchanged.
+
+Compared 30 full requests with `f5361078`. Reconstructed all nine planning
+stages for `d0e04218`, the 15 December hour and the calibrated Louvre case,
+plus the Louvre draft and both first readings for `b714dd8b`. Older inputs
+used the existing archive projection without obsolete cast fields.
+Ten general readings changed instructions and field descriptions, ten
+independent readings changed instructions only and ten requests were
+identical. Both new first readings matched the offline preview. All six
+archived editor replies from `d0e04218` parsed to their original records.
+
+| Reading | System words before → after | Field descriptions before → after |
+| --- | ---: | ---: |
+| First general | 1,038 → 777 | 237 → 156 |
+| General recheck | 919 → 883 | 262 → 181 |
+| Qualifications | 219 → 175 | 0 → 0 |
+
+No provider calls, prompt overrides or manual plan edits. The new plan
+has no review yet. Its saved manifest still pins the previous instructions.
+Use a fresh review request with the same candidate and research for a live
+comparison. Check the Roman act, the closing comparison and which cautions
+the reviewer would actually remove.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
