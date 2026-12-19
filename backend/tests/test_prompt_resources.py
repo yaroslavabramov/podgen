@@ -54,21 +54,18 @@ print(json.dumps(results))
 
 
 SNAPSHOT = """
-import hashlib, json
-from podgen.writing.prompts import load_anchor_repair_instructions, load_instruction_set, role_instructions
+import json
+from podgen.writing.prompts import load_role
 active = {}
 for format in ("solo", "dialogue"):
-    for stage, prompt in load_instruction_set(format).items():
-        assert role_instructions(stage, format) == prompt.body
-        active[stage + "/" + format] = dict(version=prompt.version, body=prompt.body)
-repair = load_anchor_repair_instructions()
+    prompt = load_role("draft", format)
+    active["draft/" + format] = dict(version=prompt.version, body=prompt.body)
+repair = load_role("anchor-repair")
 print(json.dumps(dict(active=active, repair=dict(version=repair.version, body=repair.body))))
 """
 
 
-@pytest.mark.parametrize(
-    "component", ["common", "solo", "dialogue", "author", "script-editor", "script-revision", "anchor-repair"]
-)
+@pytest.mark.parametrize("component", ["common", "solo", "dialogue", "author", "anchor-repair"])
 def test_edit_one_installed_component_changes_only_applicable_bodies(installed_package, component):
     target = installed_package
     before = deployed_python(target, SNAPSHOT)
@@ -80,12 +77,7 @@ def test_edit_one_installed_component_changes_only_applicable_bodies(installed_p
         after = deployed_python(target, SNAPSHOT)
         assert (after["repair"] != before["repair"]) == (component == "anchor-repair")
         for key, old in before["active"].items():
-            stage, format = key.split("/")
-            affected = component in (
-                "common",
-                {"draft": "author", "review": "script-editor", "revise": "script-revision"}[stage],
-                format,
-            )
+            affected = component in ("common", "author", key.split("/")[1])
             assert (after["active"][key]["version"] != old["version"]) == affected
             assert (after["active"][key]["body"] != old["body"]) == affected
             if affected:
@@ -99,31 +91,25 @@ def test_content_id_hashes_actual_bytes_and_includes_are_explicit(monkeypatch, t
     root = tmp_path / "current"
     root.mkdir()
     (root / "common.md").write_bytes(b"same\r\n")
-    (root / "script-editor.md").write_bytes(b"{{include:common.md}}\nbody")
+    (root / "author.md").write_bytes(b"{{include:common.md}}\nbody")
     monkeypatch.setattr(composition, "files", lambda _: tmp_path)
-    prompt = prompts.load_role("review", "solo")
+    prompt = prompts.load_role("draft", "solo")
     assert prompt.body == "same\r\n\nbody"
     assert prompt.version == "whole-episode-a/sha256:" + hashlib.sha256(prompt.body.encode()).hexdigest()
     (root / "common.md").write_bytes(b"edited\n")
-    assert prompts.load_role("review", "solo") != prompt
-    (root / "common.md").write_text("{{include:script-editor.md}}")
+    assert prompts.load_role("draft", "solo") != prompt
+    (root / "common.md").write_text("{{include:author.md}}")
     with pytest.raises(Exception, match="cyclic_writing_prompt_include"):
-        prompts.load_role("review", "solo")
-
-
-@pytest.mark.parametrize("stage", ["plan", "plan-review", "plan-revise"])
-@pytest.mark.parametrize("format", ["solo", "dialogue"])
-def test_planning_current_public_api_matches_run_assembly(stage, format):
-    assembled = prompts.load_instruction_set(format, include_planning=True)
-    assert prompts.role_instructions(stage, format) == assembled[stage].body
+        prompts.load_role("draft", "solo")
 
 
 def test_edit_installed_plan_review_only_changes_plan_review_in_both_formats(installed_package):
     script = """
 import json
-from podgen.writing.prompts import load_instruction_set
+from podgen.writing.prompts import load_role
 print(json.dumps({stage+'/'+format:dict(version=p.version,body=p.body)
-for format in ('solo','dialogue') for stage,p in load_instruction_set(format,include_planning=True).items()}))
+for format in ('solo','dialogue') for stage in ('draft','plan','plan-review','plan-revise')
+for p in [load_role(stage,format)]}))
 """
     before = deployed_python(installed_package, script)
     path = installed_package / "podgen/writing/prompts/current/plan-editor.md"

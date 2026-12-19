@@ -17,8 +17,6 @@ REQUIRED = {
     "reader-review": {"draft"},
     "fact-review": {"draft"},
     "draft": set(),
-    "review": {"draft"},
-    "revise": {"draft", "feedback"},
     "anchor-repair": {"draft", "feedback"},
 }
 REQUIRED.update(
@@ -34,7 +32,7 @@ REQUIRED.update(
 READINGS = {stage for stage in ALL_READING_STAGES if base_stage(stage) in BASES}
 REQUIRED.update({stage: {"draft"} for stage in READINGS})
 REQUIRED.update({stage: {"draft", "reader_feedback", "fact_feedback"} for stage in REVISION_STAGES})
-WRITING = {"draft", "review", "revise"}
+WRITING = {"draft"}
 
 
 def validate_preview_inputs(stage, *, fixed, inputs):

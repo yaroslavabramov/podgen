@@ -6,7 +6,7 @@ from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.turns import request_payload
 from podgen.writing import story_planning
 from podgen.writing.hosts import ShowHosts
-from podgen.writing.prompts.composition import research
+from podgen.writing.prompts import composition
 from podgen.writing.recording import TELLER
 from tests.episode_production_support import setup_episode
 from tests.support.dialogue_recording import HOSTS, Studio
@@ -37,8 +37,8 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
             dict(label="ПАВЕЛ", function=story_planning.NARRATOR, speech_register="Разговорный")
         ]
     review = next(b for b in planning if b["metadata"]["podgen_stage"] == "plan-review")
-    assert research("plan-review", "solo") in review["instructions"]
-    assert research("plan-review", "dialogue") not in review["instructions"]
+    assert composition.body("plan-review", "solo", sources="research") in review["instructions"]
+    assert composition.body("plan-review", "dialogue", sources="research") not in review["instructions"]
 
     teller = next(b for b in studio.requests if b["metadata"].get("podgen_recording_role") == TELLER)
     story = json.loads(teller["input"][0]["content"][0]["text"])["story"]

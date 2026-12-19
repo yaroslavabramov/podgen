@@ -9,11 +9,12 @@ from podgen.writing.prompts import composition
 from tests.support.prompt_resources import deployed_python
 from tests.support.prompt_resources import installed_package as installed_package
 
-SNAPSHOT = """
+STAGES = ("draft", "plan", "plan-review", "plan-revise")
+SNAPSHOT = f"""
 import json
-from podgen.writing.prompts import load_instruction_set
-print(json.dumps({stage+'/'+fmt:dict(version=p.version,body=p.body)
-for fmt in ('solo','dialogue') for stage,p in load_instruction_set(fmt,include_planning=True).items()}))
+from podgen.writing.prompts import load_role
+print(json.dumps({{stage+'/'+fmt:dict(version=p.version,body=p.body)
+for fmt in ('solo','dialogue') for stage in {STAGES!r} for p in [load_role(stage,fmt)]}}))
 """
 
 
@@ -24,8 +25,8 @@ def test_planner_and_revision_have_no_implicit_format_or_common_dependencies(mon
     (current / "plan-revision.md").write_bytes(b"{{include:planner.md}}\n\nRevise.\n")
     monkeypatch.setattr(composition, "files", lambda _: tmp_path)
     for format in ("solo", "dialogue"):
-        assert prompts.role_instructions("plan", format) == "Choose the story.\r\n"
-        assert prompts.role_instructions("plan-revise", format) == "Choose the story.\r\n\n\nRevise.\n"
+        assert prompts.load_role("plan", format).body == "Choose the story.\r\n"
+        assert prompts.load_role("plan-revise", format).body == "Choose the story.\r\n\n\nRevise.\n"
 
 
 def test_only_first_research_plan_explores_alternatives_before_choosing_the_story():
@@ -37,8 +38,8 @@ def test_only_first_research_plan_explores_alternatives_before_choosing_the_stor
     assert "Try independent leads together" in exploration
     assert "Search each distinct question separately" in exploration
     assert "read_start" in exploration
-    initial = composition.research("plan", "solo")
-    revision = composition.research("plan-revise", "solo")
+    initial = composition.body("plan", sources="research")
+    revision = composition.body("plan-revise", sources="research")
     assert initial.startswith(brief + exploration + task)
     assert initial.count(exploration) == 1
     assert "Send it in a later turn" not in initial
@@ -65,8 +66,8 @@ print(json.dumps(dossier.instructions(dossier.CURRENT)))
 
 @pytest.mark.parametrize("format", ["solo", "dialogue"])
 def test_current_ids_hash_actual_bodies_and_planning_format_is_explicit(format):
-    assembled = prompts.load_instruction_set(format, include_planning=True)
-    other = prompts.load_instruction_set("dialogue" if format == "solo" else "solo", include_planning=True)
+    assembled = {stage: prompts.load_role(stage, format) for stage in STAGES}
+    other = {stage: prompts.load_role(stage, "dialogue" if format == "solo" else "solo") for stage in STAGES}
     for stage in ("plan", "plan-revise"):
         assert assembled[stage] == other[stage]
     assert assembled["plan-review"] != other["plan-review"]

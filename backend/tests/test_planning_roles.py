@@ -276,9 +276,9 @@ def test_wire_schemas_are_closed_required_and_without_semantic_text_caps(model):
     ],
 )
 def test_planning_assets_match_role_specific_inputs(name, fields):
-    from podgen.writing.prompts import role_instructions
+    from podgen.writing.prompts import load_role
 
-    text = role_instructions(name, "solo")
+    text = load_role(name, "solo").body
     assert "output_language" in text
     assert not re.search(r"[А-Яа-яЁё]", text)
     assert not re.search(r"\b[0-9a-f]{64}\b", text)

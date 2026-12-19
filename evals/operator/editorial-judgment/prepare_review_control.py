@@ -14,7 +14,7 @@ from podgen.runtime.evaluation.preview import preview_request
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences
 from podgen.writing.projection_versions import CURRENT
-from podgen.writing.prompts import load_instruction_set
+from podgen.writing.prompts import load_role
 
 
 def replace(document, pointer, value):
@@ -36,7 +36,7 @@ def prepare(profile_path, output):
     base = json.loads((root / suite["base_plan"]["path"]).read_text())
     for pointer, value in suite["common_replacements"].items():
         replace(base, pointer, value)
-    prompt = load_instruction_set("solo", include_planning=True)["plan-review"]
+    prompt = load_role("plan-review", "solo")
     requests, key = [], []
     for case in suite["pair"] + suite["cases"]:
         data, candidate = deepcopy(packet), deepcopy(base)

@@ -14,9 +14,6 @@ from podgen.domain.role_output import FullText as FullText
 from podgen.domain.role_output import RoleOutput as RoleOutput
 from podgen.writing.prompts.text import text as prompt_text
 
-from .prompts import role_instructions as role_instructions
-
-WritingStage = Literal["draft", "review", "revise"]
 WritingFormat = Literal["solo", "dialogue"]
 
 

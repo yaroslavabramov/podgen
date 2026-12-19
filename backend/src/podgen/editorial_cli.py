@@ -65,8 +65,6 @@ def add_commands(sub):
             "revise-2",
             "revise-3",
             "draft",
-            "review",
-            "revise",
             "anchor-repair",
         ],
         required=True,

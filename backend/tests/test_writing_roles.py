@@ -6,31 +6,20 @@ from importlib.resources import files
 import pytest
 from pydantic import ValidationError
 
-from podgen.writing.prompts import composition
-from podgen.writing.roles import (
-    EditorialFeedback,
-    WriteOutput,
-    role_instructions,
-)
+from podgen.writing.prompts import composition, load_role
+from podgen.writing.roles import EditorialFeedback, WriteOutput
 
 
-@pytest.mark.parametrize(
-    "stage,resource",
-    [("draft", "author.md"), ("review", "script-editor.md"), ("revise", "script-revision.md")],
-    ids=["draft", "review", "revise"],
-)
 @pytest.mark.parametrize("format", ["solo", "dialogue"])
-def test_all_role_instructions_use_complete_packaged_resources(
-    stage, resource, format, tmp_path, monkeypatch
-):
+def test_author_instructions_use_complete_packaged_resources(format, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     root = files("podgen.writing.prompts").joinpath("current")
-    result = role_instructions(stage, format)
+    result = load_role("draft", format).body
     assert not result.startswith("Instructions: ")
     assert not re.search(r"\b[0-9a-f]{64}\b", result)
     assert not re.search(r"[А-Яа-яЁё]", result)
     assert "output_language" in result
-    assert result == composition.render(resource, format=format)
+    assert result == composition.render("author.md", format=format)
     assert "{{" not in result
     for name in ("common.md", f"{format}.md"):
         assert root.joinpath(name).read_bytes().decode("utf-8") in result
@@ -47,7 +36,7 @@ def test_all_role_instructions_use_complete_packaged_resources(
 )
 def test_unknown_instruction_selection_fails_explicitly(stage, format, reason):
     with pytest.raises(ValueError, match=reason):
-        role_instructions(stage, format)
+        load_role(stage, format)
 
 
 def test_full_spoken_text_survives_json_roundtrip_without_trimming_or_length_caps():
