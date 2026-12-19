@@ -5,10 +5,11 @@ from uuid import UUID, uuid5
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 from podgen.writing.hosts import ShowHosts
+from podgen.writing.prompts.text import text as prompt_text
 
 from .contracts import CastInput
 
-KNOWLEDGE = "An educated adult who hears this story for the first time. Specific names, dates and technical facts come from the storyteller."
+KNOWLEDGE = prompt_text("cast", "listener.knowledge")
 
 
 def _neutral_relationship():
@@ -50,7 +51,7 @@ def default_cast(preset):
                 manner_preset="thoughtful",
             )
         ],
-        relationship="The narrator addresses the audience.",
+        relationship=prompt_text("cast", "relationship.solo"),
     )
 
 

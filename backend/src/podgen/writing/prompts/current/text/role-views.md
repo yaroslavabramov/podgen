@@ -14,6 +14,3 @@ Russian solo reference reading at 110 words/minute
 {{section AnchorChoice.selector_id}}
 An offered selector ID, or null if no passage fits.
 {{endsection}}
-{{section audience.behavior_default}}
-General listeners; no prior topic knowledge is assumed.
-{{endsection}}

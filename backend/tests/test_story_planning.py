@@ -21,8 +21,14 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
     result = runner.run()
     assert result["status"] == "assembled", result.get("error_code")
     manifest = WritingJournal(repo, scope[0]).manifest(UUID(runner.progress["writing_run_id"]))
+    assert "craft_reference" not in manifest
     assert manifest[story_planning.KEY] == story_planning.VERSION
     assert manifest["supplemental_research"] == "line-research/5"
+
+    reader = next(b for b in studio.requests if b["metadata"]["podgen_stage"] == "reader-review")
+    listening = request_payload(reader)
+    assert listening["audience"] == config.audience
+    assert not {"assignment", "craft_reference", "research_contents", "story"} & listening.keys()
 
     planning = [b for b in studio.requests if b["metadata"]["podgen_stage"].startswith("plan")]
     assert {b["metadata"]["podgen_stage"] for b in planning} >= {"plan", "plan-review"}
@@ -35,7 +41,7 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
             continue  # Plan editing readings receive the plan alone.
         assert first["assignment"]["format"] == "solo"
         assert first["assignment"]["speakers"] == [
-            dict(label="ПАВЕЛ", function=story_planning.NARRATOR, speech_register="Разговорный")
+            dict(label="ПАВЕЛ", function=story_planning.NARRATOR, speech_register="Conversational")
         ]
     review = next(b for b in planning if b["metadata"]["podgen_stage"] == "plan-review")
     assert composition.body("plan-review", "solo", sources="research") in review["instructions"]

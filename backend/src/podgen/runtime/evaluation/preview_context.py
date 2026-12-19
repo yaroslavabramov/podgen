@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from podgen.domain.contracts.configuration import ModelProfile
+from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.inputs import ResearchMaterials
 from podgen.runtime.editorial.workflow import response_schema
-from podgen.writing import (
-    prompt_cache,
-)
-from podgen.writing.craft_reference import AUTHOR_STAGES, pinned_reference
+from podgen.runtime.requests.role_request import stage_prompt
+from podgen.writing import prompt_cache
+from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import run_references
 from podgen.writing.research_materials.schemas import adapt as research_schema
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
@@ -41,25 +41,27 @@ class PreviewContext:
             return revision_context_from_manifest(self.snapshot.manifest)
         return self.behavior.revision_context_for(self.materials.format)
 
+    def instructions(self, story=None):
+        if self.snapshot:
+            if self.snapshot.instructions is None:
+                raise ContractError("preview_stage_not_pinned")
+            return self.snapshot.instructions
+        return stage_prompt(self.stage, self.materials, self.tools, story).body
+
     def role_options(self):
-        snapshot, behavior = self.snapshot, self.behavior
-        stage, materials = self.stage, self.materials
-        if stage not in AUTHOR_STAGES or (
-            stage.startswith("revise-") and self.revision_context() is not None
-        ):
-            reference = None
-        elif snapshot:
-            reference = pinned_reference(snapshot.manifest)
-        else:
-            current = behavior.craft(materials.output_language)
-            reference = current["text"] if current is not None else None
-        return dict(
+        options = dict(
             reference_catalog=self.references(),
             source_tool_contract=self.tools,
             messages_tool_policy=self.messages_tool_policy,
             prompt_cache_layout=self.cache_layout(),
-            craft_reference=reference,
         )
+        if self.stage == "draft":
+            if self.snapshot:
+                options["craft_reference"] = pinned_reference(self.snapshot.manifest)
+            else:
+                current = self.behavior.craft(self.materials.output_language)
+                options["craft_reference"] = current["text"] if current is not None else None
+        return options
 
     def schema(self):
         snapshot = self.snapshot

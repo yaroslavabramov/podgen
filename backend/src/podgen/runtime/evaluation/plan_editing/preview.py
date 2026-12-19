@@ -8,6 +8,7 @@ from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.editorial.attempts import commission_invocation
 from podgen.runtime.editorial.planning import request
+from podgen.runtime.requests.role_request import stage_prompt
 from podgen.writing import plan_editing
 from podgen.writing.model_references import preview_references, run_references
 from podgen.writing.plan_editing import contract
@@ -52,7 +53,7 @@ def preview(run_id, stage, profile, materials, snapshot, behavior, inputs, polic
         validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
         validate_preview_snapshots(stage, materials, inputs)
         refs = run_references(materials, snapshot.manifest) if snapshot else preview_references(materials)
-        instructions = snapshot.instructions if snapshot else contract.instructions(stage, "")
+        instructions = snapshot.instructions if snapshot else stage_prompt(stage, materials, None).body
         schema = snapshot.manifest["response_schemas"][stage] if snapshot else contract.schema(stage, None)
         return request(
             run_id,

@@ -13,11 +13,12 @@ from podgen.audio.synthesis.registry import adapter
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import Contract, DecimalString
 from podgen.domain.errors import Conflict
+from podgen.writing.prompts.text import text as prompt_text
 
 from .attempts import OperationLedger, execute_sample
 from .contracts import VoiceCandidate
 
-TEXT = "Привет! Это короткая проба голоса. Послушайте, как звучат спокойное объяснение, вопрос и небольшая пауза. Ну что, начнём нашу историю?"
+TEXT = prompt_text("cast", "sample.ru")
 
 
 class VoiceSampleConfig(Contract):

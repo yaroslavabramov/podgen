@@ -83,7 +83,7 @@ def order(generation, project, config):
         prompt_cache=prompt_cache.VERSION,
         tools=digest(source_tool_contract.create()) if not config.hosts else None,
         prompts=prompts(config),
-        craft=digest(behavior.craft(config.output_language)),
+        craft=None if config.hosts else digest(behavior.craft(config.output_language)),
         recording_wire=WIRE if config.hosts else None,
         max_turns=MAX_TURNS if config.hosts else None,
         limits=LIMITS.model_dump(mode="json"),

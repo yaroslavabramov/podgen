@@ -4,21 +4,24 @@ from uuid import uuid5
 
 from podgen.research.hosted.contracts import ResearchConfig
 from podgen.writing.editorial_contract import Assignment
+from podgen.writing.prompts.text import text as prompt_text
+from podgen.writing.story_planning import NARRATOR
 
 from . import dossier, duration_reference
 
 
 def speakers(config):
+    register = prompt_text("cast", "speech_register")
     if config.hosts is None:
         return [
             dict(
                 label=config.speaker_label,
-                function=config.narrator_character or "Рассказчик",
-                speech_register="Разговорный",
+                function=config.narrator_character or NARRATOR,
+                speech_register=register,
             )
         ]
     return [
-        dict(label=host.speaker_id, function=host.character, speech_register="Разговорный")
+        dict(label=host.speaker_id, function=host.character, speech_register=register)
         for host in config.hosts.hosts
     ]
 

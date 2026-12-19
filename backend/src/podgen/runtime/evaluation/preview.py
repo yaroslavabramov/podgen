@@ -1,7 +1,7 @@
 """Compile ordinary and dedicated repair wires without a provider or token endpoint."""
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.workflow import ALL_READING_STAGES, prompt_stage
+from podgen.runtime.editorial.workflow import ALL_READING_STAGES
 from podgen.runtime.models.messages_tool_policy import VERSION as TOOL_POLICY
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.runtime.requests import source_tool_contract
@@ -9,7 +9,6 @@ from podgen.runtime.requests.role_request import compile_role_request
 from podgen.writing import behavior as current_behavior
 from podgen.writing import story_planning
 from podgen.writing.prompts.snapshot import instruction_snapshot
-from podgen.writing.research_materials.pinning import role_instructions
 
 from .preview_context import PreviewContext
 from .preview_reading import compile_reading
@@ -82,25 +81,12 @@ def preview_request(
         return compile_repair(context, inputs)
     if stage in ALL_READING_STAGES:
         return compile_reading(context, inputs, reader_response_transport)
-    instructions = snapshot.instructions if snapshot else None
-    if instructions is None:
-        if snapshot:
-            raise ContractError("preview_stage_not_pinned")
-        role = prompt_stage(stage)
-        instructions = role_instructions(
-            materials, role, format=story_planning.format_for(stage, materials.format, story)
-        ).body
-        instructions = source_tool_contract.instructions(instructions, stage, tools)
-        if stage == plan_editing.ORDINARY[0]:
-            from podgen.writing.plan_editing import contract as plan_contract
-
-            instructions = plan_contract.instructions(stage, instructions)
     return compile_role_request(
         run_id,
         stage,
         profile,
         materials,
-        instructions,
+        context.instructions(story),
         context.schema(),
         story_planning=story,
         **context.role_options(),

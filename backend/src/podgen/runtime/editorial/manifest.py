@@ -23,15 +23,14 @@ from podgen.runtime.editorial.recording import prompt_roles
 from podgen.runtime.editorial.revision import schemas as revision_schemas
 from podgen.runtime.editorial.workflow import (
     VERSION,
-    base_stage,
     profile_for,
-    prompt_stage,
     stage_schema,
     stages_for,
 )
 from podgen.runtime.models import reader_transport
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION, materials_hash
+from podgen.runtime.requests.role_request import stage_prompt
 from podgen.writing import (
     behavior,
     duration_views,
@@ -40,16 +39,12 @@ from podgen.writing import (
 )
 from podgen.writing.author_reply import contract_pin, offered
 from podgen.writing.model_references import CATALOG_KEY, preview_references
-from podgen.writing.plan_editing import DEDICATED
-from podgen.writing.plan_editing import contract as plan_editor
-from podgen.writing.plan_editing import role as plan_role
 from podgen.writing.prompts import research_runtime
-from podgen.writing.prompts.composition import identity as prompt_identity
 from podgen.writing.prompts.composition import read as read_prompt
 from podgen.writing.prompts.snapshot import instruction_snapshot
+from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.pinning import KEY as RESEARCH_KEY
 from podgen.writing.research_materials.pinning import pin as research_pin
-from podgen.writing.research_materials.pinning import role_instructions
 from podgen.writing.research_materials.source_instruction_variant import KEY as SOURCE_INSTRUCTIONS_KEY
 from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
 from podgen.writing.revision.context import KEY as REVISION_CONTEXT_KEY
@@ -105,11 +100,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     cache_layout = prompt_cache.for_materials(prompt_cache.VERSION, materials)
     reference = (
         behavior.craft(materials.output_language)
-        if (
-            command.initial_script_ref is None
-            or command.max_script_revisions > 0
-            or command.episode_editorial_policy is not None
-        )
+        if command.initial_script_ref is None and command.recording is None
         else None
     )
     references = preview_references(materials)
@@ -129,38 +120,16 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         profile = profiles[ref]
         behavior.validate_model(stage, profile)
         provider_contracts[stage] = provider_contract(profile)
-        base = base_stage(stage)
         if stage == "reader-review":
             reader_response_transport = reader_transport.pin(generation, command.project_id, stage, profile)
-        if base in ("reader-review", "fact-review", "revise"):
-            role = "dual-revise" if base == "revise" else base
-            if base == "reader-review" and stage != base:
-                role = "revision-verification"
-            if base == "fact-review" and stage != base:
-                role = "fact-verification"
-        else:
-            role = plan_role(prompt_stage(stage))
         schemas[stage] = stage_schema(command, materials, stage, references)
         if stage == "draft" and command.recording is not None:
             continue  # The hosts record the draft with their own pinned prompts.
-        if stage in DEDICATED:
-            instructions = plan_editor.instructions(stage, "")
-        else:
-            prompt = role_instructions(
-                materials, role, format=story_planning.format_for(stage, materials.format, story)
-            )
-            instructions = plan_editor.instructions(
-                stage, source_tool_contract.instructions(prompt.body, stage, tools)
-            )
-
-        prompt_versions[stage] = prompt_identity(role, instructions)
-        if (
-            stage == "fact-review"
-            and role == "fact-review"
-            and is_research(getattr(materials, "packet", None))
-        ):
-            source_variants[stage] = pin_source_instructions(role, materials.format, instructions)
-        templates[stage] = instructions
+        prompt = stage_prompt(stage, materials, tools, story)
+        prompt_versions[stage] = prompt.version
+        if stage == "fact-review" and is_research(materials.packet):
+            source_variants[stage] = pin_source_instructions(stage, materials.format, prompt.body)
+        templates[stage] = prompt.body
     recording_roles = ()
     if command.recording is not None:
         recording_roles = tuple(prompt_roles())
@@ -171,6 +140,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     manifest = dict(
         contract="writing-evaluation-run-v1",
         output_language=materials.output_language,
+        reading_audience=reading_audience(materials.packet.assignment),
         stages=list(roles),
         plan_mode=command.plan_mode,
         command=command_payload(command),

@@ -1,10 +1,11 @@
 """Plan the story without its tellers: the show's hosts and their number are chosen when it is told."""
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 KEY = "story_planning"
 VERSION = "story-planning/1"
-NARRATOR = "Narrator"
+NARRATOR = prompt_text("cast", "role.narrator")
 
 
 def validate(version):

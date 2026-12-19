@@ -449,3 +449,20 @@ Snow and GPS plans omit the retired field. The Snow repetition control now
 targets the act about the decline of the outbreak. The recorded SDK transport
 fixtures remain historical. A PostgreSQL episode with scripted providers
 reached assembly. No generated prose was manually revised or rated.
+
+### What reaches a role, 19 December
+
+The Louvre draft received the show's audience. Both its first listening review
+and its rewrite received the generic audience instead. The research packet
+about Broad Street reproduced this in a complete preview. New runs pin the
+separate listener profile when present, otherwise the brief audience. The
+cold reading still receives no research or assignment. A run already pinned
+without the audience field retains its previous default.
+
+Fresh previews and new manifests now use the same stage instruction builder.
+The recording path still uses its own opening, teller and listener. The Russian
+worked examples only reach an authored draft, so recordings and imported
+scripts no longer pin an unused copy. Cast defaults are in the prompt resources.
+The default role and register are in English. Custom character text and speaker
+IDs survive unchanged. A PostgreSQL episode with a scripted provider checked
+the actual audience, host-free planning and assembly.

@@ -6,7 +6,6 @@ from podgen.domain.errors import ContractError
 from podgen.writing.prompts.text import text as prompt_text
 
 from . import fact_context
-from .craft_reference import attach_reference
 from .duration_views import duration_context, pace_acts
 from .projections import (
     assignment_view,
@@ -39,7 +38,6 @@ def reading_payload(
     readings=None,
     decision=None,
     approved_plan=None,
-    craft_reference=None,
     revision_operation=None,
     composition=None,
     revision_context_contract=None,
@@ -137,8 +135,6 @@ def reading_payload(
             timing_repair=bool(revision_operation and revision_operation.get("shortfall")),
         )
         attach_task_passages(payload, materials)
-    if stage != "revise":
-        attach_reference(payload, stage, craft_reference)
     if packet.contract != "research-editorial-input/1":
         validate_model_content(payload)
     return payload

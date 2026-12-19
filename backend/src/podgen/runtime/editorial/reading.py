@@ -44,7 +44,6 @@ from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.role_request import compile_reading_request
 from podgen.writing import prompt_cache
-from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.reading_audit.registry import admitted_model
 from podgen.writing.reading_views import reading_audience
@@ -177,7 +176,6 @@ class Commission:
             reader_response_transport=reader_transport.for_stage(manifest, source.stage),
             revision_context_contract=revision_context_from_manifest(manifest),
             reading_audit_context=self.audit.view if self.audit is not None else None,
-            craft_reference=pinned_reference(manifest),
             **revision.inputs if revision else {},
         )
 

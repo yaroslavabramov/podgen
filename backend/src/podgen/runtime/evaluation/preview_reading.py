@@ -1,20 +1,18 @@
 """Compile the review or rewrite against the exact reviewed draft."""
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.requests import source_tool_contract
 from podgen.writing import duration_views
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
 )
-from podgen.writing.research_materials.pinning import role_instructions
 
 from .preview_context import PreviewContext
 
 
 def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     run_id, stage, profile, materials = context.run_id, context.stage, context.profile, context.materials
-    snapshot, behavior, tools = context.snapshot, context.behavior, context.tools
+    snapshot = context.snapshot
     options = context.role_options()
     revision_context = context.revision_context()
     from podgen.runtime.editorial.workflow import base_stage, combine
@@ -29,17 +27,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     if snapshot and base in ("reader-review", "fact-review"):
         if audit_context is None or snapshot.script != inputs["draft"]:
             raise ContractError("preview_reading_audit_source_mismatch")
-    instructions = snapshot.instructions if snapshot else None
-    if instructions is None:
-        if snapshot:
-            raise ContractError("preview_stage_not_pinned")
-        role = "dual-revise" if base == "revise" else base
-        if stage != base and base == "reader-review":
-            role = "revision-verification"
-        if stage != base and base == "fact-review":
-            role = "fact-verification"
-        instructions = role_instructions(materials, role).body
-        instructions = source_tool_contract.instructions(instructions, stage, tools)
+    instructions = context.instructions()
     readings = None
     revision = None
     gap = None
@@ -72,9 +60,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         revision_context_contract=revision_context,
         reading_audit_context=audit_context,
         fact_navigation_view=snapshot.fact_navigation_view if snapshot else None,
-        audience=reading_audience(materials.packet.assignment, snapshot.manifest)
-        if snapshot
-        else behavior.audience(materials.packet.assignment),
+        audience=reading_audience(materials.packet.assignment, snapshot.manifest if snapshot else None),
         script=inputs["draft"],
         readings=readings,
         decision=combine(

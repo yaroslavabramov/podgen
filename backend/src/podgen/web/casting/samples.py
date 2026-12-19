@@ -14,6 +14,7 @@ from podgen.persistence.database import json_text, query
 from podgen.persistence.repository import Repository
 from podgen.runtime.recording.journal import AudioJournal
 from podgen.runtime.recording.voice_samples import TEXT, VoiceSampleConfig, run
+from podgen.writing.prompts.text import text as prompt_text
 
 from ..media_access import AudioSource
 from . import catalog
@@ -21,7 +22,7 @@ from . import catalog
 VERSION = "voice-catalog-sample/1"
 TEXTS = {
     "ru": TEXT,
-    "en": "Hello! This is a short voice sample. Listen to a calm explanation, a question, and a brief pause. Shall we begin our story?",
+    "en": prompt_text("cast", "sample.en"),
 }
 
 

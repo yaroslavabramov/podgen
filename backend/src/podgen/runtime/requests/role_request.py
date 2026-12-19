@@ -1,12 +1,36 @@
 """One compiler boundary for all modern semantic projections and offline previews."""
 
-from podgen.writing import prompt_cache
+from podgen.writing import plan_editing, prompt_cache, story_planning
 from podgen.writing.author_reply import offered, wire_schema
+from podgen.writing.model_policy import base_stage
 from podgen.writing.model_references import bind_schema, preview_references
+from podgen.writing.plan_editing import contract as plan_contract
 from podgen.writing.projections import role_payload, validate_model_content
+from podgen.writing.prompts import RoleInstructions
+from podgen.writing.prompts.composition import identity
+from podgen.writing.research_materials.pinning import role_instructions
 
 from .compiler import response_request
 from .source_tool_contract import bind, catalog_view
+from .source_tool_contract import instructions as with_tools
+
+
+def stage_prompt(stage, materials, tools, story=None):
+    """Compose a new run or preview once. A saved run uses its pinned instructions."""
+    base = base_stage(stage)
+    role = plan_editing.role(base)
+    if base == "revise":
+        role = "dual-revise"
+    elif base != stage:
+        role = {"reader-review": "revision-verification", "fact-review": "fact-verification"}[base]
+
+    body = ""
+    if stage not in plan_editing.DEDICATED:
+        format = story_planning.format_for(stage, materials.format, story)
+        prompt = role_instructions(materials, role, format=format)
+        body = with_tools(prompt.body, stage, tools)
+    body = plan_contract.instructions(stage, body)
+    return RoleInstructions(identity(role, body), body)
 
 
 def compile_role_request(
@@ -81,7 +105,6 @@ def compile_reading_request(
     reader_response_transport=None,
     **inputs,
 ):
-    from podgen.writing.model_policy import base_stage
     from podgen.writing.reading_views import reading_payload
 
     navigation = catalog_view(source_tool_contract)

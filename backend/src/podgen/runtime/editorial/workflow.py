@@ -178,11 +178,6 @@ def output_model(stage):
     return WriteOutput
 
 
-def prompt_stage(stage):
-    stage = base_stage(stage)
-    return "plan-review" if stage == "plan-review-revised" else stage
-
-
 def response_schema(stage):
 
     if base_stage(stage) in ("reader-review", "fact-review"):

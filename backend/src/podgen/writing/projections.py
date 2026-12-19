@@ -8,7 +8,6 @@ from podgen.writing.prompts.text import text as prompt_text
 from . import author_plan
 from . import story_planning as story
 from .card_catalog import card_id
-from .craft_reference import attach_reference
 from .creative_material import creative_card_view, creative_dossier_view
 from .duration_views import duration_context, pace_acts
 from .packet_views import assignment_view as assignment_view
@@ -188,7 +187,8 @@ def role_payload(
             research_materials=materials,
             research_navigation=research_navigation,
         )
-    attach_reference(payload, stage, craft_reference)
+    if stage == "draft" and craft_reference is not None:
+        payload["craft_reference"] = craft_reference
     if packet.contract != "research-editorial-input/1":
         validate_model_content(payload)
     return payload
