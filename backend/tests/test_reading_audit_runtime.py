@@ -7,10 +7,10 @@ import pytest
 from podgen import writing_cli
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.editorial.contracts import WritingRunCommand
-from podgen.runtime.editorial.editorial_inputs import generation_repo, load_editorial_materials
+from podgen.runtime.editorial.inputs import generation_repo, load_editorial_materials
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import create_profile, load_profile
-from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.editorial.workflow import profile_for
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot

@@ -8,7 +8,7 @@ from podgen.persistence.export_files import export_files
 from podgen.persistence.read_authorization import read_connection
 from podgen.research.export import export as export_research
 from podgen.research.hosted.journal import ResearchJournal
-from podgen.runtime.editorial.episode_editorial_policy import ORDINARY_PASSES
+from podgen.runtime.editorial.workflow import ORDINARY_PASSES
 from podgen.runtime.evaluation.audio.assembly.export import export_saved as export_assembly
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.recording.export_directory import bind_directory, write_json
@@ -90,7 +90,7 @@ def _render(journal, row, folder, staged, files):
         # outcome. Older episodes need not list that writing run as a child.
         if selected is None or "review_status" not in selected:
             from podgen.runtime.editorial.journal import WritingJournal
-            from podgen.runtime.editorial.reading_validation import read_descriptor
+            from podgen.runtime.editorial.outcome import read_descriptor
 
             writing = WritingJournal(journal.repo, journal.project)
             outcome = read_descriptor(writing, UUID(progress["writing_run_id"]))

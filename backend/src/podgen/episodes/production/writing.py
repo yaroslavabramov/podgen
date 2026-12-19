@@ -2,13 +2,13 @@
 
 from uuid import UUID, uuid5
 
+import podgen.runtime.editorial.workflow as episode_editorial_policy
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.editorial import episode_editorial_policy
 from podgen.runtime.editorial.contracts import WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.material_handoff import MaterialPending
-from podgen.runtime.editorial.reading_workflow import REVISION_STAGES
+from podgen.runtime.editorial.turns import MaterialPending
+from podgen.runtime.editorial.workflow import REVISION_STAGES
 from podgen.writing import plan_editing
 
 from . import material_requests
@@ -24,7 +24,7 @@ def command(config, journal, progress):
         if previous.fixed_plan_input_ref is not None:
             fixed_plan = previous.fixed_plan_input_ref
         else:
-            from podgen.runtime.editorial.reusable_plan import export_plan_ref
+            from podgen.runtime.editorial.plans import export_plan_ref
 
             fixed_plan = export_plan_ref(journal, parent)
     return WritingRunCommand(

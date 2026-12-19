@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.private_journal.archive_pages import event_batches, event_pages, turn_pages
-from podgen.runtime.editorial.physical_turn import FIELDS
+from podgen.runtime.editorial.turns import FIELDS
 
 from .export_files import json_array, projection, staged_files, write
 from .export_web_search import SearchUsage
@@ -143,7 +143,7 @@ def _turns(
         with journal.read_operation():
             records = journal.read_many(references)
             if account is not None:
-                from podgen.runtime.editorial.model_turns import charged
+                from podgen.runtime.editorial.turns import charged
 
                 account([turn for turn in turns if charged(turn)])
             with staged_files(directory / base / "turns") as staged:

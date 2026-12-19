@@ -1,7 +1,7 @@
 """Admit only stage inputs that the ordinary runner can supply."""
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.reading_workflow import ALL_READING_STAGES, BASES, REVISION_STAGES, base_stage
+from podgen.runtime.editorial.workflow import ALL_READING_STAGES, BASES, REVISION_STAGES, base_stage
 from podgen.writing import plan_editing
 from podgen.writing import story_planning as story
 from podgen.writing.plan_views import candidate_view

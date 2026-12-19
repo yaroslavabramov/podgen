@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from podgen.domain.contracts.configuration import ModelProfile
-from podgen.runtime.editorial.research_inputs import ResearchMaterials
-from podgen.runtime.editorial.role_schema import response_schema
+from podgen.runtime.editorial.inputs import ResearchMaterials
+from podgen.runtime.editorial.workflow import response_schema
 from podgen.writing import (
     prompt_cache,
 )

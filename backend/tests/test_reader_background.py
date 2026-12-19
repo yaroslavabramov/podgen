@@ -7,10 +7,10 @@ import httpx2
 import pytest
 
 from podgen.domain.errors import Conflict
+from podgen.runtime.editorial.budgets import resume_current
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.technical_recovery import resume_current
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.support.model_step_publication import priced_reader as prepare

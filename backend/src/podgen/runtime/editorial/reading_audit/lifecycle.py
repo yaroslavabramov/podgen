@@ -5,15 +5,15 @@ from copy import deepcopy
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.source_reading import read_sources
+from podgen.runtime.editorial.repairs import semantic_request
+from podgen.runtime.editorial.turns import request_payload
+from podgen.runtime.editorial.workflow import base_stage
 from podgen.writing.model_references import context_references
 from podgen.writing.reading_audit import VERSION
 from podgen.writing.reading_audit.validation import validate
 from podgen.writing.roles import WriteOutput
 from podgen.writing.source_tools import SourceCorpus
 
-from ..reading_workflow import base_stage
-from ..recheck_request import semantic_request
-from ..request_payload import request_payload
 from .evidence import current_catalog, resolve, validate_retained
 from .source import prepare
 

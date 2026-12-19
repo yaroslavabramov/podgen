@@ -1,15 +1,23 @@
-"""One submit per invocation. Lost acknowledgements are never silently retried."""
+"""Submit one model request per step and run its tool turns. Lost acknowledgements are never silently retried."""
 
 import json
 import time
+from copy import deepcopy
+from uuid import uuid5
 
-from podgen.domain.dispatch import before_external
-from podgen.domain.errors import ContractError, RunFailure
+import podgen.runtime.editorial.turns as call_usage
+import podgen.runtime.editorial.turns as model_turns
+import podgen.runtime.editorial.turns as wire_budget
+from podgen.domain import cost_budget
+from podgen.domain.dispatch import before_external, publishing
+from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
+from podgen.runtime.editorial.invocation.research import execute_tool, parse_tool_calls
+from podgen.runtime.models import provider_contracts, reader_transport
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.reader_transport import temporary_background
 from podgen.runtime.models.response_content import decode_response, output_text
-
-from .. import call_usage
+from podgen.runtime.models.web_search import context_limit
+from podgen.writing.projections import CONTRACT
 
 
 class ModelGateway:
@@ -34,7 +42,7 @@ class ModelGateway:
     def for_turn(self, root, index, *, saved=None):
         from copy import copy
 
-        from ..model_turns import TurnJournal
+        from podgen.runtime.editorial.turns import TurnJournal
 
         gateway = copy(self)
         gateway.journal = TurnJournal(self.journal, root, index, saved=saved)
@@ -54,7 +62,7 @@ class ModelGateway:
             reply=fault.reply,
             data=dict(code=fault.code, ambiguous=fault.ambiguous, operation=operation),
         )
-        from podgen.runtime.editorial.provider_rejections import incoming
+        from podgen.runtime.editorial.turns import incoming
 
         reason = incoming(self.journal, invocation, fault, operation)
         if reason:
@@ -91,7 +99,6 @@ class ModelGateway:
             and applies(invocation["stage"], contract)
         ):
             from podgen.domain.errors import ContractError
-            from podgen.runtime.editorial.invocation.tool_gateway import invoke_tools
 
             try:
                 text, response = invoke_tools(
@@ -135,7 +142,6 @@ class ModelGateway:
         manifest_snapshot=None,
         estimated_input=None,
     ):
-        from .model_step import submit
 
         status = invocation["status"]
         if status == "completed":
@@ -282,3 +288,188 @@ class ModelGateway:
             return output_text(response, web_search=web_search)
         except ContractError as error:
             self._fail(invocation, error.code)
+
+
+def _prepare(phase, profile, manifest, request, estimated_input):
+    row = phase.invocation
+    body, record = request
+    stage = body["metadata"].get("podgen_stage", row.get("stage"))
+    provider_contracts.validate(manifest, stage, profile)
+    reader_transport.validate(body, manifest, row.get("stage"), profile, role=row["operation_kind"] == "role")
+    context = record["context"]
+    contract = context.get("role_input_contract")
+    if manifest.get("input_contract") == CONTRACT:
+        if contract != CONTRACT:
+            raise ContractError("role_input_contract_changed")
+        if (
+            "role_projection_version" in manifest
+            and context.get("role_projection_version") != manifest["role_projection_version"]
+        ):
+            raise ContractError("role_projection_version_mismatch")
+    if contract not in (None, CONTRACT):
+        raise ContractError("unknown_role_input_contract")
+    size = estimated_input if estimated_input is not None else wire_budget.estimate_input(body)
+    if size + profile.output_limit > context_limit(body, profile):
+        raise ContractError("context_capacity_exceeded")
+    return size, stage
+
+
+def _reserve(gateway, body, manifest, stage, limits, totals, size, output):
+    if totals["input"] + size > 2**63 - 1 or totals["output"] + output > 2**63 - 1:
+        raise ContractError("run_token_usage_overflow")
+    budget = cost_budget.active(manifest)
+    if budget is None:
+        ceiling = gateway.total_input_ceiling
+        if ceiling is None:
+            ceiling = limits.max_total_input_tokens
+        if totals["input"] + size > ceiling or totals["output"] + output > limits.max_total_output_tokens:
+            raise ContractError("run_token_budget_exceeded")
+        return None, None
+    cost = cost_budget.request_reservation(budget, body, size, output)
+    ceiling = cost_budget.stage_ceiling(budget, stage, gateway.cost_limit_microusd)
+    return cost, ceiling - cost
+
+
+def submit(gateway, phase, profile, request, manifest, *, limits, totals, guard, estimated_input):
+    row, body = phase.invocation, request[0]
+    size = None
+    try:
+        size, stage = _prepare(phase, profile, manifest, request, estimated_input)
+        cost, remaining = _reserve(gateway, body, manifest, stage, limits, totals, size, profile.output_limit)
+        provider = gateway.provider_factory(profile)
+    except AccessDenied:
+        raise
+    except ProviderFault as fault:
+        gateway._fault(row, fault, "provider_initialization", phase=phase)
+    except (ContractError, RunFailure) as error:
+        if error.code == "run_token_budget_exceeded" and size is not None:
+            phase.transition("validation_failed", input_tokens=size)
+        gateway._fail(row, error.code, status="validation_failed", phase=phase)
+
+    # A budget refusal rolls back the submission. Keep the original request
+    # available for that outcome without a second write on successful dispatch.
+    dispatch = phase.for_submission() if cost is not None else phase
+    dispatch.remaining_before_submit = remaining
+    identity = str(row["invocation_id"])
+    try:
+        with publishing("model_submit", identity, checkpoint=True):
+            call_usage.submit(dispatch, row, profile.output_limit, cost, size)
+            sent = dispatch.commit(guard=guard)
+    except RunFailure as error:
+        if error.code != "run_cost_budget_exceeded":
+            raise
+        phase.transition("validation_failed", input_tokens=size, required_microusd=cost)
+        gateway._fail(row, error.code, status="validation_failed", phase=phase)
+    try:
+        reply = provider.submit(body, client_request_id=identity)
+    except ProviderFault as fault:
+        gateway._fault(sent, fault, "submit")
+    return sent, provider, reply
+
+
+def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
+    journal = gateway.journal
+    if root["status"] in ("failed", "validation_failed", "outcome_unknown"):
+        gateway._fail(root, "invocation_requires_new_attempt_or_reconciliation", status=root["status"])
+    if root["status"] == "response_completed":
+        from podgen.runtime.requests.source_tool_contract import quick_search
+
+        response = json.loads(journal.last_response(root))
+        return gateway._output_text(
+            root, response, web_search=quick_search(contract, root["stage"], profile.provider)
+        ), None
+    if gateway.source_corpus is None:
+        raise ContractError("source_tool_corpus_missing")
+    if contract["version"] == "frozen-corpus-tools/8":
+        from podgen.runtime.editorial.invocation.research import invoke
+
+        return invoke(
+            gateway,
+            root,
+            profile,
+            contract,
+            limits=limits,
+            totals=totals,
+            guard=guard,
+            manifest_snapshot=manifest_snapshot,
+        )
+    from podgen.runtime.editorial.turns import continuation
+
+    start_turn, prefix_receipts = continuation(journal, root)
+    manifest_snapshot = (
+        manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
+    )
+    original, original_record = journal.execution.take_first_start(root) or journal.request_snapshot(root)
+    allowed_choices = {"auto"}
+    if (
+        start_turn == contract["max_model_turns"] - 1
+        and contract.get("final_turn") == "structured_without_tools"
+    ):
+        allowed_choices.add("none")
+    if original.get("tools") != contract["definitions"] or original.get("tool_choice") not in allowed_choices:
+        raise Conflict("source_tool_request_contract_changed")
+    conversation = deepcopy(original["input"])
+    history = model_turns.EventHistory(journal, root)
+    from podgen.runtime.editorial.invocation.turns import ModelTurns
+
+    turns = ModelTurns(
+        gateway,
+        root,
+        profile,
+        limits=limits,
+        totals=totals,
+        guard=guard,
+        manifest=manifest_snapshot,
+        original_record=original_record,
+    )
+    call_ids = {record["data"]["call_id"] for record in prefix_receipts}
+    call_index = len(prefix_receipts)
+    for index in range(start_turn, contract["max_model_turns"]):
+        guard()
+        body = deepcopy(original)
+        body["input"] = deepcopy(conversation)
+        body["metadata"]["podgen_invocation_id"] = str(uuid5(root["invocation_id"], f"source-turn:{index}"))
+        body["metadata"]["podgen_source_turn"] = str(index)
+        final_turn = (
+            index == contract["max_model_turns"] - 1
+            and contract.get("final_turn") == "structured_without_tools"
+        )
+        if final_turn:
+            body["tool_choice"] = "none"
+        from podgen.runtime.models.research_cache_layout import mark_turn
+
+        mark_turn(body)
+        response = turns.invoke(index, body)
+        calls = parse_tool_calls(response)
+        if final_turn and calls:
+            gateway._fail(root, "tool_call_after_tools_closed", status="validation_failed")
+        if not calls:
+            text = gateway._output_text(root, response)
+            return text, turns.finish()
+        if call_index + len(calls) > contract["max_tool_calls"]:
+            gateway._fail(root, "source_tool_call_limit_exceeded", status="validation_failed")
+        if profile.provider == "anthropic":
+            if not isinstance(response.get("anthropic_content"), list):
+                raise ContractError("anthropic_tool_continuation_missing")
+            conversation.append(
+                dict(type="anthropic_assistant", content=deepcopy(response["anthropic_content"]))
+            )
+        else:
+            conversation.extend(deepcopy(response["output"]))
+        for call in calls:
+            if call["call_id"] in call_ids:
+                raise ContractError("duplicate_provider_tool_call_id")
+            call_ids.add(call["call_id"])
+            result = execute_tool(
+                journal, root, gateway.source_corpus, contract, call, call_index, turns.last, guard, history
+            )
+            conversation.append(
+                dict(
+                    type="function_call_output",
+                    call_id=call["call_id"],
+                    output=json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
+                    **({"is_error": True} if profile.provider == "anthropic" and "error" in result else {}),
+                )
+            )
+            call_index += 1
+    gateway._fail(root, "source_tool_turn_limit_exceeded", status="validation_failed")

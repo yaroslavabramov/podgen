@@ -2,7 +2,7 @@
 
 import json
 
-from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.models.contracts import WireReply
 from tests.author_responses import author_response
 from tests.reading_audit_cases import report

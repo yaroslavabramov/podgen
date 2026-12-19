@@ -115,7 +115,7 @@ def _line_sources(child, writing_runner, progress, guard):
     from podgen.research.materials.line_reader import RunSourceReader
     from podgen.runtime.editorial.contracts import WritingRunCommand
     from podgen.runtime.editorial.journal import WritingJournal
-    from podgen.runtime.editorial.research_indexing import RunIndexer
+    from podgen.runtime.editorial.search import RunIndexer
 
     run_id = UUID(progress["writing_run_id"])
     journal = WritingJournal(child.repo, child.project)

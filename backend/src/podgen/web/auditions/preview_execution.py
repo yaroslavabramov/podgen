@@ -14,11 +14,11 @@ from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.episodes.production.contracts import ProductionConfig
 from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
-from podgen.runtime.editorial.editorial_inputs import load_editorial_materials
+from podgen.runtime.editorial.drafting import execute_stage
+from podgen.runtime.editorial.inputs import load_editorial_materials
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.recording_stage import execute_recording
-from podgen.runtime.editorial.stage import execute_stage
+from podgen.runtime.editorial.recording import execute_recording
 from podgen.runtime.recording.journal import AudioJournal
 from podgen.runtime.recording.voice_samples import VoiceSampleConfig, run
 

@@ -5,11 +5,11 @@ from uuid import uuid4
 
 from podgen.domain import cost_budget
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.runtime.editorial.budgets import effective_cost_limit
 from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.editorial.service import WritingService
-from podgen.runtime.editorial.total_input_recovery import effective_cost_limit
 from tests.research_material_provider import ResearchProvider
 from tests.support.research_material_resolver import fixture
 from tests.support.run_cost_budget_runtime import expected_cost, spent

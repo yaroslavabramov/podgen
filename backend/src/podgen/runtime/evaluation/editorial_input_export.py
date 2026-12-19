@@ -3,7 +3,7 @@
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.reusable_plan import load_approved_plan
+from podgen.runtime.editorial.plans import load_approved_plan
 from podgen.writing.editorial_contract import EditorialInput
 
 

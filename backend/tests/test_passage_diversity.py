@@ -16,7 +16,7 @@ from podgen.retrieval.config import PASSAGE_POLICY, STREAMING_PROFILE, profile, 
 from podgen.retrieval.diversity import group
 from podgen.retrieval.preview import page
 from podgen.retrieval.streaming import StreamingSearch
-from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.search import StreamingSearchIndex
 from podgen.writing.research_materials.tool_catalog import search as search_declaration
 from podgen.writing.source_arguments import definitions
 from podgen.writing.source_catalog import Source
@@ -289,7 +289,7 @@ def test_aliases_use_all_allowed_copies_but_only_matches_break_score_ties(repo, 
 
 
 def test_alias_expansion_does_not_rescan_the_document_index(repo, scope, monkeypatch):
-    from podgen.runtime.editorial import source_search_access
+    import podgen.runtime.editorial.search as source_search_access
 
     journal, ref = admitted(repo, scope[0])
     index = StreamingSearchIndex(journal, ref, streaming_profile())

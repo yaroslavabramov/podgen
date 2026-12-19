@@ -5,16 +5,16 @@ from uuid import UUID
 
 import pytest
 
+import podgen.runtime.editorial.workflow as episode_editorial_policy
 from podgen.domain import cost_budget
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import budget_recovery
 from podgen.episodes.production.prepare import prepare
-from podgen.runtime.editorial import episode_editorial_policy
+from podgen.runtime.editorial.budgets import COST_FAILURE, effective_cost_limit
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.reading_outcome import audit_outcome
-from podgen.runtime.editorial.request_payload import request_payload
-from podgen.runtime.editorial.total_input_recovery import COST_FAILURE, effective_cost_limit
+from podgen.runtime.editorial.outcome import audit_outcome
+from podgen.runtime.editorial.turns import request_payload
 from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider
 from tests.reading_audit_cases import report
@@ -166,7 +166,7 @@ def with_limit(config, limit):
 
 def test_local_repair_refusal_resumes_without_repeating_writing(repo, scope, producer, monkeypatch):
     runner, _, model, speech, _ = setup_local_repair(repo, scope, producer, monkeypatch, limit="1.00")
-    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", model.estimate)
+    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", model.estimate)
     with pytest.raises(RunFailure, match=COST_FAILURE):
         runner.run()
     row = runner.journal.read()
@@ -198,7 +198,7 @@ class ExpensiveMaterialProvider(MaterialProvider):
 
 def test_material_continuation_keeps_cumulative_authorization(repo, scope, producer, monkeypatch):
     model = ExpensiveMaterialProvider("draft")
-    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", model.estimate)
+    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", model.estimate)
     config, runner, _, _, _, _ = setup_episode(repo, scope, producer, monkeypatch, models=model)
     config = with_limit(config, "0.85")
     runner.research_provider = Provider(completed(), completed())

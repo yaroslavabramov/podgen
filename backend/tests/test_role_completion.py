@@ -3,10 +3,10 @@
 import json
 from types import SimpleNamespace
 
-from podgen.runtime.editorial import model_turns
+import podgen.runtime.editorial.turns as model_turns
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.journal_completion import StageCompletion, final_response
+from podgen.runtime.editorial.turns import StageCompletion, final_response
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 from tests.support.source_tool_runtime import final

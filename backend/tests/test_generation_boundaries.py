@@ -12,7 +12,7 @@ from podgen.domain.errors import ContractError
 from podgen.episodes.production.audio import render
 from podgen.persistence.database import one
 from podgen.persistence.session_locks import operation_locks, session_locks
-from podgen.runtime.editorial.reading_workflow import outcome_ref
+from podgen.runtime.editorial.workflow import outcome_ref
 
 
 def test_mismatched_audio_reference_fails_before_any_read_or_delivery():

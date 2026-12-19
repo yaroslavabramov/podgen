@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.editorial.reading_workflow import base_stage
+from podgen.runtime.editorial.workflow import base_stage
 
 from .material_names import display_materials
 
@@ -70,7 +70,7 @@ def export_readings(journal, run_id, manifest, write_json, write_text, *, names,
             if ru
             else ("Listener reading" if base_stage(stage) == "reader-review" else "Fact review")
         )
-        from podgen.runtime.editorial.editorial_continuation.manifest import offset
+        from podgen.runtime.editorial.continuation import offset
 
         title += (" · версия " if ru else " · version ") + str(offset(manifest) + index + 1)
         lines.extend(["## " + title, "", review["recommendation"], "", review["listener_answer"], ""])

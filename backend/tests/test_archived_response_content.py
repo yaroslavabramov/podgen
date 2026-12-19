@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.rejected_output import saved_text
+from podgen.runtime.editorial.turns import saved_text
 from podgen.runtime.models.response_content import output_text
 
 

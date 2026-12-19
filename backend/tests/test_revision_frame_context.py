@@ -6,11 +6,11 @@ from uuid import UUID
 
 import pytest
 
+import podgen.runtime.editorial.reading as reading_stage
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.editorial import reading_stage
-from podgen.runtime.editorial.reading_cycle import combine
-from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.turns import request_payload
+from podgen.runtime.editorial.workflow import combine
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
 from podgen.writing import author_plan

@@ -43,7 +43,7 @@ def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
         large = '"status":"resolved"' in json.dumps(body).replace('\\"', '"').replace(" ", "")
         return 180000 if checkpoint and large and len(body["tools"]) > 1 else 100
 
-    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", size)
+    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", size)
 
     def handler(request):
         body = json.loads(request.content)
@@ -154,7 +154,7 @@ def test_native_wire_after_pending_turn_matches_continuous(monkeypatch, structur
 
 @pytest.mark.parametrize("credit", [False, True])
 def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeypatch, credit):
-    from podgen.runtime.editorial.invocation.research_context import ResearchContext
+    from podgen.runtime.editorial.invocation.research import ResearchContext
     from tests.support.source_tool_recovery import retry_refused
 
     class LocalCrash(BaseException):
@@ -177,7 +177,7 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
         failed = False
 
         monkeypatch.setattr(
-            "podgen.runtime.editorial.wire_budget.estimate_input",
+            "podgen.runtime.editorial.turns.estimate_input",
             lambda b: 190000 if any(i.get("type") == "function_call_output" for i in b["input"]) else 100,
         )
 
@@ -229,7 +229,7 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
                     invoke(ModelGateway(journal, provider, source_corpus=corpus), root, profile, limits)
                 root = retry_refused(journal, root)
             with monkeypatch.context() as patch:
-                from podgen.runtime.editorial import model_turns
+                import podgen.runtime.editorial.turns as model_turns
 
                 events = model_turns.events
 

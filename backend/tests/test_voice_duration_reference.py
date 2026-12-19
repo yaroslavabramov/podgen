@@ -15,10 +15,10 @@ from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.duration_reference import resolve, validate
 from podgen.episodes.production.progress import initial_checkpoint
 from podgen.episodes.production.topic import assignment
-from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
-from podgen.runtime.editorial.reading_decision import decide
-from podgen.runtime.editorial.request_payload import request_payload
-from podgen.runtime.editorial.role_schema import response_schema
+from podgen.runtime.editorial.inputs import EditorialMaterials
+from podgen.runtime.editorial.outcome import decide
+from podgen.runtime.editorial.turns import request_payload
+from podgen.runtime.editorial.workflow import response_schema
 from podgen.runtime.requests.role_request import compile_reading_request, compile_role_request
 from podgen.web.casting.compilation import compile_production, default_cast
 from podgen.web.profiles import Preset

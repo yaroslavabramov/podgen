@@ -9,7 +9,7 @@ from podgen.episodes.production.prepare import prepare
 from podgen.episodes.production.progress import EpisodeProgress
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.reusable_plan import export_plan_ref
+from podgen.runtime.editorial.plans import export_plan_ref
 from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider, response
 from tests.support.episode_material_continuation import (
@@ -28,7 +28,7 @@ def test_terminal_material_continuation_reuses_accepted_plan_and_bounded_revisio
         # Exercise a persisted terminal review outcome, as retained older runs
         # produce. Current tool handoffs have their separate native-path test.
         monkeypatch.setattr(
-            "podgen.runtime.editorial.invocation.research_tool_gateway.structured_requests", lambda *args: []
+            "podgen.runtime.editorial.invocation.research.structured_requests", lambda *args: []
         )
         from podgen.research.materials.orders import KEY
 

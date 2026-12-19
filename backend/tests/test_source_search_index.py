@@ -12,7 +12,7 @@ from podgen.persistence.repository import Repository
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import profile
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.search import StreamingSearchIndex
 from podgen.writing.source_tools import SourceCorpus
 from tests.source_search_support import TinyModels
 from tests.support.frozen_source_tools import materials, search

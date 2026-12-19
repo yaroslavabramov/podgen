@@ -16,7 +16,7 @@ from podgen.persistence.text_source import text_projections, verified_text
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming_build import InferenceBatch
-from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.search import StreamingSearchIndex
 from podgen.sources.material_requests import SourceAdmission
 from podgen.writing.source_tools import SourceCorpus
 from tests.source_search_support import TinyModels

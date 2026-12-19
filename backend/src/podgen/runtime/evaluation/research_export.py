@@ -5,8 +5,7 @@ from itertools import batched, chain, islice
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.editorial_inputs import generation_repo
-from podgen.runtime.editorial.research_inputs import load_materials
+from podgen.runtime.editorial.inputs import generation_repo, load_materials
 
 
 def export_materials(repo, project, manifest, ref, shared, *, write_json, write_bytes, files):

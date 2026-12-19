@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.inputs import EditorialMaterials
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.source_bibliography import bibliographic_excerpts, bibliography
 

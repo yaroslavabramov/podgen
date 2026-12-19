@@ -3,7 +3,7 @@ from uuid import UUID
 
 from podgen.episodes.production.prepare import prepare
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.turns import request_payload
 from podgen.writing import story_planning
 from podgen.writing.hosts import ShowHosts
 from podgen.writing.prompts.composition import research

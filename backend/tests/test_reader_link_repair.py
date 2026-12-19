@@ -9,8 +9,8 @@ from podgen.domain.errors import RunFailure
 from podgen.episodes.production.prepare import prepare
 from podgen.runtime.editorial.contracts import WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.request_payload import request_payload
 from podgen.runtime.editorial.service import WritingService
+from podgen.runtime.editorial.turns import request_payload
 from tests.episode_production_support import setup_episode
 from tests.reading_audit_cases import report
 from tests.research_material_provider import ResearchProvider

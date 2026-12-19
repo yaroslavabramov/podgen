@@ -5,7 +5,7 @@ from copy import deepcopy
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.reading_cycle import combine
+from podgen.runtime.editorial.workflow import combine
 from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.reading_audit.registry import model
 from podgen.writing.reading_audit.validation import validate

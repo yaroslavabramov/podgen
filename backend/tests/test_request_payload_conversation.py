@@ -6,7 +6,7 @@ from copy import deepcopy
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.turns import request_payload
 from podgen.writing.prompt_cache import VERSIONS
 
 

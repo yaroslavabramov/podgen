@@ -10,7 +10,7 @@ from podgen.episodes.production import providers
 from podgen.episodes.production.budget_recovery import SUMMARY
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.persistence.database import one
-from podgen.runtime.editorial.total_input_recovery import COST_FAILURE
+from podgen.runtime.editorial.budgets import COST_FAILURE
 from podgen.web.profiles import LongEpisodeLimits
 from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
@@ -67,7 +67,7 @@ def test_hosted_duration_selects_effective_limits_and_binds_the_offer(platform, 
 @pytest.mark.parametrize("allowed", [False, True])
 def test_budget_retry_preserves_authorized_work(platform, issuer, database, repo, monkeypatch, allowed):
     monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.85")
-    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
+    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", lambda _: 100)
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
     research = Provider(

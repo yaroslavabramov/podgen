@@ -9,8 +9,8 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import query
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.model_turns import TurnJournal
 from podgen.runtime.editorial.profiles import create_profile
+from podgen.runtime.editorial.turns import TurnJournal
 from podgen.runtime.evaluation.export import export_run
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.requests.source_tool_contract import create as create_tools

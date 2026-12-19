@@ -9,7 +9,7 @@ from sqlalchemy import event
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import query
 from podgen.persistence.repository import Repository
-from podgen.runtime.editorial.manifest_prompts import publish_prompts
+from podgen.runtime.editorial.manifest import publish_prompts
 from podgen.runtime.editorial.profiles import create_profile, load_profiles
 
 

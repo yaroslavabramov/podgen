@@ -16,7 +16,7 @@ from podgen.research.materials.catalog import AdmissionCatalog
 from podgen.research.materials.report_contract import KEY, VERSION
 from podgen.research.materials.report_navigation import reported_links, source_links
 from podgen.research.materials.targeted_reparse import cached_result, save_result
-from podgen.runtime.editorial.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.invocation.research import ResearchHistory
 from podgen.runtime.models.research_catalog import citation_page
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.sources.material_requests import SourceAdmission
@@ -308,8 +308,8 @@ def test_structured_answer_preserves_literal_locations_and_rejects_fabrication(m
 
 
 def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch):
+    from podgen.runtime.editorial.inputs import RunMaterials
     from podgen.runtime.editorial.journal import WritingJournal
-    from podgen.runtime.editorial.run_materials import RunMaterials
 
     journal, _, _, _ = research_setup(monkeypatch)
     snapshot = deepcopy(journal.snapshot)

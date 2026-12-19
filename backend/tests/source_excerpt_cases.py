@@ -5,12 +5,13 @@ from copy import copy
 from types import SimpleNamespace
 from uuid import uuid4
 
+import podgen.runtime.editorial.manifest as manifest_prompts
+import podgen.runtime.editorial.manifest as manifests
+import podgen.runtime.editorial.profiles as profiles
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.runtime.editorial import manifest as manifests
-from podgen.runtime.editorial import manifest_prompts, profiles
 from podgen.runtime.editorial.contracts import WritingRunCommand
-from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.inputs import EditorialMaterials
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import preview_references
 from podgen.writing.projection_versions import V9

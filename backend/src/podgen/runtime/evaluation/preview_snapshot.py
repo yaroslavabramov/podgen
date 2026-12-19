@@ -32,7 +32,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
         from podgen.research.materials.catalog import restore
 
         materials.runtime_admissions[:] = restore(journal, run_id, materials)
-        from podgen.runtime.editorial.research_annex import restore as restore_annex
+        from podgen.runtime.editorial.plans import restore as restore_annex
 
         restore_annex(journal, run_id, materials, manifest)
     if materials_hash(materials.as_payload()) != manifest["materials_hash"]:
@@ -48,8 +48,8 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
     plan = attach_plan(PreviewSnapshot(manifest, instructions), journal, generation, run_id, stage)
     if plan is not None:
         return plan
-    from podgen.runtime.editorial.reading_workflow import base_stage
-    from podgen.runtime.editorial.script_revision import enabled
+    from podgen.runtime.editorial.outcome import enabled
+    from podgen.runtime.editorial.workflow import base_stage
 
     script, composition = None, None
     if base_stage(stage) == "revise" and enabled(manifest):
@@ -68,7 +68,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
                     record_kind="tool_execution", record_id=previous["output_record_id"]
                 ).model_dump(mode="json")
         if source is not None:
-            from podgen.runtime.editorial.revision_invocation import source_state
+            from podgen.runtime.editorial.outcome import source_state
 
             script = journal.read(RuntimeRef.model_validate(source))["output"]
             composition = source_state(journal, source, script)
@@ -81,8 +81,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
     if enabled(manifest.get("source_tool_contract"), stage):
         invocation = journal.invocation(run_id, stage)
         if invocation is not None:
-            from podgen.runtime.editorial.request_payload import request_payload
-            from podgen.runtime.editorial.source_tool_trace import commission_invocation
+            from podgen.runtime.editorial.turns import commission_invocation, request_payload
 
             view = request_payload(journal.request(commission_invocation(journal, invocation))).get(
                 "research_results"

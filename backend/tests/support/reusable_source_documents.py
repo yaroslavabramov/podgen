@@ -7,7 +7,7 @@ from uuid import uuid4
 from podgen.persistence.database import one
 from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming import StreamingSearch
-from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.search import StreamingSearchIndex
 
 
 def document(text):

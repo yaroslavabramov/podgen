@@ -5,15 +5,15 @@ from types import SimpleNamespace
 
 import pytest
 
+import podgen.runtime.editorial.turns as model_turns
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.database import query
 from podgen.persistence.private_journal.contracts import operation_id
 from podgen.persistence.private_journal.state import head
-from podgen.runtime.editorial import model_turns
+from podgen.runtime.editorial.budgets import resume_current
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.technical_recovery import resume_current
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from tests.support.model_step_publication import run, setup
 

@@ -8,8 +8,8 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.invocation.research_turn_request import normal_request
-from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.invocation.research import normal_request
+from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.models.research_window import checkpoint_request

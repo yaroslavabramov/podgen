@@ -1,7 +1,7 @@
 """Prepare a constrained technical repair request for an eligible saved output."""
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.repair_projection import anchor_payload
+from podgen.runtime.editorial.repairs import anchor_payload
 from podgen.runtime.requests.compiler import response_request
 from podgen.writing.model_references import preview_references
 from podgen.writing.projections import validate_model_content

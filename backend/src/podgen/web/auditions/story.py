@@ -3,7 +3,7 @@
 from hashlib import sha256
 
 from podgen.persistence.editorial_documents import import_document
-from podgen.runtime.editorial.editorial_inputs import import_shared
+from podgen.runtime.editorial.inputs import import_shared
 
 VERSION = "audition-story/1"
 # This date is part of the recorded audition input, independent of the current episode clock.

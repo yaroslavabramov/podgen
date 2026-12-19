@@ -6,8 +6,8 @@ from podgen.audio.synthesis.contracts import SynthesisInput, SynthesisUtterance
 from podgen.audio.synthesis.speech import spoken_text
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.reading_validation import read_descriptor
-from podgen.runtime.editorial.reading_workflow import outcome_ref
+from podgen.runtime.editorial.outcome import read_descriptor
+from podgen.runtime.editorial.workflow import outcome_ref
 
 
 def approved_source(journal, ref, outcomes):

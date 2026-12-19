@@ -12,7 +12,7 @@ from podgen.persistence.database import query
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming import StreamingSearch
-from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.search import StreamingSearchIndex
 from tests.source_search_support import TinyModels
 from tests.support.reusable_source_documents import (
     build,

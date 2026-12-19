@@ -5,8 +5,8 @@ from uuid import uuid4
 
 from podgen.runtime.editorial.contracts import WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.outcome import read_outcome
 from podgen.runtime.editorial.profiles import create_profile
-from podgen.runtime.editorial.reading_outcome import read_outcome
 from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import WireReply
 from tests.research_material_provider import ResearchProvider

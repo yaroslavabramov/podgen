@@ -9,7 +9,7 @@ import pytest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.runtime.editorial.contracts import RunFailure, RunLimits, WritingRunCommand, command_payload
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.editorial.wire_budget import PRODUCTION_RUN_LIMITS
+from podgen.runtime.editorial.turns import PRODUCTION_RUN_LIMITS
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing.behavior import DEFAULT, PRODUCTION, resolve_behavior
 from podgen.writing_cli import parser
@@ -105,7 +105,7 @@ class CountedProvider:
 
 
 def test_production_reserves_input_and_output_within_context_and_run_limits(monkeypatch):
-    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 35737)
+    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", lambda _: 35737)
     body = dict(
         model="synthetic",
         instructions="Exact retained instructions.",
@@ -157,7 +157,7 @@ def test_production_reserves_input_and_output_within_context_and_run_limits(monk
 
 def test_ordinary_cli_run_builds_the_production_command(monkeypatch):
     from podgen import writing_cli
-    from podgen.runtime.editorial.run_configuration import production_command
+    from podgen.runtime.editorial.run import production_command
 
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     shared = RuntimeRef(record_kind="user_input", record_id=uuid4())
@@ -251,7 +251,7 @@ def test_ordinary_cli_run_builds_the_production_command(monkeypatch):
 
 
 def test_new_input_ceiling_has_headroom_and_preserves_explicit_and_frozen_limits():
-    from podgen.runtime.editorial.run_configuration import production_command
+    from podgen.runtime.editorial.run import production_command
 
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     base = dict(

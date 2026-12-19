@@ -17,7 +17,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
     snapshot, behavior, tools = context.snapshot, context.behavior, context.tools
     options = context.role_options()
     revision_context = context.revision_context()
-    from podgen.runtime.editorial.reading_workflow import base_stage, combine
+    from podgen.runtime.editorial.workflow import base_stage, combine
     from podgen.runtime.requests.role_request import compile_reading_request
 
     base = base_stage(stage)

@@ -1,8 +1,7 @@
 """Compile ordinary and dedicated repair wires without a provider or token endpoint."""
 
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.reading_workflow import ALL_READING_STAGES
-from podgen.runtime.editorial.workflow import prompt_stage
+from podgen.runtime.editorial.workflow import ALL_READING_STAGES, prompt_stage
 from podgen.runtime.models.messages_tool_policy import VERSION as TOOL_POLICY
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.runtime.requests import source_tool_contract

@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
+from podgen.runtime.editorial.drafting import previous_reading
+from podgen.runtime.editorial.workflow import base_stage
 from podgen.writing.reading_audit import VERSION
 from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.reading_audit.recheck_evidence_budget import BUDGET_CHARS as EVIDENCE_BUDGET
@@ -14,8 +16,6 @@ from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context
 from podgen.writing.revision.task_verification import comparison
 
-from ..reading_history import previous_reading
-from ..reading_workflow import base_stage
 from .evidence import snapshots
 from .memory import current_packet, fingerprint, project
 from .reference_text import alias_number, fields, text_aliases

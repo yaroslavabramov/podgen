@@ -4,12 +4,12 @@ from copy import deepcopy
 from typing import TypedDict
 from uuid import UUID
 
+import podgen.runtime.editorial.workflow as episode_editorial_policy
 from podgen.audio.assembly import pauses
 from podgen.audio.synthesis import speech
 from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research.exa.contents import VERSION as CONTENTS
-from podgen.runtime.editorial import episode_editorial_policy
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
 from podgen.writing import plan_editing
 

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.editorial.editorial_inputs import EditorialMaterials
+from podgen.runtime.editorial.inputs import EditorialMaterials
 from podgen.writing.card_authoring import upgrade_shared
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import ModelReferences

@@ -15,7 +15,7 @@ from podgen.retrieval.config import PROFILE, streaming_profile
 from podgen.retrieval.hybrid import HybridSearch
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.search import StreamingSearchIndex
 from podgen.writing.source_arguments import Search
 from podgen.writing.source_tools.corpus import PAGE_CHARS
 

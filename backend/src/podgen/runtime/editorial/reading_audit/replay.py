@@ -6,7 +6,7 @@ from .lifecycle import verify_saved
 
 def load_materials(journal, manifest):
     """The run's own material loader, including sources admitted while reading."""
-    from ..run_materials import RunMaterials
+    from podgen.runtime.editorial.inputs import RunMaterials
 
     command = WritingRunCommand.model_validate(manifest["command"])
     return RunMaterials.for_replay(journal.repo).load(command)

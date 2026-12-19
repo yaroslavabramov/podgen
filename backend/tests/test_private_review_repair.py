@@ -9,9 +9,9 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.episodes.production.prepare import prepare
 from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.request_payload import request_payload
-from podgen.runtime.editorial.review_repair import prepare_review_repair
+from podgen.runtime.editorial.repairs import prepare_review_repair
 from podgen.runtime.editorial.service import WritingService
+from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.models.contracts import WireReply
 from tests.episode_production_support import setup_episode
 from tests.research_material_provider import ResearchProvider

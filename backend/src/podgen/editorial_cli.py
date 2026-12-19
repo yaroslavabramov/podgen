@@ -4,15 +4,15 @@ import json
 from pathlib import Path
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
-from podgen.runtime.editorial.editorial_inputs import (
+from podgen.runtime.editorial.inputs import (
     generation_repo,
     import_fixed,
     import_shared,
     load_editorial_materials,
 )
 from podgen.runtime.editorial.profiles import load_profile
-from podgen.runtime.editorial.validation import load_unique_json
-from podgen.runtime.editorial.wire_budget import visible_sizes
+from podgen.runtime.editorial.turns import visible_sizes
+from podgen.runtime.editorial.workflow import load_unique_json
 from podgen.writing.projections import CONTRACT
 
 

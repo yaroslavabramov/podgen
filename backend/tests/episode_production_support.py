@@ -117,7 +117,7 @@ class ScriptRecognizer:
         from podgen.audio.http import HttpReceipt
         from podgen.episodes.production.journal import ProductionJournal
         from podgen.runtime.editorial.journal import WritingJournal
-        from podgen.runtime.editorial.reading_validation import read_descriptor
+        from podgen.runtime.editorial.outcome import read_descriptor
 
         self.calls.append(request)
         writing = UUID(

@@ -120,8 +120,8 @@ def test_opening_hands_off_even_when_teller_prepares_both_parts_and_listener_sta
 
 
 def test_opening_rejects_invalid_speaker_before_any_words_are_released():
-    from podgen.runtime.editorial.recording_stage import accept_speech
-    from podgen.runtime.editorial.validation import RoleOutputError
+    from podgen.runtime.editorial.recording import accept_speech
+    from podgen.runtime.editorial.workflow import RoleOutputError
 
     conversation = Conversation(
         RecordingSpec(hosts=ShowHosts.model_validate(HOSTS)), PLAN, shared_opening=True
@@ -251,7 +251,7 @@ def test_final_response_and_output_retry_as_one_checkpoint(repo, scope, producer
     journal = WritingJournal(repo, scope[0])
     draft = journal.invocation(UUID(runner.progress["writing_run_id"]), "draft")
     assert draft["status"] == "completed"
-    from podgen.runtime.editorial import model_turns
+    import podgen.runtime.editorial.turns as model_turns
 
     turns = model_turns.rows(journal, draft)
     assert draft["response_record_id"] == turns[-1]["response_record_id"]

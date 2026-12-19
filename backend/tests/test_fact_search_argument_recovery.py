@@ -11,7 +11,7 @@ from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.config import streaming_profile
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.streaming_search_index import StreamingSearchIndex
+from podgen.runtime.editorial.search import StreamingSearchIndex
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.runtime.models.search_argument_errors import KEY, VERSION

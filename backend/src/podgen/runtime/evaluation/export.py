@@ -81,7 +81,7 @@ def _render(journal, row, directory, archive):
         _write(directory / path, (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode())
 
     write_json(Path("manifest.json"), manifest)
-    from podgen.runtime.editorial.elapsed_budget import ElapsedBudget
+    from podgen.runtime.editorial.budgets import ElapsedBudget
 
     elapsed = ElapsedBudget.load(journal, manifest)
     if elapsed.authorizations:
@@ -92,14 +92,14 @@ def _render(journal, row, directory, archive):
 
         export_continuation(journal, manifest, write_json)
         result["planning_continuation"] = manifest["planning_continuation"]
-    from podgen.runtime.editorial.total_input_recovery import effective_ceiling
+    from podgen.runtime.editorial.budgets import effective_ceiling
 
     ceiling = effective_ceiling(journal, run_id, manifest=manifest, attempts=journal.attempt_rows)
     if ceiling != manifest["command"]["limits"]["max_total_input_tokens"]:
         result["authorized_max_total_input_tokens"] = ceiling
     raw = journal.read_blob(journal.manifest_ref, BlobRef.model_validate(manifest["materials_blob"]))
     _write(directory / "inputs.json", raw)
-    from podgen.runtime.editorial.reading_workflow import VERSION
+    from podgen.runtime.editorial.workflow import VERSION
 
     names = None
     if manifest.get("plan_mode") == "own-plan" or manifest.get("review_workflow") == VERSION:
@@ -122,7 +122,7 @@ def _render(journal, row, directory, archive):
         and manifest.get("review_workflow") == VERSION
         and "writer_material_request" not in result
     ):
-        from podgen.runtime.editorial.reading_outcome import read_outcome
+        from podgen.runtime.editorial.outcome import read_outcome
 
         from .reading_export import export_readings
 
@@ -146,7 +146,7 @@ def _render(journal, row, directory, archive):
         if proof is not None:
             write_json(Path("planning-clearance.json"), proof)
             if row["status"] == "plan_ready":
-                from podgen.runtime.editorial.plan_clearance import clearance_ref
+                from podgen.runtime.editorial.plans import clearance_ref
 
                 result.update(
                     accepted_plan_ref=proof["candidate_plan_ref"],

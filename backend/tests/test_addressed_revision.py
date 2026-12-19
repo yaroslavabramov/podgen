@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+import podgen.runtime.editorial.outcome as script_revision
 from podgen.domain.canonical import digest
-from podgen.runtime.editorial import script_revision
 from podgen.writing.revision.apply import materialize
 from podgen.writing.revision.contracts import TargetedRevision
 from podgen.writing.revision.targets import target_catalog

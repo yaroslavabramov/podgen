@@ -5,11 +5,11 @@ from copy import deepcopy
 from types import SimpleNamespace
 from uuid import UUID, uuid4, uuid5
 
+import podgen.runtime.editorial.turns as model_turns
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.private_journal import state
 from podgen.persistence.repository import Repository
-from podgen.runtime.editorial import model_turns
-from podgen.runtime.editorial.publication import Publication
+from podgen.runtime.editorial.turns import Publication
 
 
 class MemoryJournal:

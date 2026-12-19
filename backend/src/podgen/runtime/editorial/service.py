@@ -2,17 +2,21 @@
 
 from datetime import datetime, timezone
 
+import podgen.runtime.editorial.drafting as author_material
+import podgen.runtime.editorial.run as run_admission
+import podgen.runtime.editorial.run as run_gateway
+import podgen.runtime.editorial.run as run_preparation
+import podgen.runtime.editorial.run as run_validation
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.read_authorization import read_operation
+from podgen.runtime.editorial.budgets import RecoveryRequest
+from podgen.runtime.editorial.inputs import RunMaterials
+from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.planning import execute_planning
+from podgen.runtime.editorial.plans import result as plan_ready_result
 from podgen.runtime.requests.compiler import COMPILER_VERSION
 
-from . import author_material, run_admission, run_gateway, run_preparation, run_validation
 from .contracts import RunFailure, WritingRunCommand
-from .journal import WritingJournal
-from .planning import execute_planning
-from .planning_checkpoint import result as plan_ready_result
-from .recovery import RecoveryRequest
-from .run_materials import RunMaterials
 
 
 class WritingService:
@@ -99,7 +103,7 @@ class WritingService:
                 now = datetime.now(timezone.utc)
                 elapsed_budget.check(checkpoint, now)
 
-            from .operation_guard import OperationGuard
+            from podgen.runtime.editorial.run import OperationGuard
 
             guard = OperationGuard(
                 journal=journal,
@@ -108,7 +112,7 @@ class WritingService:
                 checkpoint=checkpoint_guard,
             )
 
-            from .research_inputs import ResearchMaterials
+            from podgen.runtime.editorial.inputs import ResearchMaterials
 
             if isinstance(materials, ResearchMaterials):
                 materials = materials.for_execution(journal.execution, command.run_id)
@@ -150,7 +154,7 @@ class WritingService:
         try:
             own_plan = None
             if command.editorial_parent_run_id is not None:
-                from .editorial_continuation.source import own_plan as inherited_plan
+                from podgen.runtime.editorial.outcome import own_plan as inherited_plan
 
                 own_plan = inherited_plan(journal, manifest)
             elif command.plan_mode == "own-plan":
@@ -171,7 +175,7 @@ class WritingService:
                     checkpoint.mark(journal, "paused", datetime.now(timezone.utc))
                     journal.status(command.run_id, "plan_ready")
                     return run_admission.FinishedRun(plan_ready_result(command, own_plan, totals))
-            from .reading_cycle import execute_reading_cycle
+            from podgen.runtime.editorial.reading import execute_reading_cycle
 
             validated = execute_reading_cycle(
                 journal=journal,

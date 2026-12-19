@@ -6,9 +6,9 @@ from uuid import uuid4
 
 import pytest
 
+import podgen.runtime.editorial.turns as model_turns
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
-from podgen.runtime.editorial import model_turns
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal

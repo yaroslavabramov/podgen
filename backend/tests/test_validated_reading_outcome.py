@@ -2,10 +2,10 @@
 
 import pytest
 
+import podgen.runtime.editorial.outcome as reading_validation
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import one
-from podgen.runtime.editorial import reading_validation
-from podgen.runtime.editorial.reading_outcome import audit_outcome, read_outcome
+from podgen.runtime.editorial.outcome import audit_outcome, read_outcome
 from tests.support.reading_outcome import native
 
 

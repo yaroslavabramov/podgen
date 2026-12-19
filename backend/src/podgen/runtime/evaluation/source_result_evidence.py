@@ -9,8 +9,8 @@ from podgen.domain.errors import ContractError
 from podgen.persistence.private_journal.state import step_records, turn
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.urls import document_url
-from podgen.runtime.editorial.invocation.tool_execution import parse_tool_calls
-from podgen.runtime.editorial.validation import load_unique_json
+from podgen.runtime.editorial.invocation.research import parse_tool_calls
+from podgen.runtime.editorial.workflow import load_unique_json
 from podgen.runtime.requests.source_tool_contract import CURRENT_RESEARCH_VERSION, from_manifest
 
 VERSION = "local-source-result-recovery/1"

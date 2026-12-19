@@ -7,8 +7,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import AccessDenied
 from podgen.persistence.repository import Repository
-from podgen.runtime.editorial.invocation.research_continuation import append_response
-from podgen.runtime.editorial.invocation.research_turn_request import normal_request
+from podgen.runtime.editorial.invocation.research import append_response, normal_request
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import load_profile
 from podgen.runtime.models.tool_result_publication import prepare_result

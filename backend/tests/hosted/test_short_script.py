@@ -5,8 +5,8 @@ from uuid import UUID, uuid4
 from podgen.episodes.production import providers
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.reading_outcome import audit_outcome
-from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.outcome import audit_outcome
+from podgen.runtime.editorial.turns import request_payload
 from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
 from tests.hosted_research_support import Provider, response

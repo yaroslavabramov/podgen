@@ -1,12 +1,29 @@
-"""Pin every applicable instruction, schema, profile and complete source snapshot before inference."""
+"""Pin every instruction, schema, profile and source snapshot of a run before its first request."""
 
 import json
 import platform
 from dataclasses import asdict
 from importlib.metadata import version
+from uuid import uuid5
 
+from podgen.domain.contracts.common import CodeProducer
+from podgen.persistence.archive_authorization import archive_write
+from podgen.persistence.artifact_batch import publish
+from podgen.persistence.publication_plan import ArtifactNode, PublicationBatch
 from podgen.persistence.repository import timestamp
 from podgen.research.materials.contracts import is_research
+from podgen.runtime.editorial.contracts import command_payload
+from podgen.runtime.editorial.outcome import schemas as revision_schemas
+from podgen.runtime.editorial.outcome import supports as supports_revision
+from podgen.runtime.editorial.profiles import load_profiles
+from podgen.runtime.editorial.workflow import (
+    VERSION,
+    base_stage,
+    profile_for,
+    prompt_stage,
+    stage_schema,
+    stages_for,
+)
 from podgen.runtime.models import reader_transport
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION, materials_hash
@@ -20,29 +37,63 @@ from podgen.writing.behavior import resolve_behavior
 from podgen.writing.model_references import CATALOG_KEY, preview_references
 from podgen.writing.plan_review_descriptions import PRESERVE_KEY
 from podgen.writing.prompts import research_runtime
+from podgen.writing.prompts.composition import read as read_prompt
 from podgen.writing.prompts.snapshot import instruction_snapshot
 from podgen.writing.research_materials.source_instruction_variant import KEY as SOURCE_INSTRUCTIONS_KEY
 from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
 
-from .contracts import command_payload
-from .manifest_prompts import publish_prompts
-from .profiles import load_profiles
-from .reading_workflow import VERSION, base_stage
-from .role_schema import stage_schema
-from .script_revision import schemas as revision_schemas
-from .script_revision import supports as supports_revision
-from .workflow import profile_for, prompt_stage, stages_for
+
+def publish_prompts(repo, command, templates, versions, recording_roles):
+    producer = CodeProducer(
+        kind="code",
+        component="whole-episode-evaluation",
+        build_id=COMPILER_VERSION,
+        operation_id=command.run_id,
+    )
+    # Preserve the first stage's operation ID when a later reading uses the same prompt.
+    shared, stages = {}, {}
+    for stage in templates:
+        stages[stage] = (
+            shared.setdefault(versions[stage], stage)
+            if command.plan_editorial_policy and stage.startswith("plan")
+            else stage
+        )
+    definitions = {key: templates[key] for key in stages.values()}
+    definitions.update((role, read_prompt(role + ".md")) for role in recording_roles)
+    nodes = tuple(
+        ArtifactNode(
+            key=role,
+            kind="PromptDefinition",
+            payload=dict(
+                role=role,
+                template=template,
+                placeholders=[],
+                examples=[],
+                compiler_version=COMPILER_VERSION,
+            ),
+            producer=producer,
+            operation_id=uuid5(command.run_id, "prompt:" + role),
+        )
+        for role, template in definitions.items()
+    )
+    published = archive_write(
+        repo,
+        command.project_id,
+        lambda tx: publish(repo, tx, command.project_id, PublicationBatch(artifacts=nodes)),
+    )
+    refs = {key: revision.ref.model_dump(mode="json") for key, revision in published.items()}
+    return {stage: refs[key] for stage, key in stages.items()}, {role: refs[role] for role in recording_roles}
 
 
 @instruction_snapshot()
 def create_manifest(repo, generation, command, journal, materials, *, assignments=None):
     if command.editorial_parent_run_id is not None:
-        from .editorial_continuation.source import create
+        from podgen.runtime.editorial.outcome import create
 
         return create(command, journal, materials)
     if command.planning_parent_run_id is not None:
-        from .planning_continuation.manifest import create
+        from podgen.runtime.editorial.plans import create
 
         return create(command, journal, materials)
     behavior = resolve_behavior(command.behavior_profile)
@@ -125,7 +176,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         )
     recording_roles = ()
     if command.recording is not None:
-        from .recording_contract import prompt_roles
+        from podgen.runtime.editorial.recording import prompt_roles
 
         recording_roles = tuple(prompt_roles())
     prompts, recording_prompts = publish_prompts(repo, command, templates, prompt_versions, recording_roles)
@@ -166,8 +217,8 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         ],
     )
     if command.recording is not None:
-        from .recording_contract import KEY as RECORDING_KEY
-        from .recording_contract import pin as recording_pin
+        from podgen.runtime.editorial.recording import KEY as RECORDING_KEY
+        from podgen.runtime.editorial.recording import pin as recording_pin
 
         manifest[RECORDING_KEY] = recording_pin(command.recording, recording_prompts)
     from podgen.writing.research_materials.pinning import KEY as RESEARCH_KEY
@@ -209,7 +260,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     if references is not None:
         manifest[CATALOG_KEY] = references.as_payload()
     if command.initial_script_ref is not None:
-        from .script_import import load_script
+        from podgen.runtime.editorial.drafting import load_script
 
         script = load_script(repo, command.project_id, command.initial_script_ref, materials.speaker_labels)
         manifest["initial_script_hash"] = materials_hash(script)
@@ -247,7 +298,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     if assignments is not None and saved is manifest:
         # Only a newly inserted manifest owns empty stages. A resumed run uses
         # the persisted attempt and its pinned configuration.
-        from .profiles import new_assignments
+        from podgen.runtime.editorial.profiles import new_assignments
 
         assignments.update(new_assignments(command, roles, profiles, prompts, templates))
     return saved
@@ -258,7 +309,7 @@ def run_cost_policy(profiles, journal, command):
     from podgen.domain import cost_budget
 
     if command.episode_editorial_policy is not None and command.material_parent_run_id is not None:
-        from .total_input_recovery import material_continuation
+        from podgen.runtime.editorial.budgets import material_continuation
 
         return material_continuation(journal, command)
     refs = [

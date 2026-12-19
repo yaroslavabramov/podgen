@@ -6,8 +6,8 @@ import httpx
 import httpx2
 import pytest
 
+import podgen.runtime.editorial.turns as model_turns
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial import model_turns
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
@@ -162,7 +162,7 @@ def test_document_contract_rejects_unknown_format_and_invalid_read_size():
 
 
 def test_budget_blocks_later_turn_before_submission_and_excludes_unsent_usage(monkeypatch):
-    monkeypatch.setattr("podgen.runtime.editorial.wire_budget.estimate_input", lambda _: 100)
+    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", lambda _: 100)
     journal, profile, limits, corpus = setup(monkeypatch, turns=2)
     limits.max_total_input_tokens = 199
     sent = []

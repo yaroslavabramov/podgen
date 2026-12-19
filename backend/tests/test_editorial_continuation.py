@@ -7,16 +7,15 @@ from uuid import uuid4
 
 import pytest
 
+import podgen.runtime.editorial.outcome as source
+import podgen.runtime.editorial.reading as reading_stage
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial import reading_stage
+from podgen.runtime.editorial.continuation import assemble, verify_assembly
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
-from podgen.runtime.editorial.editorial_continuation import source
-from podgen.runtime.editorial.editorial_continuation.manifest import assemble, verify_assembly
-from podgen.runtime.editorial.reading_cycle import combine
-from podgen.runtime.editorial.request_payload import request_payload
-from podgen.runtime.editorial.workflow import stages_for
+from podgen.runtime.editorial.turns import request_payload
+from podgen.runtime.editorial.workflow import combine, stages_for
 from podgen.runtime.evaluation.editorial_continuation.preview import attach
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot

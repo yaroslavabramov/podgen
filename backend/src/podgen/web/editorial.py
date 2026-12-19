@@ -5,9 +5,9 @@ from uuid import UUID
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.persistence.database import query
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.plan_clearance import clearance_ref
-from podgen.runtime.editorial.reading_validation import read_descriptor
-from podgen.runtime.editorial.reading_workflow import REVISION_STAGES
+from podgen.runtime.editorial.outcome import read_descriptor
+from podgen.runtime.editorial.plans import clearance_ref
+from podgen.runtime.editorial.workflow import REVISION_STAGES
 
 
 def plan(repo, project, row):

@@ -10,8 +10,8 @@ from podgen.audio.synthesis import speech
 from podgen.domain.contracts.common import DecimalString, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.reading_validation import read_descriptor
-from podgen.runtime.editorial.reading_workflow import outcome_ref
+from podgen.runtime.editorial.outcome import read_descriptor
+from podgen.runtime.editorial.workflow import outcome_ref
 from podgen.runtime.recording.accounting import OperationLedger
 from podgen.runtime.recording.assembly.contracts import AssemblyConfig
 from podgen.runtime.recording.assembly.service import build

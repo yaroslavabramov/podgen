@@ -5,7 +5,7 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 from uuid import uuid4
 
-from podgen.runtime.editorial import model_turns
+import podgen.runtime.editorial.turns as model_turns
 from podgen.runtime.evaluation import export as exporting
 from podgen.runtime.evaluation import export_archive
 from podgen.runtime.evaluation.export import export_run
@@ -32,12 +32,10 @@ def export_saved(journal, directory, monkeypatch):
         lambda repo, project, *, prefetch_bytes: journal,
     )
     monkeypatch.setattr(
-        "podgen.runtime.editorial.elapsed_budget.ElapsedBudget.load",
+        "podgen.runtime.editorial.budgets.ElapsedBudget.load",
         lambda *args: SimpleNamespace(authorizations=()),
     )
-    monkeypatch.setattr(
-        "podgen.runtime.editorial.total_input_recovery.effective_ceiling", lambda *args, **kwargs: 1000000
-    )
+    monkeypatch.setattr("podgen.runtime.editorial.budgets.effective_ceiling", lambda *args, **kwargs: 1000000)
     # These cases have no editorial file graph; source accounting retains its actual manifest.
     monkeypatch.setattr(
         "podgen.runtime.evaluation.editorial_input_export.export_inputs", lambda *args, **kwargs: None

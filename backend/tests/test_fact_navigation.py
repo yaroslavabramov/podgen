@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 
-from podgen.runtime.editorial.invocation.research_history import ResearchHistory
+from podgen.runtime.editorial.invocation.research import ResearchHistory
 from podgen.runtime.models.fact_navigation import entry_catalog
 from podgen.runtime.models.research_tools import ResearchTools
 from podgen.writing.research_materials.fact_navigation import KEY, VERSION, enabled
@@ -277,7 +277,7 @@ def test_saved_preview_keeps_initial_catalog_after_later_admissions(monkeypatch)
     journal.repo.get_runtime = lambda *a: dict(preparation={})
     later = NS(source_id="X2", title="Later question")
     monkeypatch.setattr("podgen.research.materials.catalog.restore", lambda *_: (later,))
-    monkeypatch.setattr("podgen.runtime.editorial.research_annex.restore", lambda *a: None)
+    monkeypatch.setattr("podgen.runtime.editorial.plans.restore", lambda *a: None)
     snapshot = load_preview_snapshot(journal, None, journal.root["run_id"], "fact-review", materials)
     assert snapshot.fact_navigation_view == frozen
     assert materials.runtime_admissions == [later]

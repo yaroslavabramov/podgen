@@ -5,7 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
-from podgen.runtime.editorial.request_payload import request_payload
+from podgen.runtime.editorial.turns import request_payload
 from podgen.writing_cli import main as writing_main
 from tests.editorial_boundary import inject_reviewed_leaks
 

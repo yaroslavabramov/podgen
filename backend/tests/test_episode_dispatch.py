@@ -9,7 +9,7 @@ from podgen.domain.dispatch import DispatchStopped, before_external, bind, publi
 from podgen.episodes.production.control import ProductionPaused
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.model_turns import TurnJournal
+from podgen.runtime.editorial.turns import TurnJournal
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 

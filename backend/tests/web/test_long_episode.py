@@ -3,12 +3,12 @@ from uuid import UUID, uuid4
 
 import pytest
 
+import podgen.runtime.editorial.workflow as episode_editorial_policy
 from podgen.domain.errors import ContractError
 from podgen.episodes.production.contracts import ProductionConfig
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.episodes.production.research import reserve_job
 from podgen.episodes.production.topic import initial_research_id
-from podgen.runtime.editorial import episode_editorial_policy
 from podgen.web.config import LongEpisodeLimits
 
 

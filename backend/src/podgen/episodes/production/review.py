@@ -150,7 +150,7 @@ def export_package(repo, project, row, folder):
     """The accepted master, its script and the acceptance record."""
     from podgen.domain.contracts.common import BlobRef
     from podgen.runtime.editorial.journal import WritingJournal
-    from podgen.runtime.editorial.reading_validation import read_descriptor
+    from podgen.runtime.editorial.outcome import read_descriptor
     from podgen.runtime.recording.subject_contracts import AudioSubject
     from podgen.runtime.recording.subjects import audio_subject
 

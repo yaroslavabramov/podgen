@@ -1,9 +1,8 @@
 """Shared execution of model turns within one role."""
 
+import podgen.runtime.editorial.turns as model_turns
 from podgen.domain.errors import RunFailure
-
-from .. import model_turns
-from ..journal_completion import final_response
+from podgen.runtime.editorial.turns import final_response
 
 
 class ModelTurns:

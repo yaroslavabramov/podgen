@@ -4,10 +4,10 @@ import asyncio
 import time
 from uuid import UUID, uuid5
 
+import podgen.runtime.editorial.workflow as episode_editorial_policy
 from podgen.domain.dispatch import DispatchStopped
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research.materials.preparation import CompleteResearchPreparation, prepare_complete_materials
-from podgen.runtime.editorial import episode_editorial_policy
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.service import WritingService
 

@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
+import podgen.runtime.editorial.outcome as script_revision
 from podgen.domain.errors import Conflict, ContractError
-from podgen.runtime.editorial import script_revision
 from podgen.writing import prompt_cache
 from podgen.writing.projection_versions import V9
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
@@ -55,7 +55,7 @@ def prepare(
                 **{prompt_cache.KEY: prompt_cache_layout},
             )
     context = revision_context_from_manifest(manifest) if snapshot else revision_context_contract
-    from podgen.runtime.editorial.editorial_continuation.manifest import offset
+    from podgen.runtime.editorial.continuation import offset
 
     selection = script_revision.operation(
         script,

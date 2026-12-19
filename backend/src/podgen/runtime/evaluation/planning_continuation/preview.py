@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.planning_continuation.source import KEY, verify
+from podgen.runtime.editorial.plans import KEY, verify
 
 
 def attach(snapshot, journal, run_id, stage, materials):

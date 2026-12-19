@@ -8,9 +8,9 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.editorial.invocation.tool_execution import execute_tool
+from podgen.runtime.editorial.invocation.research import execute_tool
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.model_turns import EventHistory
+from podgen.runtime.editorial.turns import EventHistory
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 
@@ -25,7 +25,7 @@ def test_full_private_submit_tool_cold_resume_and_semantic_completion(repo, scop
 
     output = [call]
     if structured:
-        from podgen.runtime.editorial.invocation.research_continuation import structured_call
+        from podgen.runtime.editorial.invocation.research import structured_call
 
         request = dict(question="SYNTHETIC exact source question", why_needed="Verify the original account")
         call = structured_call(request, 0, 0)
@@ -72,7 +72,7 @@ def test_full_private_submit_tool_cold_resume_and_semantic_completion(repo, scop
 
     corpus = Corpus()
     contract = dict(definitions=[dict(name=call["name"], parameters=dict(type="object"))])
-    from podgen.runtime.editorial import model_turns
+    import podgen.runtime.editorial.turns as model_turns
 
     step = model_turns.rows(journal, root)[0]
     result = execute_tool(journal, root, corpus, contract, call, 0, step, lambda: None, history)
@@ -82,7 +82,7 @@ def test_full_private_submit_tool_cold_resume_and_semantic_completion(repo, scop
         fresh, restored, corpus, contract, call, 0, step, lambda: None, EventHistory(fresh, restored)
     )
     assert replayed == result and calls == dict(submit=1, tool=1)
-    from podgen.runtime.editorial.model_turns import rows
+    from podgen.runtime.editorial.turns import rows
 
     assert rows(fresh, restored)[0]["status"] == "response_completed"
     payload = dict(
