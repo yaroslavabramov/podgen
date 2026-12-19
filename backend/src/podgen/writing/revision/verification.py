@@ -3,18 +3,13 @@
 from copy import deepcopy
 from difflib import SequenceMatcher
 
-from podgen.domain.errors import ContractError
 from podgen.writing.reading_audit.reading_models import AssignmentResult as AssignmentResult
 
-KEY = "revision_verification_contract"
-VERSION = "editorial-recheck/3"
 STAGES = ("reader-review-1", "reader-review-2")
 
 
-def applies(stage, version):
-    if version not in (None, VERSION):
-        raise ContractError("unknown_revision_verification_contract")
-    return version is not None and stage in (
+def applies(stage):
+    return stage in (
         *STAGES,
         "reader-review-3",
         "fact-review-1",

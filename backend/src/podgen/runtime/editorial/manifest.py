@@ -109,7 +109,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     story = behavior.story_planning if editorial and command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
     cache_layout = prompt_cache.for_materials(behavior.prompt_cache_layout, materials) if editorial else None
-    reader_version = behavior.reader_schema
     reference = (
         behavior.craft(materials.output_language)
         if command.input_contract == "editorial-role-packets/1"
@@ -142,9 +141,9 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             reader_response_transport = reader_transport.pin(generation, command.project_id, stage, profile)
         if base in ("reader-review", "fact-review", "revise"):
             role = "dual-revise" if base == "revise" else base
-            if base == "reader-review" and stage != base and behavior.verification:
+            if base == "reader-review" and stage != base:
                 role = "revision-verification"
-            if base == "fact-review" and stage != base and behavior.reading_audit:
+            if base == "fact-review" and stage != base:
                 role = "fact-verification"
         else:
             role = plan_role(prompt_stage(stage)) if command.plan_editorial_policy else prompt_stage(stage)
@@ -223,8 +222,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
                 from podgen.research.line import pinning as supplemental
 
                 manifest[supplemental.KEY] = behavior.supplemental_research
-    if behavior.verification:
-        manifest["revision_verification_contract"] = behavior.verification
     if story is not None:
         manifest[story_planning.KEY] = story
     if reference is not None:
@@ -234,10 +231,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     if command.initial_script_ref is not None:
         script = load_script(repo, command.project_id, command.initial_script_ref, materials.speaker_labels)
         manifest["initial_script_hash"] = materials_hash(script)
-    manifest["reader_review_schema_version"] = reader_version
     manifest["review_workflow"] = VERSION
-    if behavior.reading_audit:
-        manifest["reading_audit_contract"] = behavior.reading_audit
     if editorial and behavior.name == "production/1":
         manifest[cost_budget.KEY] = run_cost_policy(profiles, journal, command)
     if command.episode_editorial_policy is not None:
@@ -245,7 +239,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             manifest["solo_word_budget"] = budget
     if context := behavior.revision_context_for(materials.format):
         manifest[REVISION_CONTEXT_KEY] = context
-    manifest["fact_review_schema_version"] = behavior.fact_schema
     manifest["revision_response_schemas"] = revision_schemas(prompt_cache_layout=cache_layout)
     if command.input_contract == "editorial-role-packets/1":
         if cache_layout:

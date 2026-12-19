@@ -64,7 +64,6 @@ def validate_preview_snapshots(
     materials,
     inputs,
     *,
-    revision_verification_contract=None,
     story_planning=None,
 ):
     if base_stage(stage) == "fact-review" and inputs.get("approved_plan") is not None:
@@ -100,9 +99,7 @@ def validate_preview_snapshots(
         model = (
             fact_snapshot_model(inputs["feedback"])
             if any("support_labels" in row for row in inputs["feedback"]["findings"])
-            else snapshot_model(
-                inputs["feedback"], revision_verification_contract=revision_verification_contract
-            )
+            else snapshot_model(inputs["feedback"])
         )
         review = model.model_validate(inputs["feedback"])
         if stage != "anchor-repair" and review.reading_mode != "informed":
@@ -116,9 +113,7 @@ def validate_preview_snapshots(
             model = (
                 fact_snapshot_model(inputs[field])
                 if field == "fact_feedback"
-                else snapshot_model(
-                    inputs[field], revision_verification_contract=revision_verification_contract
-                )
+                else snapshot_model(inputs[field])
             )
             review = model.model_validate(inputs[field])
             review.validate_against(WriteOutput.model_validate(inputs["draft"]))

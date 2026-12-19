@@ -6,7 +6,6 @@ from functools import cached_property
 import podgen.runtime.editorial.drafting as author_material
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.continuation import split_usage
 from podgen.runtime.editorial.contracts import RunFailure, run_manifest_ref
 from podgen.runtime.editorial.drafting import (
@@ -100,8 +99,6 @@ class Commission:
                 source.script_ref,
                 active=source.active,
             )
-        if audit is None and source.base in ("reader-review", "fact-review"):
-            raise ContractError("reading_audit_contract_required")
         return audit
 
     @cached_property
@@ -339,7 +336,7 @@ def execute_reading_stage(
     )
     record = result.record
     handoff = None
-    if reviewed is not None and manifest.get("reading_audit_contract") is not None:
+    if reviewed is not None:
         from podgen.runtime.editorial.turns import request_payload
 
         handoff = Revision(reviewed, result, request_payload(journal.request(invocation)))

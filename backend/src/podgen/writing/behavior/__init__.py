@@ -22,17 +22,6 @@ class BehaviorProfile:
     name: ProfileName
     resources: Mapping
     revision_context: str | None
-    reader_schema: str
-
-    @property
-    def fact_schema(self):
-        return "fact-revision/5"
-
-    @property
-    def reading_audit(self):
-        from podgen.writing.reading_audit import VERSION
-
-        return VERSION
 
     @property
     def prompt_cache_layout(self):
@@ -51,10 +40,6 @@ class BehaviorProfile:
         from podgen.writing.story_planning import VERSION
 
         return VERSION
-
-    @property
-    def verification(self):
-        return "editorial-recheck/3"
 
     def revision_context_for(self, format):
         from podgen.writing.revision.context import DIALOGUE_VERSION
@@ -91,5 +76,4 @@ def resolve_behavior(name=None):
         PRODUCTION,
         CurrentResources(),
         "script-edit-assignment/3",
-        "listener-experience/14",
     )

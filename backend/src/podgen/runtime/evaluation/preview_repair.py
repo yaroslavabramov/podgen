@@ -20,11 +20,7 @@ def compile_repair(context: PreviewContext, inputs):
     from podgen.writing.roles import WriteOutput
 
     fact = any("support_labels" in row for row in inputs["feedback"]["findings"])
-    feedback_model = (
-        fact_snapshot_model(inputs["feedback"])
-        if fact
-        else snapshot_model(inputs["feedback"], revision_verification_contract=context.verification_pin)
-    )
+    feedback_model = fact_snapshot_model(inputs["feedback"]) if fact else snapshot_model(inputs["feedback"])
     plan = AnchorRepairPlan.build(
         WriteOutput.model_validate(inputs["draft"]), feedback_model.model_validate(inputs["feedback"])
     )

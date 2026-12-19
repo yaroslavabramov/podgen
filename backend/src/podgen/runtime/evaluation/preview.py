@@ -10,7 +10,6 @@ from podgen.writing import story_planning
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.prompts.snapshot import instruction_snapshot
 from podgen.writing.research_materials.pinning import role_instructions
-from podgen.writing.revision import verification
 
 from .preview_context import PreviewContext
 from .preview_reading import compile_reading
@@ -80,11 +79,8 @@ def preview_request(
     if edited is not None:
         return edited
     validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
-    verification_pin = snapshot.manifest.get(verification.KEY) if snapshot else behavior.verification
     story = story_planning.from_manifest(snapshot.manifest) if snapshot else behavior.story_planning
-    validate_preview_snapshots(
-        stage, materials, inputs, revision_verification_contract=verification_pin, story_planning=story
-    )
+    validate_preview_snapshots(stage, materials, inputs, story_planning=story)
     validate_continuation_preview(stage, snapshot, inputs)
     inputs = {key: value for key, value in inputs.items() if value is not None}
     context = PreviewContext(
@@ -96,7 +92,6 @@ def preview_request(
         behavior=behavior,
         tools=tools,
         messages_tool_policy=messages_tool_policy,
-        verification_pin=verification_pin,
     )
     if stage == "anchor-repair":
         return compile_repair(context, inputs)

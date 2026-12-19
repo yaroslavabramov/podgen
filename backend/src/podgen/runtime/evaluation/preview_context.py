@@ -29,7 +29,6 @@ class PreviewContext:
     behavior: BehaviorProfile | None
     tools: dict | None
     messages_tool_policy: str | None
-    verification_pin: str | None
 
     def references(self):
         return run_references(self.materials, self.snapshot.manifest) if self.snapshot else None

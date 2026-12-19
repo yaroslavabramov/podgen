@@ -22,20 +22,11 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
 
     base = base_stage(stage)
     audit_context = snapshot.reading_audit_context if snapshot else None
-    if (
-        snapshot is None
-        and behavior.reading_audit
-        and stage == base
-        and base in ("reader-review", "fact-review")
-    ):
+    if snapshot is None and stage == base and base in ("reader-review", "fact-review"):
         from podgen.writing.reading_audit.input import initial_context
 
         audit_context = initial_context(fact=base == "fact-review")
-    if (
-        snapshot
-        and snapshot.manifest.get("reading_audit_contract")
-        and base in ("reader-review", "fact-review")
-    ):
+    if snapshot and base in ("reader-review", "fact-review"):
         if audit_context is None or snapshot.script != inputs["draft"]:
             raise ContractError("preview_reading_audit_source_mismatch")
     instructions = snapshot.instructions if snapshot else None
@@ -43,9 +34,9 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
         if snapshot:
             raise ContractError("preview_stage_not_pinned")
         role = "dual-revise" if base == "revise" else base
-        if stage != base and base == "reader-review" and behavior.verification:
+        if stage != base and base == "reader-review":
             role = "revision-verification"
-        if stage != base and base == "fact-review" and behavior.reading_audit:
+        if stage != base and base == "fact-review":
             role = "fact-verification"
         instructions = role_instructions(materials, role, behavior).body
         instructions = source_tool_contract.instructions(instructions, stage, tools)

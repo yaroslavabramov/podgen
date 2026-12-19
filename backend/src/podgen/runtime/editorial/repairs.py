@@ -145,7 +145,7 @@ def _rejected_feedback(journal, original, manifest):
         output_model(original["stage"]),
         code="review_repair_not_eligible",
     )
-    recheck = verification.applies(original["stage"], manifest.get(verification.KEY))
+    recheck = verification.applies(original["stage"])
     expected_mode = (
         "script_only" if base_stage(original["stage"]) == "reader-review" and not recheck else "informed"
     )

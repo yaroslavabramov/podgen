@@ -65,7 +65,7 @@ def test_complete_scene_can_be_cut_reordered_and_replayed_through_the_author_wir
     profile.generation_parameters = dict(
         store=False, background=False, reasoning=dict(effort="medium"), text=dict(verbosity="high")
     )
-    behavior = resolve_behavior("production/1")
+    resolve_behavior("production/1")
     reader_request = preview_request(
         uuid4(), "reader-review", profile, materials, behavior_profile="production/1", draft=script
     )
@@ -82,9 +82,7 @@ def test_complete_scene_can_be_cut_reordered_and_replayed_through_the_author_wir
         ):
             assessment[field] = audited[field]
     Draft202012Validator(reader_schema).validate(reader)
-    feedback_model(behavior.reader_schema).model_validate(reader).validate_against(
-        WriteOutput.model_validate(script)
-    )
+    feedback_model().model_validate(reader).validate_against(WriteOutput.model_validate(script))
     profile.model_revision_or_alias = "claude-opus-5-5"
     profile.provider = "anthropic"
     profile.api_family = "messages"

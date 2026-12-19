@@ -11,7 +11,6 @@ from podgen.writing.reading_audit import VERSION
 from podgen.writing.reading_audit.input import initial_context
 from podgen.writing.reading_audit.recheck_changes import attach
 from podgen.writing.reading_audit.recheck_evidence_budget import BUDGET_CHARS as EVIDENCE_BUDGET
-from podgen.writing.reading_audit.registry import from_manifest
 from podgen.writing.reading_audit.uncited import require_reassessment
 from podgen.writing.reading_audit.validation import decisions
 from podgen.writing.revision.context import DIALOGUE_VERSION
@@ -33,7 +32,7 @@ class AuditContext:
 
 
 def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, active=None):
-    if from_manifest(manifest) is None or base_stage(stage) not in ("reader-review", "fact-review"):
+    if base_stage(stage) not in ("reader-review", "fact-review"):
         return None
     fact = base_stage(stage) == "fact-review"
     binding = dict(

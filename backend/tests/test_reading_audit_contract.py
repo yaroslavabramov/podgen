@@ -8,9 +8,8 @@ from pydantic import ValidationError
 from podgen.domain.errors import ContractError
 from podgen.writing.fact_review import snapshot_model as fact_snapshot
 from podgen.writing.reader_schema import snapshot_model as reader_snapshot
-from podgen.writing.reading_audit import FACT_SCHEMA, READER_SCHEMA, RECHECK_SCHEMA, VERSION
 from podgen.writing.reading_audit.input import initial_context
-from podgen.writing.reading_audit.registry import from_manifest, model, schema
+from podgen.writing.reading_audit.registry import model, schema
 from podgen.writing.reading_audit.validation import validate
 from podgen.writing.roles import WriteOutput
 from tests.reading_audit_cases import SCRIPT, recheck_context, report
@@ -33,18 +32,6 @@ def test_full_first_audit_and_recheck_keep_raw_reason_and_separate_compact_memor
 def test_new_snapshot_is_explicit_even_with_no_findings_and_pin_mix_is_rejected():
     assert reader_snapshot(report()).__name__ == "AuditedReader"
     assert fact_snapshot(report(fact=True)).__name__ == "AuditedFact"
-    pin = dict(
-        reading_audit_contract=VERSION,
-        reader_review_schema_version=READER_SCHEMA,
-        fact_review_schema_version=FACT_SCHEMA,
-        revision_verification_contract=RECHECK_SCHEMA,
-    )
-    assert from_manifest(pin) == VERSION and from_manifest({}) is None
-    for field in pin:
-        bad = deepcopy(pin)
-        bad.pop(field)
-        with pytest.raises(ContractError):
-            from_manifest(bad)
 
 
 @pytest.mark.parametrize(

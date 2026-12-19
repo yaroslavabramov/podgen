@@ -9,9 +9,7 @@ from .fact_feedback import SourcedFactFinding as SourcedFactFinding
 VERSION = "fact-revision/5"
 
 
-def feedback_model(version=VERSION):
-    if version != VERSION:
-        raise ContractError("unknown_fact_review_schema_version")
+def feedback_model():
     from .reading_audit.schemas import AuditedFact
 
     return AuditedFact

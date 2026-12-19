@@ -6,11 +6,10 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.reading_audit.source import prepare
 from podgen.runtime.editorial.workflow import base_stage
-from podgen.writing.reading_audit.registry import from_manifest
 
 
 def attach(snapshot, journal, run_id, stage, materials):
-    if from_manifest(snapshot.manifest) is None or base_stage(stage) not in ("reader-review", "fact-review"):
+    if base_stage(stage) not in ("reader-review", "fact-review"):
         return snapshot
     base = base_stage(stage)
     number = int(stage.rsplit("-", 1)[1]) if stage != base else 0

@@ -62,8 +62,6 @@ def test_normal_cli_uses_production_own_plan_and_keeps_research_options_out_of_r
 def test_released_production_is_one_catalog_and_omitted_command_fields_keep_their_meaning():
     production = resolve_behavior()
     assert production.name == DEFAULT == PRODUCTION == "production/1"
-    assert production.reader_schema == "listener-experience/14"
-    assert production.verification == "editorial-recheck/3"
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     old = WritingRunCommand(
         run_id=uuid4(),
