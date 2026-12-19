@@ -32,15 +32,14 @@ from podgen.writing.recording import (
     parse_teller,
     teller_plan,
 )
-from podgen.writing.recording_opening import OPENING_ROLE, opening_format, opening_messages
 
 KEY = "conversation_recording"
-WIRE = dict(version="recorded-turns/5", end=END, silent=SILENT)
+WIRE = dict(version="recorded-turns/6", end=END, silent=SILENT)
 
 
 def prompt_roles():
     """Pin exactly the roles the active recording format can call."""
-    return TELLER, LISTENER, OPENING_ROLE
+    return TELLER, LISTENER
 
 
 def pin(spec, prompt_refs):
@@ -48,7 +47,6 @@ def pin(spec, prompt_refs):
         spec=spec.model_dump(mode="json"),
         prompt_refs=prompt_refs,
         wire=dict(WIRE),
-        opening_format=opening_format(spec.hosts),
     )
 
 
@@ -112,20 +110,12 @@ class RecordingRecovery:
         return response
 
 
-def recording_input(pinned, prompts, views, conversation, role):
-    if role == OPENING_ROLE:
-        return prompts[role], opening_messages(conversation.spec.hosts, views[TELLER])
-    return prompts[role], conversation.messages(role, views[role])
-
-
-def turn_request(run_id, profile, instructions, messages, metadata, *, response_format=None):
-    """One provider request for the opening exchange or an individual microphone."""
+def turn_request(run_id, profile, instructions, messages, metadata):
+    """One host speaks or listens at each turn."""
     validate_profile(profile, "draft")
     parameters = deepcopy(profile.generation_parameters)
     text = parameters.pop("text", {})
     text.pop("format", None)
-    if response_format is not None:
-        text["format"] = response_format
     return dict(
         model=profile.model_revision_or_alias,
         instructions=instructions,
@@ -179,14 +169,12 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             podgen_source_turn=str(index),
             podgen_recording_role=role,
         )
-        instructions, messages = recording_input(pinned, prompts, views, conversation, role)
         return turn_request(
             command.run_id,
             profile,
-            instructions,
-            messages,
+            prompts[role],
+            conversation.messages(role, views[role]),
             metadata,
-            response_format=pinned["opening_format"] if role == OPENING_ROLE else None,
         )
 
     root = journal.invocation(command.run_id, "draft")
@@ -194,7 +182,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
         context = dict(
             manifest_ref=run_manifest_ref(command.run_id).model_dump(mode="json"),
             profile_ref=command.writer_profile_ref.model_dump(mode="json"),
-            prompt_ref=pinned["prompt_refs"][conversation.first_role],
+            prompt_ref=pinned["prompt_refs"][TELLER],
             materials_hash=manifest["materials_hash"],
             compiler_version=COMPILER_VERSION,
             recording=KEY,
@@ -204,7 +192,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
                 accepted_plan_ref=own_plan["accepted_plan_ref"],
                 planning_clearance_ref=own_plan["planning_clearance_ref"],
             )
-        first = request(conversation.first_role, conversation, 0, uuid5(command.run_id, "invocation:draft"))
+        first = request(TELLER, conversation, 0, uuid5(command.run_id, "invocation:draft"))
         root = journal.prepare(command.run_id, "draft", first, context)
     prior = prior_attempt_usage(journal, root, profile, manifest=manifest)
     if root["status"] != "completed":
@@ -274,7 +262,7 @@ def _record(journal, gateway, command, profile, conversation, root, request, tot
         original_record=original_record,
     )
     recovery = RecordingRecovery(journal, root)
-    role = conversation.first_role
+    role = TELLER
     for index in range(conversation.spec.max_turns):
         guard()
         body = recovery.request(index, request(role, conversation, index, recovery.owner(index)))
@@ -301,19 +289,10 @@ def _accept_turn(gateway, root, conversation, role, response):
         gateway._fail(root, "recording_turn_incomplete", status="validation_failed")
     try:
         text = gateway._output_text(root, response)
-        return accept_speech(conversation, role, text)
+        if role == TELLER:
+            conversation.teller_output(parse_teller(text, conversation.budgets))
+        else:
+            conversation.listener_output(parse_listener(text))
+        return LISTENER if conversation.listener_due else TELLER
     except (ContractError, ValueError) as error:
         gateway._fail(root, getattr(error, "code", str(error)), status="validation_failed")
-
-
-def accept_speech(conversation, role, text):
-    if role == OPENING_ROLE:
-        opening = validate_output(
-            "draft", text, speaker_labels=[host.speaker_id for host in conversation.spec.hosts.hosts]
-        )
-        conversation.opening_output(opening["utterances"])
-    elif role == TELLER:
-        conversation.teller_output(parse_teller(text, conversation.budgets))
-    else:
-        conversation.listener_output(parse_listener(text))
-    return LISTENER if conversation.listener_due else TELLER

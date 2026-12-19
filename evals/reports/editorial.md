@@ -546,3 +546,27 @@ instructions changed. The first review with repaired links and all three
 rechecks passed audit validation, including 24 checks of edited exchanges.
 No model calls, overrides or manual edits. This verifies request composition.
 Whether the reader catches the new echo remains untested.
+
+### Start the recording with the storyteller, 19 December
+
+The shared welcome from 2 December reached production in `558d2d53`.
+The GPS, Wright and Apollo opening requests and the 15 December recording
+used the same instruction. A shared exchange resolved who spoke for whom,
+but all three trials started with the listener and repeated the handoff.
+The 15 December draft also promised a return in a week without a schedule
+in the request. The teller wrote that line on the last turn. There was
+no closing agent.
+
+The storyteller now starts the episode. The listener can respond or stay
+silent at the first pause. The final act ends with the normal stop marker.
+The episode and audition use the same two roles. Their changed turn order
+uses `recorded-turns/6`. An older, unfinished recording cannot resume with
+this order.
+
+Compared the requests with `1139f03b` using the 15 December plan, cast,
+materials and saved replies. The obsolete host assignments were excluded
+from both plan inputs. Skipping the shared opening left 69 teller and 68
+listener calls. The clock started at zero instead of 61 spoken words.
+The first listener request contained the teller's first paragraph.
+Episode, audition and recovery tests used local providers. No script
+edits, new model output or audio quality comparison.

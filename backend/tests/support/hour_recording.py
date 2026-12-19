@@ -129,9 +129,9 @@ def record_hour(web, show_body, episode, *, phase=nullcontext):
         request = next(r for r in studio.requests if r["metadata"].get("podgen_recording_role") == role)
         return json.loads(request["input"][0]["content"][0]["text"])
 
-    assert first("record-opening")["show_title"] == show["name"]
     for role in ("record-teller", "record-listener"):
         view = first(role)
+        assert view["show_title"] == show["name"]
         assert view["situation"] == production.hosts.situation
         assert [h["character"] for h in view["hosts"]] == [h.character for h in production.hosts.hosts]
     reports = first("record-teller").get("supplemental_research", [])

@@ -17,7 +17,6 @@ from podgen.writing.recording import (
     parse_teller,
     teller_plan,
 )
-from podgen.writing.recording_opening import OPENING_ROLE
 from tests.episode_production_support import setup_episode
 from tests.support.dialogue_recording import HOSTS, Studio
 
@@ -98,21 +97,6 @@ def test_each_speaker_sees_its_own_words_as_its_turns_and_the_clock_last():
     )
 
 
-def test_opening_rejects_invalid_speaker_before_any_words_are_released():
-    from podgen.runtime.editorial.recording import accept_speech
-    from podgen.runtime.editorial.workflow import RoleOutputError
-
-    conversation = Conversation(RecordingSpec(hosts=ShowHosts.model_validate(HOSTS)), PLAN)
-    lines = [dict(speaker="ПАВЕЛ", text="Один."), dict(speaker="unknown", text="Два.")]
-    with pytest.raises(RoleOutputError):
-        accept_speech(conversation, OPENING_ROLE, json.dumps(dict(utterances=lines)))
-    assert not conversation.rows
-    lines[1]["speaker"] = "АННА"
-    assert accept_speech(conversation, OPENING_ROLE, json.dumps(dict(utterances=lines))) == TELLER
-    assert conversation.script()["utterances"] == lines
-    assert conversation.clock()["spoken_in_episode"] == 2
-
-
 def test_dialogue_episode_records_the_draft_and_voices_each_host(repo, scope, producer, monkeypatch):
     studio = Studio()
     config, runner, hosted, models, speech, fetcher = setup_episode(
@@ -123,14 +107,15 @@ def test_dialogue_episode_records_the_draft_and_voices_each_host(repo, scope, pr
     assert result["status"] == "assembled", result.get("error_code")
     recorded = [b for b in studio.requests if b["metadata"].get("podgen_recording_role")]
     roles = [b["metadata"]["podgen_recording_role"] for b in recorded]
-    assert roles == [OPENING_ROLE, TELLER, LISTENER, TELLER]
+    assert roles == [TELLER, LISTENER, TELLER]
     assert all(b["metadata"]["podgen_stage"] == "draft" for b in recorded)
     brief = json.loads(recorded[0]["input"][0]["content"][0]["text"])
-    assert set(brief) == {"output_language", "hosts", "storyteller_card"}
-    assert brief["storyteller_card"]["speaker"] == HOSTS["hosts"][0]["speaker_id"]
-    assert recorded[1]["input"][1]["content"][0]["text"] == "Привет, Анна."
-    assert recorded[1]["input"][-1]["content"][-2]["text"].startswith("[Both hosts are on air.")
-    assert recorded[3]["input"][-1]["content"][-2]["text"] == "А почему так?"
+    assert brief["story"]["acts"] and brief["hosts"][0]["speaker_id"] == HOSTS["hosts"][0]["speaker_id"]
+    assert [m["role"] for m in recorded[0]["input"]] == ["user"]
+    clock = json.loads(recorded[0]["input"][0]["content"][-1]["text"].removeprefix("[Studio clock] "))
+    assert clock["spoken_in_episode"] == clock["spoken_in_current_act"] == 0
+    assert recorded[1]["input"][-1]["content"][-1]["text"] == "Павел начинает."
+    assert recorded[2]["input"][-1]["content"][-2]["text"] == "А почему так?"
     from podgen.writing.prompts.composition import read
 
     assert [b["instructions"] for b in recorded] == [read(role + ".md") for role in roles]
@@ -166,11 +151,10 @@ def test_interrupted_recording_resumes_without_repeating_paid_turns(repo, scope,
             if b["metadata"].get("podgen_recording_role")
         ]
 
-    assert recorded() == [OPENING_ROLE, TELLER, LISTENER]
+    assert recorded() == [TELLER, LISTENER]
     result = runner.run()
     assert result["status"] == "assembled", result.get("error_code")
     assert recorded() == [
-        OPENING_ROLE,
         TELLER,
         LISTENER,
         TELLER,

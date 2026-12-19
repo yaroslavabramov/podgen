@@ -35,6 +35,11 @@ def test_preview_uses_only_recording_and_one_speech_request(
     assert done["status"] == "completed" and done["result"]["preview_version"] == "host-recording-preview/2"
     assert models.requests and {r["metadata"]["podgen_stage"] for r in models.requests} == {"draft"}
     if dialogue:
+        assert [r["metadata"]["podgen_recording_role"] for r in models.requests] == [
+            "record-teller",
+            "record-listener",
+            "record-teller",
+        ]
         assert all(r["tools"] == [] and r["tool_choice"] == "none" for r in models.requests)
     assert all(t.get("type") != "web_search" for r in models.requests for t in r.get("tools", []))
     assert len(speech.calls) == 1

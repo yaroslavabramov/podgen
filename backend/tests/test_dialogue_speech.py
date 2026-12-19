@@ -10,6 +10,7 @@ from podgen.episodes.production.audio import partition
 from podgen.episodes.production.prepare import prepare
 from podgen.web.content import master
 from podgen.writing.hosts import ShowHosts
+from podgen.writing.recording import LISTENER
 from tests.episode_production_support import setup_episode
 from tests.support.dialogue_recording import HOSTS, Studio
 
@@ -40,22 +41,10 @@ def test_speech_offsets_use_spoken_words_and_legacy_fragments_remain_exact():
 
 
 class WithCue(Studio):
-    def submit(self, body, *, client_request_id):
-        from podgen.runtime.models.contracts import WireReply
-
-        response = super().submit(body, client_request_id=client_request_id)
-        role = body["metadata"].get("podgen_recording_role")
-        if role not in ("record-listener", "record-opening"):
-            return response
-        data = json.loads(response.body)
-        content = data["output"][0]["content"][0]
-        if role == "record-opening":
-            opening = json.loads(content["text"])
-            opening["utterances"][0]["text"] = "*(смеётся)* А почему так?"
-            content["text"] = json.dumps(opening)
-        else:
-            content["text"] = "*(после паузы)*"
-        return WireReply(json.dumps(data).encode())
+    def speech(self, role, turn, act):
+        if role == LISTENER:
+            return "*(после паузы)*" if turn == 0 else "Теперь понятно."
+        return ["*(смеётся)* А почему так?", "Вот в чём дело.", "На этом всё.\n[END]"][turn]
 
 
 def test_dialogue_keeps_editorial_text_and_assembles_spoken_words(repo, scope, producer, monkeypatch):

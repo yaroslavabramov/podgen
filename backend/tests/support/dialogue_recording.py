@@ -4,10 +4,7 @@ import json
 from uuid import uuid4
 
 from podgen.runtime.models.contracts import WireReply
-from podgen.writing.recording import (
-    TELLER,
-)
-from podgen.writing.recording_opening import OPENING_ROLE
+from podgen.writing.recording import LISTENER, TELLER
 from tests.research_material_provider import ResearchProvider
 
 HOSTS = dict(
@@ -33,6 +30,13 @@ HOSTS = dict(
 class Studio(ResearchProvider):
     """Plans, readings and revisions as usual; the draft is a recorded conversation."""
 
+    def speech(self, role, turn, act):
+        if role == LISTENER:
+            return "А почему так?" if turn == 0 else "[SILENT]"
+        if turn == 0:
+            return f"[{act}]\nПавел начинает.\n\nВторой абзац, который Анна перебьёт."
+        return "Павел заканчивает.\n[END]"
+
     def submit(self, body, *, client_request_id):
         role = body["metadata"].get("podgen_recording_role")
         if role is None:
@@ -41,29 +45,15 @@ class Studio(ResearchProvider):
         incoming = [m for m in body["input"] if m["role"] == "user"]
         own = [m for m in body["input"] if m["role"] == "assistant"]
         stable = json.loads(body["input"][0]["content"][0]["text"])
-        if role == OPENING_ROLE:
-            second, first = stable["hosts"]
-            text = json.dumps(
-                dict(
-                    utterances=[
-                        dict(speaker=first["speaker"], text="Мы в эфире."),
-                        dict(speaker=second["speaker"], text="Привет, Анна."),
-                    ]
-                )
-            )
-        elif role == TELLER:
+        assert "format" not in body["text"] and incoming
+        act = None
+        if role == TELLER:
             assert "promises_opened" not in json.dumps(stable["story"])
             clock = json.loads(body["input"][-1]["content"][-1]["text"].removeprefix("[Studio clock] "))
             act = clock["current_act"]
-            text = (
-                f"[{act}]\nПавел начинает.\n\nВторой абзац, который Анна перебьёт."
-                if len(own) == 1
-                else "Павел заканчивает.\n[END]"
-            )
         else:
-            assert "story" not in stable  # the listener hears only the conversation
-            text = "[SILENT]" if len(own) > 1 else "А почему так?"
-        assert ("format" in body["text"]) == (role == OPENING_ROLE) and incoming
+            assert role == LISTENER and "story" not in stable
+        text = self.speech(role, len(own), act)
         return WireReply(
             json.dumps(
                 dict(

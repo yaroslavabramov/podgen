@@ -17,7 +17,6 @@ from podgen.domain.contracts.common import Contract
 from podgen.writing.prompts.text import text as prompt_text
 
 from .hosts import ShowHosts
-from .recording_opening import OPENING_ROLE
 
 VERSION = "conversation-recording/1"
 TELLER, LISTENER = "record-teller", "record-listener"
@@ -101,7 +100,6 @@ class Conversation:
     """Turns rebuilt deterministically from saved outputs; queued paragraphs are not spoken."""
 
     def __init__(self, spec, accepted_plan):
-        self.opening_rows = 0
         self.spec = spec
         self.teller = spec.hosts.host("teller")
         self.listener = spec.hosts.host("listener")
@@ -112,13 +110,6 @@ class Conversation:
         self.complete_after_queue = False
         self.act = self.acts[0]
         self.listener_due = False
-
-    first_role = OPENING_ROLE
-
-    def opening_output(self, utterances):
-        for row in utterances:
-            self.rows.append(dict(speaker=row["speaker"], text=row["text"], act=self.act, starts=None))
-        self.opening_rows = len(self.rows)
 
     def teller_output(self, output):
         self.queue = [dict(p) for p in output["paragraphs"]]
@@ -190,7 +181,7 @@ class Conversation:
         ]
         if role == TELLER:
             items[0]["content"].append(_text(OPENING))
-        for index, row in enumerate(self.rows, start=1):
+        for row in self.rows:
             mine = row["speaker"] == own
             if row["text"] is None:
                 text = SILENT if mine else SILENCE_NOTE
@@ -202,10 +193,6 @@ class Conversation:
                 items[-1]["content"].append(piece)
             else:
                 items.append(dict(role=speaker, content=[piece]))
-            if role == TELLER and index == self.opening_rows:
-                if items[-1]["role"] != "user":
-                    items.append(dict(role="user", content=[]))
-                items[-1]["content"].append(_text(prompt_text("recording", "teller.on_air")))
         if items[-1]["role"] != "user":
             raise ValueError("recording_turn_without_incoming_speech")
         items[-1]["content"][-1]["prompt_cache_breakpoint"] = BREAKPOINT.copy()

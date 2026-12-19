@@ -25,7 +25,7 @@ recording roles. The author revises the resulting conversation.
 | Listener / fact review | `listener-review.md` / `fact-review.md` |
 | Repeated listener / fact review | `revision-verification.md` / `fact-verification.md` |
 | Anchor and link repair | `anchor-repair.md` / `reader-link-repair.md` |
-| Conversation recording | `record-opening.md`, `record-teller.md`, `record-listener.md` |
+| Conversation recording | `record-teller.md` starts the story, then `record-listener.md` can respond at each pause |
 
 Shared instructions have a single owner.
 
@@ -35,7 +35,7 @@ Shared instructions have a single owner.
 | Scene reconstruction | `plan-authorship.md` | planner, plan revision, plan editor |
 | Precision and callbacks | `spoken-detail.md` | author, author revision, both listener readings |
 | Listener judgment, audit record, commissioning | `listener-review.md#judgment`, `#audit`, `#commission` | repeated listener reading |
-| Listening to the hosts | `listener-dialogue.md` | both listener readings in dialogue only |
+| Listening to the hosts | `listener-dialogue.md` | first dialogue reading only. The recheck covers assigned occurrences and regressions |
 | Opening of a first audit | `first-audit.md` | listener, fact review |
 | Claim scope, evidence, repairs and report reading | `fact-review.md#claims`, `#evidence`, `#decision`, `#report` | repeated fact review |
 | Preserving meaning in a repair, dependent replies | `repair-preservation.md`, `dialogue-dependencies.md` | all four readings |

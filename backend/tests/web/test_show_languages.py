@@ -53,18 +53,8 @@ class EnglishProvider(ConversationProvider):
         self.requests.append(body)
         own = [m for m in body["input"] if m.get("role") == "assistant"]
         brief = json.loads(body["input"][0]["content"][0]["text"])
-        if role == "record-opening":
-            assert brief["output_language"] == "en"
-            teller, listener = (h["speaker"] for h in brief["hosts"])
-            text = json.dumps(
-                dict(
-                    utterances=[
-                        dict(speaker=listener, text="Welcome to the show."),
-                        dict(speaker=teller, text="Good to be here."),
-                    ]
-                )
-            )
-        elif role == TELLER:
+        assert brief["output_language"] == "en"
+        if role == TELLER:
             clock = json.loads(body["input"][-1]["content"][-1]["text"].removeprefix("[Studio clock] "))
             act = clock["current_act"]
             text = (
