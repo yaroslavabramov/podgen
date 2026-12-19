@@ -6,8 +6,9 @@ from podgen.domain.errors import Conflict
 from podgen.runtime.requests import source_tool_contract
 from podgen.writing.roles import WriteOutput
 
+from .attempts import REVIEW_REPAIRS
 from .reading_commission import Commission
-from .review_repair import apply_anchor_repair
+from .review_repair import apply_review_repair
 from .scripts import script_view
 from .validation import load_unique_json
 
@@ -17,8 +18,8 @@ def _parse(journal, invocation, raw, manifest, materials, commission):
     script, base, audit = commission.source.script, commission.source.base, commission.audit
     load_unique_json(raw)
     repair_choices = None
-    if invocation["operation_kind"] == "anchor_repair":
-        repaired, repair_choices = apply_anchor_repair(
+    if invocation["operation_kind"] in REVIEW_REPAIRS:
+        repaired, repair_choices = apply_review_repair(
             journal, invocation, raw, draft=script, manifest=manifest
         )
         parsed = model.model_validate(repaired)

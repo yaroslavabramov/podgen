@@ -339,6 +339,12 @@ The [consistency check](../../backend/src/podgen/writing/reading_audit/consisten
 
 The rejected review proposed cutting the Indian place names and adjusting the later joke. It kept the first meaningful return to the hinge metaphor and dropped two later recaps. Cutting both turns about the love charm would also remove the distinction between a rule and evidence of actual practice. Both readings missed the listener making the same point about description and endorsement in turns 58 and 60. Both lines survived in the recorded script. No review links were edited, no tasks were issued and no other generation ran.
 
+### Correcting the same rejected reading
+
+One Terra call ($0.005412) received the seven findings, fourteen judgments, rejected links and the two missing IDs. It received no script or suggested matches. Only the links could change. The editor linked the ending to D14, the Indian examples to D5, the penance terms to D6 and the edition aside to D7. It grouped D3, D8 and D12 under the repeated metaphor. All seven matches made sense on inspection. Every other field matched the rejected report exactly.
+
+The corrected report passed validation. Combining it with the saved fact review produced seven unchanged editorial tasks and eleven factual tasks. No writer ran. New reader requests place links last and allow one correction on a detected link error. This replay cannot measure how often the new order prevents mistakes. Structurally valid links to the wrong passages can still pass.
+
 ### Other observations
 
 * The cable comparison uses an accepted solo plan with separate host turns. Some later cable listening cuts reused existing text. Label a new recording of a script separately from a new writing run.

@@ -185,7 +185,7 @@ class WritingService:
                 totals=totals,
                 guard=guard,
                 own_plan=own_plan,
-                repair_review_anchors=command.review_anchor_policy == "bounded-selection-v1",
+                repair_review_references=command.review_anchor_policy == "bounded-selection-v1",
             )
             finished = run_admission.FinishedRun.reviewed(command, validated)
             journal.status(command.run_id, finished.result["status"], finished.result["failure_code"])

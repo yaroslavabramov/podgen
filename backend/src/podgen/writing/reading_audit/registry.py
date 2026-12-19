@@ -57,6 +57,11 @@ def schema(stage):
         result = model(stage).model_json_schema()
         (describe_fact if model(stage) is AuditedFact else describe_reader)(result)
         describe(result)
+        if model(stage) is AuditedReader:
+            # Generate the relation only after both sides have been written.
+            properties = result["properties"]
+            properties["finding_links"] = properties.pop("finding_links")
+            result["required"] = [key for key in properties if key in result["required"]]
     if stage.startswith("fact-review"):
         from .uncited import require_evidence_schema
 

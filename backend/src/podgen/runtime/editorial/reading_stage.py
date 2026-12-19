@@ -13,7 +13,7 @@ from .journal_completion import StageCompletion
 from .reading_commission import ReadingInput, prepare
 from .reading_history import Revision
 from .reading_response import record_output, verify_record
-from .review_repair import prepare_anchor_repair
+from .review_repair import eligible, prepare_review_repair
 from .stage import StageResult
 from .usage import prior_attempt_usage
 
@@ -40,7 +40,7 @@ def execute_reading_stage(
     reading_refs=None,
     decision=None,
     approved_plan=None,
-    repair_review_anchors=False,
+    repair_review_references=False,
     active=None,
     reviewed=None,
 ):
@@ -50,14 +50,14 @@ def execute_reading_stage(
     )
     assignment = prepare(journal, generation, command, manifest, materials, source)
     invocation, profile = assignment.invocation, assignment.profile
-    can_repair = repair_review_anchors and source.base in ("reader-review", "fact-review")
+    can_repair = repair_review_references and source.base in ("reader-review", "fact-review")
 
     def repair(attempt):
-        return prepare_anchor_repair(
+        return prepare_review_repair(
             journal, attempt, draft=script, draft_ref=script_ref, guard=guard, manifest=manifest
         )
 
-    if can_repair and invocation["status"] == "validation_failed" and invocation["operation_kind"] == "role":
+    if can_repair and eligible(invocation, manifest):
         invocation = repair(invocation)
     replaying_completed = invocation["status"] == "completed"
     while True:
@@ -97,12 +97,7 @@ def execute_reading_stage(
         except (ValidationError, ValueError, ContractError) as error:
             invocation = completion.reject(code=str(error))
 
-            audit_failure = (
-                assignment.audit is not None
-                and isinstance(error, ContractError)
-                and error.code.startswith("audit_")
-            )
-            if can_repair and invocation["operation_kind"] == "role" and not audit_failure:
+            if can_repair and eligible(invocation, manifest):
                 invocation = repair(invocation)
                 continue
             raise RunFailure(

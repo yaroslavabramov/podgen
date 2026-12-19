@@ -27,7 +27,7 @@ def execute_reading_cycle(
     totals,
     guard,
     own_plan,
-    repair_review_anchors=False,
+    repair_review_references=False,
 ):
     common = dict(
         journal=journal,
@@ -104,7 +104,7 @@ def execute_reading_cycle(
                 script=script,
                 script_ref=script_ref,
                 approved_plan=own_plan["accepted_plan"] if origin == "fact" and own_plan else None,
-                repair_review_anchors=repair_review_anchors,
+                repair_review_references=repair_review_references,
                 active=active,
             )
             reports[origin] = result

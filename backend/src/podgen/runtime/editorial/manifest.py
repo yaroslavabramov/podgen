@@ -150,6 +150,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         **({research_runtime.KEY: research_runtime.pin()} if tools else {}),
         **({SOURCE_INSTRUCTIONS_KEY: source_variants} if source_variants else {}),
         anchor_repair_instructions=asdict(behavior.instructions("anchor-repair", materials.format)),
+        link_repair_instructions=asdict(behavior.instructions("reader-link-repair", materials.format)),
         behavior_profile=behavior.name,
         response_schemas=schemas,
         created_at=timestamp(),

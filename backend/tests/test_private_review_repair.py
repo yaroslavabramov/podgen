@@ -10,7 +10,7 @@ from podgen.episodes.production.prepare import prepare
 from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.request_payload import request_payload
-from podgen.runtime.editorial.review_repair import prepare_anchor_repair
+from podgen.runtime.editorial.review_repair import prepare_review_repair
 from podgen.runtime.editorial.service import WritingService
 from podgen.runtime.models.contracts import WireReply
 from tests.episode_production_support import setup_episode
@@ -97,13 +97,13 @@ def test_same_process_native_repair_reuses_binding_and_keeps_original_response(
     script = journal.read(script_ref)["output"]
     stale = dict(original, provider_response_id=None, input_tokens=None, output_tokens=None)
     assert (
-        prepare_anchor_repair(
+        prepare_review_repair(
             journal, stale, draft=script, draft_ref=script_ref.model_dump(mode="json"), guard=lambda: None
         )
         == repair
     )
     with pytest.raises(RunFailure, match="not_eligible"):
-        prepare_anchor_repair(
+        prepare_review_repair(
             journal,
             dict(stale, request_record_id=uuid4()),
             draft=script,

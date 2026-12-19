@@ -19,6 +19,7 @@ ROLES = {
     "revision-verification": "revision-verification",
     "fact-verification": "fact-verification",
     "anchor-repair": "anchor-repair",
+    "reader-link-repair": "reader-link-repair",
 }
 ORDINARY = {"draft", "review", "revise", "plan", "plan-review", "plan-revise"}
 

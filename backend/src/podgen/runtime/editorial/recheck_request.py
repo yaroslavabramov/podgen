@@ -5,6 +5,8 @@ import json
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
 
+from .attempts import REVIEW_REPAIRS
+
 
 def _ref(row):
     return RuntimeRef(record_kind="tool_execution", record_id=row["request_record_id"]).model_dump(
@@ -38,7 +40,7 @@ def semantic_request(journal, run_id, stage, invocation, context, script, output
         raise Conflict("revision_verification_request_lineage_mismatch")
     if invocation["operation_kind"] == "role":
         return _role_commission(journal, invocation)
-    if invocation["operation_kind"] != "anchor_repair":
+    if invocation["operation_kind"] not in REVIEW_REPAIRS:
         raise Conflict("revision_verification_request_lineage_mismatch")
     rows = journal.attempts(run_id, stage)
     by_id = {row["invocation_id"]: row for row in rows}
@@ -89,8 +91,8 @@ def semantic_request(journal, run_id, stage, invocation, context, script, output
             }:
                 raise Conflict("revision_verification_request_lineage_mismatch")
         elif (
-            child["attempt_kind"] != "anchor_repair"
-            or child["operation_kind"] != "anchor_repair"
+            child["attempt_kind"] not in REVIEW_REPAIRS
+            or child["operation_kind"] != child["attempt_kind"]
             or parent["operation_kind"] != "role"
             or saved["context"].get("parent_request_ref") != _ref(parent)
             or saved["context"].get("draft_ref") != previous["context"]["script_ref"]
@@ -103,7 +105,7 @@ def semantic_request(journal, run_id, stage, invocation, context, script, output
 
     # Replay the existing deterministic repair against the rejected role response,
     # including its saved plan, selectors and choices. Editorial prose is unchanged.
-    from .review_repair import apply_anchor_repair
+    from .review_repair import apply_review_repair
 
     completed = journal.output(invocation)
     if (
@@ -112,7 +114,7 @@ def semantic_request(journal, run_id, stage, invocation, context, script, output
         or completed.get("repair_choices") is None
     ):
         raise Conflict("revision_verification_repaired_output_mismatch")
-    repaired, _ = apply_anchor_repair(
+    repaired, _ = apply_review_repair(
         journal, invocation, json.dumps(completed["repair_choices"], ensure_ascii=False), draft=script
     )
     expected_repaired = completed["wire_output"] if "reading_audit" in completed else output

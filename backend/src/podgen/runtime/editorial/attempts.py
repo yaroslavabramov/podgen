@@ -5,14 +5,16 @@ from uuid import uuid5
 from podgen.domain.errors import Conflict
 from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, STATES
 
-from .reading_workflow import is_reading
+from .reading_workflow import base_stage, is_reading
+
+REVIEW_REPAIRS = frozenset({"anchor_repair", "link_repair"})
 
 
 def attempt_identity(run_id, stage, index, kind, parent):
     if index == 0:
         return uuid5(run_id, "invocation:" + stage)
-    if kind == "anchor_repair":
-        return uuid5(run_id, "invocation:" + stage + ":anchor-repair:1")
+    if kind in REVIEW_REPAIRS:
+        return uuid5(run_id, "invocation:" + stage + ":" + kind.replace("_", "-") + ":1")
     if kind == "total_input_retry":
         return uuid5(parent["invocation_id"], "total-input-budget-retry:1")
     if kind == "technical_retry":
@@ -27,13 +29,14 @@ def validate_preparation(rows, stage, index, kind, operation, parent_id):
     if index == 0:
         valid = not rows and kind == "role" and operation == "role" and parent_id is None
     elif parent and rows[-1]["invocation_id"] == parent_id and index == rows[-1]["attempt_index"] + 1:
-        if kind == "anchor_repair":
+        if kind in REVIEW_REPAIRS:
             valid = (
                 is_reading(stage)
-                and operation == "anchor_repair"
+                and operation == kind
+                and (kind == "anchor_repair" or base_stage(stage) == "reader-review")
                 and parent["operation_kind"] == "role"
                 and parent["status"] == "validation_failed"
-                and not any(row["attempt_kind"] == "anchor_repair" for row in rows)
+                and not any(row["attempt_kind"] in REVIEW_REPAIRS for row in rows)
             )
         elif kind == "total_input_retry":
             valid = (
