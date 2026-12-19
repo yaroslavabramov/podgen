@@ -122,6 +122,29 @@ $0.059. The journal retained another $0.980760 as a reservation for the
 refusal without a usage receipt. The change in search behavior is
 observable. Its effect on the finished plan remains untested.
 
+### Choosing where to read, 20 December
+
+In `d0e04218` and `dcb9c71b` the same query in Aquinas, question 154,
+returned identical previews and positions for all six hits. The earlier
+planner waited and opened the suggested range at 53,832. The latest issued
+both calls in one response, before seeing any positions or even the length.
+Its read at 39,000–48,600 missed all six. The 14 December search retest
+also jumped without a search, but from an open copy of the same text with
+known length. That read at 50,000 reached the requested material.
+
+An offline check of 655 successful source reads in 18 prior first plans
+(297 reads in six plans on this Gemini input) found eight reads paired
+with a search scoped to the same document. Six opened the beginning, one
+covered two earlier hits and one extended a previous read backwards.
+None repeated the new pattern. Commit `55e0f35a` removed the reminder to
+open search hits at `read_start` from the role. Both recent runs still
+had it in the tool description. Neither the edit nor this passage can
+be identified as the cause of the refusal.
+
+Keep independent calls together. The proposed change is to clarify when
+a position depends on a pending search. No change to prompts or tools
+and no new generation in this audit.
+
 ## Missing findings
 
 The original Exa, Gemini and Valyu comparisons overstated the success of follow-ups. The retrieval step returned useful information, but the next stage required verbatim matches even for open questions. Some reports reached the planner with only a title or unresolved leads. In those cases a subsequent query could look like independent discovery even when the lead came from research.
