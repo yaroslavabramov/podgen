@@ -351,6 +351,12 @@ At `fe68203f` one Opus 5.5 call cost $0.794011. Replaying the archived edits fir
 
 The author dropped the charm and both subsidiary penance terms despite the fact review asking to keep the comparison. The seven winters and surrounding rules survived. In India the author corrected the calf's mouth to the cow's udder and removed the list and dependent joke. The remaining example no longer shows a mouth changing ritual status, yet the listener still draws that conclusion. The text also repeats the second volume's subject and leaves the question about its reception unanswered. Both rewrites repeat the distinction between description and endorsement. This run shows that factual `preserve` permits deletion. It gives no comparison with that field removed.
 
+### Second reading of the 136-turn rewrite, 19 December
+
+At `0850eccb` one Terra call cost $0.118038. The recheck used the revised script, the prior audit, 18 writer assignments and 17 comparisons of changed dialogue. The saved December control reproduced the original recheck input exactly. No extra examples or suspected defects were supplied. The response passed validation on the first attempt.
+
+The reader accepted all seven original editorial tasks, including a different solution for India. It accepted deletion of the charm despite the factual preservation request. It requested four repairs at the joins affected by factual corrections. These concerned the count and repeated description of the Pompeii figures, who feigned reluctance, two references to the changed purity example (turns 58 and 120), and a later attribution to the wrong religious authority. It explicitly accepted the unanswered Kinsey question and missed the immediate repetition about the second volume, the description versus approval refrain, and the contradiction about the psychiatrist keeping his disgust to himself. No second fact check or further rewrite ran.
+
 ### Other observations
 
 * The cable comparison uses an accepted solo plan with separate host turns. Some later cable listening cuts reused existing text. Label a new recording of a script separately from a new writing run.
