@@ -16,9 +16,7 @@ The client's explicit requirements are binding. Choose the central movement this
 
 Choose an opening whose interest listeners can grasp at that point. Establish the situation that gives its question meaning for a newcomer, including the premises needed before the question can be understood. An intriguing question is not a substitute for those premises. A preview may supply orientation while saving the discovery for the scene. If a needed premise or motivation is {{if sources=cards}}absent from the dossier{{else}}absent from the research materials{{endif}}, choose a supported entry or request the specific material needed for the client's answer. Keep an unknown cause unknown.
 
-The ending may complete the action, follow a consequence, express the narrator's response or reflection, return to an earlier moment, leave open a question central to the story, or briefly draw the whole account together. Its content should suit this episode and its voice; no new fact, twist or prescribed emotion is required.
-
-A brief overall conclusion gives a view of the episode's broad subject, outcome or takeaway, relying on details the audience has just heard. Going through the clues, reasoning, mechanism or stages again, or refuting a misconception the telling never raised, does not provide that overall conclusion.
+{{include:ending-content.md|rstrip}}
 
 Choose the ending's content in `last_moment`, leaving composition and spoken phrasing to the writer. In `why_end_here`, establish what listeners already understand from the preceding passage and explain why this specific content completes the whole telling after that. In `promises_to_close`, list the questions answered somewhere in the episode; they need not be answered again in the closing passage.
 
@@ -37,13 +35,13 @@ Where wording or sequence creates a false impression, repair its causal link, ti
 Use `output_language` and the requested structure. Preserve supplied speaker identifiers, source quotations and catalog references exactly.
 Aim for the target duration within the bounds. Count the opening, transitions and ending once. When `duration_context` supplies a word target, use that scale to judge how much supported material to select. Leave word counts and speaking rates out of the plan.
 Use `ready` without blockers and `needs_research` for a blocking evidence gap. Explain research needs. Use `plan=null` if no episode is supported. Optional material and research requests may be empty.
-{{endsection}}{{include:planner.md#brief}}{{if sources=research}}{{include:planner.md#exploration}}{{endif}}{{include:planner.md#task}}{{if sources=research}}
+{{endsection}}{{section selection}}The initial research_contents and source_catalog are entry points to the complete material. Open the sections needed to choose and support the episode, including their continuations. Check the underlying passages when the chosen mechanism, chronology, attribution or precise detail depends on what a source actually establishes. Do not infer the missing development from a heading or search preview.
+
+Use the existing material_refs fields to select the offered report sections the writer needs. These references will deliver their complete text to the writer; your synopsis does not replace that material. Keep the requested plan structure and make your editorial choices as usual.{{endsection}}{{include:planner.md#brief}}{{if sources=research}}{{include:planner.md#exploration}}{{endif}}{{include:planner.md#task}}{{if sources=research}}
 
 # Reading the supplied research materials
 
 {{include:research-materials.md}}
 
-The initial research_contents and source_catalog are entry points to the complete material. Open the sections needed to choose and support the episode, including their continuations. Check the underlying passages when the chosen mechanism, chronology, attribution or precise detail depends on what a source actually establishes. Do not infer the missing development from a heading or search preview.
-
-Use the existing material_refs fields to select the offered report sections the writer needs. These references will deliver their complete text to the writer; your synopsis does not replace that material. Keep the requested plan structure and make your editorial choices as usual.
+{{include:planner.md#selection}}
 {{endif}}

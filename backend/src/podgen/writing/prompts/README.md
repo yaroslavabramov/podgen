@@ -26,6 +26,24 @@ Everything a writing model reads is here, not in Python.
 | Anchor and link repair | `anchor-repair.md` / `reader-link-repair.md` |
 | Conversation recording | `record-opening.md`, `record-teller.md`, `record-listener.md` |
 
+Text that several roles must share word for word has one owner and is included
+by the others:
+
+| Shared text | Owner | Included by |
+| --- | --- | --- |
+| What an ending may be | `ending-content.md` | planner, plan editor, author, author revision, listener |
+| Precision, disputed details, callbacks | `spoken-detail.md` | author, author revision, both listener readings |
+| Listener judgment, audit record, commissioning | `listener-review.md#judgment`, `#audit`, `#commission` | repeated listener reading |
+| Opening of a first audit | `first-audit.md` | listener, fact review |
+| Use of the research report in a factual reading | `fact-review.md#report` | repeated fact review |
+| Preserving meaning in a repair, dependent replies | `repair-preservation.md`, `dialogue-dependencies.md` | all four readings |
+| Voice, attribution, selected materials | `author.md#voice`, `#attribution`, `#materials` | author revision |
+| Brief, task, section selection | `planner.md#brief`, `#task`, `#selection` | plan revision |
+| Reading research materials, tool operation | `research-materials.md`, `durable-tools.md`, `research-navigation.md` | roles with research tools |
+
+A section that its own file also uses is defined in place and included right
+after its definition.
+
 System instructions are English; `output_language` in the payload selects the
 language of generated text. A run's manifest pins the complete instruction text
 and schemas, so editing a file changes new runs only.

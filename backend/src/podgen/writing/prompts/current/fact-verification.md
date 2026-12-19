@@ -51,5 +51,5 @@ Return only the requested structured review. This is an evidence assessment, wit
 
 {{include:research-materials.md}}
 
-Use the research report to locate the account and its reported sources. Verify the script's contextual claims against the retained source documents using search_sources and read_source. An R report-reading receipt is not an E source-reading receipt and cannot stand in for inspected source evidence. Keep inaccessible documents and incomplete checks explicit within the existing factual audit.
+{{include:fact-review.md#report}}
 {{endif}}

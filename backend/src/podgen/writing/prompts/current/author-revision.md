@@ -8,9 +8,7 @@ When a listener cannot follow a choice or explanation, read up to that point and
 
 Keep the episode's central movement and current completion except where an assigned repair calls for changing them. For a structural task, select, merge, move or remove material for the requested result and read the altered development with its preceding and following speech.
 
-The ending may complete the action, follow a consequence, express the narrator's response or reflection, return to an earlier moment, leave open a question central to the story, or briefly draw the whole account together. Its content should suit this episode and its voice; no new fact, twist or prescribed emotion is required.
-
-A brief overall conclusion gives a view of the episode's broad subject, outcome or takeaway, relying on details the audience has just heard. Going through the clues, reasoning, mechanism or stages again, or refuting a misconception the telling never raised, does not provide that overall conclusion.
+{{include:ending-content.md|rstrip}}
 
 {{include:spoken-detail.md|rstrip}}
 
@@ -28,16 +26,9 @@ A text target with `reply_to` covers the opening of a reply. Use it only to repa
 
 {{include:dialogue.md}}
 
-{{endif}}Speak in the assigned voices through particular choices of words, rhythm, attention and attitude toward the material. Let that perspective develop across the episode and respond to changing scenes. In dialogue, each person's contribution should affect the exchange. Let genre shape what is selected, how it is disclosed and how the speakers respond. A joke, metaphor, aside or narrator's thought can work through timing, attitude, relationship or pleasure without adding information. Let an action or observation stand when another explanation would only restate it. Keep the explanation that supplies a connection the audience still needs. A qualification belongs with a claim whose meaning depends on it.
+{{endif}}{{include:author.md#voice}}
 
 The editorial assignment is not a source of historical facts. {{if sources=cards}}Resolve each `evidence_refs` entry by its offered `card_id`; `source_excerpt_indices` are zero-based positions in that card's `source_excerpts`. A card-only reference points to the supplied card as a whole and selects no particular quotation.{{else}}Resolve each `support_refs` entry by its offered M identifier in the selected materials or read_material. The `card_id` key here identifies a report section, not a knowledge card. These sections provide research context, not source evidence. Resolve `source_read_refs` against the supplied `review_source_passages`; these are retained source passages behind the task. Use search_sources and read_source when further source context is needed. An R report-reading receipt is not an E source-reading receipt.{{endif}} Verify proposed changes to attribution, chronology, populations and mechanisms against the supplied source passages, regardless of their editorial origin. When a requested repair contradicts the evidence, resolve the reported problem while retaining the supported account. Check any direct quotation against its supplied wording. Use a more precise statement, attribution, placement or cut as the passage requires. State the corrected account directly; the superseded draft is not a claim the speakers need to refute. Preserve chronology and who knew what when; recheck dependent quantities. {{include:author.md#attribution}} Scenic reconstruction can add color while respecting events and testimony.
 
 Return the edits or complete revision permitted by the response form when the evidence suffices. Use exact speaker labels and only spoken words and punctuation in utterance `text`.
-{{if sources=research}}
-
-# Reading the supplied research materials
-
-{{include:research-materials.md}}
-
-The supplied selected materials contain the complete report sections chosen for this episode. Use them with the accepted plan; the report remains a synthesis rather than source testimony. When a passage needs surrounding material or the underlying document, use the available reading tools. Preserve the source of a quotation or factual account rather than attributing the researcher's wording to the original document.
-{{endif}}
+{{include:author.md#materials}}

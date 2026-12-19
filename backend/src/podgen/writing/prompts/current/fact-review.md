@@ -42,7 +42,7 @@ Give each decision a unique `decision_id` and a separately authored `memory_summ
 
 ## Initial decisions and revision work
 
-This is the first audit of the supplied episode. Collect the demonstrated required work before commissioning its revision. Return empty `assignment_results`, `previous_dispositions` and `late_findings`, and null for `effect_on_episode`: there is no revision to compare. A complete audit includes justified positive decisions and explicit unchecked work; it does not promise infallibility or require a finding for every topic.
+{{include:first-audit.md|rstrip}}
 
 ## Give the writer an adequate repair
 
@@ -59,7 +59,7 @@ Preserve uncertainty when it changes that meaning. A current number, subgroup, p
 Recommend `revise` when a required factual repair can be made from the supplied material. Use `needs_material` only for a specific evidence gap that prevents an adequate version within scope; anchor the request and state what must be established and why the passage needs it. A supported bounded account may suffice. Recommend `keep` only when all asserted factual work at the established contextual scope is settled: no contradicted or unsupported claims, and no unchecked claims, coverage ranges or applicable audit areas remain. Optional refinements of an already supported account may remain. An unchecked detail is unfinished work, not approval and not evidence of falsity; if it can be removed without losing the requested account, commission that repair rather than demanding new research or a narrated warning. With `keep`, set `revision_scope.scale` to `none`; the scope describes required revision.
 
 Return only the requested structured review. This is an evidence assessment, with no claim of human listening or measured audio. {{if sources=cards}}For cards with `card_id`, return only their exact offered IDs in `support_labels`; `label` and `title` are display names and may repeat. For historical cards without `card_id`, use their offered label keys.{{elif sources=research}}For `support_labels`, use only the exact material identifiers offered for that field in the current request. They locate the report material; they do not replace source evidence.{{else}}Return `support_labels=[]`; factual evidence remains in `source_read_ids` and the audit's `source_refs`.{{endif}}
-{{endsection}}{{if sources=sources}}{{include:fact-review.md#task|rstrip}}
+{{endsection}}{{section report}}Use the research report to locate the account and its reported sources. Verify the script's contextual claims against the retained source documents using search_sources and read_source. An R report-reading receipt is not an E source-reading receipt and cannot stand in for inspected source evidence. Keep inaccessible documents and incomplete checks explicit within the existing factual audit.{{endsection}}{{if sources=sources}}{{include:fact-review.md#task|rstrip}}
 
 
 # Reading retained source documents
@@ -82,5 +82,5 @@ Verify the script's contextual claims against the retained source documents usin
 
 {{include:research-materials.md}}
 
-Use the research report to locate the account and its reported sources. Verify the script's contextual claims against the retained source documents using search_sources and read_source. An R report-reading receipt is not an E source-reading receipt and cannot stand in for inspected source evidence. Keep inaccessible documents and incomplete checks explicit within the existing factual audit.
+{{include:fact-review.md#report}}
 {{endif}}{{endif}}
