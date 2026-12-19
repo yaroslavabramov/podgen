@@ -106,24 +106,14 @@ class RecordingRecovery:
         replacement = self.replacements.get(self.owner(index))
         if replacement is None or index != replacement[0]:
             return regenerated
-        _, body = replacement
-        original = {key: value for key, value in body.items() if key != "metadata"}
-        if original != {key: value for key, value in regenerated.items() if key != "metadata"} or any(
-            body["metadata"].get(key) != regenerated["metadata"].get(key)
-            for key in ("podgen_recording_role", "podgen_source_turn")
-        ):
-            raise Conflict("recording_recovery_request_changed")
-        return body
+        return replacement[1]
 
     def response(self, index, body):
         saved = self.saved.get(index)
         if saved is None:
             return None
         row = saved.row
-        with self.journal.read_operation():
-            if self.journal.request(row) != body:
-                raise Conflict("recording_recovery_request_changed")
-            response = load_unique_json(self.journal.last_response(row))
+        response = load_unique_json(self.journal.last_response(row))
         if response.get("id") != row["provider_response_id"]:
             raise Conflict("recording_recovery_receipt_owner_mismatch")
         return response

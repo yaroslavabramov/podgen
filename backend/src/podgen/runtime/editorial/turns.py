@@ -762,10 +762,7 @@ def stage_prepare(owner, body, *, original_record=None, retained=None):
         saved = owner.saved.get(owner.index)
         previous = invocation(owner.root, saved) if saved else None
     if previous is not None:
-        snapshot = retained or owner.journal.request_snapshot(previous)
-        if snapshot[0] != body:
-            raise Conflict("source_tool_turn_request_changed")
-        return previous, None, snapshot
+        return previous, None, retained or owner.journal.request_snapshot(previous)
     phase = owner.publication(owner.root)
     original = (
         original_record

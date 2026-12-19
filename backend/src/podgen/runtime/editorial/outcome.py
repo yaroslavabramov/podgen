@@ -167,13 +167,6 @@ def schemas(*, prompt_cache_layout=None):
     return result
 
 
-def validate_manifest(manifest):
-    if manifest.get("revision_response_schemas") != schemas(
-        prompt_cache_layout=prompt_cache.from_manifest(manifest)
-    ):
-        raise Conflict("revision_output_contract_changed")
-
-
 def operation(script, readings, version, *, revision_context_contract=None, final_cut=False, shortfall=None):
     try:
         if final_cut:
@@ -505,8 +498,6 @@ def source_state(journal, ref, script):
 def _composition(journal, record, script):
     visited = set()
     while True:
-        if record.get("output") != script:
-            raise Conflict("revision_source_version_mismatch")
         if "composition" in record:
             return record["composition"]
         if record.get("contract") != "independent-reading-outcome/1":
@@ -592,13 +583,6 @@ def prepare(
             if approved_plan
             else []
         )
-    for origin, record in zip(reading_refs, reports, strict=True):
-        if (
-            record["output"] != readings[origin]
-            or record["script_ref"] != script_ref
-            or record["script_hash"] != digest(script)
-        ):
-            raise Conflict("revision_readings_binding_mismatch")
 
     selection = operation(
         script,

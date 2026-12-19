@@ -4,7 +4,6 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from podgen.domain.canonical import digest
-from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.drafting import previous_reading
 from podgen.runtime.editorial.workflow import base_stage
 from podgen.runtime.requests import source_tool_contract
@@ -66,21 +65,7 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
             prior_reading.prior_ref,
             prior_reading.manifest,
         )
-        if (
-            from_manifest(prior_manifest) != VERSION
-            or "reading_audit" not in prior
-            or "audit" not in prior["output"]
-        ):
-            raise Conflict("audit_previous_report_missing_or_mismatched")
-        if prior["reading_audit"]["binding"]["materials_hash"] != manifest["materials_hash"]:
-            raise Conflict("audit_previous_materials_changed")
         bound = prior["reading_audit"]["binding"]
-        if (
-            bound["manifest_hash"] != digest(prior_manifest)
-            or bound["script_ref"] != record["script_ref"]
-            or bound["script_hash"] != digest(before)
-        ):
-            raise Conflict("audit_previous_context_changed")
         aliases = {}
         text_references = None
         if fact:

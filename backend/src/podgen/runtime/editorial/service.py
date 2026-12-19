@@ -15,7 +15,6 @@ from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.planning import execute_planning
 from podgen.runtime.editorial.plans import result as plan_ready_result
 from podgen.runtime.editorial.run import OperationGuard
-from podgen.runtime.requests.compiler import COMPILER_VERSION
 
 from .contracts import RunFailure, WritingRunCommand
 
@@ -95,9 +94,7 @@ class WritingService:
                 return run
             command, manifest, materials = run.command, run.manifest, run.materials
             checkpoint, elapsed_budget = run.checkpoint, run.elapsed
-            references = run_validation.validate(
-                command, manifest, materials, compiler_version=COMPILER_VERSION
-            )
+            references = run_validation.validate(command, manifest, materials)
             factory = self.provider_factory
 
             def checkpoint_guard():

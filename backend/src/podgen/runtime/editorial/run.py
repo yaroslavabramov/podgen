@@ -26,23 +26,17 @@ from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.manifest import create_manifest
 from podgen.runtime.editorial.outcome import ValidatedOutcome, outcome_result, read_descriptor
-from podgen.runtime.editorial.outcome import validate_manifest as validate_revision_manifest
 from podgen.runtime.editorial.plans import PlanningCheckpoint
 from podgen.runtime.editorial.profiles import load_profile
 from podgen.runtime.editorial.turns import PRODUCTION_RUN_LIMITS
-from podgen.runtime.editorial.workflow import VERSION, stage_schema, stages_for
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import materials_hash
 from podgen.writing import (
     plan_editing,
-    prompt_cache,
 )
 from podgen.writing.author_reply import verify_pin
 from podgen.writing.behavior import PRODUCTION
 from podgen.writing.model_references import run_references
-from podgen.writing.projection_versions import manifest_version
-from podgen.writing.reading_audit.registry import from_manifest as audit_from_manifest
-from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
 
 def production_command(command, *, frozen_manifest=None):
@@ -152,37 +146,13 @@ def bind(journal, run, materials, source, guard, recovery, factory, options):
     return gateway
 
 
-def validate(command, manifest, materials, *, compiler_version):
-    if (
-        command.input_contract == "editorial-role-packets/1"
-        and manifest.get("input_contract") != command.input_contract
-    ):
-        raise ContractError("role_input_contract_changed")
-
-    prompt_cache.from_manifest(manifest)
-    revision_context_from_manifest(manifest)
-    audit_from_manifest(manifest)
-    if manifest.get("review_workflow") != VERSION:
-        raise ContractError("review_workflow_changed")
-    if manifest["compiler_version"] != compiler_version:
-        raise ContractError("compiler_version_changed")
+def validate(command, manifest, materials):
+    """Materials are immutable inputs; the saved run reads them by the pinned hash."""
     if materials_hash(materials.as_payload()) != manifest["materials_hash"]:
         raise Conflict("frozen_materials_changed")
-    references = (
+    return (
         run_references(materials, manifest) if command.input_contract == "editorial-role-packets/1" else None
     )
-    for stage in stages_for(command):
-        if manifest["response_schemas"][stage] != stage_schema(
-            command,
-            materials,
-            stage,
-            references,
-            projection_version=manifest_version(manifest),
-        ):
-            raise Conflict("role_output_contract_changed")
-
-    validate_revision_manifest(manifest)
-    return references
 
 
 class OperationGuard:

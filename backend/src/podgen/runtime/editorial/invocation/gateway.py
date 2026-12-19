@@ -10,7 +10,7 @@ import podgen.runtime.editorial.turns as model_turns
 import podgen.runtime.editorial.turns as wire_budget
 from podgen.domain import cost_budget
 from podgen.domain.dispatch import before_external, publishing
-from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
+from podgen.domain.errors import AccessDenied, ContractError, RunFailure
 from podgen.runtime.editorial.invocation.research import execute_tool, invoke, parse_tool_calls
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.editorial.turns import continuation, incoming
@@ -21,7 +21,6 @@ from podgen.runtime.models.response_content import decode_response, output_text
 from podgen.runtime.models.web_search import context_limit
 from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
 from podgen.runtime.requests.source_tool_contract import applies, quick_search
-from podgen.writing.projections import CONTRACT
 
 
 class ModelGateway:
@@ -295,18 +294,6 @@ def _prepare(phase, profile, manifest, request, estimated_input):
     stage = body["metadata"].get("podgen_stage", row.get("stage"))
     provider_contracts.validate(manifest, stage, profile)
     reader_transport.validate(body, manifest, row.get("stage"), profile, role=row["operation_kind"] == "role")
-    context = record["context"]
-    contract = context.get("role_input_contract")
-    if manifest.get("input_contract") == CONTRACT:
-        if contract != CONTRACT:
-            raise ContractError("role_input_contract_changed")
-        if (
-            "role_projection_version" in manifest
-            and context.get("role_projection_version") != manifest["role_projection_version"]
-        ):
-            raise ContractError("role_projection_version_mismatch")
-    if contract not in (None, CONTRACT):
-        raise ContractError("unknown_role_input_contract")
     size = estimated_input if estimated_input is not None else wire_budget.estimate_input(body)
     if size + profile.output_limit > context_limit(body, profile):
         raise ContractError("context_capacity_exceeded")
@@ -400,8 +387,6 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         and contract.get("final_turn") == "structured_without_tools"
     ):
         allowed_choices.add("none")
-    if original.get("tools") != contract["definitions"] or original.get("tool_choice") not in allowed_choices:
-        raise Conflict("source_tool_request_contract_changed")
     conversation = deepcopy(original["input"])
     history = model_turns.EventHistory(journal, root)
 

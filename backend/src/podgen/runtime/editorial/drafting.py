@@ -30,7 +30,6 @@ from podgen.writing.author_reply import MaterialRequest, offered
 from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.projection_versions import manifest_version
-from podgen.writing.projections import indexed_draft
 from podgen.writing.roles import WriteOutput
 
 
@@ -148,35 +147,7 @@ def saved_result(journal, command):
         )
     if exists is None:
         return None
-    record = journal.read(ref)
-    if record.get("contract") != CONTRACT or record.get("run_id") != str(command.run_id):
-        raise Conflict("writer_material_request_binding_mismatch")
-    # Real semantic records have one representation across storage versions.
-    # Only the journal knows how completion was recorded in each version.
-    saved = next(
-        (
-            attempt
-            for attempt in journal.attempts(command.run_id, record["stage"])
-            if attempt["status"] == "completed" and attempt["output_record_id"] == ref.record_id
-        ),
-        None,
-    )
-    if saved is None:
-        return None
-    if (
-        record["stage"] != saved["stage"]
-        or record["invocation_id"] != str(saved["invocation_id"])
-        or record["request_ref"]["record_id"] != str(saved["request_record_id"])
-    ):
-        raise Conflict("writer_material_request_binding_mismatch")
-    script_ref = record["last_script_ref"]
-    if (
-        script_ref
-        and digest(journal.read(RuntimeRef.model_validate(script_ref))["output"])
-        != record["last_script_hash"]
-    ):
-        raise Conflict("writer_material_script_binding_mismatch")
-    return result(record)
+    return result(journal.read(ref))
 
 
 @dataclass(frozen=True)
@@ -186,11 +157,6 @@ class ReviewedScript:
     reports: dict[str, "StageResult"]
 
     def records(self, script_ref, reading_refs):
-        if self.ref != script_ref or self.reports.keys() != reading_refs.keys():
-            raise Conflict("revision_readings_binding_mismatch")
-        for origin, result in self.reports.items():
-            if result.ref.model_dump(mode="json") != reading_refs[origin]:
-                raise Conflict("revision_readings_binding_mismatch")
         return self.script, [self.reports[role].record for role in reading_refs]
 
 
@@ -222,44 +188,17 @@ def previous_reading(journal, run_id, stage, script, script_ref, manifest, activ
         if revision is None or revision["status"] != "completed":
             raise Conflict("audit_native_revision_missing")
         record = journal.output(revision)
-        current = RuntimeRef(record_kind="tool_execution", record_id=revision["output_record_id"])
         prior_ref = RuntimeRef.model_validate(record["reading_refs"][role])
         previous, prior = journal.read_many([RuntimeRef.model_validate(record["script_ref"]), prior_ref])
         writer = request_payload(journal.request(commission_invocation(journal, revision)))
         prior_run = UUID(prior["run_id"])
         prior_manifest = manifest if prior_run == run_id else journal.manifest(prior_run)
-        attempt = journal.invocation(prior_run, prior["stage"])
-        if (
-            attempt is None
-            or attempt["status"] != "completed"
-            or attempt["output_record_id"] != prior_ref.record_id
-        ):
-            raise Conflict("audit_previous_report_missing_or_mismatched")
     else:
-        current, record = active.result.ref, active.result.record
+        record = active.result.record
         previous, writer, prior_manifest = active.source.script, active.writer, manifest
         report = active.source.reports[role]
         prior, prior_ref = report.record, report.ref
-        if record["script_ref"] != active.source.ref or prior["run_id"] != str(run_id):
-            raise Conflict("audit_previous_report_missing_or_mismatched")
-    before = previous["output"]
-    if (
-        record["stage"] != rewrite_stage
-        or record["run_id"] != str(run_id)
-        or current.model_dump(mode="json") != script_ref
-        or record["output"] != script
-        or record["script_hash"] != digest(before)
-        or writer["script"] != indexed_draft(before)
-    ):
-        raise Conflict("audit_revision_binding_mismatch")
-    if (
-        prior_ref.model_dump(mode="json") != record["reading_refs"][role]
-        or base_stage(prior["stage"]) != base_stage(stage)
-        or prior["script_ref"] != record["script_ref"]
-        or prior["script_hash"] != digest(before)
-    ):
-        raise Conflict("audit_previous_report_missing_or_mismatched")
-    return PreviousReading(record, before, writer, prior, prior_ref, prior_manifest)
+    return PreviousReading(record, previous["output"], writer, prior, prior_ref, prior_manifest)
 
 
 def import_script(repo, project, raw):
