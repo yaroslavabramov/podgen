@@ -1,9 +1,7 @@
 """Pin every instruction, schema, profile and source snapshot of a run before its first request."""
 
 import json
-import platform
 from dataclasses import asdict
-from importlib.metadata import version
 from uuid import uuid5
 
 from podgen.domain import cost_budget
@@ -189,15 +187,12 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         output_language=materials.output_language,
         stages=list(roles),
         plan_mode=command.plan_mode,
-        runtime_versions={"python": platform.python_version(), "openai_sdk": version("openai")},
-        compiler_version=COMPILER_VERSION,
         command=command_payload(command),
         author_ref=command_payload(command)["author_ref"],
         material_refs=[d.ref.model_dump(mode="json") for d in materials.documents],
         materials_blob=blob.model_dump(mode="json"),
         materials_hash=materials_hash(payload),
         prompt_refs=prompts,
-        role_instructions_versions=prompt_versions,
         **({research_runtime.KEY: research_runtime.pin()} if tools else {}),
         **({SOURCE_INSTRUCTIONS_KEY: source_variants} if source_variants else {}),
         anchor_repair_instructions=asdict(behavior.instructions("anchor-repair", materials.format)),
@@ -205,16 +200,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         behavior_profile=behavior.name,
         response_schemas=schemas,
         created_at=timestamp(),
-        purpose="evaluation",
-        semantic_acceptance=False,
-        production_ready=False,
-        strategy="A/whole-episode",
-        source_access="frozen-text-v1",
-        limitations=[
-            "unaccepted staged inputs",
-            "informed model review; not blind EXP-04 or independent fact-check",
-            "technical script versions; canonical EpisodeSpec/StoryPlan/ScriptRevision mapping remains open",
-        ],
     )
     if command.recording is not None:
         manifest[RECORDING_KEY] = recording_pin(command.recording, recording_prompts)
@@ -261,9 +246,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         manifest["reading_audit_contract"] = behavior.reading_audit
     if editorial and behavior.name == "production/1":
         manifest[cost_budget.KEY] = run_cost_policy(profiles, journal, command)
-        manifest["limitations"][1] = (
-            "independent model readings; not evidence of human listening or production approval"
-        )
     if command.episode_editorial_policy is not None:
         if budget := duration_views.solo_budget(materials.packet.assignment):
             manifest["solo_word_budget"] = budget

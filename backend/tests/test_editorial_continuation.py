@@ -73,7 +73,7 @@ def test_deterministic_admission_preserves_pins_and_inherited_cost(monkeypatch):
     assert c.child.limits.max_total_output_tokens == c.root.limits.max_total_output_tokens
     assert c.child.max_script_revisions == 1 and source.offset(c.frozen) == 2
     assert stages_for(c.child) == ("revise-1", "reader-review-1", "fact-review-1")
-    for field in ("prompt_refs", "role_instructions_versions", "response_schemas"):
+    for field in ("prompt_refs", "response_schemas"):
         assert c.frozen[field]["revise-1"] == c.parent[field]["revise-2"]
         assert c.frozen[field]["reader-review-1"] == c.parent[field]["reader-review-2"]
     with pytest.raises(ContractError, match="allowance_changed"):
@@ -87,7 +87,6 @@ def test_deterministic_admission_preserves_pins_and_inherited_cost(monkeypatch):
     [
         "prompt_refs",
         "response_schemas",
-        "role_instructions_versions",
         "materials_hash",
         "prompt_cache_layout",
         "command",

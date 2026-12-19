@@ -617,7 +617,7 @@ def assemble(command, parent, binding):
         created_at=timestamp(),
         **{KEY: binding},
     )
-    for field in ("prompt_refs", "role_instructions_versions", "response_schemas"):
+    for field in ("prompt_refs", "response_schemas"):
         manifest[field] = {stage: manifest[field][stage] for stage in stages}
     if "writer_response_contract" in manifest:
         labels = parent["writer_response_contract"]["speakers"]

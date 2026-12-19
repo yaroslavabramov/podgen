@@ -122,7 +122,7 @@ def assemble(command, parent, binding):
     )
     manifest.pop("planning_continuation", None)
     manifest.pop("initial_script_hash", None)
-    for field in ("prompt_refs", "role_instructions_versions", "response_schemas"):
+    for field in ("prompt_refs", "response_schemas"):
         manifest[field] = {stage: deepcopy(parent[field][original]) for stage, original in mapping.items()}
     if command.editorial_terminal_cut:
         manifest[terminal_cut.SCHEMA_KEY] = terminal_cut.response_schema()
