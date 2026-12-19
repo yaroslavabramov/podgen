@@ -30,9 +30,7 @@ class ChangedDecision(DecisionDisposition):
 
 class FactRecheck(AuditedFact):
     retained_confirmation: RetainedConfirmation
-    previous_dispositions: list[ChangedDecision] = Field(
-        description=prompt_text("reading-recheck", "FactRecheck.previous_dispositions")
-    )
+    previous_dispositions: list[ChangedDecision]
 
 
 def schema():

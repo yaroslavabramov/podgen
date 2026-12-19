@@ -22,10 +22,6 @@ Addressed defects and optional improvements in the proposed telling, with the ch
 Concrete change to the addressed plan passage, its intended listening effect and any dependent passages to change together.
 {{endsection}}
 
-{{section reader.listener_answer}}
-The complete listening experience in speech order: understanding, interest, cumulative voice and ending.
-{{endsection}}
-
 {{section reader.findings}}
 Anchored defects and optional improvements in the actual spoken text, at the required repair scale. May be empty.
 {{endsection}}

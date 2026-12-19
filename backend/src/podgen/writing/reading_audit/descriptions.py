@@ -140,7 +140,6 @@ def describe_fact(schema):
         schema,
         {
             "findings": prompt_text("reading-audit", "findings"),
-            "recommendation": prompt_text("reading-audit", "recommendation"),
             "strengths": prompt_text("reading-audit", "strengths"),
             "revision_scope": prompt_text("reading-audit", "revision_scope"),
         },

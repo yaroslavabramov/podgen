@@ -23,9 +23,7 @@ def check_scope(feedback):
 class RevisionScope(RoleOutput):
     """Choose the scale from the complete text. Keep means no required repair; local praise does not settle the scale."""
 
-    scale: Literal["none", "local", "sequence", "whole_episode"] = Field(
-        description=prompt_text("roles", "RevisionScope.scale")
-    )
+    scale: Literal["none", "local", "sequence", "whole_episode"]
     reason: FullText = Field(description=prompt_text("roles", "RevisionScope.reason"))
     anchors: list[UtteranceAnchor] = Field(description=prompt_text("roles", "RevisionScope.anchors"))
 

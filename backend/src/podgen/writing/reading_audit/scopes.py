@@ -16,9 +16,6 @@ class DependentPassage(RoleOutput):
 
 
 class RevisionAssessment(RevisionScope):
-    scale: Literal["none", "local", "sequence", "whole_episode"] = Field(
-        description=prompt_text("reading-audit", "RevisionAssessment.scale")
-    )
     dependent_passages: list[DependentPassage] = Field(
         description=prompt_text("reading-audit", "RevisionAssessment.dependent_passages")
     )

@@ -147,9 +147,9 @@ def test_json_schema_is_closed_and_contains_no_text_length_limit(model):
             assert definition["additionalProperties"] is False
             assert set(definition["required"]) == set(definition["properties"])
     assert "maxLength" not in json.dumps(schema)
-    frozen_schema_hashes = {
-        "WriteOutput": "fbdd0f792bf1edf7a39dae39aa43f4c5d64de1cbc7809694eda6f3dd8b284bb5",
-        "EditorialFeedback": "9ba37e9851e7f6b142dfc65cbd84ae537f5291e0aa09cbe5fc1193eb0b797edc",
-    }
-    encoded = json.dumps(schema, sort_keys=True, ensure_ascii=False).encode()
-    assert hashlib.sha256(encoded).hexdigest() == frozen_schema_hashes[model.__name__]
+    if model is WriteOutput:  # The form a writer receives; reading forms get their descriptions per stage.
+        encoded = json.dumps(schema, sort_keys=True, ensure_ascii=False).encode()
+        assert (
+            hashlib.sha256(encoded).hexdigest()
+            == "fbdd0f792bf1edf7a39dae39aa43f4c5d64de1cbc7809694eda6f3dd8b284bb5"
+        )

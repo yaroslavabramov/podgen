@@ -56,9 +56,9 @@ class EditorialFinding(RoleOutput):
     ]
     priority: Literal["blocking", "important", "optional"]
     anchors: list[UtteranceAnchor] = Field(min_length=1)
-    observation: FullText = Field(description=prompt_text("roles", "EditorialFinding.observation"))
-    requested_change: FullText = Field(description=prompt_text("roles", "EditorialFinding.requested_change"))
-    preserve: list[FullText] = Field(description=prompt_text("roles", "EditorialFinding.preserve"))
+    observation: FullText
+    requested_change: FullText
+    preserve: list[FullText]
 
 
 class ResearchNeed(RoleOutput):
@@ -70,10 +70,8 @@ class ResearchNeed(RoleOutput):
 class EditorialFeedback(RoleOutput):
     """Actionable text review, not a fact-check report or evidence of human listening."""
 
-    reading_mode: Literal["script_only", "informed"] = Field(
-        description=prompt_text("roles", "EditorialFeedback.reading_mode")
-    )
-    listener_answer: FullText = Field(description=prompt_text("roles", "EditorialFeedback.listener_answer"))
+    reading_mode: Literal["script_only", "informed"]
+    listener_answer: FullText
     important_limits: list[FullText]
     strengths: list[EditorialStrength]
     findings: list[EditorialFinding]

@@ -230,10 +230,6 @@ Assessment performed, remaining unchecked work or grounds for inapplicability.
 Contextual factual discrepancies and useful optional refinements, linked to the audit decisions establishing them. May be empty.
 {{endsection}}
 
-{{section recommendation}}
-Decision on remaining required factual repairs or blocking evidence gaps; keep when none remain, including when optional refinements remain.
-{{endsection}}
-
 {{section strengths}}
 Supported wording and useful factual contributions to retain.
 {{endsection}}
@@ -281,10 +277,6 @@ Supplied writer assignment or dialogue check IDs relevant to this finding.
 Why this passage must change with the addressed repair.
 {{endsection}}
 
-{{section RevisionAssessment.scale}}
-Choose none, local, sequence or whole_episode. Local includes several independent pinpoint repairs anywhere in the script. Sequence means the actual order or development must change; count and distance do not determine scale.
-{{endsection}}
-
 {{section RevisionAssessment.dependent_passages}}
 Explicitly addressed dependent passages; no automatic neighboring-text permission. Empty when none are needed.
 {{endsection}}
@@ -312,8 +304,4 @@ What the edit actually did here and how that reads now.
 
 {{section AssignmentResult.followup_finding}}
 Zero-based current finding for an outstanding issue; otherwise null.
-{{endsection}}
-
-{{section RevisionReading.effect_on_episode}}
-How the edit changed the complete listening experience, including any loss worth repairing.
 {{endsection}}

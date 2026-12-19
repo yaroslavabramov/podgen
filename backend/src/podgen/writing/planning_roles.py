@@ -41,7 +41,7 @@ class PlanningTransitions(RoleOutput):
 
 
 class PlanningAct(RoleOutput):
-    act_id: FullText = Field(description=prompt_text("planning", "PlanningAct.act_id-2"))
+    act_id: FullText
     title: FullText
     listener_question: FullText
     intended_change_in_understanding: FullText
@@ -70,7 +70,7 @@ class PlanningEnding(RoleOutput):
 
 
 class PlanningHostFunction(RoleOutput):
-    speaker_id: FullText = Field(description=prompt_text("planning", "PlanningHostFunction.speaker_id-2"))
+    speaker_id: FullText
     contribution: FullText
     interaction_guidance: FullText
     speech_register: FullText
@@ -109,8 +109,8 @@ def _validate_materials(groups, available):
 class PlanProposal(RoleOutput):
     main_question: FullText
     listener_promise: FullText
-    working_answer: FullText = Field(description=prompt_text("planning", "PlanProposal.working_answer-2"))
-    route_summary: FullText = Field(description=prompt_text("planning", "PlanProposal.route_summary-2"))
+    working_answer: FullText
+    route_summary: FullText
     opening: PlanningOpening
     acts: list[PlanningAct] = Field(min_length=1)
     ending: PlanningEnding
@@ -129,7 +129,7 @@ class PlanProposal(RoleOutput):
 
 class PlanningOutput(RoleOutput):
     status: Literal["ready", "needs_research"]
-    plan: PlanProposal | None = Field(description=prompt_text("planning", "PlanningOutput.plan"))
+    plan: PlanProposal | None
     limitations: list[FullText] = Field(default_factory=list)
     research_requests: list[PlanningResearchRequest]
 

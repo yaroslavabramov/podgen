@@ -6,10 +6,6 @@ Confirm that every previous decision not explicitly updated still applies in the
 One explicit account of why the remaining decisions still apply, including dependent conclusions and changed surrounding context. This is a factual judgment, not a count or a default.
 {{endsection}}
 
-{{section FactRecheck.previous_dispositions}}
-Only previous decisions changed, split, merged or retired. Address every requires_update decision. Other decisions are confirmed once, not rewritten.
-{{endsection}}
-
 {{section previous_dispositions}}
 Only previous decisions changed, split, merged or retired. Address every requires_update decision. Confirm the other decisions once in retained_confirmation; do not rewrite them.
 {{endsection}}

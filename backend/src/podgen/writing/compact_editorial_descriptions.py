@@ -13,7 +13,6 @@ PLAN_REVIEW_FIELDS = {
 }
 PLAN_REQUESTED_CHANGE = prompt_text("editorial-input", "plan_review.requested_change")
 READER_FIELDS = {
-    "listener_answer": prompt_text("editorial-input", "reader.listener_answer"),
     "findings": prompt_text("editorial-input", "reader.findings"),
     "revision_scope": prompt_text("editorial-input", "revision_scope"),
     "strengths": prompt_text("editorial-input", "strengths"),

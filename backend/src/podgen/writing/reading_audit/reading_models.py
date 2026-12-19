@@ -21,9 +21,7 @@ class AssignmentResult(RoleOutput):
 class RevisionReading(ReaderAssessmentV4):
     reading_mode: Literal["informed"]
     assignment_results: list[AssignmentResult]
-    effect_on_episode: FullText = Field(
-        description=prompt_text("reading-audit", "RevisionReading.effect_on_episode")
-    )
+    effect_on_episode: FullText
 
     def verify_assignments(self, comparison):
         expected = [row["id"] for row in comparison["assignments"]]

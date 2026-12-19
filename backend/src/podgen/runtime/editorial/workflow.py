@@ -14,7 +14,7 @@ from podgen.writing.plan_editing import contract
 from podgen.writing.plan_review_descriptions import describe_plan_review
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_schema import planning_schema
-from podgen.writing.planning_v9 import describe_plan, describe_review
+from podgen.writing.planning_v9 import describe_plan
 from podgen.writing.planning_versions import planning_model
 from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.registry import model as audit_model
@@ -188,24 +188,6 @@ def prompt_stage(stage):
     return "plan-review" if stage == "plan-review-revised" else stage
 
 
-DESCRIPTIONS = {
-    "PlanProposal": {"listener_promise": prompt_text("planning", "PlanProposal.listener_promise")},
-    "PlanningOpening": {
-        "approach": prompt_text("planning", "PlanningOpening.approach"),
-        "question_to_open": prompt_text("planning", "PlanningOpening.question_to_open"),
-    },
-    "PlanningTransitions": {
-        "from_previous": prompt_text("planning", "PlanningTransitions.from_previous"),
-        "toward_next": prompt_text("planning", "PlanningTransitions.toward_next"),
-    },
-    "PlanningEnding": {"answer_to_deliver": prompt_text("planning", "PlanningEnding.answer_to_deliver")},
-    "PlanningHostFunction": {
-        "contribution": prompt_text("planning", "PlanningHostFunction.contribution"),
-        "interaction_guidance": prompt_text("planning", "PlanningHostFunction.interaction_guidance"),
-    },
-}
-
-
 def response_schema(stage):
 
     if base_stage(stage) in ("reader-review", "fact-review"):
@@ -221,22 +203,10 @@ def response_schema(stage):
         definitions["PlanningHostFunction"]["properties"]["speaker_id"]["description"] = prompt_text(
             "planning", "PlanningHostFunction.speaker_id"
         )
-    if "PlanProposal" in definitions:
-        definitions["PlanProposal"]["properties"]["main_question"]["description"] = prompt_text(
-            "planning", "PlanProposal.main_question"
-        )
-    for name, fields in DESCRIPTIONS.items():
-        if name in definitions:
-            for field, description in fields.items():
-                definitions[name]["properties"][field]["description"] = description
-    if stage.startswith("plan-review"):
-        schema["properties"]["listener_answer"]["description"] = prompt_text("planning", "listener_answer")
     if stage in ("plan", "plan-revise"):
         describe_plan(schema)
     if stage.startswith("plan-review"):
         describe_plan_review(schema)
-
-        describe_review(schema)
     ending_guidance.describe(schema, stage)
     return schema
 
