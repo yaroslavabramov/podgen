@@ -10,7 +10,6 @@ from jsonschema import Draft202012Validator
 import podgen.runtime.editorial.outcome as script_revision
 from podgen.domain.canonical import digest
 from podgen.runtime.evaluation.preview import preview_request
-from podgen.writing.behavior import resolve_behavior
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.reader_schema import feedback_model
 from podgen.writing.roles import WriteOutput
@@ -65,7 +64,6 @@ def test_complete_scene_can_be_cut_reordered_and_replayed_through_the_author_wir
     profile.generation_parameters = dict(
         store=False, background=False, reasoning=dict(effort="medium"), text=dict(verbosity="high")
     )
-    resolve_behavior("production/1")
     reader_request = preview_request(uuid4(), "reader-review", profile, materials, draft=script)
     reader_schema = reader_request["text"]["format"]["schema"]
     assert "audit" in reader_schema["properties"]

@@ -1,7 +1,5 @@
 """Exact report ranges, source numbering, access and honest evidence boundaries."""
 
-from types import SimpleNamespace
-
 import pytest
 
 from podgen.domain.errors import AccessDenied, ContractError
@@ -70,7 +68,7 @@ def test_admission_catalog_paging_and_original_evidence(repo, scope, producer, m
     assert original["text"] == article[:150]
     with pytest.raises(ContractError):
         resolve_review_reads(dict(findings=[dict(source_read_ids=["R3"])]), [original], m)
-    contract = create(SimpleNamespace(name="production/1"), m)
+    contract = create(m)
     assert from_manifest(dict(behavior_profile="production/1", source_tool_contract=contract)) == contract
     assert all(
         applies(stage, contract)
@@ -84,7 +82,7 @@ def test_admission_catalog_paging_and_original_evidence(repo, scope, producer, m
             "revise-2",
         )
     )
-    old = create(SimpleNamespace(name="production/1"))
+    old = create()
     assert old["version"] == "frozen-corpus-tools/4" and not applies("plan", old)
     manifest = {KEY: pin(m), "source_tool_contract": contract}
     validate(m, manifest)
@@ -119,7 +117,7 @@ def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer
     ref, *_ = saved(repo, scope, producer, monkeypatch)
     materials = load(repo, scope[0], ref)
     corpus = SourceCorpus(materials)
-    contract = create(SimpleNamespace(name="production/1"), materials)
+    contract = create(materials)
     journal = MemoryJournal({}, {})
     history = model_turns.EventHistory(journal, journal.root)
     call = dict(

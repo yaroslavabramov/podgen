@@ -17,7 +17,7 @@ from podgen.runtime.editorial.recording import WIRE, prompt_roles
 from podgen.runtime.models.provider_contracts import contract
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION
-from podgen.writing.behavior import PRODUCTION, resolve_behavior
+from podgen.writing import behavior, prompt_cache
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.projections import validate_editorial_content
 from podgen.writing.prompts.composition import read
@@ -35,7 +35,7 @@ MAX_TURNS = 10
 def prompts(config):
     if config.hosts:
         return {role: digest(read(role + ".md")) for role in prompt_roles()}
-    return {"draft": resolve_behavior(PRODUCTION).instructions("draft", "solo").version}
+    return {"draft": behavior.instructions("draft", "solo").version}
 
 
 def scene(config):
@@ -73,7 +73,6 @@ def order(generation, project, config):
         "reader-review": settings.reviewer_profile_ref,
     }
     profiles = load_profiles(generation, project, roles)
-    behavior = resolve_behavior(PRODUCTION)
     for stage, ref in roles.items():
         behavior.validate_model(stage, profiles[ref])
     writer = profiles[settings.writer_profile_ref]
@@ -81,9 +80,8 @@ def order(generation, project, config):
     budget = cost_budget.policy(p.model_revision_or_alias for p in profiles.values())
     release = dict(
         compiler=COMPILER_VERSION,
-        behavior=behavior.name,
-        prompt_cache=behavior.prompt_cache_layout,
-        tools=digest(source_tool_contract.create(behavior)) if not config.hosts else None,
+        prompt_cache=prompt_cache.VERSION,
+        tools=digest(source_tool_contract.create()) if not config.hosts else None,
         prompts=prompts(config),
         craft=digest(behavior.craft(config.output_language)),
         recording_wire=WIRE if config.hosts else None,

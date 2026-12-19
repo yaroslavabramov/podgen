@@ -12,7 +12,9 @@ def fingerprint(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def pin(behavior, role, format, original):
+def pin(role, format, original):
+    from podgen.writing import behavior
+
     variant = behavior.instructions(role, format, sources="sources")
     pinned = dict(
         body=variant.body,

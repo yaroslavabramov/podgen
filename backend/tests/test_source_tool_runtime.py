@@ -1,6 +1,5 @@
 import json
 from copy import deepcopy
-from types import SimpleNamespace
 
 import httpx
 import httpx2
@@ -151,7 +150,7 @@ def test_unknown_submission_never_retries_and_reserves_output(monkeypatch):
 
 
 def test_document_contract_rejects_unknown_format_and_invalid_read_size():
-    current = create(SimpleNamespace(name="production/1"))
+    current = create()
     with pytest.raises(ContractError, match="unsupported_source_tool_contract"):
         from_manifest(
             dict(behavior_profile="production/1", source_tool_contract=dict(current, version="unknown"))

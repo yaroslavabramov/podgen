@@ -27,10 +27,10 @@ print(json.dumps([dossier.instructions(dossier.CURRENT)]))
 def test_spoken_guidance_reaches_the_intended_roles(installed_package):
     script = """
 import json
-from podgen.writing.behavior import resolve_behavior
+from podgen.writing import behavior as current_behavior
 from podgen.writing.prompts import composition
 
-profile = resolve_behavior()
+profile = current_behavior
 detail = composition.read("spoken-detail.md").strip()
 attribution = composition.render("author.md#attribution").strip()
 assert detail and attribution

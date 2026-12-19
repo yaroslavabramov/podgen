@@ -75,14 +75,10 @@ def _research_tools(retrieval, *, sources_only=False):
     return tools
 
 
-def create(behavior, materials=None):
+def create(materials=None):
     research = (
         materials is not None and getattr(materials.packet, "contract", None) == "research-editorial-input/1"
     )
-    if research and behavior.name != "production/1":
-        raise ContractError("research_materials_require_production_behavior")
-    if behavior.name != "production/1":
-        return None
     from podgen.retrieval.config import profile
     from podgen.writing.source_arguments import definitions
 

@@ -13,10 +13,7 @@ from tests.support.source_tool_runtime import setup
 
 def research_setup(monkeypatch):
     journal, profile, limits, corpus = setup(monkeypatch)
-    contract = create(
-        SimpleNamespace(name="production/1"),
-        SimpleNamespace(packet=SimpleNamespace(contract="research-editorial-input/1")),
-    )
+    contract = create(SimpleNamespace(packet=SimpleNamespace(contract="research-editorial-input/1")))
     body = journal.request(journal.root)
     body["tools"] = contract["definitions"]
     body["metadata"]["podgen_prompt_cache_layout"] = "research-role-prefix/2"

@@ -18,7 +18,7 @@ class Corpus:
 
 def setup(monkeypatch, provider="openai", turns=3):
     install_memory_turns(monkeypatch)
-    contract = create(SimpleNamespace(name="production/1"))
+    contract = create()
     contract["max_model_turns"] = turns
     body = dict(
         model="test-model",

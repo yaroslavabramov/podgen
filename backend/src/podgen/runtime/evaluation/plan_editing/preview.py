@@ -50,7 +50,7 @@ def preview(run_id, stage, profile, materials, snapshot, behavior, inputs, polic
         return deepcopy(snapshot.plan_editorial_request)
     if stage in plan_editing.BLIND:
         validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
-        story = story_planning.from_manifest(snapshot.manifest) if snapshot else behavior.story_planning
+        story = story_planning.from_manifest(snapshot.manifest) if snapshot else story_planning.VERSION
         validate_preview_snapshots(stage, materials, inputs, story_planning=story)
         refs = run_references(materials, snapshot.manifest) if snapshot else preview_references(materials)
         instructions = snapshot.instructions if snapshot else contract.instructions(stage, "")

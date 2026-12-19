@@ -11,7 +11,6 @@ from podgen.runtime.editorial.contracts import RunFailure, RunLimits, WritingRun
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.turns import PRODUCTION_RUN_LIMITS
 from podgen.runtime.models.contracts import WireReply
-from podgen.writing.behavior import DEFAULT, PRODUCTION, resolve_behavior
 from podgen.writing_cli import parser
 from tests.source_tool_runtime_support import MemoryJournal
 
@@ -60,8 +59,6 @@ def test_normal_cli_uses_production_own_plan_and_keeps_research_options_out_of_r
 
 
 def test_released_production_is_one_catalog_and_omitted_command_fields_keep_their_meaning():
-    production = resolve_behavior()
-    assert production.name == DEFAULT == PRODUCTION == "production/1"
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     old = WritingRunCommand(
         run_id=uuid4(),

@@ -14,7 +14,6 @@ from podgen.runtime.evaluation.preview import preview_request
 from podgen.runtime.models.messages_wire import messages_request
 from podgen.runtime.models.research_window import checkpoint_request
 from podgen.runtime.requests import source_tool_contract as contract
-from podgen.writing.behavior import resolve_behavior
 from podgen.writing.projections import role_payload
 from podgen.writing.prompts import research_runtime
 from podgen.writing.research_materials import fact_source_mode
@@ -29,7 +28,7 @@ def materials():
 
 @pytest.fixture
 def current(materials):
-    return contract.create(resolve_behavior(), materials)
+    return contract.create(materials)
 
 
 def by_name(tools):

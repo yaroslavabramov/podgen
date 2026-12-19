@@ -9,7 +9,6 @@ from podgen.runtime.editorial.workflow import response_schema
 from podgen.writing import (
     prompt_cache,
 )
-from podgen.writing.behavior import BehaviorProfile
 from podgen.writing.craft_reference import AUTHOR_STAGES, pinned_reference
 from podgen.writing.model_references import run_references
 from podgen.writing.research_materials.schemas import adapt as research_schema
@@ -25,7 +24,7 @@ class PreviewContext:
     profile: ModelProfile
     materials: ResearchMaterials
     snapshot: PreviewSnapshot | None
-    behavior: BehaviorProfile | None
+    behavior: object | None  # podgen.writing.behavior for a new preview
     tools: dict | None
     messages_tool_policy: str | None
 
@@ -35,7 +34,7 @@ class PreviewContext:
     def cache_layout(self):
         if self.snapshot:
             return prompt_cache.from_manifest(self.snapshot.manifest)
-        return prompt_cache.for_materials(self.behavior.prompt_cache_layout, self.materials)
+        return prompt_cache.for_materials(prompt_cache.VERSION, self.materials)
 
     def revision_context(self):
         if self.snapshot:

@@ -33,12 +33,12 @@ from podgen.runtime.models import reader_transport
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION, materials_hash
 from podgen.writing import (
+    behavior,
     duration_views,
     prompt_cache,
     story_planning,
 )
 from podgen.writing.author_reply import contract_pin, offered
-from podgen.writing.behavior import resolve_behavior
 from podgen.writing.model_references import CATALOG_KEY, preview_references
 from podgen.writing.plan_editing import DEDICATED
 from podgen.writing.plan_editing import contract as plan_editor
@@ -99,11 +99,10 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         return create_continuation(command, journal, materials)
     if command.planning_parent_run_id is not None:
         return create_planning_continuation(command, journal, materials)
-    behavior = resolve_behavior()
 
-    story = behavior.story_planning if command.plan_mode == "own-plan" else None
+    story = story_planning.VERSION if command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
-    cache_layout = prompt_cache.for_materials(behavior.prompt_cache_layout, materials)
+    cache_layout = prompt_cache.for_materials(prompt_cache.VERSION, materials)
     reference = (
         behavior.craft(materials.output_language)
         if (
@@ -114,7 +113,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         else None
     )
     references = preview_references(materials)
-    tools = source_tool_contract.create(behavior, materials)
+    tools = source_tool_contract.create(materials)
     from podgen.runtime.models.provider_contracts import KEY as PROVIDER_KEY
     from podgen.runtime.models.provider_contracts import contract as provider_contract
 
@@ -146,7 +145,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             instructions = plan_editor.instructions(stage, "")
         else:
             prompt = role_instructions(
-                materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
+                materials, role, format=story_planning.format_for(stage, materials.format, story)
             )
             instructions = plan_editor.instructions(
                 stage, source_tool_contract.instructions(prompt.body, stage, tools)
@@ -158,7 +157,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             and role == "fact-review"
             and is_research(getattr(materials, "packet", None))
         ):
-            source_variants[stage] = pin_source_instructions(behavior, role, materials.format, instructions)
+            source_variants[stage] = pin_source_instructions(role, materials.format, instructions)
         templates[stage] = instructions
         schemas[stage] = stage_schema(command, materials, stage, references)
     recording_roles = ()
@@ -210,10 +209,9 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             from podgen.research.materials.orders import VERSION as RESEARCH_REQUEST_VERSION
 
             manifest[RESEARCH_REQUEST_KEY] = RESEARCH_REQUEST_VERSION
-            if behavior.supplemental_research is not None:
-                from podgen.research.line import pinning as supplemental
+            from podgen.research.line import pinning as supplemental
 
-                manifest[supplemental.KEY] = behavior.supplemental_research
+            manifest[supplemental.KEY] = supplemental.VERSION
     if story is not None:
         manifest[story_planning.KEY] = story
     if reference is not None:

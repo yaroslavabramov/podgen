@@ -6,8 +6,8 @@ from podgen.runtime.models.messages_tool_policy import VERSION as TOOL_POLICY
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.role_request import compile_role_request
+from podgen.writing import behavior as current_behavior
 from podgen.writing import story_planning
-from podgen.writing.behavior import resolve_behavior
 from podgen.writing.prompts.snapshot import instruction_snapshot
 from podgen.writing.research_materials.pinning import role_instructions
 
@@ -37,11 +37,11 @@ def preview_request(
     if not snapshot and stage in plan_editing.ORDINARY[1:]:
         raise ContractError("preview_requires_prepared_plan_reading")
     messages_tool_policy = tool_policy(snapshot.manifest, stage) if snapshot else TOOL_POLICY
-    behavior = None if snapshot else resolve_behavior()
+    behavior = None if snapshot else current_behavior
     tools = (
         source_tool_contract.from_manifest(snapshot.manifest)
         if snapshot
-        else source_tool_contract.create(behavior, materials)
+        else source_tool_contract.create(materials)
     )
     if behavior:
         behavior.validate_model(stage, profile)
@@ -64,7 +64,7 @@ def preview_request(
     if edited is not None:
         return edited
     validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
-    story = story_planning.from_manifest(snapshot.manifest) if snapshot else behavior.story_planning
+    story = story_planning.from_manifest(snapshot.manifest) if snapshot else story_planning.VERSION
     validate_preview_snapshots(stage, materials, inputs, story_planning=story)
     validate_continuation_preview(stage, snapshot, inputs)
     inputs = {key: value for key, value in inputs.items() if value is not None}
@@ -88,7 +88,7 @@ def preview_request(
             raise ContractError("preview_stage_not_pinned")
         role = prompt_stage(stage)
         instructions = role_instructions(
-            materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
+            materials, role, format=story_planning.format_for(stage, materials.format, story)
         ).body
         instructions = source_tool_contract.instructions(instructions, stage, tools)
         if stage == plan_editing.ORDINARY[0]:

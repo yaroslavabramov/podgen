@@ -38,7 +38,7 @@ def compile_reading(context: PreviewContext, inputs, reader_response_transport):
             role = "revision-verification"
         if stage != base and base == "fact-review":
             role = "fact-verification"
-        instructions = role_instructions(materials, role, behavior).body
+        instructions = role_instructions(materials, role).body
         instructions = source_tool_contract.instructions(instructions, stage, tools)
     readings = None
     revision = None

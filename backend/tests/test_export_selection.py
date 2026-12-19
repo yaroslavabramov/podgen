@@ -1,6 +1,5 @@
 """Read a real private archive without provider requests or a model replay."""
 
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -38,7 +37,7 @@ def archive(repo, scope):
             stages=stages,
             created_at="2026-01-10T00:00:00+00:00",
             materials_blob=journal.blob(b'{"exact":"materials"}').model_dump(mode="json"),
-            source_tool_contract=create_tools(SimpleNamespace(name="production/1")),
+            source_tool_contract=create_tools(),
         ),
     )
     for stage in stages:

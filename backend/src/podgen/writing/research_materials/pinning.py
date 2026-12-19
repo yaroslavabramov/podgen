@@ -39,7 +39,9 @@ def validate(materials, manifest):
         raise ContractError("research_source_tool_contract_missing")
 
 
-def role_instructions(materials, role, behavior, *, format=None):
+def role_instructions(materials, role, *, format=None):
+    from podgen.writing import behavior
+
     sources = "research" if is_research(getattr(materials, "packet", None)) else "cards"
     format = format or materials.format
     if sources == "cards":

@@ -5,7 +5,7 @@ from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import prepare as prepare_research
 from podgen.runtime.editorial.profiles import load_profiles
 from podgen.sources.acquisition.profile import load_profile as acquisition_profile
-from podgen.writing.behavior import resolve_behavior
+from podgen.writing import behavior
 
 from .contracts import ProductionConfig
 from .journal import ProductionJournal
@@ -23,7 +23,6 @@ def validate_configuration(repo, project, config):
         "plan-review": settings.plan_reviewer_profile_ref,
     }
     profiles = load_profiles(generation, project, roles)
-    behavior = resolve_behavior()
     for stage, ref in roles.items():
         behavior.validate_model(stage, profiles[ref])
     acquisition_profile(repo, project, settings.acquisition.profile_ref)
