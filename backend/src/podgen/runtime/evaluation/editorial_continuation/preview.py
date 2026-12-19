@@ -12,7 +12,7 @@ def attach(snapshot, journal, run_id, stage):
         return snapshot
     plan = own_plan(journal, snapshot.manifest)
     if stage == "revise-1":
-        from podgen.runtime.editorial.outcome import source_state
+        from podgen.runtime.editorial.revision import source_state
 
         script, ref, readings, _ = seed(journal, snapshot.manifest)
         values = dict(draft=script, reader_feedback=readings["reader"], fact_feedback=readings["fact"])

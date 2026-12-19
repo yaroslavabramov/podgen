@@ -67,7 +67,7 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
                     record_kind="tool_execution", record_id=previous["output_record_id"]
                 ).model_dump(mode="json")
         if source is not None:
-            from podgen.runtime.editorial.outcome import source_state
+            from podgen.runtime.editorial.revision import source_state
 
             script = journal.read(RuntimeRef.model_validate(source))["output"]
             composition = source_state(journal, source, script)

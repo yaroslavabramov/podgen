@@ -15,12 +15,12 @@ from podgen.runtime.editorial.budgets import material_continuation
 from podgen.runtime.editorial.contracts import command_payload
 from podgen.runtime.editorial.drafting import load_script
 from podgen.runtime.editorial.outcome import create as create_continuation
-from podgen.runtime.editorial.outcome import schemas as revision_schemas
 from podgen.runtime.editorial.plans import create as create_planning_continuation
 from podgen.runtime.editorial.profiles import load_profiles, new_assignments
 from podgen.runtime.editorial.recording import KEY as RECORDING_KEY
 from podgen.runtime.editorial.recording import pin as recording_pin
 from podgen.runtime.editorial.recording import prompt_roles
+from podgen.runtime.editorial.revision import schemas as revision_schemas
 from podgen.runtime.editorial.workflow import (
     VERSION,
     base_stage,

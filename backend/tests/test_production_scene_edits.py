@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from jsonschema import Draft202012Validator
 
-import podgen.runtime.editorial.outcome as script_revision
+import podgen.runtime.editorial.revision as script_revision
 from podgen.domain.canonical import digest
 from podgen.runtime.evaluation.preview import preview_request
 from podgen.writing.editorial_contract import EditorialInput

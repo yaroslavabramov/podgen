@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-import podgen.runtime.editorial.outcome as script_revision
+import podgen.runtime.editorial.revision as script_revision
 from podgen.domain.canonical import digest
 from tests.revision_cases import composition, reviews_for, scope
 

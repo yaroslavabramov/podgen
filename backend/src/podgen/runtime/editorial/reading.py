@@ -23,11 +23,11 @@ from podgen.runtime.editorial.outcome import (
     offset,
     seed,
 )
-from podgen.runtime.editorial.outcome import prepare as prepare_revision
 from podgen.runtime.editorial.reading_audit.lifecycle import finalize
 from podgen.runtime.editorial.reading_audit.source import prepare as prepare_audit
 from podgen.runtime.editorial.recording import execute_recording
 from podgen.runtime.editorial.repairs import apply_review_repair, eligible, prepare_review_repair
+from podgen.runtime.editorial.revision import prepare as prepare_revision
 from podgen.runtime.editorial.turns import (
     REVIEW_REPAIRS,
 )

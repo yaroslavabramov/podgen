@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-import podgen.runtime.editorial.outcome as script_revision
+import podgen.runtime.editorial.revision as script_revision
 from podgen.domain.errors import Conflict, ContractError
 from podgen.writing import prompt_cache
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
