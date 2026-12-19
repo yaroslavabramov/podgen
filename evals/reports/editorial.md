@@ -357,6 +357,12 @@ At `0850eccb` one Terra call cost $0.118038. The recheck used the revised script
 
 The reader accepted all seven original editorial tasks, including a different solution for India. It accepted deletion of the charm despite the factual preservation request. It requested four repairs at the joins affected by factual corrections. These concerned the count and repeated description of the Pompeii figures, who feigned reluctance, two references to the changed purity example (turns 58 and 120), and a later attribution to the wrong religious authority. It explicitly accepted the unanswered Kinsey question and missed the immediate repetition about the second volume, the description versus approval refrain, and the contradiction about the psychiatrist keeping his disgust to himself. No second fact check or further rewrite ran.
 
+### Second dialogue rewrite and final checks, 19 December
+
+At `ab62392c` the archive replay reused the second reading above. A fresh fact check added one task to the four editorial ones. The criticism of Kinsey's emphasis on counting did not establish that he never asked about motives. Opus 5.5 changed six passages, leaving 134 turns and 7,442 whitespace-separated words. The fact recheck, rewrite and both final readings cost $0.769181 in total, including one successful automatic quote correction for turn 118.
+
+Both final readings used the same revised text. The fact checker accepted it. The reader accepted all five fixes and six joins but requested one local cut in Peru. The summary at turn 19 preempts Anna's image of the hinge. Turns 19–20 were unchanged since the draft. At join J5 the reader checked that Anna's reply still had a referent but missed a new near-verbatim repetition across turns 123–124 about others deciding for people. The description versus endorsement refrain at 58 and 60 also survived. The product permits one more local edit. No further rewrite or synthesis ran.
+
 ### Other observations
 
 * The cable comparison uses an accepted solo plan with separate host turns. Some later cable listening cuts reused existing text. Label a new recording of a script separately from a new writing run.
