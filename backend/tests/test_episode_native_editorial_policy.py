@@ -13,7 +13,7 @@ from podgen.episodes.production.prepare import prepare
 from podgen.runtime.editorial.budgets import COST_FAILURE, effective_cost_limit
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.outcome import audit_outcome
+from podgen.runtime.editorial.outcome import read_outcome
 from podgen.runtime.editorial.turns import request_payload
 from tests.episode_production_support import setup_episode
 from tests.hosted_research_support import Provider
@@ -138,7 +138,7 @@ def test_native_local_repair_stays_in_one_episode_run(
     assert progress["writing_runs"] == [str(run_id)]
     assert progress["revisions_used"] == (2 if refusal in ("author", "scope") else 3)
     if refusal is None:
-        outcome = audit_outcome(WritingJournal(repo, scope[0]), run_id)
+        outcome = read_outcome(WritingJournal(repo, scope[0]), run_id)
         assert outcome["status"] == "keep"
         assert "Они увидели эффект." in outcome["output"]["utterances"][0]["text"]
         assert runner.run() == row

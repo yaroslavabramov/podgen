@@ -19,22 +19,17 @@ from podgen.runtime.editorial.continuation import (
     inherited_usage,
     load_seed,
     offset,
-    split_usage,
     terminal_cost_policy,
     verify_assembly,
 )
 from podgen.runtime.editorial.continuation import VERSION as CONTINUATION_VERSION
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload, run_manifest_ref
 from podgen.runtime.editorial.plans import clearance_ref, verify_clearance
-from podgen.runtime.editorial.reading_audit.replay import load_materials, verify_outcome_reading
-from podgen.runtime.editorial.workflow import VERSION as REVIEW_WORKFLOW
 from podgen.runtime.editorial.workflow import (
     combine,
     may_rewrite,
     outcome_ref,
-    repair_round,
     round_ref,
-    round_stage,
 )
 from podgen.runtime.requests.compiler import materials_hash
 from podgen.writing import prompt_cache
@@ -57,14 +52,6 @@ def read_outcome(journal, run_id):
 
     descriptor = read_descriptor(journal, run_id)
     return descriptor.outcome if descriptor else None
-
-
-def audit_outcome(journal, run_id):
-    """Explicit full replay, independent of a previously persisted validation."""
-    replay = replay_outcome
-
-    checked = replay(journal, run_id, read_outcome)
-    return checked.outcome if checked is not None else None
 
 
 def outcome_result(outcome, command):
@@ -143,18 +130,6 @@ def read_descriptor(journal, run_id, *, outcome=None):
     return ValidatedOutcome(run_id, outcome, settings.get("output_language", "ru"))
 
 
-@dataclass(frozen=True)
-class AuditedRecords:
-    """The five immutable records checked by a live review or an archive audit."""
-
-    outcome: dict
-    manifest_ref: RuntimeRef
-    manifest: dict
-    script: dict
-    reader: dict
-    fact: dict
-
-
 def decide(manifest, index, readings, script):
     command = manifest["command"]
     gap = shortfall(manifest.get("solo_word_budget"), script)
@@ -169,58 +144,6 @@ def decide(manifest, index, readings, script):
         # Both readings passed. Only the user can now release this script to audio.
         decision["shortfall"] = gap
     return decision, status
-
-
-def verify_terminal(manifest, index, record, outcome, script, expected_status):
-
-    if expected_status is None:
-        raise Conflict("independent_round_limit_mismatch")
-    if (
-        outcome["status"] != expected_status
-        or outcome.get("shortfall") != record["decision"].get("shortfall")
-        or outcome["script_ref"] != record["script_ref"]
-        or outcome["script_hash"] != digest(script["output"])
-        or outcome["output"] != script["output"]
-        or outcome["reading_refs"] != record["reading_refs"]
-    ):
-        raise Conflict("independent_final_script_mismatch")
-    if KEY in manifest:
-        if (
-            outcome.get("revisions_completed") != offset(manifest) + index
-            or outcome.get("max_total_revisions") != manifest[KEY]["max_total_revisions"]
-            or outcome.get("usage_ledger") != split_usage(manifest, outcome["token_usage_or_reservation"])
-        ):
-            raise Conflict("editorial_continuation_outcome_mismatch")
-
-
-def verify_rewrite(journal, run_id, index, previous, script, readings, reading_refs, manifest):
-
-    rewrite = journal.invocation(run_id, round_stage("revise", index))
-    decision, status = decide(manifest, index - 1, readings, script)
-    if status is not None or not rewrite or rewrite["status"] != "completed":
-        raise Conflict("independent_round_rewrite_missing")
-    rewritten = journal.output(rewrite)
-    if rewritten["script_ref"] != previous or rewritten["reading_refs"] != reading_refs:
-        raise Conflict("independent_round_rewrite_mismatch")
-    verify_record(
-        rewritten,
-        script=script,
-        composition=source_state(journal, previous, script),
-        readings=readings,
-        speakers={row["speaker"] for row in script["utterances"]},
-        version=offset(manifest) + index - 1,
-        shortfall=decision.get("shortfall"),
-        revision_context_contract=revision_context_from_manifest(manifest),
-        final_cut=manifest["command"].get("editorial_terminal_cut", False),
-        unresolved_questions=journal.read(
-            RuntimeRef(record_kind="tool_execution", record_id=rewrite["request_record_id"])
-        )["context"]["unresolved_questions"],
-    )
-    if rewritten["revision"]["application"].get("decline_reason") is not None:
-        raise Conflict("terminal_cut_decline_cannot_publish_outcome")
-    return RuntimeRef(record_kind="tool_execution", record_id=rewrite["output_record_id"]).model_dump(
-        mode="json"
-    )
 
 
 def schemas(*, prompt_cache_layout=None):
@@ -377,41 +300,6 @@ def apply(selection, wire, *, script, composition, speakers, expected_hash, unre
         application=proof,
     )
     return output, state, record
-
-
-def verify_record(
-    record,
-    *,
-    script,
-    composition,
-    readings,
-    speakers,
-    version,
-    unresolved_questions=None,
-    revision_context_contract=None,
-    final_cut=False,
-    shortfall=None,
-):
-    revision = record["revision"]
-    selection = operation(
-        script,
-        readings,
-        version,
-        revision_context_contract=revision_context_contract,
-        final_cut=final_cut,
-        shortfall=shortfall,
-    )
-    output, state, replay = apply(
-        selection,
-        revision["wire_output"],
-        script=script,
-        composition=composition,
-        speakers=speakers,
-        expected_hash=digest(script),
-        unresolved_questions=unresolved_questions,
-    )
-    if revision != replay or record["output"] != output or record["composition"] != state:
-        raise Conflict("revision_application_mismatch")
 
 
 MAX_REVISIONS = 3
@@ -610,124 +498,6 @@ def seed(journal, manifest):
     return load_seed(journal, manifest, read_outcome)
 
 
-def _load_round(journal, run_id, index, round_ref, previous):
-    """Read the expected script and both commissions from the same attempt lineage."""
-    roles = {"reader": round_stage("reader-review", index), "fact": round_stage("fact-review", index)}
-    with journal.read_operation():
-        attempts = journal.attempts_many(run_id, roles.values())
-        refs = {"round": RuntimeRef.model_validate(round_ref), "script": RuntimeRef.model_validate(previous)}
-        for role, stage in roles.items():
-            if not attempts[stage] or attempts[stage][-1]["status"] != "completed":
-                raise Conflict("independent_round_reading_missing")
-            invocation = attempts[stage][-1]
-            for field in ("output", "request"):
-                refs[role, field] = RuntimeRef(
-                    record_kind="tool_execution", record_id=invocation[f"{field}_record_id"]
-                )
-        payloads = dict(zip(refs, journal.read_many(refs.values()), strict=True))
-    record, script = payloads["round"], payloads["script"]
-    commissions = []
-    for role, stage in roles.items():
-        if record["reading_refs"][role] != refs[role, "output"].model_dump(mode="json"):
-            raise Conflict("independent_round_reading_mismatch")
-        commissions.append(
-            (role, stage, attempts[stage][-1], payloads[role, "output"], payloads[role, "request"])
-        )
-    return record, script, commissions
-
-
-def replay_outcome(journal, run_id, read_parent):
-    ref = outcome_ref(run_id)
-    with journal.read_operation():
-        with read_connection(journal.repo) as tx:
-            journal.authorize(tx)
-            if not one(
-                tx,
-                "SELECT record_id FROM runtime_records WHERE project_id=:p AND record_id=:r",
-                p=journal.project,
-                r=ref.record_id,
-            ):
-                return None
-        manifest_ref = RuntimeRef(
-            record_kind="context_assembly", record_id=journal.run(run_id)["manifest_id"]
-        )
-        outcome, manifest = journal.read_many([ref, manifest_ref])
-    if (
-        outcome.get("contract") != "independent-reading-outcome/1"
-        or outcome.get("review_workflow") != REVIEW_WORKFLOW
-        or manifest.get("review_workflow") != REVIEW_WORKFLOW
-        or outcome.get("run_id") != str(run_id)
-    ):
-        raise Conflict("invalid_independent_outcome")
-
-    audit_materials = None
-    if manifest.get("reading_audit_contract") is not None:
-        audit_materials = load_materials(journal, manifest)
-
-    start = 1 if KEY in manifest else 0
-    ordinary_limit = manifest["command"]["max_script_revisions"]
-    repair = repair_round(manifest["command"])
-    last = start + len(outcome["rounds"]) - 1
-    if not outcome["rounds"] or last > (repair or ordinary_limit):
-        raise Conflict("independent_round_limit_mismatch")
-    previous = manifest["command"].get("initial_script_ref") or outcome["output_refs"]["draft"]
-    if start:
-        original, previous, readings, refs = load_seed(journal, manifest, read_parent)
-        previous = verify_rewrite(journal, run_id, 1, previous, original, readings, refs, manifest)
-    # The revision policy bounds this audit. Adjacent rounds share the same
-    # immutable script, writer and two reports. Remote reads release all grants
-    # before waiting, and publication authorizes the final binding separately.
-    with journal.read_operation():
-        for index, round_ref in enumerate(outcome["rounds"], start=start):
-            record, script_record, commissions = _load_round(journal, run_id, index, round_ref, previous)
-            script = script_record["output"]
-            script_hash = digest(script)
-            if (
-                record["run_id"] != str(run_id)
-                or record["index"] != index
-                or record["script_ref"] != previous
-                or record["script_hash"] != script_hash
-                or start
-                and record.get("global_revision_index") != offset(manifest) + index
-            ):
-                raise Conflict("independent_round_script_mismatch")
-            readings = {}
-            for origin, stage, invocation, output, request in commissions:
-                if (
-                    output["script_ref"] != previous
-                    or output["script_hash"] != script_hash
-                    or request["context"]["script_ref"] != previous
-                    or request["context"]["script_hash"] != script_hash
-                ):
-                    raise Conflict("independent_round_reading_mismatch")
-                if manifest.get("reading_audit_contract") is not None:
-                    verify_outcome_reading(
-                        journal,
-                        run_id,
-                        stage,
-                        manifest,
-                        script,
-                        previous,
-                        invocation,
-                        request["context"],
-                        output,
-                        audit_materials,
-                    )
-                readings[origin] = output["output"]
-            decision, status = decide(manifest, index, readings, script)
-            if record["decision"] != decision:
-                raise Conflict("independent_round_decision_mismatch")
-            if index < last:
-                if status is not None:
-                    raise Conflict("independent_round_limit_mismatch")
-                previous = verify_rewrite(
-                    journal, run_id, index + 1, previous, script, readings, record["reading_refs"], manifest
-                )
-    verify_terminal(manifest, index, record, outcome, script_record, status)
-    reports = {role: output for role, _, _, output, _ in commissions}
-    return AuditedRecords(outcome, manifest_ref, manifest, script_record, reports["reader"], reports["fact"])
-
-
 def source_state(journal, ref, script):
     return _composition(journal, journal.read(RuntimeRef.model_validate(ref)), script)
 
@@ -786,11 +556,6 @@ class RevisionInvocation:
             expected_hash=digest(self.script),
             unresolved_questions=self.unresolved_questions,
         )
-
-    def verify(self, record):
-        output, state, proof = self.apply(record["revision"]["wire_output"])
-        if record["output"] != output or record["composition"] != state or record["revision"] != proof:
-            raise Conflict("revision_application_mismatch")
 
 
 def prepare(

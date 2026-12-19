@@ -2,16 +2,11 @@
 
 from copy import deepcopy
 
-from podgen.domain.canonical import digest
-from podgen.domain.errors import Conflict, ContractError
+from podgen.domain.errors import ContractError
 from podgen.persistence.source_reading import read_sources
-from podgen.runtime.editorial.repairs import semantic_request
-from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.editorial.workflow import base_stage
-from podgen.writing.model_references import context_references
 from podgen.writing.reading_audit import VERSION
 from podgen.writing.reading_audit.recheck_merge import expand
-from podgen.writing.reading_audit.registry import model
 from podgen.writing.reading_audit.schemas import AuditedFact
 from podgen.writing.reading_audit.uncited import defer_uncited
 from podgen.writing.reading_audit.validation import validate
@@ -19,7 +14,6 @@ from podgen.writing.roles import WriteOutput
 from podgen.writing.source_tools import SourceCorpus
 
 from .evidence import current_catalog, resolve, validate_retained
-from .source import prepare
 
 
 def _locator(value, materials, snapshot_index, corpus, *, require_unique=False):
@@ -103,45 +97,3 @@ def _finalize(journal, invocation, parsed, audit, materials, script):
     if delta is not None:
         report["recheck_delta"] = delta
     return output, report
-
-
-def verify_commission(body, context, audit):
-    """Check the actual request against the prepared memory, on dispatch and on replay."""
-    if audit is None or context.get("reading_audit") != audit.binding:
-        raise Conflict("audit_saved_context_mismatch")
-    sent = request_payload(body).get("audit_context")
-    references = context_references(context)
-    if references:
-        sent = references.translate(sent, inbound=True)
-    sent = deepcopy(sent)
-    if sent is not None:
-        sent.pop("packet_evidence_index", None)
-    if sent != audit.view or digest(sent) != audit.binding["memory_view_hash"]:
-        raise Conflict("audit_saved_memory_mismatch")
-    return references
-
-
-def verify_saved(
-    journal, run_id, stage, manifest, materials, script, script_ref, invocation, context, record
-):
-    documents = (*materials.documents, *getattr(materials, "runtime_admissions", ()))
-    with journal.read_operation(), read_sources(documents):
-        return _verify_saved(
-            journal, run_id, stage, manifest, materials, script, script_ref, invocation, context, record
-        )
-
-
-def _verify_saved(
-    journal, run_id, stage, manifest, materials, script, script_ref, invocation, context, record
-):
-    audit = prepare(journal, run_id, stage, manifest, materials, script, script_ref)
-    body = semantic_request(journal, run_id, stage, invocation, context, script, record["output"])
-    references = verify_commission(body, context, audit)
-
-    raw = record["wire_output"]
-    parsed = model(stage).model_validate(references.translate(raw, inbound=True) if references else raw)
-    # verify_saved already owns the source read. A replay must not admit
-    # another generation of inputs into the run it is verifying.
-    output, proof = _finalize(journal, invocation, parsed, audit, materials, script)
-    if record["output"] != output or record.get("reading_audit") != proof:
-        raise Conflict("audit_saved_report_mismatch")

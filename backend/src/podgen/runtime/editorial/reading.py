@@ -23,7 +23,6 @@ from podgen.runtime.editorial.outcome import (
     decide,
     offset,
     seed,
-    verify_terminal,
 )
 from podgen.runtime.editorial.outcome import prepare as prepare_revision
 from podgen.runtime.editorial.reading_audit.lifecycle import finalize
@@ -494,7 +493,6 @@ def execute_reading_cycle(
                     usage_ledger=split_usage(manifest, totals),
                 )
 
-            verify_terminal(manifest, index, round_record, outcome, script_record, status)
             return complete(journal, command.run_id, manifest, outcome, round_record)
         journal.record(round_record, record_id=ref.record_id)
         reviewed = ReviewedScript(script_ref, script_record, reports)

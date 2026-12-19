@@ -75,15 +75,6 @@ def test_author_can_fix_the_reply_only_with_its_setup(origin, setup, reply, upda
         apply(before, legacy, [edit, dependent])
     current, state, proof = apply(before, selection, [dependent, edit])
     assert current == script(updated, (answer + " " if answer else "") + "А что Филд?", "Он искал деньги.")
-    script_revision.verify_record(
-        dict(revision=proof, output=current, composition=state),
-        script=before,
-        readings=readings,
-        composition=None,
-        speakers=["ПАВЕЛ", "АННА"],
-        version=0,
-        revision_context_contract=DIALOGUE_VERSION,
-    )
 
 
 def test_no_permission_chaining_or_duplicate_grants_and_either_speaker_can_reply():

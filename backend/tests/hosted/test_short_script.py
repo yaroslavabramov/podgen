@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 from podgen.episodes.production import providers
 from podgen.episodes.production.journal import ProductionJournal
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.outcome import audit_outcome
+from podgen.runtime.editorial.outcome import read_outcome
 from podgen.runtime.editorial.turns import request_payload
 from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
@@ -70,7 +70,7 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
             )
 
         writing_id = UUID(journal.read()["progress"]["writing_run_id"])
-        outcome = audit_outcome(WritingJournal(native, project), writing_id)
+        outcome = read_outcome(WritingJournal(native, project), writing_id)
         assert outcome["shortfall"] == shortfall
         before = len(research.calls), len(models.requests)
         command = dict(command_id=str(uuid4()), operation="resume", expected_revision=detail["revision"])

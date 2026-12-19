@@ -50,10 +50,6 @@ class RunMaterials:
     generation: Repository
     material_acquirer: Callable | None = None
 
-    @classmethod
-    def for_replay(cls, repo):
-        return cls(repo, repo)
-
     def resolver(self, command, materials, *, manifest=None):
         from podgen.research.materials.resolver import ResearchMaterialResolver
 

@@ -108,17 +108,6 @@ def offset(manifest):
     return binding["revisions_completed_before"]
 
 
-def previous_reader_source(journal, run_id):
-    """Explicit parent lookup for the first local reread; no implicit cross-run journal fallback."""
-    manifest = journal.manifest(run_id)
-    binding = manifest.get(KEY)
-    if binding is None:
-        return None
-    parent = UUID(binding["parent_run_id"])
-    source_command = WritingRunCommand.model_validate(journal.manifest(parent)["command"])
-    return parent, f"reader-review-{source_command.max_script_revisions}", binding["reading_refs"]["reader"]
-
-
 def assemble(command, parent, binding):
     source = WritingRunCommand.model_validate(parent["command"])
     last = source.max_script_revisions

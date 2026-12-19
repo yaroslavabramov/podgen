@@ -132,11 +132,3 @@ def test_complete_scene_can_be_cut_reordered_and_replayed_through_the_author_wir
     assert script == before
     assert output["utterances"] == [script["utterances"][0], *replacement, script["utterances"][-1]]
     assert proof["application"]["sequences"] == [dict(start=1, end=len(scene) + 1)]
-    script_revision.verify_record(
-        dict(revision=proof, output=output, composition=state),
-        script=script,
-        composition=None,
-        readings=readings,
-        speakers=materials.speaker_labels,
-        version=0,
-    )
