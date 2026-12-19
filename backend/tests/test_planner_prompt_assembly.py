@@ -30,28 +30,27 @@ def test_planner_and_revision_have_no_implicit_format_or_common_dependencies(mon
 
 
 def test_only_first_research_plan_explores_alternatives_before_choosing_the_story():
-    brief, exploration, task = (
+    brief, exploration, task, selection = (
         composition.render(f"planner.md#{section}", sources="research")
-        for section in ("brief", "exploration", "task")
+        for section in ("brief", "exploration", "task", "selection")
     )
-    assert "first local search to investigate a promising alternative" in exploration
-    assert "Try independent leads together" in exploration
-    assert "Search each distinct question separately" in exploration
-    assert "read_start" in exploration
     initial = composition.body("plan", sources="research")
     revision = composition.body("plan-revise", sources="research")
     assert initial.startswith(brief + exploration + task)
     assert initial.count(exploration) == 1
-    assert "Send it in a later turn" not in initial
-    assert revision.index("Wait for the results") < revision.index("Send it in a later turn")
-    assert "one focused question per request" in revision
-    assert "Name the act and the scenes it lacks" not in revision
+    assert "request_research" in exploration
+    assert "alternative" in exploration
+    assert "strongest available original" in exploration
     assert revision.startswith(brief + task)
     assert exploration not in revision
-    for role in ("plan", "plan-revise"):
-        assert exploration not in composition.body(role, sources="cards")
-        assert "Send it in a later turn" not in composition.body(role, sources="cards")
-        assert "request_research" not in composition.body(role, sources="cards")
+    assert revision.index("search_sources") < revision.index("request_research")
+    assert "later turn" in revision and "later turn" not in initial
+    for role, research in (("plan", initial), ("plan-revise", revision)):
+        assert research.count(selection) == 1
+        assert "material_refs" in selection
+        cards = composition.body(role, sources="cards")
+        assert exploration not in cards and selection not in cards
+        assert "request_research" not in cards and "search_sources" not in cards
 
 
 def test_wheel_includes_the_versioned_initial_research_brief(installed_package):

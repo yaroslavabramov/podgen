@@ -28,6 +28,51 @@ text of a single report continues at `next_start`. The factual reader now
 distinguishes the two. No provider or search settings changed. Checks used
 local responses and archived requests.
 
+### Planner selection on the hour brief, 19–20 December
+
+Run `d0e04218` reused the 15 December assignment, Gemini report, 94 source
+entries and 88 retained documents. A fresh store excluded earlier follow-ups.
+The product writing service stopped at planning. Sol and Terra used the
+original model settings. Only the unused writer profile needed the current
+Anthropic adapter. No prompt overrides or manual edits.
+
+Of 42 requests reconstructed against `eb909584`, four changed. Only the
+plan and plan-revise instructions differed in each case. The planner's
+opening grew from 27 to 86 words while its full instructions fell from
+1,131 to 1,045. The planner could investigate alternatives in any order
+and was asked to check the best original before dismissing a promising
+lead for weak evidence. The first request matched the preview apart from run,
+invocation and turn identifiers. The 15 December request also differed in
+response schema, so the live comparison cannot isolate this rewrite.
+
+The planner opened 38 distinct documents, including the first 9,600
+characters of S46 and S48. It treated China as another instance of the
+Moche example about the limits of interpreting an image. It missed
+Cahill's reading of a musical allusion around offset 19,350 in S48.
+Three 14 December plans reached that passage on the same inputs. Opening
+a document alone is a poor measure of whether a lead was investigated.
+
+Four self-contained Exa Low questions returned 14 findings. The planner
+read nine of their linked documents and selected all four reports.
+The frozen writer preview contained those full reports and seven sections
+of the original dossier. No local E/R receipts appeared in the plan.
+The first supplemental report still contained garbled words absent from
+the museum catalog and the plan.
+
+The editor caught two repetitive Roman epigrams, a thin comparison with
+Kinsey and missing context for Clinton. Revision cut Rome from 8:00 to
+6:20. The last two US acts grew from 17:00 to 18:40 of the planned hour.
+The final survey measured experience. The earlier Ibadan survey had asked
+about motives. The general review accepted the revision. Qualification
+readings returned seven, four and four notes. The last four were advisory
+after the targeted edit. The service cleared the plan with no required work.
+
+Writing cost $2.282965 for 56 calls, including two rejected revision
+checkpoints. Exa receipts added $0.114. Planning on 15 December cost
+$1.881027 including follow-ups. No script or audio ran here. Keep the clearer brief
+and source handoff. Breadth remains open. Evaluate whether an alternative
+changes the answer before treating shared source types as repetition.
+
 ## Missing findings
 
 The original Exa, Gemini and Valyu comparisons overstated the success of follow-ups. The retrieval step returned useful information, but the next stage required verbatim matches even for open questions. Some reports reached the planner with only a title or unresolved leads. In those cases a subsequent query could look like independent discovery even when the lead came from research.
