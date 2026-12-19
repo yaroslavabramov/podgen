@@ -98,7 +98,7 @@ def test_installed_planning_content_ids_follow_actual_components(installed_packa
                 if stage == "plan"
                 else {"planner", "plan-revision"}
                 if stage == "plan-revise"
-                else {"common", "solo", "plan-editor"}
+                else {"plan-editor"}
                 if stage == "plan-review"
                 else {"common", format, "author"}
             )
