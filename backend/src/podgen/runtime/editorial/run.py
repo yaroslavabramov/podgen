@@ -40,7 +40,6 @@ from podgen.writing import (
 from podgen.writing.author_reply import verify_pin
 from podgen.writing.behavior import PRODUCTION
 from podgen.writing.model_references import run_references
-from podgen.writing.plan_review_descriptions import schema_version_from_manifest
 from podgen.writing.projection_versions import manifest_version
 from podgen.writing.reading_audit.registry import from_manifest as audit_from_manifest
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
@@ -163,7 +162,6 @@ def validate(command, manifest, materials, *, compiler_version):
     prompt_cache.from_manifest(manifest)
     revision_context_from_manifest(manifest)
     audit_from_manifest(manifest)
-    plan_review_version = schema_version_from_manifest(manifest)
     if manifest.get("review_workflow") != VERSION:
         raise ContractError("review_workflow_changed")
     if manifest["compiler_version"] != compiler_version:
@@ -180,7 +178,6 @@ def validate(command, manifest, materials, *, compiler_version):
             stage,
             references,
             projection_version=manifest_version(manifest),
-            plan_review_schema_version=plan_review_version,
         ):
             raise Conflict("role_output_contract_changed")
 

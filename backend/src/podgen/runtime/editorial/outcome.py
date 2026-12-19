@@ -202,39 +202,25 @@ def verify_rewrite(journal, run_id, index, previous, script, readings, reading_r
     rewritten = journal.output(rewrite)
     if rewritten["script_ref"] != previous or rewritten["reading_refs"] != reading_refs:
         raise Conflict("independent_round_rewrite_mismatch")
-    if enabled(manifest):
-        verify_record(
-            rewritten,
-            script=script,
-            composition=source_state(journal, previous, script),
-            readings=readings,
-            speakers={row["speaker"] for row in script["utterances"]},
-            version=offset(manifest) + index - 1,
-            shortfall=decision.get("shortfall"),
-            revision_context_contract=revision_context_from_manifest(manifest),
-            final_cut=manifest["command"].get("editorial_terminal_cut", False),
-            unresolved_questions=journal.read(
-                RuntimeRef(record_kind="tool_execution", record_id=rewrite["request_record_id"])
-            )["context"]["unresolved_questions"],
-        )
-        if rewritten["revision"]["application"].get("decline_reason") is not None:
-            raise Conflict("terminal_cut_decline_cannot_publish_outcome")
+    verify_record(
+        rewritten,
+        script=script,
+        composition=source_state(journal, previous, script),
+        readings=readings,
+        speakers={row["speaker"] for row in script["utterances"]},
+        version=offset(manifest) + index - 1,
+        shortfall=decision.get("shortfall"),
+        revision_context_contract=revision_context_from_manifest(manifest),
+        final_cut=manifest["command"].get("editorial_terminal_cut", False),
+        unresolved_questions=journal.read(
+            RuntimeRef(record_kind="tool_execution", record_id=rewrite["request_record_id"])
+        )["context"]["unresolved_questions"],
+    )
+    if rewritten["revision"]["application"].get("decline_reason") is not None:
+        raise Conflict("terminal_cut_decline_cannot_publish_outcome")
     return RuntimeRef(record_kind="tool_execution", record_id=rewrite["output_record_id"]).model_dump(
         mode="json"
     )
-
-
-def supports(command):
-    return getattr(command, "writing_strategy", "whole_episode") == "whole_episode"
-
-
-def enabled(manifest):
-    value = manifest.get("script_revision_contract")
-    if value is None:
-        return False
-    if value != REVISION_VERSION:
-        raise ContractError("unknown_script_revision_contract")
-    return True
 
 
 def schemas(*, prompt_cache_layout=None):
@@ -259,7 +245,7 @@ def schemas(*, prompt_cache_layout=None):
 
 
 def validate_manifest(manifest):
-    if enabled(manifest) and manifest.get("revision_response_schemas") != schemas(
+    if manifest.get("revision_response_schemas") != schemas(
         prompt_cache_layout=prompt_cache.from_manifest(manifest)
     ):
         raise Conflict("revision_output_contract_changed")
@@ -451,11 +437,7 @@ def _source(journal, parent, *, final_cut=False):
         raise ContractError("editorial_continuation_requires_exhausted_run")
     consumed = offset(manifest) + command.max_script_revisions
     if final_cut:
-        if (
-            consumed != MAX_REVISIONS
-            or manifest.get(KEY, {}).get("contract") != CONTINUATION_VERSION
-            or not manifest.get("script_revision_contract")
-        ):
+        if consumed != MAX_REVISIONS or manifest.get(KEY, {}).get("contract") != CONTINUATION_VERSION:
             raise ContractError("terminal_cut_requires_exhausted_third_revision")
         refs = outcome["reading_refs"]
         reader, fact = journal.read_many(
@@ -825,7 +807,7 @@ def prepare(
     reviewed=None,
     shortfall=None,
 ):
-    if not stage.startswith("revise-") or not enabled(manifest):
+    if not stage.startswith("revise-"):
         return None
     if set(readings or {}) != {"reader", "fact"} or set(reading_refs or {}) != {"reader", "fact"}:
         raise Conflict("revision_readings_missing")

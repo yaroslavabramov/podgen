@@ -12,7 +12,7 @@ from podgen.writing.model_policy import BASES as BASES
 from podgen.writing.model_policy import base_stage as base_stage
 from podgen.writing.model_references import bind_schema
 from podgen.writing.plan_editing import contract
-from podgen.writing.plan_review_descriptions import describe_plan_review, validate_schema_version
+from podgen.writing.plan_review_descriptions import describe_plan_review
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_schema import planning_schema
 from podgen.writing.planning_v9 import describe_plan, describe_review
@@ -223,12 +223,10 @@ def response_schema(
     input_contract,
     *,
     projection_version=CURRENT,
-    plan_review_schema_version=None,
 ):
 
     if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_schema(stage)
-    validate_schema_version(plan_review_schema_version, projection_version)
     schema = output_model(stage, projection_version=projection_version).model_json_schema()
     schema = planning_schema(schema)
     validate_version(projection_version)
@@ -254,7 +252,7 @@ def response_schema(
     if stage in ("plan", "plan-revise"):
         describe_plan(schema)
     if stage.startswith("plan-review"):
-        describe_plan_review(schema, version=plan_review_schema_version)
+        describe_plan_review(schema)
 
         describe_review(schema)
     ending_guidance.describe(schema, stage)

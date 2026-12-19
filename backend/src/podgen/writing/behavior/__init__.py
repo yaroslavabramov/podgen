@@ -55,12 +55,6 @@ class BehaviorProfile:
         return VERSION
 
     @property
-    def plan_review_schema(self):
-        from podgen.writing.plan_review_descriptions import PRESERVE_VERSION
-
-        return PRESERVE_VERSION
-
-    @property
     def verification(self):
         return "editorial-recheck/3"
 

@@ -18,7 +18,6 @@ from podgen.runtime.editorial.contracts import command_payload
 from podgen.runtime.editorial.drafting import load_script
 from podgen.runtime.editorial.outcome import create as create_continuation
 from podgen.runtime.editorial.outcome import schemas as revision_schemas
-from podgen.runtime.editorial.outcome import supports as supports_revision
 from podgen.runtime.editorial.plans import create as create_planning_continuation
 from podgen.runtime.editorial.profiles import load_profiles, new_assignments
 from podgen.runtime.editorial.recording import KEY as RECORDING_KEY
@@ -46,7 +45,6 @@ from podgen.writing.model_references import CATALOG_KEY, preview_references
 from podgen.writing.plan_editing import DEDICATED
 from podgen.writing.plan_editing import contract as plan_editor
 from podgen.writing.plan_editing import role as plan_role
-from podgen.writing.plan_review_descriptions import PRESERVE_KEY
 from podgen.writing.prompts import research_runtime
 from podgen.writing.prompts.composition import identity as prompt_identity
 from podgen.writing.prompts.composition import read as read_prompt
@@ -57,7 +55,6 @@ from podgen.writing.research_materials.pinning import role_instructions
 from podgen.writing.research_materials.source_instruction_variant import KEY as SOURCE_INSTRUCTIONS_KEY
 from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
 from podgen.writing.revision.context import KEY as REVISION_CONTEXT_KEY
-from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
 
 
 def publish_prompts(repo, command, templates, versions, recording_roles):
@@ -114,7 +111,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     story = behavior.story_planning if editorial and command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
     cache_layout = prompt_cache.for_materials(behavior.prompt_cache_layout, materials) if editorial else None
-    revised = supports_revision(command)
     reader_version = behavior.reader_schema
     reference = (
         behavior.craft(materials.output_language)
@@ -179,7 +175,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             stage,
             references,
             projection_version=behavior.projection,
-            plan_review_schema_version=behavior.plan_review_schema if editorial else None,
         )
     recording_roles = ()
     if command.recording is not None:
@@ -238,8 +233,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     manifest[PROVIDER_KEY] = provider_contracts
     if reader_response_transport is not None:
         manifest[reader_transport.KEY] = reader_response_transport
-    if editorial and behavior.plan_review_schema is not None:
-        manifest[PRESERVE_KEY] = behavior.plan_review_schema
     if tools is not None:
         manifest[source_tool_contract.KEY] = tools
         if tools["version"] == source_tool_contract.CURRENT_RESEARCH_VERSION:
@@ -274,20 +267,16 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     if command.episode_editorial_policy is not None:
         if budget := duration_views.solo_budget(materials.packet.assignment):
             manifest["solo_word_budget"] = budget
-    if revised:
-        if context := behavior.revision_context_for(materials.format):
-            manifest[REVISION_CONTEXT_KEY] = context
-        manifest["fact_review_schema_version"] = behavior.fact_schema
-        manifest["script_revision_contract"] = REVISION_VERSION
-        manifest["revision_response_schemas"] = revision_schemas(prompt_cache_layout=cache_layout)
+    if context := behavior.revision_context_for(materials.format):
+        manifest[REVISION_CONTEXT_KEY] = context
+    manifest["fact_review_schema_version"] = behavior.fact_schema
+    manifest["revision_response_schemas"] = revision_schemas(prompt_cache_layout=cache_layout)
     if command.input_contract == "editorial-role-packets/1":
         manifest["role_projection_version"] = behavior.projection
         if cache_layout:
             manifest[prompt_cache.KEY] = cache_layout
         if offered("draft", behavior.projection):
             manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
-    if command.plan_mode == "own-plan":
-        manifest["plan_review_target_catalog"] = "planning-output-pointers-v1"
     saved = journal.create_run(command, manifest)
     if assignments is not None and saved is manifest:
         # Only a newly inserted manifest owns empty stages. A resumed run uses

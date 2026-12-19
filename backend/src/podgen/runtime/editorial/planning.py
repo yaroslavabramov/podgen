@@ -259,10 +259,7 @@ def _legacy_payload(stage, materials, manifest, candidate, candidate_ref, candid
         payload.update(
             candidate_plan=candidate, candidate_plan_ref=candidate_ref, candidate_plan_hash=candidate_hash
         )
-        if (
-            stage.startswith("plan-review")
-            and manifest.get("plan_review_target_catalog") == "planning-output-pointers-v1"
-        ):
+        if stage.startswith("plan-review"):
             payload.update(
                 review_target_root="PlanningOutput inside candidate_plan; omit the enclosing /candidate_plan prefix.",
                 allowed_review_targets=allowed_review_targets(candidate),

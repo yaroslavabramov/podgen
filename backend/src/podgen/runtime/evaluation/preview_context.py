@@ -12,7 +12,6 @@ from podgen.writing import (
 from podgen.writing.behavior import BehaviorProfile
 from podgen.writing.craft_reference import AUTHOR_STAGES, pinned_reference
 from podgen.writing.model_references import run_references
-from podgen.writing.plan_review_descriptions import schema_version_from_manifest
 from podgen.writing.projections import CONTRACT
 from podgen.writing.research_materials.schemas import adapt as research_schema
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
@@ -68,13 +67,10 @@ class PreviewContext:
         )
 
     def schema(self):
-        snapshot, behavior = self.snapshot, self.behavior
+        snapshot = self.snapshot
         stage, materials = self.stage, self.materials
         if snapshot and stage in snapshot.manifest["response_schemas"]:
             return snapshot.manifest["response_schemas"][stage]
-        plan_review_version = (
-            schema_version_from_manifest(snapshot.manifest) if snapshot else behavior.plan_review_schema
-        )
 
         return research_schema(
             materials,
@@ -83,6 +79,5 @@ class PreviewContext:
                 stage,
                 CONTRACT,
                 projection_version=self.projection,
-                plan_review_schema_version=plan_review_version,
             ),
         )

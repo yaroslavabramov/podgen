@@ -48,11 +48,10 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
     plan = attach_plan(PreviewSnapshot(manifest, instructions), journal, generation, run_id, stage)
     if plan is not None:
         return plan
-    from podgen.runtime.editorial.outcome import enabled
     from podgen.runtime.editorial.workflow import base_stage
 
     script, composition = None, None
-    if base_stage(stage) == "revise" and enabled(manifest):
+    if base_stage(stage) == "revise":
         invocation = journal.invocation(run_id, stage)
         if invocation:
             record = journal.read(

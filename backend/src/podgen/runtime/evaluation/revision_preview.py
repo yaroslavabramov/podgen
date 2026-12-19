@@ -7,7 +7,6 @@ from podgen.domain.errors import Conflict, ContractError
 from podgen.writing import prompt_cache
 from podgen.writing.projection_versions import V9
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
-from podgen.writing.revision.contracts import VERSION
 
 
 @dataclass(frozen=True)
@@ -28,10 +27,6 @@ def prepare(
     revision_context_contract=None,
 ):
     if snapshot is not None:
-        if not script_revision.enabled(snapshot.manifest):
-            if composition is not None:
-                raise ContractError("legacy_revision_has_no_composition_input")
-            return None
         manifest = snapshot.manifest
         if snapshot.script is not None:
             if snapshot.script != script:
@@ -45,7 +40,6 @@ def prepare(
                 raise ContractError("revision_scope_required")
             return None
         manifest = dict(
-            script_revision_contract=VERSION,
             revision_response_schemas=script_revision.schemas(prompt_cache_layout=prompt_cache_layout),
         )
         if prompt_cache_layout is not None:
