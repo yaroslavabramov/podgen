@@ -33,9 +33,10 @@ from podgen.writing.prompts import composition
 profile = current_behavior
 detail = composition.read("spoken-detail.md").strip()
 attribution = composition.render("author.md#attribution").strip()
+disagreement = composition.render("author.md#disagreement").strip()
 conversation = composition.read("listener-dialogue.md").strip()
 claim_test = composition.render("fact-review.md#claims").strip()
-assert detail and attribution and conversation and claim_test
+assert detail and attribution and disagreement and conversation and claim_test
 roles = ("draft", "dual-revise", "reader-review", "revision-verification",
          "fact-review", "fact-verification", "plan", "plan-review")
 results = []
@@ -46,6 +47,7 @@ for fmt in ("solo", "dialogue"):
         assert "preserve" in judgment and "requested_change" in judgment
         for role, text in bodies.items():
             listener = role in ("reader-review", "revision-verification")
+            assert text.count(disagreement) == int(listener or role in ("draft", "dual-revise"))
             assert text.count(judgment) == int(listener)
             assert text.count(conversation) == int(role == "reader-review" and fmt == "dialogue")
             assert text.count(claim_test) == int(role in ("fact-review", "fact-verification"))

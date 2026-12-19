@@ -612,3 +612,18 @@ The 19 December hour reading used its previously corrected links.
 No overrides, manual script edits or paid calls. Whether the shorter
 listener instructions still catch incidental disputes in the Louvre
 script remains open.
+
+### Restore the listener's test for incidental disputes, 19 December
+
+The 4,145-word Louvre control above showed that the listener could judge
+whether a dispute interrupted the story from the spoken text alone. The
+cleanup in `b76ec64b` removed that instruction on the assumption that
+the listener needed the sources. Both listener readings now receive the
+exact rule and worked example from the saved control. The writer and
+listener share the example.
+
+Compared 42 requests offline with `ec43d971`, using the saved Louvre,
+Pisa and hour inputs from the checks above. Each of the ten listener
+requests gained only that passage, once. The other 32 requests were
+unchanged, including the draft and six revisions. No model calls,
+overrides or manual script edits. New output quality remains untested.

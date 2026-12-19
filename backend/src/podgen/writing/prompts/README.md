@@ -34,6 +34,7 @@ Shared instructions have a single owner.
 | What an ending may be | `ending-content.md` | planner, plan editor, author, author revision, listener |
 | Scene reconstruction | `plan-authorship.md` | planner, plan revision, plan editor |
 | Precision and callbacks | `spoken-detail.md` | author, author revision, both listener readings |
+| Attribution of disagreements and worked example | `author.md#disagreement` | author, author revision, both listener readings |
 | Listener judgment, audit record, commissioning | `listener-review.md#judgment`, `#audit`, `#commission` | repeated listener reading |
 | Listening to the hosts | `listener-dialogue.md` | first dialogue reading only. The recheck covers assigned occurrences and regressions |
 | Opening of a first audit | `first-audit.md` | listener, fact review |

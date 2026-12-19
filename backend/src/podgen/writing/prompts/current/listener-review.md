@@ -20,6 +20,8 @@ At the last action, result or reply in a scene, compare hearing the next passage
 
 {{include:spoken-detail.md|rstrip}}
 
+Keep the reporting process out of the narration. Leave out disputed incidental details entirely, including on later returns. Tell the action the accounts agree on. Skip the alternatives and any explanation of why they do not matter. Drop a doubtful embellishment along with its hedge. {{include:author.md#disagreement}}
+
 {{include:ending-content.md|rstrip}}
 
 Hear the actual stopping words with their setup and transition. Would a cut still leave a complete, supported ending? An earlier possible stop alone is no defect. If a promised answer never comes, ask for completion within the material or a change to the promise. When needed, commission the full ending and its transition without prescribing the existing last line.{{endsection}}{{include:listener-review.md#judgment}}
