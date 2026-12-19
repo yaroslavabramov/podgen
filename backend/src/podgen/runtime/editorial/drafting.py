@@ -334,9 +334,7 @@ def execute_stage(
         )
 
     def parse(invocation, raw):
-        output = validate_output(
-            stage, raw, speaker_labels=materials.speaker_labels, draft=outputs.get("draft")
-        )
+        output = validate_output(stage, raw, speaker_labels=materials.speaker_labels)
         return dict(
             contract="writing-evaluation-output-v1",
             run_id=str(command.run_id),

@@ -13,39 +13,6 @@ def run_manifest_ref(run_id: UUID) -> RuntimeRef:
     return RuntimeRef(record_kind="context_assembly", record_id=uuid5(run_id, "manifest"))
 
 
-Stage = Literal[
-    "draft",
-    "review",
-    "revise",
-    "plan",
-    "plan-review",
-    "plan-revise",
-    "plan-review-revised",
-    "plan-qualifications",
-    "plan-judgment",
-    "plan-qualifications-revised",
-    "plan-judgment-revised",
-    "plan-polish",
-    "plan-review-polished",
-    "plan-qualifications-polished",
-    "plan-judgment-polished",
-    "reader-review",
-    "fact-review",
-    "reader-review-1",
-    "fact-review-1",
-    "reader-review-2",
-    "fact-review-2",
-    "reader-review-3",
-    "fact-review-3",
-    "revise-1",
-    "revise-2",
-    "revise-3",
-]
-STAGES = ("draft", "review", "revise")
-PLANNING_STAGES = ("plan", "plan-review", "plan-revise", "plan-review-revised")
-ALL_STAGES = (*PLANNING_STAGES, *STAGES)
-
-
 def _positive_writing_cost(value):
     if Decimal(value) <= 0:
         raise ValueError("episode_writing_budget_must_be_positive")

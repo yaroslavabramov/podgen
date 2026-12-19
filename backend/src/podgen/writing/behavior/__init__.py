@@ -26,7 +26,7 @@ def validate_model(stage, profile):
     """Any supported provider profile may run a stage; the profile owns model and limits."""
     from ..model_policy import validate_profile
 
-    validate_profile(profile, "review" if stage == "anchor-repair" else stage)
+    validate_profile(profile, "reader-review" if stage == "anchor-repair" else stage)
 
 
 def revision_context_for(format):

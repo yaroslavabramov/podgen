@@ -20,7 +20,7 @@ from podgen.writing.reading_audit.registry import model as audit_model
 from podgen.writing.reading_audit.registry import schema as audit_schema
 from podgen.writing.research_materials.schemas import adapt
 from podgen.writing.revision.assignment import required
-from podgen.writing.roles import EditorialFeedback, WriteOutput
+from podgen.writing.roles import WriteOutput
 
 VERSION = "independent-readings/1"
 
@@ -43,7 +43,7 @@ REVISION_STAGES = tuple(stage for stage in ALL_READING_STAGES if base_stage(stag
 
 
 def is_reading(stage):
-    return stage == "review" or base_stage(stage) in BASES
+    return base_stage(stage) in BASES
 
 
 def round_ref(run_id, index):
@@ -111,15 +111,11 @@ class RoleOutputError(ValueError):
         super().__init__("role_output_validation_failed")
 
 
-def validate_output(stage, raw, *, speaker_labels, draft=None):
+def validate_output(stage, raw, *, speaker_labels):
     try:
         load_unique_json(raw)
-        parsed = (EditorialFeedback if stage == "review" else WriteOutput).model_validate_json(raw)
-        if stage == "review":
-            parsed.validate_against(WriteOutput.model_validate(draft))
-            if parsed.reading_mode != "informed":
-                raise ValueError("review_access_mode_mismatch")
-        elif {utterance.speaker for utterance in parsed.utterances} != set(speaker_labels):
+        parsed = WriteOutput.model_validate_json(raw)
+        if {utterance.speaker for utterance in parsed.utterances} != set(speaker_labels):
             raise ValueError("speaker_labels_mismatch")
         return parsed.model_dump(mode="json")
     except ValidationError as error:
@@ -167,7 +163,7 @@ def profile_for(command, stage):
         return command.plan_reviewer_profile_ref
     return (
         command.reviewer_profile_ref
-        if stage in ("review", "reader-review", "fact-review")
+        if stage in ("reader-review", "fact-review")
         else command.writer_profile_ref
     )
 

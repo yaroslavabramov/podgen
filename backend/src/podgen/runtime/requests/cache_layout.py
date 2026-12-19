@@ -94,11 +94,7 @@ def apply(body, payload, stage, profile, version, *, stable_support_ids=None):
     body["metadata"]["podgen_prompt_cache_layout"] = version
     base = role(stage)
     body["text"]["format"]["name"] = (
-        "episode_script"
-        if base in ("draft", "revise")
-        else "editorial_feedback"
-        if base == "review"
-        else base.replace("-", "_")
+        "episode_script" if base in ("draft", "revise") else base.replace("-", "_")
     )
     if profile.provider == "openai":
         body["prompt_cache_options"] = {"mode": "explicit"}

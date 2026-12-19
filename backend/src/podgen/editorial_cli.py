@@ -174,7 +174,7 @@ def execute(args, repo, wire_ref):
         from podgen.runtime.evaluation.preview_snapshot import load_preview_snapshot
         from podgen.runtime.models.reader_transport import pin as reader_transport_pin
 
-        role_stage = "review" if args.stage == "anchor-repair" else args.stage
+        role_stage = "reader-review" if args.stage == "anchor-repair" else args.stage
         profile = load_profile(generation, args.project, wire_ref(args.profile, ArtifactRef), role_stage)
         snapshot = load_preview_snapshot(
             WritingJournal(repo, args.project), generation, args.run_id, args.stage, materials

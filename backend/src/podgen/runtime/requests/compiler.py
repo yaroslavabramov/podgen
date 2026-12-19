@@ -34,11 +34,7 @@ def response_request(
     text = parameters.pop("text", {})
     text["format"] = dict(
         type="json_schema",
-        name="editorial_feedback"
-        if stage == "review"
-        else "episode_script"
-        if stage in ("draft", "revise")
-        else stage.replace("-", "_"),
+        name="episode_script" if stage in ("draft", "revise") else stage.replace("-", "_"),
         schema=deepcopy(schema),
         strict=True,
     )

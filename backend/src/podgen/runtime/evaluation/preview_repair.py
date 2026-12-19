@@ -33,7 +33,7 @@ def compile_repair(context: PreviewContext, inputs):
         else behavior.instructions("anchor-repair", materials.format).body
     )
     model = AnchorChoices
-    role_stage = "fact-review" if fact else "review"
+    role_stage = "fact-review" if fact else "reader-review"
     name = "anchor_choices"
     references = context.references() if snapshot else preview_references(materials)
     if references is not None:
