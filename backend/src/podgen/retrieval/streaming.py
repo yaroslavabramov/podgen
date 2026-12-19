@@ -36,9 +36,6 @@ class StreamingSearch(HybridSearch):
 
     def refresh(self):
         if self._deferred:
-            # Reading text and listing sources still require the complete live
-            # withdrawal check, even when the writer never asks for a ranking.
-            self.index.access.source_hashes.update(doc.digest for doc in self.documents.values())
             return
         self._prepare()
 
@@ -50,9 +47,6 @@ class StreamingSearch(HybridSearch):
             refresh(self)
             self.revision = current
             self.results.clear()
-        # New sources may refer to the same text. Only ranking pages depend
-        # on the scope, so record that dependency once per corpus update.
-        self.index.refresh_dependencies()
 
     def _valid_chunk(self, chunk, allowed):
         return chunk.source_id in allowed and 0 <= chunk.start < chunk.end <= len(

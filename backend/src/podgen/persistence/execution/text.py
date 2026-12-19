@@ -7,8 +7,6 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.database import json_text, query
 from podgen.persistence.read_authorization import read_connection
 
-from .live import decision, verify_decision
-
 _BINDINGS = """
 SELECT requested.n, b.project_id AS owner_project_id
 FROM jsonb_array_elements(CAST(:pairs AS jsonb)) WITH ORDINALITY AS requested(pair,n)
@@ -23,10 +21,6 @@ OR (pair->0 ? 'record_id' AND EXISTS(
     SELECT FROM runtime_blob_refs r WHERE r.project_id=b.project_id AND r.storage_key=b.storage_key
     AND r.record_id=(pair->0->>'record_id')::uuid))
 """
-
-
-def source_decision(repo, project, requests, source_hashes):
-    return decision(repo, project, requests)
 
 
 def _owners(repo, tx, project, bindings):
@@ -48,7 +42,7 @@ def _owners(repo, tx, project, bindings):
     return owners
 
 
-def check_bindings(repo, tx, project, last_input_id, bindings, *, source_hashes=()):
+def check_bindings(repo, tx, project, bindings):
     repo.authorize_project(tx, project)
     _owners(repo, tx, project, bindings)
 
@@ -63,4 +57,4 @@ def authorize_text(repo, store, run_id, project, reference, blob):
     return authorize_texts(repo, store, run_id, project, [(reference, blob)])[reference, blob]
 
 
-__all__ = ["check_bindings", "authorize_texts", "authorize_text", "source_decision", "verify_decision"]
+__all__ = ["check_bindings", "authorize_texts", "authorize_text"]

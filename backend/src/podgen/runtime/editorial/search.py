@@ -11,15 +11,12 @@ from uuid import UUID
 from sqlalchemy.exc import SQLAlchemyError
 
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict
-from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
-from podgen.persistence.execution.live import verify_decision
-from podgen.persistence.execution.text import check_bindings, source_decision
+from podgen.persistence.execution.text import check_bindings
 from podgen.persistence.read_authorization import authorized_read, read_connection, read_operation
 from podgen.persistence.session_locks import session_locks
-from podgen.persistence.source_access import resolved_inputs
 from podgen.persistence.text_source import VerifiedText
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.chunks import Chunk
@@ -36,80 +33,42 @@ def _acquire(repo):
 
 
 class IndexAccess:
+    """Search reads and writes run in a transaction that first checks the actor's project role."""
+
     def __init__(self, journal, owner: UUID | RuntimeRef):
-
         self.journal = journal
-        self.source_hashes = set()
-        self.admission_references = []
         # Before writing, research can index a packet directly. Once writing
-        # starts its manifest owns ranking pages and its admitted inputs own access.
+        # starts, its manifest owns ranking pages.
         if isinstance(owner, UUID):
-            self.run_id = owner
-            self.reference = run_manifest_ref(owner)
+            self.run_id, self.reference = owner, run_manifest_ref(owner)
         else:
-            self.run_id = None
-            self.reference = owner
-
-    def transaction(self):
-        return self._locked(self._authorize)
+            self.run_id, self.reference = None, owner
 
     @contextmanager
-    def _locked(self, prepare):
+    def transaction(self):
         journal = self.journal
         with journal.repo.database.transaction() as tx, authorized_read(journal.repo, tx):
-            self._lock(tx)
-            yield tx, prepare(tx)
+            journal.authorize(tx)
+            yield tx
 
     @contextmanager
     def statement(self, ctes, params):
-        """Run one projection operation after acquiring the withdrawal locks.
-
-        Every read or mutation starts from `granted` and returns `outcome`.
-        Always retrieve the decision, including on a miss or a lost cursor.
-        Validation and any conflict read must finish before committing.
-        """
-
-        def load(tx):
-
-            if self.run_id is None:
-                # Line research can prepare documents before writing starts.
-                hashes = self._authorize(tx)
-                sql = f"WITH granted AS (SELECT true),{ctes} SELECT * FROM outcome"
-                return hashes, query(tx, sql, **params).mappings().all()
-            journal = self.journal
-            hashes = set(self.source_hashes)
-            requests = [journal.execution.last_input[self.run_id]]
-            permission, values = source_decision(journal.repo, journal.project, requests, hashes)
-            sql = f"""WITH permission AS MATERIALIZED ({permission}),
-                    granted AS MATERIALIZED (
-                      SELECT true FROM permission WHERE allowed
-                    ), {ctes}
-                    SELECT d.*,data.* FROM permission d LEFT JOIN (
-                      SELECT true AS present,items.* FROM outcome items
-                    ) data ON true"""
-            rows = query(tx, sql, **(params | values)).mappings().all()
-            verify_decision(journal.repo, tx, journal.project, requests, rows[0])
-            return hashes, rows if rows[0]["present"] else []
-
+        """Run one projection operation; its CTEs end in `outcome` and may join `granted`."""
         try:
-            with self._locked(load) as (tx, (hashes, rows)):
-                yield tx, hashes, rows
+            with self.transaction() as tx:
+                sql = f"WITH granted AS (SELECT true),{ctes} SELECT * FROM outcome"
+                yield tx, query(tx, sql, **params).mappings().all()
         except SQLAlchemyError as error:
             raise RetrievalUnavailable("source_search_index_unavailable") from error
 
     def select(self, sql, params):
         ctes = f"outcome AS (SELECT items.* FROM granted CROSS JOIN ({sql}) items)"
-        with self.statement(ctes, params) as (_, _, rows):
+        with self.statement(ctes, params) as (_, rows):
             return rows
 
     @contextmanager
     def read(self, texts=()):
-        """A local read can share its locked decision with exact source bindings.
-
-        A remote cache miss releases every lock. Re-entering the operation then
-        repeats both the action check and the binding check in a fresh transaction.
-        """
-
+        """Check the role and that each local text belongs to its record; remote reads release the lock."""
         journal = self.journal
         bindings = [
             (text.reference, text.blob)
@@ -121,56 +80,13 @@ class IndexAccess:
         ]
 
         def acquire(tx):
-            self._lock(tx)
-            self._authorize(tx, bindings)
+            journal.authorize(tx)
+            check_bindings(journal.repo, tx, journal.project, bindings)
 
         with read_operation(journal.repo, lock=acquire):
             _acquire(journal.repo)
             yield
             _acquire(journal.repo)
-
-    def _lock(self, tx):
-        journal = self.journal
-        # Same ordering as immutable archive publication and supported content withdrawal.
-        if journal.repo.in_workspace(journal.project):
-            one(tx, "SELECT project_id FROM projects WHERE project_id=:p FOR SHARE", p=journal.project)
-            journal.authorize(tx)
-            return
-        member = one(
-            tx,
-            """SELECT role FROM project_members
-            WHERE project_id=(SELECT project_id FROM projects WHERE project_id=:p FOR SHARE)
-              AND actor_id=:a FOR SHARE""",
-            p=journal.project,
-            a=journal.repo.actor_id,
-        )
-        facts = access_facts(journal.repo, tx)
-        facts.roles[journal.project] = dict(member) if member is not None else None
-        journal.authorize(tx)
-
-    def _authorize(self, tx, bindings=()):
-        journal = self.journal
-        # Read live denials after acquiring both locks. READ COMMITTED then
-        # includes any withdrawal that previously held the project.
-        if self.run_id is not None:
-            hashes = set(self.source_hashes)
-            bound = journal.execution.last_input[self.run_id]
-            check_bindings(
-                journal.repo,
-                tx,
-                journal.project,
-                bound,
-                bindings,
-                source_hashes=hashes,
-            )
-            return hashes
-        roots = [self.reference, *self.admission_references]
-        hashes = self.source_hashes | {
-            ref.sha256
-            for owner, ref in resolved_inputs(journal.repo, tx, journal.project, roots)
-            if owner == journal.project and isinstance(ref, BlobRef)
-        }
-        return hashes
 
 
 DISTANCE = "embedding <=> question.embedding_query"
@@ -363,7 +279,7 @@ def append(access, advances):
         languages=[v.language for v in advances.values()],
         chunks=["[" + ",".join(v.chunks) + "]" for v in advances.values()],
     )
-    with access.statement(ctes, params) as (_, _, rows):
+    with access.statement(ctes, params) as (_, rows):
         if {row["document_key"] for row in rows} != advances.keys():
             raise RetrievalUnavailable("source_search_build_cursor_changed")
 
@@ -491,7 +407,7 @@ class DocumentProjection:
             lengths=[len(doc.text) for doc, _ in documents.values()],
             languages=[code for _, code in documents.values()],
         )
-        with self.index.access.statement(ctes, params) as (_, _, rows):
+        with self.index.access.statement(ctes, params) as (_, rows):
             if {row["document_key"] for row in rows} != documents.keys():
                 raise RetrievalUnavailable("source_search_document_build_busy")
             states = {}
@@ -545,7 +461,6 @@ class RunIndexer:
             return
 
         self.seen.add(admission.source_id)
-        self.index.access.admission_references.append(admission.reference)
         self.pending.append((admission.source_id, Source(admission.title, admission.text, admission.sha256)))
 
     def _prepare(self, group):
@@ -621,7 +536,6 @@ class StreamingSearchIndex:
             p=journal.project, r=self.access.reference.record_id, h=digest(self.storage_profile)
         )
         self.projections = DocumentProjection(self)
-        self.registered_dependencies = set()
         self.document_keys = {}
         self.reopen = reopen
 
@@ -718,8 +632,7 @@ class StreamingSearchIndex:
         if not sources:
             return set()
         identities = {name: doc.digest for name, doc in sources.items()}
-        self.access.source_hashes.update(identities.values())
-        with self.transaction() as (tx, _):
+        with self.transaction() as tx:
             with read_sources(sources.values(), prefetch_all=True):
                 for doc in sources.values():
                     doc.text.authorize()
@@ -730,7 +643,6 @@ class StreamingSearchIndex:
     def _identities(self, documents):
         if len(documents) > 64:
             raise Conflict("source_search_prepare_batch_too_large")
-        self.access.source_hashes.update(doc.digest for _, doc, _ in documents)
         keys, unique = {}, {}
         for source_id, doc, language in documents:
             key = identity(doc, self.profile, language)
@@ -742,29 +654,11 @@ class StreamingSearchIndex:
     def prepare_documents(self, documents):
         """Bind one bounded metadata batch, reusing completed work before inference."""
         keys, unique = self._identities(documents)
-        with self.transaction() as (tx, _):
+        with self.transaction() as tx:
             completed = self.projections.prepared(tx, unique)
             ready = {source: key for source, key in keys.items() if key in completed}
         self.document_keys.update(ready)
         return set(ready)
-
-    def refresh_dependencies(self):
-        # Additional provenance for identical text can invalidate earlier pages.
-        with self.transaction() as (tx, hashes):
-            self._remember_dependencies(tx, hashes)
-        self.registered_dependencies.update(hashes)
-
-    def _remember_dependencies(self, tx, hashes):
-        if missing := hashes - self.registered_dependencies:
-            from podgen.persistence.database import query
-
-            query(
-                tx,
-                """INSERT INTO source_search_scope_dependencies
-                SELECT :p,:r,unnest(CAST(:hashes AS text[])) ON CONFLICT DO NOTHING""",
-                **self.params,
-                hashes=sorted(missing),
-            )
 
     def append_batch(self, source_id, doc, ranges, language, vectors, *, previous, cursor, texts=None):
         from podgen.retrieval.streaming_build import InferenceBatch
@@ -813,7 +707,7 @@ class StreamingSearchIndex:
                 SELECT :p,:r,:h,:key,CAST(:request AS jsonb),CAST(:rows AS jsonb) FROM granted
                 ON CONFLICT DO NOTHING RETURNING request,results
             )"""
-            with self.access.statement(ctes, payload) as (tx, _, inserted):
+            with self.access.statement(ctes, payload) as (tx, inserted):
                 saved = inserted[0] if inserted else None
                 if saved is None:
                     # A concurrent winner becomes visible in this next READ COMMITTED statement.
