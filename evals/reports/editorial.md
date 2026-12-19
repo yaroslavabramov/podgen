@@ -345,6 +345,12 @@ One Terra call ($0.005412) received the seven findings, fourteen judgments, reje
 
 The corrected report passed validation. Combining it with the saved fact review produced seven unchanged editorial tasks and eleven factual tasks. No writer ran. New reader requests place links last and allow one correction on a detected link error. This replay cannot measure how often the new order prevents mistakes. Structurally valid links to the wrong passages can still pass.
 
+### First rewrite with the corrected reading, 19 December
+
+At `fe68203f` one Opus 5.5 call cost $0.794011. Replaying the archived edits first reproduced the 15 December first rewrite exactly. The new request kept the same draft, eleven factual tasks, sixteen source passages, tools and model settings. The seven reader tasks, edit permissions and current writer instructions differed. This comparison cannot isolate the reader's effect. The product applied and replayed the new edits without manual changes. The two first rewrites contained 7,751 and 7,480 whitespace-separated words respectively. Neither a second reading nor synthesis ran for the new text.
+
+The author dropped the charm and both subsidiary penance terms despite the fact review asking to keep the comparison. The seven winters and surrounding rules survived. In India the author corrected the calf's mouth to the cow's udder and removed the list and dependent joke. The remaining example no longer shows a mouth changing ritual status, yet the listener still draws that conclusion. The text also repeats the second volume's subject and leaves the question about its reception unanswered. Both rewrites repeat the distinction between description and endorsement. This run shows that factual `preserve` permits deletion. It gives no comparison with that field removed.
+
 ### Other observations
 
 * The cable comparison uses an accepted solo plan with separate host turns. Some later cable listening cuts reused existing text. Label a new recording of a script separately from a new writing run.
