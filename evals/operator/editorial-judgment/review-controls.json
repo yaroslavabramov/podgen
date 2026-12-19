@@ -5,15 +5,14 @@
   },
   "base_plan": {
     "path": "evals/operator/editorial-judgment/inputs/snow-initial-plan.json",
-    "sha256": "7b5830855ad96b8dbc6e18fe6eea5055216dc23596b4ed49d912bd7da269c869"
+    "sha256": "a8eb0dda3fa9d84a6463bed6c411140e6498c606f9b8842f1e7391a93fa07193"
   },
   "common_replacements": {
     "/plan/opening/approach": "Вечером 3 сентября 1854 года Сноу осматривает воду колонки на Брод-стрит. После резкого роста заболеваний он подозревает её, но видит мало органической примеси и колеблется. Расследование переходит от осмотра воды к адресам и привычкам людей.",
-    "/plan/host_functions/0/interaction_guidance": "Один голос несёт рассказ через проверки, исключения и новые выводы. Переход от сентября 1854 года к расследованию 1855 года меняет время и доступные сведения.",
     "/plan/acts/1/intended_change_in_understanding": "Сопоставить три проверки. В работном доме на Поланд-стрит, окружённом домами со смертями, среди 535 обитателей умерли пятеро; там имелось собственное водоснабжение и на Брод-стрит за водой не посылали. На соседней пивоварне среди более чем 70 работников владелец не отмечал тяжёлой холеры; двое слегка приболели. По его словам, рабочие не брали воду из уличной колонки; им полагалось пиво, а у предприятия были другие источники воды. Затем расширить географию: женщина в Хэмпстеде много месяцев не бывала на Брод-стрит, но получала оттуда воду в большой бутыли. Доставленную 31 августа воду пили она и гостившая племянница; обе затем заболели и умерли. Служанка, также пившая воду, не заболела либо не заболела тяжело. Эти истории поддерживают связь с употреблением воды, не требуя, чтобы заболел каждый её потребитель."
   },
   "provenance": {
-    "base": "Actual archived planner output; common replacements and all expectations are operator-authored controls.",
+    "base": "Archived planner output with obsolete host assignments removed. Common replacements and expectations are operator-authored controls.",
     "user_criterion": "Coordinator relayed user preference against unsolicited bans and refuting unasserted claims. No verbatim user rating or measured model outcome is asserted.",
     "C03_source": {
       "path": "evals/operator/editorial-judgment/inputs/snow-initial-plan.json",

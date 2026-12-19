@@ -48,14 +48,6 @@ def proposal_payload():
                 "qualifications": ["Do not infer motive from sequence."],
                 "promises_to_close": ["Explain the procedure."],
             },
-            "host_functions": [
-                {
-                    "speaker_id": "host_a",
-                    "contribution": "Follow the application and test what the record supports.",
-                    "interaction_guidance": "Develop the explanation as a solo narrator.",
-                    "speech_register": "Clear conversational English.",
-                }
-            ],
             "duration_strategy": {
                 "estimated_seconds_range": seconds,
                 "assumptions": ["Estimate only; includes the opening and ending."],
@@ -79,7 +71,7 @@ def request(*, blocking=True, acts=()):
 
 def test_complete_plan_and_review_bind_to_the_supplied_inputs(proposal_payload, review_payload):
     proposal = PlanningOutput.model_validate(proposal_payload)
-    proposal.validate_against(material_locators={"evidence-A"}, speaker_ids={"host_a"})
+    proposal.validate_against(material_locators={"evidence-A"})
     review = PlanReviewOutput.model_validate(review_payload)
     review.validate_against(proposal, material_locators={"evidence-A"})
     assert PlanningOutput.model_validate_json(proposal.model_dump_json()) == proposal
@@ -93,7 +85,7 @@ def test_empty_corpus_preserves_a_blocker_without_inventing_a_plan():
         limitations=["No supporting material supplied."],
         research_requests=[request()],
     )
-    proposal.validate_against(material_locators=set(), speaker_ids={"host_a", "host_b"})
+    proposal.validate_against(material_locators=set())
     restored = PlanningOutput.model_validate_json(proposal.model_dump_json())
     assert restored.plan is None and restored.research_requests[0].blocking
 
@@ -121,11 +113,9 @@ def test_explainable_uncertainty_and_optional_questions_do_not_force_research(
     )
 
 
-@pytest.mark.parametrize("field", ["act_id", "speaker_id"])
-def test_duplicate_local_ids_are_rejected(proposal_payload, field):
-    group = "acts" if field == "act_id" else "host_functions"
-    proposal_payload["plan"][group] *= 2
-    with pytest.raises(ValidationError, match="planning_duplicate_"):
+def test_duplicate_act_ids_are_rejected(proposal_payload):
+    proposal_payload["plan"]["acts"] *= 2
+    with pytest.raises(ValidationError, match="planning_duplicate_act_id"):
         PlanningOutput.model_validate(proposal_payload)
 
 
@@ -158,18 +148,14 @@ def test_material_addresses_must_be_explicitly_offered(proposal_payload, site):
     target["material_refs"] = ["unadmitted/document.txt"]
     proposal = PlanningOutput.model_validate(proposal_payload)
     with pytest.raises(ValueError, match="planning_unknown_material_locator"):
-        proposal.validate_against(material_locators={"evidence-A"}, speaker_ids={"host_a"})
-    proposal.validate_against(
-        material_locators={"evidence-A", "unadmitted/document.txt"}, speaker_ids={"host_a"}
-    )
+        proposal.validate_against(material_locators={"evidence-A"})
+    proposal.validate_against(material_locators={"evidence-A", "unadmitted/document.txt"})
 
 
-def test_assigned_speaker_ids_and_material_labels_are_exact(proposal_payload):
+def test_material_labels_are_case_sensitive(proposal_payload):
     proposal = PlanningOutput.model_validate(proposal_payload)
-    with pytest.raises(ValueError, match="planning_speaker_assignment_mismatch"):
-        proposal.validate_against(material_locators={"evidence-A"}, speaker_ids={"host_b"})
     with pytest.raises(ValueError, match="planning_unknown_material_locator"):
-        proposal.validate_against(material_locators={"evidence-a"}, speaker_ids={"host_a"})
+        proposal.validate_against(material_locators={"evidence-a"})
 
 
 @pytest.mark.parametrize("decision", ["accept", "revise"])

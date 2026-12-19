@@ -65,7 +65,7 @@ def preview_request(
         return edited
     validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
     story = story_planning.from_manifest(snapshot.manifest) if snapshot else story_planning.VERSION
-    validate_preview_snapshots(stage, materials, inputs, story_planning=story)
+    validate_preview_snapshots(stage, materials, inputs)
     validate_continuation_preview(stage, snapshot, inputs)
     inputs = {key: value for key, value in inputs.items() if value is not None}
     context = PreviewContext(

@@ -36,10 +36,6 @@ def proposal(materials, stage):
                 )
             ],
             ending=dict(answer_to_deliver=text, qualifications=[text], promises_to_close=[]),
-            host_functions=[
-                dict(speaker_id=s, contribution=text, interaction_guidance=text, speech_register=text)
-                for s in materials["speaker_labels"]
-            ],
             duration_strategy=dict(estimated_seconds_range=seconds, assumptions=[text], optional_material=[]),
         ),
         limitations=[text],

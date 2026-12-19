@@ -176,19 +176,18 @@ def interpret_response(stage, reply, command, manifest, materials, references, c
         stage,
         materials.material_catalog,
         candidate,
-        story_planning.speaker_labels(materials.speaker_labels, story_planning.from_manifest(manifest)),
     )
     return wire.model_dump(mode="json"), parsed.model_dump(mode="json")
 
 
-def validate_planning(parsed, stage, catalog, candidate, speakers):
+def validate_planning(parsed, stage, catalog, candidate):
     if stage.startswith("plan-review"):
         parsed.validate_against(
             planning_snapshot(candidate_view(candidate)),
             material_locators=catalog,
         )
     else:
-        parsed.validate_against(material_locators=catalog, speaker_ids=speakers)
+        parsed.validate_against(material_locators=catalog)
 
 
 _LOAD_REFERENCES = object()

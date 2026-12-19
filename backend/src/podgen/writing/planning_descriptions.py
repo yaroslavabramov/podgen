@@ -26,12 +26,6 @@ PLAN = {
         "from_previous": prompt_text("planning", "PlanningTransitions.from_previous"),
         "toward_next": prompt_text("planning", "PlanningTransitions.toward_next"),
     },
-    "PlanningHostFunction": {
-        "speaker_id": prompt_text("planning", "PlanningHostFunction.speaker_id"),
-        "contribution": prompt_text("planning", "PlanningHostFunction.contribution"),
-        "interaction_guidance": prompt_text("planning", "PlanningHostFunction.interaction_guidance"),
-        "speech_register": prompt_text("planning", "PlanningHostFunction.speech_register"),
-    },
     "PlanningDurationStrategy": {
         "assumptions": prompt_text("planning", "PlanningDurationStrategy.assumptions"),
         "optional_material": prompt_text("planning", "PlanningDurationStrategy.optional_material"),

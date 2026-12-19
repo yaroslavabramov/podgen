@@ -48,15 +48,6 @@ def plan(speakers):
                     qualifications=[],
                     promises_to_close=[],
                 ),
-                host_functions=[
-                    dict(
-                        speaker_id=s,
-                        contribution=prompt_text("audition", "scene.contribution"),
-                        interaction_guidance=prompt_text("audition", "scene.interaction_guidance"),
-                        speech_register=prompt_text("audition", "scene.speech_register"),
-                    )
-                    for s in speakers
-                ],
                 duration_strategy=dict(
                     estimated_seconds_range=timing,
                     assumptions=[prompt_text("audition", "scene.duration_assumption")],

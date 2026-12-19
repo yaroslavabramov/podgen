@@ -8,7 +8,7 @@ from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.editorial.attempts import commission_invocation
 from podgen.runtime.editorial.planning import request
-from podgen.writing import plan_editing, story_planning
+from podgen.writing import plan_editing
 from podgen.writing.model_references import preview_references, run_references
 from podgen.writing.plan_editing import contract
 
@@ -50,8 +50,7 @@ def preview(run_id, stage, profile, materials, snapshot, behavior, inputs, polic
         return deepcopy(snapshot.plan_editorial_request)
     if stage in plan_editing.BLIND:
         validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
-        story = story_planning.from_manifest(snapshot.manifest) if snapshot else story_planning.VERSION
-        validate_preview_snapshots(stage, materials, inputs, story_planning=story)
+        validate_preview_snapshots(stage, materials, inputs)
         refs = run_references(materials, snapshot.manifest) if snapshot else preview_references(materials)
         instructions = snapshot.instructions if snapshot else contract.instructions(stage, "")
         schema = snapshot.manifest["response_schemas"][stage] if snapshot else contract.schema(stage, None)

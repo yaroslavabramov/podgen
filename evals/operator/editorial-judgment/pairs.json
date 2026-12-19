@@ -7,7 +7,7 @@
   },
   "base_plan": {
     "path": "evals/operator/editorial-judgment/inputs/snow-revised-plan.json",
-    "sha256": "db752774026b59200eda0a1fd61efce85e0bf3637dcbb5cfa595e8e63e6dddef",
+    "sha256": "a7faa6f817a87a7e858ee2a1bb4812cb6861b1d11dcee2081186b8eacef6a09b",
     "references": "V5 M aliases in the frozen current dossier order"
   },
   "scope": "Evaluator-only LOCAL editorial alternatives, not whole-plan verdicts, gold scripts, or an automated semantic judge.",
@@ -39,7 +39,7 @@
     },
     {
       "id": "repeated-justification",
-      "target": "/plan/host_functions/0/interaction_guidance",
+      "target": "/plan/acts/3/intended_change_in_understanding",
       "context": "Предел причинного вывода уже объясняется при обсуждении спада вспышки.",
       "alternatives": [
         "После каждого числа и наблюдения повторять, что это не окончательное доказательство.",

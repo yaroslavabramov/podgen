@@ -42,18 +42,6 @@ They reach an empty platform.
 Next time they bring coffee from home and arrive early.
 {{endsection}}
 
-{{section scene.contribution}}
-Tell or react to the supplied scene according to your usual host role.
-{{endsection}}
-
-{{section scene.interaction_guidance}}
-Use the configured manner and relationship.
-{{endsection}}
-
-{{section scene.speech_register}}
-Natural spoken conversation.
-{{endsection}}
-
 {{section scene.duration_assumption}}
 Opening and ending are included in the single act.
 {{endsection}}

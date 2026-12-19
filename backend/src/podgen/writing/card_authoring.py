@@ -118,7 +118,6 @@ def rebind_fixed(data, previous, shared):
         raise ContractError("editorial_fixed_rebind_only_card_names_and_order")
     fixed.plan.validate_against(
         material_locators=catalog(packet),
-        speaker_ids=[speaker.label for speaker in packet.assignment.speakers],
     )
     result = fixed.model_dump(mode="json")
     result["shared_input_digest"] = digest(packet.model_dump(mode="json"))

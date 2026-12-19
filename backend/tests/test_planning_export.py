@@ -18,11 +18,10 @@ def test_russian_readable_plan_is_compact_and_contains_the_complete_explanatory_
         "Переход к следующему",
         "Опоры",
         "Финал",
-        "Ведущие",
         "Длительность",
     ):
         assert heading in text
-    assert "G1" in text and "НИНА" in text and "ИЛЬЯ" in text
+    assert "G1" in text and "Ведущие" not in text
     assert "min_seconds" not in text and "host_functions" not in text
     lines = text.splitlines()
     assert len(lines) < 100

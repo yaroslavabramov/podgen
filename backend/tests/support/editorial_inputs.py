@@ -40,8 +40,6 @@ def editorial(repo, scope):
         "sha256": hashlib.sha256(b"Exact fixed source").hexdigest(),
     }
     plan = fixed["plan"]
-    plan["plan"]["host_functions"] = plan["plan"]["host_functions"][:1]
-    plan["plan"]["host_functions"][0]["speaker_id"] = "ВЕДУЩИЙ"
     plan["plan"]["opening"]["material_refs"] = ["K1"]
     for act in plan["plan"]["acts"]:
         act["material_refs"] = ["K1"]

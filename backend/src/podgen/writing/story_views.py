@@ -50,15 +50,6 @@ def narrative_decisions(plan):
         for act in source["acts"]
     ]
     result["authority"] = "revisable_authorial_decisions"
-    result["speaker_contributions"] = [
-        dict(
-            speaker=host["speaker_id"],
-            contribution=host["contribution"],
-            interaction_purpose=host["interaction_guidance"],
-            speech_register=host["speech_register"],
-        )
-        for host in source["host_functions"]
-    ]
     result["unresolved_questions"] = [
         dict(question=q["question"], why_needed=q["why_needed"]) for q in plan["research_requests"]
     ]

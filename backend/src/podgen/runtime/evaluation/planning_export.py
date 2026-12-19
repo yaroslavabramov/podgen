@@ -48,10 +48,6 @@ RU = {
     "why_end_here": "Почему закончить здесь",
     "qualifications": "Оговорки",
     "close": "Закрыть обещания",
-    "hosts": "Ведущие",
-    "contribution": "Вклад",
-    "interaction": "Взаимодействие",
-    "register": "Речь",
     "duration": "Длительность",
     "assumptions": "Допущения",
     "optional_material": "Что можно сократить",
@@ -164,12 +160,6 @@ def render_plan(candidate, review, accepted, language, *, material_titles=None):
             field("ending_answer", plan["ending"]["answer_to_deliver"])
         field("qualifications", plan["ending"].get("qualifications"))
         field("close", plan["ending"]["promises_to_close"])
-        section("hosts")
-        for host in plan["host_functions"]:
-            lines.append("**" + host["speaker_id"] + "**")
-            field("contribution", host["contribution"])
-            field("interaction", host["interaction_guidance"])
-            field("register", host["speech_register"])
         section("duration")
         field("time", seconds(plan["duration_strategy"]["estimated_seconds_range"]))
         field("assumptions", plan["duration_strategy"]["assumptions"])

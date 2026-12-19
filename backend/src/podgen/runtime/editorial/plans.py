@@ -18,7 +18,7 @@ from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand, co
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.workflow import stages_for
 from podgen.runtime.requests.compiler import materials_hash
-from podgen.writing import plan_editing, story_planning
+from podgen.writing import plan_editing
 from podgen.writing.author_reply import contract_pin, verify_pin
 from podgen.writing.card_catalog import catalog
 from podgen.writing.editorial_contract import EditorialPlan
@@ -324,12 +324,7 @@ def source_binding(journal, command, materials):
     candidate_ref, candidate, review_ref, review = last_pair(journal, parent)
     proposal = planning_snapshot(candidate["output"])
     assessment = PlanReviewOutput.model_validate(review["output"])
-    proposal.validate_against(
-        material_locators=materials.material_catalog,
-        speaker_ids=story_planning.speaker_labels(
-            materials.speaker_labels, story_planning.from_manifest(manifest)
-        ),
-    )
+    proposal.validate_against(material_locators=materials.material_catalog)
     assessment.validate_against(proposal, material_locators=materials.material_catalog)
     if (
         proposal.status != "ready"
@@ -400,13 +395,7 @@ def load_approved_plan(repo, project, shared_ref, packet, clearance):
     saved = journal.read(material_ref)["output"]
     plan = planning_snapshot(saved)
 
-    speakers = story_planning.speaker_labels(
-        [s.label for s in packet.assignment.speakers], story_planning.from_manifest(manifest)
-    )
-    if retold and plan.plan:
-        # The story is told by other hosts; the plan's own host functions stay as planned.
-        speakers = [host.speaker_id for host in plan.plan.host_functions]
-    plan.validate_against(material_locators=catalog(packet), speaker_ids=speakers)
+    plan.validate_against(material_locators=catalog(packet))
     if digest(plan.model_dump(mode="json")) != record["candidate_plan_hash"]:
         raise ContractError("accepted_plan_hash_mismatch")
     return ApprovedEditorialPlan(

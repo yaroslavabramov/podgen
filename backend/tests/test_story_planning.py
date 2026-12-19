@@ -29,6 +29,7 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
     for body in planning:
         seen = json.dumps(body, ensure_ascii=False)
         assert "АННА" not in seen and "quick and direct" not in seen
+        assert "host_functions" not in seen
         first = request_payload(dict(body, input=[next(i for i in body["input"] if i.get("role") == "user")]))
         if "assignment" not in first:
             continue  # Plan editing readings receive the plan alone.

@@ -84,15 +84,6 @@ def expected_current_story(proposal, *, plan_selection_contract=None, material_c
             }
             for act in plan["acts"]
         ],
-        speaker_contributions=[
-            dict(
-                speaker=host["speaker_id"],
-                contribution=host["contribution"],
-                interaction_purpose=host["interaction_guidance"],
-                speech_register=host["speech_register"],
-            )
-            for host in plan["host_functions"]
-        ],
         unresolved_questions=[
             dict(question=row["question"], why_needed=row["why_needed"])
             for row in proposal["research_requests"]

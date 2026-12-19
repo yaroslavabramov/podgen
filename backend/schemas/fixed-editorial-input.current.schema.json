@@ -1,99 +1,5 @@
 {
   "$defs": {
-    "ActDevelopment": {
-      "additionalProperties": false,
-      "properties": {
-        "development": {
-          "description": "What listeners encounter in order: the action, observation, demonstration or thought that changes the situation and carries the story forward. Give enough specific material to write this scene.",
-          "minLength": 1,
-          "title": "Development",
-          "type": "string"
-        },
-        "material_refs": {
-          "description": "Offered material supporting this scene.",
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "title": "Material Refs",
-          "type": "array"
-        },
-        "act_id": {
-          "description": "Unique short act label. The names opening and ending are reserved.",
-          "minLength": 1,
-          "title": "Act Id",
-          "type": "string"
-        },
-        "title": {
-          "minLength": 1,
-          "title": "Title",
-          "type": "string"
-        },
-        "estimated_seconds_range": {
-          "$ref": "#/$defs/PlanningSecondsRange"
-        },
-        "priority": {
-          "enum": [
-            "essential",
-            "optional"
-          ],
-          "title": "Priority",
-          "type": "string"
-        }
-      },
-      "required": [
-        "development",
-        "material_refs",
-        "act_id",
-        "title",
-        "estimated_seconds_range",
-        "priority"
-      ],
-      "title": "ActDevelopment",
-      "type": "object"
-    },
-    "EditorialNote": {
-      "additionalProperties": false,
-      "properties": {
-        "scene": {
-          "description": "The exact act_id, opening or ending.",
-          "minLength": 1,
-          "title": "Scene",
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "editorial_choice",
-            "claim_scope"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "note": {
-          "description": "An editorial choice and its reason, or the precise distinction a primary source supports for a particular claim. An internal note for review.",
-          "minLength": 1,
-          "title": "Note",
-          "type": "string"
-        },
-        "material_refs": {
-          "description": "Sources bearing on this note. A claim_scope needs at least one.",
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "title": "Material Refs",
-          "type": "array"
-        }
-      },
-      "required": [
-        "scene",
-        "kind",
-        "note",
-        "material_refs"
-      ],
-      "title": "EditorialNote",
-      "type": "object"
-    },
     "FixedSourceDocument": {
       "additionalProperties": false,
       "properties": {
@@ -129,13 +35,11 @@
           "type": "string"
         },
         "working_answer": {
-          "description": "Provisional supported answer, including justified uncertainty.",
           "minLength": 1,
           "title": "Working Answer",
           "type": "string"
         },
         "route_summary": {
-          "description": "Connected route from initial understanding to the ending.",
           "minLength": 1,
           "title": "Route Summary",
           "type": "string"
@@ -154,14 +58,6 @@
         "ending": {
           "$ref": "#/$defs/PlanningEnding"
         },
-        "host_functions": {
-          "items": {
-            "$ref": "#/$defs/PlanningHostFunction"
-          },
-          "minItems": 1,
-          "title": "Host Functions",
-          "type": "array"
-        },
         "duration_strategy": {
           "$ref": "#/$defs/PlanningDurationStrategy"
         }
@@ -174,7 +70,6 @@
         "opening",
         "acts",
         "ending",
-        "host_functions",
         "duration_strategy"
       ],
       "title": "PlanProposal",
@@ -194,13 +89,11 @@
           "type": "string"
         },
         "working_answer": {
-          "description": "Provisional supported answer, including justified uncertainty.",
           "minLength": 1,
           "title": "Working Answer",
           "type": "string"
         },
         "route_summary": {
-          "description": "Connected route from initial understanding to the ending.",
           "minLength": 1,
           "title": "Route Summary",
           "type": "string"
@@ -219,14 +112,6 @@
         "ending": {
           "$ref": "#/$defs/PlanningFinalMoment"
         },
-        "host_functions": {
-          "items": {
-            "$ref": "#/$defs/PlanningHostFunction"
-          },
-          "minItems": 1,
-          "title": "Host Functions",
-          "type": "array"
-        },
         "duration_strategy": {
           "$ref": "#/$defs/PlanningDurationStrategy"
         }
@@ -239,7 +124,6 @@
         "opening",
         "acts",
         "ending",
-        "host_functions",
         "duration_strategy"
       ],
       "title": "PlanProposalV9",
@@ -249,7 +133,6 @@
       "additionalProperties": false,
       "properties": {
         "act_id": {
-          "description": "Short local label for this act, not a technical UUID.",
           "minLength": 1,
           "title": "Act Id",
           "type": "string"
@@ -341,64 +224,6 @@
       "title": "PlanningAct",
       "type": "object"
     },
-    "PlanningChoiceOutput": {
-      "additionalProperties": false,
-      "properties": {
-        "status": {
-          "enum": [
-            "ready",
-            "needs_research"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "plan": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PlanProposalV9"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Complete selected story, or null when material cannot support one."
-        },
-        "limitations": {
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "title": "Limitations",
-          "type": "array"
-        },
-        "research_requests": {
-          "items": {
-            "$ref": "#/$defs/PlanningResearchRequest"
-          },
-          "title": "Research Requests",
-          "type": "array"
-        },
-        "story_selection": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/StorySelection"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Compare two distinct tellings before developing the selected one in plan. Null is allowed only when no plan is supported."
-        }
-      },
-      "required": [
-        "status",
-        "plan",
-        "research_requests",
-        "story_selection"
-      ],
-      "title": "PlanningChoiceOutput",
-      "type": "object"
-    },
     "PlanningDurationStrategy": {
       "additionalProperties": false,
       "properties": {
@@ -466,13 +291,11 @@
       "additionalProperties": false,
       "properties": {
         "last_moment": {
-          "description": "The chosen last action, observation, discovery or thought the listener encounters; not a recap of the episode's answer or prescribed spoken lines.",
           "minLength": 1,
           "title": "Last Moment",
           "type": "string"
         },
         "why_end_here": {
-          "description": "Why this is the stopping point for the chosen story and promise; what remains with the listener without another summary.",
           "minLength": 1,
           "title": "Why End Here",
           "type": "string"
@@ -492,40 +315,6 @@
         "promises_to_close"
       ],
       "title": "PlanningFinalMoment",
-      "type": "object"
-    },
-    "PlanningHostFunction": {
-      "additionalProperties": false,
-      "properties": {
-        "speaker_id": {
-          "description": "Exact identifier from the assignment.",
-          "minLength": 1,
-          "title": "Speaker Id",
-          "type": "string"
-        },
-        "contribution": {
-          "minLength": 1,
-          "title": "Contribution",
-          "type": "string"
-        },
-        "interaction_guidance": {
-          "minLength": 1,
-          "title": "Interaction Guidance",
-          "type": "string"
-        },
-        "speech_register": {
-          "minLength": 1,
-          "title": "Speech Register",
-          "type": "string"
-        }
-      },
-      "required": [
-        "speaker_id",
-        "contribution",
-        "interaction_guidance",
-        "speech_register"
-      ],
-      "title": "PlanningHostFunction",
       "type": "object"
     },
     "PlanningOpening": {
@@ -578,8 +367,7 @@
             {
               "type": "null"
             }
-          ],
-          "description": "Complete proposal, or null when material cannot support one."
+          ]
         },
         "limitations": {
           "items": {
@@ -739,202 +527,6 @@
       ],
       "title": "PlanningTransitions",
       "type": "object"
-    },
-    "SceneDevelopment": {
-      "additionalProperties": false,
-      "properties": {
-        "development": {
-          "description": "What listeners encounter in order: the action, observation, demonstration or thought that changes the situation and carries the story forward. Give enough specific material to write this scene.",
-          "minLength": 1,
-          "title": "Development",
-          "type": "string"
-        },
-        "material_refs": {
-          "description": "Offered material supporting this scene.",
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "title": "Material Refs",
-          "type": "array"
-        }
-      },
-      "required": [
-        "development",
-        "material_refs"
-      ],
-      "title": "SceneDevelopment",
-      "type": "object"
-    },
-    "ScenePlan": {
-      "additionalProperties": false,
-      "properties": {
-        "main_question": {
-          "minLength": 1,
-          "title": "Main Question",
-          "type": "string"
-        },
-        "listener_promise": {
-          "minLength": 1,
-          "title": "Listener Promise",
-          "type": "string"
-        },
-        "working_answer": {
-          "description": "The episode-wide answer, stated as precisely as the reporting allows.",
-          "minLength": 1,
-          "title": "Working Answer",
-          "type": "string"
-        },
-        "opening": {
-          "$ref": "#/$defs/SceneDevelopment"
-        },
-        "acts": {
-          "items": {
-            "$ref": "#/$defs/ActDevelopment"
-          },
-          "minItems": 1,
-          "title": "Acts",
-          "type": "array"
-        },
-        "ending": {
-          "$ref": "#/$defs/SceneDevelopment"
-        },
-        "host_functions": {
-          "items": {
-            "$ref": "#/$defs/PlanningHostFunction"
-          },
-          "minItems": 1,
-          "title": "Host Functions",
-          "type": "array"
-        },
-        "duration_strategy": {
-          "$ref": "#/$defs/PlanningDurationStrategy"
-        }
-      },
-      "required": [
-        "main_question",
-        "listener_promise",
-        "working_answer",
-        "opening",
-        "acts",
-        "ending",
-        "host_functions",
-        "duration_strategy"
-      ],
-      "title": "ScenePlan",
-      "type": "object"
-    },
-    "ScenePlanningOutput": {
-      "additionalProperties": false,
-      "properties": {
-        "status": {
-          "enum": [
-            "ready",
-            "needs_research"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "plan": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ScenePlan"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "limitations": {
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "title": "Limitations",
-          "type": "array"
-        },
-        "research_requests": {
-          "items": {
-            "$ref": "#/$defs/PlanningResearchRequest"
-          },
-          "title": "Research Requests",
-          "type": "array"
-        },
-        "story_selection": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/StorySelection"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Compare two distinct tellings before developing the selected one in plan. Null is allowed only when no plan is supported."
-        },
-        "editorial_notes": {
-          "description": "Record consequential source or selection judgments separately from the listening order. Empty when none need recording.",
-          "items": {
-            "$ref": "#/$defs/EditorialNote"
-          },
-          "title": "Editorial Notes",
-          "type": "array"
-        }
-      },
-      "required": [
-        "status",
-        "plan",
-        "research_requests",
-        "story_selection",
-        "editorial_notes"
-      ],
-      "title": "ScenePlanningOutput",
-      "type": "object"
-    },
-    "StorySelection": {
-      "additionalProperties": false,
-      "properties": {
-        "first": {
-          "description": "Brief first concept: the story's movement and where it leads.",
-          "minLength": 1,
-          "title": "First",
-          "type": "string"
-        },
-        "second": {
-          "description": "Brief genuinely different telling, not a paraphrase or stylistic variant.",
-          "minLength": 1,
-          "title": "Second",
-          "type": "string"
-        },
-        "difference": {
-          "description": "The substantive editorial difference between these tellings.",
-          "minLength": 1,
-          "title": "Difference",
-          "type": "string"
-        },
-        "selected": {
-          "enum": [
-            "first",
-            "second"
-          ],
-          "title": "Selected",
-          "type": "string"
-        },
-        "why_selected": {
-          "description": "Brief editorial result: what the selected telling offers this audience within the brief. Not a reasoning transcript.",
-          "minLength": 1,
-          "title": "Why Selected",
-          "type": "string"
-        }
-      },
-      "required": [
-        "first",
-        "second",
-        "difference",
-        "selected",
-        "why_selected"
-      ],
-      "title": "StorySelection",
-      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -962,12 +554,6 @@
     },
     "plan": {
       "anyOf": [
-        {
-          "$ref": "#/$defs/ScenePlanningOutput"
-        },
-        {
-          "$ref": "#/$defs/PlanningChoiceOutput"
-        },
         {
           "$ref": "#/$defs/PlanningOutputV9"
         },

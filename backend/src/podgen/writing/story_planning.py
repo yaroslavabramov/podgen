@@ -33,7 +33,3 @@ def assignment(view, version):
     first = view["speakers"][0]
     narrator = dict(label=first["label"], function=NARRATOR, speech_register=first["speech_register"])
     return dict(view, format="solo", speakers=[narrator])
-
-
-def speaker_labels(labels, version):
-    return tuple(labels[:1]) if version is not None else tuple(labels)

@@ -18,7 +18,6 @@ from podgen.runtime.editorial.workflow import load_unique_json, validate_output
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION, validate_profile
 from podgen.runtime.requests.research_annex import attach as attach_annex
-from podgen.writing import story_planning
 from podgen.writing.model_references import run_references
 from podgen.writing.projections import role_payload
 from podgen.writing.recording import (
@@ -163,9 +162,6 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     teller_base = role_payload(
         "draft", materials, approved_plan=teller_plan(plan), research_navigation=navigation
     )
-    if story_planning.from_manifest(manifest):
-        # A story plan describes its narrator, not these hosts; who they are comes from `hosts`.
-        teller_base["story"].pop("speaker_contributions", None)
     if navigation:
         attach_annex(teller_base, materials, plan)
     references = run_references(materials, manifest)

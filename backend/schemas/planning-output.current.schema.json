@@ -16,16 +16,16 @@
           "description": "What following the chosen story offers this audience."
         },
         "working_answer": {
-          "description": "The supported meaning or answer established across the complete episode, including uncertainty that changes it. This is not a required final speech or the selected last moment.",
           "minLength": 1,
           "title": "Working Answer",
-          "type": "string"
+          "type": "string",
+          "description": "The supported answer or meaning established across the whole episode, including uncertainty that changes it. This is planning meaning, not ready-made spoken lines."
         },
         "route_summary": {
-          "description": "The central story from its prepared opening through connected developments to the chosen last moment. Select or combine branches that repeat the same contribution; keep event chronology and the timing of discoveries accurate.",
           "minLength": 1,
           "title": "Route Summary",
-          "type": "string"
+          "type": "string",
+          "description": "The selected story from its prepared opening through connected developments and the final act. Select or combine branches that repeat the same contribution; keep event chronology and the timing of discoveries accurate."
         },
         "opening": {
           "$ref": "#/$defs/PlanningOpening"
@@ -41,14 +41,6 @@
         "ending": {
           "$ref": "#/$defs/PlanningFinalMoment"
         },
-        "host_functions": {
-          "items": {
-            "$ref": "#/$defs/PlanningHostFunction"
-          },
-          "minItems": 1,
-          "title": "Host Functions",
-          "type": "array"
-        },
         "duration_strategy": {
           "$ref": "#/$defs/PlanningDurationStrategy"
         }
@@ -61,7 +53,6 @@
         "opening",
         "acts",
         "ending",
-        "host_functions",
         "duration_strategy"
       ],
       "title": "PlanProposalV9",
@@ -71,10 +62,10 @@
       "additionalProperties": false,
       "properties": {
         "act_id": {
-          "description": "Short local act label.",
           "minLength": 1,
           "title": "Act Id",
-          "type": "string"
+          "type": "string",
+          "description": "Short local act label."
         },
         "title": {
           "minLength": 1,
@@ -196,16 +187,16 @@
       "additionalProperties": false,
       "properties": {
         "last_moment": {
-          "description": "The chosen last action, observation, discovery or thought the listener encounters; not a recap of the episode's answer or prescribed spoken lines.",
           "minLength": 1,
           "title": "Last Moment",
-          "type": "string"
+          "type": "string",
+          "description": "Selected ending content for the writer; composition and spoken wording remain the writer's task."
         },
         "why_end_here": {
-          "description": "Why this is the stopping point for the chosen story and promise; what remains with the listener without another summary.",
           "minLength": 1,
           "title": "Why End Here",
-          "type": "string"
+          "type": "string",
+          "description": "Why this content fits the whole story and what listeners already understand from the preceding passage."
         },
         "promises_to_close": {
           "items": {
@@ -213,7 +204,8 @@
             "type": "string"
           },
           "title": "Promises To Close",
-          "type": "array"
+          "type": "array",
+          "description": "Questions answered during the episode; their answers need not be repeated in the ending."
         }
       },
       "required": [
@@ -222,43 +214,6 @@
         "promises_to_close"
       ],
       "title": "PlanningFinalMoment",
-      "type": "object"
-    },
-    "PlanningHostFunction": {
-      "additionalProperties": false,
-      "properties": {
-        "speaker_id": {
-          "description": "Exact speaker label from the assignment.",
-          "minLength": 1,
-          "title": "Speaker Id",
-          "type": "string"
-        },
-        "contribution": {
-          "minLength": 1,
-          "title": "Contribution",
-          "type": "string",
-          "description": "What this person tells, explains, notices, asks, or contributes to this particular story."
-        },
-        "interaction_guidance": {
-          "minLength": 1,
-          "title": "Interaction Guidance",
-          "type": "string",
-          "description": "How this narrator carries the account forward, or how the speakers' contributions build on each other."
-        },
-        "speech_register": {
-          "minLength": 1,
-          "title": "Speech Register",
-          "type": "string",
-          "description": "How this person speaks for this audience and genre."
-        }
-      },
-      "required": [
-        "speaker_id",
-        "contribution",
-        "interaction_guidance",
-        "speech_register"
-      ],
-      "title": "PlanningHostFunction",
       "type": "object"
     },
     "PlanningOpening": {

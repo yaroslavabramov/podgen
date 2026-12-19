@@ -141,7 +141,6 @@ def import_fixed(repo, project, data, source_map, shared_ref, *, original_bytes=
         raise ContractError("fixed_editorial_input_binding_mismatch")
     fixed.plan.validate_against(
         material_locators=catalog(packet),
-        speaker_ids=[s.label for s in packet.assignment.speakers],
     )
     if fixed.plan.status != "ready":
         raise ContractError("fixed_editorial_plan_not_ready")
@@ -272,7 +271,6 @@ def load_editorial_materials(repo, project, shared_ref, *, case_id, fixed_ref=No
         source = SOURCE_REF.validate_python(saved["source_ref"])
         fixed.plan.validate_against(
             material_locators=catalog(packet),
-            speaker_ids=[s.label for s in packet.assignment.speakers],
         )
         if fixed.plan.status != "ready":
             raise ContractError("fixed_editorial_plan_not_ready")

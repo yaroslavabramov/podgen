@@ -2,10 +2,6 @@
 Short local act label.
 {{endsection}}
 
-{{section PlanningHostFunction.speaker_id}}
-Exact speaker label from the assignment.
-{{endsection}}
-
 {{section PlanningOutputV9.plan}}
 Complete selected story, or null when material cannot support one.
 {{endsection}}
@@ -24,10 +20,6 @@ What listeners want to find out at this point in the story.
 
 {{section PlanningAct.intended_change_in_understanding}}
 What happens, is discovered, or becomes clear in this part.
-{{endsection}}
-
-{{section PlanningHostFunction.speech_register}}
-How this person speaks for this audience and genre.
 {{endsection}}
 
 {{section PlanningDurationStrategy.assumptions}}
@@ -83,14 +75,6 @@ How the preceding development leads into this part.
 
 {{section PlanningTransitions.toward_next}}
 How this part leads to the next development or question.
-{{endsection}}
-
-{{section PlanningHostFunction.contribution}}
-What this person tells, explains, notices, asks, or contributes to this particular story.
-{{endsection}}
-
-{{section PlanningHostFunction.interaction_guidance}}
-How this narrator carries the account forward, or how the speakers' contributions build on each other.
 {{endsection}}
 
 {{section PlanProposal.main_question}}

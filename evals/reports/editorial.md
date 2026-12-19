@@ -429,8 +429,23 @@ them.
 
 Still open, because each changes a request:
 
-* The planner fills `host_functions`. The recording drops it.
+* The planner used to fill `host_functions`. See the follow-up below.
 * The tool blocks of the system instructions repeat tool and schema
   descriptions. The planner and the writer receive tool guidance worded for a
   reviewer, and the plan editor receives the writer's shared and narrator
   blocks. Test each removal on saved inputs.
+
+### Story plan and cast, 19 December
+
+Completed the in-progress removal of `host_functions` from planning and fixed
+plan imports. The brief still specifies one narrator. Recording gets its cast
+from the show. This also removes the unused speaker instructions from the
+solo writer's story view. The separate canonical StoryPlan is unchanged.
+
+Compared the four offline requests with the 4f760658 baseline using the same
+research packet. The plan instruction and response schema changed, the draft
+lost speaker contributions, and both initial readings were unchanged. Reused
+Snow and GPS plans omit the retired field. The Snow repetition control now
+targets the act about the decline of the outbreak. The recorded SDK transport
+fixtures remain historical. A PostgreSQL episode with scripted providers
+reached assembly. No generated prose was manually revised or rated.

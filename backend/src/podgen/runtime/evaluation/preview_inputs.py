@@ -3,7 +3,6 @@
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.workflow import ALL_READING_STAGES, BASES, REVISION_STAGES, base_stage
 from podgen.writing import plan_editing
-from podgen.writing import story_planning as story
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
@@ -56,13 +55,7 @@ def validate_preview_inputs(stage, *, fixed, inputs):
             raise ContractError("preview_plan_source_required")
 
 
-def validate_preview_snapshots(
-    stage,
-    materials,
-    inputs,
-    *,
-    story_planning=None,
-):
+def validate_preview_snapshots(stage, materials, inputs):
     if base_stage(stage) == "fact-review" and inputs.get("approved_plan") is not None:
         raise ContractError("preview_incompatible_inputs")
     if inputs.get("composition") is not None:
@@ -75,7 +68,6 @@ def validate_preview_snapshots(
             plan = planning_snapshot(value)
             plan.validate_against(
                 material_locators=materials.material_catalog,
-                speaker_ids=story.speaker_labels(materials.speaker_labels, story_planning),
             )
             if plan.status != "ready":
                 raise ContractError("preview_plan_not_ready")

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
-from podgen.writing.editorial_contract import EditorialInput
+from podgen.writing.editorial_contract import EditorialInput, FixedEditorialInput
 from podgen.writing.editorial_schema import packet_schema
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +28,17 @@ def validator(version):
 @pytest.mark.parametrize("version", [1, 2])
 def test_published_schema_matches_the_generator(version):
     assert validator(version).schema == packet_schema(version=version)
+
+
+@pytest.mark.parametrize("case", ["current/gps-clock", "v1/gps-clock", "v1/snow-pump"])
+def test_fixed_plan_can_be_imported_without_assigning_hosts(case):
+    packet = read(INPUTS / case / "fixed-plan.json")
+    version = int(packet["contract"].split("/")[-1])
+    published = read(SCHEMAS / f"fixed-editorial-input.v{version}.schema.json")
+    assert published == packet_schema(version=version, fixed=True)
+    Draft202012Validator(published).validate(packet)
+    Draft202012Validator(read(SCHEMAS / "fixed-editorial-input.current.schema.json")).validate(packet)
+    assert FixedEditorialInput.model_validate(packet).model_dump(mode="json") == packet
 
 
 @pytest.mark.parametrize(

@@ -69,13 +69,6 @@ class PlanningEnding(RoleOutput):
         return omit_unsupplied(self, handler, "qualifications")
 
 
-class PlanningHostFunction(RoleOutput):
-    speaker_id: FullText
-    contribution: FullText
-    interaction_guidance: FullText
-    speech_register: FullText
-
-
 class PlanningDurationStrategy(RoleOutput):
     estimated_seconds_range: PlanningSecondsRange
     assumptions: list[FullText]
@@ -114,7 +107,6 @@ class PlanProposal(RoleOutput):
     opening: PlanningOpening
     acts: list[PlanningAct] = Field(min_length=1)
     ending: PlanningEnding
-    host_functions: list[PlanningHostFunction] = Field(min_length=1)
     duration_strategy: PlanningDurationStrategy
 
     @model_validator(mode="after")
@@ -122,8 +114,6 @@ class PlanProposal(RoleOutput):
         act_ids = {act.act_id for act in self.acts}
         if len(act_ids) != len(self.acts):
             raise ValueError("planning_duplicate_act_id")
-        if len({host.speaker_id for host in self.host_functions}) != len(self.host_functions):
-            raise ValueError("planning_duplicate_speaker_id")
         return self
 
 
@@ -149,10 +139,8 @@ class PlanningOutput(RoleOutput):
         )
         return self
 
-    def validate_against(self, *, material_locators: Collection[str], speaker_ids: Collection[str]) -> None:
-        """Bind offered locators and assigned speakers without judging the proposed story."""
-        if self.plan and {host.speaker_id for host in self.plan.host_functions} != set(speaker_ids):
-            raise ValueError("planning_speaker_assignment_mismatch")
+    def validate_against(self, *, material_locators: Collection[str]) -> None:
+        """Bind offered locators without judging the proposed story."""
         groups = [request.material_refs for request in self.research_requests]
         if self.plan:
             groups += [self.plan.opening.material_refs] + [act.material_refs for act in self.plan.acts]
