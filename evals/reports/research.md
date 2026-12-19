@@ -189,8 +189,40 @@ eight stayed identical and the fact preview also gained the citation rule.
 The opening planner request still differs from `dcb9c71b` only in tools and
 run metadata. Offline tests covered both provider formats, factual rechecks,
 a restart with a real PostgreSQL index and pagination of 100 grouped
-originals. No model calls, prompt overrides or manual output edits. Effects
-on live search choices and costs remain unmeasured.
+originals. This check used no model calls, prompt overrides or manual edits.
+
+### First plan with reading links, 20 December
+
+Run `b714dd8b` at `0e3b0ca3` used the same hour brief, Gemini packet and
+model profiles as `dcb9c71b`. A clean store excluded prior follow-ups.
+Only tool declarations and identifiers changed in the submitted opening
+request. The production `plan` stage completed, including its first notes
+save. The earlier refusal did not recur. Its cause remains unknown.
+
+Of 39 source reads, 23 opened a document, 12 followed search hits and
+four followed adjacent pages. All 12 hits came from earlier turns and
+their previews appeared in the returned text. No invalid links. Two
+documents (S29 and S50) contained only access challenges. The opening
+Moche example came from a search for Kinsey survey data that matched an
+image credit. Useful navigation and relevance are separate questions.
+
+Compare the **first** plan of `d0e04218` before review. This time the
+planner followed a hit in S47 to Cahill's comparison of two illustrations
+of the same scene. China gained five minutes. The two closing US acts
+still take 16 minutes, down from 17. Lewinsky's own accounts from 2014
+and 2018 now close the story. Rome still allocates three of five beats
+to one Catullus poem. Nine acts total 55–64 minutes on paper.
+
+The 17 model calls cost $0.893245 and three Exa Low reports cost $0.085.
+The earlier first plan cost $1.242025 including four reports. The planner
+instructions and context accounting also differed from that completed
+run. One comparison cannot establish a cost improvement.
+
+No prompt overrides, manual edits or downstream stages. The local runner
+attempted to mark a pause after the first plan. That marker requires
+editorial clearance. Exporting the completed journal entry reproduced
+the model output after resolving section references. For first-plan-only
+runs export that entry directly and leave clearance unset.
 
 ## Missing findings
 
