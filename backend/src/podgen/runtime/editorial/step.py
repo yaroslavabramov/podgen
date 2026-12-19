@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError, RunFailure
 from podgen.runtime.editorial.profiles import stage_assignment
-from podgen.runtime.editorial.turns import StageCompletion, attempt_usage, prior_attempt_usage
+from podgen.runtime.editorial.turns import attempt_usage, prior_attempt_usage
 from podgen.runtime.editorial.workflow import RoleOutputError
 
 INVALID = (RoleOutputError, ValidationError, ValueError, ContractError, RunFailure)
@@ -35,10 +35,19 @@ class StageResult:
         return self.record["output"]
 
 
-def _rejection(error):
-    if isinstance(error, RoleOutputError):
-        return dict(details=error.details)
-    return dict(code=getattr(error, "code", None) or str(error))
+def _reject(journal, invocation, pending, error):
+    details = (
+        dict(details=error.details)
+        if isinstance(error, RoleOutputError)
+        else dict(code=getattr(error, "code", None) or str(error))
+    )
+    phase = pending or journal.publication(invocation)
+    phase.event("output_validation_error", data=details)
+    code = details.get("code")
+    phase.transition(
+        "validation_failed", failure_code=code if code and code.isidentifier() else "invalid_output"
+    )
+    return phase.commit()
 
 
 @dataclass
@@ -54,7 +63,8 @@ class RoleStep:
     parse: Callable
     # invocation -> repaired invocation, or None when no repair applies.
     repair: Callable | None = None
-    # (invocation, raw, prior usage, completion, profile) -> raw; pauses the run on a writer's material request.
+    # (invocation, raw, prior usage, profile, pending write) -> raw; pauses the run on a writer's
+    # material request after committing the pending write, whose usage the pause reads.
     material: Callable | None = None
     # error -> failure code raised when output stays invalid.
     failure: Callable = lambda error: getattr(error, "code", "role_output_validation_failed")
@@ -72,29 +82,27 @@ def run(step, *, journal, gateway, generation, command, manifest, totals, guard)
     record = None
     while invocation["status"] != "completed":
         prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
-        completion = StageCompletion(journal, invocation)
-        raw = gateway.invoke(
+        raw, pending = gateway.call(
             invocation,
             profile,
             limits=command.limits,
             totals={key: totals[key] + prior[key] for key in ("input", "output")},
             guard=guard,
             manifest_snapshot=manifest,
-            completion=completion,
         )
         try:
             if step.material is not None:
-                raw = step.material(invocation, raw, prior, completion, profile)
+                raw = step.material(invocation, raw, prior, profile, pending)
             record = step.parse(invocation, raw)
         except INVALID as error:
-            invocation = completion.reject(**_rejection(error))
+            invocation = _reject(journal, invocation, pending, error)
             if step.repair is not None and (repaired := step.repair(invocation)) is not None:
                 invocation = repaired
                 continue
             raise RunFailure(
                 step.failure(error), run_id=command.run_id, invocation_id=invocation["invocation_id"]
             ) from None
-        invocation = completion.accept(record)
+        invocation = journal.complete(record, response=pending)
     if record is None:
         record = journal.output(invocation)
     prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)

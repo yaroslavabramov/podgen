@@ -83,9 +83,26 @@ class ModelGateway:
             fault.code, run_id=invocation["run_id"], invocation_id=invocation["invocation_id"]
         ) from None
 
-    def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None, completion=None):
+    def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None):
+        text, pending = self.call(
+            invocation,
+            profile,
+            limits=limits,
+            totals=totals,
+            guard=guard,
+            manifest_snapshot=manifest_snapshot,
+        )
+        if pending is not None:
+            pending.commit()
+        return text
+
+    def call(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None):
+        """Return the model's text and, after tool turns, the final turn's write still to commit.
+
+        The caller commits that write together with its acceptance or rejection of the text.
+        """
         if invocation["status"] == "completed":
-            return json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False)
+            return json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False), None
 
         manifest_snapshot = (
             manifest_snapshot
@@ -109,14 +126,10 @@ class ModelGateway:
                     guard=guard,
                     manifest_snapshot=manifest_snapshot,
                 )
-                if completion is not None:
-                    completion.response = response
-                elif response is not None:
-                    response.commit()
-                return text
+                return text, response
             except ContractError as error:
                 self._fail(invocation, error.code, status="validation_failed")
-        return self.invoke_once(
+        text = self.invoke_once(
             invocation,
             profile,
             limits=limits,
@@ -125,6 +138,7 @@ class ModelGateway:
             request_snapshot=self.journal.execution.take_first_start(invocation),
             manifest_snapshot=manifest_snapshot,
         )
+        return text, None
 
     def invoke_once(
         self,

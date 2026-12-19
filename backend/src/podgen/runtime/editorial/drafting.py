@@ -245,13 +245,14 @@ def script_content(record, speaker_labels):
 def material_handler(journal, command, manifest, *, script_ref, script, totals, terminal_cut=False):
     """Pause the run when the writer asks for material instead of returning a script."""
 
-    def handle(invocation, raw, prior, completion, profile):
+    def handle(invocation, raw, prior, profile, pending):
         raw = unwrap(raw, invocation["stage"], manifest.get("role_projection_version"))
         if not isinstance(raw, MaterialRequest):
             return raw
         if terminal_cut:
             raise ValueError("terminal_cut_requires_delete_or_decline")
-        completion.persist()
+        if pending is not None:
+            pending.commit()
         pause(
             journal,
             command,

@@ -606,32 +606,6 @@ def final_response(journal, root, turn, usage):
     return phase
 
 
-class StageCompletion:
-    """One invocation, scoped to its caller's validation of the returned text."""
-
-    def __init__(self, journal, invocation):
-        self.journal, self.invocation = journal, invocation
-        self.response = None
-
-    def accept(self, record):
-        return self.journal.complete(record, response=self.response)
-
-    def reject(self, **details):
-        phase = self.response or self.journal.publication(self.invocation)
-        phase.event("output_validation_error", data=details)
-        code = details.get("code")
-        phase.transition(
-            "validation_failed", failure_code=code if code and code.isidentifier() else "invalid_output"
-        )
-        return phase.commit()
-
-    def persist(self):
-        # A material request reads the saved usage before preparing its outcome.
-        if self.response is not None:
-            self.response.commit()
-            self.response = None
-
-
 def complete(journal, payload, reference, response):
     invocation = dict(
         run_id=UUID(payload["run_id"]), invocation_id=UUID(payload["invocation_id"]), stage=payload["stage"]

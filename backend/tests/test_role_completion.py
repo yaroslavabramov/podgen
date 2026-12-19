@@ -6,7 +6,8 @@ from types import SimpleNamespace
 import podgen.runtime.editorial.turns as model_turns
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.turns import StageCompletion, final_response
+from podgen.runtime.editorial.step import _reject
+from podgen.runtime.editorial.turns import final_response
 from podgen.runtime.models.contracts import WireReply
 from tests.support.model_step_publication import run, setup
 from tests.support.source_tool_runtime import final
@@ -37,11 +38,10 @@ def test_validation_failure_preserves_paid_turn_and_archives_the_rejected_reply_
         manifest_snapshot=manifest,
     )
     before = journal.execution.current_head(root["run_id"])
-    result = StageCompletion(journal, root)
-    result.response = final_response(
+    pending = final_response(
         journal, root, model_turns.rows(journal, root)[0], dict(input=100, known_output=10, unknown=False)
     )
-    result.reject(code="invalid_role_output")
+    _reject(journal, root, pending, ValueError("invalid_role_output"))
     cold = WritingJournal(repo, scope[0])
     after = cold.execution.current_head(root["run_id"])
     assert after["revision"] == before["revision"] + 1

@@ -108,7 +108,7 @@ class Journal:
 
 
 class CaptureGateway:
-    def invoke(self, *args, **kwargs):
+    def call(self, *args, **kwargs):
         raise Captured()
 
 

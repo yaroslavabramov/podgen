@@ -30,20 +30,14 @@ def test_reading_exceeds_old_turn_and_call_limits_and_recovers_final_publication
         gateway = ModelGateway(
             journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
         )
-        from podgen.runtime.editorial.turns import StageCompletion
-
-        pending = StageCompletion(journal, journal.root)
-        assert (
-            gateway.invoke(
-                journal.root.copy(),
-                profile,
-                limits=limits,
-                totals=dict(input=0, output=0),
-                guard=lambda: None,
-                completion=pending,
-            )
-            == '{"answer":"done"}'
+        text, _ = gateway.call(
+            journal.root.copy(),
+            profile,
+            limits=limits,
+            totals=dict(input=0, output=0),
+            guard=lambda: None,
         )
+        assert text == '{"answer":"done"}'
         assert len(corpus.calls) == 26 and len(sent) == 27
         # Lose the pending role publication, keeping the committed provider reply.
         assert journal.root["status"] == "tool_running" and "response_record_id" not in journal.root
