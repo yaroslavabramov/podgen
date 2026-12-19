@@ -82,7 +82,6 @@ def order(generation, project, config):
     release = dict(
         compiler=COMPILER_VERSION,
         behavior=behavior.name,
-        projection=behavior.projection,
         prompt_cache=behavior.prompt_cache_layout,
         tools=digest(source_tool_contract.create(behavior)) if not config.hosts else None,
         prompts=prompts(config),

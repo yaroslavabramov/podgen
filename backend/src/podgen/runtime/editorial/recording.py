@@ -19,7 +19,6 @@ from podgen.runtime.requests.compiler import COMPILER_VERSION, validate_profile
 from podgen.runtime.requests.research_annex import attach as attach_annex
 from podgen.writing import story_planning
 from podgen.writing.model_references import run_references
-from podgen.writing.projection_versions import manifest_version
 from podgen.writing.projections import role_payload
 from podgen.writing.recording import (
     END,
@@ -176,11 +175,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     navigation = source_tool_contract.catalog_view(tools, recording=True)
     restore_annex(journal, command.run_id, materials, manifest)
     teller_base = role_payload(
-        "draft",
-        materials,
-        projection_version=manifest_version(manifest),
-        approved_plan=teller_plan(plan),
-        research_navigation=navigation,
+        "draft", materials, approved_plan=teller_plan(plan), research_navigation=navigation
     )
     if story_planning.from_manifest(manifest):
         # A story plan describes its narrator, not these hosts; who they are comes from `hosts`.
@@ -232,8 +227,6 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             recording=KEY,
             role_input_contract=command.input_contract,
         )
-        if "role_projection_version" in manifest:
-            context["role_projection_version"] = manifest["role_projection_version"]
         if own_plan is not None:
             context.update(
                 accepted_plan_ref=own_plan["accepted_plan_ref"],

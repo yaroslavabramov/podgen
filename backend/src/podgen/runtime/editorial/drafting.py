@@ -29,7 +29,6 @@ from podgen.writing import prompt_cache, story_planning
 from podgen.writing.author_reply import MaterialRequest, offered
 from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import CATALOG_KEY, run_references
-from podgen.writing.projection_versions import manifest_version
 from podgen.writing.roles import WriteOutput
 
 
@@ -66,8 +65,8 @@ class NeedsWritingMaterial(Exception):
         self.result = result
 
 
-def unwrap(raw, stage, projection):
-    if not offered(stage, projection):
+def unwrap(raw, stage):
+    if not offered(stage):
         return raw
     try:
         data = load_unique_json(raw)
@@ -246,7 +245,7 @@ def material_handler(journal, command, manifest, *, script_ref, script, totals, 
     """Pause the run when the writer asks for material instead of returning a script."""
 
     def handle(invocation, raw, prior, profile, pending):
-        raw = unwrap(raw, invocation["stage"], manifest.get("role_projection_version"))
+        raw = unwrap(raw, invocation["stage"])
         if not isinstance(raw, MaterialRequest):
             return raw
         if terminal_cut:
@@ -304,7 +303,6 @@ def execute_stage(
         draft_ref=records.get("draft"),
         feedback_ref=None,
         role_input_contract=command.input_contract,
-        role_projection_version=manifest["role_projection_version"],
     )
     if own_plan is not None:
         context.update(
@@ -328,7 +326,6 @@ def execute_stage(
             materials,
             instructions,
             manifest["response_schemas"][stage],
-            projection_version=manifest_version(manifest),
             reference_catalog=references,
             prompt_cache_layout=prompt_cache.from_manifest(manifest),
             source_tool_contract=contract,

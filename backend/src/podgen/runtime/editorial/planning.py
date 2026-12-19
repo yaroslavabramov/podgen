@@ -38,7 +38,6 @@ from podgen.writing.plan_editing.recheck import comparison, verify_review, wire_
 from podgen.writing.plan_targets import allowed_review_targets
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_versions import planning_snapshot
-from podgen.writing.projection_versions import CURRENT, manifest_version
 
 
 def request(run_id, stage, profile, language, candidate, instructions, schema, inputs, references, policy):
@@ -210,8 +209,7 @@ def interpret_response(stage, reply, command, manifest, materials, references, c
     output = references.translate(wire_output, inbound=True) if references else wire_output
     if stage in (*BLIND, *JUDGMENT) or (stage == POLISH and output.get("complete") is False):
         return wire_output, output
-    projection = manifest_version(manifest)
-    model = output_model(stage, projection_version=projection)
+    model = output_model(stage)
     wire = model.model_validate(wire_output)
     parsed = model.model_validate(output) if references else wire
     if command.plan_editorial_policy and stage in ORDINARY and parsed.decision == "revise":
@@ -223,15 +221,14 @@ def interpret_response(stage, reply, command, manifest, materials, references, c
         materials.material_catalog,
         candidate,
         story_planning.speaker_labels(materials.speaker_labels, story_planning.from_manifest(manifest)),
-        projection_version=projection,
     )
     return wire.model_dump(mode="json"), parsed.model_dump(mode="json")
 
 
-def validate_planning(parsed, stage, catalog, candidate, speakers, *, projection_version=CURRENT):
+def validate_planning(parsed, stage, catalog, candidate, speakers):
     if stage.startswith("plan-review"):
         parsed.validate_against(
-            planning_snapshot(candidate_view(candidate, projection_version=projection_version)),
+            planning_snapshot(candidate_view(candidate)),
             material_locators=catalog,
         )
     else:
@@ -305,8 +302,6 @@ def execute_planning_stage(
         context["plan_editing"] = {"dependencies": dependencies or {}, "input_hash": digest(editorial_inputs)}
     if command.input_contract == "editorial-role-packets/1":
         context["role_input_contract"] = command.input_contract
-        if "role_projection_version" in manifest:
-            context["role_projection_version"] = manifest["role_projection_version"]
     if references is not None:
         context[CATALOG_KEY] = references.as_payload()
 
@@ -335,7 +330,6 @@ def execute_planning_stage(
                 materials,
                 instructions,
                 schema,
-                projection_version=manifest_version(manifest),
                 reference_catalog=references,
                 prompt_cache_layout=prompt_cache.from_manifest(manifest),
                 story_planning=story_planning.from_manifest(manifest),

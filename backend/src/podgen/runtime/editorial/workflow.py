@@ -17,7 +17,6 @@ from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_schema import planning_schema
 from podgen.writing.planning_v9 import describe_plan, describe_review
 from podgen.writing.planning_versions import planning_model
-from podgen.writing.projection_versions import CURRENT, validate_version
 from podgen.writing.reading_audit.registry import model as audit_model
 from podgen.writing.reading_audit.registry import schema as audit_schema
 from podgen.writing.research_materials.schemas import adapt
@@ -179,17 +178,13 @@ def profile_for(command, stage):
     )
 
 
-def output_model(
-    stage,
-    *,
-    projection_version=CURRENT,
-):
+def output_model(stage):
 
     if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_model(stage)
     stage = base_stage(stage)
     if stage.startswith("plan"):
-        return PlanReviewOutput if stage.startswith("plan-review") else planning_model(projection_version)
+        return PlanReviewOutput if stage.startswith("plan-review") else planning_model()
     return WriteOutput
 
 
@@ -218,18 +213,12 @@ DESCRIPTIONS = {
 }
 
 
-def response_schema(
-    stage,
-    input_contract,
-    *,
-    projection_version=CURRENT,
-):
+def response_schema(stage, input_contract):
 
     if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_schema(stage)
-    schema = output_model(stage, projection_version=projection_version).model_json_schema()
+    schema = output_model(stage).model_json_schema()
     schema = planning_schema(schema)
-    validate_version(projection_version)
     definitions = schema.get("$defs", {})
     if "PlanningAct" in definitions:
         definitions["PlanningAct"]["properties"]["act_id"]["description"] = "Short local act label."

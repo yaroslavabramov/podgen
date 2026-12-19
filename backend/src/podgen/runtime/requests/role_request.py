@@ -3,7 +3,6 @@
 from podgen.writing import prompt_cache
 from podgen.writing.author_reply import offered, wire_schema
 from podgen.writing.model_references import bind_schema, preview_references
-from podgen.writing.projection_versions import CURRENT
 from podgen.writing.projections import role_payload, validate_model_content
 
 from .compiler import response_request
@@ -18,7 +17,6 @@ def compile_role_request(
     instructions,
     schema,
     *,
-    projection_version=CURRENT,
     reference_catalog=None,
     prompt_cache_layout=None,
     source_tool_contract=None,
@@ -26,15 +24,9 @@ def compile_role_request(
     plan_revision_check=None,
     **inputs,
 ):
-    prompt_cache.validate(prompt_cache_layout, projection_version)
+    prompt_cache.validate(prompt_cache_layout)
     navigation = catalog_view(source_tool_contract)
-    payload = role_payload(
-        stage,
-        materials,
-        projection_version=projection_version,
-        research_navigation=navigation,
-        **inputs,
-    )
+    payload = role_payload(stage, materials, research_navigation=navigation, **inputs)
     if navigation and stage == "draft":
         from .research_annex import attach as attach_annex
 
@@ -46,7 +38,7 @@ def compile_role_request(
         )
     if navigation:
         payload["research_results"] = dict(tool="list_research_results", offset=0, version=None)
-    references = reference_catalog or preview_references(materials, projection_version)
+    references = reference_catalog or preview_references(materials)
     if references is not None:
         payload = references.translate(payload)
         schema = bind_schema(schema, references)
@@ -54,7 +46,7 @@ def compile_role_request(
         from podgen.writing.plan_editing.recheck import wire_comparison
 
         payload["revision_check"] = wire_comparison(plan_revision_check, references)
-    if offered(stage, projection_version):
+    if offered(stage):
         schema = wire_schema(schema, speaker_labels=materials.speaker_labels)
     validate_model_content(dict(instructions=instructions, schema=schema))
     body = response_request(
@@ -131,11 +123,11 @@ def compile_reading_request(
             reading_audit_context,
             dialogue=inputs.get("revision_context_contract") == DIALOGUE_VERSION,
         )
-    references = reference_catalog or preview_references(materials, inputs.get("projection_version", CURRENT))
+    references = reference_catalog or preview_references(materials)
     if references is not None:
         payload = references.translate(payload)
         schema = bind_schema(schema, references)
-    if offered(stage, inputs.get("projection_version", CURRENT)):
+    if offered(stage):
         schema = wire_schema(schema, speaker_labels=materials.speaker_labels)
     from podgen.writing.story_views import selected_labels
 

@@ -7,7 +7,6 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
 
 from .card_catalog import catalog
-from .projection_versions import manifest_version
 
 CATALOG_KEY = "model_material_references"
 REFERENCE_LISTS = {"material_refs", "support_labels", "supports", "material_catalog"}
@@ -102,7 +101,7 @@ class ModelReferences:
         return walk(value)
 
 
-def preview_references(materials, projection_version):
+def preview_references(materials):
     if getattr(materials, "packet", None) is not None and materials.packet.contract in (
         "editorial-input/2",
         "research-editorial-input/1",
@@ -115,7 +114,7 @@ def run_references(materials, manifest):
     from .research_materials.pinning import validate
 
     validate(materials, manifest)
-    expected = preview_references(materials, manifest_version(manifest))
+    expected = preview_references(materials)
     if expected is None:
         if CATALOG_KEY in manifest:
             raise ContractError("unexpected_model_material_catalog")

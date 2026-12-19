@@ -120,7 +120,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         )
         else None
     )
-    references = preview_references(materials, behavior.projection)
+    references = preview_references(materials)
     tools = source_tool_contract.create(behavior, materials) if editorial else None
     from podgen.runtime.models.provider_contracts import KEY as PROVIDER_KEY
     from podgen.runtime.models.provider_contracts import contract as provider_contract
@@ -167,13 +167,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         ):
             source_variants[stage] = pin_source_instructions(behavior, role, materials.format, instructions)
         templates[stage] = instructions
-        schemas[stage] = stage_schema(
-            command,
-            materials,
-            stage,
-            references,
-            projection_version=behavior.projection,
-        )
+        schemas[stage] = stage_schema(command, materials, stage, references)
     recording_roles = ()
     if command.recording is not None:
         recording_roles = tuple(prompt_roles())
@@ -254,10 +248,9 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     manifest["fact_review_schema_version"] = behavior.fact_schema
     manifest["revision_response_schemas"] = revision_schemas(prompt_cache_layout=cache_layout)
     if command.input_contract == "editorial-role-packets/1":
-        manifest["role_projection_version"] = behavior.projection
         if cache_layout:
             manifest[prompt_cache.KEY] = cache_layout
-        if offered("draft", behavior.projection):
+        if offered("draft"):
             manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
     saved = journal.create_run(command, manifest)
     if assignments is not None and saved is manifest:

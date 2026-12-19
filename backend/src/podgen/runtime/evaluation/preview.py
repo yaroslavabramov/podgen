@@ -8,7 +8,6 @@ from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.role_request import compile_role_request
 from podgen.writing import story_planning
 from podgen.writing.behavior import resolve_behavior
-from podgen.writing.projection_versions import manifest_version
 from podgen.writing.prompts.snapshot import instruction_snapshot
 from podgen.writing.research_materials.pinning import role_instructions
 from podgen.writing.revision import verification
@@ -62,7 +61,6 @@ def preview_request(
     )
     if behavior:
         behavior.validate_model(stage, profile)
-    projection = manifest_version(snapshot.manifest) if snapshot else behavior.projection
     if snapshot:
         from podgen.runtime.models.provider_contracts import validate as validate_provider_contract
         from podgen.runtime.models.reader_transport import for_stage
@@ -78,21 +76,14 @@ def preview_request(
         inputs["approved_plan"] = snapshot.fact_plan
     from .plan_editing.preview import preview as plan_preview
 
-    edited = plan_preview(
-        run_id, stage, profile, materials, snapshot, behavior, projection, inputs, messages_tool_policy
-    )
+    edited = plan_preview(run_id, stage, profile, materials, snapshot, behavior, inputs, messages_tool_policy)
     if edited is not None:
         return edited
     validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
     verification_pin = snapshot.manifest.get(verification.KEY) if snapshot else behavior.verification
     story = story_planning.from_manifest(snapshot.manifest) if snapshot else behavior.story_planning
     validate_preview_snapshots(
-        stage,
-        materials,
-        inputs,
-        projection_version=projection,
-        revision_verification_contract=verification_pin,
-        story_planning=story,
+        stage, materials, inputs, revision_verification_contract=verification_pin, story_planning=story
     )
     validate_continuation_preview(stage, snapshot, inputs)
     inputs = {key: value for key, value in inputs.items() if value is not None}
@@ -103,7 +94,6 @@ def preview_request(
         materials=materials,
         snapshot=snapshot,
         behavior=behavior,
-        projection=projection,
         tools=tools,
         messages_tool_policy=messages_tool_policy,
         verification_pin=verification_pin,

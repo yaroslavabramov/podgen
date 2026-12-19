@@ -7,7 +7,6 @@ from podgen.domain.errors import ContractError
 from . import fact_context
 from .craft_reference import attach_reference
 from .duration_views import duration_context, pace_acts
-from .projection_versions import CURRENT
 from .projections import (
     assignment_view,
     attach_author_support,
@@ -21,7 +20,7 @@ from .revision.frame import frame_view
 from .story_views import selected_labels
 
 
-def reading_audience(assignment, manifest=None, *, projection_version=CURRENT):
+def reading_audience(assignment, manifest=None):
     if manifest is not None and "reading_audience" in manifest:
         return manifest["reading_audience"]
     if manifest is None:
@@ -39,7 +38,6 @@ def reading_payload(
     readings=None,
     decision=None,
     approved_plan=None,
-    projection_version=CURRENT,
     craft_reference=None,
     revision_operation=None,
     composition=None,
@@ -47,11 +45,11 @@ def reading_payload(
     prompt_cache_layout=None,
     research_navigation=None,
 ):
-    validate_cache_layout(prompt_cache_layout, projection_version)
+    validate_cache_layout(prompt_cache_layout)
     packet = materials.packet
     payload = dict(
         script=indexed_draft(script),
-        audience=audience or reading_audience(packet.assignment, projection_version=projection_version),
+        audience=audience or reading_audience(packet.assignment),
         format=materials.format,
         genre=packet.assignment.genre or "podcast",
         output_language=materials.output_language,
@@ -129,7 +127,6 @@ def reading_payload(
             research_materials=materials,
             research_navigation=research_navigation,
             selected=selected,
-            projection_version=projection_version,
         )
         from .source_handoff import attach_task_passages
 

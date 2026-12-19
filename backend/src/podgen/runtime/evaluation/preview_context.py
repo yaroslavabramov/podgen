@@ -27,7 +27,6 @@ class PreviewContext:
     materials: ResearchMaterials
     snapshot: PreviewSnapshot | None
     behavior: BehaviorProfile | None
-    projection: str
     tools: dict | None
     messages_tool_policy: str | None
     verification_pin: str | None
@@ -58,7 +57,6 @@ class PreviewContext:
             current = behavior.craft(materials.output_language)
             reference = current["text"] if current is not None else None
         return dict(
-            projection_version=self.projection,
             reference_catalog=self.references(),
             source_tool_contract=self.tools,
             messages_tool_policy=self.messages_tool_policy,
@@ -75,9 +73,5 @@ class PreviewContext:
         return research_schema(
             materials,
             stage,
-            response_schema(
-                stage,
-                CONTRACT,
-                projection_version=self.projection,
-            ),
+            response_schema(stage, CONTRACT),
         )

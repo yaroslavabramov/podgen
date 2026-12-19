@@ -205,13 +205,13 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
 
 
 def test_old_manifest_snapshot_keeps_legacy_policy_and_new_preview_uses_current():
+
     from podgen.runtime.evaluation.preview import preview_request
     from podgen.runtime.evaluation.preview_snapshot import PreviewSnapshot
     from podgen.runtime.models.provider_contracts import TOOL_POLICY, contract
     from podgen.runtime.requests.source_tool_contract import create
     from podgen.writing.author_reply import contract_pin
     from podgen.writing.model_references import CATALOG_KEY, preview_references
-    from podgen.writing.projection_versions import V9
     from podgen.writing.research_materials.pinning import pin
     from podgen.writing.roles import WriteOutput
     from tests.support.research_navigation_contract import _plan, research_materials
@@ -224,13 +224,12 @@ def test_old_manifest_snapshot_keeps_legacy_policy_and_new_preview_uses_current(
     manifest = dict(
         behavior_profile="production/1",
         author_plan_handoff="approved-story/1",
-        role_projection_version=V9,
         response_schemas={"draft": WriteOutput.model_json_schema()},
         provider_contracts={"draft": provider_contract},
         source_tool_contract=create(SimpleNamespace(name="production/1"), materials),
         research_material_contract=pin(materials),
     )
-    manifest[CATALOG_KEY] = preview_references(materials, V9).as_payload()
+    manifest[CATALOG_KEY] = preview_references(materials).as_payload()
     manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
     snapshot = PreviewSnapshot(manifest, "Pinned English literary instructions.")
     legacy = preview_request(

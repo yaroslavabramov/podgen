@@ -576,13 +576,7 @@ def prepare(
     composition = _composition(journal, source, script)
     questions = (composition or {}).get("unresolved_questions")
     if questions is None:
-        questions = (
-            editorial_frame(approved_plan, projection_version=manifest["role_projection_version"])[
-                "unresolved_questions"
-            ]
-            if approved_plan
-            else []
-        )
+        questions = editorial_frame(approved_plan)["unresolved_questions"] if approved_plan else []
 
     selection = operation(
         script,

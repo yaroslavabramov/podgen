@@ -14,7 +14,6 @@ from podgen.runtime.editorial.contracts import WritingRunCommand
 from podgen.runtime.editorial.inputs import EditorialMaterials
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.model_references import preview_references
-from podgen.writing.projection_versions import V9
 from tests.support.editorial_independence import payload
 from tests.support.source_passage_handoff import current_materials, selected_plan
 from tests.support.v5_role_wire import fixture
@@ -206,7 +205,7 @@ def release(monkeypatch, materials, profile):
 
 def assert_sources(body, materials, selected):
     actual = {card["card_id"]: card for card in payload(body)["support"]}
-    refs = preview_references(materials, V9)
+    refs = preview_references(materials)
     documents = {doc.key: doc for doc in materials.packet.documents}
     aliases = dict(zip(refs.card_ids, refs.aliases, strict=True))
     expected = {

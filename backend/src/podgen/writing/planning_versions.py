@@ -1,13 +1,11 @@
 """Explicit model-facing planning versions and shape-based lossless snapshot validation."""
 
 from .planning_roles import PlanningOutput
-from .projection_versions import validate_version
 
 
-def planning_model(projection_version):
+def planning_model():
     from .planning_v9 import PlanningOutputV9
 
-    validate_version(projection_version)
     return PlanningOutputV9
 
 

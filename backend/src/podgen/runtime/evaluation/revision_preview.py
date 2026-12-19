@@ -5,7 +5,6 @@ from dataclasses import dataclass
 import podgen.runtime.editorial.outcome as script_revision
 from podgen.domain.errors import Conflict, ContractError
 from podgen.writing import prompt_cache
-from podgen.writing.projection_versions import V9
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
 
@@ -45,7 +44,6 @@ def prepare(
         if prompt_cache_layout is not None:
             manifest.update(
                 behavior_profile="production/1",
-                role_projection_version=V9,
                 **{prompt_cache.KEY: prompt_cache_layout},
             )
     context = revision_context_from_manifest(manifest) if snapshot else revision_context_contract

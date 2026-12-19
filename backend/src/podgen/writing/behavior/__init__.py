@@ -7,7 +7,6 @@ from importlib.resources import files
 from typing import Literal
 
 from podgen.domain.errors import ContractError
-from podgen.writing.projection_versions import V9
 from podgen.writing.prompts import load_role
 from podgen.writing.prompts.composition import read
 
@@ -24,7 +23,6 @@ class BehaviorProfile:
     resources: Mapping
     revision_context: str | None
     reader_schema: str
-    projection: str = V9
 
     @property
     def fact_schema(self):

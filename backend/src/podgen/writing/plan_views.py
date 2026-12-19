@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 
-def candidate_view(candidate, *, projection_version):
+def candidate_view(candidate):
     view = deepcopy(candidate)
     view.pop("limitations", None)
     plan = view.get("plan")

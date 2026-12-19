@@ -39,7 +39,7 @@ def attach(snapshot, journal, generation, run_id, stage):
     )
 
 
-def preview(run_id, stage, profile, materials, snapshot, behavior, projection, inputs, policy):
+def preview(run_id, stage, profile, materials, snapshot, behavior, inputs, policy):
     if snapshot and snapshot.plan_editorial_request is not None:
         validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
         if (
@@ -53,14 +53,8 @@ def preview(run_id, stage, profile, materials, snapshot, behavior, projection, i
             raise ContractError("preview_stage_not_in_frozen_workflow")
         validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
         story = story_planning.from_manifest(snapshot.manifest) if snapshot else behavior.story_planning
-        validate_preview_snapshots(
-            stage, materials, inputs, projection_version=projection, story_planning=story
-        )
-        refs = (
-            run_references(materials, snapshot.manifest)
-            if snapshot
-            else preview_references(materials, projection)
-        )
+        validate_preview_snapshots(stage, materials, inputs, story_planning=story)
+        refs = run_references(materials, snapshot.manifest) if snapshot else preview_references(materials)
         instructions = snapshot.instructions if snapshot else contract.instructions(stage, "")
         schema = snapshot.manifest["response_schemas"][stage] if snapshot else contract.schema(stage, None)
         return request(

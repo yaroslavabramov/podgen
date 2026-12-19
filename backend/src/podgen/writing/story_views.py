@@ -5,7 +5,6 @@ from copy import deepcopy
 from podgen.domain.errors import ContractError
 
 from .card_catalog import catalog
-from .projection_versions import CURRENT
 
 
 def selected_labels(plan, packet):
@@ -24,7 +23,7 @@ def selected_labels(plan, packet):
     return set(refs)
 
 
-def narrative_decisions(plan, *, projection_version=CURRENT):
+def narrative_decisions(plan):
     source = plan["plan"]
     if source is None:
         raise ContractError("writing_plan_required")
@@ -84,7 +83,7 @@ def story_intent(plan):
     )
 
 
-def editorial_frame(plan, *, projection_version=CURRENT):
+def editorial_frame(plan):
     if plan is None or plan.get("plan") is None:
         raise ContractError("writing_plan_required")
     body = plan["plan"]

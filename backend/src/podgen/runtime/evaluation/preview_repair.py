@@ -39,7 +39,7 @@ def compile_repair(context: PreviewContext, inputs):
     model = AnchorChoices
     role_stage = "fact-review" if fact else "review"
     name = "anchor_choices"
-    references = context.references() if snapshot else preview_references(materials, context.projection)
+    references = context.references() if snapshot else preview_references(materials)
     if references is not None:
         payload = references.translate(payload)
     schema = model.model_json_schema()

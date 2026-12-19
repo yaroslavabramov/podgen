@@ -134,7 +134,6 @@ class Commission:
         source, manifest, command = self.source, self.manifest, self.command
         context = dict(
             review_workflow=VERSION,
-            role_projection_version=manifest["role_projection_version"],
             role_input_contract=command.input_contract,
             script_ref=source.script_ref,
             script_hash=digest(source.script),
@@ -176,7 +175,6 @@ class Commission:
             readings=source.readings,
             decision=source.decision,
             approved_plan=source.approved_plan,
-            projection_version=manifest["role_projection_version"],
             reference_catalog=self.references,
             prompt_cache_layout=prompt_cache.from_manifest(manifest),
             source_tool_contract=contract,
@@ -186,7 +184,7 @@ class Commission:
             revision_context_contract=revision_context_from_manifest(manifest),
             reading_audit_context=self.audit.view if self.audit is not None else None,
             craft_reference=pinned_reference(manifest),
-            **(revision.inputs if revision else {}),
+            **revision.inputs if revision else {},
         )
 
     def _parse(self, invocation, raw):

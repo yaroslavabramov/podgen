@@ -2,22 +2,20 @@
 
 from podgen.domain.errors import ContractError
 
-from .projection_versions import V9, manifest_version
-
 KEY = "prompt_cache_layout"
 VERSION = "stable-role-prefix/1"
 RESEARCH_VERSION = "research-role-prefix/2"
 VERSIONS = (VERSION, RESEARCH_VERSION)
 
 
-def validate(value, projection=V9):
-    if value is not None and (value not in VERSIONS or projection != V9):
+def validate(value):
+    if value is not None and value not in VERSIONS:
         raise ContractError("unsupported_prompt_cache_layout")
     return value
 
 
 def from_manifest(manifest):
-    value = validate(manifest.get(KEY), manifest_version(manifest))
+    value = validate(manifest.get(KEY))
     if value is not None and manifest.get("behavior_profile") != "production/1":
         raise ContractError("unsupported_prompt_cache_layout")
     return value

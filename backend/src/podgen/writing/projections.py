@@ -14,7 +14,6 @@ from .packet_views import assignment_view as assignment_view
 from .packet_views import evidence_view as evidence_view
 from .packet_views import validate_model_content as validate_model_content
 from .plan_views import candidate_view
-from .projection_versions import CURRENT, validate_version
 from .source_passages import card_source_passages
 from .story_views import selected_labels
 
@@ -56,7 +55,7 @@ def knowledge_view(packet, *, labels, selected=None):
     return cards
 
 
-def creative_knowledge_view(packet, *, labels, selected=None, projection_version=None):
+def creative_knowledge_view(packet, *, labels, selected=None):
     documents = {doc.key: doc for doc in packet.documents}
     result = []
     for card in packet.dossier.knowledge_cards:
@@ -64,10 +63,8 @@ def creative_knowledge_view(packet, *, labels, selected=None, projection_version
         if selected is not None and identity not in selected:
             continue
         value = creative_card_view(card, sources=[documents[quote.document].title for quote in card.excerpts])
-        if projection_version is not None:
-            passages = card_source_passages(card, documents)
-            if passages:
-                value["source_excerpts"] = passages
+        if passages := card_source_passages(card, documents):
+            value["source_excerpts"] = passages
         if labels:
             value["card_id" if packet.contract == "editorial-input/2" else "label"] = identity
         result.append(value)
@@ -81,7 +78,6 @@ def attach_author_support(
     *,
     draft,
     selected,
-    projection_version,
     research_materials=None,
     research_navigation=None,
 ):
@@ -92,15 +88,10 @@ def attach_author_support(
         payload["support"] = selected_sections(research_materials, selected)
         payload.update(planning_view(research_materials, navigation=research_navigation))
         return
-    payload["support"] = creative_knowledge_view(
-        packet,
-        labels=True,
-        selected=selected,
-        projection_version=projection_version,
-    )
+    payload["support"] = creative_knowledge_view(packet, labels=True, selected=selected)
 
 
-def actionable_feedback(review, *, planning=False, projection_version=CURRENT):
+def actionable_feedback(review, *, planning=False):
     result = {
         key: deepcopy(review[key])
         for key in ("findings", "research_requests", "duration_note")
@@ -129,7 +120,6 @@ def role_payload(
     stage,
     materials,
     *,
-    projection_version=CURRENT,
     craft_reference=None,
     candidate=None,
     plan_review=None,
@@ -139,7 +129,6 @@ def role_payload(
     research_navigation=None,
     story_planning=None,
 ):
-    validate_version(projection_version)
     packet = materials.packet
     payload = dict(output_language=materials.output_language)
     payload["assignment"] = assignment_view(packet)
@@ -163,12 +152,10 @@ def role_payload(
                 knowledge_cards=knowledge_view(packet, labels=True),
             )
             if stage in ("plan", "plan-revise") or stage.startswith("plan-review"):
-                payload["dossier"] = creative_dossier_view(
-                    creative_knowledge_view(packet, labels=True, projection_version=projection_version)
-                )
+                payload["dossier"] = creative_dossier_view(creative_knowledge_view(packet, labels=True))
             payload["material_catalog"] = list(materials.material_catalog)
         if candidate is not None:
-            payload["candidate_plan"] = candidate_view(candidate, projection_version=projection_version)
+            payload["candidate_plan"] = candidate_view(candidate)
         if stage.startswith("plan-review"):
             from .plan_targets import allowed_review_targets
 
@@ -177,9 +164,7 @@ def role_payload(
         if stage == "plan-revise":
             if plan_review is None:
                 raise ContractError("plan_review_required")
-            payload["revision_guidance"] = actionable_feedback(
-                plan_review, planning=True, projection_version=projection_version
-            )
+            payload["revision_guidance"] = actionable_feedback(plan_review, planning=True)
     else:
         plan = (
             approved_plan
@@ -201,7 +186,6 @@ def role_payload(
             selected=selected_labels(plan, packet),
             research_materials=materials,
             research_navigation=research_navigation,
-            projection_version=projection_version,
         )
     attach_reference(payload, stage, craft_reference)
     if packet.contract != "research-editorial-input/1":

@@ -5,7 +5,6 @@ from copy import deepcopy
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 
-from .projection_versions import V9
 from .revision.contracts import OpenResearchQuestion
 from .roles import RoleOutput
 
@@ -14,8 +13,8 @@ class MaterialRequest(RoleOutput):
     material_request: OpenResearchQuestion
 
 
-def offered(stage, projection):
-    return projection == V9 and stage in {"draft", "revise", "revise-1", "revise-2", "revise-3"}
+def offered(stage):
+    return stage in {"draft", "revise", "revise-1", "revise-2", "revise-3"}
 
 
 def wire_schema(work, *, speaker_labels=()):
@@ -55,7 +54,7 @@ def contract_pin(manifest, speaker_labels):
     stages = {
         stage: digest(wire_schema(schema, speaker_labels=speaker_labels))
         for stage, schema in manifest["response_schemas"].items()
-        if offered(stage, manifest["role_projection_version"])
+        if offered(stage)
     }
     modes = {
         mode: digest(wire_schema(schema, speaker_labels=speaker_labels))
@@ -70,7 +69,5 @@ def contract_pin(manifest, speaker_labels):
 
 
 def verify_pin(manifest, speaker_labels):
-    if manifest.get("role_projection_version") == V9 and manifest.get(
-        "writer_response_contract"
-    ) != contract_pin(manifest, speaker_labels):
+    if manifest.get("writer_response_contract") != contract_pin(manifest, speaker_labels):
         raise Conflict("author_reply_contract_changed")
