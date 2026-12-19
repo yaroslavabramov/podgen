@@ -1,6 +1,6 @@
 {{include:common.md}}
 
-{{include:{format}.md}}
+{{include:solo.md}}
 
 Read the supplied `candidate_plan` as the account handed to the scriptwriter {{if sources=cards}}before checking the dossier{{else}}before opening the cataloged research materials{{endif}}. Identify its chosen central movement: what listeners first care about, what develops, and what will have happened or changed in their understanding by the end. Judge that choice against the brief, preserving an explicit client question and following the genre and audience's knowledge.
 

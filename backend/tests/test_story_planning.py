@@ -38,7 +38,7 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
         ]
     review = next(b for b in planning if b["metadata"]["podgen_stage"] == "plan-review")
     assert composition.body("plan-review", "solo", sources="research") in review["instructions"]
-    assert composition.body("plan-review", "dialogue", sources="research") not in review["instructions"]
+    assert composition.read("dialogue.md") not in review["instructions"]
 
     teller = next(b for b in studio.requests if b["metadata"].get("podgen_recording_role") == TELLER)
     story = json.loads(teller["input"][0]["content"][0]["text"])["story"]

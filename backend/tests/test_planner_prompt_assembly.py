@@ -68,9 +68,9 @@ print(json.dumps(dossier.instructions(dossier.CURRENT)))
 def test_current_ids_hash_actual_bodies_and_planning_format_is_explicit(format):
     assembled = {stage: prompts.load_role(stage, format) for stage in STAGES}
     other = {stage: prompts.load_role(stage, "dialogue" if format == "solo" else "solo") for stage in STAGES}
-    for stage in ("plan", "plan-revise"):
+    for stage in ("plan", "plan-review", "plan-revise"):
         assert assembled[stage] == other[stage]
-    assert assembled["plan-review"] != other["plan-review"]
+    assert assembled["draft"] != other["draft"]
     for prompt in assembled.values():
         assert prompt.version == "whole-episode-a/sha256:" + hashlib.sha256(prompt.body.encode()).hexdigest()
         assert "{{include:" not in prompt.body
@@ -98,7 +98,9 @@ def test_installed_planning_content_ids_follow_actual_components(installed_packa
                 if stage == "plan"
                 else {"planner", "plan-revision"}
                 if stage == "plan-revise"
-                else {"common", format, composition.ROLES[stage]}
+                else {"common", "solo", "plan-editor"}
+                if stage == "plan-review"
+                else {"common", format, "author"}
             )
             if component in dependencies:
                 expected.add(key)
