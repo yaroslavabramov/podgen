@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from podgen.writing.prompts.text import text as prompt_text
 
@@ -12,7 +12,7 @@ VERSION = "addressed-script-revision/1"
 
 
 class Composition(RoleOutput):
-    """The working narrative choices selected with this script, not new client requirements."""
+    model_config = ConfigDict(json_schema_extra={"description": prompt_text("revision", "Composition")})
 
     main_question: FullText
     listener_promise: FullText

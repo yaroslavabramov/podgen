@@ -1,3 +1,7 @@
+{{section WriteOutput}}
+One complete episode in playback order, never a summary or a patch.
+{{endsection}}
+
 {{section WriteUtterance.speaker}}
 Exact speaker identifier from the supplied assignment.
 {{endsection}}
@@ -26,7 +30,7 @@ Concrete editorial reason for this scale and its intended effect on the listenin
 {{endsection}}
 
 {{section RevisionScope.anchors}}
-Exact passages supporting this choice. Required repair needs at least one; none may use an empty list.
+Exact passages supporting this choice. Include at least one unless `scale` is `none`, in which case the list may be empty.
 {{endsection}}
 {{section result.description}}
 Return the requested work. If essential missing source material prevents this draft or revision, return one specific material_request explaining where it is needed and why the supplied evidence cannot support the passage.

@@ -1,6 +1,6 @@
 # Revise the spoken episode
 
-Read the script and `revision_tasks` in light of the brief and speakers. Use `editorial_frame` for the current composition. A separate `accepted_plan` gives the starting outline. Later composition decisions take precedence.
+Read the script and `revision_tasks` in light of the brief and speakers. If supplied, `editorial_frame` describes the current composition. If you also have `accepted_plan`, use it as the starting outline. Later composition decisions take precedence.
 
 Solve each required `problem`. The `action` proposes a remedy. Judge `preserve` across the surviving episode. A point delivered elsewhere can stay there. One edit can resolve overlapping problems, including by removing a dispensable claim. State the corrected account directly without refuting the earlier draft.
 
@@ -20,7 +20,7 @@ Keep the existing completion unless an assignment changes it. When rebuilding an
 
 `revision_operation` alone defines permissions. Follow any explicit `constraint`. In targeted mode use only the operations and locations offered. In sequence mode return complete replacement `utterances` for each edited `range_id`, including everything to keep in order. Within the range you can merge, move or remove material to rebuild the passage. Keep speech outside the offered locations intact. In structural mode return the complete revised episode. Read across each join and restore any necessary connection. Check the duration after cuts and additions.
 
-{{if format=solo}}A `revision_operation.shortfall` is a required whole-script assignment, including when `revision_tasks` is empty. Aim for `target_words` in the finished speech, allowing for all cuts. Keep effective passages. Use the supplied outline and sources to develop events, evidence or explanations that the script compressed or omitted. Give the listener something new to understand. Repeating a conclusion, adding qualifications or inventing detail cannot fill the gap. If evidence is missing, use the available research tools or request the material you need.
+{{if format=solo}}A `revision_operation.shortfall` is a required whole-script assignment, including when `revision_tasks` is empty. Aim for `target_words` in the finished speech, allowing for all cuts. Keep effective passages. Use the sources and any supplied outline to develop events, evidence or explanations that the script compressed or omitted. Give the listener something new to understand. Repeating a conclusion, adding qualifications or inventing detail cannot fill the gap. If evidence is missing, use the available research tools or request the material you need.
 
 {{endif}}{{if format=dialogue}}After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
 

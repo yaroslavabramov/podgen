@@ -8,7 +8,7 @@ These models do not grant factual, editorial or audio acceptance.
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from podgen.domain.role_output import FullText as FullText
 from podgen.domain.role_output import RoleOutput as RoleOutput
@@ -23,7 +23,7 @@ class WriteUtterance(RoleOutput):
 
 
 class WriteOutput(RoleOutput):
-    """One complete episode in playback order, never a summary or a patch."""
+    model_config = ConfigDict(json_schema_extra={"description": prompt_text("roles", "WriteOutput")})
 
     utterances: list[WriteUtterance] = Field(min_length=1)
 

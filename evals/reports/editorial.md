@@ -594,3 +594,21 @@ A local test passed a label with a space through the plan, clock and listener.
 All 137 individual replies from the recording above parsed without edits.
 The comparison reused the same inputs as the storyteller check, with no
 new generation, timing annotations or text edits.
+
+### What the revising author receives, 19 December
+
+The author instruction now treats both the current composition and the
+starting outline as conditional. A structural rewrite can include the
+original plan. A local or sequence edit still receives a compact frame
+when available. The scope description allows an empty anchor list only
+for scale `none`. The script and composition descriptions moved to the
+prompt resources with their wording intact.
+
+Compared with `1139f03b` on the same scripts and decisions. Rebuilt three
+dialogue revision requests and retained the archived inputs for three
+Louvre revisions. Only the instructions changed in these six requests.
+The 17 reader and fact requests changed only in response descriptions.
+The 19 December hour reading used its previously corrected links.
+No overrides, manual script edits or paid calls. Whether the shorter
+listener instructions still catch incidental disputes in the Louvre
+script remains open.
