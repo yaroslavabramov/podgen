@@ -140,7 +140,9 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
                 role = "fact-verification"
         else:
             role = plan_role(prompt_stage(stage))
-
+        schemas[stage] = stage_schema(command, materials, stage, references)
+        if stage == "draft" and command.recording is not None:
+            continue  # The hosts record the draft with their own pinned prompts.
         if stage in DEDICATED:
             instructions = plan_editor.instructions(stage, "")
         else:
@@ -159,7 +161,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         ):
             source_variants[stage] = pin_source_instructions(role, materials.format, instructions)
         templates[stage] = instructions
-        schemas[stage] = stage_schema(command, materials, stage, references)
     recording_roles = ()
     if command.recording is not None:
         recording_roles = tuple(prompt_roles())

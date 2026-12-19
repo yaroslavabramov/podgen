@@ -114,6 +114,8 @@ def new_assignments(command, roles, profiles, prompts, templates):
     # Planning stages can share a single published prompt revision.
     published = {}
     for stage, profile_ref in roles.items():
+        if stage not in prompts:
+            continue
         prompt = ArtifactRef.model_validate(prompts[stage])
         template = published.setdefault(prompt, templates[stage])
         yield (command.run_id, stage), Assignment(profile_ref, prompt, profiles[profile_ref], template)
