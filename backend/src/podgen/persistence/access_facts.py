@@ -3,7 +3,7 @@
 from .artifact_access import ArtifactFacts
 from .blob_access import BlobFacts
 from .database import query
-from .read_authorization import authorization_state, checked_node
+from .read_authorization import authorization_state
 from .runtime_access import RuntimeFacts
 
 
@@ -16,7 +16,9 @@ def access_facts(repo, tx, *, owned_read_only=False):
         or (owned_read_only and state.owner is None)
     ):
         return None
-    return checked_node(repo, tx, ("access_facts",), lambda: AccessFacts(repo, tx))
+    if state.facts is None:
+        state.facts = AccessFacts(repo, tx)
+    return state.facts
 
 
 class AccessFacts:

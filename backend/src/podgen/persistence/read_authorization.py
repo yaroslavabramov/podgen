@@ -1,4 +1,4 @@
-"""Successful-node memoization for one read-only, repeatable-read authorization snapshot."""
+"""Read snapshots: one shared SQL transaction per bounded read, released before object I/O."""
 
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
@@ -12,7 +12,7 @@ from .publication_scope import AccessChange, changed
 class ReadAuthorization:
     transaction: object
     actor: object
-    completed: dict = field(default_factory=dict)
+    facts: object = None
     write_projects: set = field(default_factory=set)
     owner: object | None = None
 
@@ -91,21 +91,9 @@ def invalidate_transaction(transaction, *, current=None):
     if current is not None and current.transaction is transaction and all(s is not current for s in states):
         states.append(current)
     for state in states:
-        facts = state.completed.get(("access_facts",))
-        if facts is not None:
-            facts.reset()
-        state.completed.clear()
+        if state.facts is not None:
+            state.facts.reset()
         state.write_projects.clear()
-
-
-def checked_node(repo, transaction, key, load):
-    state = authorization_state(repo, transaction)
-    if state is None or state.transaction is not transaction or state.actor != repo.actor_id:
-        return load()
-    if key not in state.completed:
-        # Only complete authorization enters the memo. The separate active-path guard catches cycles.
-        state.completed[key] = load()
-    return state.completed[key]
 
 
 _OPERATIONS = ContextVar("podgen_read_operations", default=())
@@ -150,7 +138,7 @@ class ReadOperation:
             self.roles.clear()
             for state in self.states:
                 state.transaction = None
-                state.completed.clear()
+                state.facts = None
                 state.write_projects.clear()
             self.stale = False
 

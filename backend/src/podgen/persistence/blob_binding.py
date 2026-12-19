@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import AccessDenied
 
-from .read_authorization import checked_node, read_connection, read_operation
+from .read_authorization import read_connection, read_operation
 
 
 def authorize_binding(repo, project, reference, blob, prepared=None):
@@ -35,7 +35,7 @@ def authorize_binding(repo, project, reference, blob, prepared=None):
             repo._check_blob(tx, project, blob)
             return True
 
-        checked_node(repo, tx, ("blob_binding", project, reference, blob), check)
+        check()
         return project
 
 

@@ -1,16 +1,12 @@
 """Read private writing records and their attached files by project and record ID."""
 
-from copy import deepcopy
 from itertools import batched
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.access_facts import access_facts
-from podgen.persistence.blob_staging import verify
-from podgen.persistence.execution.descriptors import DescriptorCache
 from podgen.persistence.read_authorization import (
-    checked_node,
     read_connection,
     read_operation,
 )
@@ -39,21 +35,16 @@ class ExecutionArchiveAdapter:
         if not refs:
             return []
         with read_connection(self.repo) as tx:
-            bodies = self._cache(tx, bodies=True)
-            values = {ref: deepcopy(bodies.get(ref)) for ref in dict.fromkeys(refs)}
-            pending = [ref for ref, value in values.items() if value is None]
-            if pending:
-                for row in self._rows(tx, pending, include_payload=True):
-                    ref = RuntimeRef(record_id=row["record_id"], record_kind=row["record_kind"])
-                    values[ref] = self._decode(tx, row)[0]
-                    bodies.remember(ref, values[ref])
-                published = [ref for ref in pending if values[ref] is None]
-                if published:
-                    for ref, record in zip(
-                        published, read_published(self.repo, self.project, published), strict=True
-                    ):
-                        values[ref] = record
-                        bodies.remember(ref, record)
+            values = dict.fromkeys(refs)
+            for row in self._rows(tx, list(values), include_payload=True):
+                ref = RuntimeRef(record_id=row["record_id"], record_kind=row["record_kind"])
+                values[ref] = self._decode(row)[0]
+            published = [ref for ref, value in values.items() if value is None]
+            if published:
+                for ref, record in zip(
+                    published, read_published(self.repo, self.project, published), strict=True
+                ):
+                    values[ref] = record
             return [values[ref] for ref in refs]
 
     def _rows(self, tx, refs, *, include_payload):
@@ -72,7 +63,7 @@ class ExecutionArchiveAdapter:
             raise AccessDenied()
         return rows
 
-    def _decode(self, tx, row):
+    def _decode(self, row):
         """Expand a shared request context and remember bindings in this read only."""
         payload = row["payload"]
         if payload.get("contract") == "model-request-v1" and "context_parent_ref" in payload:
@@ -81,21 +72,14 @@ class ExecutionArchiveAdapter:
             payload["context"] = dict(parent["context"], **payload.pop("context_overrides"))
         files = []
         if keys := row["file_keys"]:
-            bodies = self._cache(tx, bodies=True)
-            wire = dict(zip(keys, row["wire_bytes"], strict=True)) if row.get("wire_bytes") else {}
             for _, _, ref in walk_values(payload):
                 if isinstance(ref, BlobRef) and ref.storage_key in keys:
                     files.append(ref.model_dump(mode="json"))
-                    if (body := wire.get(ref.storage_key)) is not None:
-                        bodies.remember(ref, body)
-        reference = RuntimeRef(record_id=row["record_id"], record_kind=row["record_kind"])
-        self._cache(tx).remember(reference, files)
         return payload, files
 
     def authorize_many(self, references):
         with read_connection(self.repo) as tx:
-            files = self._cache(tx)
-            for batch in batched((ref for ref in references if files.get(ref) is None), 64):
+            for batch in batched(references, 64):
                 rows = self._rows(tx, batch, include_payload=False)
                 private = {row["record_id"] for row in rows}
                 published = [ref for ref in batch if ref.record_id not in private]
@@ -106,33 +90,13 @@ class ExecutionArchiveAdapter:
         from .objects import read
 
         with read_connection(self.repo) as tx:
-            files = self._cache(tx)
-            grants = files.get(reference)
-            if grants is None:
-                rows = self._rows(tx, [reference], include_payload=True)
-                if rows:
-                    _, grants = self._decode(tx, rows[0])
-            if grants is not None:
+            rows = self._rows(tx, [reference], include_payload=True)
+            if rows:
+                _, grants = self._decode(rows[0])
                 if blob.model_dump(mode="json") not in grants:
                     raise AccessDenied()
-                body = self._cache(tx, bodies=True).get(blob)
-                if body is None:
-                    return read(tx, self.project, blob)
-                verify(body, blob)
-                return body
+                return read(tx, self.project, blob)
         return self.repo.read_runtime_blob(self.project, reference, blob)
-
-    def _cache(self, tx, *, bodies=False):
-        return checked_node(
-            self.repo,
-            tx,
-            ("private_archive_snapshot_bodies" if bodies else "private_archive_snapshot", self.project),
-            lambda: (
-                DescriptorCache(max_entries=256, max_entry_bytes=2 * 1024 * 1024)
-                if bodies
-                else DescriptorCache(max_entries=256)
-            ),
-        )
 
 
 def read_published(repo, project, refs):

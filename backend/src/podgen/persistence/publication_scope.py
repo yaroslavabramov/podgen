@@ -74,18 +74,8 @@ class Scope:
                 state.write_projects.intersection_update(
                     {self.project} if self.project is not None else set()
                 )
-            facts = state.completed.get(("access_facts",))
-            identities = {
-                key: value
-                for key, value in state.completed.items()
-                if preserve_identity and isinstance(key, tuple) and key and key[0] == "private_run_owner"
-            }
-            if facts is not None:
-                facts.reset(preserve_roles=preserve_identity)
-            state.completed.clear()
-            state.completed.update(identities)
-            if facts is not None:
-                state.completed[("access_facts",)] = facts
+            if state.facts is not None:
+                state.facts.reset(preserve_roles=preserve_identity)
 
     def change(self, effect):
         self.sync()
@@ -96,7 +86,7 @@ class Scope:
                 bool(set(effect.artifacts) & facts.artifacts.missing)
                 or any(key in facts.runtimes.missing for key in effect.runtimes)
                 for state, _ in self.states
-                if (facts := state.completed.get(("access_facts",))) is not None
+                if (facts := state.facts) is not None
             )
             if missing:
                 self.reset_states(preserve_identity=True)

@@ -14,7 +14,7 @@ from .artifact_policy import HIDDEN_KINDS as HIDDEN_KINDS
 from .database import Database, one, query
 from .project_access import WRITE_ROLES, lock_project
 from .publication_rows import timestamp as timestamp
-from .read_authorization import authorization_state, authorized_read, checked_node, read_connection
+from .read_authorization import authorization_state, authorized_read, read_connection
 
 
 class Repository:
@@ -101,8 +101,7 @@ class Repository:
         from .scope import ScopeAccess
 
         with authorized_read(self, tx), self._reading("artifact", (project_id, ref.revision_id)):
-            key = ("artifact", project_id, ref.kind, ref.artifact_id, ref.revision_id)
-            return checked_node(self, tx, key, lambda: ScopeAccess(self).resolve(tx, project_id, ref))
+            return ScopeAccess(self).resolve(tx, project_id, ref)
 
     def _resolve(self, tx, project_id, ref):
         self._authorize_artifact(tx, project_id, ref)
@@ -255,8 +254,7 @@ class Repository:
         from .scope import ScopeAccess
 
         with authorized_read(self, tx), self._reading("runtime", (project_id, ref.record_id)):
-            key = ("runtime", project_id, ref.record_kind, ref.record_id)
-            return checked_node(self, tx, key, lambda: ScopeAccess(self).runtime(tx, project_id, ref))
+            return ScopeAccess(self).runtime(tx, project_id, ref)
 
     def append_runtime(self, project_id, ref, payload, audience="project", *, replay=False):
         from .runtime_records import publish_runtime

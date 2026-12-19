@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from uuid import UUID, uuid5
 
 from podgen.persistence.database import query
-from podgen.persistence.read_authorization import checked_node, read_connection
+from podgen.persistence.read_authorization import read_connection
 
 from . import access, metadata_access
 from .archive import ExecutionArchiveAdapter
@@ -29,12 +29,7 @@ def authorize_attempts(repo, project, run_id, ids):
     """Include private state changes without archive aliases or blobs."""
     with read_connection(repo) as tx:
         access.run_access(repo, tx, project, run_id)
-        checked_node(
-            repo,
-            tx,
-            ("export_attempts", project, run_id, tuple(ids)),
-            lambda: authorize_history(repo, tx, project, run_id, ids),
-        )
+        authorize_history(repo, tx, project, run_id, ids)
 
 
 def _limits(tx, project, run_id, ids, directory):
@@ -144,7 +139,7 @@ def event_batches(journal, root, limits, *, bodies=True):
             payloads = None
             if bodies:
                 archive = ExecutionArchiveAdapter(repo, project)
-                payloads = [archive._decode(tx, row)[0] for row in rows]
+                payloads = [archive._decode(row)[0] for row in rows]
         yield page, payloads
         if len(rows) < BATCH:
             return

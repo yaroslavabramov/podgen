@@ -4,7 +4,7 @@ from podgen.domain.errors import AccessDenied
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
 from podgen.persistence.project_access import allows_private, member_sql
-from podgen.persistence.read_authorization import authorization_state, checked_node
+from podgen.persistence.read_authorization import authorization_state
 
 
 def remember_role(repo, tx, project, role):
@@ -16,12 +16,7 @@ def remember_role(repo, tx, project, role):
 
 
 def _run(repo, tx, project, run_id, actor):
-    checked_node(
-        repo,
-        tx,
-        ("private_run_owner", project, run_id),
-        lambda: dict(actor_id=actor),
-    )
+    dict(actor_id=actor)
 
 
 def run(repo, tx, project, run_id):
@@ -29,9 +24,7 @@ def run(repo, tx, project, run_id):
     # Run status is mutable. Only a read operation has a fixed, read-only snapshot.
     if state is None or state.owner is None:
         return _load_run(repo, tx, project, run_id)
-    row = checked_node(
-        repo, tx, ("writing_run", project, run_id), lambda: _load_run(repo, tx, project, run_id)
-    )
+    row = _load_run(repo, tx, project, run_id)
     return dict(row) if row else None
 
 
