@@ -403,3 +403,31 @@ Repricing the 15 December writing and revisions at [Sonnet rates](https://platfo
 versus $5.02 for writing and both readings together. The 39% saving assumes
 identical usage, cache hits and editorial work. It excludes planning, research
 and audio. No Sonnet recording of that episode was generated.
+
+## Prompt sources without unreachable text, 19 December
+
+Nothing sent to a model changed. Between `df5b544e` and `8e164af8` the assembled
+instructions of every stage of a research episode, the response schemas of all
+21 stages for research and card materials, the tool definitions and four
+complete requests (plan, draft, first listener reading, first fact check) are
+byte-identical. The current instructions of the dialogue first reading, rewrite
+and both rechecks equal the requests sent on 19 December. No model was called.
+
+Removed: the single-editor review and revision prompts (1,515 words) that no
+stage requested, the source-only variant of the factual recheck that could not
+be selected, and 54 schema description blocks (1,276 words) that a later pass
+always replaced. Each planning field is now described once. Paragraphs that
+several roles share word for word have one owner, about 1,500 fewer words in
+the sources. The plan editor always receives the narrator block.
+
+Still open, because each changes a request or the runtime:
+
+* A dialogue manifest pins the single-author `draft` instruction although the
+  hosts record the draft.
+* `targeted-question.md` answers a bound question only when a run has no line
+  researcher, and every research manifest pins one.
+* The planner fills `host_functions`. The recording drops it.
+* The tool blocks of the system instructions repeat tool and schema
+  descriptions. The planner and the writer receive tool guidance worded for a
+  reviewer, and the plan editor receives the writer's shared and narrator
+  blocks. Test each removal on saved inputs.
