@@ -3,16 +3,10 @@
 from dataclasses import dataclass
 from uuid import uuid5
 
-from pydantic import ValidationError
-
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.contracts import RunFailure, run_manifest_ref
-from podgen.runtime.editorial.drafting import StageResult
 from podgen.runtime.editorial.plans import capture, clearance_ref, decision_ref, has_blocking_requests, record
-from podgen.runtime.editorial.profiles import stage_assignment
-from podgen.runtime.editorial.turns import StageCompletion, prior_attempt_usage
 from podgen.runtime.editorial.workflow import load_unique_json, output_model, profile_for
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.runtime.requests import source_tool_contract
@@ -315,10 +309,8 @@ def execute_planning_stage(
             context["role_projection_version"] = manifest["role_projection_version"]
     if references is not None:
         context[CATALOG_KEY] = references.as_payload()
-    invocation, profile, prompts = stage_assignment(
-        journal, generation, command, profile_ref, stage, context["prompt_ref"]
-    )
-    if invocation is None:
+
+    def build(profile, instructions):
         schema = manifest["response_schemas"][stage]
         if command.plan_editorial_policy:
             schema = contract.bind(stage, schema, editorial_inputs)
@@ -329,7 +321,7 @@ def execute_planning_stage(
                 profile,
                 manifest["output_language"],
                 candidate,
-                prompts[stage],
+                instructions,
                 schema,
                 editorial_inputs,
                 references,
@@ -341,7 +333,7 @@ def execute_planning_stage(
                 stage,
                 profile,
                 materials,
-                prompts[stage],
+                instructions,
                 schema,
                 projection_version=manifest_version(manifest),
                 reference_catalog=references,
@@ -361,39 +353,17 @@ def execute_planning_stage(
                 _legacy_payload(
                     stage, materials, manifest, candidate, candidate_ref, candidate_hash, review, review_ref
                 ),
-                prompts[stage],
+                instructions,
                 schema,
                 messages_tool_policy=tool_policy(manifest, stage),
             )
-        invocation = journal.prepare_initial(command.run_id, stage, body, context)
-    saved_request = journal.request_record(invocation)
-    if saved_request["context"] != context:
-        raise ContractError("planning_request_binding_mismatch")
-    prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
-    charged = {key: totals[key] + prior[key] for key in ("input", "output")}
-    if invocation["status"] != "completed":
-        completion = StageCompletion(journal, invocation)
-        raw = gateway.invoke(
-            invocation,
-            profile,
-            limits=command.limits,
-            totals=charged,
-            guard=guard,
-            manifest_snapshot=manifest,
-            completion=completion,
+        return body
+
+    def parse(invocation, raw):
+        reply = load_unique_json(raw)
+        wire_output, output = interpret_response(
+            stage, reply, command, manifest, materials, references, candidate, editorial_inputs
         )
-        try:
-            reply = load_unique_json(raw)
-            wire_output, output = interpret_response(
-                stage, reply, command, manifest, materials, references, candidate, editorial_inputs
-            )
-        except (ValidationError, ValueError, ContractError) as error:
-            completion.reject(code=getattr(error, "code", "planning_output_validation_failed"))
-            raise RunFailure(
-                getattr(error, "code", "planning_output_validation_failed"),
-                run_id=command.run_id,
-                invocation_id=invocation["invocation_id"],
-            ) from None
         record = dict(
             contract="writing-evaluation-output-v1",
             run_id=str(command.run_id),
@@ -418,22 +388,29 @@ def execute_planning_stage(
             record["editorial_reply"] = reply
         if references is not None:
             record["wire_output"] = wire_output
-        invocation = completion.accept(record)
-    else:
-        record = journal.output(invocation)
-        if (
-            record.get("candidate_plan_ref") != candidate_ref
-            or record.get("candidate_plan_hash") != candidate_hash
-            or record.get("plan_review_ref") != review_ref
-        ):
-            raise ContractError("planning_output_binding_mismatch")
-    return StageResult(
-        record,
-        RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),
-        (invocation["input_tokens"] or 0) + prior["input"],
-        (invocation["output_tokens"] if invocation["output_tokens"] is not None else profile.output_limit)
-        + prior["output"],
+        return record
+
+    from podgen.runtime.editorial import step
+
+    result, _, _ = step.run(
+        step.RoleStep(
+            stage,
+            profile_ref,
+            context["prompt_ref"],
+            build,
+            lambda: context,
+            parse,
+            failure=lambda error: getattr(error, "code", "planning_output_validation_failed"),
+        ),
+        journal=journal,
+        gateway=gateway,
+        generation=generation,
+        command=command,
+        manifest=manifest,
+        totals=totals,
+        guard=guard,
     )
+    return result
 
 
 def execute_planning(
