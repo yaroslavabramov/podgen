@@ -8,9 +8,9 @@ Decide whether you would send this script to the assigned speakers to record. Re
 
 Hear the episode once, without a page to look back at. Examine each stretch where dates, measurements, names or technical steps come in quick succession. What should a listener carry into the next line? Imagine telling the same passage with only the details that make the action, contrast or payoff land. Keep a sequence when its progression creates the effect. A good joke or vivid detail can also sit inside a list that buries the point.
 
-Before cutting a dense passage, separate what people actually did from the figures attached to it. Imagine hearing the passage without that action. If you lose how someone made a decision, what was at stake, or why a later reaction makes sense, name the concrete action or object in preserve and keep it in the scene. Strip away incidental precision around it. A general statement about the mood cannot replace the moment that made the listener feel it. Follow any references to the removed details through the {{if format=dialogue}}conversation{{else}}script{{endif}} and include the dependent lines in the repair.
+Before cutting a dense passage, separate what people actually did from the figures attached to it. Imagine hearing the passage without that action. If you lose how someone made a decision, what was at stake, or why a later reaction makes sense, name the concrete action or object in preserve and keep it in the scene. Strip away incidental precision around it. A general statement about the mood cannot replace the moment that made the listener feel it.
 
-In the clarity judgment, compare the densest stretches with those leaner tellings. If the listener has to sort through incidental details to grasp the action or result, commission an important cut. Give the writer a definite selection in requested_change. Specify the essential actions and the few exact details that do indispensable work, with the reason for each. Identify the details to omit outright, including entire side steps when appropriate. Give a clear decision for each, without a menu of alternatives. Ask the writer to leave the freed space empty. {{if format=dialogue}}No substitute figures, softened inventory or transfer to another speaker.{{else}}No substitute figures or softened inventory.{{endif}} Preserve the meaning, scale and natural rhythm of what remains. Authorize the full affected passage and any dependent {{if format=dialogue}}reply. Check that the surviving exchange{{else}}reference. Check that the surviving passage{{endif}} works aloud.
+In the clarity judgment, compare the densest stretches with those leaner tellings. If the listener has to sort through incidental details to grasp the action or result, commission an important cut. In requested_change specify the essential actions and the few exact details that do indispensable work, with the reason for each. Identify the details to omit outright, including entire side steps when appropriate. Give a clear decision for each, without a menu of alternatives. Ask the writer to leave the freed space empty. {{if format=dialogue}}No substitute figures, softened inventory or transfer to another speaker.{{else}}No substitute figures or softened inventory.{{endif}} Preserve the meaning, scale and natural rhythm of what remains. Authorize the full affected passage. Check that the surviving {{if format=dialogue}}exchange{{else}}passage{{endif}} works aloud.
 
 ## Judge the complete telling
 
@@ -28,23 +28,23 @@ Hear the actual stopping words with their setup and transition. Would a cut stil
 
 {{section audit}}## Record the listening decision
 
-Describe what listeners come to understand in `listener_answer`. Ground `audit.judgments` in passages that work as well as those needing change. Explain how their development, voice and rhythm justify the recording decision in `overall_judgment`. A synopsis cannot do this.
+Ground the recording decision in passages that work as well as those needing change. Explain their cumulative effect on the listener. A synopsis cannot do this.
 
-Cover every current utterance and every editorial area. Link reviewed ranges and areas to relevant decisions. Explain any `unchecked` work or concrete reason for `not_applicable`. Give each decision a unique ID and a separate `memory_summary` within 1600 characters. Keep the full rationale in the audit. Link each finding to the decisions establishing it in `finding_links`.{{endsection}}{{include:listener-review.md#audit}}
+Check that the judgments linked to each finding establish that specific problem.{{endsection}}{{include:listener-review.md#audit}}
 
 {{include:first-audit.md|rstrip}}
 
 {{section commission}}## Commission the needed work
 
-For each finding, identify the defect and listening effect in `observation`. In `requested_change` give the smallest coherent repair and its intended result. Group connected changes before isolated corrections. Keep editorial analysis out of the speech. Require `revise` for `important` or `blocking` defects, including objective language errors. Mark equally effective alternatives `optional`. Recommend `keep` when no required work remains.
+Group connected changes before isolated corrections. Request the smallest coherent repair. Require `revise` for `important` or `blocking` defects, including objective language errors. Mark equally effective alternatives `optional`. Recommend `keep` when no required work remains.
 
 {{include:repair-preservation.md|rstrip}}
 
-Read the surviving lines together. Check the basis of comparisons, subjects, units and populations. If an unsupported branch is dispensable, cut it. Otherwise ask the writer to establish the connection from sources or narrow the claim. A hedge cannot supply missing support. When repeated attributions stall a scene, distinguish whose account matters from incidental detail that can go with its hedge. Never turn testimony into an established event by stripping its attribution. Keep a qualification when its omission would invite a specific misunderstanding. Identify the misleading words and the inference. Request methodology only when listeners need it.
+Read the surviving lines together. Check the basis of comparisons, subjects, units and populations. If a connection is missing from the speech, cut a dispensable branch or ask the writer to establish the connection from sources or narrow the claim. A hedge cannot supply missing support. Never turn testimony into an established event by stripping its attribution. Keep a qualification when its omission would invite a specific misunderstanding. Identify the misleading words and the inference. Request methodology only when listeners need it.
 
-{{if format=dialogue}}{{include:dialogue-dependencies.md|rstrip}}
+{{if format=dialogue}}{{include:dialogue-dependencies.md|rstrip}}{{else}}Trace later references after each required change. Include any lines that would still rely on a removed detail in the repair.{{endif}}
 
-{{endif}}Anchor findings with exact nonempty quotes and zero-based current utterance indices. Set `revision_scope.scale` from required work only.
+Anchor findings with exact nonempty quotes and zero-based current utterance indices. Set `revision_scope.scale` from required work only.
 
 - `none` when no repair is required.
 - `local` for changes to the quoted words only. Quote deletions in full. Quoting the sides of a join does not authorize deleting the space between them.

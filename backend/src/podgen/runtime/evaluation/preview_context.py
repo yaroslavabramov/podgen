@@ -11,7 +11,6 @@ from podgen.runtime.requests.role_request import stage_prompt
 from podgen.writing import prompt_cache
 from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import run_references
-from podgen.writing.research_materials.schemas import adapt as research_schema
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
 from .preview_snapshot import PreviewSnapshot
@@ -69,8 +68,4 @@ class PreviewContext:
         if snapshot and stage in snapshot.manifest["response_schemas"]:
             return snapshot.manifest["response_schemas"][stage]
 
-        return research_schema(
-            materials,
-            stage,
-            response_schema(stage),
-        )
+        return response_schema(stage, materials=materials)

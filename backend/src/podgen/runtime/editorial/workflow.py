@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from podgen.domain.canonical import load_unique_json as load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.research.materials.contracts import is_research
 from podgen.writing import plan_editing
 from podgen.writing.model_policy import BASES as BASES
 from podgen.writing.model_policy import base_stage as base_stage
@@ -18,7 +19,6 @@ from podgen.writing.planning_schema import planning_schema
 from podgen.writing.planning_versions import planning_model
 from podgen.writing.reading_audit.registry import model as audit_model
 from podgen.writing.reading_audit.registry import schema as audit_schema
-from podgen.writing.research_materials.schemas import adapt
 from podgen.writing.revision.assignment import required
 from podgen.writing.roles import WriteOutput
 
@@ -178,10 +178,9 @@ def output_model(stage):
     return WriteOutput
 
 
-def response_schema(stage):
-
+def response_schema(stage, *, materials=None):
     if base_stage(stage) in ("reader-review", "fact-review"):
-        return audit_schema(stage)
+        return audit_schema(stage, research=is_research(getattr(materials, "packet", None)))
     schema = planning_schema(output_model(stage).model_json_schema())
     if stage in ("plan", "plan-revise"):
         describe_plan(schema)
@@ -196,7 +195,7 @@ def stage_schema(command, materials, stage, references, **options):
     if stage in plan_editing.DEDICATED:
         return contract.schema(stage, None)
     base = bind_schema(
-        adapt(materials, stage, response_schema(plan_editing.role(stage), **options)),
+        response_schema(plan_editing.role(stage), materials=materials, **options),
         references,
     )
     return contract.schema(stage, base)

@@ -16,11 +16,11 @@ Return one `assignment_results` entry per R and F assignment. Judge the problem 
 
 Also return one `assignment_results` entry for every J check. These are listening checks generated from actual changes. Compare the inclusive zero-based `previous_range` and `current_range` in their respective scripts. Listen through each changed turn and the surviving reply. In `judgment`, identify what the response or reference assumes and where the listener now hears enough to follow it, or explain why it stands on its own. Check unchanged words too, including references within a shortened turn. If the exchange still relies on a removed or contradicted premise, mark J `still_open` even if the original task succeeded. Link a required finding at the surviving words and document the regression in `late_findings`. Otherwise mark J `achieved`. Separately check whether the edit made adjacent turns repeat the same point without adding anything.
 
-{{endif}}For each `still_open` result link a required current finding by zero-based `followup_finding`. Otherwise use null. The prior `revision_operation` describes the writer's actual permissions. Authorize any further work against the current script.
+{{endif}}The prior `revision_operation` describes the writer's actual permissions. Authorize any further work against the current script.
 
-Give every required finding a `late_findings` entry. Establish the unresolved assignment, new error, changed context or substantial prior omission and its consequence. Link the relevant previous decision IDs or zero-based `previous_coverage_indices`, current decision IDs and applicable assignments. For new material cite current decisions without inventing previous ones. A new preference or merely conceivable interpretation does not justify another rewrite.
+In `late_findings` establish the unresolved assignment, new error, changed context or substantial prior omission and its consequence. Link the relevant previous decision IDs or zero-based `previous_coverage_indices`, current decision IDs and applicable assignments. For new material cite current decisions without inventing previous ones. A new preference or merely conceivable interpretation does not justify another rewrite.
 
-In `effect_on_episode` state what the revision gained, preserved or lost. Only required repairs go to the writer.
+Only required repairs go to the writer.
 
 {{include:listener-review.md#judgment}}
 

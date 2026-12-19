@@ -18,13 +18,9 @@ Keep the existing completion unless an assignment changes it. When rebuilding an
 
 ## What you may edit
 
-`revision_operation` alone defines permissions. Follow any explicit `constraint`. In targeted mode use only the operations and locations offered. In sequence mode return complete replacement `utterances` for each edited `range_id`, including everything to keep in order. Within the range you can merge, move or remove material to rebuild the passage. Keep speech outside the offered locations intact. In structural mode return the complete revised episode. Read across each join and restore any necessary connection. Check the duration after cuts and additions.
+`revision_operation` alone defines permissions. Follow any explicit `constraint`. Read across each join and restore any necessary connection. Check the duration after cuts and additions.
 
-{{if format=solo}}A `revision_operation.shortfall` is a required whole-script assignment, including when `revision_tasks` is empty. Aim for `target_words` in the finished speech, allowing for all cuts. Keep effective passages. Use the sources and any supplied outline to develop events, evidence or explanations that the script compressed or omitted. Give the listener something new to understand. Repeating a conclusion, adding qualifications or inventing detail cannot fill the gap. If evidence is missing, use the available research tools or request the material you need.
-
-{{endif}}{{if format=dialogue}}After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
-
-A text target with `reply_to` covers the opening of a reply. Use it only to repair a dependency broken by your edit to that zero-based preceding turn in the same revision. That turn must have its own direct text edit or be inside a replaced sequence. An insertion or another conditional reply edit cannot authorize it. Leave a reply that still works untouched.
+{{if format=dialogue}}After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
 
 {{endif}}## Evidence for the revision
 

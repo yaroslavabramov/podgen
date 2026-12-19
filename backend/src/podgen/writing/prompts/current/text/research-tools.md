@@ -125,7 +125,7 @@ Exact offered material IDs locating the report sections relevant to this finding
 {{endsection}}
 
 {{section source_read_ids}}
-Exact successful current E-read aliases or retained H-evidence aliases supporting this finding and its correction. Empty only when the necessary source evidence is already supplied in the current packet. R report-reading receipts are not source evidence.
+Exact read aliases supporting the finding and correction. Leave empty only if the supplied evidence suffices. R report-reading receipts are not source evidence.
 {{endsection}}
 {{section ReadMaterial.material_id}}
 M identifier from research_contents.
@@ -174,5 +174,5 @@ Reopen messages, actions, working notes and results by kind and index from list_
 {{endsection}}
 
 {{section source_read_ids.sources_only}}
-Exact successful current E-read aliases or retained H-evidence aliases supporting this finding and its correction. Empty only when the necessary source evidence is already supplied in the current packet.
+Exact E aliases supporting the finding and correction. Leave empty only if the supplied evidence suffices.
 {{endsection}}

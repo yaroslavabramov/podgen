@@ -160,10 +160,27 @@ def test_checks_follow_actual_insertions_deletions_and_local_references_after_in
     assert not compare_turns(old, old, dialogue=True)[1]
 
 
+def test_rewrite_guidance_follows_the_actual_offer_even_with_the_same_pinned_forms():
+    before = script("Work took six months.", "Six months?", "Yes.")
+    readings = reviews_for(before, "six months")
+    manifest = dict(revision_response_schemas=script_revision.schemas())
+
+    def guidance(selection):
+        return str(script_revision.bound_schema(manifest, selection))
+
+    last = reviews_for(before, "Yes.", index=2)
+    assert "reply_to" not in guidance(operation(before, last))
+    assert "reply_to" in guidance(operation(before, readings))
+    readings["fact"]["revision_scope"]["scale"] = "whole_episode"
+    whole = guidance(operation(before, readings))
+    assert "reply_to" not in whole and "shortfall" not in whole
+    short = script_revision.operation(before, readings, 0, shortfall={"target_words": 100})
+    assert "target_words" in guidance(short)
+
+
 @pytest.mark.parametrize("sources", ["cards", "sources", "research"])
-def test_only_dialogue_receives_the_new_instructions(sources):
+def test_only_dialogue_reviews_receive_exchange_instructions(sources):
     for role, marker in [
-        ("dual-revise", "reply_to"),
         ("reader-review", "revision_scope.dependent_passages"),
         ("fact-review", "revision_scope.dependent_passages"),
         ("fact-verification", "revision_scope.dependent_passages"),

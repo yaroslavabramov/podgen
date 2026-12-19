@@ -2,8 +2,8 @@
 
 Edit production instructions here. [stage_prompt](../../runtime/requests/role_request.py)
 assembles fresh writing requests for the manifest and preview. Existing runs
-use pinned instructions. For a recorded dialogue the draft uses the three
-recording roles. The author revises the resulting conversation.
+use pinned instructions. The two hosts record a dialogue draft. The author
+revises the resulting conversation.
 
 - `current/<role>.md` contains each role's instructions. `composition.py`
   expands `{{include:file.md}}`, `{{section name}}…{{endsection}}` blocks
@@ -43,6 +43,13 @@ Shared instructions have a single owner.
 | Voice, attribution, evidence gaps, selected materials | `author.md#voice`, `#attribution`, `#gap`, `#materials` | author revision |
 | Brief, task, section selection | `planner.md#brief`, `#task`, `#selection` | plan revision |
 | Reading research materials, tool operation | `research-materials.md`, `durable-tools.md`, `research-navigation.md` | roles with research tools |
+
+Keep editorial criteria in the role and field requirements in the form.
+Only rechecks describe previous decisions and assignment outcomes. Plan and
+script rechecks share the assignment fields. For the author, `text/revision.md`
+supplies the instructions pinned with each edit form. The request includes the
+reply rule only for an offered reply opening and the length assignment only
+for a measured word shortfall.
 
 A section that its own file also uses is defined in place and included right
 after its definition.

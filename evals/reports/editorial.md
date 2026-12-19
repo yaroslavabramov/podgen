@@ -627,3 +627,40 @@ Pisa and hour inputs from the checks above. Each of the ten listener
 requests gained only that passage, once. The other 32 requests were
 unchanged, including the draft and six revisions. No model calls,
 overrides or manual script edits. New output quality remains untested.
+
+### Give each stage only the applicable instructions, 19 December
+
+Between the 18 December Louvre listener request and `7518c280`, the original
+1,444 words gained 305 on dense scenes, 280 on precision, attribution and
+returns, and 46 more on returns. Some criteria appeared again in the form.
+
+Compared the same 42 requests as above with `e8c7a985`. The counts below
+include system instructions and descriptions in the response form and
+tools. They exclude the script, examples, evidence and JSON structure.
+
+| Request | Before | After |
+| --- | ---: | ---: |
+| Initial plan | 2,429 | 2,297 |
+| Louvre solo draft | 1,900 | 1,843 |
+| Louvre first listener reading | 2,285 | 1,809 |
+| Hour dialogue first listener reading | 2,536 | 2,019 |
+| Hour dialogue listener recheck | 2,797 | 2,460 |
+| Hour dialogue first fact check | 3,452 | 2,752 |
+| Hour dialogue factual recheck | 3,795 | 3,186 |
+| Hour dialogue first revision | 2,228 | 2,134 |
+
+First readings retain the empty response fields but omit instructions for
+assessing previous work. Both plan and script rechecks explain unresolved
+assignments. The Pisa selection still protects the action and requires a
+specific cut. The shared dependency rule now covers the surviving reply.
+Both listener readings retain the minister example. The author sees the
+chosen edit operation and any actual reply offers or word shortfall.
+In-task research takes precedence over returning a blocking material request.
+
+Only instructions and field descriptions changed in 34 requests. The other
+eight, including all independent qualification readings, were unchanged.
+The comparison retained three archived solo revision inputs and the repaired
+hour review links. It omitted obsolete host assignments from the saved plans
+and their review targets in memory. All 17 archived reading records passed
+validation, including expanded fact rechecks. No new model calls, overrides
+or manual script edits. The effect on new reviews and writing remains open.

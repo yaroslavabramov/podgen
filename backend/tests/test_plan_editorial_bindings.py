@@ -2,9 +2,18 @@ from copy import deepcopy
 
 import pytest
 
+from podgen.runtime.editorial.workflow import stage_schema
 from podgen.writing.plan_editing import polish
 from podgen.writing.plan_editing.readings import combine
 from podgen.writing.plan_editing.recheck import comparison, wire_comparison
+
+
+@pytest.mark.parametrize("stage", ["plan-review-revised", "plan-review-polished"])
+def test_plan_recheck_explains_how_to_link_unresolved_assignments(stage):
+    form = stage_schema(None, None, stage, None)
+    assignment = form["$defs"]["AssignmentResult"]["properties"]
+    assert assignment["judgment"]["description"]
+    assert "still_open" in assignment["followup_finding"]["description"]
 
 
 def test_local_revision_only_applies_authorized_text_and_list_entries():

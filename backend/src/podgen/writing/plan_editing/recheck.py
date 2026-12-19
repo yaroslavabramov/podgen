@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from podgen.writing.planning_roles import _validate_target
+from podgen.writing.reading_audit.descriptions import describe_assignment_result
 from podgen.writing.revision.assignment import required
 from podgen.writing.revision.verification import AssignmentResult, bind_assignments
 
@@ -58,6 +59,7 @@ def _schema(original, role, own):
     properties = schema["properties"]
     definitions = schema.setdefault("$defs", {})
     definitions["AssignmentResult"] = AssignmentResult.model_json_schema()
+    describe_assignment_result(definitions["AssignmentResult"])
     if role == "ordinary":
         ref = properties["findings"]["items"]["$ref"]
         finding = definitions[ref.removeprefix("#/$defs/")]

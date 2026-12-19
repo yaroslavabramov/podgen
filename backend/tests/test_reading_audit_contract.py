@@ -15,6 +15,23 @@ from podgen.writing.roles import WriteOutput
 from tests.reading_audit_cases import SCRIPT, recheck_context, report
 
 
+@pytest.mark.parametrize("role", ["reader-review", "fact-review"])
+def test_only_rechecks_teach_the_model_to_assess_previous_work(role):
+    first = schema(role, research=True)
+    followup = schema(role + "-1", research=True)
+    for field in ("assignment_results", "previous_dispositions", "late_findings", "effect_on_episode"):
+        assert field in first["required"]
+        assert "description" not in first["properties"][field]
+        assert followup["properties"][field]["description"]
+    for relation in ("AssignmentResult", "DecisionDisposition", "LateFinding"):
+        assert not any("description" in item for item in first["$defs"][relation]["properties"].values())
+    if role == "fact-review":
+        for form, retained in ((first, False), (followup, True)):
+            evidence = form["$defs"]["EvidenceRef"]["properties"]
+            assert ("previous" in evidence["from_review"]["description"]) == retained
+            assert ("H" in evidence["evidence_id"]["description"].split()) == retained
+
+
 @pytest.mark.parametrize("suffix", ["", "-1"])
 def test_review_form_explains_only_applicable_verdicts(suffix):
     reader = schema("reader-review" + suffix)

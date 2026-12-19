@@ -18,8 +18,6 @@ Open with a situation a newcomer can grasp. Establish the premises that make the
 
 {{include:ending-content.md|rstrip}}
 
-Choose `last_moment` in light of what the preceding passage already delivers. Explain in `why_end_here` how it completes this episode. Questions in `promises_to_close` can be answered anywhere in the telling.
-
 ## Outline the episode
 
 Retell the development so the scriptwriter can follow it in one reading. Give each act a listening order. What does the audience encounter before a discovery, and how does the connection emerge? Check its first disclosure across the opening, earlier acts and both `toward_next` and `from_previous`. Titles and synopsis inform the writer and need not be spoken. A teaser may reveal one outcome while saving another discovery. A delay needs worthwhile developments during the wait.

@@ -22,12 +22,15 @@ def model(stage):
     return admitted_model(stage)
 
 
-def schema(stage):
-    from .descriptions import describe_fact, describe_reader
+def schema(stage, *, research=False):
+    from .descriptions import describe_fact, describe_reader, describe_revision
     from .uncited import require_evidence_schema
 
     form = model(stage)
     result = form.model_json_schema()
+    recheck = stage not in ("reader-review", "fact-review")
+    if recheck:
+        describe_revision(result, fact=form is not AuditedReader)
     if form is AuditedReader:
         describe_reader(result)
         # Generate the relation only after both sides have been written.
@@ -35,6 +38,6 @@ def schema(stage):
         properties["finding_links"] = properties.pop("finding_links")
         result["required"] = [key for key in properties if key in result["required"]]
     else:
-        describe_fact(result, recheck=form is not AuditedFact)
+        describe_fact(result, recheck=recheck, research=research)
         require_evidence_schema(result)
     return result

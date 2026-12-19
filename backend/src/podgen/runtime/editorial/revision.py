@@ -32,6 +32,13 @@ def schemas(*, prompt_cache_layout=None):
         "sequence": SequenceRevision.model_json_schema(),
         "structural": StructuralRevision.model_json_schema(),
     }
+    # Pin field instructions with the operation they describe. Each form's
+    # top-level description is reserved for its conditional assignment.
+    result["targeted"]["properties"]["edits"]["description"] = prompt_text("revision", "targeted")
+    result["sequence"]["properties"]["sequences"]["description"] = prompt_text("revision", "sequence")
+    for mode in ("targeted", "sequence"):
+        result[mode]["description"] = prompt_text("revision", "reply_to")
+    result["structural"]["description"] = prompt_text("revision", "shortfall")
     if prompt_cache_layout is not None:
         for mode in ("targeted", "sequence"):
             definitions = result[mode]["$defs"]
@@ -77,6 +84,8 @@ def bound_schema(manifest, selection):
     if "terminal_cut" in selection:
         return deepcopy(manifest[terminal_cut.SCHEMA_KEY])
     result = deepcopy(manifest["revision_response_schemas"][selection["mode"]])
+    if "shortfall" not in selection and not any("reply_to" in target for target in selection["targets"]):
+        result.pop("description", None)
     if prompt_cache.from_manifest(manifest) is not None:
         return result
     if selection["mode"] != "structural":

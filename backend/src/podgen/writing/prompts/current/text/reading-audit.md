@@ -1,17 +1,17 @@
 {{section coverage}}
-Ordered, non-overlapping inclusive ranges covering every current utterance exactly once, from index 0 through the final utterance without gaps. Each range records its review status, linked decisions and unchecked work.
+Ordered inclusive ranges covering every utterance once, from index 0 to the end without gaps or overlaps.
 {{endsection}}
 
 {{section areas}}
-Exactly one entry for every role-specific audit area, with status, linked decisions and explanation. A reviewed area must link at least one decision whose verdict is not unchecked and whose claim type or aspect matches that area.
+One entry per audit area, including unchecked and inapplicable areas.
 {{endsection}}
 
 {{section overall_judgment}}
-Assessment of the complete current account, grounded in its actual content and the recorded decisions.
+Assess the complete factual account using the recorded decisions.
 {{endsection}}
 
 {{section decision_id}}
-Unique local identifier for this current audit decision: D followed by a positive integer without leading zeros, such as D1 or D2.
+Unique local ID, D followed by a positive integer without leading zeros, e.g. D1.
 {{endsection}}
 
 {{section anchors}}
@@ -31,7 +31,7 @@ Grounds for this decision at its recorded contextual scope.
 {{endsection}}
 
 {{section memory_summary}}
-Separately authored compact account of this decision for reviewer memory, at most 1600 characters. Full meaning and rationale remain in the complete audit.
+Separate summary of this decision for the next reading, at most 1600 characters. Keep the full rationale in the audit.
 {{endsection}}
 
 {{section finding_links.reader}}
@@ -39,7 +39,7 @@ Use each zero-based finding index once. Link the judgments that establish its sp
 {{endsection}}
 
 {{section finding_links.fact}}
-Link every finding to its current decisions, including confirmed decisions on recheck. Every contradicted or unsupported claim must link to an important or blocking repair.
+Link every finding to its supporting decisions. Every contradicted or unsupported claim requires a link to an important or blocking repair.
 {{endsection}}
 
 {{section recommendation.fact}}
@@ -47,39 +47,39 @@ Keep requires complete checks and no required repairs. Revise when a supported c
 {{endsection}}
 
 {{section assignment_results}}
-Execution and effect of each supplied writer assignment; empty on the first audit.
+One result per supplied assignment.
 {{endsection}}
 
 {{section previous_dispositions}}
-Applicability of every supplied previous own-role decision to the current version; empty on the first audit.
+One entry per previous listener decision.
 {{endsection}}
 
 {{section late_findings}}
-Concrete basis and substantive consequence for every mandatory finding in a subsequent review; empty on the first audit.
+One entry per mandatory finding, explaining why it requires action now.
 {{endsection}}
 
 {{section effect_on_episode}}
-What the revision gained, preserved or lost across the episode; null on the first audit, which has no revision to compare.
+What the revision gained, preserved or lost across the episode.
 {{endsection}}
 
 {{section CoverageRange.first_utterance_index}}
-First current utterance in this inclusive range, indexed from zero.
+First utterance index in this range.
 {{endsection}}
 
 {{section CoverageRange.last_utterance_index}}
-Last current utterance in this inclusive range, indexed from zero.
+Last utterance index in this range.
 {{endsection}}
 
 {{section CoverageRange.status}}
-Whether this range was reviewed, remains unchecked or contains no applicable material for this role.
+Review status for this range.
 {{endsection}}
 
 {{section CoverageRange.decision_ids}}
-Current audit decisions recording the review of this range; at least one is required when status is reviewed.
+Decisions for this range. Link at least one when reviewed.
 {{endsection}}
 
 {{section CoverageRange.explanation}}
-Work performed, work still unchecked or grounds for inapplicability in this range.
+Work performed, work left unchecked or reason this range is inapplicable.
 {{endsection}}
 
 {{section DecisionDisposition.previous_decision_id}}
@@ -87,11 +87,11 @@ Exact identifier of the supplied previous own-role decision.
 {{endsection}}
 
 {{section DecisionDisposition.disposition}}
-Whether that decision remains applicable, was reassessed or no longer applies.
+Whether this decision still applies in context, changed or no longer applies.
 {{endsection}}
 
 {{section DecisionDisposition.current_decision_ids}}
-Current decisions carrying forward or reassessing the previous decision; empty when retired.
+All successor decisions. Empty when retired.
 {{endsection}}
 
 {{section DecisionDisposition.context_assessment}}
@@ -107,7 +107,7 @@ Zero-based index of the current mandatory finding.
 {{endsection}}
 
 {{section LateFinding.reason_kind}}
-Category of the concrete basis for requiring this repair now.
+Basis for requiring this repair now.
 {{endsection}}
 
 {{section LateFinding.previous_decision_ids}}
@@ -127,11 +127,11 @@ Current decisions demonstrating the problem and its present scope.
 {{endsection}}
 
 {{section LateFinding.grounds}}
-Actual unresolved work, introduced error, contextual or evidence change, or substantive earlier omission; not a repetition of the category name.
+Describe the specific problem beyond naming its category.
 {{endsection}}
 
 {{section LateFinding.substantive_consequence}}
-How the demonstrated problem would materially mislead or impair this episode if left unchanged.
+How leaving it unresolved would mislead listeners or impair the episode.
 {{endsection}}
 
 {{section FindingLink.finding_index}}
@@ -143,19 +143,11 @@ Current contextual decisions that establish this finding.
 {{endsection}}
 
 {{section EvidenceRef.from_review}}
-Whether the evidence was supplied in this review or retained from the previous own-role audit.
+Use current for all evidence on this first reading.
 {{endsection}}
 
 {{section EvidenceRef.evidence_id}}
-Exact offered evidence alias: current B evidence or successful E reads, or retained H evidence from previous memory.
-{{endsection}}
-
-{{section reading_mode.fact}}
-Informed assessment with factual evidence and remit supplied.
-{{endsection}}
-
-{{section reading_mode.reader}}
-Script-only for the initial cold reading; informed when previous review context is supplied.
+Exact B alias for supplied evidence or E alias for a successful source read.
 {{endsection}}
 
 {{section listener_answer.fact}}
@@ -175,11 +167,11 @@ Limits in the current speech that materially affect this listening experience.
 {{endsection}}
 
 {{section audit.fact}}
-Complete contextual factual assessment of this version, including positive decisions and unchecked work.
+Full first review, including supported claims and unfinished checks.
 {{endsection}}
 
 {{section audit.reader}}
-Complete judgment of this telling, including its cumulative voice, successful passages, defects and unchecked work.
+Whole-episode assessment including strengths, defects and unchecked work.
 {{endsection}}
 
 {{section ReaderAudit.overall_judgment}}
@@ -187,7 +179,7 @@ Rationale for the recording decision, connecting passage judgments with the whol
 {{endsection}}
 
 {{section claim_checks}}
-Contextual claims actually assessed, with individual factual verdicts and inspected evidence.
+One decision for each contextual claim assessed.
 {{endsection}}
 
 {{section judgments}}
@@ -199,15 +191,15 @@ Factual, causal, chronological or generalizing relations assessed by this check.
 {{endsection}}
 
 {{section verdict.checked}}
-Use supported when the evidence establishes the contextual claim and contradicted when it establishes an incompatible account. Cite at least one relevant source.
+Use supported for a claim established by the evidence or contradicted for an incompatible account. Cite at least one source.
 {{endsection}}
 
 {{section verdict.unresolved}}
-Use unsupported after an inconclusive evidence check and unchecked for unfinished work. Neither establishes falsity or permits keep.
+Use unsupported after an inconclusive check or unchecked for unfinished work. Neither establishes falsity or permits keep.
 {{endsection}}
 
 {{section source_refs}}
-Offered evidence or successful source reads establishing this assessment, with current or previous provenance.
+Inspected evidence for this decision.
 {{endsection}}
 
 {{section aspects}}
@@ -223,15 +215,15 @@ Role-specific area of the complete audit.
 {{endsection}}
 
 {{section status}}
-Whether this area was reviewed, remains unchecked or does not apply to this account.
+Review status for this area.
 {{endsection}}
 
 {{section decision_ids.fact}}
-Current decisions recording this area. For reviewed status, at least one linked decision must have a verdict other than unchecked and contain the matching claim type: factual_accuracy maps to factual, causality to causal, chronology to chronological, and generalization to generalization.
+For a reviewed area link at least one decision with a verdict other than unchecked and the matching type. Map factual_accuracy to factual, causality to causal, chronology to chronological and generalization to generalization.
 {{endsection}}
 
 {{section decision_ids.reader}}
-Current decisions recording this area. For reviewed status, at least one linked decision must have a verdict other than unchecked and include this area's aspect in its aspects list.
+For a reviewed area link at least one judgment covering its aspect with a verdict other than unchecked.
 {{endsection}}
 
 {{section explanation}}
@@ -271,7 +263,7 @@ Exact offered card IDs supporting this finding; historical cards without card_id
 {{endsection}}
 
 {{section source_read_ids}}
-Exact successful current E-read aliases or retained H-evidence aliases supporting this finding and its correction; empty when the original cards suffice.
+Read aliases supporting the finding and correction. Empty only when the original cards suffice.
 {{endsection}}
 
 {{section dependent_passages}}
@@ -312,5 +304,5 @@ What the edit actually did here and how that reads now.
 {{endsection}}
 
 {{section AssignmentResult.followup_finding}}
-Zero-based current finding for an outstanding issue; otherwise null.
+For still_open use the zero-based index of a required current finding. Otherwise use null.
 {{endsection}}

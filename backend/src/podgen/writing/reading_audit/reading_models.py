@@ -4,7 +4,6 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import ReaderAssessmentV4
 from podgen.writing.roles import FullText, RoleOutput
 
@@ -12,10 +11,8 @@ from podgen.writing.roles import FullText, RoleOutput
 class AssignmentResult(RoleOutput):
     assignment_id: FullText
     outcome: Literal["achieved", "solved_differently", "no_longer_needed", "still_open"]
-    judgment: FullText = Field(description=prompt_text("reading-audit", "AssignmentResult.judgment"))
-    followup_finding: int | None = Field(
-        ge=0, description=prompt_text("reading-audit", "AssignmentResult.followup_finding")
-    )
+    judgment: FullText
+    followup_finding: int | None = Field(ge=0)
 
 
 class RevisionReading(ReaderAssessmentV4):

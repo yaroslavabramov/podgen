@@ -90,13 +90,13 @@ The selected story from its prepared opening through connected developments and 
 {{endsection}}
 
 {{section PlanningFinalMoment.last_moment}}
-Selected ending content for the writer; composition and spoken wording remain the writer's task.
+What closes this episode. Leave spoken wording to the writer.
 {{endsection}}
 
 {{section PlanningFinalMoment.why_end_here}}
-Why this content fits the whole story and what listeners already understand from the preceding passage.
+Why stop here, given the whole story and what the preceding passage already delivers?
 {{endsection}}
 
 {{section PlanningFinalMoment.promises_to_close}}
-Questions answered during the episode; their answers need not be repeated in the ending.
+Questions answered anywhere in the telling. No recap is required.
 {{endsection}}

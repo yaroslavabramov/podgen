@@ -1,25 +1,33 @@
+{{section EvidenceRef.from_review}}
+Use current for B and E aliases or previous for retained H evidence.
+{{endsection}}
+
+{{section EvidenceRef.evidence_id}}
+Exact B alias for supplied evidence, E for a successful current read or H for retained evidence.
+{{endsection}}
+
 {{section RetainedConfirmation.confirmed}}
-Confirm that every previous decision not explicitly updated still applies in the full current context, with its recorded meaning, verdict and evidence.
+Confirm all prior decisions omitted from previous_dispositions.
 {{endsection}}
 
 {{section RetainedConfirmation.grounds}}
-One explicit account of why the remaining decisions still apply, including dependent conclusions and changed surrounding context. This is a factual judgment, not a count or a default.
+Explain why they still hold, including the effect of changed context on dependent conclusions.
 {{endsection}}
 
 {{section previous_dispositions}}
-Only previous decisions changed, split, merged or retired. Address every requires_update decision. Confirm the other decisions once in retained_confirmation; do not rewrite them.
+Exceptions only. Include every decision marked requires_update.
 {{endsection}}
 
 {{section ChangedDecision.disposition}}
-Reassessed explicitly replaces this prior decision with the listed current decisions. Retired removes it with concrete grounds and no current targets. Never infer evidence inheritance across split or merged decisions.
+Use reassessed for changes, splits and merges. Use retired when the claim is gone or no checkable assertion remains.
 {{endsection}}
 
 {{section FactAudit.claim_checks}}
-Only new or explicitly reassessed current decisions. Do not rewrite unchanged decisions. Each new/split/merged claim needs its own exact current anchors and explicitly selected evidence; prior evidence is never copied into these rows automatically.
+New and reassessed decisions only, each with its own evidence.
 {{endsection}}
 
 {{section FactAudit}}
-Full current coverage and factual judgment, with only new or reassessed claim rows. The other prior decisions are confirmed once and retained by the backend.
+Full current coverage and overall judgment, including confirmed decisions.
 {{endsection}}
 
 {{section reason}}

@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 import podgen.runtime.editorial.revision as script_revision
 from podgen.domain.canonical import digest
 from podgen.runtime.evaluation.preview import preview_request
+from podgen.runtime.models.messages_wire import messages_request
 from podgen.writing.editorial_contract import EditorialInput
 from podgen.writing.reader_schema import feedback_model
 from podgen.writing.roles import WriteOutput
@@ -94,6 +95,10 @@ def test_complete_scene_can_be_cut_reordered_and_replayed_through_the_author_wir
     )
     visible = payload(request)
     assert visible["revision_operation"]["mode"] == "sequence"
+    form = messages_request(request)["output_config"]["format"]["schema"]
+    offers_reply = any("reply_to" in target for target in visible["revision_operation"]["targets"])
+    assert ("reply_to" in str(form)) == offers_reply
+    assert "target_words" not in str(form)
     assert visible["revision_operation"]["sequences"] == [
         dict(
             range_id="R1",

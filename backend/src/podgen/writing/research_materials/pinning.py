@@ -5,8 +5,7 @@ from podgen.domain.errors import ContractError
 from podgen.research.materials.contracts import VERSION, is_research
 from podgen.research.materials.sections import SECTIONING
 
-from .schemas import VERSION as SCHEMA
-
+SCHEMA = "research-evidence-descriptions/1"
 INSTRUCTIONS = "research-material-reading/1"
 
 KEY = "research_material_contract"

@@ -12,19 +12,14 @@ def _fields(schema, *names, source="reading-audit", prefix="", **aliases):
         fields[name]["description"] = prompt_text(source, key)
 
 
-def _common(schema, *, role, audit, decision, area, recheck=False):
+def _common(schema, *, role, audit, decision, area):
     defs = schema["$defs"]
     _fields(
         schema,
-        "assignment_results",
-        "late_findings",
-        "effect_on_episode",
-        reading_mode=f"reading_mode.{role}",
         listener_answer=f"listener_answer.{role}",
         important_limits=f"important_limits.{role}",
         finding_links=f"finding_links.{role}",
     )
-    _fields(schema, "previous_dispositions", source="reading-recheck" if recheck else "reading-audit")
     _fields(defs[audit], "coverage", "areas")
     _fields(
         defs[decision],
@@ -46,6 +41,19 @@ def _common(schema, *, role, audit, decision, area, recheck=False):
         prefix="CoverageRange.",
     )
     _fields(defs["FindingLink"], "finding_index", "decision_ids", prefix="FindingLink.")
+
+
+def describe_assignment_result(definition):
+    """Plan and script rechecks explain the same assignment outcome."""
+    _fields(definition, "judgment", "followup_finding", prefix="AssignmentResult.")
+
+
+def describe_revision(schema, *, fact):
+    """First readings have no assignments or prior decisions to explain."""
+    defs = schema["$defs"]
+    _fields(schema, "assignment_results", "late_findings", "effect_on_episode")
+    _fields(schema, "previous_dispositions", source="reading-recheck" if fact else "reading-audit")
+    describe_assignment_result(defs["AssignmentResult"])
     _fields(
         defs["LateFinding"],
         "finding_index",
@@ -58,7 +66,7 @@ def _common(schema, *, role, audit, decision, area, recheck=False):
         "substantive_consequence",
         prefix="LateFinding.",
     )
-    disposition = defs["ChangedDecision" if recheck else "DecisionDisposition"]
+    disposition = defs["ChangedDecision" if fact else "DecisionDisposition"]
     _fields(
         disposition,
         "previous_decision_id",
@@ -67,7 +75,7 @@ def _common(schema, *, role, audit, decision, area, recheck=False):
         "reason",
         prefix="DecisionDisposition.",
     )
-    if recheck:
+    if fact:
         _fields(disposition, source="reading-recheck", disposition="ChangedDecision.disposition")
     else:
         _fields(disposition, disposition="DecisionDisposition.disposition")
@@ -91,20 +99,19 @@ def describe_reader(schema):
     _fields(defs["ReaderJudgment"], "aspects", verdict="ReaderJudgment.verdict")
 
 
-def describe_fact(schema, *, recheck):
+def describe_fact(schema, *, recheck, research):
     defs = schema["$defs"]
-    _common(schema, role="fact", audit="FactAudit", decision="ClaimCheck", area="FactArea", recheck=recheck)
+    _common(schema, role="fact", audit="FactAudit", decision="ClaimCheck", area="FactArea")
     _fields(schema, "findings", "strengths", "revision_scope", recommendation="recommendation.fact")
+    _fields(defs["SourcedFactFinding"], "observation", "requested_change", "priority", "preserve")
     _fields(
         defs["SourcedFactFinding"],
-        "observation",
-        "requested_change",
-        "priority",
-        "preserve",
         "support_labels",
         "source_read_ids",
+        source="research-tools" if research else "reading-audit",
     )
-    _fields(defs["EvidenceRef"], "from_review", "evidence_id", prefix="EvidenceRef.")
+    audit_source = "reading-recheck" if recheck else "reading-audit"
+    _fields(defs["EvidenceRef"], "from_review", "evidence_id", prefix="EvidenceRef.", source=audit_source)
     _fields(defs["ClaimCheck"], "claim_types", "source_refs")
     audit = defs["FactAudit"]
     _fields(audit, "overall_judgment")
