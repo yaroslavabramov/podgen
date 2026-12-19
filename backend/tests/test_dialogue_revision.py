@@ -169,7 +169,7 @@ def test_only_dialogue_receives_the_new_instructions(sources):
         ("fact-verification", "revision_scope.dependent_passages"),
         ("revision-verification", "every J check"),
     ]:
-        if sources == "sources" and not role.startswith("fact-"):
+        if sources == "sources" and role != "fact-review":
             continue
         assert marker in load_role(role, "dialogue", sources=sources).body
         assert marker not in load_role(role, "solo", sources=sources).body

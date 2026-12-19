@@ -36,8 +36,7 @@ def resolve(variant, original):
         or not variant["body"].strip()
         or fingerprint(variant["body"]) != variant["sha256"]
         or fingerprint(original) not in (variant["source_sha256"], variant["sha256"])
-        or variant["version"]
-        not in (identity("fact-review", variant["body"]), identity("fact-verification", variant["body"]))
+        or variant["version"] != identity("fact-review", variant["body"])
     ):
         raise ContractError("fact_source_instruction_variant_binding_mismatch")
     return variant["body"]

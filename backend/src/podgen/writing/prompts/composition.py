@@ -54,6 +54,6 @@ def identity(role, body):
 def body(role, format="solo", *, sources="cards"):
     if role not in ROLES:
         raise ValueError("unknown_writing_prompt_role")
-    if sources == "sources" and role not in ("fact-review", "fact-verification"):
+    if sources == "sources" and role != "fact-review":
         raise ContractError("unsupported_source_only_prompt_role")
     return render(ROLES[role] + ".md", format=format, sources=sources)
