@@ -3,6 +3,8 @@
 import json
 from copy import deepcopy
 
+from podgen.writing.prompts.text import text as prompt_text
+
 from .contracts import ProviderFault
 
 
@@ -13,7 +15,9 @@ def _native_schema(node, *, output):
         return node
     result = {key: _native_schema(value, output=output) for key, value in node.items()}
     if output and "minLength" in result:
-        result["description"] = result.get("description", "") + f" Minimum length: {result.pop('minLength')}."
+        result["description"] = result.get("description", "") + prompt_text(
+            "provider-wire", "minimum_length"
+        ).format(value=result.pop("minLength"))
     constraints = {}
     for key in (
         "minLength",
@@ -33,7 +37,8 @@ def _native_schema(node, *, output):
     if constraints:
         description = json.dumps(constraints, separators=(",", ":"))
         result["description"] = (
-            result.get("description", "") + " Required constraints: " + description + "."
+            result.get("description", "")
+            + prompt_text("provider-wire", "constraints").format(value=description)
         ).strip()
     if "oneOf" in result:
         if "anyOf" in result:

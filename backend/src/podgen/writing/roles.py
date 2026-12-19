@@ -12,6 +12,7 @@ from pydantic import Field
 
 from podgen.domain.role_output import FullText as FullText
 from podgen.domain.role_output import RoleOutput as RoleOutput
+from podgen.writing.prompts.text import text as prompt_text
 
 from .prompts import role_instructions as role_instructions
 
@@ -20,8 +21,8 @@ WritingFormat = Literal["solo", "dialogue"]
 
 
 class WriteUtterance(RoleOutput):
-    speaker: FullText = Field(description="Exact speaker identifier from the supplied assignment.")
-    text: FullText = Field(description="Complete spoken words, without speaker labels or editorial notes.")
+    speaker: FullText = Field(description=prompt_text("roles", "WriteUtterance.speaker"))
+    text: FullText = Field(description=prompt_text("roles", "WriteUtterance.text"))
 
 
 class WriteOutput(RoleOutput):
@@ -32,14 +33,14 @@ class WriteOutput(RoleOutput):
 
 class UtteranceAnchor(RoleOutput):
     utterance_index: Annotated[int, Field(ge=0)] = Field(
-        description="Zero-based position in the exact supplied WriteOutput.utterances list."
+        description=prompt_text("roles", "UtteranceAnchor.utterance_index")
     )
-    quote: FullText = Field(description="Exact nonempty substring of that utterance's spoken text.")
+    quote: FullText = Field(description=prompt_text("roles", "UtteranceAnchor.quote"))
 
 
 class EditorialStrength(RoleOutput):
     anchors: list[UtteranceAnchor] = Field(min_length=1)
-    reason: FullText = Field(description="What works for the listener and should survive revision.")
+    reason: FullText = Field(description=prompt_text("roles", "EditorialStrength.reason"))
 
 
 class EditorialFinding(RoleOutput):
@@ -58,9 +59,9 @@ class EditorialFinding(RoleOutput):
     ]
     priority: Literal["blocking", "important", "optional"]
     anchors: list[UtteranceAnchor] = Field(min_length=1)
-    observation: FullText = Field(description="Specific defect in the words the listener receives.")
-    requested_change: FullText = Field(description="Actionable repair and intended change in understanding.")
-    preserve: list[FullText] = Field(description="Useful properties of the passage to retain; may be empty.")
+    observation: FullText = Field(description=prompt_text("roles", "EditorialFinding.observation"))
+    requested_change: FullText = Field(description=prompt_text("roles", "EditorialFinding.requested_change"))
+    preserve: list[FullText] = Field(description=prompt_text("roles", "EditorialFinding.preserve"))
 
 
 class ResearchNeed(RoleOutput):
@@ -73,16 +74,14 @@ class EditorialFeedback(RoleOutput):
     """Actionable text review, not a fact-check report or evidence of human listening."""
 
     reading_mode: Literal["script_only", "informed"] = Field(
-        description="script_only only if plan, dossier, author notes and prior reviews were not visible."
+        description=prompt_text("roles", "EditorialFeedback.reading_mode")
     )
-    listener_answer: FullText = Field(description="Main question and answer reconstructed from spoken words.")
+    listener_answer: FullText = Field(description=prompt_text("roles", "EditorialFeedback.listener_answer"))
     important_limits: list[FullText]
     strengths: list[EditorialStrength]
     findings: list[EditorialFinding]
     research_requests: list[ResearchNeed]
-    duration_note: FullText = Field(
-        description="Evidence and uncertainty about duration; never invented timing."
-    )
+    duration_note: FullText = Field(description=prompt_text("roles", "EditorialFeedback.duration_note"))
     recommendation: Literal["keep", "revise", "needs_material"]
 
     def anchored_groups(self):

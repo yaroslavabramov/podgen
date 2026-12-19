@@ -39,6 +39,11 @@ Never run paid generation without the user's authorization.
 
 ## Product rules
 
+- Model-facing wording never lives in Python. Writing instructions are in
+  `backend/src/podgen/writing/prompts/current/`, research instructions in
+  `backend/src/podgen/research/prompts/`; schema and tool descriptions, tool
+  messages and conversation cues are named blocks in their `text/` folders,
+  read with `prompt_text` / `research_text`.
 - Production system prompts are in English. The language of generated text is
   set by `output_language` in the payload. Preserve source quotations and
   identifiers exactly.

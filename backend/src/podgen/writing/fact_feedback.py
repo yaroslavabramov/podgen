@@ -2,18 +2,18 @@
 
 from pydantic import Field
 
+from podgen.writing.prompts.text import text as prompt_text
+
 from .roles import EditorialFeedback, EditorialFinding, FullText
 
 
 class FactFinding(EditorialFinding):
-    support_labels: list[FullText] = Field(
-        description="Exact supplied support labels needed for this finding and repair; empty if unsupported."
-    )
+    support_labels: list[FullText] = Field(description=prompt_text("roles", "FactFinding.support_labels"))
 
 
 class SourcedFactFinding(FactFinding):
     source_read_ids: list[FullText] = Field(
-        description="Exact E identifiers returned by read_source in this review that support this specific finding. Empty when existing evidence suffices."
+        description=prompt_text("roles", "SourcedFactFinding.source_read_ids")
     )
 
 

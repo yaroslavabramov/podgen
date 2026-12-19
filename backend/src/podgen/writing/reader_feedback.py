@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
+from podgen.writing.prompts.text import text as prompt_text
+
 from .roles import EditorialFeedback, FullText, RoleOutput, UtteranceAnchor
 
 
@@ -22,14 +24,10 @@ class RevisionScope(RoleOutput):
     """Choose the scale from the complete text. Keep means no required repair; local praise does not settle the scale."""
 
     scale: Literal["none", "local", "sequence", "whole_episode"] = Field(
-        description="Reader's chosen scale of required repair: none, a passage, a connected sequence, or the whole telling."
+        description=prompt_text("roles", "RevisionScope.scale")
     )
-    reason: FullText = Field(
-        description="Concrete editorial reason for this scale and its intended effect on the listening experience; do not infer quality from counts."
-    )
-    anchors: list[UtteranceAnchor] = Field(
-        description="Exact passages supporting this choice. Required repair needs at least one; none may use an empty list."
-    )
+    reason: FullText = Field(description=prompt_text("roles", "RevisionScope.reason"))
+    anchors: list[UtteranceAnchor] = Field(description=prompt_text("roles", "RevisionScope.anchors"))
 
     @model_validator(mode="after")
     def addressed_repair(self):

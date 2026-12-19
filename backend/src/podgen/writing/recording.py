@@ -14,6 +14,7 @@ from typing import Literal
 from pydantic import Field
 
 from podgen.domain.contracts.common import Contract
+from podgen.writing.prompts.text import text as prompt_text
 
 from .hosts import ShowHosts
 from .recording_opening import OPENING_ROLE
@@ -21,8 +22,8 @@ from .recording_opening import OPENING_ROLE
 VERSION = "conversation-recording/1"
 TELLER, LISTENER = "record-teller", "record-listener"
 END, SILENT = "[END]", "[SILENT]"
-OPENING = "[The recording starts. Your co-host sits across the table.]"
-SILENCE_NOTE = "[Your co-host stays silent and listens.]"
+OPENING = prompt_text("recording", "teller.opening")
+SILENCE_NOTE = prompt_text("recording", "silence_note")
 BREAKPOINT = {"mode": "explicit"}
 # The planner's bookkeeping of opened and addressed expectations; a teller would announce it aloud.
 PLANNER_BOOKKEEPING = ("promises_opened", "promises_addressed")
@@ -204,15 +205,17 @@ class Conversation:
             if role == TELLER and index == self.opening_rows:
                 if items[-1]["role"] != "user":
                     items.append(dict(role="user", content=[]))
-                items[-1]["content"].append(
-                    _text("[Both hosts are on air. Bring the audience into today's subject.]")
-                )
+                items[-1]["content"].append(_text(prompt_text("recording", "teller.on_air")))
         if items[-1]["role"] != "user":
             raise ValueError("recording_turn_without_incoming_speech")
         items[-1]["content"][-1]["prompt_cache_breakpoint"] = BREAKPOINT.copy()
         if role == TELLER:
             items[-1]["content"].append(
-                _text("[Studio clock] " + json.dumps(self.clock(), ensure_ascii=False))
+                _text(
+                    prompt_text("recording", "clock").format(
+                        clock=json.dumps(self.clock(), ensure_ascii=False)
+                    )
+                )
             )
         return items
 

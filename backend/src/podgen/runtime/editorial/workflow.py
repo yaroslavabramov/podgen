@@ -16,6 +16,7 @@ from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_schema import planning_schema
 from podgen.writing.planning_v9 import describe_plan, describe_review
 from podgen.writing.planning_versions import planning_model
+from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.registry import model as audit_model
 from podgen.writing.reading_audit.registry import schema as audit_schema
 from podgen.writing.research_materials.schemas import adapt
@@ -188,21 +189,19 @@ def prompt_stage(stage):
 
 
 DESCRIPTIONS = {
-    "PlanProposal": {"listener_promise": "Understanding promised to this audience, with its scope."},
+    "PlanProposal": {"listener_promise": prompt_text("planning", "PlanProposal.listener_promise")},
     "PlanningOpening": {
-        "approach": "The opening's explanatory purpose and entry point; the writer chooses its spoken wording.",
-        "question_to_open": "The unresolved listener question, independent of which speaker voices it.",
+        "approach": prompt_text("planning", "PlanningOpening.approach"),
+        "question_to_open": prompt_text("planning", "PlanningOpening.question_to_open"),
     },
     "PlanningTransitions": {
-        "from_previous": "Inference connecting this part to what precedes it.",
-        "toward_next": "Inference or unresolved need motivating the next part.",
+        "from_previous": prompt_text("planning", "PlanningTransitions.from_previous"),
+        "toward_next": prompt_text("planning", "PlanningTransitions.toward_next"),
     },
-    "PlanningEnding": {
-        "answer_to_deliver": "The conclusion the listener should understand, with its essential scope: planning meaning, not a ready closing speech."
-    },
+    "PlanningEnding": {"answer_to_deliver": prompt_text("planning", "PlanningEnding.answer_to_deliver")},
     "PlanningHostFunction": {
-        "contribution": "Reasoning and explanatory work owned by this speaker.",
-        "interaction_guidance": "How this contribution develops others' reasoning, or advances a solo explanation. Describe its purpose, not prescribed lines or a recurring reaction.",
+        "contribution": prompt_text("planning", "PlanningHostFunction.contribution"),
+        "interaction_guidance": prompt_text("planning", "PlanningHostFunction.interaction_guidance"),
     },
 }
 
@@ -215,23 +214,23 @@ def response_schema(stage):
     schema = planning_schema(schema)
     definitions = schema.get("$defs", {})
     if "PlanningAct" in definitions:
-        definitions["PlanningAct"]["properties"]["act_id"]["description"] = "Short local act label."
+        definitions["PlanningAct"]["properties"]["act_id"]["description"] = prompt_text(
+            "planning", "PlanningAct.act_id"
+        )
     if "PlanningHostFunction" in definitions:
-        definitions["PlanningHostFunction"]["properties"]["speaker_id"]["description"] = (
-            "Exact speaker label from the assignment."
+        definitions["PlanningHostFunction"]["properties"]["speaker_id"]["description"] = prompt_text(
+            "planning", "PlanningHostFunction.speaker_id"
         )
     if "PlanProposal" in definitions:
-        definitions["PlanProposal"]["properties"]["main_question"]["description"] = (
-            "Central question of the episode for this audience; the opening may raise the same question or a local one."
+        definitions["PlanProposal"]["properties"]["main_question"]["description"] = prompt_text(
+            "planning", "PlanProposal.main_question"
         )
     for name, fields in DESCRIPTIONS.items():
         if name in definitions:
             for field, description in fields.items():
                 definitions[name]["properties"][field]["description"] = description
     if stage.startswith("plan-review"):
-        schema["properties"]["listener_answer"]["description"] = (
-            "Listener understanding this proposed reasoning would enable."
-        )
+        schema["properties"]["listener_answer"]["description"] = prompt_text("planning", "listener_answer")
     if stage in ("plan", "plan-revise"):
         describe_plan(schema)
     if stage.startswith("plan-review"):

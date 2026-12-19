@@ -4,6 +4,7 @@ import json
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 KEY = "fact_review_input_mode"
 VERSION = "retained-sources-only/1"
@@ -33,13 +34,11 @@ def schema(value):
     if "support_labels" not in fields:
         raise ContractError("fact_source_only_schema_baseline_mismatch")
     labels = fields["support_labels"]
-    labels["description"] = (
-        "Return [] because no report material is supplied. Factual support remains in source_read_ids and the audit source_refs."
-    )
+    labels["description"] = prompt_text("research-tools", "support_labels.sources_only")
     labels["items"].pop("enum", None)
-    fields["source_read_ids"]["description"] = fields["source_read_ids"]["description"].replace(
-        " R report-reading receipts are not source evidence.", ""
-    )
+    if fields["source_read_ids"].get("description") != prompt_text("research-tools", "source_read_ids"):
+        raise ContractError("fact_source_only_schema_baseline_mismatch")
+    fields["source_read_ids"]["description"] = prompt_text("research-tools", "source_read_ids.sources_only")
     return result
 
 

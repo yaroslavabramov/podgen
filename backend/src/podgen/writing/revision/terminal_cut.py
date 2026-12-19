@@ -3,6 +3,7 @@
 from pydantic import Field, model_validator
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 from ..roles import FullText
 from .assignment import required
@@ -16,11 +17,11 @@ SCHEMA_KEY = "terminal_cut_response_schema"
 class TerminalCutRevision(TargetedRevision):
     edits: list[DeleteText] = Field(
         max_length=1,
-        description="Delete the offered passage only if the surviving dialogue resolves the assigned problem.",
+        description=prompt_text("revision", "TerminalCutRevision.edits"),
     )
     composition_update: None
     decline_reason: FullText | None = Field(
-        description="If a cut alone cannot safely resolve the assignment, return no edits and explain why."
+        description=prompt_text("revision", "TerminalCutRevision.decline_reason")
     )
 
     @model_validator(mode="after")

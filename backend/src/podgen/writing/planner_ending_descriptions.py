@@ -1,26 +1,17 @@
 """Neutral planner field tasks; the system instruction owns the editorial choice of ending."""
 
+from podgen.writing.prompts.text import text as prompt_text
+
 FIELDS = {
-    "last_moment": (
-        "The ending's intended content for the scriptwriter. Leave composition and spoken wording to the writer."
-    ),
-    "why_end_here": "Why this ending suits the selected story.",
-    "promises_to_close": (
-        "Questions or promises to resolve during the episode. Their answers need not be repeated in the ending."
-    ),
+    "last_moment": (prompt_text("ending", "planner.last_moment")),
+    "why_end_here": prompt_text("ending", "planner.why_end_here"),
+    "promises_to_close": (prompt_text("ending", "planner.promises_to_close")),
 }
 
 
 PLAN_FIELDS = {
-    "working_answer": (
-        "The supported answer or meaning established across the whole episode, including "
-        "uncertainty that changes it. This is planning meaning, not ready-made spoken lines."
-    ),
-    "route_summary": (
-        "The selected story from its prepared opening through connected developments and the final act. "
-        "Select or combine branches that repeat the same contribution; keep event chronology and "
-        "the timing of discoveries accurate."
-    ),
+    "working_answer": (prompt_text("ending", "planner.working_answer")),
+    "route_summary": (prompt_text("ending", "planner.route_summary")),
 }
 
 

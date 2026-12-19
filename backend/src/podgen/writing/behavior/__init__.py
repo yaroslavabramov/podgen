@@ -4,6 +4,7 @@ import hashlib
 
 from podgen.writing.prompts import load_role
 from podgen.writing.prompts.composition import read
+from podgen.writing.prompts.text import text as prompt_text
 
 
 def instructions(role, format, *, sources="cards"):
@@ -18,7 +19,7 @@ def craft(language):
 
 
 def audience(assignment):
-    return assignment.listener_profile or "General listeners; no prior topic knowledge is assumed."
+    return assignment.listener_profile or prompt_text("role-views", "audience.behavior_default")
 
 
 def validate_model(stage, profile):

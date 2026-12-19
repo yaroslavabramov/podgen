@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.canonical import digest
+from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.research_materials.fact_navigation import VERSION
 
 from .research_history_view import PAGE, text_page
@@ -73,12 +74,12 @@ def history_page(text, start, end):
         return dict(
             result,
             max_page_characters=PAGE,
-            message="Read at most 9600 characters per page; end=null selects one page. Follow next_start from each successful page.",
+            message=prompt_text("research-tools", "stored_text.page_limit"),
             retry=dict(start=start, end=stop),
         )
     return dict(
         result,
         max_page_characters=PAGE,
-        message="Start must be within the stored text. Use start=0, end=null for the first page.",
+        message=prompt_text("research-tools", "stored_text.start_out_of_range"),
         retry=dict(start=0, end=None),
     )

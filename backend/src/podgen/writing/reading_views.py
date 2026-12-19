@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 from . import fact_context
 from .craft_reference import attach_reference
@@ -26,7 +27,7 @@ def reading_audience(assignment, manifest=None):
     if manifest is None:
         return assignment.listener_profile or assignment.audience
     # Older projections and runs without an audience pin used this exact default.
-    return assignment.listener_profile or "General listeners; no prior topic knowledge is assumed."
+    return assignment.listener_profile or prompt_text("role-views", "audience.default")
 
 
 def reading_payload(

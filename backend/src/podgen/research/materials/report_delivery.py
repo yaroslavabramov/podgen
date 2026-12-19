@@ -1,6 +1,7 @@
 """Deliver any completed textual research as context without acquiring its whole bibliography."""
 
 from podgen.domain.errors import ContractError
+from podgen.research.instructions import text as research_text
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import admit_report
@@ -53,7 +54,7 @@ def resolve(resolver, store, child, arguments, guard):
             sources=passage_sources(text[start:end], view),
             **reading_links(report.source_id, start, end),
             relationship="research_context_not_primary_source_evidence",
-            next_action="Use validated excerpt ranges with read_source, or read the report and select an original. Report text and citations are leads; only read_source supplies E evidence receipts.",
+            next_action=research_text("materials", "report_excerpt.next_action"),
         ),
         admissions,
     )

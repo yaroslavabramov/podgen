@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 from podgen.retrieval.config import PASSAGE_POLICY
+from podgen.writing.prompts.text import text as prompt_text
 
 
 class Arguments(BaseModel):
@@ -12,20 +13,20 @@ class Arguments(BaseModel):
 class Search(Arguments):
     query: str
     within: str | None
-    offset: int = Field(ge=0, description="Result position. Start at 0 and use next_offset for more hits.")
+    offset: int = Field(ge=0, description=prompt_text("source-tools", "Search.offset"))
 
 
 class DiverseSearch(Search):
     aliases_of: int | None = Field(
         default=None,
         ge=0,
-        description="Null for ranked hits; use next_alias_page arguments to read all original selectors of a grouped passage. Offset then pages aliases, not ranked hits.",
+        description=prompt_text("source-tools", "DiverseSearch.aliases_of"),
     )
 
 
 class PersistentSearch(Search):
     result_version: str | None = Field(
-        description="Null for a new search; reuse returned result_version with next_offset for exact persistent result pages, including after corpus expansion."
+        description=prompt_text("source-tools", "PersistentSearch.result_version")
     )
 
 
@@ -50,9 +51,4 @@ def schema(model):
     return value
 
 
-GROUPING = (
-    "Shared original text is grouped, not independent confirmation. "
-    "Overlapping text variants are not equivalent: inspect their exact differences and both original contexts. "
-    "Aliases are original window selectors, not claims of exact equivalence. "
-    "Use next_alias_page to inspect all original source selectors."
-)
+GROUPING = prompt_text("source-tools", "search.grouping")

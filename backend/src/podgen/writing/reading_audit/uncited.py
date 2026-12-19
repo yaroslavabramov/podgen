@@ -1,6 +1,7 @@
 """An uncited positive verdict can await an already-required revision, never authorize release."""
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 
 def _uncited(output):
@@ -41,11 +42,7 @@ def require_reassessment(decisions, deferred):
             if row["verdict"] != "unchecked" or row["source_refs"]:
                 raise ContractError("audit_deferred_verdict_changed")
             row["requires_update"] = True
-            row["update_reason"] = (
-                "The previous supported verdict had no evidence reference and remains unchecked. "
-                "Reassess any factual assertion with evidence. If the passage makes no factual claim, "
-                "retire the decision with grounds and account for the passage in coverage."
-            )
+            row["update_reason"] = prompt_text("reading-audit", "update_reason")
             pending.remove(row["decision_id"])
     if pending:
         raise ContractError("audit_deferred_decision_missing")

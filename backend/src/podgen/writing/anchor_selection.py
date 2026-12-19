@@ -6,13 +6,14 @@ from dataclasses import dataclass
 from pydantic import Field
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 from .roles import EditorialFeedback, FullText, RoleOutput, UtteranceAnchor, WriteOutput
 
 
 class AnchorChoice(RoleOutput):
     anchor_id: FullText
-    selector_id: FullText | None = Field(description="An offered selector ID, or null if no passage fits.")
+    selector_id: FullText | None = Field(description=prompt_text("role-views", "AnchorChoice.selector_id"))
 
 
 class AnchorChoices(RoleOutput):

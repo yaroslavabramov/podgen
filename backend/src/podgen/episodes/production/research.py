@@ -9,6 +9,7 @@ from podgen.research.hosted.commission import LineResearchRequired, MissingManif
 from podgen.research.hosted.contracts import Approval
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import advance
+from podgen.research.instructions import text as research_text
 
 
 def reserve_job(config, progress, run_id):
@@ -69,9 +70,9 @@ def terminal_question(questions):
     if len(questions) == 1:
         return questions[0]
     return dict(
-        question="Research the complete set of outstanding review questions together:\n"
+        question=research_text("materials", "episode_questions.question")
         + json.dumps(questions, ensure_ascii=False, indent=2, sort_keys=True),
-        reason="Resolve the complete known material gap before the script continues.",
+        reason=research_text("materials", "episode_questions.reason"),
     )
 
 

@@ -4,11 +4,12 @@ from copy import deepcopy
 
 from podgen.domain.errors import ContractError
 from podgen.research.materials.contracts import is_research
+from podgen.writing.prompts.text import text as prompt_text
 
 VERSION = "research-evidence-descriptions/1"
 DESCRIPTIONS = {
-    "support_labels": "Exact offered material IDs locating the report sections relevant to this finding; these references are not source evidence.",
-    "source_read_ids": "Exact successful current E-read aliases or retained H-evidence aliases supporting this finding and its correction. Empty only when the necessary source evidence is already supplied in the current packet. R report-reading receipts are not source evidence.",
+    "support_labels": prompt_text("research-tools", "support_labels"),
+    "source_read_ids": prompt_text("research-tools", "source_read_ids"),
 }
 
 

@@ -4,17 +4,17 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
+from podgen.writing.prompts.text import text as prompt_text
+
 from ..roles import FullText, RoleOutput
 from .schemas import AuditedFact, DecisionDisposition
 
 
 class RetainedConfirmation(RoleOutput):
     confirmed: Literal[True] = Field(
-        description="Confirm that every previous decision not explicitly updated still applies in the full current context, with its recorded meaning, verdict and evidence."
+        description=prompt_text("reading-recheck", "RetainedConfirmation.confirmed")
     )
-    grounds: FullText = Field(
-        description="One explicit account of why the remaining decisions still apply, including dependent conclusions and changed surrounding context. This is a factual judgment, not a count or a default."
-    )
+    grounds: FullText = Field(description=prompt_text("reading-recheck", "RetainedConfirmation.grounds"))
 
     @field_validator("confirmed", mode="before")
     @classmethod
@@ -31,7 +31,7 @@ class ChangedDecision(DecisionDisposition):
 class FactRecheck(AuditedFact):
     retained_confirmation: RetainedConfirmation
     previous_dispositions: list[ChangedDecision] = Field(
-        description="Only previous decisions changed, split, merged or retired. Address every requires_update decision. Other decisions are confirmed once, not rewritten."
+        description=prompt_text("reading-recheck", "FactRecheck.previous_dispositions")
     )
 
 
@@ -44,19 +44,17 @@ def schema():
     for key, description in DEFINITIONS["DecisionDisposition"].items():
         result["$defs"]["ChangedDecision"]["properties"][key]["description"] = description
     describe(result)
-    result["properties"]["previous_dispositions"]["description"] = (
-        "Only previous decisions changed, split, merged or retired. Address every requires_update decision. Confirm the other decisions once in retained_confirmation; do not rewrite them."
+    result["properties"]["previous_dispositions"]["description"] = prompt_text(
+        "reading-recheck", "previous_dispositions"
     )
-    result["$defs"]["ChangedDecision"]["properties"]["disposition"]["description"] = (
-        "Reassessed explicitly replaces this prior decision with the listed current decisions. Retired removes it with concrete grounds and no current targets. Never infer evidence inheritance across split or merged decisions."
+    result["$defs"]["ChangedDecision"]["properties"]["disposition"]["description"] = prompt_text(
+        "reading-recheck", "ChangedDecision.disposition"
     )
-    result["$defs"]["FactAudit"]["properties"]["claim_checks"]["description"] = (
-        "Only new or explicitly reassessed current decisions. Do not rewrite unchanged decisions. Each new/split/merged claim needs its own exact current anchors and explicitly selected evidence; prior evidence is never copied into these rows automatically."
+    result["$defs"]["FactAudit"]["properties"]["claim_checks"]["description"] = prompt_text(
+        "reading-recheck", "FactAudit.claim_checks"
     )
-    result["$defs"]["FactAudit"]["description"] = (
-        "Full current coverage and factual judgment, with only new or reassessed claim rows. The other prior decisions are confirmed once and retained by the backend."
-    )
-    result["properties"]["finding_links"]["description"] += (
-        " Current decision IDs include confirmed previous decisions as well as the new or reassessed rows supplied here."
+    result["$defs"]["FactAudit"]["description"] = prompt_text("reading-recheck", "FactAudit")
+    result["properties"]["finding_links"]["description"] += prompt_text(
+        "reading-recheck", "finding_links.recheck_addendum"
     )
     return result

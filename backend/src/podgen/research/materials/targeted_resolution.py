@@ -1,6 +1,7 @@
 """Acquire only the narrow answer's cited documents and validate its literal excerpts."""
 
 from podgen.domain.errors import ContractError
+from podgen.research.instructions import text as research_text
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import admit_report
@@ -27,7 +28,7 @@ def resolve(resolver, store, key, child, arguments, guard):
                 status="unresolved",
                 error=error.code,
                 question=arguments["question"],
-                next_action="The saved research answer failed validation. Continue this assessment with source discovery and reading; no completed answer was admitted.",
+                next_action=research_text("materials", "targeted.invalid_answer.next_action"),
             ),
         )
     if not answer.evidence:
@@ -40,7 +41,7 @@ def resolve(resolver, store, key, child, arguments, guard):
                 question=arguments["question"],
                 answer=answer.answer,
                 limitations=answer.limitations,
-                next_action="No original-source excerpt was supplied. Continue verification; no completed answer was admitted.",
+                next_action=research_text("materials", "targeted.no_excerpt.next_action"),
             ),
         )
     from .targeted_sources import originals
@@ -64,7 +65,7 @@ def resolve(resolver, store, key, child, arguments, guard):
                 rejected_evidence=rejected,
                 sources=source_map,
                 relationship="validated_source_locations_not_read_receipts",
-                next_action="The answer remains unverified. Read the validated excerpt ranges with read_source and resolve the rejected evidence before deciding the claim; no completed answer was admitted.",
+                next_action=research_text("materials", "targeted.unverified.next_action"),
             ),
         )
     summary = handoff(answer, excerpts)

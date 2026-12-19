@@ -2,6 +2,8 @@
 
 import json
 
+from podgen.writing.prompts.text import text as prompt_text
+
 from .roles import WriteOutput
 
 OPENING_ROLE = "record-opening"
@@ -21,6 +23,6 @@ def opening_messages(hosts, story_view):
 
 def opening_format(hosts):
     schema = WriteOutput.model_json_schema()
-    schema["description"] = "The opening exchange in playback order."
+    schema["description"] = prompt_text("recording", "schema")
     schema["$defs"]["WriteUtterance"]["properties"]["speaker"]["enum"] = [h.speaker_id for h in hosts.hosts]
     return dict(type="json_schema", name="podcast_opening", schema=schema, strict=True)

@@ -2,6 +2,8 @@
 
 import json
 
+from podgen.research.instructions import text as research_text
+
 
 def model_payload(assignment):
     payload = dict(assignment)
@@ -14,4 +16,6 @@ def model_payload(assignment):
 
 
 def brief(instructions, payload):
-    return instructions.rstrip() + "\n\nUser payload:\n" + json.dumps(payload, ensure_ascii=False, indent=2)
+    return research_text("brief", "payload").format(
+        instructions=instructions.rstrip(), payload=json.dumps(payload, ensure_ascii=False, indent=2)
+    )

@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import Field
 
+from podgen.writing.prompts.text import text as prompt_text
+
 from ..roles import FullText, RoleOutput, WriteOutput, WriteUtterance
 
 VERSION = "addressed-script-revision/1"
@@ -15,9 +17,7 @@ class Composition(RoleOutput):
     main_question: FullText
     listener_promise: FullText
     route_summary: FullText
-    decisions: list[FullText] = Field(
-        description="Selected changes of emphasis, order or disclosure and their reasons; may be empty."
-    )
+    decisions: list[FullText] = Field(description=prompt_text("revision", "Composition.decisions"))
 
 
 class OpenResearchQuestion(RoleOutput):
@@ -32,7 +32,7 @@ class CompositionState(Composition):
 class ReplaceText(RoleOutput):
     operation: Literal["replace"]
     target_id: FullText
-    text: FullText = Field(description="Complete replacement for this offered text range only.")
+    text: FullText = Field(description=prompt_text("revision", "ReplaceText.text"))
 
 
 class DeleteText(RoleOutput):

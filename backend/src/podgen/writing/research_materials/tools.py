@@ -3,18 +3,17 @@
 from pydantic import Field, ValidationError
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.source_arguments import Arguments
 
 from .views import texts
 
 
 class ReadMaterial(Arguments):
-    material_id: str = Field(description="M identifier from research_contents.")
-    start: int = Field(ge=0, description="Section-local Unicode character offset; start at 0 or next_start.")
-    end: int | None = Field(description="Exclusive section-local offset, or null to read the next page.")
-    context: bool = Field(
-        description="Also read separately labelled report context around the returned page. Context has its own report ranges; it does not change the material_passage range or select adjacent materials for the writer."
-    )
+    material_id: str = Field(description=prompt_text("research-tools", "ReadMaterial.material_id"))
+    start: int = Field(ge=0, description=prompt_text("research-tools", "ReadMaterial.start"))
+    end: int | None = Field(description=prompt_text("research-tools", "ReadMaterial.end"))
+    context: bool = Field(description=prompt_text("research-tools", "ReadMaterial.context"))
 
 
 def initialize(corpus, materials, source_type):

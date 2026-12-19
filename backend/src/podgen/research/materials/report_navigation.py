@@ -3,6 +3,7 @@
 import re
 
 from podgen.research.hosted.material import http_url, links
+from podgen.research.instructions import text as research_text
 
 from .sections import CITATION, source_mapping
 
@@ -89,7 +90,7 @@ def source_links(mapping, materials):
                     open=dict(
                         tool="request_source",
                         url=row["reported_url"],
-                        reason="Inspect this reported original source.",
+                        reason=research_text("materials", "reported_source.reason"),
                     ),
                 )
             )

@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 
 def expand(wire, context, prior_decisions):
@@ -68,7 +69,7 @@ def expand(wire, context, prior_decisions):
                 disposition="retained",
                 current_decision_ids=[key],
                 context_assessment=confirmation["grounds"],
-                reason="Confirmed with the unchanged contextual decision and its exact retained evidence.",
+                reason=prompt_text("reading-recheck", "reason"),
             )
         )
     output = deepcopy(wire)

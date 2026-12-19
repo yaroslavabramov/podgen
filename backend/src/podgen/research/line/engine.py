@@ -16,6 +16,7 @@ from podgen.domain.dispatch import before_external, inherit, publishing
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import authorized, now
 from podgen.research.hosted.contracts import ResearchConfig
+from podgen.research.instructions import text as research_text
 
 from .errors import Rejected, Unknown
 from .findings import Findings
@@ -246,7 +247,7 @@ class Pass:
                     result = (
                         next(results)
                         if url
-                        else dict(status="invalid_arguments", error="read_url needs a url and a start offset")
+                        else dict(status="invalid_arguments", error=research_text("line", "error"))
                     )
                     outputs.append(dict(call_id=call["call_id"], url=url, result=result))
                 self.journal.put(tools_key, dict(outputs=outputs))

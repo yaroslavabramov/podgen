@@ -1,35 +1,39 @@
 """V6 planning field tasks; persisted contracts and earlier schema text stay unchanged."""
 
+from podgen.writing.prompts.text import text as prompt_text
+
 STORY_DESCRIPTIONS = {
     "PlanProposal": {
-        "listener_promise": "What following the chosen story offers this audience.",
-        "working_answer": "The chosen answer to the episode's question, with the context needed to understand it.",
-        "route_summary": "The chosen story from opening to ending: what happens or becomes clear, how its developments connect, and where they lead.",
+        "listener_promise": prompt_text("planning", "PlanProposal.listener_promise-2"),
+        "working_answer": prompt_text("planning", "PlanProposal.working_answer"),
+        "route_summary": prompt_text("planning", "PlanProposal.route_summary"),
     },
     "PlanningOpening": {
-        "approach": "What listeners encounter at the start, what they learn or notice next, and how this opens the chosen story.",
-        "question_to_open": "The question raised for listeners by this opening.",
+        "approach": prompt_text("planning", "PlanningOpening.approach-2"),
+        "question_to_open": prompt_text("planning", "PlanningOpening.question_to_open-2"),
     },
     "PlanningAct": {
-        "title": "A short name for this part of the chosen story.",
-        "listener_question": "What listeners want to find out at this point in the story.",
-        "intended_change_in_understanding": "What happens, is discovered, or becomes clear in this part.",
-        "prerequisite_concepts": "Technical knowledge needed to follow this part; an empty list is valid.",
+        "title": prompt_text("planning", "PlanningAct.title"),
+        "listener_question": prompt_text("planning", "PlanningAct.listener_question"),
+        "intended_change_in_understanding": prompt_text(
+            "planning", "PlanningAct.intended_change_in_understanding"
+        ),
+        "prerequisite_concepts": prompt_text("planning", "PlanningAct.prerequisite_concepts-2"),
     },
     "PlanningTransitions": {
-        "from_previous": "How the preceding development leads into this part.",
-        "toward_next": "How this part leads to the next development or question.",
+        "from_previous": prompt_text("planning", "PlanningTransitions.from_previous-2"),
+        "toward_next": prompt_text("planning", "PlanningTransitions.toward_next-2"),
     },
     "PlanningEnding": {
-        "answer_to_deliver": "The answer reached at the ending.",
+        "answer_to_deliver": prompt_text("planning", "PlanningEnding.answer_to_deliver-2"),
     },
     "PlanningHostFunction": {
-        "contribution": "What this person tells, explains, notices, asks, or contributes to this particular story.",
-        "interaction_guidance": "How this narrator carries the account forward, or how the speakers' contributions build on each other.",
-        "speech_register": "How this person speaks for this audience and genre.",
+        "contribution": prompt_text("planning", "PlanningHostFunction.contribution-2"),
+        "interaction_guidance": prompt_text("planning", "PlanningHostFunction.interaction_guidance-2"),
+        "speech_register": prompt_text("planning", "PlanningHostFunction.speech_register"),
     },
     "PlanningDurationStrategy": {
-        "assumptions": "The timing basis for the duration estimate, such as pace, pauses, and how the parts are counted.",
-        "optional_material": "Specific story material that can be added or removed to fit the duration; an empty list is valid.",
+        "assumptions": prompt_text("planning", "PlanningDurationStrategy.assumptions"),
+        "optional_material": prompt_text("planning", "PlanningDurationStrategy.optional_material"),
     },
 }

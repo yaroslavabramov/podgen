@@ -10,6 +10,7 @@ from podgen.runtime.editorial.continuation import (
     offset,
 )
 from podgen.writing import prompt_cache
+from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.scopes import select_mode
 from podgen.writing.revision import terminal_cut
 from podgen.writing.revision.apply import materialize
@@ -113,11 +114,7 @@ def model_operation(selection):
     if "shortfall" in selection:
         view["shortfall"] = deepcopy(selection["shortfall"])
     if "terminal_cut" in selection:
-        view["constraint"] = (
-            "Read the offered passage with the surviving script. Return one delete of the only target "
-            "if cutting it alone resolves the assignment without loss of necessary meaning. "
-            "If it does not, return no edits and explain why in decline_reason."
-        )
+        view["constraint"] = prompt_text("revision", "constraint")
     return view
 
 

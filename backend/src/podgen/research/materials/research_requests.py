@@ -7,6 +7,7 @@ from podgen.domain.errors import ContractError
 from podgen.research.hosted.contracts import LINE_SYNTHESIS
 from podgen.research.hosted.corpus_acquisition import acquire_corpus
 from podgen.research.hosted.urls import document_url, same_document
+from podgen.research.instructions import text as research_text
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import DocumentAdmissions, admit_report
@@ -27,7 +28,7 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
                 status="pending",
                 handoff_ref=store.ref(key + ":handoff").model_dump(mode="json"),
                 **handoff,
-                next_action="Complete the prepared targeted research job through hosted research, then resume this same check.",
+                next_action=research_text("materials", "targeted_job.next_action"),
             )
         )
     guard()

@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 from pydantic import Field, model_serializer, model_validator
 
 from podgen.domain.contracts.legacy_fields import omit_unsupplied
+from podgen.writing.prompts.text import text as prompt_text
 
 from .roles import FullText, RoleOutput
 
@@ -29,7 +30,7 @@ class PlanningSecondsRange(RoleOutput):
 class PlanningOpening(RoleOutput):
     approach: FullText
     material_refs: list[FullText] = Field(
-        description="Exact locators offered in the supplied material catalog."
+        description=prompt_text("planning", "PlanningOpening.material_refs")
     )
     question_to_open: FullText
 
@@ -40,14 +41,12 @@ class PlanningTransitions(RoleOutput):
 
 
 class PlanningAct(RoleOutput):
-    act_id: FullText = Field(description="Short local label for this act, not a technical UUID.")
+    act_id: FullText = Field(description=prompt_text("planning", "PlanningAct.act_id-2"))
     title: FullText
     listener_question: FullText
     intended_change_in_understanding: FullText
     prerequisite_concepts: list[FullText]
-    material_refs: list[FullText] = Field(
-        description="Exact supplied locators supporting this act's reasoning."
-    )
+    material_refs: list[FullText] = Field(description=prompt_text("planning", "PlanningAct.material_refs"))
     limitations_to_voice: list[FullText] = Field(default_factory=list)
     transitions: PlanningTransitions
     promises_opened: list[FullText]
@@ -71,7 +70,7 @@ class PlanningEnding(RoleOutput):
 
 
 class PlanningHostFunction(RoleOutput):
-    speaker_id: FullText = Field(description="Exact identifier from the assignment.")
+    speaker_id: FullText = Field(description=prompt_text("planning", "PlanningHostFunction.speaker_id-2"))
     contribution: FullText
     interaction_guidance: FullText
     speech_register: FullText
@@ -87,12 +86,12 @@ class PlanningResearchRequest(RoleOutput):
     question: FullText
     why_needed: FullText
     affected_act_ids: list[FullText] = Field(
-        description="Local act labels; empty for an episode-wide question."
+        description=prompt_text("planning", "PlanningResearchRequest.affected_act_ids")
     )
     material_refs: list[FullText] = Field(
-        description="Relevant supplied locators; may be empty for missing evidence."
+        description=prompt_text("planning", "PlanningResearchRequest.material_refs")
     )
-    blocking: bool = Field(description="Whether the promised answer requires this unresolved material.")
+    blocking: bool = Field(description=prompt_text("planning", "PlanningResearchRequest.blocking"))
 
 
 def _validate_requests(requests, act_ids):
@@ -110,10 +109,8 @@ def _validate_materials(groups, available):
 class PlanProposal(RoleOutput):
     main_question: FullText
     listener_promise: FullText
-    working_answer: FullText = Field(
-        description="Provisional supported answer, including justified uncertainty."
-    )
-    route_summary: FullText = Field(description="Connected route from initial understanding to the ending.")
+    working_answer: FullText = Field(description=prompt_text("planning", "PlanProposal.working_answer-2"))
+    route_summary: FullText = Field(description=prompt_text("planning", "PlanProposal.route_summary-2"))
     opening: PlanningOpening
     acts: list[PlanningAct] = Field(min_length=1)
     ending: PlanningEnding
@@ -132,9 +129,7 @@ class PlanProposal(RoleOutput):
 
 class PlanningOutput(RoleOutput):
     status: Literal["ready", "needs_research"]
-    plan: PlanProposal | None = Field(
-        description="Complete proposal, or null when material cannot support one."
-    )
+    plan: PlanProposal | None = Field(description=prompt_text("planning", "PlanningOutput.plan"))
     limitations: list[FullText] = Field(default_factory=list)
     research_requests: list[PlanningResearchRequest]
 
@@ -168,12 +163,16 @@ class PlanningOutput(RoleOutput):
 
 
 class PlanReviewStrength(RoleOutput):
-    targets: list[FullText] = Field(min_length=1, description="JSON Pointers into the exact supplied plan.")
+    targets: list[FullText] = Field(
+        min_length=1, description=prompt_text("planning", "PlanReviewStrength.targets")
+    )
     reason: FullText
 
 
 class PlanReviewFinding(RoleOutput):
-    targets: list[FullText] = Field(min_length=1, description="JSON Pointers into the exact supplied plan.")
+    targets: list[FullText] = Field(
+        min_length=1, description=prompt_text("planning", "PlanReviewFinding.targets")
+    )
     priority: Literal["blocking", "important", "optional"]
     observation: FullText
     requested_change: FullText

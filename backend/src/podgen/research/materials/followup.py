@@ -7,6 +7,7 @@ from podgen.research.hosted.commission import checked_request
 from podgen.research.hosted.contracts import ResearchConfig
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.research.hosted.service import prepare
+from podgen.research.instructions import text as research_text
 
 
 def configuration(run_id, materials, arguments, line, parent):
@@ -36,7 +37,7 @@ def configuration(run_id, materials, arguments, line, parent):
                 if targeted
                 else dict(episode_assignment=episode_assignment)
             ),
-            task="Resolve this specific open question; do not repeat the general episode research.",
+            task=research_text("materials", "followup.task"),
         ),
     )
 

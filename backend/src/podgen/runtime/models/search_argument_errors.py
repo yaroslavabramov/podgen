@@ -1,13 +1,10 @@
 """Pinned recovery for rejected search continuation arguments, never index failures."""
 
+from podgen.writing.prompts.text import text as prompt_text
+
 KEY = "search_argument_policy"
 VERSION = "recoverable-search-result-version/1"
-PAGING = (
-    " For the next page, keep query and within exactly unchanged from the search "
-    "that returned result_version; copy query verbatim and use its next_offset. "
-    "A rephrased query or changed within is a new search: set result_version=null "
-    "and offset=0 instead of reusing the previous key."
-)
+PAGING = prompt_text("source-tools", "search.paging_recovery")
 
 
 def result(arguments):
@@ -16,11 +13,6 @@ def result(arguments):
         retry["aliases_of"] = None
     return dict(
         error="source_search_result_version_mismatch",
-        next_action=(
-            "This result_version does not belong to the requested query and scope. "
-            "Start search_sources for the intended query and within with result_version=null "
-            "and offset=0. Reuse only the result_version returned for that exact search. "
-            "No results from the rejected version were returned."
-        ),
+        next_action=(prompt_text("source-tools", "next_action")),
         retry_arguments=retry,
     )

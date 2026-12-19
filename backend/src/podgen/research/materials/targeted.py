@@ -3,9 +3,10 @@
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from podgen.domain.errors import ContractError
+from podgen.research.instructions import read
+from podgen.research.instructions import text as research_text
 
-INSTRUCTIONS = """Investigate only the supplied question in the exact supplied script context. Preserve its actual meaning and qualifications; do not strengthen a claim through paraphrase. The neighboring turns are authoritative context, not claims to research separately. Do not repeat general episode research.
-Use primary documents where possible and inspect their actual text. Resolve conflicting accounts explicitly. Return only one JSON object with answer (at most 2000 characters), limitations (at most 2000 characters), and evidence (at most 6 entries). Each evidence entry has url, quote (an exact nonempty contiguous excerpt, at most 1000 characters), and relation (at most 500 characters explaining its relevance). Do not fabricate or normalize quotations. An inaccessible document is a limitation, never evidence. Include the documents in your provider source citations so they can be acquired. Empty evidence is allowed only with an explicit limitation. Use output_language for answer, limitations and relation; preserve source quotes exactly. This is an evidence handoff, not an editorial keep/revise decision."""
+INSTRUCTIONS = read("targeted-question.md")
 
 
 class Excerpt(BaseModel):
@@ -49,7 +50,7 @@ def handoff(answer, evidence):
         limitations=answer.limitations,
         excerpts=evidence,
         relationship="validated_source_locations_not_read_receipts",
-        next_action="Read these exact source ranges with read_source to obtain E evidence receipts.",
+        next_action=research_text("materials", "targeted.excerpts.next_action"),
     )
 
 

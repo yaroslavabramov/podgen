@@ -5,6 +5,7 @@ claim and evidential judgment; archived reports keep their original semantics.
 """
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 
 def validate(output):
@@ -50,31 +51,18 @@ def describe(schema):
     if "FactAudit" not in schema.get("$defs", {}):
         return
     props, definitions = schema["properties"], schema["$defs"]
-    props["finding_links"]["description"] = (
-        "Link every finding to its current decisions. Every contradicted or unsupported factual"
-        " decision needs an important or blocking repair, not optional polish. A required fact"
-        " may be corrected, narrowed or removed; an unchecked claim cannot accompany keep."
+    props["finding_links"]["description"] = prompt_text("fact-admissibility", "finding_links")
+    props["recommendation"]["description"] = prompt_text("fact-admissibility", "recommendation")
+    definitions["ClaimCheck"]["properties"]["contextual_meaning"]["description"] += prompt_text(
+        "fact-admissibility", "ClaimCheck.contextual_meaning.addendum"
     )
-    props["recommendation"]["description"] = (
-        "Keep only when the factual account has no unchecked claims, ranges or applicable areas"
-        " and no required defects. Revise to correct or remove an unsupported asserted detail;"
-        " needs_material only when a specific evidence gap prevents an adequate bounded account."
-        " Optional refinements of supported wording may accompany keep."
-    )
-    definitions["ClaimCheck"]["properties"]["contextual_meaning"]["description"] += (
-        " Assess the proposition actually conveyed in its connected speech, not a stronger"
-        " imagined literal reading. Include concrete asserted details and dependent conclusions."
-    )
-    definitions["ClaimCheck"]["properties"]["verdict"]["description"] += (
-        " Unchecked is unfinished work and blocks keep; it does not mean false. A contextual"
-        " interpretation may be supported by inspected premises without a verbatim source."
+    definitions["ClaimCheck"]["properties"]["verdict"]["description"] += prompt_text(
+        "fact-admissibility", "ClaimCheck.verdict.addendum"
     )
     disposition = definitions.get("DecisionDisposition", definitions.get("ChangedDecision"))
-    disposition["properties"]["disposition"]["description"] += (
-        " Retained carries forward the applicable contextual verdict and its frozen evidence."
-        " A changed verdict or evidential basis requires reassessment and concrete grounds."
+    disposition["properties"]["disposition"]["description"] += prompt_text(
+        "fact-admissibility", "disposition.addendum"
     )
-    definitions["LateFinding"]["properties"]["grounds"]["description"] += (
-        " For reopening, identify the changed words, dependent conclusion, new evidence or"
-        " specific missed contextual error; another round or a stronger imagined claim is not a basis."
+    definitions["LateFinding"]["properties"]["grounds"]["description"] += prompt_text(
+        "fact-admissibility", "LateFinding.grounds.addendum"
     )

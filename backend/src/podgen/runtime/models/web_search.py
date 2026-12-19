@@ -1,6 +1,7 @@
 """Native search outcomes belong to their paid Responses turn. They are not source reads."""
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 KEY = "web_search_receipt_contract"
 CURRENT = "responses-web-search-receipt/3"
@@ -94,7 +95,7 @@ def continuation_response(response, failed):
     ]
     if not failed:
         return dict(response, output=output)
-    notice = "A hosted web action failed or was incomplete. Continue this assessment using the available evidence or inspect another source."
+    notice = prompt_text("research-tools", "notice")
     return dict(response, output=[dict(role="developer", content=notice), *output])
 
 

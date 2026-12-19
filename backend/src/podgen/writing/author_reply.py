@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
+from podgen.writing.prompts.text import text as prompt_text
 
 from .revision.contracts import OpenResearchQuestion
 from .roles import RoleOutput
@@ -36,11 +37,7 @@ def wire_schema(work, *, speaker_labels=()):
         "additionalProperties": False,
         "properties": {
             "result": {
-                "description": (
-                    "Return the requested work. If essential missing source material prevents this "
-                    "draft or revision, return one specific material_request explaining where it is "
-                    "needed and why the supplied evidence cannot support the passage."
-                ),
+                "description": (prompt_text("roles", "result.description")),
                 "anyOf": [work, request],
             }
         },

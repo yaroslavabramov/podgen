@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 from . import author_plan
 from . import story_planning as story
@@ -159,7 +160,7 @@ def role_payload(
         if stage.startswith("plan-review"):
             from .plan_targets import allowed_review_targets
 
-            payload["review_target_root"] = "The proposal itself, without a surrounding request wrapper."
+            payload["review_target_root"] = prompt_text("role-views", "review_target_root")
             payload["allowed_review_targets"] = allowed_review_targets(payload["candidate_plan"])
         if stage == "plan-revise":
             if plan_review is None:

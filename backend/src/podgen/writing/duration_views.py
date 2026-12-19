@@ -8,6 +8,8 @@ calibration is not evidence for other voices, delivery styles, languages or dial
 
 from math import ceil
 
+from podgen.writing.prompts.text import text as prompt_text
+
 REFERENCE_WPM = 110
 
 
@@ -36,7 +38,7 @@ def duration_context(assignment, script=None, *, include_requested=True):
             estimated_word_range=dict(
                 min=reference.words_for(duration.min_seconds), max=reference.words_for(duration.max_seconds)
             ),
-            estimate_basis="Approximate rate from a previous full recording with the selected voice and delivery.",
+            estimate_basis=prompt_text("role-views", "duration.voice_estimate_basis"),
         )
         if words is not None:
             result["estimated_current_seconds"] = reference.seconds_for(words)
@@ -48,7 +50,7 @@ def duration_context(assignment, script=None, *, include_requested=True):
             estimated_word_range=dict(
                 min=duration.min_seconds * REFERENCE_WPM // 60, max=duration.max_seconds * REFERENCE_WPM // 60
             ),
-            estimate_basis="Russian solo reference reading at 110 words/minute",
+            estimate_basis=prompt_text("role-views", "duration.reference_estimate_basis"),
         )
         if words is not None:
             result["estimated_current_seconds"] = ceil(words * 60 / REFERENCE_WPM)

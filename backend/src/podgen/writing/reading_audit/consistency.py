@@ -3,6 +3,7 @@
 from collections import Counter
 
 from podgen.domain.errors import ContractError
+from podgen.writing.prompts.text import text as prompt_text
 
 LINK_ERRORS = frozenset(
     {"audit_findings_unlinked", "audit_unknown_decision", "audit_negative_decision_unlinked"}
@@ -53,10 +54,7 @@ def validate(output):
 def describe(schema):
     from .admissibility import describe as describe_admissibility
 
-    schema["properties"]["finding_links"]["description"] += (
-        " Every current reader needs_change or fact contradicted or unsupported decision must be linked to an actual finding."
-        " Choose priority and recommendation using the existing rules of your role; optional may accompany keep;"
-        " important or blocking findings require revision. An unchecked decision"
-        " does not automatically require a finding or a mandatory repair."
+    schema["properties"]["finding_links"]["description"] += prompt_text(
+        "reading-audit", "finding_links.consistency_addendum"
     )
     describe_admissibility(schema)
