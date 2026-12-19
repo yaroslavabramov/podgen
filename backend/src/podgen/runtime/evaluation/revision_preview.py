@@ -42,10 +42,7 @@ def prepare(
             revision_response_schemas=script_revision.schemas(prompt_cache_layout=prompt_cache_layout),
         )
         if prompt_cache_layout is not None:
-            manifest.update(
-                behavior_profile="production/1",
-                **{prompt_cache.KEY: prompt_cache_layout},
-            )
+            manifest[prompt_cache.KEY] = prompt_cache_layout
     context = revision_context_from_manifest(manifest) if snapshot else revision_context_contract
     from podgen.runtime.editorial.continuation import offset
 

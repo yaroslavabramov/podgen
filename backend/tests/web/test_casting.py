@@ -13,13 +13,11 @@ from podgen.web.auditions.voice import prepare as prepare_voice
 from podgen.web.casting.compilation import compile_production, default_cast, normalize
 from podgen.web.casting.contracts import CastInput
 from podgen.web.casting.voices import VoiceLibrary
-from podgen.web.casting_routes import AuditionInput
 from podgen.web.config import Preset
 from podgen.writing.hosts import ShowHosts
 from tests.episode_production_support import Speech, setup_episode
-from tests.support.casting import ConversationProvider, Voices
+from tests.support.casting import Voices
 from tests.support.dialogue_recording import HOSTS
-from tests.support.legacy_audition import prepare
 from tests.support.web_worker import claim_preview, run_preview
 
 
@@ -140,39 +138,6 @@ def test_voice_sample_consent_concurrency_native_reuse_and_audio(web, monkeypatc
     assert client.get(f"/api/auditions/{uuid4()}").status_code == 404
     # Voice-only samples never crowd out conversation comparisons.
     assert client.get("/api/auditions").json()["items"] == []
-
-
-def test_conversation_admission_native_recording_readings_audio_and_reuse(
-    web, repo, scope, producer, monkeypatch
-):
-    client, store, config, _ = web
-    production, *_ = setup_episode(repo, scope, producer, monkeypatch, hosts=ShowHosts.model_validate(HOSTS))
-    p = Preset("duo", "Duo", production)
-    config.presets[p.id] = p
-    c = cast(p)
-    body = AuditionInput(preset_id=p.id, preset_hash=p.fingerprint, audience="Взрослые слушатели", cast=c)
-    auditions = client.app.state.auditions
-    row = prepare(auditions, config, body, Voices())
-    assert row["prepared"]["command"]["recording"]["hosts"]["hosts"][0]["speaker_id"] == "host-1"
-    assert prepare(auditions, config, body, Voices())["audition_id"] == row["audition_id"]
-    auditions.enqueue(row["audition_id"], row["prepared"]["manifest_hash"], True)
-    job = claim_preview(auditions)
-    models, speech = ConversationProvider(), Speech()
-    run_preview(auditions, job, model_provider=lambda _: models, audio_transport=speech)
-    done = auditions.get(row["audition_id"])
-    assert done["status"] == "completed", done["error_code"]
-    assert float(done["result"]["cost"]["text_usd"]) > 0
-    assert any(b["metadata"]["podgen_stage"] == "plan-qualifications" for b in models.requests)
-    assert any(b["metadata"]["podgen_stage"].startswith("reader-review") for b in models.requests)
-    assert any(b["metadata"]["podgen_stage"].startswith("fact-review") for b in models.requests)
-    assert [line["speaker"] for line in done["result"]["utterances"][:2]] == [
-        c.hosts[1].name,
-        c.hosts[0].name,
-    ]
-    before = len(models.requests), len(speech.calls)
-    run_preview(auditions, job, model_provider=lambda _: models, audio_transport=speech)
-    assert before == (len(models.requests), len(speech.calls))
-    assert client.get(f"/api/auditions/{row['audition_id']}/audio").status_code == 200
 
 
 def test_dialogue_compiler_retains_roles_voices_and_revision_identity(
@@ -322,29 +287,3 @@ def test_new_cast_defaults_are_independent_of_host_names_and_assigned_roles(
     assert all(h.display_name not in prose for h in production.hosts.hosts)
     assert c.relationship_preset == "colleagues"
     assert {h.manner_preset for h in c.hosts} == {"thoughtful", "curious"}
-
-
-def test_concurrent_audition_preparation_has_one_exact_confirmation_and_manifest(web):
-    client, _, config, _ = web
-    preset = config.presets["local"]
-    body = AuditionInput(
-        preset_id=preset.id, preset_hash=preset.fingerprint, audience="Adults", cast=cast(preset)
-    )
-    auditions = client.app.state.auditions
-
-    def attempt(_):
-        try:
-            return prepare(auditions, config, body, Voices())
-        except Conflict as error:
-            assert error.code == "evaluation_run_busy"
-            return None
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(attempt, range(2)))
-    replay = prepare(auditions, config, body, Voices())
-    assert any(results)
-    for result in results:
-        if result is not None:
-            assert result["audition_id"] == replay["audition_id"]
-            assert result["prepared"] == replay["prepared"]
-    assert len(auditions.list()) == 1

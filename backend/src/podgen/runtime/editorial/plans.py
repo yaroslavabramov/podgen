@@ -22,9 +22,7 @@ from podgen.writing import plan_editing, story_planning
 from podgen.writing.author_reply import contract_pin, verify_pin
 from podgen.writing.card_catalog import catalog
 from podgen.writing.editorial_contract import EditorialPlan
-from podgen.writing.plan_editing import BLIND, CANDIDATES, DIRECT, JUDGMENT, ORDINARY, POLISH, VERSIONS
-from podgen.writing.plan_editing import VERSION as PLAN_EDITING_VERSION
-from podgen.writing.plan_editing.readings import combine, direct
+from podgen.writing.plan_editing import CANDIDATES, POLISH
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
 
@@ -53,8 +51,6 @@ def record(journal, command, records, candidate, candidate_ref, review, review_r
         semantic_acceptance=False,
         production_ready=False,
     )
-    if command.plan_editorial_policy:
-        proof["plan_editorial_policy"] = command.plan_editorial_policy
     journal.record(proof, record_id=clearance_ref(command.run_id).record_id)
     return proof
 
@@ -71,11 +67,6 @@ def clearance_records(journal, run_id):
             RuntimeRef.model_validate(proof["plan_review_ref"]),
         ]
     )
-    if policy := proof.get("plan_editorial_policy"):
-        if policy not in VERSIONS or review["contract"] != policy:
-            raise ContractError("invalid_planning_clearance")
-        verify_approval(journal, review, proof["plan_review_ref"])
-
     if (
         proof["run_id"] != str(run_id)
         or proof["decision"] != "accept"
@@ -95,7 +86,7 @@ def clearance_records(journal, run_id):
 def decision_ref(ordinary_ref):
     return RuntimeRef(
         record_kind="tool_execution",
-        record_id=uuid5(UUID(str(ordinary_ref["record_id"])), PLAN_EDITING_VERSION),
+        record_id=uuid5(UUID(str(ordinary_ref["record_id"])), "plan-editorial/1"),
     )
 
 
@@ -114,66 +105,7 @@ def latest_candidate(journal, run_id, stages):
 
 def effective(journal, ordinary, ref):
     combined_ref = decision_ref(ref.model_dump(mode="json"))
-    combined = journal.read(combined_ref)
-    if (
-        combined["ordinary_ref"] != ref.model_dump(mode="json")
-        or combined["ordinary"] != ordinary["output"]
-        or combined["candidate_plan_ref"] != ordinary["candidate_plan_ref"]
-        or combined["candidate_plan_hash"] != ordinary["candidate_plan_hash"]
-    ):
-        raise ContractError("plan_editorial_decision_binding_mismatch")
-    return combined_ref, combined
-
-
-def verify_approval(journal, decision, ref):
-    refs = [decision[k] for k in ("ordinary_ref", "independent_ref", "judgment_ref") if decision[k]]
-    if not decision["independent_ref"] or ref != decision_ref(decision["ordinary_ref"]).model_dump(
-        mode="json"
-    ):
-        raise ContractError("plan_editorial_approval_missing")
-    records = journal.read_many([RuntimeRef.model_validate(r) for r in refs])
-    if any(
-        any(record[key] != decision[key] for key in ("run_id", "candidate_plan_hash", "candidate_plan_ref"))
-        for record in records
-    ):
-        raise ContractError("plan_editorial_approval_candidate_mismatch")
-    ordinary, blind, *judgments = records
-    index = ORDINARY.index(decision["stage"])
-    previous_ref = decision["previous_review_ref"]
-    if (
-        ordinary["stage"] != ORDINARY[index]
-        or blind["stage"] != BLIND[index]
-        or (ordinary["review_dependencies"]["previous_review"] != previous_ref)
-    ):
-        raise ContractError("plan_editorial_reading_binding_mismatch")
-    if decision["contract"] == DIRECT:
-        if judgments or decision["judgment_ref"]:
-            raise ContractError("plan_editorial_direct_policy_has_no_judgment")
-        qualified = direct(blind["output"], final=index == len(ORDINARY) - 1)
-    elif judgments:
-        (judgment,) = judgments
-        if judgment["stage"] != JUDGMENT[index] or judgment["review_dependencies"] != {
-            "independent_reading": decision["independent_ref"],
-            "previous_review": decision["previous_review_ref"],
-        }:
-            raise ContractError("plan_editorial_judgment_binding_mismatch")
-        qualified = judgment["output"]
-    elif blind["output"]["findings"]:
-        raise ContractError("plan_editorial_judgment_missing")
-    else:
-        if previous_ref:
-            previous = journal.read(RuntimeRef.model_validate(previous_ref))
-            if any(row["reading"] == "qualifications" for row in previous["assignments"]):
-                raise ContractError("plan_editorial_assignment_verification_missing")
-        qualified = {"decision": "accept", "findings": []}
-    output, tasks = combine(ordinary["output"], qualified)
-    if (
-        output != decision["output"]
-        or tasks != decision["assignments"]
-        or ordinary["output"] != decision["ordinary"]
-        or qualified != decision["qualifications"]
-    ):
-        raise ContractError("plan_editorial_approval_changed")
+    return combined_ref, journal.read(combined_ref)
 
 
 VERSION = "accepted-plan-research-selection/1"
@@ -314,8 +246,7 @@ def last_pair(journal, run_id):
                 ):
                     raise ContractError("planning_continuation_review_binding_mismatch")
                 ref = RuntimeRef(record_kind="tool_execution", record_id=row["output_record_id"])
-                if manifest["command"].get(plan_editing.KEY):
-                    ref, review = effective(journal, review, ref)
+                ref, review = effective(journal, review, ref)
                 return candidate_ref, candidate, ref, review
     raise ContractError("planning_continuation_review_missing")
 
@@ -326,11 +257,7 @@ def _eligible(journal, parent_id):
         raise ContractError("planning_continuation_requires_exhausted_run")
     manifest = journal.manifest(parent_id)
     command = WritingRunCommand.model_validate(manifest["command"])
-    if (
-        manifest.get("input_contract") != "editorial-role-packets/1"
-        or command.input_contract != "editorial-role-packets/1"
-        or command.plan_mode != "own-plan"
-    ):
+    if command.plan_mode != "own-plan":
         raise ContractError("planning_continuation_requires_editorial_own_plan")
     if any(
         journal.invocation(parent_id, stage) is not None
@@ -445,10 +372,7 @@ class ApprovedEditorialPlan(Contract):
 
 def export_plan_ref(journal, run_id):
     manifest = journal.manifest(run_id)
-    if (
-        manifest.get("input_contract") != "editorial-role-packets/1"
-        or manifest.get("plan_mode") != "own-plan"
-    ):
+    if manifest.get("plan_mode") != "own-plan":
         raise ContractError("accepted_plan_requires_own_plan")
     verify_clearance(journal, run_id)
     return clearance_ref(run_id)

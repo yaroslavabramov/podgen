@@ -9,7 +9,6 @@ from podgen.runtime.editorial.contracts import WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.turns import MaterialPending
 from podgen.runtime.editorial.workflow import REVISION_STAGES
-from podgen.writing import plan_editing
 
 from . import material_requests
 
@@ -39,9 +38,7 @@ def command(config, journal, progress):
         plan_reviewer_profile_ref=config.settings.plan_reviewer_profile_ref if parent is None else None,
         plan_mode="own-plan" if parent is None else "fixed-plan",
         fixed_plan_input_ref=fixed_plan,
-        review_mode="independent-readings/1",
         max_plan_revisions=1,
-        plan_editorial_policy=progress[plan_editing.KEY] if parent is None else None,
         max_script_revisions=episode_editorial_policy.ORDINARY_PASSES - progress.get("revisions_used", 0),
         initial_script_ref=progress.get("continuation_script_ref"),
         # The first run records the dialogue; a material continuation revises the saved recording.

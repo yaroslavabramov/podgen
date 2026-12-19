@@ -10,8 +10,7 @@ from ..revision.assignment import required
 from ..revision.verification import AssignmentResult
 from ..roles import FullText, RoleOutput
 from . import contains_prose
-from .adjudication import CandidateResult, verify_candidates
-from .recheck import assignments, verify_review
+from .recheck import assignments
 
 
 class Observation(RoleOutput):
@@ -43,38 +42,6 @@ class RecheckedFinding(PlanReviewFinding):
 class RecheckedOrdinary(PlanReviewOutput):
     assignment_results: list[AssignmentResult]
     findings: list[RecheckedFinding]
-
-
-class JudgmentFinding(Observation):
-    priority: Literal["important", "optional"]
-    origin: Origin
-
-
-class QualificationJudgment(RoleOutput):
-    candidate_results: list[CandidateResult]
-    assignment_results: list[AssignmentResult]
-    decision: Literal["revise", "accept"]
-    findings: list[JudgmentFinding]
-
-
-def observations(reading):
-    return [{"id": f"C{i}", "observation": finding} for i, finding in enumerate(reading["findings"], 1)]
-
-
-def qualify(raw, candidate, blind, tasks):
-    verdict = QualificationJudgment.model_validate(raw).model_dump(mode="json")
-    candidates = {row["id"]: row["observation"] for row in observations(blind)}
-    verify_candidates(verdict, candidates)
-    reviewed = verify_review(verdict, candidate=candidate, role="qualifications", tasks=tasks)
-    for row in verdict["candidate_results"]:
-        if row["verdict"] == "required":
-            item = reviewed["findings"][row["followup_finding"]]
-            item["targets"] = list(
-                dict.fromkeys([*item["targets"], *candidates[row["candidate_id"]]["targets"]])
-            )
-    for item in reviewed["findings"]:
-        item.update(preserve=[], material_refs=[])
-    return reviewed
 
 
 def direct(reading, *, final=False):

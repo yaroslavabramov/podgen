@@ -17,8 +17,6 @@ class AliasedNames(dict):
 
 
 def frozen_names(journal, run_id, manifest):
-    if manifest.get("input_contract") != "editorial-role-packets/1":
-        return None
     ref = run_manifest_ref(run_id)
     return names_from_materials(
         manifest, journal.read_blob(ref, BlobRef.model_validate(manifest["materials_blob"]))
@@ -26,8 +24,6 @@ def frozen_names(journal, run_id, manifest):
 
 
 def names_from_materials(manifest, raw):
-    if manifest.get("input_contract") != "editorial-role-packets/1":
-        return None
     frozen = json.loads(raw)
     packet = frozen["editorial_input"]
     if packet["contract"] == "research-editorial-input/1":

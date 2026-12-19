@@ -71,5 +71,5 @@ def admitted(data, own_dataset, tmp_path, monkeypatch):
     assert invoke(prefix, "editorial-import", input=path, source_map=mapping, out=again) == 0
     assert again.read_bytes() == ref.read_bytes()
     for command in (common, own):
-        command.update(author_ref="@" + str(ref), review_mode="independent-readings/1")
+        command.update(author_ref="@" + str(ref))
     return prefix, common, own, mapping, packet, original, chosen, correction, ref, raw

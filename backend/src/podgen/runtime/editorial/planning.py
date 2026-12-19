@@ -14,28 +14,10 @@ from podgen.runtime.requests.compiler import response_request
 from podgen.runtime.requests.role_request import compile_role_request
 from podgen.writing import prompt_cache, story_planning
 from podgen.writing.model_references import CATALOG_KEY, run_references
-from podgen.writing.plan_editing import (
-    BLIND,
-    DEDICATED,
-    DIRECT,
-    JUDGMENT,
-    ORDINARY,
-    POLISH,
-    VERSION,
-    contract,
-    polish,
-)
+from podgen.writing.plan_editing import BLIND, DECISION, DEDICATED, ORDINARY, POLISH, contract, polish
 from podgen.writing.plan_editing.polish import fields
-from podgen.writing.plan_editing.readings import (
-    IndependentReading,
-    RecheckedOrdinary,
-    combine,
-    direct,
-    observations,
-    qualify,
-)
+from podgen.writing.plan_editing.readings import IndependentReading, RecheckedOrdinary, combine, direct
 from podgen.writing.plan_editing.recheck import comparison, verify_review, wire_comparison
-from podgen.writing.plan_targets import allowed_review_targets
 from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_versions import planning_snapshot
 
@@ -60,10 +42,6 @@ def interpret(stage, raw, wire_candidate, inputs):
         reading = IndependentReading.model_validate(raw)
         reading.verify(wire_candidate)
         return reading.model_dump(mode="json")
-    if stage in JUDGMENT:
-        blind = {"findings": [r["observation"] for r in inputs["independent_current_reading"]]}
-        tasks = inputs.get("revision_check", {}).get("assignments", [])
-        return qualify(raw, wire_candidate, blind, tasks)
     if stage in ORDINARY[1:]:
         return verify_review(
             RecheckedOrdinary.model_validate(raw).model_dump(mode="json"),
@@ -97,7 +75,7 @@ class Assessment:
         return comparison(self.candidate, after, self.tasks, self.record[role], role)
 
 
-def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None, *, policy=VERSION):
+def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None):
     general_inputs = {"revision_check": previous.history(candidate, "ordinary")} if previous else {}
     base = {"candidate": candidate, "candidate_ref": candidate_ref}
     history_ref = previous.ref if previous else None
@@ -107,29 +85,15 @@ def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None
         editorial_inputs=general_inputs,
         dependencies={"previous_review": history_ref},
     )
-    blind_ref = judgment_ref = None
+    blind_ref = None
     qualified = {"decision": "accept", "findings": []}
     if ordinary["decision"] != "needs_research":
         blind, blind_ref = call(BLIND[index], **base)
-        if policy == DIRECT:
-            qualified = direct(blind, final=index == len(ORDINARY) - 1)
-        old_tasks = previous.tasks if previous else []
-        if policy != DIRECT and (
-            blind["findings"] or any(row["reading"] == "qualifications" for row in old_tasks)
-        ):
-            inputs = {"independent_current_reading": observations(blind)}
-            if previous:
-                inputs["revision_check"] = previous.history(candidate, "qualifications")
-            qualified, judgment_ref = call(
-                JUDGMENT[index],
-                **base,
-                editorial_inputs=inputs,
-                dependencies={"previous_review": history_ref, "independent_reading": blind_ref},
-            )
+        qualified = direct(blind, final=index == len(ORDINARY) - 1)
     combined, tasks = combine(ordinary, qualified)
     ref = decision_ref(ordinary_ref)
     record = dict(
-        contract=policy,
+        contract=DECISION,
         run_id=str(run_id),
         stage=ORDINARY[index],
         candidate_plan_ref=candidate_ref,
@@ -137,7 +101,6 @@ def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None
         previous_review_ref=history_ref,
         ordinary_ref=ordinary_ref,
         independent_ref=blind_ref,
-        judgment_ref=judgment_ref,
         ordinary=ordinary,
         qualifications=qualified,
         assignments=tasks,
@@ -153,11 +116,10 @@ def run(call, journal, command, manifest, materials):
         if has_blocking_requests(candidate):
             raise RunFailure("planning_needs_research", run_id=command.run_id)
 
-    policy = command.plan_editorial_policy
     if command.planning_parent_run_id is None:
         candidate, candidate_ref = call("plan")
         ready(candidate)
-        assessment = assess(call, journal, command.run_id, 0, candidate, candidate_ref, policy=policy)
+        assessment = assess(call, journal, command.run_id, 0, candidate, candidate_ref)
     else:
         from podgen.runtime.editorial.plans import verify
 
@@ -175,9 +137,7 @@ def run(call, journal, command, manifest, materials):
             review_ref=assessment.ref,
         )
         ready(candidate)
-        assessment = assess(
-            call, journal, command.run_id, 1, candidate, candidate_ref, assessment, policy=policy
-        )
+        assessment = assess(call, journal, command.run_id, 1, candidate, candidate_ref, assessment)
         tasks = assessment.tasks
         if (
             assessment.output["decision"] == "revise"
@@ -195,24 +155,20 @@ def run(call, journal, command, manifest, materials):
                     editorial_inputs={"authorized_fields": locations, "assignments": tasks},
                 )
                 if edited.get("complete") is not False:
-                    assessment = assess(
-                        call, journal, command.run_id, 2, edited, edited_ref, assessment, policy=policy
-                    )
+                    assessment = assess(call, journal, command.run_id, 2, edited, edited_ref, assessment)
     return assessment.candidate, assessment.candidate_ref, assessment.output, assessment.ref
 
 
 def interpret_response(stage, reply, command, manifest, materials, references, candidate, editorial_inputs):
-    wire_output = reply
-    if command.plan_editorial_policy:
-        wire_candidate = references.translate(candidate) if references and candidate else candidate
-        wire_output = interpret(stage, reply, wire_candidate, editorial_inputs)
+    wire_candidate = references.translate(candidate) if references and candidate else candidate
+    wire_output = interpret(stage, reply, wire_candidate, editorial_inputs)
     output = references.translate(wire_output, inbound=True) if references else wire_output
-    if stage in (*BLIND, *JUDGMENT) or (stage == POLISH and output.get("complete") is False):
+    if stage in BLIND or (stage == POLISH and output.get("complete") is False):
         return wire_output, output
     model = output_model(stage)
     wire = model.model_validate(wire_output)
     parsed = model.model_validate(output) if references else wire
-    if command.plan_editorial_policy and stage in ORDINARY and parsed.decision == "revise":
+    if stage in ORDINARY and parsed.decision == "revise":
         if not any(f.priority in ("blocking", "important") for f in parsed.findings):
             raise ValueError("plan_review_revision_requires_mandatory_finding")
     validate_planning(
@@ -238,28 +194,6 @@ def validate_planning(parsed, stage, catalog, candidate, speakers):
 _LOAD_REFERENCES = object()
 
 
-def _legacy_payload(stage, materials, manifest, candidate, candidate_ref, candidate_hash, review, review_ref):
-    payload = dict(
-        contract="own-plan-evaluation-v1",
-        stage=stage,
-        plan_mode="own-plan",
-        author_materials=materials.as_payload(),
-        output_language=manifest["output_language"],
-    )
-    if candidate is not None:
-        payload.update(
-            candidate_plan=candidate, candidate_plan_ref=candidate_ref, candidate_plan_hash=candidate_hash
-        )
-        if stage.startswith("plan-review"):
-            payload.update(
-                review_target_root="PlanningOutput inside candidate_plan; omit the enclosing /candidate_plan prefix.",
-                allowed_review_targets=allowed_review_targets(candidate),
-            )
-    if review is not None:
-        payload.update(plan_review=review, plan_review_ref=review_ref)
-    return payload
-
-
 def execute_planning_stage(
     stage,
     *,
@@ -282,11 +216,7 @@ def execute_planning_stage(
 
     editorial_inputs = editorial_inputs or {}
     if references is _LOAD_REFERENCES:
-        references = (
-            run_references(materials, manifest)
-            if command.input_contract == "editorial-role-packets/1"
-            else None
-        )
+        references = run_references(materials, manifest)
     candidate_hash = digest(candidate) if candidate is not None else None
     profile_ref = profile_for(command, stage)
     context = dict(
@@ -298,19 +228,15 @@ def execute_planning_stage(
         candidate_plan_hash=candidate_hash,
         plan_review_ref=review_ref,
     )
-    if command.plan_editorial_policy and (editorial_inputs or dependencies):
+    if editorial_inputs or dependencies:
         context["plan_editing"] = {"dependencies": dependencies or {}, "input_hash": digest(editorial_inputs)}
-    if command.input_contract == "editorial-role-packets/1":
-        context["role_input_contract"] = command.input_contract
     if references is not None:
         context[CATALOG_KEY] = references.as_payload()
 
     def build(profile, instructions):
-        schema = manifest["response_schemas"][stage]
-        if command.plan_editorial_policy:
-            schema = contract.bind(stage, schema, editorial_inputs)
-        if command.plan_editorial_policy and stage in DEDICATED:
-            body = request(
+        schema = contract.bind(stage, manifest["response_schemas"][stage], editorial_inputs)
+        if stage in DEDICATED:
+            return request(
                 command.run_id,
                 stage,
                 profile,
@@ -322,36 +248,22 @@ def execute_planning_stage(
                 references,
                 tool_policy(manifest, stage),
             )
-        elif command.input_contract == "editorial-role-packets/1":
-            body = compile_role_request(
-                command.run_id,
-                stage,
-                profile,
-                materials,
-                instructions,
-                schema,
-                reference_catalog=references,
-                prompt_cache_layout=prompt_cache.from_manifest(manifest),
-                story_planning=story_planning.from_manifest(manifest),
-                source_tool_contract=manifest.get(source_tool_contract.KEY),
-                messages_tool_policy=tool_policy(manifest, stage),
-                candidate=candidate,
-                plan_review=review,
-                plan_revision_check=editorial_inputs.get("revision_check"),
-            )
-        else:
-            body = response_request(
-                command.run_id,
-                stage,
-                profile,
-                _legacy_payload(
-                    stage, materials, manifest, candidate, candidate_ref, candidate_hash, review, review_ref
-                ),
-                instructions,
-                schema,
-                messages_tool_policy=tool_policy(manifest, stage),
-            )
-        return body
+        return compile_role_request(
+            command.run_id,
+            stage,
+            profile,
+            materials,
+            instructions,
+            schema,
+            reference_catalog=references,
+            prompt_cache_layout=prompt_cache.from_manifest(manifest),
+            story_planning=story_planning.from_manifest(manifest),
+            source_tool_contract=manifest.get(source_tool_contract.KEY),
+            messages_tool_policy=tool_policy(manifest, stage),
+            candidate=candidate,
+            plan_review=review,
+            plan_revision_check=editorial_inputs.get("revision_check"),
+        )
 
     def parse(invocation, raw):
         reply = load_unique_json(raw)
@@ -378,7 +290,7 @@ def execute_planning_stage(
         )
         if dependencies:
             record["review_dependencies"] = dependencies
-        if command.plan_editorial_policy and wire_output != reply:
+        if wire_output != reply:
             record["editorial_reply"] = reply
         if references is not None:
             record["wire_output"] = wire_output
@@ -442,10 +354,7 @@ def execute_planning(
         totals["output"] += result.output_tokens_or_reservation
         return result.output, records[stage]
 
-    if command.plan_editorial_policy:
-        candidate, candidate_ref, review, review_ref = run(call, journal, command, manifest, materials)
-    else:
-        candidate, candidate_ref, review, review_ref = _original(call, journal, command, manifest, materials)
+    candidate, candidate_ref, review, review_ref = run(call, journal, command, manifest, materials)
     proof = record(journal, command, records, candidate, candidate_ref, review, review_ref)
 
     capture(journal, command.run_id, proof)
@@ -458,30 +367,3 @@ def execute_planning(
         plan_review_ref=review_ref,
         planning_clearance_ref=clearance_ref(command.run_id).model_dump(mode="json"),
     )
-
-
-def _original(call, journal, command, manifest, materials):
-    if command.planning_parent_run_id is not None:
-        from podgen.runtime.editorial.plans import verify
-
-        seed, assessment = verify(journal, command, manifest, materials)
-        candidate, review = seed["output"], assessment["output"]
-        binding = manifest["planning_continuation"]
-        candidate_ref, review_ref = binding["candidate_plan_ref"], binding["plan_review_ref"]
-    else:
-        candidate, candidate_ref = call("plan")
-        if has_blocking_requests(candidate):
-            raise RunFailure("planning_needs_research", run_id=command.run_id)
-        review, review_ref = call("plan-review", candidate=candidate, candidate_ref=candidate_ref)
-    if review["decision"] == "revise" and not has_blocking_requests(review) and command.max_plan_revisions:
-        candidate, candidate_ref = call(
-            "plan-revise",
-            candidate=candidate,
-            candidate_ref=candidate_ref,
-            review=review,
-            review_ref=review_ref,
-        )
-        if has_blocking_requests(candidate):
-            raise RunFailure("planning_needs_research", run_id=command.run_id)
-        review, review_ref = call("plan-review-revised", candidate=candidate, candidate_ref=candidate_ref)
-    return candidate, candidate_ref, review, review_ref

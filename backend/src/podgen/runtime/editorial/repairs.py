@@ -269,14 +269,11 @@ def apply_review_repair(journal, invocation, raw, *, draft, manifest=None):
     except ValueError:
         raise ContractError("invalid_anchor_choices_json") from None
     choices = AnchorChoices.model_validate_json(raw)
-    if request_record["context"].get("role_input_contract") == "editorial-role-packets/1":
-        repair_request = journal.request(invocation)
-        offered = request_payload(repair_request)
-        allowed = {row["anchor_id"]: set(row["selector_ids"]) for row in offered["invalid_anchors"]}
-        for choice in choices.choices:
-            if choice.selector_id is not None and choice.selector_id not in allowed.get(
-                choice.anchor_id, set()
-            ):
-                raise ContractError("unoffered_anchor_selector", choice.anchor_id)
+    repair_request = journal.request(invocation)
+    offered = request_payload(repair_request)
+    allowed = {row["anchor_id"]: set(row["selector_ids"]) for row in offered["invalid_anchors"]}
+    for choice in choices.choices:
+        if choice.selector_id is not None and choice.selector_id not in allowed.get(choice.anchor_id, set()):
+            raise ContractError("unoffered_anchor_selector", choice.anchor_id)
     repaired = plan.apply(choices)
     return repaired.model_dump(mode="json"), choices.model_dump(mode="json")

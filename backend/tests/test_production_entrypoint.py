@@ -73,11 +73,11 @@ def test_released_production_is_one_catalog_and_omitted_command_fields_keep_thei
         reviewer_profile_ref=ref,
     )
     saved = command_payload(old)
-    assert "plan_mode" not in saved and "behavior_profile" not in saved
+    assert "plan_mode" not in saved
     restored = WritingRunCommand.model_validate(saved)
-    assert restored.plan_mode == "fixed-plan" and restored.behavior_profile is None
+    assert restored.plan_mode == "fixed-plan"
     assert command_payload(restored) == saved
-    assert restored.limits.max_total_input_tokens == 196608
+    assert restored.limits.model_dump(exclude={"schema_version"}) == PRODUCTION_RUN_LIMITS
 
 
 class CountedProvider:
@@ -155,7 +155,6 @@ def test_production_reserves_input_and_output_within_context_and_run_limits(monk
 
 def test_ordinary_cli_run_builds_the_production_command(monkeypatch):
     from podgen import writing_cli
-    from podgen.runtime.editorial.run import production_command
 
     ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
     shared = RuntimeRef(record_kind="user_input", record_id=uuid4())
@@ -210,67 +209,4 @@ def test_ordinary_cli_run_builds_the_production_command(monkeypatch):
     )
     current = captured[-1]
     assert current.plan_mode == "own-plan"
-    assert current.review_anchor_policy == "bounded-selection-v1"
     assert current.limits.model_dump(exclude={"schema_version"}) == PRODUCTION_RUN_LIMITS
-
-    fresh = WritingRunCommand(
-        run_id=run_id,
-        project_id=project,
-        actor_id=actor,
-        case_id="fresh",
-        author_ref=shared,
-        writer_profile_ref=ref,
-        reviewer_profile_ref=ref,
-    )
-    public_python = WritingRunCommand(
-        run_id=uuid4(),
-        project_id=project,
-        actor_id=actor,
-        case_id="fresh-own-plan",
-        author_ref=shared,
-        writer_profile_ref=ref,
-        reviewer_profile_ref=ref,
-        planner_profile_ref=ref,
-        plan_reviewer_profile_ref=ref,
-    )
-    assert public_python.plan_mode == "own-plan"
-    assert production_command(public_python).review_anchor_policy == "bounded-selection-v1"
-    assert WritingRunCommand.model_validate(command_payload(public_python)).plan_mode == "own-plan"
-    admitted = production_command(fresh)
-
-    assert admitted.behavior_profile == PRODUCTION and admitted.review_anchor_policy == "bounded-selection-v1"
-    assert command_payload(
-        production_command(
-            fresh, frozen_manifest=dict(behavior_profile=PRODUCTION, command=command_payload(admitted))
-        )
-    ) == command_payload(admitted)
-    assert production_command(fresh, frozen_manifest={}) == fresh
-    assert fresh.review_anchor_policy == "strict"
-
-
-def test_new_input_ceiling_has_headroom_and_preserves_explicit_and_frozen_limits():
-    from podgen.runtime.editorial.run import production_command
-
-    ref = ArtifactRef(kind="ModelProfile", artifact_id=uuid4(), revision_id=uuid4())
-    base = dict(
-        run_id=uuid4(),
-        project_id=uuid4(),
-        actor_id=uuid4(),
-        case_id="research",
-        author_ref=RuntimeRef(record_kind="user_input", record_id=uuid4()),
-        writer_profile_ref=ref,
-        reviewer_profile_ref=ref,
-    )
-    fresh = WritingRunCommand(**base)
-    resolved = production_command(fresh)
-    assert resolved.limits.max_total_input_tokens == 4194304
-    assert resolved.limits.max_total_output_tokens == 393216
-    assert resolved.max_script_revisions == fresh.max_script_revisions
-    explicit = WritingRunCommand(**base, limits=RunLimits(max_total_input_tokens=2097152))
-    assert production_command(explicit).limits == explicit.limits
-    old = dict(
-        behavior_profile="production/1",
-        command={"limits": RunLimits(max_total_input_tokens=1048576).model_dump(mode="json")},
-    )
-    assert production_command(fresh, frozen_manifest=old).limits.max_total_input_tokens == 1048576
-    assert old["command"]["limits"]["max_total_input_tokens"] == 1048576

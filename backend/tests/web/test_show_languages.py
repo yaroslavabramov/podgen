@@ -1,26 +1,17 @@
 """Independent product choices, pinned language and language-specific native audio."""
 
 import json
-from uuid import uuid4
 
 from podgen.audio.fidelity.routing import ENGLISH_RULE, assign
 from podgen.audio.recognition.contracts import RecognitionProfile
 from podgen.audio.recognition.fish import prepare as recognition_request
 from podgen.audio.synthesis.contracts import MODELS, SynthesisInput
-from podgen.episodes.production.journal import ProductionJournal
 from podgen.runtime.models.contracts import WireReply
-from podgen.web.casting.compilation import default_cast
 from podgen.web.casting.samples import specification
-from podgen.web.casting_routes import AuditionInput
 from podgen.web.config import Preset
 from podgen.web.languages import localize, variants
-from podgen.writing.hosts import ShowHosts
 from podgen.writing.recording import TELLER
-from tests.episode_production_support import Speech, setup_episode
-from tests.support.casting import ConversationProvider, Voices
-from tests.support.dialogue_recording import HOSTS
-from tests.support.legacy_audition import prepare
-from tests.support.web_worker import claim_preview, run_preview
+from tests.support.casting import ConversationProvider
 
 
 def test_language_variants_preserve_existing_pins_and_recognition_settings(web):
@@ -101,66 +92,6 @@ class EnglishProvider(ConversationProvider):
                 )
             ).encode()
         )
-
-
-def test_english_show_pins_language_and_native_conversation_synthesizes_english(
-    web, repo, scope, producer, monkeypatch, show_body
-):
-    client, store, config, _ = web
-    production, *_ = setup_episode(repo, scope, producer, monkeypatch, hosts=ShowHosts.model_validate(HOSTS))
-    raw = production.model_dump(mode="json")
-    raw["settings"]["audio_profile"]["synthesis"].update(provider="gemini", model_id=MODELS["gemini"])
-    base = Preset("duo", "Internal name", type(production).model_validate(raw))
-    english = localize(base, "en")
-    config.presets[english.id] = english
-    cast = default_cast(english)
-    show = client.post(
-        "/api/shows",
-        json=dict(
-            show_body,
-            preset_id=english.id,
-            preset_hash=english.fingerprint,
-            cast=cast.model_dump(mode="json"),
-        ),
-    )
-    assert show.status_code == 201, show.text
-    body = dict(
-        run_id=str(uuid4()),
-        show_id=show.json()["id"],
-        show_revision=1,
-        topic="Why did they miss the train?",
-        minutes=15,
-        knowledge_cutoff="2026-12-02",
-    )
-    episode = client.post("/api/episodes", json=body)
-    assert episode.status_code == 201, episode.text
-    from uuid import UUID
-
-    pinned = ProductionJournal(repo, scope[0], UUID(body["run_id"])).read()["configuration"]
-    assert (
-        pinned["output_language"] == "en"
-        and pinned["settings"]["audio_profile"]["synthesis"]["output_language"] == "en"
-    )
-    auditions = client.app.state.auditions
-    job = prepare(
-        auditions,
-        config,
-        AuditionInput(
-            preset_id=english.id, preset_hash=english.fingerprint, audience="Curious adults", cast=cast
-        ),
-        Voices(),
-    )
-    auditions.enqueue(job["audition_id"], job["prepared"]["manifest_hash"], True)
-    job = claim_preview(auditions)
-    provider = EnglishProvider()
-    speech = Speech()
-    run_preview(auditions, job, model_provider=lambda _: provider, audio_transport=speech)
-    result = auditions.get(job["audition_id"])
-    assert result["status"] == "completed"
-    assert speech.calls and speech.calls[0].adapter_version == "gemini-synthesis/2"
-    wire = json.dumps(speech.calls[0].body)
-    assert "Lena wanted to leave early." in wire and "Kore" in wire and "Aoede" in wire
-    assert all(not any("\u0400" <= c <= "\u04ff" for c in u["text"]) for u in result["result"]["utterances"])
 
 
 def test_english_audio_review_never_applies_russian_phonetic_equivalence():

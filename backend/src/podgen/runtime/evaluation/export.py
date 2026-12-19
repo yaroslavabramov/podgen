@@ -106,17 +106,16 @@ def _render(journal, row, directory, archive):
         names = names_from_materials(manifest, raw)
     del raw
     export_stages(journal, archive, result, write_json, directory)
-    if manifest.get("input_contract") == "editorial-role-packets/1":
-        from .editorial_input_export import export_inputs
+    from .editorial_input_export import export_inputs
 
-        export_inputs(
-            repo,
-            project,
-            manifest,
-            files=journal.files,
-            write_json=write_json,
-            write_bytes=lambda name, data: _write(directory / name, data),
-        )
+    export_inputs(
+        repo,
+        project,
+        manifest,
+        files=journal.files,
+        write_json=write_json,
+        write_bytes=lambda name, data: _write(directory / name, data),
+    )
     if (
         row["status"] != "plan_ready"
         and manifest.get("review_workflow") == VERSION

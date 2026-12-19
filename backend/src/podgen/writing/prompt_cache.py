@@ -16,8 +16,6 @@ def validate(value):
 
 def from_manifest(manifest):
     value = validate(manifest.get(KEY))
-    if value is not None and manifest.get("behavior_profile") != "production/1":
-        raise ContractError("unsupported_prompt_cache_layout")
     return value
 
 

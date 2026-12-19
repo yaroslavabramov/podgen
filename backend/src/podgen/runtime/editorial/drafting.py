@@ -302,7 +302,6 @@ def execute_stage(
         compiler_version=COMPILER_VERSION,
         draft_ref=records.get("draft"),
         feedback_ref=None,
-        role_input_contract=command.input_contract,
     )
     if own_plan is not None:
         context.update(

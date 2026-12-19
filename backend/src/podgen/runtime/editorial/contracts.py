@@ -6,7 +6,6 @@ from pydantic import AfterValidator, Field, StringConstraints, field_validator, 
 
 from podgen.domain.contracts.common import UUID, ArtifactRef, Contract, PositiveInt, RuntimeRef
 from podgen.domain.errors import RunFailure as RunFailure
-from podgen.writing.behavior import PRODUCTION, ProfileName
 from podgen.writing.recording import RecordingSpec
 
 
@@ -61,9 +60,9 @@ WritingCostUSD = Annotated[
 
 
 class RunLimits(Contract):
-    max_total_input_tokens: PositiveInt = 196608
-    max_total_output_tokens: PositiveInt = 131072
-    max_elapsed_seconds: PositiveInt = 7200
+    max_total_input_tokens: PositiveInt = 4194304
+    max_total_output_tokens: PositiveInt = 393216
+    max_elapsed_seconds: PositiveInt = 14400
 
 
 class WritingRunCommand(Contract):
@@ -71,7 +70,6 @@ class WritingRunCommand(Contract):
     project_id: UUID
     actor_id: UUID
     case_id: str = Field(min_length=1)
-    input_contract: Literal["editorial-role-packets/1"] = "editorial-role-packets/1"
     fixed_plan_input_ref: RuntimeRef | None = None
     author_ref: RuntimeRef
     writer_profile_ref: ArtifactRef
@@ -80,9 +78,7 @@ class WritingRunCommand(Contract):
     planner_profile_ref: ArtifactRef | None = None
     plan_reviewer_profile_ref: ArtifactRef | None = None
     max_plan_revisions: Literal[0, 1] = 1
-    review_mode: Literal["independent-readings/1"] = "independent-readings/1"
     max_script_revisions: Literal[0, 1, 2] = 2
-    behavior_profile: ProfileName | None = None
     initial_script_ref: RuntimeRef | None = None
     planning_parent_run_id: UUID | None = None
     planning_continuation_limit: PositiveInt | None = None
@@ -91,11 +87,9 @@ class WritingRunCommand(Contract):
     editorial_additional_input_tokens: int | None = Field(default=None, ge=0)
     editorial_additional_output_tokens: int | None = Field(default=None, ge=0)
     editorial_terminal_cut: bool = False
-    plan_editorial_policy: Literal["plan-editorial/1", "plan-editorial/2"] | None = None
     episode_editorial_policy: Literal["episode-editorial/1"] | None = None
     initial_writing_cost_usd: WritingCostUSD | None = None
     repeat_index: int = Field(default=0, ge=0)
-    review_anchor_policy: Literal["strict", "bounded-selection-v1"] = "strict"
     limits: RunLimits = Field(default_factory=RunLimits)
     # A dialogue draft recorded as a conversation of the show hosts instead of written by the author.
     recording: RecordingSpec | None = None
@@ -127,16 +121,8 @@ class WritingRunCommand(Contract):
 
     @model_validator(mode="after")
     def planning_profiles(self):
-        if self.plan_editorial_policy and (
-            self.plan_mode != "own-plan" or self.input_contract != "editorial-role-packets/1"
-        ):
-            raise ValueError("plan_editorial_policy_requires_own_editorial_plan")
         if self.episode_editorial_policy is not None and (
-            self.input_contract != "editorial-role-packets/1"
-            or self.review_mode != "independent-readings/1"
-            or self.editorial_parent_run_id is not None
-            or self.planning_parent_run_id is not None
-            or self.behavior_profile not in (None, PRODUCTION)
+            self.editorial_parent_run_id is not None or self.planning_parent_run_id is not None
         ):
             raise ValueError("invalid_episode_editorial_policy")
         if self.initial_writing_cost_usd is not None and (
@@ -144,19 +130,15 @@ class WritingRunCommand(Contract):
         ):
             raise ValueError("initial_writing_cost_requires_new_episode")
         if self.recording is not None and (
-            self.input_contract != "editorial-role-packets/1"
-            or self.review_mode != "independent-readings/1"
-            or self.initial_script_ref is not None
-            or self.editorial_parent_run_id is not None
+            self.initial_script_ref is not None or self.editorial_parent_run_id is not None
         ):
-            raise ValueError("recording_requires_editorial_inputs_and_independent_readings")
+            raise ValueError("recording_requires_a_new_draft")
         if self.material_parent_run_id is not None and (
             self.material_parent_run_id == self.run_id
             or self.plan_mode != "fixed-plan"
             or self.fixed_plan_input_ref is None
             or self.editorial_parent_run_id is not None
             or self.planning_parent_run_id is not None
-            or self.input_contract != "editorial-role-packets/1"
         ):
             raise ValueError("material_continuation_requires_saved_fixed_plan")
         if self.editorial_parent_run_id is None:
@@ -171,8 +153,6 @@ class WritingRunCommand(Contract):
             or self.editorial_additional_input_tokens is None
             or self.editorial_additional_output_tokens is None
             or self.max_script_revisions != 1
-            or self.input_contract != "editorial-role-packets/1"
-            or self.review_mode != "independent-readings/1"
             or self.planning_parent_run_id is not None
             or self.initial_script_ref is not None
         ):
@@ -181,7 +161,6 @@ class WritingRunCommand(Contract):
             raise ValueError("planning_continuation_requires_parent_and_limit")
         if self.planning_parent_run_id is not None and (
             self.planning_parent_run_id == self.run_id
-            or self.input_contract != "editorial-role-packets/1"
             or self.plan_mode != "own-plan"
             or self.max_plan_revisions != 1
         ):
@@ -198,18 +177,12 @@ class WritingRunCommand(Contract):
             raise ValueError("planning_profiles_require_own_plan")
         if self.initial_script_ref is not None and self.plan_mode == "own-plan":
             raise ValueError("initial_script_does_not_require_new_plan")
-        if self.behavior_profile == PRODUCTION and (
-            self.review_mode != "independent-readings/1" or self.input_contract != "editorial-role-packets/1"
-        ):
-            raise ValueError("editorial_behavior_requires_independent_readings")
         return self
 
 
 def command_payload(command):
     """Keep fingerprints of pre-policy strict commands stable."""
     payload = command.model_dump(mode="json")
-    if command.plan_editorial_policy is None:
-        payload.pop("plan_editorial_policy")
     if not command.editorial_terminal_cut:
         payload.pop("editorial_terminal_cut")
     if command.episode_editorial_policy is None:
@@ -220,8 +193,6 @@ def command_payload(command):
         payload.pop("recording")
     if command.material_parent_run_id is None:
         payload.pop("material_parent_run_id")
-    if command.behavior_profile is None:
-        payload.pop("behavior_profile")
     if command.planning_parent_run_id is None:
         payload.pop("planning_parent_run_id")
         payload.pop("planning_continuation_limit")
@@ -232,8 +203,6 @@ def command_payload(command):
             "editorial_additional_output_tokens",
         ):
             payload.pop(field)
-    if command.review_anchor_policy == "strict":
-        payload.pop("review_anchor_policy")
     if command.plan_mode == "fixed-plan":
         for field in ("plan_mode", "planner_profile_ref", "plan_reviewer_profile_ref", "max_plan_revisions"):
             payload.pop(field)

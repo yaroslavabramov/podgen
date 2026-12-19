@@ -131,7 +131,6 @@ class Commission:
         source, manifest, command = self.source, self.manifest, self.command
         context = dict(
             review_workflow=VERSION,
-            role_input_contract=command.input_contract,
             script_ref=source.script_ref,
             script_hash=digest(source.script),
             reading_refs=self.reading_refs,
@@ -286,7 +285,6 @@ def execute_reading_stage(
     reading_refs=None,
     decision=None,
     approved_plan=None,
-    repair_review_references=False,
     active=None,
     reviewed=None,
 ):
@@ -297,7 +295,7 @@ def execute_reading_stage(
     )
     commission = Commission(journal, command, manifest, materials, source)
     repair = None
-    if repair_review_references and source.base in ("reader-review", "fact-review"):
+    if source.base in ("reader-review", "fact-review"):
 
         def repair(attempt):
             if not eligible(attempt, manifest):
@@ -366,7 +364,6 @@ def execute_reading_cycle(
     totals,
     guard,
     own_plan,
-    repair_review_references=False,
 ):
     common = dict(
         journal=journal,
@@ -440,7 +437,6 @@ def execute_reading_cycle(
                 script=script,
                 script_ref=script_ref,
                 approved_plan=own_plan["accepted_plan"] if origin == "fact" and own_plan else None,
-                repair_review_references=repair_review_references,
                 active=active,
             )
             reports[origin] = result

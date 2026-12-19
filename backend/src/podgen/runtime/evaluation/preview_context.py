@@ -12,7 +12,6 @@ from podgen.writing import (
 from podgen.writing.behavior import BehaviorProfile
 from podgen.writing.craft_reference import AUTHOR_STAGES, pinned_reference
 from podgen.writing.model_references import run_references
-from podgen.writing.projections import CONTRACT
 from podgen.writing.research_materials.schemas import adapt as research_schema
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 
@@ -72,5 +71,5 @@ class PreviewContext:
         return research_schema(
             materials,
             stage,
-            response_schema(stage, CONTRACT),
+            response_schema(stage),
         )

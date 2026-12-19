@@ -222,7 +222,6 @@ def test_old_manifest_snapshot_keeps_legacy_policy_and_new_preview_uses_current(
     provider_contract = contract(profile)
     provider_contract.pop(TOOL_POLICY)
     manifest = dict(
-        behavior_profile="production/1",
         author_plan_handoff="approved-story/1",
         response_schemas={"draft": WriteOutput.model_json_schema()},
         provider_contracts={"draft": provider_contract},

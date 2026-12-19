@@ -178,7 +178,7 @@ def materials_with_estimate():
 @pytest.mark.parametrize("stage", ["plan", "plan-review", "plan-revise", "draft", "reader-review", "revise"])
 def test_real_production_compilers_expose_only_the_derived_duration_context(stage):
     materials, plan, profile, script, reader, fact, review = materials_with_estimate()
-    schema = response_schema("draft", "editorial-role-packets/1")
+    schema = response_schema("draft")
     common = dict()
     if stage in ("reader-review", "revise"):
         body = compile_reading_request(
@@ -316,7 +316,7 @@ def test_production_preview_uses_unchanged_behavior_with_new_estimate(stage):
     inputs = {} if stage == "plan" else dict(candidate=plan)
     if stage == "plan-revise":
         inputs["plan_review"] = review
-    body = preview_request(uuid4(), stage, profile, materials, behavior_profile="production/1", **inputs)
+    body = preview_request(uuid4(), stage, profile, materials, **inputs)
     assert request_payload(body)["duration_context"]["estimated_word_target"] == 4066
 
 

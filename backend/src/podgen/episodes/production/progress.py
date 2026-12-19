@@ -11,7 +11,6 @@ from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict, ContractError
 from podgen.research.exa.contents import VERSION as CONTENTS
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
-from podgen.writing import plan_editing
 
 from . import dossier, duration_reference, speech_parts
 from .contracts import ProductionConfig
@@ -26,7 +25,6 @@ class Checkpoint(TypedDict, total=False):
     speech_projection: str
     audio_partition: str
     audio_join_policy: str
-    plan_editorial_policy: str
     episode_editorial_policy: str
     initial_writing_cost_usd: str
     research_jobs: list[str]
@@ -64,7 +62,6 @@ def initial_checkpoint(config: ProductionConfig) -> Checkpoint:
         **speech.pin(config.hosts),
         speech_parts.KEY: speech_parts.VERSION,
         "audio_join_policy": pauses.VERSION,
-        plan_editing.KEY: plan_editing.DIRECT,
         episode_editorial_policy.KEY: episode_editorial_policy.POLICY_VERSION,
         episode_editorial_policy.INITIAL_COST_KEY: (
             config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD

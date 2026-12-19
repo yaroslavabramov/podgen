@@ -65,11 +65,7 @@ def publish_prompts(repo, command, templates, versions, recording_roles):
     # Preserve the first stage's operation ID when a later reading uses the same prompt.
     shared, stages = {}, {}
     for stage in templates:
-        stages[stage] = (
-            shared.setdefault(versions[stage], stage)
-            if command.plan_editorial_policy and stage.startswith("plan")
-            else stage
-        )
+        stages[stage] = shared.setdefault(versions[stage], stage) if stage.startswith("plan") else stage
     definitions = {key: templates[key] for key in stages.values()}
     definitions.update((role, read_prompt(role + ".md")) for role in recording_roles)
     nodes = tuple(
@@ -103,16 +99,14 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         return create_continuation(command, journal, materials)
     if command.planning_parent_run_id is not None:
         return create_planning_continuation(command, journal, materials)
-    behavior = resolve_behavior(command.behavior_profile)
-    editorial = command.input_contract == "editorial-role-packets/1"
+    behavior = resolve_behavior()
 
-    story = behavior.story_planning if editorial and command.plan_mode == "own-plan" else None
+    story = behavior.story_planning if command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
-    cache_layout = prompt_cache.for_materials(behavior.prompt_cache_layout, materials) if editorial else None
+    cache_layout = prompt_cache.for_materials(behavior.prompt_cache_layout, materials)
     reference = (
         behavior.craft(materials.output_language)
-        if command.input_contract == "editorial-role-packets/1"
-        and (
+        if (
             command.initial_script_ref is None
             or command.max_script_revisions > 0
             or command.episode_editorial_policy is not None
@@ -120,7 +114,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         else None
     )
     references = preview_references(materials)
-    tools = source_tool_contract.create(behavior, materials) if editorial else None
+    tools = source_tool_contract.create(behavior, materials)
     from podgen.runtime.models.provider_contracts import KEY as PROVIDER_KEY
     from podgen.runtime.models.provider_contracts import contract as provider_contract
 
@@ -146,17 +140,17 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             if base == "fact-review" and stage != base:
                 role = "fact-verification"
         else:
-            role = plan_role(prompt_stage(stage)) if command.plan_editorial_policy else prompt_stage(stage)
+            role = plan_role(prompt_stage(stage))
 
-        if command.plan_editorial_policy and stage in DEDICATED:
+        if stage in DEDICATED:
             instructions = plan_editor.instructions(stage, "")
         else:
             prompt = role_instructions(
                 materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
             )
-            instructions = source_tool_contract.instructions(prompt.body, stage, tools)
-            if command.plan_editorial_policy:
-                instructions = plan_editor.instructions(stage, instructions)
+            instructions = plan_editor.instructions(
+                stage, source_tool_contract.instructions(prompt.body, stage, tools)
+            )
 
         prompt_versions[stage] = prompt_identity(role, instructions)
         if (
@@ -176,7 +170,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     )
     manifest = dict(
         contract="writing-evaluation-run-v1",
-        input_contract=command.input_contract,
         output_language=materials.output_language,
         stages=list(roles),
         plan_mode=command.plan_mode,
@@ -190,7 +183,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         **({SOURCE_INSTRUCTIONS_KEY: source_variants} if source_variants else {}),
         anchor_repair_instructions=asdict(behavior.instructions("anchor-repair", materials.format)),
         link_repair_instructions=asdict(behavior.instructions("reader-link-repair", materials.format)),
-        behavior_profile=behavior.name,
         response_schemas=schemas,
         created_at=timestamp(),
     )
@@ -232,19 +224,17 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         script = load_script(repo, command.project_id, command.initial_script_ref, materials.speaker_labels)
         manifest["initial_script_hash"] = materials_hash(script)
     manifest["review_workflow"] = VERSION
-    if editorial and behavior.name == "production/1":
-        manifest[cost_budget.KEY] = run_cost_policy(profiles, journal, command)
+    manifest[cost_budget.KEY] = run_cost_policy(profiles, journal, command)
     if command.episode_editorial_policy is not None:
         if budget := duration_views.solo_budget(materials.packet.assignment):
             manifest["solo_word_budget"] = budget
     if context := behavior.revision_context_for(materials.format):
         manifest[REVISION_CONTEXT_KEY] = context
     manifest["revision_response_schemas"] = revision_schemas(prompt_cache_layout=cache_layout)
-    if command.input_contract == "editorial-role-packets/1":
-        if cache_layout:
-            manifest[prompt_cache.KEY] = cache_layout
-        if offered("draft"):
-            manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
+    if cache_layout:
+        manifest[prompt_cache.KEY] = cache_layout
+    if offered("draft"):
+        manifest["writer_response_contract"] = contract_pin(manifest, materials.speaker_labels)
     saved = journal.create_run(command, manifest)
     if assignments is not None and saved is manifest:
         # Only a newly inserted manifest owns empty stages. A resumed run uses

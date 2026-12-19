@@ -144,7 +144,6 @@ def test_each_role_has_only_its_tools_across_concurrent_turns(current):
 def test_source_only_keeps_multilingual_search_without_report_actions(current):
     restricted = contract.source_only(current)
     manifest = dict(
-        behavior_profile="production/1",
         source_tool_contract=restricted,
         stages=["fact-review"],
         fact_review_input_mode=fact_source_mode.VERSION,

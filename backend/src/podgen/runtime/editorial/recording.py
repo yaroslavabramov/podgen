@@ -225,7 +225,6 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             materials_hash=manifest["materials_hash"],
             compiler_version=COMPILER_VERSION,
             recording=KEY,
-            role_input_contract=command.input_contract,
         )
         if own_plan is not None:
             context.update(

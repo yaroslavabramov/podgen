@@ -16,7 +16,6 @@ from podgen.runtime.editorial.budgets import (
 )
 from podgen.runtime.editorial.contracts import (
     RunFailure,
-    RunLimits,
     WritingRunCommand,
     command_payload,
     run_manifest_ref,
@@ -28,50 +27,10 @@ from podgen.runtime.editorial.manifest import create_manifest
 from podgen.runtime.editorial.outcome import ValidatedOutcome, outcome_result, read_descriptor
 from podgen.runtime.editorial.plans import PlanningCheckpoint
 from podgen.runtime.editorial.profiles import load_profile
-from podgen.runtime.editorial.turns import PRODUCTION_RUN_LIMITS
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import materials_hash
-from podgen.writing import (
-    plan_editing,
-)
 from podgen.writing.author_reply import verify_pin
-from podgen.writing.behavior import PRODUCTION
 from podgen.writing.model_references import run_references
-
-
-def production_command(command, *, frozen_manifest=None):
-    if frozen_manifest is not None and frozen_manifest.get("behavior_profile") != PRODUCTION:
-        return command
-    if command.input_contract != "editorial-role-packets/1" or command.behavior_profile not in (
-        None,
-        PRODUCTION,
-    ):
-        return command
-    updates = dict(behavior_profile=PRODUCTION)
-    if (
-        command.plan_mode == "own-plan"
-        and command.editorial_parent_run_id is None
-        and plan_editing.KEY not in command.model_fields_set
-    ):
-        updates[plan_editing.KEY] = (
-            frozen_manifest["command"].get(plan_editing.KEY)
-            if frozen_manifest is not None
-            else plan_editing.DIRECT
-        )
-    if "review_anchor_policy" not in command.model_fields_set:
-        updates["review_anchor_policy"] = (
-            frozen_manifest["command"].get("review_anchor_policy", "strict")
-            if frozen_manifest is not None
-            else "bounded-selection-v1"
-        )
-    if "limits" not in command.model_fields_set:
-        updates["limits"] = (
-            RunLimits.model_validate(frozen_manifest["command"].get("limits", {}))
-            if frozen_manifest is not None
-            else RunLimits(**PRODUCTION_RUN_LIMITS)
-        )
-    resolved = command.model_copy(update=updates)
-    return type(command).model_validate(resolved.model_dump(mode="python"))
 
 
 def _corpus(journal, run, materials, source):
@@ -150,9 +109,7 @@ def validate(command, manifest, materials):
     """Materials are immutable inputs; the saved run reads them by the pinned hash."""
     if materials_hash(materials.as_payload()) != manifest["materials_hash"]:
         raise Conflict("frozen_materials_changed")
-    return (
-        run_references(materials, manifest) if command.input_contract == "editorial-role-packets/1" else None
-    )
+    return run_references(materials, manifest)
 
 
 class OperationGuard:
@@ -258,7 +215,6 @@ def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_se
     manifest = journal.manifest(command.run_id) if existing else None
     if manifest and ("fact_review_experiment" in manifest or "fact_scope_comparison" in manifest):
         raise ContractError("standalone_fact_experiment_requires_its_runner")
-    command = production_command(command, frozen_manifest=manifest)
     checkpoint = PlanningCheckpoint(command.run_id)
 
     # Validate one material set for this invocation, including on resume.
@@ -274,10 +230,9 @@ def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_se
         if existing["input_fingerprint"] != digest(command_payload(command)):
             raise Conflict("run_id_reused_with_different_input")
 
-        if command.input_contract == "editorial-role-packets/1":
-            from podgen.writing.research_materials.pinning import validate as validate_research
+        from podgen.writing.research_materials.pinning import validate as validate_research
 
-            validate_research(materials(), manifest)
+        validate_research(materials(), manifest)
         if command.plan_mode == "own-plan":
             checkpoint = PlanningCheckpoint.load(journal, command.run_id)
             if stop_after_plan and (checkpoint.resumed or journal.invocation(command.run_id, "draft")):
@@ -309,7 +264,6 @@ def prepare(source, command):
     with journal.lock(command.run_id):
         existing = journal.run(command.run_id)
         frozen = journal.manifest(command.run_id) if existing else None
-        command = production_command(command, frozen_manifest=frozen)
         if existing:
             if existing["input_fingerprint"] != digest(command_payload(command)):
                 raise Conflict("run_id_reused_with_different_input")

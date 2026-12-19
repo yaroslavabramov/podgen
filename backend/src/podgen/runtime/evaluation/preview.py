@@ -24,8 +24,6 @@ def preview_request(
     materials,
     *,
     snapshot=None,
-    behavior_profile=None,
-    plan_editorial_policy=None,
     reader_response_transport=None,
     **inputs,
 ):
@@ -36,23 +34,10 @@ def preview_request(
     from .preview_inputs import validate_preview_inputs, validate_preview_snapshots
 
     inputs = resolve_editorial_inputs(snapshot, inputs)
-    if plan_editorial_policy is not None and (
-        plan_editorial_policy not in plan_editing.VERSIONS
-        or snapshot
-        and snapshot.manifest["command"].get(plan_editing.KEY) != plan_editorial_policy
-    ):
-        raise ContractError("preview_plan_editorial_policy_mismatch")
-    if not snapshot and plan_editorial_policy and stage in plan_editing.ORDINARY[1:]:
+    if not snapshot and stage in plan_editing.ORDINARY[1:]:
         raise ContractError("preview_requires_prepared_plan_reading")
-
-    if (
-        snapshot
-        and behavior_profile is not None
-        and behavior_profile != snapshot.manifest.get("behavior_profile")
-    ):
-        raise ContractError("preview_behavior_profile_mismatch")
     messages_tool_policy = tool_policy(snapshot.manifest, stage) if snapshot else TOOL_POLICY
-    behavior = None if snapshot else resolve_behavior(behavior_profile)
+    behavior = None if snapshot else resolve_behavior()
     tools = (
         source_tool_contract.from_manifest(snapshot.manifest)
         if snapshot
@@ -106,7 +91,7 @@ def preview_request(
             materials, role, behavior, format=story_planning.format_for(stage, materials.format, story)
         ).body
         instructions = source_tool_contract.instructions(instructions, stage, tools)
-        if plan_editorial_policy and stage == plan_editing.ORDINARY[0]:
+        if stage == plan_editing.ORDINARY[0]:
             from podgen.writing.plan_editing import contract as plan_contract
 
             instructions = plan_contract.instructions(stage, instructions)

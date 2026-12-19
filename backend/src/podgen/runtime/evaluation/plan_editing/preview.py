@@ -16,7 +16,7 @@ from ..preview_inputs import validate_preview_inputs, validate_preview_snapshots
 
 
 def attach(snapshot, journal, generation, run_id, stage):
-    if not snapshot.manifest["command"].get(plan_editing.KEY) or stage not in (
+    if stage not in (
         *plan_editing.DEDICATED,
         *plan_editing.ORDINARY[1:],
     ):
@@ -49,8 +49,6 @@ def preview(run_id, stage, profile, materials, snapshot, behavior, inputs, polic
             raise ContractError("preview_plan_reading_binding_mismatch")
         return deepcopy(snapshot.plan_editorial_request)
     if stage in plan_editing.BLIND:
-        if snapshot and not snapshot.manifest["command"].get(plan_editing.KEY):
-            raise ContractError("preview_stage_not_in_frozen_workflow")
         validate_preview_inputs(stage, fixed=materials.fixed is not None, inputs=inputs)
         story = story_planning.from_manifest(snapshot.manifest) if snapshot else behavior.story_planning
         validate_preview_snapshots(stage, materials, inputs, story_planning=story)
@@ -69,6 +67,6 @@ def preview(run_id, stage, profile, materials, snapshot, behavior, inputs, polic
             refs,
             policy,
         )
-    if stage in (*plan_editing.JUDGMENT, plan_editing.POLISH, plan_editing.ORDINARY[-1]):
+    if stage in (plan_editing.POLISH, plan_editing.ORDINARY[-1]):
         raise ContractError("preview_requires_prepared_plan_reading")
     return None

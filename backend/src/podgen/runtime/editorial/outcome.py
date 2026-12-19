@@ -308,11 +308,6 @@ def _source(journal, parent, *, final_cut=False):
     command = WritingRunCommand.model_validate(manifest["command"])
     if command.episode_editorial_policy is not None:
         raise ContractError("episode_editorial_continuation_not_available")
-    if (
-        command.input_contract != "editorial-role-packets/1"
-        or command.review_mode != "independent-readings/1"
-    ):
-        raise ContractError("editorial_continuation_requires_independent_readings")
     outcome = read_outcome(journal, parent)
     if outcome is None or outcome["status"] != "revision_limit_exhausted":
         raise ContractError("editorial_continuation_requires_exhausted_run")

@@ -37,7 +37,6 @@ def archive(repo, scope):
             command=command_payload(command),
             stages=stages,
             created_at="2026-01-10T00:00:00+00:00",
-            behavior_profile="production/1",
             materials_blob=journal.blob(b'{"exact":"materials"}').model_dump(mode="json"),
             source_tool_contract=create_tools(SimpleNamespace(name="production/1")),
         ),
@@ -59,6 +58,10 @@ def test_final_check_rejects_late_local_withdrawal_and_preserves_previous_export
 ):
     from podgen.runtime.evaluation import export as writing_export
 
+    # The synthetic run has no imported editorial input to export.
+    monkeypatch.setattr(
+        "podgen.runtime.evaluation.editorial_input_export.export_inputs", lambda *a, **k: None
+    )
     journal, run_id = archive
     folder = tmp_path / "export"
     export_run(journal.repo, journal.project, run_id, folder)

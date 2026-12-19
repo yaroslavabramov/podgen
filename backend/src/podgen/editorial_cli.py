@@ -34,9 +34,7 @@ def add_commands(sub):
         if name == "fixed-editorial-import":
             command.add_argument("--shared-ref", required=True)
     preview = sub.add_parser("preview")
-    from podgen.writing.plan_editing import VERSIONS as plan_editorial_versions
 
-    preview.add_argument("--plan-editorial-policy", choices=list(plan_editorial_versions))
     preview.add_argument("--shared-ref", required=True)
     preview.add_argument("--fixed-ref")
     preview.add_argument("--case", required=True)
@@ -189,7 +187,6 @@ def execute(args, repo, wire_ref):
             profile,
             materials,
             snapshot=snapshot,
-            plan_editorial_policy=args.plan_editorial_policy,
             reader_response_transport=reader_transport_pin(generation, args.project, args.stage, profile)
             if snapshot is None
             else None,

@@ -4,10 +4,9 @@ from copy import deepcopy
 
 from ..prompts.composition import read as read_prompt
 from ..revision.verification import bind_assignments
-from . import BLIND, JUDGMENT, ORDINARY, POLISH
-from .adjudication import INSTRUCTION
+from . import BLIND, ORDINARY, POLISH
 from .polish import LocalRevision
-from .readings import IndependentReading, QualificationJudgment
+from .readings import IndependentReading
 from .recheck import _schema
 
 
@@ -23,10 +22,6 @@ def _instructions(stage, normal):
         return normal + "\n\n" + read("first-reading-duration")
     if stage in BLIND:
         return read("qualifications")
-    if stage == JUDGMENT[0]:
-        return "\n\n".join((read("first-judgment"), read("return-standard")))
-    if stage in JUDGMENT:
-        return "\n\n".join((read("qualifications"), read("recheck"), INSTRUCTION, read("return-standard")))
     if stage in ORDINARY[1:]:
         return normal + "\n\n" + read("recheck")
     if stage == POLISH:
@@ -39,25 +34,15 @@ def schema(stage, normal):
         return _schema(normal, "ordinary", [])
     if stage in BLIND:
         return IndependentReading.model_json_schema()
-    if stage in JUDGMENT:
-        return QualificationJudgment.model_json_schema()
     if stage == POLISH:
         return LocalRevision.model_json_schema()
     return normal
 
 
 def bind(stage, template, inputs):
-    if stage in (*ORDINARY[1:], *JUDGMENT):
+    if stage in ORDINARY[1:]:
         ids = inputs.get("revision_check", {}).get("your_assignment_ids", [])
-        result = bind_assignments(template, {"assignments": [{"id": i} for i in ids]})
-        if stage in JUDGMENT:
-            candidates = [c["id"] for c in inputs["independent_current_reading"]]
-            result["properties"]["candidate_results"].update(
-                minItems=len(candidates), maxItems=len(candidates)
-            )
-            if candidates:
-                result["$defs"]["CandidateResult"]["properties"]["candidate_id"]["enum"] = candidates
-        return result
+        return bind_assignments(template, {"assignments": [{"id": i} for i in ids]})
     if stage == POLISH:
         result = deepcopy(template)
         result["$defs"]["FieldChange"]["properties"]["field"]["enum"] = list(inputs["authorized_fields"])

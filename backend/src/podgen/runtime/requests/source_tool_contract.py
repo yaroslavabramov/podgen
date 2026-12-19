@@ -107,7 +107,7 @@ def from_manifest(manifest):
     value = manifest.get(KEY)
     if value is None:
         return None
-    if not isinstance(value, dict) or manifest.get("behavior_profile") != "production/1":
+    if not isinstance(value, dict):
         raise ContractError("unsupported_source_tool_contract")
     if value.get("version") == CURRENT_RESEARCH_VERSION:
         from podgen.retrieval.config import streaming_profiles

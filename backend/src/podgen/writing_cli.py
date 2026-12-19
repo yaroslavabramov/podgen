@@ -110,11 +110,6 @@ def parser():
         type=int,
         default=PRODUCTION_RUN_LIMITS["max_elapsed_seconds"],
     )
-    run.add_argument(
-        "--review-anchor-policy",
-        choices=["strict", "bounded-selection-v1"],
-        default="bounded-selection-v1",
-    )
     run.add_argument("--export-dir", type=Path, required=True)
     from podgen.runtime.evaluation.source_result_recovery_cli import add_command as add_source_recovery
 
@@ -283,7 +278,6 @@ def main(argv=None):
                 if args.initial_script_ref
                 else None,
                 repeat_index=args.repeat_index,
-                review_anchor_policy=args.review_anchor_policy,
                 limits=RunLimits(
                     max_total_input_tokens=args.max_total_input_tokens,
                     max_total_output_tokens=args.max_total_output_tokens,

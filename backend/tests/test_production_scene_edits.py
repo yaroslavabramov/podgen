@@ -66,9 +66,7 @@ def test_complete_scene_can_be_cut_reordered_and_replayed_through_the_author_wir
         store=False, background=False, reasoning=dict(effort="medium"), text=dict(verbosity="high")
     )
     resolve_behavior("production/1")
-    reader_request = preview_request(
-        uuid4(), "reader-review", profile, materials, behavior_profile="production/1", draft=script
-    )
+    reader_request = preview_request(uuid4(), "reader-review", profile, materials, draft=script)
     reader_schema = reader_request["text"]["format"]["schema"]
     assert "audit" in reader_schema["properties"]
     for assessment, audited in ((reader, report(script, required=True)), (fact, factual(script))):
@@ -92,7 +90,6 @@ def test_complete_scene_can_be_cut_reordered_and_replayed_through_the_author_wir
         "revise-1",
         profile,
         materials,
-        behavior_profile="production/1",
         draft=script,
         reader_feedback=reader,
         fact_feedback=fact,

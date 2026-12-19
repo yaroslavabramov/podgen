@@ -6,7 +6,6 @@ from pydantic import ValidationError
 
 from podgen.domain.canonical import load_unique_json as load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.runtime.editorial.contracts import PLANNING_STAGES
 from podgen.writing import ending_guidance, plan_editing
 from podgen.writing.model_policy import BASES as BASES
 from podgen.writing.model_policy import base_stage as base_stage
@@ -151,16 +150,11 @@ def stages_for(command):
         continuation_stages = STAGES
 
         return continuation_stages
-    if command.plan_editorial_policy:
-        planning = plan_editing.stages(
-            continuation=command.planning_parent_run_id is not None, policy=command.plan_editorial_policy
-        )
-        ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
-        return (*planning, *reading_stages(ceiling))
-    if command.planning_parent_run_id is not None:
-        writing = reading_stages(command.max_script_revisions)
-        return ("plan-revise", "plan-review-revised", *writing)
-    planning = PLANNING_STAGES if command.plan_mode == "own-plan" else ()
+    planning = (
+        plan_editing.stages(continuation=command.planning_parent_run_id is not None)
+        if command.plan_mode == "own-plan"
+        else ()
+    )
     ceiling = command.max_script_revisions + int(command.episode_editorial_policy is not None)
     return (*planning, *reading_stages(ceiling))
 
@@ -213,7 +207,7 @@ DESCRIPTIONS = {
 }
 
 
-def response_schema(stage, input_contract):
+def response_schema(stage):
 
     if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_schema(stage)
@@ -251,10 +245,10 @@ def response_schema(stage, input_contract):
 def stage_schema(command, materials, stage, references, **options):
     """Manifest creation and recovery must compile identical schema templates."""
 
-    if command.plan_editorial_policy and stage in plan_editing.DEDICATED:
+    if stage in plan_editing.DEDICATED:
         return contract.schema(stage, None)
-    role = plan_editing.role(stage) if command.plan_editorial_policy else stage
     base = bind_schema(
-        adapt(materials, stage, response_schema(role, command.input_contract, **options)), references
+        adapt(materials, stage, response_schema(plan_editing.role(stage), **options)),
+        references,
     )
-    return contract.schema(stage, base) if command.plan_editorial_policy else base
+    return contract.schema(stage, base)

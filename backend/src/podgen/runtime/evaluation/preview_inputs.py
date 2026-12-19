@@ -26,7 +26,6 @@ REQUIRED.update(
         stage: {"candidate"}
         for stage in (
             *plan_editing.BLIND,
-            *plan_editing.JUDGMENT,
             plan_editing.POLISH,
             plan_editing.ORDINARY[-1],
         )

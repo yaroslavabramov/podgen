@@ -197,7 +197,6 @@ def release(monkeypatch, materials, profile):
         reviewer_profile_ref=profile_ref(),
         planner_profile_ref=profile_ref(),
         plan_reviewer_profile_ref=profile_ref(),
-        behavior_profile="production/1",
     )
     manifest = manifests.create_manifest(store, store, command, journal, materials)
     return store, journal, command, manifest

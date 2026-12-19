@@ -208,10 +208,7 @@ def export_planning(journal, run_id, *, language, names):
         proof, candidate, review = clearance_records(journal, run_id)
     else:
         proof = None
-        from podgen.writing import plan_editing
-
         manifest = journal.manifest(run_id)
-        edited = manifest["command"].get(plan_editing.KEY)
         from podgen.runtime.editorial.plans import decision_ref, latest_candidate
 
         selected, candidate = latest_candidate(journal, run_id, manifest["stages"])
@@ -230,6 +227,8 @@ def export_planning(journal, run_id, *, language, names):
                 return rendered, None
             return None, None
         review = None
+        from podgen.writing import plan_editing
+
         for stage in reversed(plan_editing.ORDINARY):
             if stage not in manifest["stages"]:
                 continue
@@ -237,15 +236,12 @@ def export_planning(journal, run_id, *, language, names):
             if invocation and invocation["status"] == "completed":
                 record = journal.output(invocation)
                 if record["candidate_plan_ref"]["record_id"] == str(selected["output_record_id"]):
-                    if edited:
-                        from podgen.domain.errors import AccessDenied
+                    from podgen.domain.errors import AccessDenied
 
-                        try:
-                            review = journal.read(decision_ref({"record_id": invocation["output_record_id"]}))
-                        except AccessDenied:
-                            review = None
-                    else:
-                        review = record
+                    try:
+                        review = journal.read(decision_ref({"record_id": invocation["output_record_id"]}))
+                    except AccessDenied:
+                        review = None
                     break
     rendered = render_plan(candidate, review, proof is not None, language, material_titles=names)
     if proof and proof.get("additional_conditions"):
