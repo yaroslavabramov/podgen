@@ -52,6 +52,7 @@ class ResearchContext:
         self.runtime_texts = runtime_texts
         self.journal, self.root, self.profile = journal, root, profile
         self.original, self.history = original, history
+        self.prefix = None
 
     def event(self, kind, data, *, reply=None):
         phase = self.publication()
@@ -63,16 +64,16 @@ class ResearchContext:
         return self.journal.publication(self.root)
 
     def request(self, body, index, segment_start, *, policy=None, prior_input_items=None):
-        size = accounting.estimate_input(body)
+        size = accounting.input_size(body, self.prefix)
         checkpoint = index > segment_start and research_window.needs_checkpoint(
-            body, self.profile, size, policy
+            body, self.profile, size.window, policy
         )
         result = (
             research_window.checkpoint_request(body, instructions=self.runtime_texts) if checkpoint else body
         )
         if checkpoint:
-            size = accounting.estimate_input(result)
-        required = size + self.profile.output_limit
+            size = accounting.input_size(result)
+        required = size.window + self.profile.output_limit
         if (
             required > context_limit(result, self.profile)
             and checkpoint
@@ -85,8 +86,8 @@ class ResearchContext:
                 body, prior_input_items=prior_input_items, instructions=self.runtime_texts
             )
             research_window.preserve_deferred(self, index, result, body["input"][prior_input_items:])
-            size = accounting.estimate_input(result)
-            required = size + self.profile.output_limit
+            size = accounting.input_size(result)
+            required = size.window + self.profile.output_limit
         if required > context_limit(result, self.profile):
             phase = self.publication()
             phase.event(
@@ -680,6 +681,13 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         failed_searches = web_search.record(journal, root, history, response, index) if search_enabled else []
         calls = parse_tool_calls(response, web_search=search_enabled)
         continuation_response = web_search.continuation_response(response, failed_searches)
+        # Only ordinary Responses turns append the exact output under unchanged
+        # tools. A checkpoint replaces the conversation, even on cold resume.
+        context.prefix = (
+            research_window.TurnPrefix.from_turn(body, response)
+            if profile.provider == "openai" and not search_enabled and not checkpoint_requested
+            else None
+        )
         if not calls:
             if checkpoint_requested:
                 context.event(
@@ -755,5 +763,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
                 prior_input_items = None
                 continue
             segment = context.publish(conversation, call_index - 1, index)
+            context.prefix = None
             conversation = context.restart(segment)
             segment_start = index + 1

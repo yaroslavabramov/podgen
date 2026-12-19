@@ -39,12 +39,6 @@ def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
 
     corpus.material_resolver = Resolver()
 
-    def size(body):
-        large = '"status":"resolved"' in json.dumps(body).replace('\\"', '"').replace(" ", "")
-        return 180000 if checkpoint and large and len(body["tools"]) > 1 else 100
-
-    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", size)
-
     def handler(request):
         body = json.loads(request.content)
         sent.append(deepcopy(body))
@@ -96,7 +90,7 @@ def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
             ]
         else:
             output = [final()]
-        return answer(body, turn, output)
+        return answer(body, turn, output, input_tokens=113000 if checkpoint and turn == prefix else 100)
 
     with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
 

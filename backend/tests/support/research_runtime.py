@@ -29,7 +29,7 @@ def invoke(gateway, root, profile, limits, *, guard=lambda: None, totals=None):
     )
 
 
-def answer(body, turn, output):
+def answer(body, turn, output, *, input_tokens=100):
     return httpx2.Response(
         200,
         json=dict(
@@ -38,6 +38,6 @@ def answer(body, turn, output):
             metadata=body["metadata"],
             status="completed",
             output=output,
-            usage=dict(input_tokens=100, output_tokens=10),
+            usage=dict(input_tokens=input_tokens, output_tokens=10),
         ),
     )

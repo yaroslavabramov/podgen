@@ -308,10 +308,10 @@ def _prepare(phase, profile, manifest, request, estimated_input):
     stage = body["metadata"].get("podgen_stage", row.get("stage"))
     provider_contracts.validate(manifest, stage, profile)
     reader_transport.validate(body, manifest, row.get("stage"), profile, role=row["operation_kind"] == "role")
-    size = estimated_input if estimated_input is not None else accounting.estimate_input(body)
-    if size + profile.output_limit > context_limit(body, profile):
+    size = estimated_input if estimated_input is not None else accounting.input_size(body)
+    if size.window + profile.output_limit > context_limit(body, profile):
         raise ContractError("context_capacity_exceeded")
-    return size, stage
+    return size.reservation, stage
 
 
 def _reserve(gateway, body, manifest, stage, limits, totals, size, output):

@@ -2,6 +2,7 @@
 
 import json
 from copy import deepcopy
+from dataclasses import dataclass
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import BlobRef
@@ -11,6 +12,22 @@ from .web_search import context_limit
 
 FACT_KEY = "fact_context_policy"
 MEASURED = "measured-fact-window/1"
+
+
+@dataclass(frozen=True)
+class TurnPrefix:
+    """Usage of one Responses turn replayed verbatim before new tool results."""
+
+    items: int
+    tokens: int
+
+    @classmethod
+    def from_turn(cls, body, response):
+        usage = response.get("usage") or {}
+        incoming, outgoing = usage.get("input_tokens"), usage.get("output_tokens")
+        if type(incoming) is not int or incoming <= 0 or type(outgoing) is not int or outgoing < 0:
+            return None
+        return cls(len(body["input"]) + len(response["output"]), incoming + outgoing)
 
 
 def needs_checkpoint(body, profile, measured_input, policy):

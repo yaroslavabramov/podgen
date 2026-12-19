@@ -47,11 +47,52 @@ def test_reading_exceeds_old_turn_and_call_limits_and_recovers_final_publication
         assert len(sent) == 27 and len(corpus.calls) == 26
 
 
+@pytest.mark.parametrize("restricted_budget", [False, True])
+def test_opaque_items_travel_intact_and_reserve_spend_without_filling_context(monkeypatch, restricted_budget):
+    journal, profile, limits, corpus = research_setup(monkeypatch)
+    profile.context_limit = 200000
+    if restricted_budget:
+        limits.max_total_input_tokens = 180000
+    opaque = dict(type="reasoning", id="rs_exact", summary=[], encrypted_content="a1b2" * 50000)
+
+    def handler(request):
+        body = json.loads(request.content)
+        turn = int(body["metadata"]["podgen_source_turn"])
+        tools = [tool["name"] for tool in body["tools"]]
+        if turn == 0:
+            return answer(body, turn, [opaque, call(1)], input_tokens=74000)
+        if turn == 1:
+            assert not restricted_budget
+            assert opaque in body["input"] and "read_source" in tools
+            # This receipt still fits. The next tool result uses the last few tokens.
+            return answer(body, turn, [call(2)], input_tokens=112430)
+        if turn == 2:
+            assert opaque in body["input"] and tools == ["save_working_state"]
+            save = dict(
+                type="function_call",
+                name="save_working_state",
+                status="completed",
+                call_id="checkpoint",
+                arguments=json.dumps(dict(state="Full notes", resume_state="Finish", receipt_ids=[])),
+            )
+            return answer(body, turn, [save])
+        assert turn == 3 and opaque not in body["input"] and "read_source" in tools
+        return answer(body, turn, [final()])
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as client:
+        gateway = ModelGateway(
+            journal, lambda _: OpenAIProvider("local", http_client=client), source_corpus=corpus
+        )
+        if restricted_budget:
+            with pytest.raises(RunFailure, match="run_token_budget_exceeded"):
+                invoke(gateway, journal.root, profile, limits)
+            assert len(corpus.calls) == 1
+            return
+        assert invoke(gateway, journal.root, profile, limits) == '{"answer":"done"}'
+        assert len(corpus.calls) == 2
+
+
 def test_full_window_rotates_full_transcript_and_compact_state_then_resumes(monkeypatch):
-    monkeypatch.setattr(
-        "podgen.runtime.editorial.accounting.estimate_input",
-        lambda b: 20000 if any(it.get("type") == "function_call_output" for it in b["input"]) else 100,
-    )
     journal, profile, limits, corpus = research_setup(monkeypatch)
     sent = []
 
@@ -67,6 +108,7 @@ def test_full_window_rotates_full_transcript_and_compact_state_then_resumes(monk
                     dict(type="reasoning", id="rs_exact", summary=[], encrypted_content="opaque-exact"),
                     call(1),
                 ],
+                input_tokens=20000,
             )
         if turn == 1:
             assert [tool["name"] for tool in body["tools"]] == ["save_working_state"]

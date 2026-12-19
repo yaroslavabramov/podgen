@@ -1,6 +1,7 @@
 """Usage of model turns: reservations, provider-reported usage, refusals without generation and local input estimates."""
 
 import json
+from dataclasses import dataclass
 
 import tiktoken
 
@@ -163,10 +164,41 @@ PRODUCTION_RUN_LIMITS = dict(
 )
 
 
-def estimate_input(body):
-    """Size text, schemas and tool calls locally. Only the response reports usage."""
-    payload = json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+def _serialized_tokens(value):
+    payload = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     return len(tiktoken.get_encoding("o200k_base").encode_ordinary(payload))
+
+
+def estimate_input(body):
+    """Estimate the full request for a reservation. Only the response reports usage."""
+    return _serialized_tokens(body)
+
+
+@dataclass(frozen=True)
+class InputSize:
+    window: int
+    reservation: int
+
+
+def input_size(body, prefix=None):
+    """Keep the full wire estimate for spend, independently of context rotation."""
+    wire = estimate_input(body)
+    inputs = body["input"]
+    if prefix is not None:
+        window = prefix.tokens + _serialized_tokens({"input": inputs[prefix.items :]})
+    elif any(item.get("type") == "reasoning" and "encrypted_content" in item for item in inputs):
+        # A frozen retry or a change of tools may have no comparable usage receipt.
+        # The opaque envelope must travel unchanged but is not prompt text.
+        visible = [
+            {k: v for k, v in item.items() if k != "encrypted_content"}
+            if item.get("type") == "reasoning"
+            else item
+            for item in inputs
+        ]
+        window = estimate_input(dict(body, input=visible))
+    else:
+        window = wire
+    return InputSize(window, max(window, wire))
 
 
 def visible_sizes(body):

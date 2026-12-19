@@ -73,6 +73,29 @@ $1.881027 including follow-ups. No script or audio ran here. Keep the clearer br
 and source handoff. Breadth remains open. Evaluate whether an alternative
 changes the answer before treating shared source types as repetition.
 
+### When the planner saves its notes, 20 December
+
+The local estimate introduced in `e8083dec` tokenized the entire request,
+including opaque reasoning envelopes. On turn 16 of `d0e04218` it counted
+108,872 tokens against 74,753 reported. A forced save replaces the running
+conversation with a short note. The planner can reopen the archive, but
+the final turn no longer sees all the passages it has read.
+
+For an ordinary Responses continuation the window now uses the preceding
+input and output usage plus a local estimate of the new tool results.
+At a restart or change of tools, the local estimate excludes opaque
+reasoning envelopes. The submitted request retains them. The reservation
+still covers at least the full wire estimate. No remote count was added.
+
+Replayed 113 archived first-plan turns on the same Gemini assignment.
+Across 93 ordinary continuations the estimate exceeded reported input
+by 34–1,496 tokens. On the five 14–15 December runs the first forced save
+matched the recorded turn in all five cases. Counting the serialized request
+would have saved 2–4 turns early. At both forced saves in `d0e04218`,
+restoring ordinary tools and removing the save directive gave estimates
+of 92,649 and 77,658 against a threshold of 112,448. A replay cannot predict
+what the model would have done after continuing at either point.
+
 ## Missing findings
 
 The original Exa, Gemini and Valyu comparisons overstated the success of follow-ups. The retrieval step returned useful information, but the next stage required verbatim matches even for open questions. Some reports reached the planner with only a title or unresolved leads. In those cases a subsequent query could look like independent discovery even when the lead came from research.
