@@ -10,12 +10,11 @@ import pytest
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.research.materials import targeted_resolution
+from podgen.research.materials import report_delivery
 from podgen.research.materials.admissions import admit_report
 from podgen.research.materials.catalog import AdmissionCatalog
 from podgen.research.materials.report_contract import KEY, VERSION
 from podgen.research.materials.report_navigation import reported_links, source_links
-from podgen.research.materials.targeted_reparse import cached_result, save_result
 from podgen.runtime.editorial.invocation.research import ResearchHistory
 from podgen.runtime.models.research_catalog import citation_page
 from podgen.runtime.models.research_tools import ResearchTools
@@ -109,7 +108,7 @@ def test_any_text_delivered_exactly_without_source_acquisition(monkeypatch, text
     resolver.document = lambda *a: pytest.fail("report delivery fetched a document")
     frozen = deepcopy(saved.records)
     args = dict(question="An important comparison")
-    first = targeted_resolution.resolve(resolver, store, "request", saved, args, lambda: None)
+    first = report_delivery.resolve(resolver, store, saved, args, lambda: None)
     assert first.result["report_id"] == "X1" and first.result[KEY] == VERSION
     assert first.result["relationship"] == "research_context_not_primary_source_evidence"
     assert "excerpts" not in first.result and "answer" not in first.result
@@ -120,7 +119,7 @@ def test_any_text_delivered_exactly_without_source_acquisition(monkeypatch, text
     assert terminal["status"] == ("resolved" if "https://example.com/original" in text else "unresolved")
     excerpt = first.result["report_excerpt"]
     assert text[excerpt["start"] : excerpt["end"]] == excerpt["text"]
-    again = targeted_resolution.resolve(resolver, store, "request", saved, args, lambda: None)
+    again = report_delivery.resolve(resolver, store, saved, args, lambda: None)
     assert again == first and len(store.records) == 1 and saved.records == frozen
 
 
@@ -197,27 +196,6 @@ def test_pagination_has_versions_and_does_not_acquire_or_read_sources():
     )
 
 
-def test_local_derived_result_survives_interruption_and_preserves_old_result():
-    store = Store()
-    args = dict(research_contract="targeted-script-context/1")
-    old = dict(
-        status="unresolved",
-        error="targeted_research_invalid_answer",
-        validation_contract="targeted-research-validation/2",
-    )
-    store.put("request:result", old)
-    key, saved = cached_result(store, "request", "request_research", args, delivery=VERSION)
-    assert saved is None and ":delivery:" in key
-    result = dict(status="resolved", **{KEY: VERSION}, report_id="X2")
-    save_result(store, "request", key, result)
-    assert cached_result(store, "request", "request_research", args, delivery=VERSION) == (key, result)
-    assert store.get("request:result") == old
-    assert store.get(key)["original_result_ref"] == store.ref("request:result").model_dump(mode="json")
-    store.records[key]["original_result_ref"] = {}
-    with pytest.raises(ContractError, match="provenance"):
-        cached_result(store, "request", "request_research", args, delivery=VERSION)
-
-
 def test_changed_delivery_uses_new_admission_without_replacing_old(monkeypatch):
     saved = child("Preserved report")
     store = Store()
@@ -234,77 +212,6 @@ def test_ambiguous_numbers_do_not_assert_source_identity():
     text = "**Sources:**\n11. [One](https://example.com/one)\n11. [Two](https://example.com/two)"
     rows = reported_links(text, {})
     assert len(rows) == 2 and all(row["report_numbers"] == [] for row in rows)
-
-
-def test_structured_answer_preserves_literal_locations_and_rejects_fabrication(monkeypatch):
-    import json
-
-    from podgen.sources.material_requests import MaterialResolution
-    from podgen.writing.source_tools import SourceCorpus
-
-    original_text = "A literal original statement. " * 20
-    text = json.dumps(
-        dict(
-            answer="Synthesis.",
-            limitations="",
-            evidence=[
-                dict(
-                    url="https://example.com/original",
-                    quote="A literal original statement.",
-                    relation="Exact words.",
-                ),
-                dict(
-                    url="https://example.com/original", quote="Fabricated words.", relation="Not established."
-                ),
-            ],
-        )
-    )
-    saved = child(text)
-    store = Store()
-    store.text = text
-    current = materials()
-    current.documents = []
-    current.packet.documents = []
-    source = SourceAdmission(
-        "S11",
-        "Original",
-        original_text,
-        sha256(original_text.encode()).hexdigest(),
-        store.ref("source"),
-        dict(source_id="S11", reported_url="https://example.com/original", status="available"),
-    )
-    monkeypatch.setattr("podgen.research.materials.admissions.from_binding", load_fake)
-    resolver = NS(materials=current, report_delivery=VERSION)
-    store.catalog.open().appended(store.ref("material-admission:0"), source)
-    requested = []
-
-    def document(*args):
-        requested.append(args[1])
-        return MaterialResolution(dict(source_id="S11", status="resolved", availability="available"))
-
-    resolver.document = document
-    result = targeted_resolution.resolve(
-        resolver, store, "request", saved, dict(question="Exact words"), lambda: None
-    )
-    assert requested == ["https://example.com/original"]
-    assert result.result["excerpts"] == [
-        dict(source_id="S11", quote="A literal original statement.", start=0, end=29, relation="Exact words.")
-    ]
-    assert result.result["rejected_evidence"] == [
-        dict(evidence_index=1, error="targeted_research_quote_not_in_source")
-    ]
-    corpus = SourceCorpus(
-        NS(packet=NS(documents=[], dossier=NS(knowledge_cards=[])), documents=[], runtime_admissions=[])
-    )
-    corpus.admit(source)
-    locator = result.result["excerpts"][0]
-    evidence = corpus.execute(
-        "read_source",
-        {key: locator[key] for key in ("source_id", "start", "end")},
-        read_id="E3",
-        max_read_chars=9600,
-    )
-    assert evidence["passage"]["read_id"] == "E3" and evidence["passage"]["text"] == locator["quote"]
 
 
 def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch):
@@ -334,41 +241,6 @@ def test_entry_point_uses_pinned_contract_without_rereading_manifest(monkeypatch
         source.resolver(command, inputs, manifest=snapshot)
 
 
-def test_concurrent_local_recovery_interprets_saved_child_once(monkeypatch):
-    from concurrent.futures import ThreadPoolExecutor
-    from contextlib import contextmanager
-    from threading import Lock
-
-    from podgen.research.materials.targeted_reparse import recover_saved
-    from podgen.sources.material_requests import MaterialResolution
-
-    store = Store()
-    mutex = Lock()
-
-    @contextmanager
-    def locked(*, guard):
-        with mutex:
-            yield
-
-    store.checkout = locked
-    store.put("request:result", dict(status="unresolved", error="targeted_research_invalid_answer"))
-    store.put("request:handoff", dict(question="Frozen question"))
-    result = MaterialResolution(dict(status="resolved", report_id="X2", **{KEY: VERSION}), ())
-    calls = []
-
-    def interpret(*args):
-        calls.append(args)
-        return result
-
-    monkeypatch.setattr("podgen.research.materials.targeted_reparse.resolve_saved", interpret)
-    resolver = NS(report_delivery=VERSION, store=lambda _: store)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        answers = list(
-            pool.map(lambda _: recover_saved(resolver, store.run_id, "request", lambda: None), range(2))
-        )
-    assert answers == [result, result] and len(calls) == 1
-
-
 def test_model_view_keeps_order_identity_only_in_technical_result(monkeypatch):
     journal, _, _, corpus = research_setup(monkeypatch)
     tools = ResearchTools(journal, journal.root, corpus, ResearchHistory(journal, journal.root), lambda: None)
@@ -377,12 +249,3 @@ def test_model_view_keeps_order_identity_only_in_technical_result(monkeypatch):
     assert raw["research_order_id"] == "a" * 64
     raw.pop(KEY)
     assert tools.model_result("request_research", raw) is raw
-
-
-def test_saved_v1_terminal_decisions_reproduce_their_original_outcome():
-    from podgen.research.materials.report_contract import LEGACY
-    from podgen.research.materials.report_delivery import terminal_result
-
-    archive = {KEY: LEGACY, "status": "resolved", "report_id": "X1"}
-    assert terminal_result(archive)["status"] == "resolved"
-    assert terminal_result(dict(archive, limitations="Missing original"))["status"] == "unresolved"

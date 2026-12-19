@@ -1,9 +1,8 @@
 """Model-facing report delivery versions and the public result shape."""
 
 KEY = "targeted_report_delivery"
-LEGACY = "retained-report-navigation/1"
 VERSION = "retained-report-navigation/2"
-VERSIONS = (LEGACY, VERSION)
+VERSIONS = (VERSION,)
 
 
 def validate(value):

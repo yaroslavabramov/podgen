@@ -36,23 +36,21 @@ def commission(resolver, arguments, guard):
         raise ContractError("bound_research_requires_script_context")
     from podgen.research.line.commissions import commission as line_commission
 
-    from .targeted import INSTRUCTIONS
-
-    # The order names whoever executes it: the pinned line researcher or the dossier's hosted profile.
     line = line_commission(resolver.research_backend, bound=True)
+    if line is None:
+        raise ContractError("bound_research_requires_line_researcher")
     ledger = ResearchJournal(
         resolver.journal.repo, resolver.journal.project, UUID(resolver.preparation["research_run_id"])
     )
     guard()
-    original = ledger.get("manifest")["config"]
     # Reason explains why a caller needs this work. It is retained in each call,
     # but is not a second research question or permission to repay the same work.
     scope = dict(
         contract=VERSION,
         work=_work(arguments),
         output_language=resolver.materials.output_language,
-        instructions=line.instructions if line else INSTRUCTIONS,
-        profile=line.profile.model_dump(mode="json") if line else original["profile"],
+        instructions=line.instructions,
+        profile=line.profile.model_dump(mode="json"),
     )
     identity = digest(scope)
     operation_id = uuid5(ledger.run_id, "bound-research-order:" + identity)

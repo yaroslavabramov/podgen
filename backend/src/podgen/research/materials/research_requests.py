@@ -32,12 +32,10 @@ def resolve_research(resolver, store, key, arguments, operation_id, guard):
             )
         )
     guard()
-    if targeted and not (line and resolver.report_delivery is None):
-        # A bound answer is delivered as a retained report whoever researched it. The researcher's
-        # report is findings, not the hosted answer document, so it needs report delivery.
-        from .targeted_resolution import resolve
+    if targeted and resolver.report_delivery is not None:
+        from .report_delivery import resolve
 
-        return resolve(resolver, store, key, child, arguments, guard)
+        return resolve(resolver, store, child, arguments, guard)
     if line:
         return admit_line_result(resolver, store, child, result, arguments, guard)
     acquisition = resolver.config.model_copy(update={"reuse_selection_ids": []})

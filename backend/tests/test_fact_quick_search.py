@@ -11,7 +11,6 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.research.materials.targeted import compact, parse
 from podgen.runtime.editorial.attempts import successful_read_passages
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.invocation.research import parse_tool_calls, structured_call
@@ -125,25 +124,6 @@ def test_both_research_paths_keep_exact_words_and_original_neighbors():
         bind_research(journal, root, bad)
     with pytest.raises(ContractError, match="anchors_required"):
         bind_research(journal, root, dict(args, anchors=[]))
-
-
-def test_compact_research_rejects_invented_or_oversized_quotes():
-    value = dict(
-        answer="May.",
-        limitations="",
-        evidence=[dict(url="https://example.org/doc", quote="dated 12 May", relation="The date.")],
-    )
-    source = SimpleNamespace(source_id="S7", text="Record, dated 12 May, retained exactly.")
-    result = compact(parse(json.dumps(value)), [(value["evidence"][0]["url"], source)])
-    assert result["excerpts"][0]["start"] == 8
-    assert result["excerpts"][0]["quote"] == "dated 12 May"
-    assert "read_source" in result["next_action"]
-    value["evidence"][0]["quote"] = "dated 13 May"
-    with pytest.raises(ContractError, match="quote_not_in_source"):
-        compact(parse(json.dumps(value)), [(value["evidence"][0]["url"], source)])
-    value["answer"] = "x" * 2001
-    with pytest.raises(ContractError, match="invalid_answer"):
-        parse(json.dumps(value))
 
 
 def test_native_search_and_final_message_are_read_and_recovered(monkeypatch):

@@ -7,7 +7,6 @@ from podgen.sources.material_requests import MaterialResolution
 
 from .orders import KEY, VERSION, commission
 from .research_requests import resolve_research
-from .targeted_reparse import cached_result, resolve_saved, save_result
 
 
 def resolve(resolver, store, call_key, arguments, operation_id, guard, saved):
@@ -21,32 +20,23 @@ def resolve(resolver, store, call_key, arguments, operation_id, guard, saved):
         )
         arguments, operation_id = order["arguments"], UUID(order["operation_id"])
 
-    with store.read_operation():
-        result_key, saved = cached_result(
-            store,
-            key,
-            "request_research",
-            arguments,
-            delivery=resolver.report_delivery,
-            saved=store.get(key + ":result") if order else saved,
-        )
+    result_key = key + ":result"
+    if order:
+        with store.read_operation():
+            saved = store.get(result_key)
     if saved is None:
-        if result_key != key + ":result":
-            resolution = resolve_saved(resolver, store, key, arguments, guard)
-        else:
-            resolution = resolve_research(resolver, store, key, arguments, operation_id, guard)
+        resolution = resolve_research(resolver, store, key, arguments, operation_id, guard)
         saved = resolution.result
         if order:
             saved = dict(saved, research_order_id=order["identity"])
         if saved.get("status") == "pending":
             return MaterialResolution(saved, resolution.admissions)
-        save_result(store, key, result_key, saved)
+        store.put(result_key, saved)
         admissions = resolution.admissions
     else:
         admissions = store.catalog.snapshot(guard)
     if order:
         guard()
-        # Parsing upgrades are append-only. A receipt retains its exact delivery.
         store.put(
             call_key + ":order-result:" + digest(result_key),
             dict(

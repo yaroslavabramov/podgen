@@ -2,7 +2,7 @@
 
 from uuid import UUID, uuid5
 
-from podgen.domain.errors import Conflict
+from podgen.domain.errors import Conflict, ContractError
 from podgen.research.hosted.commission import checked_request
 from podgen.research.hosted.contracts import ResearchConfig
 from podgen.research.hosted.journal import ResearchJournal
@@ -14,12 +14,11 @@ def configuration(run_id, materials, arguments, line, parent):
     episode_assignment = materials.packet.assignment.model_dump(mode="json")
     episode_assignment.pop("duration_estimate", None)
     targeted = arguments.get("research_contract") == "targeted-script-context/1"
-
-    from .targeted import INSTRUCTIONS
-
+    if targeted and not line:
+        raise ContractError("bound_research_requires_line_researcher")
     return ResearchConfig(
         run_id=run_id,
-        instructions=line.instructions if line else INSTRUCTIONS if targeted else parent["instructions"],
+        instructions=line.instructions if line else parent["instructions"],
         profile=line.profile if line else parent["profile"],
         assignment=dict(
             user_request=arguments["question"],

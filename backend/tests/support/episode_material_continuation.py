@@ -15,22 +15,8 @@ QUESTION = dict(
 )
 
 
-def completed(*, targeted=False):
-    text = (
-        json.dumps(
-            dict(
-                answer="The retained account.",
-                limitations="",
-                evidence=[
-                    dict(
-                        url="https://example.com/article", quote=ARTICLE[:80], relation="The original words."
-                    )
-                ],
-            )
-        )
-        if targeted
-        else REPORT
-    )
+def completed():
+    text = REPORT
     return response("completed", steps=[dict(type="model_output", content=[dict(type="text", text=text)])])
 
 

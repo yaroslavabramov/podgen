@@ -5,7 +5,7 @@ from podgen.research.instructions import text as research_text
 from podgen.sources.material_requests import MaterialResolution
 
 from .admissions import admit_report
-from .report_contract import KEY, LEGACY, VERSION
+from .report_contract import KEY, VERSION
 from .report_navigation import (
     excerpt_range,
     passage_sources,
@@ -32,7 +32,6 @@ def resolve(resolver, store, child, arguments, guard):
         mapping,
         delivery_contract=resolver.report_delivery,
     )
-    structured = _structured(resolver, store, text, guard)
     admissions = store.catalog.snapshot(guard)
     start, end = excerpt_range(text, arguments["question"])
     # The receipt owns this exact delivery. Later admissions may improve source navigation,
@@ -50,7 +49,6 @@ def resolve(resolver, store, child, arguments, guard):
             report_id=report.source_id,
             title=report.title,
             report_excerpt=dict(text=text[start:end], start=start, end=end),
-            **structured,
             sources=passage_sources(text[start:end], view),
             **reading_links(report.source_id, start, end),
             relationship="research_context_not_primary_source_evidence",
@@ -60,29 +58,12 @@ def resolve(resolver, store, child, arguments, guard):
     )
 
 
-def _structured(resolver, store, text, guard):
-    from .targeted import parse, validated_excerpts
-    from .targeted_sources import originals
-
-    try:
-        answer = parse(text)
-    except ContractError:
-        return {}
-    if not answer.evidence:
-        return dict(limitations=answer.limitations)
-    sources, _ = originals(resolver, store, answer, guard)
-    excerpts, rejected = validated_excerpts(answer, sources)
-    return dict(excerpts=excerpts, rejected_evidence=rejected, limitations=answer.limitations)
-
-
 def terminal_result(delivery):
     """Return material for another reading when the reviewer can inspect an original."""
     if delivery.get(KEY) == VERSION:
         source_count = delivery.get("reported_source_count")
         if type(source_count) is not int or source_count < 0:
             raise ContractError("invalid_research_report_source_count")
-        if not (source_count or delivery.get("excerpts")):
+        if not source_count:
             return dict(delivery, status="unresolved")
-    if delivery.get(KEY) == LEGACY and "limitations" in delivery and not delivery.get("excerpts"):
-        return dict(delivery, status="unresolved")
     return delivery

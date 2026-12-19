@@ -347,16 +347,10 @@ def test_a_question_bound_to_the_script_is_one_shared_order_the_researcher_execu
     from podgen.research.materials.line_reader import RunSourceReader
 
     resolver, ask, fetcher = bound_question(repo, scope, producer, monkeypatch)
-    # Without the researcher, and with one pinned for open questions only, the order is the hosted one.
-    hosted = [ask(None, uuid4()).result]
-    hosted_child = ResearchJournal(repo, scope[0], UUID(hosted[0]["child_run_id"]))
-    assert hosted_child.get("manifest")["config"]["profile"].get("provider", "gemini") == "gemini"
-
     first_run, operation = uuid4(), uuid4()
     pending = ask(pinning.VERSION, first_run, operation)
     assert pending.result["status"] == "pending"
     assert pending.result["contract"] == "targeted-research-handoff/2" and pending.result["script_binding"]
-    assert pending.result["research_order_id"] != hosted[0]["research_order_id"]
     child = approved(repo, scope, pending)
     config = child.get("manifest")["config"]
     assert config["instructions"] == BOUND_INSTRUCTIONS and config["profile"]["provider"] == "line-research"
