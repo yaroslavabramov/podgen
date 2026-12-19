@@ -98,34 +98,11 @@ def test_each_speaker_sees_its_own_words_as_its_turns_and_the_clock_last():
     )
 
 
-def test_opening_hands_off_even_when_teller_prepares_both_parts_and_listener_stays_silent():
-    conversation = Conversation(
-        RecordingSpec(hosts=ShowHosts.model_validate(HOSTS)), PLAN, single_opening_turn=True
-    )
-    conversation.teller_output(parse_teller("Я Павел.\n\nА я Анна.\n[END]", conversation.acts))
-    assert conversation.listener_due
-
-    def listener_texts():
-        messages = conversation.messages(LISTENER, {}, listener_opening="Opening cue")
-        return [piece["text"] for message in messages for piece in message["content"]]
-
-    assert listener_texts().count("Opening cue") == 1
-    assert conversation.listener_output(parse_listener("[SILENT]"))
-    assert not conversation.finished
-    assert [row["text"] for row in conversation.spoken()] == ["Я Павел."]
-    conversation.teller_output(parse_teller("Продолжим.\n\nКонец.\n[END]", conversation.acts))
-    assert "Opening cue" not in listener_texts()
-    assert not conversation.listener_output(parse_listener("[SILENT]"))
-    assert conversation.finished
-
-
 def test_opening_rejects_invalid_speaker_before_any_words_are_released():
     from podgen.runtime.editorial.recording import accept_speech
     from podgen.runtime.editorial.workflow import RoleOutputError
 
-    conversation = Conversation(
-        RecordingSpec(hosts=ShowHosts.model_validate(HOSTS)), PLAN, shared_opening=True
-    )
+    conversation = Conversation(RecordingSpec(hosts=ShowHosts.model_validate(HOSTS)), PLAN)
     lines = [dict(speaker="ПАВЕЛ", text="Один."), dict(speaker="unknown", text="Два.")]
     with pytest.raises(RoleOutputError):
         accept_speech(conversation, OPENING_ROLE, json.dumps(dict(utterances=lines)))

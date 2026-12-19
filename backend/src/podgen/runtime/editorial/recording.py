@@ -33,14 +33,8 @@ from podgen.writing.recording import (
     teller_plan,
 )
 from podgen.writing.recording_opening import OPENING_ROLE, opening_format, opening_messages
-from podgen.writing.recording_views import role_views
 
 KEY = "conversation_recording"
-# Earlier recordings start directly with a storyteller turn.
-LEGACY_WIRE = dict(version="recorded-turns/1", end=END, silent=SILENT)
-PRIVATE_BRIEF_WIRE = dict(version="recorded-turns/2", end=END, silent=SILENT)
-TELLER_OPENING_WIRE = dict(version="recorded-turns/3", end=END, silent=SILENT)
-PER_ROLE_CUE_WIRE = dict(version="recorded-turns/4", end=END, silent=SILENT)
 WIRE = dict(version="recorded-turns/5", end=END, silent=SILENT)
 
 
@@ -121,16 +115,7 @@ class RecordingRecovery:
 def recording_input(pinned, prompts, views, conversation, role):
     if role == OPENING_ROLE:
         return prompts[role], opening_messages(conversation.spec.hosts, views[TELLER])
-    wire = pinned["wire"]
-    messages = conversation.messages(
-        role,
-        views[role],
-        opening_direction=pinned["opening_direction"]
-        if wire in (TELLER_OPENING_WIRE, PER_ROLE_CUE_WIRE)
-        else None,
-        listener_opening=pinned["listener_opening"] if wire == PER_ROLE_CUE_WIRE else None,
-    )
-    return prompts[role], messages
+    return prompts[role], conversation.messages(role, views[role])
 
 
 def turn_request(run_id, profile, instructions, messages, metadata, *, response_format=None):
@@ -162,7 +147,7 @@ def turn_request(run_id, profile, instructions, messages, metadata, *, response_
 def execute_recording(*, journal, gateway, generation, command, manifest, materials, totals, guard, own_plan):
     pinned = manifest[KEY]
     spec = RecordingSpec.model_validate(pinned["spec"])
-    if pinned["wire"] not in (LEGACY_WIRE, PRIVATE_BRIEF_WIRE, TELLER_OPENING_WIRE, PER_ROLE_CUE_WIRE, WIRE):
+    if pinned["wire"] != WIRE:
         raise ContractError("recording_wire_changed")
     profile, prompts = load_assignment(
         generation, command.project_id, command.writer_profile_ref, "draft", pinned["prompt_refs"]
@@ -185,20 +170,11 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     references = run_references(materials, manifest)
     if references is not None:  # model-facing labels replace technical identities, as for the writer
         teller_base = references.translate(teller_base)
-    conversation = Conversation(
-        spec,
-        plan,
-        single_opening_turn=pinned["wire"] not in (LEGACY_WIRE, WIRE),
-        shared_opening=pinned["wire"] == WIRE,
-    )
-    views = (
-        role_views(teller_base, spec)
-        if pinned["wire"] == PRIVATE_BRIEF_WIRE
-        else {
-            TELLER: data(teller_base, spec),
-            LISTENER: data(dict(output_language=materials.output_language), spec),
-        }
-    )
+    conversation = Conversation(spec, plan)
+    views = {
+        TELLER: data(teller_base, spec),
+        LISTENER: data(dict(output_language=materials.output_language), spec),
+    }
 
     def request(role, conversation, index, root_id):
         metadata = dict(

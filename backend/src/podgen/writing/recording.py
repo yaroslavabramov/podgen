@@ -99,10 +99,8 @@ def parse_listener(text):
 class Conversation:
     """Turns rebuilt deterministically from saved outputs; queued paragraphs are not spoken."""
 
-    def __init__(self, spec, accepted_plan, *, single_opening_turn=False, shared_opening=False):
-        self.shared_opening = shared_opening
+    def __init__(self, spec, accepted_plan):
         self.opening_rows = 0
-        self.single_opening_turn = single_opening_turn
         self.spec = spec
         self.teller = spec.hosts.host("teller")
         self.listener = spec.hosts.host("listener")
@@ -114,9 +112,7 @@ class Conversation:
         self.act = self.acts[0]
         self.listener_due = False
 
-    @property
-    def first_role(self):
-        return OPENING_ROLE if self.shared_opening else TELLER
+    first_role = OPENING_ROLE
 
     def opening_output(self, utterances):
         for row in utterances:
@@ -126,10 +122,6 @@ class Conversation:
     def teller_output(self, output):
         self.queue = [dict(p) for p in output["paragraphs"]]
         self.complete_after_queue = output["episode_complete"]
-        if self.single_opening_turn and not self.rows and len(self.queue) > 1:
-            # Only the first turn is on air. Extra preparation stays in the archived response.
-            self.queue = self.queue[:1]
-            self.complete_after_queue = False
         self.release()
 
     def release(self):
@@ -189,7 +181,7 @@ class Conversation:
                 utterances.append(dict(speaker=row["speaker"], text=row["text"]))
         return dict(utterances=utterances)
 
-    def messages(self, role, data, *, opening_direction=None, listener_opening=None):
+    def messages(self, role, data):
         """The speaker's view: stable data, the conversation by roles, a cache point, then the clock."""
         own = self.teller.speaker_id if role == TELLER else self.listener.speaker_id
         items = [
@@ -218,10 +210,6 @@ class Conversation:
         if items[-1]["role"] != "user":
             raise ValueError("recording_turn_without_incoming_speech")
         items[-1]["content"][-1]["prompt_cache_breakpoint"] = BREAKPOINT.copy()
-        if listener_opening and role == LISTENER and len(self.rows) == 1:
-            items[-1]["content"].append(_text(listener_opening))
-        if opening_direction and role == TELLER and not self.rows:
-            items[-1]["content"].append(_text(opening_direction))
         if role == TELLER:
             items[-1]["content"].append(
                 _text("[Studio clock] " + json.dumps(self.clock(), ensure_ascii=False))
