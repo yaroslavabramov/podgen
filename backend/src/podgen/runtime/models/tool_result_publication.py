@@ -1,6 +1,7 @@
 """Freshly bind server-produced material references before a tool checkpoint."""
 
 from podgen.domain.references import walk_values
+from podgen.domain.source_tools import SEARCH_ACTIONS
 
 
 def bind_material_result(journal, root, name, result):
@@ -24,14 +25,14 @@ def prepare_result(
     phase = journal.publication(root)
     phase.turn_index = data["turn_index"]
     phase.kind = "tool_result"
-    if data["name"] == "search_sources" and diagnostics is not None:
+    if data["name"] in SEARCH_ACTIONS and diagnostics is not None:
         phase.event("source_search_diagnostics", data=dict(call_index=data["call_index"], **diagnostics))
     if record_call:
         phase.event("source_tool_call", data=data, history=history)
     record = dict(data, result=result)
     if reading_links:
         record["reading_links"] = reading_links
-    if data["name"] == "search_sources" and search_delivery is not None:
+    if data["name"] in SEARCH_ACTIONS and search_delivery is not None:
         record["search_delivery_identity"] = search_delivery
     result_ref = phase.event("source_tool_result", data=record, history=history)
     return phase, result_ref

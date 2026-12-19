@@ -16,7 +16,7 @@ from tests.support.source_tool_runtime import final, setup
 def test_preview_uses_saved_document_tools(monkeypatch):
     materials, plan, *_rest, profile = data_and_profile()
     store, _, command, manifest = release(monkeypatch, materials, profile)
-    assert from_manifest(manifest)["version"] == "frozen-corpus-tools/5"
+    assert from_manifest(manifest)["version"] == "frozen-corpus-tools/6"
     from podgen.domain.contracts.common import ArtifactRef
 
     instructions = store.get(
@@ -54,7 +54,7 @@ def test_search_diagnostics_are_archived_but_never_sent_to_model(monkeypatch):
             call_id="search1",
             name="search_sources",
             status="completed",
-            arguments=json.dumps(dict(query="why", within=None, offset=0, aliases_of=None)),
+            arguments=json.dumps(dict(query="why", within=None)),
         )
         return httpx.Response(
             200,

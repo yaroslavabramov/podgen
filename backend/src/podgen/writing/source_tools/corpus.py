@@ -3,7 +3,7 @@
 from pydantic import ValidationError
 
 from podgen.domain.errors import ContractError
-from podgen.writing.source_arguments import METHODS, SourceRange
+from podgen.writing.source_arguments import Search, SourceRange
 from podgen.writing.source_catalog import SourceCatalog
 
 from .reading import PAGE_CHARS, read_source
@@ -111,10 +111,10 @@ class SourceCorpus(SourceCatalog):
                 max_read_chars=max_read_chars,
                 default_read_chars=default_read_chars,
             )
-        if name not in METHODS:
+        if name not in ("search_sources", "read_source"):
             return {"error": "unknown_source_tool"}
         try:
-            model = SourceRange if name == "read_source" else METHODS[name][0]
+            model = SourceRange if name == "read_source" else Search
             if name == "search_sources" and self.retrieval is not None:
                 from podgen.writing.retrieval_policy import search_model
 

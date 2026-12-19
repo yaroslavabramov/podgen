@@ -1,9 +1,8 @@
-"""Only newly pinned diversity policies expose grouped alias pagination."""
+"""Private retrieval arguments after resolving model-facing search actions."""
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from podgen.retrieval.config import PASSAGE_POLICY
-from podgen.writing.prompts.text import text as prompt_text
 
 
 class Arguments(BaseModel):
@@ -13,21 +12,15 @@ class Arguments(BaseModel):
 class Search(Arguments):
     query: str
     within: str | None
-    offset: int = Field(ge=0, description=prompt_text("source-tools", "Search.offset"))
+    offset: int = Field(ge=0)
 
 
 class DiverseSearch(Search):
-    aliases_of: int | None = Field(
-        default=None,
-        ge=0,
-        description=prompt_text("source-tools", "DiverseSearch.aliases_of"),
-    )
+    aliases_of: int | None = Field(default=None, ge=0)
 
 
 class PersistentSearch(Search):
-    result_version: str | None = Field(
-        description=prompt_text("source-tools", "PersistentSearch.result_version")
-    )
+    result_version: str | None = None
 
 
 class DiversePersistentSearch(PersistentSearch, DiverseSearch):
@@ -42,13 +35,3 @@ def search_model(*, persistent, policy):
     if persistent:
         return DiversePersistentSearch if policy else PersistentSearch
     return DiverseSearch if policy else Search
-
-
-def schema(model):
-    value = model.model_json_schema()
-    value["required"] = list(value["properties"])
-    value["properties"]["aliases_of"].pop("default", None)
-    return value
-
-
-GROUPING = prompt_text("source-tools", "search.grouping")

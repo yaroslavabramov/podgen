@@ -93,6 +93,8 @@ def test_ordinary_adjacent_windows_keep_their_large_distinct_parts():
 
 def test_many_aliases_have_bounded_pages_and_preserve_every_original_selector(monkeypatch):
     from podgen.retrieval import alias_pages, preview
+    from podgen.runtime.models.read_navigation import ReadingLinks
+    from podgen.runtime.models.reading_view import project
 
     scopes = []
     original = preview.read_sources
@@ -110,28 +112,46 @@ def test_many_aliases_have_bounded_pages_and_preserve_every_original_selector(mo
     docs = {f"S{i}": document(text) for i in range(100)}
     aliases = [dict(source_id=key, start=0, end=len(text)) for key in docs]
     rows = [dict(row("S0", 0, len(text)), aliases=aliases, support_relation="shared_original_text")]
-    first = page(rows, docs, "evidence", 0, profile())
-    hit = first["hits"][0]
-    seen = list(hit["aliases"])
-    action = hit["next_alias_page"]["arguments"]
-    assert hit["alias_count"] == 100 and hit["independent_confirmation"] is False
-    while action["offset"] is not None:
-        result = page(
+    query = dict(query="evidence", within="M2", offset=0)
+    version = "private-search-version"
+    links = ReadingLinks({})
+    seen = []
+    for turn in range(len(docs)):
+        raw = page(
             rows,
             docs,
-            action["query"],
-            action["offset"],
+            query["query"],
+            query["offset"],
             profile(),
-            aliases_of=action["aliases_of"],
-            within=action["within"],
+            aliases_of=query.get("aliases_of"),
+            metadata=dict(result_version=version),
         )
         assert (
-            len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode())
+            len(json.dumps(raw, ensure_ascii=False, separators=(",", ":")).encode())
             <= profile()["max_response_bytes"]
         )
-        seen.extend(result["aliases"])
-        action = dict(action, offset=result["next_offset"])
-    assert seen == aliases
+        view, issued = project(
+            "search_sources" if not turn else "continue_search", raw, turn, 9600, search=query
+        )
+        assert version not in json.dumps(view)
+        links.remember(dict(turn_index=turn, reading_links=issued))
+        if not turn:
+            hit = view["hits"][0]
+            assert hit["alias_count"] == 100 and hit["independent_confirmation"] is False
+            result = hit
+            ref = hit["more_originals"]
+        else:
+            result = view
+            ref = result.get("next_page")
+        for alias in result["aliases"]:
+            target = links.resolve("read_source", dict(ref=alias["ref"]), turn + 1)
+            assert target["source_id"] == alias["source_id"] and target["start"] == 0
+            seen.append(alias["source_id"])
+        if not ref:
+            break
+        query = links.resolve("continue_search", dict(ref=ref), turn + 1)
+        assert query["within"] == "M2" and query["result_version"] == version
+    assert seen == list(docs)
     assert scopes[0] == 2 and max(scopes) <= profile()["page_hits"]
 
 
@@ -216,17 +236,15 @@ def test_preview_checks_access_for_visible_variant_sources_beyond_inline_aliases
 
 
 @pytest.mark.parametrize("persistent", [False, True])
-def test_new_tool_schema_preserves_complete_existing_field_instructions(persistent):
+def test_grouping_does_not_add_model_arguments(persistent):
     def parameters(policy):
         if persistent:
             return search_declaration(policy=policy, reports=True, repeated=False)["parameters"]
         return definitions(retrieval=True, retrieval_policy=policy)[0]["parameters"]
 
     before, after = parameters(None), parameters(PASSAGE_POLICY)
-    for key, value in before["properties"].items():
-        assert after["properties"][key] == value
-    assert "any supported language" in after["properties"]["query"]["description"]
-    assert "aliases_of" in after["required"] and "default" not in after["properties"]["aliases_of"]
+    assert before == after
+    assert set(after["required"]) == {"query", "within"}
 
 
 def test_exact_sql_groups_before_every_candidate_cap_and_keeps_all_aliases(repo, scope):

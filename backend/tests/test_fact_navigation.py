@@ -195,9 +195,7 @@ def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
                 type="function_call",
                 call_id=f"search{turn}",
                 name="search_sources",
-                arguments=json.dumps(
-                    dict(query="text", within=None, offset=0, result_version=None, aliases_of=None)
-                ),
+                arguments=json.dumps(dict(query="text", within=None)),
             )
         elif turn == 1:
             output = dict(

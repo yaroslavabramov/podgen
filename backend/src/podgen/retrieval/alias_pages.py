@@ -9,7 +9,7 @@ from . import QueryRejected, RetrievalUnavailable
 INLINE = 2
 
 
-def attach(hit, row, *, query, within, position, result_version=None):
+def attach(hit, row, *, position):
     aliases = row["aliases"]
     hit.update(aliases=aliases[:INLINE], alias_count=len(aliases), support_relation=row["support_relation"])
     if row["support_relation"] in ("shared_original_text", "overlapping_text_variants"):
@@ -17,15 +17,10 @@ def attach(hit, row, *, query, within, position, result_version=None):
     if row.get("variants"):
         hit["variants"] = row["variants"]
     if len(aliases) > INLINE:
-        hit["next_alias_page"] = dict(
-            tool="search_sources",
-            arguments=dict(query=query, within=within, offset=INLINE, aliases_of=position),
-        )
-        if result_version is not None:
-            hit["next_alias_page"]["arguments"]["result_version"] = result_version
+        hit["next_alias_page"] = dict(offset=INLINE, aliases_of=position)
 
 
-def page(rows, documents, *, query, within, position, offset, profile, metadata=None):
+def page(rows, documents, *, position, offset, profile, metadata=None):
     if not 0 <= position < len(rows):
         raise QueryRejected("unknown_search_passage_group")
     aliases = rows[position]["aliases"]

@@ -2,6 +2,8 @@
 
 from copy import deepcopy
 
+from podgen.domain.source_tools import SEARCH_ACTIONS
+
 _POSITIONS = ("start", "end", "read_start", "preview_start", "preview_end", "report_start", "report_end")
 
 
@@ -9,7 +11,7 @@ def without_positions(row):
     return {k: v for k, v in row.items() if k not in _POSITIONS}
 
 
-def search_view(result, number):
+def search_view(result, number, search):
     view = deepcopy(result)
     targets = {}
     by_position = {}
@@ -42,7 +44,30 @@ def search_view(result, number):
                 version["context"] = without_positions(version["context"])
     for row in view.get("aliases", ()):
         alias(row)
+    _search_pages(view, targets, number, search)
     return view, targets
+
+
+def _search_pages(view, targets, number, search):
+    version = view.pop("result_version", None)
+    for field in ("retrieval_policy", "result_scope", "returned_candidates", "aliases_of"):
+        view.pop(field, None)
+
+    def issue(ref, **position):
+        # Replay already has the original bindings. Recreate only the visible links.
+        if search is not None:
+            page = dict(search, **position)
+            if version is not None:
+                page["result_version"] = version
+            targets[ref] = dict(search=page)
+        return ref
+
+    offset = view.pop("next_offset", None)
+    if offset is not None:
+        view["next_page"] = issue(f"Q{number}", offset=offset)
+    for i, hit in enumerate(view.get("hits", ()), 1):
+        if position := hit.pop("next_alias_page", None):
+            hit["more_originals"] = issue(f"Q{number}.{i}", **position)
 
 
 def page_view(result, page_size):
@@ -74,13 +99,13 @@ def page_view(result, page_size):
     return view, targets
 
 
-def project(name, result, index, page_size):
+def project(name, result, index, page_size, *, search=None):
     if "error" in result:
         return result, {}
     if name == "request_research" and "report_excerpt" in result:
         return dict(result, report_excerpt=without_positions(result["report_excerpt"])), {}
-    if name == "search_sources":
-        return search_view(result, index + 1)
+    if name in SEARCH_ACTIONS:
+        return search_view(result, index + 1, search)
     if "passage" in result or "material_passage" in result:
         return page_view(result, page_size)
     return result, {}

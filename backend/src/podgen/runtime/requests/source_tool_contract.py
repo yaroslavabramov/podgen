@@ -7,8 +7,6 @@ from podgen.domain.source_tools import CARD_TOOLS, RESEARCH_TOOLS
 from podgen.research.materials.report_contract import KEY as REPORT_DELIVERY_KEY
 from podgen.research.materials.report_contract import VERSION as REPORT_DELIVERY_VERSION
 from podgen.runtime.models import research_window, web_search
-from podgen.runtime.models.search_argument_errors import KEY as SEARCH_ARGUMENT_KEY
-from podgen.runtime.models.search_argument_errors import VERSION as SEARCH_ARGUMENT_VERSION
 from podgen.writing.model_policy import base_stage
 from podgen.writing.research_materials import fact_source_mode, tool_catalog
 from podgen.writing.research_materials.fact_navigation import KEY as NAVIGATION_KEY
@@ -51,7 +49,6 @@ def _research_tools(retrieval, *, sources_only=False):
 
     tools = {
         "version": CURRENT_RESEARCH_VERSION,
-        SEARCH_ARGUMENT_KEY: SEARCH_ARGUMENT_VERSION,
         web_search.KEY: web_search.CURRENT,
         NAVIGATION_KEY: NAVIGATION_VERSION,
         REPORT_DELIVERY_KEY: REPORT_DELIVERY_VERSION,

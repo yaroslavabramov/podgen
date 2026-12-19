@@ -83,7 +83,7 @@ def test_admission_catalog_paging_and_original_evidence(repo, scope, producer, m
         )
     )
     old = create()
-    assert old["version"] == "frozen-corpus-tools/5" and not applies("plan", old)
+    assert old["version"] == "frozen-corpus-tools/6" and not applies("plan", old)
     manifest = {KEY: pin(m), "source_tool_contract": contract}
     validate(m, manifest)
     with pytest.raises(ContractError):

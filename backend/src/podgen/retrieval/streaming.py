@@ -121,7 +121,6 @@ class StreamingSearch(HybridSearch):
                 args.offset,
                 self.profile,
                 aliases_of=getattr(args, "aliases_of", None),
-                within=args.within,
                 metadata=dict(
                     result_version=key, result_scope="ranked_candidates", returned_candidates=len(rows)
                 ),
@@ -134,7 +133,6 @@ class StreamingSearch(HybridSearch):
                 args.offset,
                 self.profile,
                 aliases_of=getattr(args, "aliases_of", None),
-                within=args.within,
             ),
             result_version=key,
             result_scope="ranked_candidates",

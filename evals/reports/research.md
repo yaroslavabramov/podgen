@@ -167,6 +167,31 @@ taking a default page each time would return 5,119,549 characters instead
 of 3,944,988 (+29.8%). This isolates page size. Actual link choices,
 follow-up reads and cost need a live comparison.
 
+### Search instructions by role, 20 December
+
+At `950894d9` the shared reader told every role to cite document reads.
+The tests checked tool availability and fields but missed this instruction.
+Keep citation policy in the factual audit section shared by the first
+check and rechecks. The reader now explains how to locate a passage in a
+known document and when to wait for a result.
+
+All 189 archived searches above sent five arguments. None used a second
+page. Keep query and scope on `search_sources`. Use `continue_search` with
+a returned link for further matches or grouped originals. The backend
+retains the original version and query. Planner search descriptions,
+including fields and the continuation tool, fell from 258 to 112 words.
+Replay preserved all 1,116 previews and reading locations. All 185 available
+continuations resolved to the original next page parameters.
+
+Compared 23 complete requests with the previous build using the hour and
+Louvre archives and local previews. Fourteen changed only tool declarations,
+eight stayed identical and the fact preview also gained the citation rule.
+The opening planner request still differs from `dcb9c71b` only in tools and
+run metadata. Offline tests covered both provider formats, factual rechecks,
+a restart with a real PostgreSQL index and pagination of 100 grouped
+originals. No model calls, prompt overrides or manual output edits. Effects
+on live search choices and costs remain unmeasured.
+
 ## Missing findings
 
 The original Exa, Gemini and Valyu comparisons overstated the success of follow-ups. The retrieval step returned useful information, but the next stage required verbatim matches even for open questions. Some reports reached the planner with only a title or unresolved leads. In those cases a subsequent query could look like independent discovery even when the lead came from research.

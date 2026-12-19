@@ -4,13 +4,14 @@ import json
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
+from podgen.domain.source_tools import SEARCH_ACTIONS
 from podgen.writing.prompts.text import text as prompt_text
 
 KEY = "fact_review_input_mode"
 VERSION = "retained-sources-only/1"
 ALLOWED_TOOLS = frozenset(
     {
-        "search_sources",
+        *SEARCH_ACTIONS,
         "read_source",
         "list_sources",
         "request_source",

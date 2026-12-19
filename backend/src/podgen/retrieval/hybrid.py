@@ -98,7 +98,6 @@ class HybridSearch:
             args.offset,
             self.profile,
             aliases_of=getattr(args, "aliases_of", None),
-            within=args.within,
         )
 
     def diagnostics(self, args):

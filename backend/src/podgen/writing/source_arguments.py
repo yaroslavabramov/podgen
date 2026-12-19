@@ -18,26 +18,18 @@ class SourceRange(Arguments):
     end: int | None
 
 
-METHODS = {
-    "search_sources": (
-        Search,
-        prompt_text("source-tools", "search_sources.1"),
-    ),
-    "read_source": (
-        Read,
-        prompt_text("source-tools", "read_source.1"),
-    ),
-}
+class SourceQuery(Arguments):
+    query: str
+    within: str | None
 
 
-HYBRID_QUERY = prompt_text("source-tools", "search.query")
+class SearchPage(Arguments):
+    ref: str = Field(description=prompt_text("source-tools", "SearchPage.ref"))
 
 
 def function(name, model, description, **fields):
     """Render once from the execution model, with explicit context-specific field descriptions."""
-    from podgen.writing.retrieval_policy import DiverseSearch, schema
-
-    parameters = schema(model) if issubclass(model, DiverseSearch) else model.model_json_schema()
+    parameters = model.model_json_schema()
     for field, text in fields.items():
         param = parameters["properties"].get(field)
         if param is None or "description" in param:
@@ -46,23 +38,31 @@ def function(name, model, description, **fields):
     return dict(type="function", name=name, description=description, parameters=parameters, strict=True)
 
 
-def definitions(*, retrieval=False, retrieval_policy=None):
-    """Card-based requests. Report sections have a different scope and a separate contract."""
-    from podgen.writing.retrieval_policy import GROUPING, search_model
+def search_tool(*, retrieval, policy, within, extra=""):
+    instructions = [prompt_text("source-tools", "search" if retrieval else "search.literal")]
+    if policy:
+        instructions.append(prompt_text("source-tools", "search.grouping"))
+    if extra:
+        instructions.append(extra)
+    return function(
+        "search_sources",
+        SourceQuery,
+        " ".join(instructions),
+        query=prompt_text("source-tools", "search.query" if retrieval else "query.not-retrieval"),
+        within=within,
+    )
 
-    model = search_model(persistent=False, policy=retrieval_policy)
-    description = METHODS["search_sources"][1]
-    if retrieval:
-        description = prompt_text("source-tools", "description")
-    if retrieval_policy:
-        description += " " + GROUPING
+
+def reading_tools():
+    yield function("continue_search", SearchPage, prompt_text("source-tools", "continue_search"))
+    yield function("read_source", Read, prompt_text("source-tools", "read_source"))
+
+
+def definitions(*, retrieval=False, retrieval_policy=None):
+    """Card-based requests. Report sections have a different scope."""
     return [
-        function(
-            "search_sources",
-            model,
-            description,
-            query=HYBRID_QUERY if retrieval else prompt_text("source-tools", "query.not-retrieval"),
-            within=prompt_text("source-tools", "within"),
+        search_tool(
+            retrieval=retrieval, policy=retrieval_policy, within=prompt_text("source-tools", "within")
         ),
-        function("read_source", *METHODS["read_source"]),
+        *reading_tools(),
     ]

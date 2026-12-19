@@ -48,15 +48,13 @@ def _fits(result, profile):
     return size <= profile["max_response_bytes"]
 
 
-def page(rows, documents, query, offset, profile, *, aliases_of=None, within=None, metadata=None):
+def page(rows, documents, query, offset, profile, *, aliases_of=None, metadata=None):
     if diverse(profile) and aliases_of is not None:
         from .alias_pages import page as alias_page
 
         return alias_page(
             rows,
             documents,
-            query=query,
-            within=within,
             position=aliases_of,
             offset=offset,
             profile=profile,
@@ -75,10 +73,10 @@ def page(rows, documents, query, offset, profile, *, aliases_of=None, within=Non
             for version in variant["versions"]
         )
     with read_sources([documents[source_id] for source_id in sorted(source_ids)]):
-        return _page(rows, documents, query, offset, profile, within=within, metadata=metadata)
+        return _page(rows, documents, query, offset, profile, metadata=metadata)
 
 
-def _page(rows, documents, query, offset, profile, *, within=None, metadata=None):
+def _page(rows, documents, query, offset, profile, *, metadata=None):
     result = dict(hits=[], sources={}, next_offset=None, total_hits=len(rows))
     result.update(metadata or {})
     if diverse(profile):
@@ -98,14 +96,7 @@ def _page(rows, documents, query, offset, profile, *, within=None, metadata=None
         if diverse(profile) and "aliases" in row:
             from .alias_pages import attach
 
-            attach(
-                hit,
-                row,
-                query=query,
-                within=within,
-                position=offset + len(result["hits"]),
-                result_version=(metadata or {}).get("result_version"),
-            )
+            attach(hit, row, position=offset + len(result["hits"]))
             for alias in hit["aliases"]:
                 result["sources"][alias["source_id"]] = dict(
                     title_preview=documents[alias["source_id"]].title[:96]

@@ -9,6 +9,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
+from podgen.domain.source_tools import SEARCH_ACTIONS
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
@@ -498,7 +499,7 @@ def project(reference, kind, invocation_id, data):
     result = data.get("result", {}) if kind == "source_tool_result" else {}
     receipts = tuple(result[field]["read_id"] for field in ("passage", "material_passage") if field in result)
     compact = {key: data[key] for key in FIELDS.get(kind, ()) if key in data}
-    if kind == "source_tool_result" and data.get("name") == "search_sources":
+    if kind == "source_tool_result" and data.get("name") in SEARCH_ACTIONS:
         from podgen.writing.research_materials.fact_navigation import VERSION
 
         delivery = data.get("search_delivery_identity") or {}

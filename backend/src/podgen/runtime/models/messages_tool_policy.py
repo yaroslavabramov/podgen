@@ -1,5 +1,7 @@
 """Explicit native grammar policy; unmarked archived requests keep their exact wire."""
 
+from podgen.domain.source_tools import SEARCH_ACTIONS
+
 from .contracts import ProviderFault
 
 KEY = "podgen_messages_tool_policy"
@@ -8,7 +10,7 @@ VERSION = "locally-validated-navigation/1"
 # before execution. Acquisition and durable checkpoint tools remain strict.
 NAVIGATION = frozenset(
     {
-        "search_sources",
+        *SEARCH_ACTIONS,
         "read_source",
         "read_material",
         "list_research_results",

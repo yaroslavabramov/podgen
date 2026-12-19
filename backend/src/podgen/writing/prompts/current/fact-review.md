@@ -16,7 +16,7 @@ Check quotations against original wording. Allow scenic reconstruction consisten
 
 Start with delivered evidence. Before weakening a claim for lack of support or seeking new material, use `search_sources` and `read_source` to inspect relevant retained passages in context. Excerpts and access notes guide investigation. Document what you checked and what remains inaccessible.{{if sources=research}} For unresolved questions use quick web lookup when offered. Read and bind the underlying passage before citing it. Reserve extended research for a specific unresolved question requiring deeper comparison. Supply exact quotes and utterance indices for the question. Preserve the claim and its attribution without strengthening it. Keep your hypothesis separate.{{endif}}
 
-Compare each claim with the evidence at the scope actually asserted. For a contradiction, identify the conflict. If support is missing, say what you looked for and what remains unverified. Distinguish an inconclusive search from unfinished work. Cite inspected evidence in `source_refs` for each supported or contradicted claim.{{endsection}}{{include:fact-review.md#evidence}}
+Compare each claim with the evidence at the scope actually asserted. For a contradiction, identify the conflict. If support is missing, say what you looked for and what remains unverified. Distinguish an inconclusive search from unfinished work. Cite inspected evidence in `source_refs` for each supported or contradicted claim. For a new document read, use the E identifier in `passage.read_id`.{{endsection}}{{include:fact-review.md#evidence}}
 
 ## Record the first factual audit
 

@@ -6,7 +6,7 @@ from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.writing.research_materials.runtime_tools import REPORT_SELECTION_STAGES
 
-from . import reading_view, research_history_view, search_argument_errors
+from . import reading_view, research_history_view
 from .research_history_view import text_page
 
 CATALOG_PAGE = 6
@@ -22,7 +22,6 @@ class ResearchTools:
         guard,
         *,
         anchored=False,
-        search_argument_policy=None,
         fact_navigation=False,
     ):
         self.journal, self.root, self.corpus = journal, root, corpus
@@ -31,9 +30,6 @@ class ResearchTools:
         from podgen.research.materials.orders import policy
 
         self.research_request_policy = policy(journal.manifest(root["run_id"])) if anchored else None
-        if search_argument_policy not in (None, search_argument_errors.VERSION):
-            raise ContractError("unsupported_search_argument_policy")
-        self.search_argument_policy = search_argument_policy
         self.fact_navigation = fact_navigation
         self.last_search_delivery = None
 
@@ -183,28 +179,15 @@ class ResearchTools:
             from podgen.writing.research_materials.report_reading import read
 
             return read(self.corpus, args, read_id, text_page)
-        try:
-            if source_guard is not None:
-                result = self.corpus.execute_guarded(
-                    name, args, read_id=read_id, guard=source_guard, **options
-                )
-            else:
-                result = self.corpus.execute(name, args, read_id=read_id, **options)
-            if name == "search_sources" and self.fact_navigation:
-                from .fact_navigation import annotate
+        if source_guard is not None:
+            result = self.corpus.execute_guarded(name, args, read_id=read_id, guard=source_guard, **options)
+        else:
+            result = self.corpus.execute(name, args, read_id=read_id, **options)
+        if name == "search_sources" and self.fact_navigation:
+            from .fact_navigation import annotate
 
-                result, self.last_search_delivery = annotate(result, self.corpus, self.history)
-            return result
-        except Conflict as error:
-            if (
-                self.search_argument_policy != search_argument_errors.VERSION
-                or name != "search_sources"
-                or not args.get("result_version")
-                or error.code != "source_search_result_version_mismatch"
-            ):
-                raise
-            self.guard()
-            return search_argument_errors.result(args)
+            result, self.last_search_delivery = annotate(result, self.corpus, self.history)
+        return result
 
     def accept_catalog(self, admissions):
         """Only a completed intake can extend the admitted run. A pending order changes nothing."""

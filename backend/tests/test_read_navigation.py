@@ -42,9 +42,7 @@ def test_search_then_read_after_restart_with_exact_private_receipts(monkeypatch)
         return frozen.execute(name, args, **options)
 
     corpus.execute = execute
-    search = action(
-        1, "search_sources", query="needle", within="S1", offset=0, aliases_of=None, result_version=None
-    )
+    search = action(1, "search_sources", query="needle", within="S1")
     turns = []
 
     def handler(request):

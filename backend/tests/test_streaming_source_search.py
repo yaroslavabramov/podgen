@@ -183,15 +183,14 @@ def test_real_sql_search_retrieves_and_pages_a_needle_beyond_every_old_corpus_li
         assert len(expected) > 12000 and expected <= retained
         assert retained <= {coordinates(row) for row in indexed}
         assert len(retained) == len(all_aliases) == grouped["alias_count"]
-        second = search.search(SimpleNamespace(**grouped["next_alias_page"]["arguments"]))
+        continuation = dict(vars(args), **grouped["next_alias_page"], result_version=first["result_version"])
+        second = search.search(SimpleNamespace(**continuation))
         assert second["aliases"] and second["aliases"] != grouped["aliases"]
         assert second["alias_count"] == grouped["alias_count"] > 12000
         for alias in second["aliases"]:
             assert 0 <= alias["start"] < alias["end"] <= len(documents[alias["source_id"]].text)
         assert second["aliases"] == all_aliases[2:8]
         final_offset = 2 + ((len(all_aliases) - 3) // 6) * 6
-        final = search.search(
-            SimpleNamespace(**(grouped["next_alias_page"]["arguments"] | dict(offset=final_offset)))
-        )
+        final = search.search(SimpleNamespace(**(continuation | dict(offset=final_offset))))
         assert final["aliases"] == all_aliases[final_offset:] and final["next_offset"] is None
     assert second["result_version"] == first["result_version"]

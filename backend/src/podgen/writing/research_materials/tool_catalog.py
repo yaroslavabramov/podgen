@@ -1,45 +1,29 @@
 """Render complete declarations before pinning. Role binding only selects whole tools."""
 
 from podgen.writing.prompts.text import text as prompt_text
-from podgen.writing.retrieval_policy import GROUPING, search_model
-from podgen.writing.source_arguments import HYBRID_QUERY, Read, function
+from podgen.writing.source_arguments import function, reading_tools, search_tool
 
 from . import runtime_tools as args
 from .tools import ReadMaterial
 
 KEY = "tool_instructions"
-VERSION = "research-tool-instructions/3"
-
-# The retrieval capability is independent of which documents a role can see.
-SEARCH = prompt_text("research-tools", "search")
-PAGING = prompt_text("research-tools", "paging")
-REPEATS = prompt_text("research-tools", "repeats")
-WITHIN = prompt_text("research-tools", "within")
-REPORT_SCOPE = prompt_text("research-tools", "within.report_scope")
+VERSION = "research-tool-instructions/4"
 
 
 def search(*, policy, reports, repeated):
-    model = search_model(persistent=True, policy=policy)
-    instructions = [SEARCH, PAGING]
-    if policy:
-        instructions.append(GROUPING)
-    if repeated:
-        instructions.append(REPEATS)
-    return function(
-        "search_sources",
-        model,
-        " ".join(instructions),
-        query=HYBRID_QUERY,
-        within=f"{WITHIN} {REPORT_SCOPE}" if reports else WITHIN,
+    within = prompt_text("research-tools", "within")
+    if reports:
+        within += " " + prompt_text("research-tools", "within.report_scope")
+    return search_tool(
+        retrieval=True,
+        policy=policy,
+        within=within,
+        extra=prompt_text("research-tools", "repeats") if repeated else "",
     )
 
 
 def readers(*, reports):
-    yield function(
-        "read_source",
-        Read,
-        prompt_text("research-tools", "read_source"),
-    )
+    yield from reading_tools()
     if reports:
         yield function(
             "read_material",

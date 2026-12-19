@@ -19,13 +19,12 @@ from podgen.runtime.editorial.attempts import MaterialPending, resume_lineage
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.editorial.journal import from_record, project
 from podgen.runtime.models import reading_view, research_window, web_search
-from podgen.runtime.models.read_navigation import ReadingLinks
+from podgen.runtime.models.read_navigation import ReadingLinks, unknown_reference
 from podgen.runtime.models.research_binding import structured_call as structured_call
 from podgen.runtime.models.research_binding import structured_requests as structured_requests
 from podgen.runtime.models.research_cache_layout import mark_turn
 from podgen.runtime.models.research_resume import retained_turn
 from podgen.runtime.models.research_tools import ResearchTools
-from podgen.runtime.models.search_argument_errors import KEY as SEARCH_ARGUMENT_KEY
 from podgen.runtime.models.web_search import context_limit
 from podgen.runtime.requests.source_tool_contract import (
     anchored_research,
@@ -251,6 +250,7 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
     elif intents:
         if intents[0]["data"] != data:
             raise Conflict("source_tool_call_changed")
+    resolved = None
     definition = next((tool for tool in contract["definitions"] if tool.get("name") == call["name"]), None)
     if definition is None:
         result = dict(error="unknown_source_tool")
@@ -272,10 +272,10 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
             try:
                 resolved = history.reading.resolve(call["name"], arguments, turn)
                 result = (
-                    dict(error="unknown_read_reference")
+                    unknown_reference(call["name"])
                     if resolved is None
                     else execute(
-                        call["name"],
+                        "search_sources" if call["name"] == "continue_search" else call["name"],
                         resolved,
                         read_id=data["read_id"],
                         max_read_chars=contract.get("max_read_chars", 2400),
@@ -330,11 +330,11 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
         or result["material_passage"].get("read_id") != "R" + data["read_id"].removeprefix("E")
     ):
         raise ContractError("material_tool_read_binding_mismatch")
-    diagnostics = getattr(corpus, "last_search_diagnostics", None)
+    diagnostics = getattr(corpus, "last_search_diagnostics", None) if resolved is not None else None
     json.dumps(result, ensure_ascii=False, allow_nan=False)
     from podgen.runtime.models.tool_result_publication import prepare_result
 
-    visible, links = reading_view.project(call["name"], result, index, page_size)
+    visible, links = reading_view.project(call["name"], result, index, page_size, search=resolved)
     phase, _ = prepare_result(
         journal,
         root,
@@ -344,7 +344,7 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
         diagnostics=diagnostics,
         reading_links=links,
         record_call=not durable_intent and not intents,
-        search_delivery=getattr(corpus, "last_search_delivery", None),
+        search_delivery=getattr(corpus, "last_search_delivery", None) if resolved is not None else None,
     )
     phase.commit()
     projection = getattr(corpus, "model_result", None)
@@ -627,9 +627,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         history,
         guard,
         anchored=anchored_research(contract, root["stage"]),
-        search_argument_policy=(
-            contract.get(SEARCH_ARGUMENT_KEY) if anchored_research(contract, root["stage"]) else None
-        ),
         fact_navigation=navigation_enabled(contract, root["stage"]),
     )
 

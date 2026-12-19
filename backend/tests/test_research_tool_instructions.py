@@ -37,31 +37,31 @@ def by_name(tools):
     return names
 
 
-def assert_search(tool, *, fact, reports):
+def assert_search(tools, *, fact, reports):
+    tool = tools["search_sources"]
     description = tool["description"]
     schema = tool.get("input_schema") or tool["parameters"]
     fields = schema["properties"]
-    assert (
-        set(fields)
-        == set(schema["required"])
-        == {"query", "within", "offset", "result_version", "aliases_of"}
-    )
-    assert "by words and meaning" in description
-    assert "language most likely to match the sources" in description
-    assert "Cross-language" in description and "output_language" not in description
-    assert "exact names" in description
-    assert "grouped, not independent confirmation" in description
-    assert "Overlapping text variants" in description and "next_alias_page" in description
-    assert "next_alias_page" in fields["aliases_of"]["description"]
-    assert "bounded" in description and "absence" in description
-    assert "result_version=null" in description and "next_offset" in description
-    assert "read_source" in description and "E evidence" in description
+    assert set(fields) == set(schema["required"]) == {"query", "within"}
+    assert "meaning or wording" in description and "read_source" in description
+    assert "independent confirmation" in description and "absence" in description
     assert ("previous_result" in description) == fact
-    assert "1000 characters and 128 model tokens" in fields["query"]["description"]
+    query = fields["query"]["description"]
+    assert "language most likely to match the sources" in query and "Cross-language" in query
+    assert "exact names" in query and "1000 characters and 128 tokens" in query
     scope = fields["within"]["description"]
-    assert "all readable" in scope and "one retained document" in scope
+    assert "all readable" in scope and "S document" in scope
     assert ("research_contents" in scope) == reports
-    assert "card" not in scope
+    assert "specific passage" in tools["read_source"]["description"]
+    assert "Wait for the match" in tools["read_source"]["description"]
+    continuation = tools["continue_search"]
+    page = continuation.get("input_schema") or continuation["parameters"]
+    assert set(page["properties"]) == {"ref"}
+    assert "next_page" in page["properties"]["ref"]["description"]
+    for name in ("search_sources", "read_source", "continue_search"):
+        text = json.dumps(tools[name])
+        assert "passage.read_id" not in text and "Cite " not in text
+        assert "result_version" not in text and "aliases_of" not in text
 
 
 @pytest.mark.parametrize("stage", ["plan", "draft", "fact-review"])
@@ -88,13 +88,14 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
     again = normal_request(body, body["input"], root, 1, current, profile.provider)
     assert again["tools"] == body["tools"]
     for request in (body, again):
+        assert ("passage.read_id" in request["instructions"]) == (stage == "fact-review")
         if stage == "plan":
             assert request["instructions"] == body["instructions"]
             assert "request_research" in by_name(request["tools"])
         if profile.provider == "anthropic":
             request = messages_request(request)
         tools = by_name(request["tools"])
-        assert_search(tools["search_sources"], fact=stage == "fact-review", reports=True)
+        assert_search(tools, fact=stage == "fact-review", reports=True)
         assert ("web_search" in tools) == (stage == "fact-review")
         assert ("select_research_result" in tools) == (stage == "plan")
         for name, fields in {
@@ -113,7 +114,9 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
     assert saved["tools"] == [by_name(body["tools"])["save_working_state"]]
 
 
-def test_each_role_has_only_its_tools_across_concurrent_turns(current):
+def test_each_role_has_only_its_tools_across_concurrent_turns(current, materials):
+    from podgen.runtime.requests.role_request import stage_prompt
+
     frozen = deepcopy(current)
     stages = [
         "plan",
@@ -132,7 +135,8 @@ def test_each_role_has_only_its_tools_across_concurrent_turns(current):
         provider = _profile(stage).provider
         offered = by_name(contract.role_definitions(current, stage, provider))
         planning, fact = stage.startswith("plan"), stage.startswith("fact-review")
-        assert_search(offered["search_sources"], fact=fact, reports=True)
+        assert ("passage.read_id" in stage_prompt(stage, materials, current).body) == fact
+        assert_search(offered, fact=fact, reports=True)
         assert ("anchors" in offered["request_research"]["parameters"]["properties"]) == fact
         assert ("web_search" in offered) == fact
         assert ("select_research_result" in offered) == planning
@@ -154,7 +158,7 @@ def test_source_only_keeps_multilingual_search_without_report_actions(current):
     )
     tools = by_name(contract.role_definitions(contract.from_manifest(manifest), "fact-review", "openai"))
     assert set(tools) == fact_source_mode.ALLOWED_TOOLS | {"web_search"}
-    assert_search(tools["search_sources"], fact=True, reports=False)
+    assert_search(tools, fact=True, reports=False)
     for fragment in ("research_contents", "M identifier", "E/R", "read_material", "request_research"):
         assert fragment not in json.dumps(tools)
 
@@ -184,9 +188,9 @@ def test_changed_or_unversioned_descriptions_cannot_resume(current, key):
         contract.from_manifest(dict(behavior_profile="production/1", source_tool_contract=current))
 
 
-@pytest.mark.parametrize("field", ["offset", "nonexistent"])
+@pytest.mark.parametrize("field", ["ref", "nonexistent"])
 def test_field_guidance_has_exactly_one_owner(field):
-    from podgen.writing.source_arguments import Search, function
+    from podgen.writing.source_arguments import Read, function
 
     with pytest.raises(ContractError, match="invalid_tool_field_description"):
-        function("search_sources", Search, "Find passages.", **{field: "Replacement"})
+        function("read_source", Read, "Read.", **{field: "Replacement"})
