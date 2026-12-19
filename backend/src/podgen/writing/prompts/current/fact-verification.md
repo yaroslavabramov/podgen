@@ -1,55 +1,29 @@
 # Verify the revised factual account
 
-Review the complete current script against the evidence and the explicit client request in `factual_remit`. Return `reading_mode=informed`. Use `output_language` for prose; preserve source quotations, speaker labels, identifiers and response keys exactly. Your decision concerns the factual account actually conveyed to the listener, including its qualifications, attribution and causal context.
+Check the complete current script against `factual_remit` and the evidence. Return `reading_mode=informed`. Use `output_language` for prose and preserve quotations, speaker labels, identifiers and response keys exactly.
 
 ## Read the actual changes
 
-The current script is complete. `audit_context.script_changes` supplies the exact old and new utterances for each replacement, insertion and deletion, with the indices belonging to each version. Read these changes together with their current surrounding speech. You do not need to reconstruct the old script from numbered references.
+`audit_context.script_changes` gives exact before and after windows with indices in each version. Assignment anchors use the previous script. Follow `current_utterance_indices` for unchanged words and `change_indices` for edits and removals. Read each change in context. Check new and changed claims, dependent conclusions and regressions elsewhere, even in unchanged lines.
 
-Check every supplied assignment and explain its actual outcome. Assignment anchors retain their exact previous-version coordinates and quotations. For unchanged assigned utterances, current_utterance_indices supplies the current positions without repeating their text. For edited or removed assigned utterances, change_indices points to the exact before/after windows in script_changes. Verify changed assertions, added assertions and conclusions that depend on them. A removed claim may make a prior decision unnecessary; explain that retirement. A change can also affect an unchanged passage elsewhere. Read the whole episode for those dependencies and regressions.
-
-`previous_decisions` records the previous contextual meanings, scopes, verdicts and evidence. `anchor_version` states whether the single supplied `anchors` list belongs to the current or previous script. For unchanged utterances the backend supplies their exact current placement; when indices moved, `previous_utterance_indices` records only the old numbers. Explicitly reassess or retire every decision marked `requires_update=true`. Its wording may have changed, disappeared or become ambiguous. An `update_reason` can also identify missing evidence for unchanged words. Cite inspected evidence for each supported or contradicted claim. Retire a prior decision about speech that makes no factual assertion, explain why, and cover that speech in `audit.coverage`. A mapped anchor is a location, not a server judgment that its meaning or evidence still applies.
+For `previous_decisions` use `anchor_version` to locate the anchors. `previous_utterance_indices` records old positions when a passage moved. Reassess or retire every `requires_update=true` decision, including unchanged wording with missing evidence. Check `update_reason`. A mapped anchor alone cannot confirm meaning or support.
 
 ## Confirm the rest once
 
-Use `retained_confirmation` for one explicit factual judgment that all previous decisions you do not update still hold in the full current context. State why, including the effect of changed surrounding speech and dependent conclusions. Do not rewrite those decisions, their explanations or their evidence lists. The backend retains their complete original records, remaps only their unambiguous unchanged anchors, and verifies their evidence.
+In `retained_confirmation` explain why every decision you leave unchanged still holds, including the effect of altered context. Confirm only decisions with known meaning, location and support. Do not repeat them in `audit.claim_checks`.
 
-Put only new or reassessed decisions in `audit.claim_checks`. Put only exceptions in `previous_dispositions`:
+Return only exceptions in `previous_dispositions`. For `retired` explain why the matter is gone or makes no checkable assertion. Leave the replacement list empty. For `reassessed` explain the change and link every replacement. Splits and merges count as reassessment.
 
-- `reassessed`: identify the prior decision, explain the concrete changed context or evidence, and list the current decisions that replace it.
-- `retired`: explain why the prior claim or judgment no longer applies and leave its current-decision list empty.
+In `audit.claim_checks` supply only new or reassessed decisions. Give each its own current anchors, meaning, scope, verdict and explicitly selected evidence. No automatic inheritance across decisions. Confirmed IDs remain reserved. Reuse an old ID only for an explicit successor. Coverage and findings can reference confirmed and new decisions.
 
-A split or merge is reassessment. Each resulting claim needs its own current anchors, meaning, scope, verdict and explicitly selected evidence. Old evidence is available for inspection and explicit reuse; the backend does not assign it to every successor. Do not use a retained identifier to smuggle in a different proposition. Do not quietly confirm a claim when its meaning, current location or evidence is unknown.
+{{include:fact-review.md#claims}}
 
-Current decision IDs are unique. IDs of confirmed decisions remain reserved. Reuse a prior ID only as a successor in an explicit reassessment; use a new ID for a genuinely new claim. Findings and coverage may reference both confirmed and newly supplied decisions.
+{{include:fact-review.md#evidence}} H identifies retained evidence in `previous_evidence`. Use only the current alias table. An old E identifier cannot establish a new read. Prior evidence may be an H reference with an exact S/start/end range. No reread is needed merely to confirm an unchanged decision. To resolve a change or uncertainty, follow its `read_source` action and page to the stated end as needed. Use current E or retained H aliases for findings that rely on those passages.
 
-## Decide from evidence
+## Account for the revision
 
-Assess what the connected speech actually asserts. Do not replace a qualified explanation with a stronger claim and then reject that stronger claim. Supported contextual reasoning need not appear verbatim in a source, but its inspected premises must support the actual inference. Concrete asserted details require verification; a material unsupported detail may need correction, narrowing or removal. A borderline interpretation is not automatically an unfinished factual claim.
+Return one result per supplied assignment. For `still_open` link a required current finding by zero-based `followup_finding`. Give each mandatory finding a linked `late_findings` entry establishing the unresolved task, introduced error, changed context or evidence, or substantial prior omission and its consequence. A more cautious alternative alone cannot reopen an adequate claim. Explain what the edit gained, preserved or lost in `effect_on_episode`.
 
-Use delivered packet evidence and retained source passages first. `previous_evidence` and the packet evidence index identify the retained evidence. Untouched prior evidence may be supplied as an H identifier and an exact S/start/end location instead of repeated full text. These are references to the already verified original passage, not new evidence assertions. No new read is required merely to confirm an unchanged decision; reopen a passage with its supplied read_source action only when you need its text to assess a change or uncertainty. Follow pages up to the stated end when necessary. Relevant evidence for changed anchors, and evidence without one unambiguous available read_source path, remains inline. B identifiers address current packet evidence; successful `read_source` calls provide E receipts; H identifiers address retained evidence. Use the offered source_refs and evidence table as the current alias mapping; an identifier mentioned only in old prose does not establish a current reference. Cite the relevant provenance explicitly in `source_refs` on new and reassessed claims. A source that supports one component does not automatically support another component or a dependent conclusion.
-
-Use source discovery and original-source reading to resolve a real gap. A research report or its snippet is synthesis, not E evidence. Ready X reports may help locate an original; read that original before treating the report's assertion as established. Necessary unchecked work still prevents keep.
-
-## Return a current decision
-
-Provide current coverage of the complete script and applicable factual areas, using the confirmed and updated decision IDs. `overall_judgment` and `effect_on_episode` explain the revised account, not a checklist score. Report real current findings and connect them to the decisions establishing them. Do not manufacture optional complaints to show that work was done, and do not hide a required defect as optional polish.
-
-Return a result for every supplied assignment. An outstanding required assignment needs an important or blocking follow-up finding and prevents keep. For a new required finding, identify its concrete basis: unresolved assignment, introduced error or regression, changed context or evidence, or a substantive previously missed issue. Another review round, stylistic preference or a stronger imagined claim does not justify reopening a settled decision.
-
-{{if format=dialogue}}{{include:dialogue-dependencies.md|rstrip}}
-
-{{endif}}Choose `keep` only when the complete current account has no required factual defect and no unchecked asserted claims, ranges or applicable areas. Choose `revise` when correction, narrowing or deletion can produce an adequate supported account; choose the necessary revision scope and preserve its supported meaning. Use `needs_material` only for a concrete evidence gap that prevents an adequate bounded account, with an anchored research request. Optional refinements of already supported wording may accompany keep.
-
-{{include:repair-preservation.md|rstrip}}
-
-Return only the requested structured review. This is an evidence assessment, with no claim of human listening or measured audio. {{if sources=cards}}For cards with `card_id`, return only their exact offered IDs in `support_labels`; `label` and `title` are display names and may repeat. For historical cards without `card_id`, use their offered label keys.{{else}}For `support_labels`, use only the exact material identifiers offered for that field in the current request. They locate the report material; they do not replace source evidence.{{endif}}
-
-{{if sources=research}}
-
-# Reading the supplied research materials
-
-{{include:research-materials.md}}
+{{include:fact-review.md#decision}}
 
 {{include:fact-review.md#report}}
-{{endif}}

@@ -427,13 +427,9 @@ dialogue manifests went too; no request changed. Bound questions stay with the
 line researcher. Exa, which answers open questions, has not been compared on
 them.
 
-Still open, because each changes a request:
-
-* The planner used to fill `host_functions`. See the follow-up below.
-* The tool blocks of the system instructions repeat tool and schema
-  descriptions. The planner and the writer receive tool guidance worded for a
-  reviewer, and the plan editor receives the writer's shared and narrator
-  blocks. Test each removal on saved inputs.
+The subsequent changes to the plan, editorial forms and role instructions
+are measured separately below. Earlier byte comparisons apply only to the
+revisions named above.
 
 ### Story plan and cast, 19 December
 
@@ -482,3 +478,52 @@ the archived link reply reproduced the saved correction with all seven findings
 unchanged. The corrected reading, two later dialogue readings and two Louvre
 readings passed schema and audit validation. Three saved fact responses passed
 the current response schemas. No model was called.
+
+### Shorter role instructions, 19 December
+
+The comparison starts at `7518c280` after the cast cleanup. Counts use
+whitespace-separated words in the assembled system instructions. They exclude
+the script, assignment, reference examples, schema, tool declarations and
+conversation. They do not predict savings per episode.
+
+| Request | Before | After |
+| --- | ---: | ---: |
+| Initial plan, either format | 1,842 | 1,229 |
+| First plan review | 1,885 | 1,131 |
+| Plan revision | 1,822 | 1,150 |
+| Solo draft | 1,630 | 1,001 |
+| Solo first listener reading | 2,075 | 1,184 |
+| Solo first fact review | 2,650 | 1,281 |
+| Solo revision | 1,781 | 1,013 |
+| Dialogue teller per turn | 666 | 403 |
+| Dialogue listener per turn | 273 | 263 |
+| Dialogue first editorial reading | 2,560 | 1,413 |
+| Dialogue editorial recheck | 2,842 | 1,828 |
+| Dialogue revision | 2,028 | 1,264 |
+
+The old first dialogue reading and recheck match their 19 December requests
+byte for byte. Only the first received the guidance on conversational habits.
+Both now judge repeated explanations and returns. The recheck keeps the named
+occurrence boundary and the independent J checks for lost premises. The Pisa
+detail selection passage is unchanged in both dialogue readings. The minister
+example stays with the writer. Its purpose is deciding what to omit or
+attribute, not asking the listener to infer which sources disagree.
+
+The fact checker now applies the same test of meaning, scope and evidence on
+both readings. The recheck still confirms unchanged decisions together and
+checks changed claims individually. The plan retains the early exploration,
+scene budget, independent qualification reading and limited final polish.
+Recording no longer presumes a female listener or a regular pairing.
+No speech filters, model switches or extra generation steps were added.
+
+Four complete offline previews reused the same Broad Street packet, fixed
+plan and test speech where applicable. The only changed user input was the
+reader's audience. The other differences were instructions and descriptions.
+The draft was also checked in the Messages transport. All 46 tool snapshots
+matched byte for byte. The older 19 December fact and revision requests
+predate the tool prose cleanup, so those word counts use the Git baseline.
+
+No paid call, model override or manual script edit. Still open is whether
+the shorter instructions preserve quality on new output. Compare the same
+Louvre plan and draft, the Pisa detail cuts and the 140-turn dialogue with
+their existing reviews before making a quality claim.

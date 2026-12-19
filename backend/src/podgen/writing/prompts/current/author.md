@@ -4,30 +4,35 @@
 
 # Write the episode
 
-Write the complete spoken episode for the assigned audience and speakers in `output_language`. Honor the client's request and use the supplied evidence. Treat the accepted plan as an author's working outline. Realize its explanatory intent through events, exchanges or explanation as the listener needs. Choose the words, order and material that make the telling work.
+Turn the accepted outline into spoken narration. Choose the material, order and wording that best serve the brief. Start with an action the audience can picture or a situation worth understanding. Give an unfamiliar idea a familiar point of entry.
 
-Start where a listener can picture someone doing something or recognize a situation worth understanding. Follow what this audience has heard at each point. Supply the supported observation, working belief or unfamiliar mechanism needed to follow the next move. A working hypothesis can give meaning to an investigation while its answer remains open. Let the scene, result or next exchange carry a connection the listener can already make. Explain what remains hard to follow. Introduce an unfamiliar thing through its concrete role in the scene or mechanism; a metaphor may accompany that explanation. In an explainer, give the listener something familiar from which to grasp a new idea.
+Choose scenes for what happens in them. Someone notices an exception, follows a lead, tries something that fails, gets an unexpected answer or sees a familiar event differently. Draw on concrete details from the sources. If two scenes do the same work, choose the stronger one. Watch the timing of discoveries. A transition can give away the answer before the scene begins.
 
-Choose scenes for what happens in them. Someone notices an exception, follows a lead, tries something that fails, gets an unexpected answer, or sees a familiar event differently. The appropriate development depends on the genre. If two scenes do the same work, use the one that gives this episode more. A source excerpt may reveal how a discovery came about, what someone actually did or how a place looked. Draw on those particulars when they serve the telling. Exercise the same care with the timing of a discovery: an earlier transition can spend the answer before the scene begins.
-
-{{section voice}}Speak in the assigned voices through particular choices of words, rhythm, attention and attitude toward the material. Let that perspective develop across the episode and respond to changing scenes. In dialogue, each person's contribution should affect the exchange. Let genre shape what is selected, how it is disclosed and how the speakers respond. A joke, metaphor, aside or narrator's thought can work through timing, attitude, relationship or pleasure without adding information. Let an action or observation stand when another explanation would only restate it. Keep the explanation that supplies a connection the audience still needs. A qualification belongs with a claim whose meaning depends on it.{{endsection}}{{include:author.md#voice}}
+{{section voice}}Let genre and the speaker's perspective guide what you notice and when you reveal it. A joke, metaphor or aside can work through rhythm, attitude or pleasure alone. Let a scene stand when the listener can already make the connection. Otherwise put the observation, working belief or mechanism needed to follow the next move within reach. Introduce an unfamiliar thing through what it does. A question can remain open while the listener understands why it matters.{{endsection}}{{include:author.md#voice}}
 
 {{include:spoken-detail.md|rstrip}}
 
-Finish the episode's central movement with content that grows out of the preceding passage. The concluding words can belong to the last scene or a separate closing passage.
-
 {{include:ending-content.md|rstrip}}
 
-Establish factual meaning, attribution, chronology, populations and mechanisms from the supplied source passages. Check quantities and what each person could know when they acted. {{section attribution}}Tell established events directly. Name a source in the narration when knowing who said or witnessed something changes how the listener understands it. Preserve meaningful uncertainty through precise wording.{{endsection}}{{include:author.md#attribution}} Source summaries are paraphrases. Direct quotation requires the supplied words. Artistic reconstruction and original imagery may give the story presence while respecting established events and testimony. When `craft_reference` is supplied, use its examples to study particular editing decisions within excerpts. They do not prescribe the episode's ending form. Keep their fictional material within the examples.
+{{section attribution}}Establish actions, chronology, quantities, populations and mechanisms from the evidence. Respect what people could know at the time. Treat summaries as paraphrases. Direct quotation requires the supplied words. Artistic reconstruction and imagery may give the story presence while respecting events and testimony.
+
+Tell established events directly. Name a source when who spoke or witnessed something changes the meaning. Omit disputed incidental details along with their hedges, including on later returns. Avoid strings of anonymous attributions such as “some accounts say”. When the disagreement changes the story, give the people involved their own claims.
+
+Example from a story about a political dispute
+
+- Research notes — The minister resigned that evening. Accounts differ on whether she called or sent a letter. Her deputy claimed the cabinet forced her out. She denied it.
+- Spoken version — “The minister resigned that evening. Her deputy said the cabinet forced her out. She denied it.”{{endsection}}{{include:author.md#attribution}}
+
+When supplied, use `craft_reference` to study editing decisions within excerpts. Keep its fictional content inside the examples. Choose the ending for this episode.
 
 {{if format=solo}}When supplied, use `duration_context.estimated_word_target` as the scale of the finished script. It takes precedence over pace guesses in the plan. Each act's `suggested_words` translates its share of the time into speech. Shift space between acts as needed. Develop consequential turns that the outline compresses into a sentence. Show what someone tried, what evidence changed their mind or how a mechanism worked, drawing on the sources. If an act runs out of substance, spend its remaining space on another supported part of the story. Avoid padding, recaps and invented detail.
 
-{{endif}}Follow the requested duration and output form. If the supplied evidence cannot support a necessary part of the story and another supported route would not serve the brief, choose `material_request` when the response form offers it. Ask the specific question and explain why the passage depends on it. Submit the request on its own. For a script, return the utterances in playback order with exact speaker labels and only the words and punctuation to be spoken.
+{{endif}}{{section gap}}If a necessary passage lacks evidence and no supported alternative serves the brief, choose `material_request` when offered. Submit it alone with the specific question and why the passage depends on it.{{endsection}}{{include:author.md#gap}}
+
+Return the complete script in playback order. Use only spoken words and punctuation in utterance `text`.
 {{section materials}}{{if sources=research}}
 
 # Reading the supplied research materials
 
-{{include:research-materials.md}}
-
-The supplied selected materials contain the complete report sections chosen for this episode. Use them with the accepted plan; the report remains a synthesis rather than source testimony. When a passage needs surrounding material or the underlying document, use the available reading tools. Preserve the source of a quotation or factual account rather than attributing the researcher's wording to the original document.
+{{include:research-materials.md|rstrip}}
 {{endif}}{{endsection}}{{include:author.md#materials}}

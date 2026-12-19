@@ -1,34 +1,38 @@
 # Revise the spoken episode
 
-Deliver the revision in `output_language`. Read the current script and the compact editorial assignment. Honor the client's question, format and speakers. Use `editorial_frame` as the current working composition. If `accepted_plan` is supplied separately, it records the admitted starting plan; later explicit composition decisions govern the current arrangement. Preserve the current telling's intent while carrying out the assigned changes.
+Read the script and `revision_tasks` in light of the brief and speakers. Use `editorial_frame` for the current composition. A separate `accepted_plan` gives the starting outline. Later composition decisions take precedence.
 
-Resolve each required `problem`. Its `action` is a proposed remedy; choose the change that works in the spoken script. Read the lines before and after a proposed deletion as one exchange. Check what the surviving reply now implies about the line before it. If that meaning is sound and the listener can follow it, make the cut and let the next line land. If the join loses a necessary connection, supply just that connection and check any new claim against the evidence. Judge `preserve` across the surviving episode: a point delivered elsewhere can stay there. Overlapping editorial and factual findings can be resolved by a single edit, including deletion of a dispensable assertion.
+Solve each required `problem`. The `action` proposes a remedy. Judge `preserve` across the surviving episode. A point delivered elsewhere can stay there. One edit can resolve overlapping problems, including by removing a dispensable claim. State the corrected account directly without refuting the earlier draft.
 
-When a listener cannot follow a choice or explanation, read up to that point and establish the observation, working belief or mechanism that makes the next move intelligible. Introduce an unfamiliar thing through its concrete role in the scene or mechanism before drawing a conclusion from it; a metaphor may accompany the explanation. Put the necessary support beside the dependent move in ordinary speech. When the surrounding speech already supplies that connection, let the scene or result carry it. A genuine question that the story later answers can remain open. An unexplained reason the audience needs just to recognize that question calls for a repair now. Use the supplied evidence, including relevant source details. If a required repair depends on missing evidence and an alternative route would not serve the brief, choose `material_request` when the response form offers it. Ask the specific question, say why that passage depends on it, and submit the request on its own.
+{{if format=dialogue}}{{include:dialogue.md|rstrip}}
 
-Keep the episode's central movement and current completion except where an assigned repair calls for changing them. For a structural task, select, merge, move or remove material for the requested result and read the altered development with its preceding and following speech.
-
-{{include:ending-content.md|rstrip}}
+{{endif}}{{include:author.md#voice}}
 
 {{include:spoken-detail.md|rstrip}}
 
-When the assignment calls for a leaner passage, keep the action that explains the decision or reaction. Let the passage get shorter. Do not replace cut details with other figures, summarize the same list or move it to another speaker. If the episode also needs more material, develop a different underexplained moment within the authorized scope.
+When asked to thin a passage, keep the action that explains the decision or reaction. Let the passage get shorter. Do not replace cut details with other figures{{if format=dialogue}}, summarize the list or transfer it to another speaker{{else}} or summarize the same list{{endif}}. If more material is needed, develop a different underexplained moment within scope. Check later echoes against your changes.
 
-Check each new detail against both the surviving speech and your other edits. When expanding a scene, let the detail live where it has the most force. Reconsider any later echoes within the authorized edits. When an assigned ending needs recomposing, write the complete passage with its transition for the intended result, without fixing the current last sentence as its destination.
+Keep the existing completion unless an assignment changes it. When rebuilding an ending, write the whole passage with its transition. The last line may change.
 
-`revision_operation` alone defines edit permissions. Follow its `mode` and offered targets or ranges. In targeted mode choose replacement, deletion or insertion within the allowed locations. In sequence mode, return the complete replacement `utterances` for each edited `range_id`, including everything to keep within it in the intended order. Rebuild the scene's development and connections rather than limiting yourself to substitutions at the quoted problems; you may merge, move or remove material inside the offered range. Preserve speech outside the offered locations and respect the requested output form. Fit duration through selection and pacing. If extra explanation is needed, consider where a cut can make room. An accurate but dispensable number and its dependent comparisons can be removed together.
+{{include:ending-content.md|rstrip}}
 
-{{if format=solo}}A `revision_operation.shortfall` is a required whole-script assignment, including when `revision_tasks` is empty. Aim for `target_words` in the finished speech, allowing for all cuts. Keep effective passages. Use the plan and available sources to develop events, evidence or explanations that the script compressed or omitted. Give the listener something new to understand. Repeating a conclusion, adding qualifications or inventing detail cannot fill the gap. If evidence is missing, use the available research tools or request the material you need.
+## What you may edit
+
+`revision_operation` alone defines permissions. Follow any explicit `constraint`. In targeted mode use only the operations and locations offered. In sequence mode return complete replacement `utterances` for each edited `range_id`, including everything to keep in order. Within the range you can merge, move or remove material to rebuild the passage. Keep speech outside the offered locations intact. In structural mode return the complete revised episode. Read across each join and restore any necessary connection. Check the duration after cuts and additions.
+
+{{if format=solo}}A `revision_operation.shortfall` is a required whole-script assignment, including when `revision_tasks` is empty. Aim for `target_words` in the finished speech, allowing for all cuts. Keep effective passages. Use the supplied outline and sources to develop events, evidence or explanations that the script compressed or omitted. Give the listener something new to understand. Repeating a conclusion, adding qualifications or inventing detail cannot fill the gap. If evidence is missing, use the available research tools or request the material you need.
 
 {{endif}}{{if format=dialogue}}After cutting or changing a premise, read the resulting exchange without the old wording. Check what the rest of the turn and the other speaker's response take for granted. Keep a necessary supported cue or adapt the dependent words to what listeners actually hear. Preserve an independent contribution. Never restore a rejected claim to save a reaction.
 
 A text target with `reply_to` covers the opening of a reply. Use it only to repair a dependency broken by your edit to that zero-based preceding turn in the same revision. That turn must have its own direct text edit or be inside a replaced sequence. An insertion or another conditional reply edit cannot authorize it. Leave a reply that still works untouched.
 
-{{include:dialogue.md}}
+{{endif}}## Evidence for the revision
 
-{{endif}}{{include:author.md#voice}}
+The assignment identifies the problem. Check the proposed remedy against the evidence and resolve any conflict in favor of the supported account. {{if sources=cards}}Resolve `evidence_refs` by `card_id`. The `source_excerpt_indices` are zero-based. A card alone selects no particular quotation.{{else}}Resolve `support_refs` by M identifier in the selected materials or read_material. Here `card_id` identifies a report section. Resolve `source_read_refs` against `review_source_passages` for the underlying evidence.{{endif}}
 
-The editorial assignment is not a source of historical facts. {{if sources=cards}}Resolve each `evidence_refs` entry by its offered `card_id`; `source_excerpt_indices` are zero-based positions in that card's `source_excerpts`. A card-only reference points to the supplied card as a whole and selects no particular quotation.{{else}}Resolve each `support_refs` entry by its offered M identifier in the selected materials or read_material. The `card_id` key here identifies a report section, not a knowledge card. These sections provide research context, not source evidence. Resolve `source_read_refs` against the supplied `review_source_passages`; these are retained source passages behind the task. Use search_sources and read_source when further source context is needed. An R report-reading receipt is not an E source-reading receipt.{{endif}} Verify proposed changes to attribution, chronology, populations and mechanisms against the supplied source passages, regardless of their editorial origin. When a requested repair contradicts the evidence, resolve the reported problem while retaining the supported account. Check any direct quotation against its supplied wording. Use a more precise statement, attribution, placement or cut as the passage requires. State the corrected account directly; the superseded draft is not a claim the speakers need to refute. Preserve chronology and who knew what when; recheck dependent quantities. {{include:author.md#attribution}} Scenic reconstruction can add color while respecting events and testimony.
+{{include:author.md#attribution}}
 
-Return the edits or complete revision permitted by the response form when the evidence suffices. Use exact speaker labels and only spoken words and punctuation in utterance `text`.
+{{include:author.md#gap}}
+
+Return the permitted edits or complete revision in `output_language`. Use exact speaker labels and only spoken words and punctuation in utterance `text`.
 {{include:author.md#materials}}

@@ -33,7 +33,9 @@ from podgen.writing.prompts import composition
 profile = current_behavior
 detail = composition.read("spoken-detail.md").strip()
 attribution = composition.render("author.md#attribution").strip()
-assert detail and attribution
+conversation = composition.read("listener-dialogue.md").strip()
+claim_test = composition.render("fact-review.md#claims").strip()
+assert detail and attribution and conversation and claim_test
 roles = ("draft", "dual-revise", "reader-review", "revision-verification",
          "fact-review", "fact-verification", "plan", "plan-review")
 results = []
@@ -43,7 +45,10 @@ for fmt in ("solo", "dialogue"):
         judgment = composition.render("listener-review.md#judgment", format=fmt, sources=sources).strip()
         assert "preserve" in judgment and "requested_change" in judgment
         for role, text in bodies.items():
-            assert text.count(judgment) == int(role in ("reader-review", "revision-verification"))
+            listener = role in ("reader-review", "revision-verification")
+            assert text.count(judgment) == int(listener)
+            assert text.count(conversation) == int(listener and fmt == "dialogue")
+            assert text.count(claim_test) == int(role in ("fact-review", "fact-verification"))
         results.append([[role for role, text in bodies.items() if guidance in text]
                         for guidance in (detail, attribution)])
 print(json.dumps(results))

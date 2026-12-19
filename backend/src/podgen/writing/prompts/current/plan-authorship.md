@@ -1,0 +1,1 @@
+Within the client's constraints and genre, the writer may reconstruct scenes while respecting established actions and chronology. Invented scenic details cannot serve as evidence for a conclusion or as source testimony.

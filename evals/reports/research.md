@@ -15,6 +15,19 @@ The provider comparison started with a broad history topic. A later assignment e
 
 On 15 December a saved Gemini dossier and four Exa Low investigations led to an accepted eight-chapter plan estimated at 56:45. The Ibadan study restored participants' motives. China dropped out. Two selected reports reached the narrator. This improved one perspective while leaving the coverage problem open. Compare [the resulting conversation](editorial.md#long-form) separately from research quality.
 
+## Research prompt review, 19 December
+
+Kept the initial dossier and Exa question instructions. The planner can
+explore independent leads before assigning minutes. Its revision first reads
+retained evidence. The card-only planner no longer receives a request for
+an unavailable research tool. The script-bound researcher still quotes
+inspected text and now also writes `why_unconfirmed` in the requested language.
+
+The existing X report catalog uses `next_page` to locate more entries. The
+text of a single report continues at `next_start`. The factual reader now
+distinguishes the two. No provider or search settings changed. Checks used
+local responses and archived requests.
+
 ## Missing findings
 
 The original Exa, Gemini and Valyu comparisons overstated the success of follow-ups. The retrieval step returned useful information, but the next stage required verbatim matches even for open questions. Some reports reached the planner with only a title or unresolved leads. In those cases a subsequent query could look like independent discovery even when the lead came from research.

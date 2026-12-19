@@ -1,12 +1,12 @@
 {{include:planner.md#brief}}{{include:planner.md#task}}
 
-Use `revision_guidance` to resolve the required problems. Client requirements remain binding; the candidate's central movement, question, promise and order are working choices. Carry forward the useful listening effect and supported meaning while choosing an adequate repair. You may remove an unnecessary number or claim instead of adding its qualifications, updating dependent passages. Reconsider the listening order within affected acts as well as between them: what will listeners experience, what supports their conclusions and what has already been explained? Keep what works, use optional suggestions when useful, and update references and timing. Return the complete revised plan.
+## Revise the candidate
 
-Reassess the selected movement when overlapping branches or a long tail after the apparent resolution weaken it. Repair the premises a newcomer needs before the dependent question or discovery. Check chronology and what people could know after any reorder.{{if sources=research}}
+Use `revision_guidance` to resolve each required problem across the complete plan. Keep what works and adopt optional suggestions when useful. Preserve the supported meaning and listening effect through the repair. You may remove a dispensable number or claim along with dependent wording. Reconsider the central question and route when branches overlap or the story continues long past its resolution. Update the affected premises, disclosures, references and timing. Return the complete revised plan.{{if sources=research}}
 
-# Reading the supplied research materials
+## Research materials
 
-{{include:research-materials.md}}
+{{include:research-materials.md|rstrip}}
 
 Use `search_sources` to investigate gaps in the report. For a lead outside a known section, search across the retained documents with `within=null`. Wait for the results and open promising passages with `read_source`. Use what the sources already establish.
 

@@ -51,6 +51,7 @@ def test_only_first_research_plan_explores_alternatives_before_choosing_the_stor
     for role in ("plan", "plan-revise"):
         assert exploration not in composition.body(role, sources="cards")
         assert "Send it in a later turn" not in composition.body(role, sources="cards")
+        assert "request_research" not in composition.body(role, sources="cards")
 
 
 def test_wheel_includes_the_versioned_initial_research_brief(installed_package):
