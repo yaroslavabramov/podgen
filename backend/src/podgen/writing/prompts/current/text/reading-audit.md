@@ -34,8 +34,16 @@ Grounds for this decision at its recorded contextual scope.
 Separately authored compact account of this decision for reviewer memory, at most 1600 characters. Full meaning and rationale remain in the complete audit.
 {{endsection}}
 
-{{section finding_links}}
-Links from every current finding index to the current decisions establishing it.
+{{section finding_links.reader}}
+Use each zero-based finding index once. Link the judgments that establish its specific problem. Every needs_change judgment must appear in a link. An unchecked judgment alone requires no finding.
+{{endsection}}
+
+{{section finding_links.fact}}
+Link every finding to its current decisions, including confirmed decisions on recheck. Every contradicted or unsupported claim must link to an important or blocking repair.
+{{endsection}}
+
+{{section recommendation.fact}}
+Keep requires complete checks and no required repairs. Revise when a supported correction or cut is possible. Use needs_material only for a blocking evidence gap.
 {{endsection}}
 
 {{section assignment_results}}
@@ -146,7 +154,7 @@ Exact offered evidence alias: current B evidence or successful E reads, or retai
 Informed assessment with factual evidence and remit supplied.
 {{endsection}}
 
-{{section reading_mode.not-fact}}
+{{section reading_mode.reader}}
 Script-only for the initial cold reading; informed when previous review context is supplied.
 {{endsection}}
 
@@ -154,7 +162,7 @@ Script-only for the initial cold reading; informed when previous review context 
 The factual account this episode conveys at its contextual scope. Individual checks are recorded in audit.
 {{endsection}}
 
-{{section listener_answer.not-fact}}
+{{section listener_answer.reader}}
 The understanding listeners develop as the spoken episode unfolds.
 {{endsection}}
 
@@ -162,7 +170,7 @@ The understanding listeners develop as the spoken episode unfolds.
 Unresolved evidential boundaries affecting the recorded contextual judgments; not a list of spoken qualifications.
 {{endsection}}
 
-{{section important_limits.not-fact}}
+{{section important_limits.reader}}
 Limits in the current speech that materially affect this listening experience.
 {{endsection}}
 
@@ -170,7 +178,7 @@ Limits in the current speech that materially affect this listening experience.
 Complete contextual factual assessment of this version, including positive decisions and unchecked work.
 {{endsection}}
 
-{{section audit.not-fact}}
+{{section audit.reader}}
 Complete judgment of this telling, including its cumulative voice, successful passages, defects and unchecked work.
 {{endsection}}
 
@@ -190,8 +198,12 @@ Decisions on actual passages and their contribution to the whole telling, includ
 Factual, causal, chronological or generalizing relations assessed by this check.
 {{endsection}}
 
-{{section verdict}}
-Supported, contradicted, still unsupported after checking, or unchecked at the recorded contextual scope.
+{{section verdict.checked}}
+Use supported when the evidence establishes the contextual claim and contradicted when it establishes an incompatible account. Cite at least one relevant source.
+{{endsection}}
+
+{{section verdict.unresolved}}
+Use unsupported after an inconclusive evidence check and unchecked for unfinished work. Neither establishes falsity or permits keep.
 {{endsection}}
 
 {{section source_refs}}
@@ -218,7 +230,7 @@ Whether this area was reviewed, remains unchecked or does not apply to this acco
 Current decisions recording this area. For reviewed status, at least one linked decision must have a verdict other than unchecked and contain the matching claim type: factual_accuracy maps to factual, causality to causal, chronology to chronological, and generalization to generalization.
 {{endsection}}
 
-{{section decision_ids.not-fact}}
+{{section decision_ids.reader}}
 Current decisions recording this area. For reviewed status, at least one linked decision must have a verdict other than unchecked and include this area's aspect in its aspects list.
 {{endsection}}
 
@@ -291,9 +303,6 @@ Local includes multiple independent pinpoint repairs at any distance; whole_epis
 
 {{section SequenceAssessment.sequence_ranges}}
 Explicit editable sequences; do not infer their boundaries from scattered findings. Text outside them remains protected except separately addressed local repairs.
-{{endsection}}
-{{section finding_links.consistency_addendum}}
- Every current reader needs_change or fact contradicted or unsupported decision must be linked to an actual finding. Choose priority and recommendation using the existing rules of your role; optional may accompany keep; important or blocking findings require revision. An unchecked decision does not automatically require a finding or a mandatory repair.
 {{endsection}}
 {{section update_reason}}
 The previous supported verdict had no evidence reference and remains unchecked. Reassess any factual assertion with evidence. If the passage makes no factual claim, retire the decision with grounds and account for the passage in coverage.

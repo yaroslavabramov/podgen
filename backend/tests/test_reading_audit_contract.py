@@ -15,6 +15,22 @@ from podgen.writing.roles import WriteOutput
 from tests.reading_audit_cases import SCRIPT, recheck_context, report
 
 
+@pytest.mark.parametrize("suffix", ["", "-1"])
+def test_review_form_explains_only_applicable_verdicts(suffix):
+    reader = schema("reader-review" + suffix)
+    reader_links = reader["properties"]["finding_links"]["description"]
+    assert "needs_change" in reader_links
+    assert "contradicted" not in reader_links
+    fact = schema("fact-review" + suffix)
+    assert "needs_change" not in fact["properties"]["finding_links"]["description"]
+    for name, other in (("ClaimCheck", "UnresolvedClaimCheck"), ("UnresolvedClaimCheck", "ClaimCheck")):
+        verdict = fact["$defs"][name]["properties"]["verdict"]
+        excluded = fact["$defs"][other]["properties"]["verdict"]["enum"]
+        explained = verdict["description"].lower().split()
+        assert set(verdict["enum"]).issubset(explained)
+        assert set(excluded).isdisjoint(explained)
+
+
 @pytest.mark.parametrize("fact", [False, True])
 def test_full_first_audit_and_recheck_keep_raw_reason_and_separate_compact_memory(fact):
     for context in (initial_context(fact=fact), recheck_context(fact=fact)):

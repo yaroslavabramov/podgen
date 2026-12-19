@@ -58,10 +58,14 @@ def require_evidence_schema(schema):
     unresolved["title"] = "UnresolvedClaimCheck"
     # Distinct opening keys let a structured decoder select a branch immediately.
     fields = unresolved["properties"]
-    fields["verdict"]["enum"] = ["unchecked", "unsupported"]
+    fields["verdict"].update(
+        enum=["unchecked", "unsupported"], description=prompt_text("reading-audit", "verdict.unresolved")
+    )
     unresolved["properties"] = {"verdict": fields.pop("verdict"), **fields}
     unresolved["required"] = list(unresolved["properties"])
-    verdict["properties"]["verdict"]["enum"] = ["supported", "contradicted"]
+    verdict["properties"]["verdict"].update(
+        enum=["supported", "contradicted"], description=prompt_text("reading-audit", "verdict.checked")
+    )
     verdict["properties"]["source_refs"]["minItems"] = 1
     definitions["UnresolvedClaimCheck"] = unresolved
     items = definitions["FactAudit"]["properties"]["claim_checks"]

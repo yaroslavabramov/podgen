@@ -31,28 +31,3 @@ class ChangedDecision(DecisionDisposition):
 class FactRecheck(AuditedFact):
     retained_confirmation: RetainedConfirmation
     previous_dispositions: list[ChangedDecision]
-
-
-def schema():
-    from .consistency import describe
-    from .descriptions import DEFINITIONS, describe_fact
-
-    result = FactRecheck.model_json_schema()
-    describe_fact(result)
-    for key, description in DEFINITIONS["DecisionDisposition"].items():
-        result["$defs"]["ChangedDecision"]["properties"][key]["description"] = description
-    describe(result)
-    result["properties"]["previous_dispositions"]["description"] = prompt_text(
-        "reading-recheck", "previous_dispositions"
-    )
-    result["$defs"]["ChangedDecision"]["properties"]["disposition"]["description"] = prompt_text(
-        "reading-recheck", "ChangedDecision.disposition"
-    )
-    result["$defs"]["FactAudit"]["properties"]["claim_checks"]["description"] = prompt_text(
-        "reading-recheck", "FactAudit.claim_checks"
-    )
-    result["$defs"]["FactAudit"]["description"] = prompt_text("reading-recheck", "FactAudit")
-    result["properties"]["finding_links"]["description"] += prompt_text(
-        "reading-recheck", "finding_links.recheck_addendum"
-    )
-    return result

@@ -22,9 +22,6 @@ Only new or explicitly reassessed current decisions. Do not rewrite unchanged de
 Full current coverage and factual judgment, with only new or reassessed claim rows. The other prior decisions are confirmed once and retained by the backend.
 {{endsection}}
 
-{{section finding_links.recheck_addendum}}
- Current decision IDs include confirmed previous decisions as well as the new or reassessed rows supplied here.
-{{endsection}}
 {{section reason}}
 Confirmed with the unchanged contextual decision and its exact retained evidence.
 {{endsection}}

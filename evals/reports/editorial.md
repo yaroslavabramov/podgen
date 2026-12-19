@@ -466,3 +466,19 @@ scripts no longer pin an unused copy. Cast defaults are in the prompt resources.
 The default role and register are in English. Custom character text and speaker
 IDs survive unchanged. A PostgreSQL episode with a scripted provider checked
 the actual audience, host-free planning and assembly.
+
+### Audit form wording, 19 December
+
+The reader's finding links mentioned factual verdicts unavailable in its form.
+The fact checker inherited that instruction before overwriting it. The second
+fact check also overwrote descriptions intended for a full initial audit.
+Describe each role's final fields directly and give the two factual verdict
+branches their own evidence instructions. Validation and the link repair
+boundary stay unchanged.
+
+Compared 59 schema snapshots with `7518c280`. All differences were descriptions.
+The rejected 140-turn review reproduced the missing D6 and D14 links. Applying
+the archived link reply reproduced the saved correction with all seven findings
+unchanged. The corrected reading, two later dialogue readings and two Louvre
+readings passed schema and audit validation. Three saved fact responses passed
+the current response schemas. No model was called.

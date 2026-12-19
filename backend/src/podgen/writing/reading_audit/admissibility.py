@@ -5,7 +5,6 @@ claim and evidential judgment; archived reports keep their original semantics.
 """
 
 from podgen.domain.errors import ContractError
-from podgen.writing.prompts.text import text as prompt_text
 
 
 def validate(output):
@@ -45,24 +44,3 @@ def validate_retained(output, context):
         after = {(ref["from_review"], ref["evidence_id"]) for row in successors for ref in row["source_refs"]}
         if not before <= after:
             raise ContractError("audit_retained_evidence_missing")
-
-
-def describe(schema):
-    if "FactAudit" not in schema.get("$defs", {}):
-        return
-    props, definitions = schema["properties"], schema["$defs"]
-    props["finding_links"]["description"] = prompt_text("fact-admissibility", "finding_links")
-    props["recommendation"]["description"] = prompt_text("fact-admissibility", "recommendation")
-    definitions["ClaimCheck"]["properties"]["contextual_meaning"]["description"] += prompt_text(
-        "fact-admissibility", "ClaimCheck.contextual_meaning.addendum"
-    )
-    definitions["ClaimCheck"]["properties"]["verdict"]["description"] += prompt_text(
-        "fact-admissibility", "ClaimCheck.verdict.addendum"
-    )
-    disposition = definitions.get("DecisionDisposition", definitions.get("ChangedDecision"))
-    disposition["properties"]["disposition"]["description"] += prompt_text(
-        "fact-admissibility", "disposition.addendum"
-    )
-    definitions["LateFinding"]["properties"]["grounds"]["description"] += prompt_text(
-        "fact-admissibility", "LateFinding.grounds.addendum"
-    )

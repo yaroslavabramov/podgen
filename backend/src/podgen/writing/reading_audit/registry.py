@@ -19,32 +19,22 @@ def model(stage):
         from .recheck_schema import FactRecheck
 
         return FactRecheck
-    if stage == "fact-review" or stage.startswith("fact-review-"):
-        return AuditedFact
-    if stage == "reader-review" or stage.startswith("reader-review-"):
-        return AuditedReader
-    raise ContractError("unknown_reading_audit_role")
+    return admitted_model(stage)
 
 
 def schema(stage):
-    if stage.startswith("fact-review-"):
-        from .recheck_schema import schema as recheck_schema
+    from .descriptions import describe_fact, describe_reader
+    from .uncited import require_evidence_schema
 
-        result = recheck_schema()
+    form = model(stage)
+    result = form.model_json_schema()
+    if form is AuditedReader:
+        describe_reader(result)
+        # Generate the relation only after both sides have been written.
+        properties = result["properties"]
+        properties["finding_links"] = properties.pop("finding_links")
+        result["required"] = [key for key in properties if key in result["required"]]
     else:
-        from .consistency import describe
-        from .descriptions import describe_fact, describe_reader
-
-        result = model(stage).model_json_schema()
-        (describe_fact if model(stage) is AuditedFact else describe_reader)(result)
-        describe(result)
-        if model(stage) is AuditedReader:
-            # Generate the relation only after both sides have been written.
-            properties = result["properties"]
-            properties["finding_links"] = properties.pop("finding_links")
-            result["required"] = [key for key in properties if key in result["required"]]
-    if stage.startswith("fact-review"):
-        from .uncited import require_evidence_schema
-
+        describe_fact(result, recheck=form is not AuditedFact)
         require_evidence_schema(result)
     return result
