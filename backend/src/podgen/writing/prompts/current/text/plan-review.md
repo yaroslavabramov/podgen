@@ -21,3 +21,15 @@ What this addressed choice contributes to the story and listening experience; wo
 {{section observation}}
 Specific effect of this choice on the story the listener would receive, whether or not its facts are correct.
 {{endsection}}
+
+{{section listener_answer}}
+The listening experience enabled by the selected plan: opening premises, developments, disclosures, chronology and ending.
+{{endsection}}
+
+{{section findings}}
+Addressed defects and optional improvements in the proposed telling, with the changes they need. May be empty.
+{{endsection}}
+
+{{section requested_change}}
+Concrete change to the addressed plan passage, its intended listening effect and any dependent passages to change together.
+{{endsection}}

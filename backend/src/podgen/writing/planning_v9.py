@@ -20,19 +20,3 @@ class PlanProposalV9(PlanProposal):
 
 class PlanningOutputV9(PlanningOutput):
     plan: PlanProposalV9 | None = Field(description=prompt_text("planning", "PlanningOutputV9.plan"))
-
-
-def describe_plan(schema):
-    from .planning_descriptions import STORY_DESCRIPTIONS
-
-    definitions = schema["$defs"]
-    for name, fields in STORY_DESCRIPTIONS.items():
-        node = definitions["PlanProposalV9" if name == "PlanProposal" else name]
-        for field, description in fields.items():
-            node["properties"][field]["description"] = description
-    definitions["PlanningAct"]["properties"]["prerequisite_concepts"]["description"] = prompt_text(
-        "planning", "PlanningAct.prerequisite_concepts"
-    )
-    definitions["PlanProposalV9"]["properties"]["main_question"]["description"] = prompt_text(
-        "planning", "main_question"
-    )

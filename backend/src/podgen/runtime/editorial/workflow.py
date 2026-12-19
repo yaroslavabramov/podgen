@@ -6,17 +6,16 @@ from pydantic import ValidationError
 
 from podgen.domain.canonical import load_unique_json as load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.writing import ending_guidance, plan_editing
+from podgen.writing import plan_editing
 from podgen.writing.model_policy import BASES as BASES
 from podgen.writing.model_policy import base_stage as base_stage
 from podgen.writing.model_references import bind_schema
 from podgen.writing.plan_editing import contract
 from podgen.writing.plan_review_descriptions import describe_plan_review
+from podgen.writing.planning_descriptions import describe_plan
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_schema import planning_schema
-from podgen.writing.planning_v9 import describe_plan
 from podgen.writing.planning_versions import planning_model
-from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.reading_audit.registry import model as audit_model
 from podgen.writing.reading_audit.registry import schema as audit_schema
 from podgen.writing.research_materials.schemas import adapt
@@ -192,22 +191,11 @@ def response_schema(stage):
 
     if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_schema(stage)
-    schema = output_model(stage).model_json_schema()
-    schema = planning_schema(schema)
-    definitions = schema.get("$defs", {})
-    if "PlanningAct" in definitions:
-        definitions["PlanningAct"]["properties"]["act_id"]["description"] = prompt_text(
-            "planning", "PlanningAct.act_id"
-        )
-    if "PlanningHostFunction" in definitions:
-        definitions["PlanningHostFunction"]["properties"]["speaker_id"]["description"] = prompt_text(
-            "planning", "PlanningHostFunction.speaker_id"
-        )
+    schema = planning_schema(output_model(stage).model_json_schema())
     if stage in ("plan", "plan-revise"):
         describe_plan(schema)
     if stage.startswith("plan-review"):
         describe_plan_review(schema)
-    ending_guidance.describe(schema, stage)
     return schema
 
 

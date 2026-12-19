@@ -1,27 +1,3 @@
-{{section planner.last_moment}}
-Selected ending content for the writer; composition and spoken wording remain the writer's task.
-{{endsection}}
-
-{{section planner.why_end_here}}
-Why this content fits the whole story and what listeners already understand from the preceding passage.
-{{endsection}}
-
-{{section planner.promises_to_close}}
-Questions answered during the episode; their answers need not be repeated in the ending.
-{{endsection}}
-
-{{section plan_review.listener_answer}}
-The listening experience enabled by the selected plan: opening premises, developments, disclosures, chronology and ending.
-{{endsection}}
-
-{{section plan_review.findings}}
-Addressed defects and optional improvements in the proposed telling, with the changes they need. May be empty.
-{{endsection}}
-
-{{section plan_review.requested_change}}
-Concrete change to the addressed plan passage, its intended listening effect and any dependent passages to change together.
-{{endsection}}
-
 {{section reader.findings}}
 Anchored defects and optional improvements in the actual spoken text, at the required repair scale. May be empty.
 {{endsection}}
