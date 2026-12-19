@@ -78,7 +78,7 @@ def source_links(mapping, materials):
                     title=title,
                     availability=status,
                     **(dict(resolved_url=resolved) if resolved else {}),
-                    open=dict(tool="read_source", source_id=identity, start=0, end=None),
+                    open=dict(tool="read_source", ref=identity),
                 )
             )
         else:
@@ -119,8 +119,8 @@ def passage_sources(text, mapping):
     ][:6]
 
 
-def reading_links(result_id, start, end):
+def reading_links(result_id):
     return dict(
-        read_report=dict(tool="read_research_result", result_id=result_id, start=start, end=end),
+        read_report=dict(tool="read_research_result", ref=result_id),
         source_catalog=dict(tool="list_research_sources", result_id=result_id, offset=0, version=None),
     )

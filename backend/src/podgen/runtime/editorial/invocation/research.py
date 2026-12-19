@@ -18,7 +18,8 @@ from podgen.persistence.private_journal.contracts import operation_id
 from podgen.runtime.editorial.attempts import MaterialPending, resume_lineage
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.editorial.journal import from_record, project
-from podgen.runtime.models import research_window, web_search
+from podgen.runtime.models import reading_view, research_window, web_search
+from podgen.runtime.models.read_navigation import ReadingLinks
 from podgen.runtime.models.research_binding import structured_call as structured_call
 from podgen.runtime.models.research_binding import structured_requests as structured_requests
 from podgen.runtime.models.research_cache_layout import mark_turn
@@ -139,7 +140,7 @@ class ResearchContext:
                 checkpoint=saved["data"]["result"]["checkpoint"],
                 resume_state=args["resume_state"],
                 receipt_ids=args["receipt_ids"],
-                full_working_state=dict(tool="read_work_history", kind="tool_result", index=index),
+                full_working_state=dict(tool="read_work_history", kind="tool_result", index=index, page=1),
                 archived_conversations=dict(tool="list_work_history", offset=0),
             )
         )
@@ -204,6 +205,7 @@ def parse_tool_calls(response, *, web_search=False):
 
 def execute_tool(journal, root, corpus, contract, call, index, step, guard, history):
     turn = step["turn_index"]
+    page_size = contract.get("default_read_chars", 2400)
     saved = history.for_call("source_tool_result", index)
     if saved:
         data = saved[0]["data"]
@@ -214,7 +216,8 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
         ):
             raise Conflict("source_tool_call_changed")
         projection = getattr(corpus, "model_result", None)
-        return projection(data["name"], data["result"]) if projection else data["result"]
+        visible, _ = reading_view.project(data["name"], data["result"], index, page_size)
+        return projection(data["name"], visible) if projection else visible
     try:
         arguments = load_unique_json(call["arguments"])
     except ValueError:
@@ -267,16 +270,21 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
             from podgen.retrieval import RetrievalUnavailable
 
             try:
-                result = execute(
-                    call["name"],
-                    arguments,
-                    read_id=data["read_id"],
-                    max_read_chars=contract.get("max_read_chars", 2400),
-                    **(
-                        {"default_read_chars": contract["default_read_chars"]}
-                        if "default_read_chars" in contract
-                        else {}
-                    ),
+                resolved = history.reading.resolve(call["name"], arguments, turn)
+                result = (
+                    dict(error="unknown_read_reference")
+                    if resolved is None
+                    else execute(
+                        call["name"],
+                        resolved,
+                        read_id=data["read_id"],
+                        max_read_chars=contract.get("max_read_chars", 2400),
+                        **(
+                            {"default_read_chars": contract["default_read_chars"]}
+                            if "default_read_chars" in contract
+                            else {}
+                        ),
+                    )
                 )
             except RetrievalUnavailable as error:
                 # Keep the physical response and unfinished tool intent resumable; never re-submit it.
@@ -326,6 +334,7 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
     json.dumps(result, ensure_ascii=False, allow_nan=False)
     from podgen.runtime.models.tool_result_publication import prepare_result
 
+    visible, links = reading_view.project(call["name"], result, index, page_size)
     phase, _ = prepare_result(
         journal,
         root,
@@ -333,12 +342,13 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
         result,
         history=history,
         diagnostics=diagnostics,
+        reading_links=links,
         record_call=not durable_intent and not intents,
         search_delivery=getattr(corpus, "last_search_delivery", None),
     )
     phase.commit()
     projection = getattr(corpus, "model_result", None)
-    return projection(call["name"], result) if projection else result
+    return projection(call["name"], visible) if projection else visible
 
 
 class RecordView:
@@ -361,7 +371,8 @@ class RecordView:
 
 
 class ResearchHistory:
-    def __init__(self, journal, root, *, first=False):
+    def __init__(self, journal, root, *, first=False, request=None):
+        self.reading = ReadingLinks(request)
         self.journal, self.root = journal, root
         self.references = defaultdict(list)
         self.calls = {}
@@ -419,6 +430,7 @@ class ResearchHistory:
             self.next_call_index = max(self.next_call_index, position + 1)
             self.calls[kind, data["call_index"]] = ref
             if kind == "source_tool_result":
+                self.reading.remember(data)
                 self.result_metadata.append(entry)
                 self.entries.append(("tool_result", data["call_index"]))
                 for identity, preview in data.get("shown_search_passages", ()):
@@ -583,7 +595,8 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
     fresh = journal.execution.take_first_start(root)
     first = fresh is not None
     with journal.read_operation():
-        history = ResearchHistory(journal, root, first=first)
+        original, original_record = fresh if first else journal.request_snapshot(root)
+        history = ResearchHistory(journal, root, first=first, request=original_record)
         start_turn, prefix_receipts = resume_lineage(
             journal, history.ancestors, receipt_metadata=history.result_metadata
         )
@@ -592,7 +605,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         )
 
         search_enabled = quick_search(contract, root["stage"], profile.provider)
-        original, original_record = fresh if first else journal.request_snapshot(root)
         task = original if len(history.ancestors) == 1 else journal.request(history.ancestors[0])
         turns = ModelTurns(
             gateway,

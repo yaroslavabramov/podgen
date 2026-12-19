@@ -90,7 +90,7 @@ def test_real_tool_loop_submit_and_resume_keep_exact_results(monkeypatch, provid
                         type="tool_use",
                         id=f"call_{turn}",
                         name="read_source",
-                        input=dict(source_id="S1", start=0, end=4000),
+                        input=dict(ref="S1"),
                     ),
                 ]
                 if turn < 5

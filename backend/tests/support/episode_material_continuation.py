@@ -105,7 +105,7 @@ class LineModel:
                 type="function_call",
                 call_id="read-article",
                 name="read_url",
-                arguments=json.dumps(dict(url="https://example.com/article", start=0)),
+                arguments=json.dumps(dict(ref="https://example.com/article")),
             )
             return dict(id="line_1", status="completed", output=[call], usage=usage)
         found = [

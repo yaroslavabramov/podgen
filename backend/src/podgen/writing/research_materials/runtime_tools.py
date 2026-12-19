@@ -61,14 +61,11 @@ class WorkingState(Arguments):
 class HistoryRead(Arguments):
     kind: Literal["tool_result", "conversation"]
     index: int = Field(ge=0)
-    start: int = Field(ge=0)
-    end: int | None
+    page: int = Field(ge=1, description=prompt_text("research-tools", "HistoryRead.page"))
 
 
 class ResearchRead(Arguments):
-    result_id: str = Field(description=prompt_text("research-tools", "ResearchRead.result_id"))
-    start: int = Field(ge=0)
-    end: int | None
+    ref: str = Field(description=prompt_text("research-tools", "ResearchRead.ref"))
 
 
 class ResearchSelection(Arguments):

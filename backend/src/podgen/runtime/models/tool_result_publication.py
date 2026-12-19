@@ -9,7 +9,16 @@ def bind_material_result(journal, root, name, result):
 
 
 def prepare_result(
-    journal, root, data, result, *, history=None, diagnostics=None, record_call=False, search_delivery=None
+    journal,
+    root,
+    data,
+    result,
+    *,
+    history=None,
+    diagnostics=None,
+    record_call=False,
+    search_delivery=None,
+    reading_links=None,
 ):
     bind_material_result(journal, root, data["name"], result)
     phase = journal.publication(root)
@@ -20,6 +29,8 @@ def prepare_result(
     if record_call:
         phase.event("source_tool_call", data=data, history=history)
     record = dict(data, result=result)
+    if reading_links:
+        record["reading_links"] = reading_links
     if data["name"] == "search_sources" and search_delivery is not None:
         record["search_delivery_identity"] = search_delivery
     result_ref = phase.event("source_tool_result", data=record, history=history)

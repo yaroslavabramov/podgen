@@ -83,7 +83,7 @@ def test_admission_catalog_paging_and_original_evidence(repo, scope, producer, m
         )
     )
     old = create()
-    assert old["version"] == "frozen-corpus-tools/4" and not applies("plan", old)
+    assert old["version"] == "frozen-corpus-tools/5" and not applies("plan", old)
     manifest = {KEY: pin(m), "source_tool_contract": contract}
     validate(m, manifest)
     with pytest.raises(ContractError):
@@ -123,7 +123,7 @@ def test_report_tool_receipt_replays_without_reading_again(repo, scope, producer
     call = dict(
         call_id="material-1",
         name="read_material",
-        arguments=json.dumps(dict(material_id="M1", start=0, end=4000, context=True)),
+        arguments=json.dumps(dict(ref="M1", context=True)),
     )
     from podgen.runtime.models.contracts import WireReply
 

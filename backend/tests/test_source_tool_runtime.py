@@ -84,7 +84,7 @@ def test_anthropic_real_wire_preserves_signed_blocks_and_native_results(monkeypa
     signed = [
         dict(type="thinking", thinking="Private reasoning", signature="signature"),
         dict(type="redacted_thinking", data="opaque"),
-        dict(type="tool_use", id="tool_1", name="read_source", input=dict(source_id="S1", start=0, end=4000)),
+        dict(type="tool_use", id="tool_1", name="read_source", input=dict(ref="S1")),
     ]
     submitted = []
 

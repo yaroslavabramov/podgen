@@ -8,7 +8,7 @@ from . import runtime_tools as args
 from .tools import ReadMaterial
 
 KEY = "tool_instructions"
-VERSION = "research-tool-instructions/2"
+VERSION = "research-tool-instructions/3"
 
 # The retrieval capability is independent of which documents a role can see.
 SEARCH = prompt_text("research-tools", "search")
@@ -16,7 +16,6 @@ PAGING = prompt_text("research-tools", "paging")
 REPEATS = prompt_text("research-tools", "repeats")
 WITHIN = prompt_text("research-tools", "within")
 REPORT_SCOPE = prompt_text("research-tools", "within.report_scope")
-PAGE_END = prompt_text("research-tools", "page_end")
 
 
 def search(*, policy, reports, repeated):
@@ -40,7 +39,6 @@ def readers(*, reports):
         "read_source",
         Read,
         prompt_text("research-tools", "read_source"),
-        source_id=prompt_text("research-tools", "source_id"),
     )
     if reports:
         yield function(
@@ -108,16 +106,12 @@ def navigation(*, reports, batched):
         "read_work_history",
         args.HistoryRead,
         prompt_text("research-tools", "read_work_history").format(receipts=receipts),
-        start=prompt_text("research-tools", "start"),
-        end=PAGE_END,
     )
     if reports:
         yield function(
             "read_research_result",
             args.ResearchRead,
             prompt_text("research-tools", "read_research_result"),
-            start=prompt_text("research-tools", "start"),
-            end=PAGE_END,
         )
 
 

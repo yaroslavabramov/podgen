@@ -26,20 +26,39 @@ class ResearchProvider:
         )
         turn = int(body["metadata"].get("podgen_source_turn", 0))
         reads = bool(body.get("tools")) and (stage.startswith("plan") or stage == "fact-review")
-        if reads and turn == 0:
+        if (
+            stage == "fact-review-1"
+            and turn == 0
+            and any("read_source" in row for row in data["audit_context"]["previous_evidence"])
+        ):
+            action = next(
+                row["read_source"]
+                for row in data["audit_context"]["previous_evidence"]
+                if "read_source" in row
+            )
+            output = [
+                dict(
+                    type="function_call",
+                    name=action["tool"],
+                    call_id="reopen",
+                    arguments=json.dumps(dict(ref=action["ref"])),
+                    status="completed",
+                )
+            ]
+        elif reads and turn == 0:
             output = [
                 dict(
                     type="function_call",
                     call_id=f"{stage}_report",
                     name="read_material",
-                    arguments=json.dumps(dict(material_id="M1", start=0, end=500, context=True)),
+                    arguments=json.dumps(dict(ref="M1", context=True)),
                     status="completed",
                 ),
                 dict(
                     type="function_call",
                     call_id=f"{stage}_source",
                     name="read_source",
-                    arguments=json.dumps(dict(source_id="S11", start=0, end=150)),
+                    arguments=json.dumps(dict(ref="S11")),
                     status="completed",
                 ),
             ]

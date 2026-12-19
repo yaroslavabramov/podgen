@@ -6,7 +6,7 @@ from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.writing.research_materials.runtime_tools import REPORT_SELECTION_STAGES
 
-from . import research_history_view, search_argument_errors
+from . import reading_view, research_history_view, search_argument_errors
 from .research_history_view import text_page
 
 CATALOG_PAGE = 6
@@ -130,7 +130,7 @@ class ResearchTools:
                         entry.update(
                             {
                                 key: passage[key]
-                                for key in ("read_id", "source_id", "material_id", "start", "end")
+                                for key in ("read_id", "source_id", "material_id")
                                 if key in passage
                             }
                         )
@@ -147,10 +147,13 @@ class ResearchTools:
                 if not saved:
                     return dict(error="unknown_work_history_entry")
                 data = saved[0]["data"]
+                visible, _ = reading_view.project(
+                    data["name"], data["result"], args["index"], research_history_view.PAGE
+                )
                 text = research_history_view.encoded(
                     dict(
                         research_history_view.tool_result(data),
-                        result=self.model_result(data["name"], data["result"]),
+                        result=self.model_result(data["name"], visible),
                     )
                 )
             elif args["kind"] == "conversation":
@@ -165,10 +168,17 @@ class ResearchTools:
                 text = self.journal.text_blob(ref, blob)
             else:
                 return dict(error="unknown_work_history_kind")
-            from .fact_navigation import history_page
-
-            page = (history_page if self.fact_navigation else text_page)(text, args["start"], args["end"])
-            return dict(kind=args["kind"], index=args["index"], **page)
+            page = args["page"]
+            first = (page - 1) * research_history_view.PAGE
+            if first >= len(text):
+                return dict(error="invalid_history_page", retry=dict(args, page=1))
+            end = first + research_history_view.PAGE
+            return dict(
+                kind=args["kind"],
+                index=args["index"],
+                text=text[first:end],
+                next_page=page + 1 if end < len(text) else None,
+            )
         if name == "read_research_result":
             from podgen.writing.research_materials.report_reading import read
 

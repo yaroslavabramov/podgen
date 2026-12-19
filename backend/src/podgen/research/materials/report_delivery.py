@@ -50,7 +50,7 @@ def resolve(resolver, store, child, arguments, guard):
             title=report.title,
             report_excerpt=dict(text=text[start:end], start=start, end=end),
             sources=passage_sources(text[start:end], view),
-            **reading_links(report.source_id, start, end),
+            **reading_links(report.source_id),
             relationship="research_context_not_primary_source_evidence",
             next_action=research_text("materials", "report_excerpt.next_action"),
         ),

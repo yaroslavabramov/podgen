@@ -142,7 +142,7 @@ def test_reading_pages_and_source_navigation_only_for_new_admission(monkeypatch)
     assert page["material_passage"]["read_id"] == "R9"
     assert page["material_passage"]["text"] == text[:9600]
     assert page["next_start"] == 9600
-    assert page["sources"][0]["open"]["source_id"] == "S11"
+    assert page["sources"][0]["open"]["ref"] == "S11"
     second = proxy.execute("read_research_result", dict(args, start=9600), read_id="E10")
     assert page["material_passage"]["text"] + second["material_passage"]["text"] == text
     assert second["sources"] == []

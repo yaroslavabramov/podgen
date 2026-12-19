@@ -141,9 +141,31 @@ open search hits at `read_start` from the role. Both recent runs still
 had it in the tool description. Neither the edit nor this passage can
 be identified as the cause of the refusal.
 
-Keep independent calls together. The proposed change is to clarify when
-a position depends on a pending search. No change to prompts or tools
-and no new generation in this audit.
+### Reading by reference, 20 December
+
+The source reader now accepts one reference. An S identifier opens the
+beginning. A search returns links to matching passages. A read can offer
+links to adjoining text. A recheck can reopen an exact retained H passage.
+A link issued by a parallel search cannot be used until the following turn.
+The journal retains exact positions and evidence receipts across restarts.
+Report sections, supplemental reports and URL reads also use links. Work
+history uses pages. Independent calls can still run together.
+
+Rebuilt the first planner request from the same Gemini input as
+`dcb9c71b`. Only four reading tools and the run, invocation and turn IDs
+changed. Offline replay of that run and the 18 previous plans checked
+189 search responses. All 1,116 ranked hits kept their preview and mapped
+to the original document and suggested reading position. All six Aquinas
+previews matched the saved source text from 14 December. The first link
+opens at 54,542. Local provider doubles exercised replay, rejected guessed
+links, adjacent pages and the fact recheck. No prompt overrides, manual
+output edits, paid calls or new plan. The refusal remains unexplained.
+
+The research reader keeps its 9,600-character default page. Of the 655
+earlier reads, 339 specified an end. Holding all old starts fixed and
+taking a default page each time would return 5,119,549 characters instead
+of 3,944,988 (+29.8%). This isolates page size. Actual link choices,
+follow-up reads and cost need a live comparison.
 
 ## Missing findings
 

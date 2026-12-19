@@ -8,6 +8,7 @@ from uuid import UUID, uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
+from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.research.hosted.journal import ResearchJournal
 
 KEY = "research_request_contract"
@@ -17,7 +18,7 @@ VERSION = "bound-research-orders/1"
 def policy(manifest):
     value = manifest.get(KEY)
     if value is not None and (
-        value != VERSION or manifest.get("source_tool_contract", {}).get("version") != "frozen-corpus-tools/8"
+        value != VERSION or manifest.get("source_tool_contract", {}).get("version") != RESEARCH_TOOLS
     ):
         raise ContractError("unsupported_research_request_contract")
     return value
@@ -35,6 +36,7 @@ def commission(resolver, arguments, guard):
     ):
         raise ContractError("bound_research_requires_script_context")
     from podgen.research.line.commissions import commission as line_commission
+    from podgen.research.line.instructions import READ_URL
 
     line = line_commission(resolver.research_backend, bound=True)
     if line is None:
@@ -50,6 +52,7 @@ def commission(resolver, arguments, guard):
         work=_work(arguments),
         output_language=resolver.materials.output_language,
         instructions=line.instructions,
+        read_url=READ_URL,
         profile=line.profile.model_dump(mode="json"),
     )
     identity = digest(scope)

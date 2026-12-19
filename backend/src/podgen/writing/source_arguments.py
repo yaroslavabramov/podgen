@@ -1,4 +1,4 @@
-"""Provider-neutral strict JSON functions. Positions count Unicode code points in the frozen source."""
+"""Provider functions accept reading references. Only the local reader uses text positions."""
 
 from pydantic import Field
 
@@ -9,12 +9,13 @@ from podgen.writing.retrieval_policy import Search as Search
 
 
 class Read(Arguments):
+    ref: str = Field(description=prompt_text("source-tools", "Read.ref"))
+
+
+class SourceRange(Arguments):
     source_id: str
-    start: int = Field(
-        ge=0,
-        description=prompt_text("source-tools", "Read.start"),
-    )
-    end: int | None = Field(description=prompt_text("source-tools", "Read.end"))
+    start: int = Field(ge=0)
+    end: int | None
 
 
 METHODS = {
@@ -63,5 +64,5 @@ def definitions(*, retrieval=False, retrieval_policy=None):
             query=HYBRID_QUERY if retrieval else prompt_text("source-tools", "query.not-retrieval"),
             within=prompt_text("source-tools", "within"),
         ),
-        function("read_source", *METHODS["read_source"], source_id=prompt_text("source-tools", "source_id")),
+        function("read_source", *METHODS["read_source"]),
     ]

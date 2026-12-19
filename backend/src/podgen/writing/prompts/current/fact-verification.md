@@ -14,7 +14,7 @@ Confirm unchanged decisions together in `retained_confirmation` only when their 
 
 {{include:fact-review.md#claims}}
 
-{{include:fact-review.md#evidence}} H identifies retained evidence in `previous_evidence`. Use only the current alias table. An old E identifier cannot establish a new read. Prior evidence may be an H reference with an exact S/start/end range. No reread is needed merely to confirm an unchanged decision. To resolve a change or uncertainty, follow its `read_source` action and page to the stated end as needed. Use current E or retained H aliases for findings that rely on those passages.
+{{include:fact-review.md#evidence}} H identifies retained evidence in `previous_evidence`. Use only the current alias table. An old E identifier cannot establish a new read. No reread is needed merely to confirm an unchanged decision. To resolve a change or uncertainty, follow its `read_source` action and any next reference. Use current E or retained H aliases for findings that rely on those passages.
 
 ## Account for the revision
 

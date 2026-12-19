@@ -10,10 +10,15 @@ from .views import texts
 
 
 class ReadMaterial(Arguments):
-    material_id: str = Field(description=prompt_text("research-tools", "ReadMaterial.material_id"))
-    start: int = Field(ge=0, description=prompt_text("research-tools", "ReadMaterial.start"))
-    end: int | None = Field(description=prompt_text("research-tools", "ReadMaterial.end"))
+    ref: str = Field(description=prompt_text("research-tools", "ReadMaterial.ref"))
     context: bool = Field(description=prompt_text("research-tools", "ReadMaterial.context"))
+
+
+class MaterialRange(Arguments):
+    material_id: str
+    start: int = Field(ge=0)
+    end: int | None
+    context: bool
 
 
 def initialize(corpus, materials, source_type):
@@ -39,7 +44,7 @@ def initialize(corpus, materials, source_type):
 
 def read(corpus, arguments, *, read_id, max_read_chars, default_read_chars=2400):
     try:
-        args = ReadMaterial.model_validate(arguments)
+        args = MaterialRange.model_validate(arguments)
     except ValidationError as error:
         return dict(
             error="invalid_material_tool_arguments",

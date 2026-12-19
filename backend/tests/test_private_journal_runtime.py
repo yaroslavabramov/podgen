@@ -19,9 +19,7 @@ from tests.support.model_step_publication import run, setup
 def test_full_private_submit_tool_cold_resume_and_semantic_completion(repo, scope, structured):
     journal, root, tj, turn, phase, snapshot, manifest, profile, limits, history = setup(repo, scope)
     calls = dict(submit=0, tool=0)
-    call = dict(
-        type="function_call", call_id="call_exact", name="read_source", arguments='{"query":"SYNTHETIC"}'
-    )
+    call = dict(type="function_call", call_id="call_exact", name="read_source", arguments='{"ref":"S1"}')
 
     output = [call]
     if structured:
@@ -71,7 +69,13 @@ def test_full_private_submit_tool_cold_resume_and_semantic_completion(repo, scop
             return dict(text="SYNTHETIC complete result", read_id=options["read_id"])
 
     corpus = Corpus()
-    contract = dict(definitions=[dict(name=call["name"], parameters=dict(type="object"))])
+    from podgen.runtime.requests.source_tool_contract import create
+
+    contract = (
+        create()
+        if not structured
+        else dict(definitions=[dict(name=call["name"], parameters=dict(type="object"))])
+    )
     import podgen.runtime.editorial.turns as model_turns
 
     step = model_turns.rows(journal, root)[0]

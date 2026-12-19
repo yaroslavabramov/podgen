@@ -78,7 +78,6 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
     if stage == "plan":
         text = body["instructions"]
         assert "within=null" in text
-        assert "read_start" in by_name(body["tools"])["read_source"]["description"]
         assert "alongside independent" in text
         assert "one self-contained question" in text
         assert "only in working notes" in text
@@ -98,8 +97,15 @@ def test_full_provider_request_and_next_turn(materials, current, stage):
         assert_search(tools["search_sources"], fact=stage == "fact-review", reports=True)
         assert ("web_search" in tools) == (stage == "fact-review")
         assert ("select_research_result" in tools) == (stage == "plan")
-        for name in ("read_work_history", "read_source", "read_research_result", "read_material"):
-            assert "9600" in tools[name]["description"]
+        for name, fields in {
+            "read_source": {"ref"},
+            "read_material": {"ref", "context"},
+            "read_research_result": {"ref"},
+            "read_work_history": {"kind", "index", "page"},
+        }.items():
+            schema = tools[name].get("input_schema") or tools[name]["parameters"]
+            assert set(schema["properties"]) == fields
+            assert schema["additionalProperties"] is False
         assert "last after reads" in tools["save_working_state"]["description"]
     saved = checkpoint_request(
         again, instructions=research_runtime.from_manifest({research_runtime.KEY: research_runtime.pin()})

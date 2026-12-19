@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.errors import ContractError
+from podgen.domain.source_tools import CARD_TOOLS, RESEARCH_TOOLS
 from podgen.research.materials.report_contract import KEY as REPORT_DELIVERY_KEY
 from podgen.research.materials.report_contract import VERSION as REPORT_DELIVERY_VERSION
 from podgen.runtime.models import research_window, web_search
@@ -21,8 +22,8 @@ from podgen.writing.research_materials.runtime_tools import (
 )
 
 KEY = "source_tool_contract"
-VERSION = "frozen-corpus-tools/4"
-CURRENT_RESEARCH_VERSION = "frozen-corpus-tools/8"
+VERSION = CARD_TOOLS
+CURRENT_RESEARCH_VERSION = RESEARCH_TOOLS
 RESEARCH_ROLES = (
     "plan",
     "plan-review",
@@ -127,11 +128,12 @@ def from_manifest(manifest):
     if value.get("version") != VERSION:
         raise ContractError("unsupported_source_tool_contract")
     from podgen.retrieval.config import validate
+    from podgen.writing.source_arguments import definitions
 
     validate(value.get("retrieval"))
     if (
-        not isinstance(value.get("definitions"), list)
-        or not value["definitions"]
+        value.get("definitions")
+        != definitions(retrieval=True, retrieval_policy=value["retrieval"].get("retrieval_policy"))
         or value.get("final_turn") != "structured_without_tools"
         or value.get("max_read_chars") != 9600
         or any(

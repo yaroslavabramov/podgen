@@ -2,6 +2,7 @@
 
 from podgen.domain.canonical import digest
 from podgen.domain.errors import ContractError
+from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.research.materials.contracts import VERSION, is_research
 from podgen.research.materials.sections import SECTIONING
 
@@ -31,7 +32,7 @@ def validate(materials, manifest):
     if manifest.get(KEY) != expected:
         raise ContractError("research_material_contract_binding_mismatch")
     tools = manifest.get("source_tool_contract")
-    research = isinstance(tools, dict) and tools.get("version") == "frozen-corpus-tools/8"
+    research = isinstance(tools, dict) and tools.get("version") == RESEARCH_TOOLS
     if expected is None and research:
         raise ContractError("unexpected_research_source_tool_contract")
     if expected is not None and not research:

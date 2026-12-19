@@ -16,11 +16,11 @@ from podgen.domain.dispatch import before_external, inherit, publishing
 from podgen.domain.errors import ContractError
 from podgen.research.hosted.commission import authorized, now
 from podgen.research.hosted.contracts import ResearchConfig
-from podgen.research.instructions import text as research_text
 
 from .errors import Rejected, Unknown
 from .findings import Findings
 from .instructions import BUDGET_REACHED, READ_URL, TURNS_REACHED
+from .pages import deliver, read_batch
 from .quotations import locate as locate
 from .quotations import normalized as normalized
 from .quotations import verify as verify
@@ -228,6 +228,7 @@ class Pass:
 
     def run(self):
         items, previous, reads = [dict(role="user", content=self.payload())], None, {}
+        pages = {}
         for turn in range(self.profile.max_turns_per_pass + 1):
             answered = self.exchange(turn, items, previous)
             if answered is None:
@@ -239,17 +240,7 @@ class Pass:
             replayed = tools is not None
             if tools is None and calls:
                 self.guard()
-                arguments = [read_arguments(call) for call in calls]
-                requests = [(url, start) for url, start in arguments if url]
-                results = iter(self.reader.read_many(requests, self.profile.window_chars))
-                outputs = []
-                for call, (url, _) in zip(calls, arguments, strict=True):
-                    result = (
-                        next(results)
-                        if url
-                        else dict(status="invalid_arguments", error=research_text("line", "error"))
-                    )
-                    outputs.append(dict(call_id=call["call_id"], url=url, result=result))
+                outputs = read_batch(self.reader, calls, pages, self.profile.window_chars)
                 self.journal.put(tools_key, dict(outputs=outputs))
                 tools = dict(outputs=outputs)
             for row in (tools or {}).get("outputs", []):
@@ -265,28 +256,9 @@ class Pass:
                 return dict(
                     state="completed", spent=self.spent, reads=reads, text=output_text(value), turns=turn + 1
                 )
-            items = [
-                dict(
-                    type="function_call_output",
-                    call_id=row["call_id"],
-                    output=json.dumps(row["result"], ensure_ascii=False),
-                )
-                for row in tools["outputs"]
-            ]
+            items = deliver(tools, pages, turn)
             previous = value["id"]
         raise ContractError("line_research_turns_exhausted")
-
-
-def read_arguments(call):
-    """A model can send malformed arguments; that is a tool error, never a stopped line."""
-    try:
-        arguments = json.loads(call.get("arguments") or "")
-        url, start = arguments["url"], arguments.get("start") or 0
-    except (ValueError, TypeError, KeyError):
-        return None, 0
-    if not isinstance(url, str) or not url.strip() or type(start) is not int or start < 0:
-        return None, 0
-    return url, start
 
 
 def advance(

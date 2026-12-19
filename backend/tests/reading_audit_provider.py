@@ -30,7 +30,7 @@ class AuditProvider:
                     type="function_call",
                     call_id="initial_read",
                     name="read_source",
-                    arguments=json.dumps(dict(source_id="S1", start=0, end=200)),
+                    arguments=json.dumps(dict(ref="S1")),
                     status="completed",
                 )
             ]

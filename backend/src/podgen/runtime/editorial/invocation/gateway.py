@@ -10,6 +10,7 @@ import podgen.runtime.editorial.turns as model_turns
 from podgen.domain import cost_budget
 from podgen.domain.dispatch import before_external, publishing
 from podgen.domain.errors import AccessDenied, ContractError, RunFailure
+from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.runtime.editorial.accounting import incoming
 from podgen.runtime.editorial.attempts import continuation
 from podgen.runtime.editorial.invocation.research import execute_tool, invoke, parse_tool_calls
@@ -378,7 +379,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         ), None
     if gateway.source_corpus is None:
         raise ContractError("source_tool_corpus_missing")
-    if contract["version"] == "frozen-corpus-tools/8":
+    if contract["version"] == RESEARCH_TOOLS:
         return invoke(
             gateway,
             root,
@@ -402,7 +403,7 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
     ):
         allowed_choices.add("none")
     conversation = deepcopy(original["input"])
-    history = model_turns.EventHistory(journal, root)
+    history = model_turns.EventHistory(journal, root, original_record, prefix_receipts)
 
     turns = ModelTurns(
         gateway,

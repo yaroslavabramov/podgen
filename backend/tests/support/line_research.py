@@ -49,7 +49,7 @@ def reading(urls, n):
             type="function_call",
             call_id=f"c{n}{i}",
             name="read_url",
-            arguments=json.dumps(dict(url=u, start=0)),
+            arguments=json.dumps(dict(ref=u)),
         )
         for i, u in enumerate(urls)
     ]

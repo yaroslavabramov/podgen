@@ -11,7 +11,7 @@ from podgen.runtime.editorial.journal import WritingJournal
 from podgen.web.config import Preset
 from podgen.web.worker import Worker
 from tests.episode_production_support import setup_episode
-from tests.support.run_cost_budget_runtime import expected_cost
+from tests.support.run_cost_budget_runtime import expected_cost, fixed_input_size
 from tests.support.web_worker import local_queue
 
 
@@ -21,7 +21,7 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
     preset = Preset("budget", "Budget", production)
     config.presets[preset.id] = preset
     monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.85")
-    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 100)
+    fixed_input_size(monkeypatch)
     monkeypatch.setattr(providers, "credentials", lambda *args: None)
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: model)

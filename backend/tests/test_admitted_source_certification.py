@@ -24,7 +24,7 @@ class AdmittingProvider(ResearchProvider):
                 "request_source",
                 dict(source_id=None, url="https://example.com/new", reason="Check the date."),
             ),
-            1: ("read_source", dict(source_id="S12", start=0, end=150)),
+            1: ("read_source", dict(ref="S12")),
         }
         if stage != "fact-review" or turn not in calls:
             return super().submit(body, client_request_id=client_request_id)

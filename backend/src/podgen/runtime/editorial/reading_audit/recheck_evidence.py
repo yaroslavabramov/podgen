@@ -11,14 +11,14 @@ from .evidence import available_snapshots
 
 
 def compact(view, catalog, materials, snapshot_index, *, read_source_available=True, budget=None):
-    """Replace retained text with its read_source range where the range is unambiguous.
+    """Replace retained text with a link only when its source range is unambiguous.
 
     Without a budget, text behind a decision under review stays in full. With one, such text
-    is kept in full within the budget, contradicted and unsupported decisions first, and a
-    passage already sent is never sent again; everything else goes as its range.
+    is kept in full within the budget, contradicted and unsupported decisions first. Link
+    repeated passages and keep their exact ranges in the private binding.
     """
     if not read_source_available:
-        return
+        return {}
     if getattr(materials.packet, "contract", None) == "research-editorial-input/1":
         readable = {
             row.document: row.source_id
@@ -48,17 +48,18 @@ def compact(view, catalog, materials, snapshot_index, *, read_source_available=T
         if ref["from_review"] == "previous"
     }
 
+    links = {}
+
     def reference(row, selector, source_id):
-        start, end = selector["start"], selector["end"]
+        alias = row["evidence_id"]
+        links[alias] = dict(id=source_id, start=selector["start"], end=selector["end"])
         return dict(
             evidence_id=row["evidence_id"],
             original_id=row["original_id"],
             kind=row["kind"],
             source=row["content"]["source"],
             source_id=source_id,
-            start=start,
-            end=end,
-            read_source=dict(tool="read_source", source_id=source_id, start=start, end=end),
+            read_source=dict(tool="read_source", ref=alias),
         )
 
     def readable_range(row):
@@ -111,3 +112,4 @@ def compact(view, catalog, materials, snapshot_index, *, read_source_available=T
         else:
             result.append(reference(row, *ranges[index]))
     view["previous_evidence"] = result
+    return links

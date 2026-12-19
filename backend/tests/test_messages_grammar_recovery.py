@@ -141,7 +141,7 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
                     type="tool_use",
                     id=f"tool_{number}",
                     name="read_source",
-                    input=dict(source_id="S1", start=0 if number == 1 else "invalid", end=4000),
+                    input=dict(ref="S1" if number == 1 else 999),
                 )
             ]
             if number < 4

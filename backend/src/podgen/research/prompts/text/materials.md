@@ -1,5 +1,5 @@
 {{section report_excerpt.next_action}}
-Use validated excerpt ranges with read_source, or read the report and select an original. Report text and citations are leads; only read_source supplies E evidence receipts.
+Read the report or open a linked original with read_source. Report text and citations are leads; only read_source supplies E evidence receipts.
 {{endsection}}
 {{section targeted_job.next_action}}
 Complete the prepared targeted research job through hosted research, then resume this same check.

@@ -16,7 +16,7 @@ from tests.support.source_tool_runtime import final, setup
 def test_preview_uses_saved_document_tools(monkeypatch):
     materials, plan, *_rest, profile = data_and_profile()
     store, _, command, manifest = release(monkeypatch, materials, profile)
-    assert from_manifest(manifest)["version"] == "frozen-corpus-tools/4"
+    assert from_manifest(manifest)["version"] == "frozen-corpus-tools/5"
     from podgen.domain.contracts.common import ArtifactRef
 
     instructions = store.get(

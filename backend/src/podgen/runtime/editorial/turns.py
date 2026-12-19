@@ -229,9 +229,15 @@ class EventHistory:
         "source_tool_result",
     }
 
-    def __init__(self, journal, root):
+    def __init__(self, journal, root, request=None, prefix=()):
+        from podgen.runtime.models.read_navigation import ReadingLinks
+
         self.journal = journal
         self.records = events(journal, root, kinds=self.KINDS)
+        self.reading = ReadingLinks(request)
+        for row in [*prefix, *self.records]:
+            if row["event_kind"] == "source_tool_result":
+                self.reading.remember(row["data"])
 
     def of_kind(self, kind):
         return [record for record in self.records if record["event_kind"] == kind]
@@ -244,6 +250,8 @@ class EventHistory:
             self.records.append(
                 dict(record if record is not None else self.journal.read(ref), _record_id=ref.record_id)
             )
+            if kind == "source_tool_result":
+                self.reading.remember(self.records[-1]["data"])
 
 
 class TurnJournal:

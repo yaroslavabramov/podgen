@@ -65,7 +65,7 @@ def call(number):
         call_id=f"call_{number}",
         name="read_source",
         status="completed",
-        arguments=json.dumps(dict(source_id="S1", start=0, end=4000)),
+        arguments=json.dumps(dict(ref="S1")),
     )
 
 

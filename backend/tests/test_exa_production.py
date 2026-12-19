@@ -34,7 +34,7 @@ def test_episode_gemini_and_exa_share_contents_and_script_checks_still_use_terra
     early = [r for r in models.requests if r["metadata"]["podgen_stage"] == "plan"][-1]
     calls = {i["name"] for i in early["input"] if i.get("type") == "function_call"}
     assert "read_material" in calls and "search_sources" not in calls
-    assert "same turn as independent searches" in early["instructions"]
+    assert {"search_sources", "request_research", "read_source"} <= {t.get("name") for t in early["tools"]}
     done = runner.run(wait=False)
     assert done["status"] == "assembled", done["progress"].get("error_code")
     assert runner.run(wait=False) == done
@@ -49,7 +49,9 @@ def test_episode_gemini_and_exa_share_contents_and_script_checks_still_use_terra
     assert len(hosted.calls) == 1 and len(terra.bodies) == 2
     assert hosted.calls[0][1][0]["body"]["input"].startswith(dossier.instructions(dossier.CURRENT))
     plans = [r for r in models.requests if r["metadata"]["podgen_stage"] == "plan"]
-    assert all("without assigning minutes" in r["instructions"] for r in plans)
+    for plan in plans:
+        research = next(t for t in plan["tools"] if t.get("name") == "request_research")
+        assert set(research["parameters"]["required"]) == {"question", "reason"}
     assert "Investigate one specific question" in child.get("manifest")["request"]["body"]["query"]
     assert costs(main) == dict(known_usd=0.001, unpriced_batches=0, batches=1)
     assert check.get("result")["line_research"]["findings"][0]["quote"] == ARTICLE[:60]

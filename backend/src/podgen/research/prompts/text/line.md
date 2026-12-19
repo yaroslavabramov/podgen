@@ -1,5 +1,5 @@
 {{section read_url}}
-Retrieve a web page or PDF into the episode's sources and return a window of its text. Continue with next_start.
+Use the exact URL as ref to read the beginning of a web page or PDF. For more text, copy the returned next reference.
 {{endsection}}
 
 {{section budget_reached}}
@@ -10,5 +10,5 @@ The research budget for this line is reached. Return the JSON now from what you 
 This pass has used its turns. Return the JSON now from what you have read.
 {{endsection}}
 {{section error}}
-read_url needs a url and a start offset
+Use a URL or the next reference from a previous read_url result.
 {{endsection}}

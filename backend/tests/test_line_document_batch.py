@@ -1,6 +1,7 @@
 """Real source persistence and line replay with controlled network completions."""
 
 import asyncio
+import json
 from uuid import uuid4
 
 import pytest
@@ -75,6 +76,29 @@ def test_resumed_source_mapping_does_not_materialize_all_old_bodies(reader, monk
     assert not opened
     assert resumed.text("S12") == ARTICLE
     assert len(opened) == 1
+
+
+def test_url_continuation_is_scoped_to_delivered_pages(reader, repo, scope, monkeypatch):
+    text = "before " * 1800 + "last paragraph"
+    line = make_line(repo, scope)
+    fetched = []
+
+    async def fetch(self, url, profile, **kwargs):
+        fetched.append(url)
+        return document(text, url=url)
+
+    monkeypatch.setattr(service.HttpSourceFetcher, "fetch", fetch)
+    client = Client([reading([URLS[0], "U1.1"], 1), reading(["U1.1"], 2), message(THIRD, 3)])
+    assert advance(line, client, reader)["state"] == "completed"
+    assert fetched == URLS[:1]
+    first, invalid = [json.loads(row["output"]) for row in client.bodies[1]["input"]]
+    assert invalid["status"] == "invalid_arguments"
+    assert first["next"] == "U1.1"
+    second = json.loads(client.bodies[2]["input"][0]["output"])
+    assert "next" not in second
+    assert first["text"] + second["text"] == text
+    for page in (first, second):
+        assert not {"start", "end", "next_start", "length"} & page.keys()
 
 
 def test_failed_batch_reuses_paid_answer_and_completed_downloads(reader, repo, scope, monkeypatch):

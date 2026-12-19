@@ -4,6 +4,13 @@ from copy import deepcopy
 
 import pytest
 
+from podgen.runtime.models import reading_view
+from podgen.runtime.models.read_navigation import ReadingLinks
+
+
+def reader(links):
+    return ReadingLinks({"context": {"reading_audit": {"reading_links": links}}})
+
 
 @pytest.mark.parametrize(
     "mode", ["locator", "affected", "several_selectors", "context_only", "renumbered", "long"]
@@ -43,20 +50,24 @@ def test_retained_h_compaction_has_exact_optional_read_and_preserves_backend(mon
             dict(evidence_id="H1", original_id="E1", kind="source_read", content=deepcopy(value["content"]))
         ],
     )
-    compact(context, dict(H1=value), materials, index)
+    links = compact(context, dict(H1=value), materials, index)
     result = context["previous_evidence"][0]
     if mode in ("affected", "several_selectors", "context_only"):
         assert result["content"] == value["content"] and "read_source" not in result
     else:
         assert "content" not in result and result["source_id"] == "S1"
-        assert result["read_source"]["start"] == value["source_selectors"][0]["start"]
+        assert result["read_source"] == dict(tool="read_source", ref="H1")
         if mode == "long":
-            assert result["end"] == 20010 and result["read_source"]["end"] == 20010
+            assert reader(links).resolve("read_source", {"ref": "H1"}, 0)["end"] == 20010
         else:
             action = dict(result["read_source"])
             action.pop("tool")
             read = corpus.execute(
-                "read_source", action, read_id="E99", max_read_chars=9600, default_read_chars=9600
+                "read_source",
+                reader(links).resolve("read_source", action, 0),
+                read_id="E99",
+                max_read_chars=9600,
+                default_read_chars=9600,
             )
             assert read["passage"]["text"] == value["content"]["text"]
     assert value == frozen
@@ -99,17 +110,26 @@ def test_long_optional_read_uses_normal_pagination_to_the_original_range_end():
         previous_decisions=[],
         previous_evidence=[dict(evidence_id="H1", original_id="E1", kind="source_read", content=content)],
     )
-    compact(context, dict(H1=dict(source_selectors=[selector])), source, index)
+    links = reader(compact(context, dict(H1=dict(source_selectors=[selector])), source, index))
     args = dict(context["previous_evidence"][0]["read_source"])
     args.pop("tool")
     corpus = SourceCorpus(source)
     parts = []
     while True:
-        page = corpus.execute("read_source", args, read_id="E9", max_read_chars=2400, default_read_chars=2400)
+        turn = len(parts)
+        raw = corpus.execute(
+            "read_source",
+            links.resolve("read_source", args, turn),
+            read_id=f"E{turn + 1}",
+            max_read_chars=2400,
+            default_read_chars=2400,
+        )
+        page, targets = reading_view.project("read_source", raw, turn, 2400)
+        links.remember(dict(turn_index=turn, reading_links=targets))
         parts.append(page["passage"]["text"])
-        if page["next_start"] is None:
+        if "next" not in page:
             break
-        args["start"] = page["next_start"]
+        args["ref"] = page["next"]
     assert "".join(parts) == content["text"]
 
 
@@ -199,7 +219,7 @@ def test_bounded_recheck_keeps_contested_text_within_budget_and_sends_each_passa
     compact(roomy, catalog_, materials, index, budget=10 * size)
     full = [row["evidence_id"] for row in roomy["previous_evidence"] if "read_source" not in row]
     assert full == ["H1", "H3"]  # the repeated passage goes once, as text; its repeat as a range
-    assert roomy["previous_evidence"][1]["read_source"]["start"] == value["source_selectors"][0]["start"]
+    assert roomy["previous_evidence"][1]["read_source"] == dict(tool="read_source", ref="H2")
 
     tight = context()
     compact(tight, catalog_, materials, index, budget=size)

@@ -75,10 +75,9 @@ def test_exact_preview_and_different_quote_remain_distinct_after_checkpoint_and_
     corpus.result["hits"][0].update(preview="else", preview_start=14, preview_end=18)
     assert search(proxy)["hits"][0]["previous_result"] == dict(index=0, match="same_location_new_excerpt")
     # Technical identities never enter work-history results.
-    page = proxy.execute(
-        "read_work_history", dict(kind="tool_result", index=0, start=0, end=None), read_id="E3"
-    )
-    assert json.loads(page["text"])["result"] == first
+    page = proxy.execute("read_work_history", dict(kind="tool_result", index=0, page=1), read_id="E3")
+    hit = json.loads(page["text"])["result"]["hits"][0]
+    assert hit == dict(source_id="S1", preview="text", ref="F1.1")
     assert "search_delivery_identity" not in page["text"]
     assert data["search_delivery_identity"]["passages"]
 
@@ -99,20 +98,13 @@ def test_no_document_wide_or_cross_assessment_seen_claim(monkeypatch, change):
     assert "previous_result" not in search(proxy)["hits"][0]
 
 
-def test_legacy_search_and_history_errors_are_unchanged(monkeypatch):
+def test_history_can_reopen_the_first_page_after_an_invalid_page(monkeypatch):
     journal, corpus, history, proxy = setup(monkeypatch, enabled=False)
     delivered(journal, history, proxy, search(proxy))
-    assert search(proxy) == corpus.result
-    error = proxy.execute(
-        "read_work_history", dict(kind="tool_result", index=0, start=0, end=50000), read_id="E3"
-    )
-    assert set(error) == {"kind", "index", "error", "length"}
-    proxy.fact_navigation = True
-    error = proxy.execute(
-        "read_work_history", dict(kind="tool_result", index=0, start=0, end=50000), read_id="E3"
-    )
-    assert error["max_page_characters"] == 9600
-    assert error["retry"] == dict(start=0, end=error["length"])
+    error = proxy.execute("read_work_history", dict(kind="tool_result", index=0, page=500), read_id="E3")
+    assert error["error"] == "invalid_history_page"
+    page = proxy.execute("read_work_history", error["retry"], read_id="E4")
+    assert json.loads(page["text"])["result"]["hits"][0]["ref"] == "F1.1"
 
 
 def test_entry_catalog_is_paged_metadata_and_fact_only():
@@ -168,9 +160,7 @@ def test_unavailable_model_view_and_history_keep_technical_receipt_separate(monk
     )
     ref = journal.event(journal.root, "source_tool_result", data=data)
     history.appended(ref, "source_tool_result", data=data)
-    page = proxy.execute(
-        "read_work_history", dict(kind="tool_result", index=0, start=0, end=None), read_id="E1"
-    )
+    page = proxy.execute("read_work_history", dict(kind="tool_result", index=0, page=1), read_id="E1")
     assert json.loads(page["text"])["result"] == expected
     assert journal.read(ref)["data"]["result"] == full
     proxy.fact_navigation = False
@@ -224,7 +214,7 @@ def test_native_wire_keeps_repeat_pointer_but_no_identity_journal(monkeypatch):
                 type="function_call",
                 call_id="history",
                 name="read_work_history",
-                arguments=json.dumps(dict(kind="tool_result", index=0, start=0, end=None)),
+                arguments=json.dumps(dict(kind="tool_result", index=0, page=1)),
             )
         else:
             output = final()

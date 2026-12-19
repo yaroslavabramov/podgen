@@ -31,6 +31,11 @@ def resolve_review_reads(output, successful_read_passages, materials):
     return review
 
 
+def passage_view(passage):
+    """Expose the evidence without its private text coordinates."""
+    return {field: passage[field] for field in ("source_id", "source", "text")}
+
+
 def attach_task_passages(payload, materials):
     """Intern shared passages once per rewrite. Internal locators never enter the model request."""
     tasks = payload["revision_tasks"]
@@ -48,7 +53,7 @@ def attach_task_passages(payload, materials):
             if locator not in refs:
                 alias = f"P{len(refs) + 1}"
                 refs[locator] = alias
-                passages.append(dict(ref=alias, **corpus.locate(locator)))
+                passages.append(dict(ref=alias, **passage_view(corpus.locate(locator))))
             aliases.append(refs[locator])
         task["source_read_refs"] = aliases
     payload["review_source_passages"] = passages

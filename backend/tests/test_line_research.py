@@ -362,6 +362,7 @@ def test_a_question_bound_to_the_script_is_one_shared_order_the_researcher_execu
     ledger = ResearchJournal(repo, scope[0], UUID(resolver(None).preparation["research_run_id"]))
     order = ledger.get("research-order:" + pending.result["research_order_id"])
     assert order["scope"]["instructions"] == BOUND_INSTRUCTIONS
+    assert order["scope"]["read_url"]["parameters"]["required"] == ["ref"]
     assert order["scope"]["profile"] == config["profile"]
 
     reader = RunSourceReader(resolver(pinning.VERSION), resolver(None).store(first_run))

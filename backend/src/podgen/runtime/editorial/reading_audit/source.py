@@ -16,6 +16,7 @@ from podgen.writing.reading_audit.validation import decisions
 from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context
 from podgen.writing.revision.task_verification import comparison
+from podgen.writing.source_handoff import passage_view
 
 from .evidence import snapshots
 from .memory import current_packet, fingerprint, project
@@ -141,7 +142,9 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
                 evidence_id=alias,
                 original_id=value["original_id"],
                 kind=value["kind"],
-                content=deepcopy(value["content"]),
+                content=passage_view(value["content"])
+                if value["kind"] == "source_read"
+                else deepcopy(value["content"]),
             )
             for alias, value in previous_evidence.items()
         ]
@@ -154,7 +157,7 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
                 and source_tool_contract.applies(stage, tools)
                 and any(tool.get("name") == "read_source" for tool in tools.get("definitions", ()))
             )
-            compact(
+            binding["reading_links"] = compact(
                 view,
                 previous_evidence,
                 materials,

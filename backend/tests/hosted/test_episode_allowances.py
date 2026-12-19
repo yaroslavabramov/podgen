@@ -17,6 +17,7 @@ from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
 from tests.hosted_research_support import Provider, response
 from tests.research_material_provider import ResearchProvider
 from tests.support.delivery import DeliveryDriver
+from tests.support.run_cost_budget_runtime import fixed_input_size
 
 from .browser import client, create_show, episode_body, login, prefix
 from .queue_support import isolate_queue
@@ -67,7 +68,7 @@ def test_hosted_duration_selects_effective_limits_and_binds_the_offer(platform, 
 @pytest.mark.parametrize("allowed", [False, True])
 def test_budget_retry_preserves_authorized_work(platform, issuer, database, repo, monkeypatch, allowed):
     monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.85")
-    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 100)
+    fixed_input_size(monkeypatch)
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
     research = Provider(

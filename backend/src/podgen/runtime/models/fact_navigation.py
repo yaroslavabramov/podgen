@@ -3,10 +3,7 @@
 from copy import deepcopy
 
 from podgen.domain.canonical import digest
-from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.research_materials.fact_navigation import VERSION
-
-from .research_history_view import PAGE, text_page
 
 
 def annotate(result, corpus, history):
@@ -63,23 +60,3 @@ def source_result(result):
     reason = next((d for d in diagnostics if isinstance(d, str) and d.startswith("http_status_")), None)
     reason = reason or next((d for d in diagnostics if isinstance(d, str)), "source_not_available")
     return dict(status="unavailable", url=result.get("url"), reason=reason)
-
-
-def history_page(text, start, end):
-    result = text_page(text, start, end)
-    if "error" not in result:
-        return result
-    if type(start) is int and 0 <= start < len(text):
-        stop = min(len(text), start + PAGE)
-        return dict(
-            result,
-            max_page_characters=PAGE,
-            message=prompt_text("research-tools", "stored_text.page_limit"),
-            retry=dict(start=start, end=stop),
-        )
-    return dict(
-        result,
-        max_page_characters=PAGE,
-        message=prompt_text("research-tools", "stored_text.start_out_of_range"),
-        retry=dict(start=0, end=None),
-    )

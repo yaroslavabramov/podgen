@@ -5,6 +5,7 @@ from pathlib import Path
 
 from podgen.domain.contracts.common import BlobRef
 from podgen.domain.errors import Conflict
+from podgen.domain.source_tools import RESEARCH_TOOLS
 from podgen.persistence.export_files import export_files
 from podgen.persistence.private_journal.archive_pages import snapshot
 from podgen.persistence.text_projections import text_projections
@@ -73,7 +74,7 @@ def _render(journal, row, directory, archive):
     )
 
     contract = manifest.get("source_tool_contract", {})
-    if contract.get("version") == "frozen-corpus-tools/8":
+    if contract.get("version") == RESEARCH_TOOLS:
         result["web_search"] = dict(tool_calls=0, search_calls=0, amount_usd=None, uncertain_turns=[])
         result["web_search"]["unsuccessful_tool_calls"] = 0
 

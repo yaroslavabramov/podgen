@@ -29,5 +29,6 @@ def read_source(doc, args, read_id, max_read_chars, default_read_chars):
                 text=doc.text[args.start : end],
             ),
             source_length=length,
+            **({"read_limit": stop} if args.end is not None and end < stop else {}),
             next_start=end if end < stop else None,
         )

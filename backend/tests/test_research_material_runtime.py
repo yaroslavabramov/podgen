@@ -52,6 +52,8 @@ def test_full_research_workflow_preserves_report_and_only_original_source_eviden
         max_plan_revisions=1,
         max_script_revisions=2,
     )
+    # Force the compact evidence path so the recheck must follow the retained link.
+    monkeypatch.setattr("podgen.runtime.editorial.reading_audit.source.EVIDENCE_BUDGET", 0)
     provider = ResearchProvider()
     evaluation = WritingService(repo, lambda profile: provider)
     evaluation.run(command)
@@ -63,7 +65,7 @@ def test_full_research_workflow_preserves_report_and_only_original_source_eviden
         fields = manifest["response_schemas"][stage]["$defs"]["SourcedFactFinding"]["properties"]
         assert "report sections relevant to this finding" in fields["support_labels"]["description"]
         assert "R report-reading receipts are not source evidence" in fields["source_read_ids"]["description"]
-    assert manifest["source_tool_contract"]["version"] == "frozen-corpus-tools/8"
+    assert manifest["source_tool_contract"]["version"] == "frozen-corpus-tools/9"
     assert manifest["source_tool_contract"]["default_read_chars"] == 9600
     assert manifest["prompt_cache_layout"] == "research-role-prefix/2"
     assert manifest["provider_contracts"]["draft"]["api_version"] == "2026-10-21"
@@ -89,11 +91,27 @@ def test_full_research_workflow_preserves_report_and_only_original_source_eviden
     assert fact["evidence"] == [] and all("text" not in row for row in fact["research_contents"])
     revision = request_payload(journal.request(journal.invocation(command.run_id, "revise-1")))
     assert revision["review_source_passages"][0]["source_id"] == "S11"
+    assert set(revision["review_source_passages"][0]) == {"ref", "source_id", "source", "text"}
     assert revision["revision_tasks"][0]["support_refs"] == [dict(card_id="M1")]
     assert revision["revision_tasks"][0]["source_read_refs"] == ["P1"]
     recheck = request_payload(journal.request(journal.invocation(command.run_id, "fact-review-1")))
     assert recheck["audit_context"]["previous_evidence"][0]["original_id"] == "E2"
     assert "R1" not in json.dumps(recheck["audit_context"]["previous_evidence"])
+    evidence = recheck["audit_context"]["previous_evidence"][0]
+    assert evidence["read_source"] == dict(tool="read_source", ref="H1")
+    reply = next(
+        r
+        for r in provider.requests
+        if r["metadata"]["podgen_stage"] == "fact-review-1" and r["metadata"].get("podgen_source_turn") == "1"
+    )
+    reopened = next(
+        item
+        for item in reply["input"]
+        if item.get("call_id") == "reopen" and item["type"] == "function_call_output"
+    )
+    page = json.loads(reopened["output"])
+    assert page["passage"]["text"] == revision["review_source_passages"][0]["text"]
+    assert "reading_links" not in json.dumps(reply)
     generation = generation_repo(repo)
     materials = load_editorial_materials(generation, project, ref, case_id="hosted-case")
     for stage in (
