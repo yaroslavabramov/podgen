@@ -570,3 +570,27 @@ listener calls. The clock started at zero instead of 61 spoken words.
 The first listener request contained the teller's first paragraph.
 Episode, audition and recovery tests used local providers. No script
 edits, new model output or audio quality comparison.
+
+### Plan timing and spoken act labels, 19 December
+
+The accepted 15 December plan counted 90 seconds for the opening and 60
+for the conclusion outside its eight acts. The revised plan review explicitly
+accepted that sum. Neither duration was a product setting. The act midpoints
+covered 3,255 seconds while the full range of 3,240–3,570 seconds had a
+midpoint of 3,405. The old clock counted only the acts.
+
+The planner and its revision now include all time in the acts. For dialogue
+the approved episode midpoint and the pair's speech rate set one word
+budget. Both formats allocate words in proportion to the act estimates
+with cumulative rounding. The same hour inputs at 2.5 words per second
+now give 8,513 words instead of 8,140. This is a pacing estimate. The
+existing 50:59 audio and its duration are unchanged. The Louvre draft
+request still distributes 4,360 words over the same six acts.
+
+A plan could also supply a label containing a space that the speaker copied
+correctly and the parser treated as speech. The plan now reserves the
+control words and accepts only labels representable on one bracketed line.
+A local test passed a label with a space through the plan, clock and listener.
+All 137 individual replies from the recording above parsed without edits.
+The comparison reused the same inputs as the storyteller check, with no
+new generation, timing annotations or text edits.

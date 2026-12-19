@@ -13,6 +13,7 @@ from pydantic import Field, model_serializer, model_validator
 from podgen.domain.contracts.legacy_fields import omit_unsupplied
 from podgen.writing.prompts.text import text as prompt_text
 
+from .act_labels import ActLabel
 from .roles import FullText, RoleOutput
 
 
@@ -41,7 +42,7 @@ class PlanningTransitions(RoleOutput):
 
 
 class PlanningAct(RoleOutput):
-    act_id: FullText
+    act_id: ActLabel
     title: FullText
     listener_question: FullText
     intended_change_in_understanding: FullText

@@ -113,6 +113,13 @@ def test_explainable_uncertainty_and_optional_questions_do_not_force_research(
     )
 
 
+@pytest.mark.parametrize("label", ["END", "SILENT", "[A1]", "Act\n1"])
+def test_act_labels_must_be_distinct_from_recording_controls(proposal_payload, label):
+    proposal_payload["plan"]["acts"][0]["act_id"] = label
+    with pytest.raises(ValidationError, match="invalid_act_label"):
+        PlanningOutput.model_validate(proposal_payload)
+
+
 def test_duplicate_act_ids_are_rejected(proposal_payload):
     proposal_payload["plan"]["acts"] *= 2
     with pytest.raises(ValidationError, match="planning_duplicate_act_id"):

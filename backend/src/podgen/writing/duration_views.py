@@ -76,20 +76,25 @@ def shortfall(budget, script):
     return None
 
 
+def act_word_shares(acts, target):
+    """Apportion one complete episode. Round cumulative totals so no words are lost."""
+    ranges = [act["estimated_seconds_range"] for act in acts]
+    weights = [span["min_seconds"] + span["max_seconds"] for span in ranges]
+    if not any(weights):
+        weights = [1] * len(acts)
+    total = sum(weights)
+    elapsed = allocated = 0
+    for weight in weights:
+        elapsed += weight
+        through = (target * elapsed + total // 2) // total
+        yield through - allocated
+        allocated = through
+
+
 def pace_acts(story, context):
-    """Use the approved time proportions, including the opening and closing once."""
     target = context.get("estimated_word_target")
     if not target or not story or not story.get("acts"):
         return
     acts = story["acts"]
-    ranges = [act["estimated_seconds_range"] for act in acts]
-    weights = [span["min_seconds"] + span["max_seconds"] for span in ranges]
-    total = sum(weights)
-    if not total:
-        return
-    elapsed = allocated = 0
-    for act, weight in zip(acts, weights, strict=True):
-        elapsed += weight
-        through = (target * elapsed + total // 2) // total
-        act["suggested_words"] = through - allocated
-        allocated = through
+    for act, share in zip(acts, act_word_shares(acts, target), strict=True):
+        act["suggested_words"] = share

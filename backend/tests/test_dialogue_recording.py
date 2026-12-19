@@ -23,6 +23,7 @@ from tests.support.dialogue_recording import HOSTS, Studio
 PLAN = dict(
     status="ready",
     plan=dict(
+        duration_strategy=dict(estimated_seconds_range=dict(min_seconds=60, max_seconds=100)),
         acts=[
             dict(
                 act_id="A1",
@@ -34,7 +35,7 @@ PLAN = dict(
                 promises_addressed=["x"],
                 estimated_seconds_range=dict(min_seconds=40, max_seconds=60),
             ),
-        ]
+        ],
     ),
 )
 
@@ -44,6 +45,39 @@ def test_clock_budgets_and_teller_view_hide_planner_bookkeeping():
     acts = teller_plan(PLAN)["plan"]["acts"]
     assert all("promises_opened" not in act and "promises_addressed" not in act for act in acts)
     assert "promises_opened" in PLAN["plan"]["acts"][0]
+
+
+def test_clock_preserves_the_approved_episode_when_act_estimates_leave_time_out():
+    # The hour plan allowed 150 seconds outside the acts. These still belong to the episode.
+    ranges = [(480, 540)] * 3 + [(330, 360), (390, 420), (540, 570), (240, 270), (150, 180)]
+    plan = dict(
+        duration_strategy=dict(estimated_seconds_range=dict(min_seconds=3240, max_seconds=3570)),
+        acts=[
+            dict(act_id=str(i), estimated_seconds_range=dict(min_seconds=lo, max_seconds=hi))
+            for i, (lo, hi) in enumerate(ranges)
+        ],
+    )
+    conversation = Conversation(RecordingSpec(hosts=ShowHosts.model_validate(HOSTS)), dict(plan=plan))
+    clock = conversation.clock()
+    assert clock["episode_share"] == sum(clock["act_shares"].values()) == 8513
+    assert clock["spoken_in_episode"] == 0
+
+
+def test_clock_and_spoken_script_use_the_exact_label_accepted_in_the_plan():
+    from podgen.writing.planning_versions import planning_snapshot
+    from tests.own_plan_provider import proposal
+
+    plan = proposal(dict(material_catalog=["source"]), "plan")
+    plan["plan"]["acts"][0]["act_id"] = "Акт 1"
+    plan = planning_snapshot(plan).model_dump(mode="json")
+    conversation = Conversation(RecordingSpec(hosts=ShowHosts.model_validate(HOSTS)), plan)
+    conversation.teller_output(parse_teller("[Акт 1]\nПервое предложение.", conversation.acts))
+    assert conversation.clock()["current_act"] == "Акт 1"
+    assert conversation.clock()["spoken_in_current_act"] == 2
+    assert conversation.script()["utterances"] == [dict(speaker="ПАВЕЛ", text="Первое предложение.")]
+    assert "[Акт 1]" not in str(conversation.messages(LISTENER, dict(output_language="ru")))
+    with pytest.raises(ValueError, match="recording_teller_marker_mixed_with_speech"):
+        parse_teller("[Акт 1] Первое предложение.", conversation.acts)
 
 
 def test_turns_are_plain_speech_with_act_labels_and_markers():

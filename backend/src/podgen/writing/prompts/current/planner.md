@@ -32,7 +32,7 @@ Repair a misleading implication through the sequence, timing, attribution, verb 
 
 ## Delivery
 
-Use `output_language`. Copy quotations and catalog references exactly. Aim for the target within the bounds, counting opening, transitions and ending once. When supplied, use the word target in `duration_context` to gauge the material. Leave word counts and speaking rates out of the plan.
+Use `output_language`. Copy quotations and catalog references exactly. Aim for the target within the bounds. The acts cover the entire episode. Include the opening in the first act, the ending in the last and each transition in one act. Give the combined range in `duration_strategy`. When supplied, use the word target in `duration_context` to gauge the material. Leave word counts and speaking rates out of the plan.
 
 Use `ready` without blockers and `needs_research` for a blocking evidence gap. Explain research needs. Use `plan=null` if no episode is supported. Optional material and research requests may be empty.{{endsection}}{{section selection}}Open the report sections needed to choose and support the episode. Check the underlying documents for the mechanisms, chronology, attribution and precise details the story depends on. Headings and previews only locate material.
 

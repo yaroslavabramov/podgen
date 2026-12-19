@@ -6,7 +6,6 @@ last, so the cached prefix grows with the conversation.
 """
 
 import json
-import re
 from copy import deepcopy
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
@@ -16,17 +15,17 @@ from pydantic import Field
 from podgen.domain.contracts.common import Contract
 from podgen.writing.prompts.text import text as prompt_text
 
+from .act_labels import END, MARKER, SILENT
+from .duration_views import act_word_shares
 from .hosts import ShowHosts
 
 VERSION = "conversation-recording/1"
 TELLER, LISTENER = "record-teller", "record-listener"
-END, SILENT = "[END]", "[SILENT]"
 OPENING = prompt_text("recording", "teller.opening")
 SILENCE_NOTE = prompt_text("recording", "silence_note")
 BREAKPOINT = {"mode": "explicit"}
 # The planner's bookkeeping of opened and addressed expectations; a teller would announce it aloud.
 PLANNER_BOOKKEEPING = ("promises_opened", "promises_addressed")
-LABEL = re.compile(r"^\[([^\]\s]+)\]$")
 
 
 class RecordingSpec(Contract):
@@ -44,14 +43,13 @@ def teller_plan(accepted_plan):
 
 
 def budgets(accepted_plan, words_per_second):
-    """Spoken words per act for both hosts: the midpoint of the plan's seconds at the voice pair's rate."""
-    rate = Decimal(words_per_second)
-    result = {}
-    for act in accepted_plan["plan"]["acts"]:
-        seconds = act["estimated_seconds_range"]
-        middle = Decimal(seconds["min_seconds"] + seconds["max_seconds"]) / 2
-        result[act["act_id"]] = int((middle * rate).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-    return result
+    """The approved episode range covers everything both hosts say, including transitions."""
+    plan = accepted_plan["plan"]
+    span = plan["duration_strategy"]["estimated_seconds_range"]
+    seconds = Decimal(span["min_seconds"] + span["max_seconds"]) / 2
+    target = int((seconds * Decimal(words_per_second)).to_integral_value(rounding=ROUND_HALF_UP))
+    acts = plan["acts"]
+    return dict(zip((act["act_id"] for act in acts), act_word_shares(acts, target), strict=True))
 
 
 def words(text):
@@ -60,28 +58,27 @@ def words(text):
 
 def parse_teller(text, acts):
     """Paragraphs separated by blank lines; `[A3]` on its own line starts an act; `[END]` closes the episode."""
-    paragraphs, act, complete = [], None, False
-    for block in (b.strip() for b in re.split(r"\n\s*\n", text.strip())):
-        ended = complete
-        lines = block.splitlines()
-        while lines and LABEL.match(lines[0].strip()):
-            label = LABEL.match(lines[0].strip()).group(1)
-            if "[" + label + "]" == END:
-                complete = True
-            elif label in acts:
-                act = label
-            else:
-                raise ValueError("recording_unknown_act")
-            lines = lines[1:]
-        body = "\n".join(lines).strip()
-        if body.endswith(END):
-            complete, body = True, body[: -len(END)].strip()
-        if not body:
+    text = text.strip()
+    complete = text.endswith(END)
+    speech = text.removesuffix(END)
+    if END in speech:
+        raise ValueError("recording_speech_after_end")
+    paragraphs, lines, act = [], [], None
+    for line in [*speech.splitlines(), ""]:
+        token = line.strip()
+        marker = MARKER.fullmatch(token)
+        if token and not marker:
+            if SILENT in token or any(match[1] in acts for match in MARKER.finditer(token)):
+                raise ValueError("recording_teller_marker_mixed_with_speech")
+            lines.append(line)
             continue
-        if ended:
-            raise ValueError("recording_speech_after_end")
-        paragraphs.append(dict(act=act, text=body))
-        act = None
+        if lines:
+            paragraphs.append(dict(act=act, text="\n".join(lines).strip()))
+            lines, act = [], None
+        if marker:
+            act = marker.group(1)
+            if act not in acts:
+                raise ValueError("recording_unknown_act")
     if not paragraphs:
         raise ValueError("recording_teller_said_nothing")
     return dict(paragraphs=paragraphs, episode_complete=complete)
@@ -91,7 +88,7 @@ def parse_listener(text):
     value = text.strip()
     if value == SILENT:
         return dict(speak=False, text="")
-    if SILENT in value or not value:
+    if SILENT in value or END in value or not value:
         raise ValueError("recording_listener_marker_mixed_with_speech")
     return dict(speak=True, text=value)
 

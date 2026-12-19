@@ -1,5 +1,5 @@
 {{section PlanningAct.act_id}}
-Short local act label.
+Short single-line act label without square brackets. END and SILENT are reserved.
 {{endsection}}
 
 {{section PlanningOutputV9.plan}}
