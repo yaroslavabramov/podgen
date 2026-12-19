@@ -96,6 +96,32 @@ restoring ordinary tools and removing the save directive gave estimates
 of 92,649 and 77,658 against a threshold of 112,448. A replay cannot predict
 what the model would have done after continuing at either point.
 
+### First plan only, 20 December
+
+Run `dcb9c71b` used the same assignment, Gemini material and settings as
+the initial plan of `d0e04218`. The operator called the production `plan`
+stage directly and rejected any other stage before dispatch. The submitted
+first request matched the product preview apart from identifiers. Against
+the previous submission only the exploration instructions and identifiers
+changed. No prompt override or manual edit. The window calculation also
+changed during this comparison.
+
+The first search looked for women's own accounts. The planner read the
+first Exa Low report on Lewinsky and three linked documents. It opened 36
+distinct documents overall. On turn 7 the previous estimate of 130,219
+would have forced a save. The new estimate was 102,512 and reported input
+was 101,925. The planner requested a second Exa Low report on Moche vessels
+and continued S47. It only opened the first 9,600 characters of S48.
+
+OpenAI rejected the first forced save on turn 8 with HTTP 400
+`invalid_prompt`. The response identified no specific passage. No notes,
+plan or editorial decision were produced. The second report completed
+but the planner never read it. The journal permitted no technical retry.
+Eight completed turns cost $0.319533 and the two Exa receipts totaled
+$0.059. The journal retained another $0.980760 as a reservation for the
+refusal without a usage receipt. The change in search behavior is
+observable. Its effect on the finished plan remains untested.
+
 ## Missing findings
 
 The original Exa, Gemini and Valyu comparisons overstated the success of follow-ups. The retrieval step returned useful information, but the next stage required verbatim matches even for open questions. Some reports reached the planner with only a title or unresolved leads. In those cases a subsequent query could look like independent discovery even when the lead came from research.

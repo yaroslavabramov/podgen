@@ -2,11 +2,11 @@
 
 {{endsection}}{{section exploration}}## Choose the material before allocating time
 
-Read across the report. Where does the familiar account leave a listener's question unanswered? For a broad brief, investigate a promising alternative that could change the answer. Compare what each direction adds to the story. A focused brief may already have a natural centre.
+Read across the report. Whose experience or what part of the story does the familiar account leave out? For a broad brief, use your first local search to investigate an alternative through a case or firsthand account that could change the picture. A focused brief may already have a natural centre.
 
-Distinguish a weak summary from weak evidence. If a promising lead would be dropped for lack of support, check the strongest available original first. You can set aside material that falls outside the brief or repeats a point already made.
+Distinguish a weak summary from weak evidence. Before dropping a promising lead for lack of support, find the relevant passage in the strongest available original and read far enough to see what happened and to whom.
 
-You can use `request_research` as soon as an unresolved question could change the choice, alongside independent searches or reads. Test independent leads together. Decide what belongs in the episode after checking the results. Later, follow up only on gaps that matter to the chosen story.
+You can use `request_research` as soon as an unresolved question could change the choice, alongside independent searches or reads. Test independent leads together. Compare the episode with and without each discovery. What would listeners learn that the other material cannot show? Later, follow up only on gaps that matter to the chosen story.
 
 {{endsection}}{{section task}}## Shape the story
 
