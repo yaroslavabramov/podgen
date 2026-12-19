@@ -1,14 +1,12 @@
 """Two independent readings per script version and bounded rewrites."""
 
 from dataclasses import dataclass
-
-from pydantic import ValidationError
+from functools import cached_property
 
 import podgen.runtime.editorial.drafting as author_material
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
-from podgen.domain.contracts.configuration import ModelProfile
-from podgen.domain.errors import Conflict, ContractError
+from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.continuation import split_usage
 from podgen.runtime.editorial.contracts import RunFailure, run_manifest_ref
 from podgen.runtime.editorial.drafting import (
@@ -21,7 +19,6 @@ from podgen.runtime.editorial.drafting import (
 )
 from podgen.runtime.editorial.outcome import (
     KEY,
-    RevisionInvocation,
     complete,
     decide,
     offset,
@@ -29,19 +26,12 @@ from podgen.runtime.editorial.outcome import (
     verify_terminal,
 )
 from podgen.runtime.editorial.outcome import prepare as prepare_revision
-from podgen.runtime.editorial.profiles import stage_assignment
-from podgen.runtime.editorial.reading_audit.lifecycle import finalize, verify_commission
-from podgen.runtime.editorial.reading_audit.lifecycle import verify_saved as verify_audit
-from podgen.runtime.editorial.reading_audit.source import AuditContext
+from podgen.runtime.editorial.reading_audit.lifecycle import finalize
 from podgen.runtime.editorial.reading_audit.source import prepare as prepare_audit
 from podgen.runtime.editorial.recording import execute_recording
 from podgen.runtime.editorial.repairs import apply_review_repair, eligible, prepare_review_repair
 from podgen.runtime.editorial.turns import (
     REVIEW_REPAIRS,
-    StageCompletion,
-    attempt_usage,
-    prior_attempt_usage,
-    successful_read_passages,
 )
 from podgen.runtime.editorial.workflow import (
     VERSION,
@@ -59,7 +49,7 @@ from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.role_request import compile_reading_request
 from podgen.writing import prompt_cache
 from podgen.writing.craft_reference import pinned_reference
-from podgen.writing.model_references import CATALOG_KEY, ModelReferences, run_references
+from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.reading_audit.registry import admitted_model
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.fact_source_mode import (
@@ -67,7 +57,6 @@ from podgen.writing.research_materials.fact_source_mode import (
 )
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.roles import WriteOutput
-from podgen.writing.source_tools import resolve_review_reads
 
 
 @dataclass(frozen=True)
@@ -87,273 +76,198 @@ class ReadingInput:
         return base_stage(self.stage)
 
 
-@dataclass(frozen=True)
 class Commission:
-    source: ReadingInput
-    invocation: dict
-    profile: ModelProfile
-    model: type
-    references: ModelReferences | None
-    audit: AuditContext | None
-    revision: RevisionInvocation | None
-    context: dict
-    issued: tuple | None
-    saved: dict
+    """What one reading or rewrite is commissioned on. Each part is prepared when first needed."""
 
+    def __init__(self, journal, command, manifest, materials, source):
+        self.journal, self.command, self.manifest = journal, command, manifest
+        self.materials, self.source = materials, source
 
-def prepare(journal, generation, command, manifest, materials, source):
-    stage, script, script_ref = source.stage, source.script, source.script_ref
-    approved_plan, reading_refs = source.approved_plan, source.reading_refs
-    references = run_references(materials, manifest)
-    base = base_stage(stage)
-    with journal.read_operation():
-        audit = prepare_audit(
-            journal, command.run_id, stage, manifest, materials, script, script_ref, active=source.active
-        )
-    if audit is None and base in ("reader-review", "fact-review"):
-        raise ContractError("reading_audit_contract_required")
-    model = output_model(
-        stage,
-    )
-    revision = prepare_revision(
-        journal,
-        stage,
-        manifest,
-        script=script,
-        script_ref=script_ref,
-        readings=source.readings,
-        reading_refs=reading_refs,
-        speakers=materials.speaker_labels,
-        reviewed=source.reviewed,
-        shortfall=(source.decision or {}).get("shortfall"),
-        approved_plan=approved_plan
-        or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None),
-    )
-    if revision:
-        model = revision.model
-    profile_ref = profile_for(command, stage)
-    context = dict(
-        review_workflow=VERSION,
-        role_projection_version=manifest["role_projection_version"],
-        role_input_contract=command.input_contract,
-        script_ref=script_ref,
-        script_hash=digest(script),
-        reading_refs=reading_refs if base == "revise" else None,
-        profile_ref=profile_ref.model_dump(mode="json"),
-        prompt_ref=manifest["prompt_refs"][stage],
-        manifest_ref=run_manifest_ref(command.run_id).model_dump(mode="json"),
-        materials_hash=manifest["materials_hash"],
-    )
-    if references is not None:
-        context[CATALOG_KEY] = references.as_payload()
-    if audit is not None:
-        context["reading_audit"] = audit.binding
-    if revision:
-        context.update(revision.context)
-    selected = approved_plan or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None)
-    if base == "revise":
-        context["approved_plan_hash"] = digest(selected) if selected is not None else None
-    invocation, profile, prompts = stage_assignment(
-        journal, generation, command, profile_ref, stage, context["prompt_ref"]
-    )
+    @cached_property
+    def references(self):
+        return run_references(self.materials, self.manifest)
 
-    if invocation is None:
-        body = _request(
-            journal,
-            command.run_id,
-            manifest,
-            materials,
-            source,
-            profile,
-            prompts[stage],
-            revision,
-            references,
-            audit,
-        )
-        invocation = journal.prepare_initial(command.run_id, stage, body, context)
-    issued = journal.execution.issued_request(invocation)
-    saved = (
-        issued[1]
-        if issued
-        else journal.read(RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"]))
-    )
-    if any(saved["context"].get(key) != value for key, value in context.items()):
-        raise Conflict("independent_reading_binding_mismatch")
-    if audit is not None and issued:
-        verify_commission(issued[0], saved["context"], audit)
-
-    return Commission(source, invocation, profile, model, references, audit, revision, context, issued, saved)
-
-
-def _request(
-    journal, run_id, manifest, materials, source, profile, instructions, revision, references, audit
-):
-    from podgen.runtime.editorial.plans import restore as restore_annex
-
-    stage = source.stage
-    contract = manifest.get(source_tool_contract.KEY)
-    if source.base == "revise" and source_tool_contract.catalog_view(contract):
-        restore_annex(journal, run_id, materials, manifest)
-    return compile_reading_request(
-        run_id,
-        stage,
-        profile,
-        materials,
-        instructions,
-        revision.schema if revision else manifest["response_schemas"][stage],
-        script=source.script,
-        audience=reading_audience(materials.packet.assignment, manifest),
-        readings=source.readings,
-        decision=source.decision,
-        approved_plan=source.approved_plan,
-        projection_version=manifest["role_projection_version"],
-        reference_catalog=references,
-        prompt_cache_layout=prompt_cache.from_manifest(manifest),
-        source_tool_contract=contract,
-        source_instruction_variant=source_variant_for_request(manifest, stage),
-        messages_tool_policy=tool_policy(manifest, stage),
-        reader_response_transport=reader_transport.for_stage(manifest, stage),
-        revision_context_contract=revision_context_from_manifest(manifest),
-        reading_audit_context=audit.view if audit is not None else None,
-        craft_reference=pinned_reference(manifest),
-        **(revision.inputs if revision else {}),
-    )
-
-
-def _parse(journal, invocation, raw, manifest, materials, commission):
-    model, references = commission.model, commission.references
-    script, base, audit = commission.source.script, commission.source.base, commission.audit
-    load_unique_json(raw)
-    repair_choices = None
-    if invocation["operation_kind"] in REVIEW_REPAIRS:
-        repaired, repair_choices = apply_review_repair(
-            journal, invocation, raw, draft=script, manifest=manifest
-        )
-        parsed = model.model_validate(repaired)
-    else:
-        parsed = model.model_validate_json(raw)
-    wire_output = parsed.model_dump(mode="json")
-    if references is not None:
-        parsed = model.model_validate(references.translate(wire_output, inbound=True))
-    if audit is None and base == "fact-review" and manifest.get(source_tool_contract.KEY) is not None:
-        parsed = model.model_validate(
-            resolve_review_reads(
-                parsed.model_dump(mode="json"),
-                successful_read_passages(journal, invocation),
-                materials,
+    @cached_property
+    def audit(self):
+        source = self.source
+        with self.journal.read_operation():
+            audit = prepare_audit(
+                self.journal,
+                self.command.run_id,
+                source.stage,
+                self.manifest,
+                self.materials,
+                source.script,
+                source.script_ref,
+                active=source.active,
             )
+        if audit is None and source.base in ("reader-review", "fact-review"):
+            raise ContractError("reading_audit_contract_required")
+        return audit
+
+    @cached_property
+    def revision(self):
+        source, materials = self.source, self.materials
+        return prepare_revision(
+            self.journal,
+            source.stage,
+            self.manifest,
+            script=source.script,
+            script_ref=source.script_ref,
+            readings=source.readings,
+            reading_refs=source.reading_refs,
+            speakers=materials.speaker_labels,
+            reviewed=source.reviewed,
+            shortfall=(source.decision or {}).get("shortfall"),
+            approved_plan=source.approved_plan
+            or (materials.fixed.plan.model_dump(mode="json") if materials.fixed else None),
         )
 
-    return parsed, wire_output, repair_choices
+    @property
+    def model(self):
+        return self.revision.model if self.revision else output_model(self.source.stage)
 
+    @property
+    def reading_refs(self):
+        return self.source.reading_refs if self.source.base == "revise" else None
 
-def _review(journal, invocation, parsed, materials, commission):
-    source = commission.source
-    base, script, stage = source.base, source.script, source.stage
-    audit = commission.audit
-    audit_report = None
-    parsed.validate_against(WriteOutput.model_validate(script))
-    expected = "script_only" if base == "reader-review" and audit.view["phase"] == "first" else "informed"
-    if parsed.reading_mode != expected:
-        raise ValueError("reading_access_mode_mismatch")
-    if base == "fact-review" and any(
-        set(finding.support_labels) - set(materials.material_catalog) for finding in parsed.findings
-    ):
-        raise ValueError("fact_finding_unknown_support_label")
-    if parsed.recommendation == "needs_material" and not parsed.research_requests:
-        raise ValueError("needs_material_requires_anchored_question")
-    if audit is not None:
-        normalized, audit_report = finalize(journal, invocation, parsed, audit, materials, script)
-
-        parsed = admitted_model(stage).model_validate(normalized)
-
-    return parsed, audit_report
-
-
-def record_output(journal, command, invocation, raw, manifest, materials, commission: Commission):
-    source = commission.source
-    stage, base, script, script_ref = source.stage, source.base, source.script, source.script_ref
-    revision, reviewed = commission.revision, source.reviewed
-    parsed, wire_output, repair_choices = _parse(journal, invocation, raw, manifest, materials, commission)
-    audit_report = None
-    if revision:
-        output, composition, revised = revision.apply(wire_output)
-    else:
-        if base in ("reader-review", "fact-review"):
-            parsed, audit_report = _review(journal, invocation, parsed, materials, commission)
-        elif {row.speaker for row in parsed.utterances} != set(materials.speaker_labels):
-            raise ValueError("speaker_labels_mismatch")
-        output = parsed.model_dump(mode="json")
-    record = dict(
-        contract="independent-reading-output/1",
-        run_id=str(command.run_id),
-        stage=stage,
-        invocation_id=str(invocation["invocation_id"]),
-        request_ref=RuntimeRef(
-            record_kind="tool_execution", record_id=invocation["request_record_id"]
-        ).model_dump(mode="json"),
-        script_ref=script_ref,
-        script_hash=digest(script),
-        reading_refs=commission.context["reading_refs"],
-        output=output,
-        spoken_view=script_view(
-            invocation["invocation_id"],
-            output,
-            reviewed.script if reviewed else journal.read(RuntimeRef.model_validate(script_ref)),
+    def context(self):
+        source, manifest, command = self.source, self.manifest, self.command
+        context = dict(
+            review_workflow=VERSION,
+            role_projection_version=manifest["role_projection_version"],
+            role_input_contract=command.input_contract,
+            script_ref=source.script_ref,
+            script_hash=digest(source.script),
+            reading_refs=self.reading_refs,
+            profile_ref=profile_for(command, source.stage).model_dump(mode="json"),
+            prompt_ref=manifest["prompt_refs"][source.stage],
+            manifest_ref=run_manifest_ref(command.run_id).model_dump(mode="json"),
+            materials_hash=manifest["materials_hash"],
         )
-        if base == "revise"
-        else [],
-        repair_choices=repair_choices,
-        semantic_acceptance=False,
-        production_ready=False,
-    )
-    if commission.references is not None or audit_report is not None:
-        record["wire_output"] = wire_output
-    if audit_report is not None:
-        record["reading_audit"] = audit_report
-    if revision:
-        record.update(revision=revised, composition=composition, wire_output=wire_output)
+        if self.references is not None:
+            context[CATALOG_KEY] = self.references.as_payload()
+        if self.audit is not None:
+            context["reading_audit"] = self.audit.binding
+        if self.revision:
+            context.update(self.revision.context)
+        if source.base == "revise":
+            selected = source.approved_plan or (
+                self.materials.fixed.plan.model_dump(mode="json") if self.materials.fixed else None
+            )
+            context["approved_plan_hash"] = digest(selected) if selected is not None else None
+        return context
 
-    return record
+    def request(self, profile, instructions):
+        from podgen.runtime.editorial.plans import restore as restore_annex
 
-
-def verify_record(journal, command, manifest, materials, commission, invocation, record, *, recovered):
-    source = commission.source
-    stage, script, script_ref = source.stage, source.script, source.script_ref
-    saved, issued, audit = commission.saved, commission.issued, commission.audit
-    if (
-        record["run_id"] != str(command.run_id)
-        or record["stage"] != stage
-        or record["invocation_id"] != str(invocation["invocation_id"])
-        or record["script_ref"] != script_ref
-        or record["script_hash"] != digest(script)
-        or record["reading_refs"] != commission.context["reading_refs"]
-    ):
-        raise Conflict("independent_reading_binding_mismatch")
-    # The ordinary path just verified the commission and finalized the evidence.
-    # Recovered and repaired attempts must prove their original request lineage.
-    if invocation["invocation_id"] != commission.invocation["invocation_id"]:
-        saved = journal.read(
-            RuntimeRef(record_kind="tool_execution", record_id=invocation["request_record_id"])
-        )
-        issued = None
-    if not issued and audit is not None:
-        verify_audit(
-            journal,
-            command.run_id,
-            stage,
-            manifest,
+        source, manifest, materials, revision = self.source, self.manifest, self.materials, self.revision
+        contract = manifest.get(source_tool_contract.KEY)
+        if source.base == "revise" and source_tool_contract.catalog_view(contract):
+            restore_annex(self.journal, self.command.run_id, materials, manifest)
+        return compile_reading_request(
+            self.command.run_id,
+            source.stage,
+            profile,
             materials,
-            script,
-            script_ref,
-            invocation,
-            saved["context"],
-            record,
+            instructions,
+            revision.schema if revision else manifest["response_schemas"][source.stage],
+            script=source.script,
+            audience=reading_audience(materials.packet.assignment, manifest),
+            readings=source.readings,
+            decision=source.decision,
+            approved_plan=source.approved_plan,
+            projection_version=manifest["role_projection_version"],
+            reference_catalog=self.references,
+            prompt_cache_layout=prompt_cache.from_manifest(manifest),
+            source_tool_contract=contract,
+            source_instruction_variant=source_variant_for_request(manifest, source.stage),
+            messages_tool_policy=tool_policy(manifest, source.stage),
+            reader_response_transport=reader_transport.for_stage(manifest, source.stage),
+            revision_context_contract=revision_context_from_manifest(manifest),
+            reading_audit_context=self.audit.view if self.audit is not None else None,
+            craft_reference=pinned_reference(manifest),
+            **(revision.inputs if revision else {}),
         )
 
-    if recovered and commission.revision:
-        commission.revision.verify(record)
-    return issued
+    def _parse(self, invocation, raw):
+        model, references, journal = self.model, self.references, self.journal
+        load_unique_json(raw)
+        repair_choices = None
+        if invocation["operation_kind"] in REVIEW_REPAIRS:
+            repaired, repair_choices = apply_review_repair(
+                journal, invocation, raw, draft=self.source.script, manifest=self.manifest
+            )
+            parsed = model.model_validate(repaired)
+        else:
+            parsed = model.model_validate_json(raw)
+        wire_output = parsed.model_dump(mode="json")
+        if references is not None:
+            parsed = model.model_validate(references.translate(wire_output, inbound=True))
+        return parsed, wire_output, repair_choices
+
+    def _review(self, invocation, parsed):
+        source, materials, audit = self.source, self.materials, self.audit
+        parsed.validate_against(WriteOutput.model_validate(source.script))
+        expected = (
+            "script_only" if source.base == "reader-review" and audit.view["phase"] == "first" else "informed"
+        )
+        if parsed.reading_mode != expected:
+            raise ValueError("reading_access_mode_mismatch")
+        if source.base == "fact-review" and any(
+            set(finding.support_labels) - set(materials.material_catalog) for finding in parsed.findings
+        ):
+            raise ValueError("fact_finding_unknown_support_label")
+        if parsed.recommendation == "needs_material" and not parsed.research_requests:
+            raise ValueError("needs_material_requires_anchored_question")
+        normalized, audit_report = finalize(self.journal, invocation, parsed, audit, materials, source.script)
+        return admitted_model(source.stage).model_validate(normalized), audit_report
+
+    def parse(self, invocation, raw):
+        source, revision = self.source, self.revision
+        parsed, wire_output, repair_choices = self._parse(invocation, raw)
+        audit_report = None
+        if revision:
+            output, composition, revised = revision.apply(wire_output)
+        else:
+            if source.base in ("reader-review", "fact-review"):
+                parsed, audit_report = self._review(invocation, parsed)
+            elif {row.speaker for row in parsed.utterances} != set(self.materials.speaker_labels):
+                raise ValueError("speaker_labels_mismatch")
+            output = parsed.model_dump(mode="json")
+        reviewed = source.reviewed
+        record = dict(
+            contract="independent-reading-output/1",
+            run_id=str(self.command.run_id),
+            stage=source.stage,
+            invocation_id=str(invocation["invocation_id"]),
+            request_ref=RuntimeRef(
+                record_kind="tool_execution", record_id=invocation["request_record_id"]
+            ).model_dump(mode="json"),
+            script_ref=source.script_ref,
+            script_hash=digest(source.script),
+            reading_refs=self.reading_refs,
+            output=output,
+            spoken_view=script_view(
+                invocation["invocation_id"],
+                output,
+                reviewed.script
+                if reviewed
+                else self.journal.read(RuntimeRef.model_validate(source.script_ref)),
+            )
+            if source.base == "revise"
+            else [],
+            repair_choices=repair_choices,
+            semantic_acceptance=False,
+            production_ready=False,
+        )
+        if self.references is not None or audit_report is not None:
+            record["wire_output"] = wire_output
+        if audit_report is not None:
+            record["reading_audit"] = audit_report
+        if revision:
+            record.update(revision=revised, composition=composition, wire_output=wire_output)
+        return record
 
 
 @dataclass(frozen=True)
@@ -382,93 +296,65 @@ def execute_reading_stage(
     active=None,
     reviewed=None,
 ):
+    from podgen.runtime.editorial import step
 
     source = ReadingInput(
         stage, script, script_ref, readings, reading_refs, decision, approved_plan, active, reviewed
     )
-    assignment = prepare(journal, generation, command, manifest, materials, source)
-    invocation, profile = assignment.invocation, assignment.profile
-    can_repair = repair_review_references and source.base in ("reader-review", "fact-review")
+    commission = Commission(journal, command, manifest, materials, source)
+    repair = None
+    if repair_review_references and source.base in ("reader-review", "fact-review"):
 
-    def repair(attempt):
-        return prepare_review_repair(
-            journal, attempt, draft=script, draft_ref=script_ref, guard=guard, manifest=manifest
-        )
+        def repair(attempt):
+            if not eligible(attempt, manifest):
+                return None
+            return prepare_review_repair(
+                journal, attempt, draft=script, draft_ref=script_ref, guard=guard, manifest=manifest
+            )
 
-    if can_repair and eligible(invocation, manifest):
-        invocation = repair(invocation)
-    replaying_completed = invocation["status"] == "completed"
-    while True:
-        prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
-        if invocation["status"] == "completed":
-            record = journal.output(invocation)
-            break
-        completion = StageCompletion(journal, invocation)
-        raw = gateway.invoke(
-            invocation,
-            profile,
-            limits=command.limits,
-            totals={key: totals[key] + prior[key] for key in totals},
-            guard=guard,
-            manifest_snapshot=manifest,
-            completion=completion,
-        )
-        try:
-            raw = author_material.unwrap(raw, stage, manifest.get("role_projection_version"))
-            if isinstance(raw, author_material.MaterialRequest):
-                if command.editorial_terminal_cut:
-                    raise ValueError("terminal_cut_requires_delete_or_decline")
-                completion.persist()
-                author_material.pause(
-                    journal,
-                    command,
-                    invocation,
-                    raw,
-                    script_ref=script_ref,
-                    script=script,
-                    totals=totals,
-                    prior=prior,
-                    profile=profile,
-                )
-
-            record = record_output(journal, command, invocation, raw, manifest, materials, assignment)
-        except (ValidationError, ValueError, ContractError) as error:
-            invocation = completion.reject(code=str(error))
-
-            if can_repair and eligible(invocation, manifest):
-                invocation = repair(invocation)
-                continue
-            raise RunFailure(
-                "independent_reading_output_invalid",
-                run_id=command.run_id,
-                invocation_id=invocation["invocation_id"],
-            ) from None
-        invocation = completion.accept(record)
-        break
-
-    issued = verify_record(
-        journal, command, manifest, materials, assignment, invocation, record, recovered=replaying_completed
+    result, invocation, _ = step.run(
+        step.RoleStep(
+            stage,
+            profile_for(command, stage),
+            manifest["prompt_refs"][stage],
+            commission.request,
+            commission.context,
+            commission.parse,
+            repair=repair,
+            material=author_material.material_handler(
+                journal,
+                command,
+                manifest,
+                script_ref=script_ref,
+                script=script,
+                totals=totals,
+                terminal_cut=command.editorial_terminal_cut,
+            ),
+            failure=lambda error: "independent_reading_output_invalid",
+        ),
+        journal=journal,
+        gateway=gateway,
+        generation=generation,
+        command=command,
+        manifest=manifest,
+        totals=totals,
+        guard=guard,
     )
-
-    used = attempt_usage(journal, invocation, profile.output_limit, manifest=manifest)
-    result = StageResult(
-        record,
-        RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),
-        used["input"] + prior["input"],
-        used["output"] + prior["output"],
-        declined=bool(assignment.revision and record["revision"]["application"].get("decline_reason")),
-    )
+    record = result.record
     handoff = None
-    if reviewed is not None and issued and manifest.get("reading_audit_contract") is not None:
+    if reviewed is not None and manifest.get("reading_audit_contract") is not None:
         from podgen.runtime.editorial.turns import request_payload
 
-        handoff = Revision(reviewed, result, request_payload(issued[0]))
+        handoff = Revision(reviewed, result, request_payload(journal.request(invocation)))
     return ReadingResult(
-        result.record,
+        record,
         result.ref,
         result.input_tokens,
         result.output_tokens_or_reservation,
-        result.declined,
+        bool(
+            source.base == "revise"
+            and record.get("revision", {}).get("application", {}).get("decline_reason")
+        ),
         handoff,
     )
 

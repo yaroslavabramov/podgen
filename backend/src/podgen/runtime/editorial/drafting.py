@@ -9,17 +9,15 @@ from uuid import UUID, uuid5
 from pydantic import ValidationError
 
 from podgen.domain.canonical import digest
-from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.persistence.database import one
-from podgen.runtime.editorial.contracts import RunFailure, run_manifest_ref
+from podgen.runtime.editorial.contracts import run_manifest_ref
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.profiles import stage_assignment
+from podgen.runtime.editorial.step import StageResult
 from podgen.runtime.editorial.turns import (
-    StageCompletion,
     attempt_usage,
     commission_invocation,
-    prior_attempt_usage,
     request_payload,
 )
 from podgen.runtime.editorial.workflow import RoleOutputError, base_stage, load_unique_json, validate_output
@@ -305,19 +303,29 @@ def script_content(record, speaker_labels):
     return script
 
 
-@dataclass(frozen=True)
-class StageResult:
-    """The record returned by a successful commit or a checked recovery."""
+def material_handler(journal, command, manifest, *, script_ref, script, totals, terminal_cut=False):
+    """Pause the run when the writer asks for material instead of returning a script."""
 
-    record: dict
-    ref: RuntimeRef
-    input_tokens: int
-    output_tokens_or_reservation: int
-    declined: bool = False
+    def handle(invocation, raw, prior, completion, profile):
+        raw = unwrap(raw, invocation["stage"], manifest.get("role_projection_version"))
+        if not isinstance(raw, MaterialRequest):
+            return raw
+        if terminal_cut:
+            raise ValueError("terminal_cut_requires_delete_or_decline")
+        completion.persist()
+        pause(
+            journal,
+            command,
+            invocation,
+            raw,
+            script_ref=script_ref,
+            script=script,
+            totals=totals,
+            prior=prior,
+            profile=profile,
+        )
 
-    @property
-    def output(self):
-        return self.record["output"]
+    return handle
 
 
 def execute_stage(
@@ -335,41 +343,22 @@ def execute_stage(
     guard,
     own_plan=None,
 ):
+    from podgen.runtime.editorial import step
+
     if stage != "draft":
         raise ContractError("unknown_writing_stage")
     references = run_references(materials, manifest)
-    profile_ref = command.writer_profile_ref
-    prompt_ref = ArtifactRef.model_validate(manifest["prompt_refs"][stage])
-    invocation, profile, prompts = stage_assignment(
-        journal, generation, command, profile_ref, stage, prompt_ref, need_prompt=True
-    )
-    instructions = prompts[stage]
-    from podgen.runtime.editorial.plans import restore as restore_annex
-
-    contract = manifest.get(source_tool_contract.KEY)
-    if source_tool_contract.catalog_view(contract):
-        restore_annex(journal, command.run_id, materials, manifest)
-    body = compile_role_request(
-        command.run_id,
-        stage,
-        profile,
-        materials,
-        instructions,
-        manifest["response_schemas"][stage],
-        projection_version=manifest_version(manifest),
-        reference_catalog=references,
-        prompt_cache_layout=prompt_cache.from_manifest(manifest),
-        source_tool_contract=contract,
-        messages_tool_policy=tool_policy(manifest, stage),
-        story_planning=story_planning.from_manifest(manifest),
-        craft_reference=pinned_reference(manifest),
-        approved_plan=own_plan["accepted_plan"] if own_plan else None,
-        draft=outputs.get("draft"),
+    selected = (
+        own_plan["accepted_plan"]
+        if own_plan
+        else materials.fixed.plan.model_dump(mode="json")
+        if materials.fixed
+        else None
     )
     context = dict(
         manifest_ref=run_manifest_ref(command.run_id).model_dump(mode="json"),
-        profile_ref=profile_ref.model_dump(mode="json"),
-        prompt_ref=prompt_ref.model_dump(mode="json"),
+        profile_ref=command.writer_profile_ref.model_dump(mode="json"),
+        prompt_ref=manifest["prompt_refs"][stage],
         materials_hash=manifest["materials_hash"],
         compiler_version=COMPILER_VERSION,
         draft_ref=records.get("draft"),
@@ -384,69 +373,37 @@ def execute_stage(
         )
     if references is not None:
         context[CATALOG_KEY] = references.as_payload()
-    selected = (
-        own_plan["accepted_plan"]
-        if own_plan
-        else materials.fixed.plan.model_dump(mode="json")
-        if materials.fixed
-        else None
-    )
     context["accepted_plan_hash"] = digest(selected) if selected is not None else None
-    if invocation is None:
-        invocation = journal.prepare_initial(command.run_id, stage, body, context)
-    saved = journal.request_record(invocation)
-    if any(saved["context"].get(key) != value for key, value in context.items()):
-        raise ContractError("writing_request_binding_mismatch")
-    while True:
-        prior = prior_attempt_usage(journal, invocation, profile, manifest=manifest)
-        charged = dict(input=totals["input"] + prior["input"], output=totals["output"] + prior["output"])
-        if invocation["status"] == "completed":
-            record = journal.output(invocation)
-            output = record["output"]
-            break
-        completion = StageCompletion(journal, invocation)
-        raw = gateway.invoke(
-            invocation,
+
+    def request(profile, instructions):
+        from podgen.runtime.editorial.plans import restore as restore_annex
+
+        contract = manifest.get(source_tool_contract.KEY)
+        if source_tool_contract.catalog_view(contract):
+            restore_annex(journal, command.run_id, materials, manifest)
+        return compile_role_request(
+            command.run_id,
+            stage,
             profile,
-            limits=command.limits,
-            totals=charged,
-            guard=guard,
-            manifest_snapshot=manifest,
-            completion=completion,
+            materials,
+            instructions,
+            manifest["response_schemas"][stage],
+            projection_version=manifest_version(manifest),
+            reference_catalog=references,
+            prompt_cache_layout=prompt_cache.from_manifest(manifest),
+            source_tool_contract=contract,
+            messages_tool_policy=tool_policy(manifest, stage),
+            story_planning=story_planning.from_manifest(manifest),
+            craft_reference=pinned_reference(manifest),
+            approved_plan=own_plan["accepted_plan"] if own_plan else None,
+            draft=outputs.get("draft"),
         )
-        try:
-            raw = unwrap(raw, stage, manifest.get("role_projection_version"))
-            if isinstance(raw, MaterialRequest):
-                completion.persist()
-                pause(
-                    journal,
-                    command,
-                    invocation,
-                    raw,
-                    script_ref=records.get("draft"),
-                    script=outputs.get("draft"),
-                    totals=totals,
-                    prior=prior,
-                    profile=profile,
-                )
-            output = validate_output(
-                stage, raw, speaker_labels=materials.speaker_labels, draft=outputs.get("draft")
-            )
-        except (RoleOutputError, ValidationError, ContractError, RunFailure) as error:
-            details = (
-                error.details
-                if isinstance(error, RoleOutputError)
-                else [{"code": getattr(error, "code", "invalid_anchor_choices")}]
-            )
-            invocation = completion.reject(details=details)
-            raise RunFailure(
-                getattr(error, "code", "role_output_validation_failed"),
-                run_id=command.run_id,
-                invocation_id=invocation["invocation_id"],
-            ) from None
-        break
-    if invocation["status"] != "completed":
-        record = dict(
+
+    def parse(invocation, raw):
+        output = validate_output(
+            stage, raw, speaker_labels=materials.speaker_labels, draft=outputs.get("draft")
+        )
+        return dict(
             contract="writing-evaluation-output-v1",
             run_id=str(command.run_id),
             stage=stage,
@@ -466,12 +423,30 @@ def execute_stage(
             semantic_acceptance=False,
             production_ready=False,
         )
-        invocation = completion.accept(record)
 
-    used = attempt_usage(journal, invocation, profile.output_limit, manifest=manifest)
-    return StageResult(
-        record,
-        RuntimeRef(record_kind="tool_execution", record_id=invocation["output_record_id"]),
-        used["input"] + prior["input"],
-        used["output"] + prior["output"],
+    result, _, _ = step.run(
+        step.RoleStep(
+            stage,
+            command.writer_profile_ref,
+            manifest["prompt_refs"][stage],
+            request,
+            lambda: context,
+            parse,
+            material=material_handler(
+                journal,
+                command,
+                manifest,
+                script_ref=records.get("draft"),
+                script=outputs.get("draft"),
+                totals=totals,
+            ),
+        ),
+        journal=journal,
+        gateway=gateway,
+        generation=generation,
+        command=command,
+        manifest=manifest,
+        totals=totals,
+        guard=guard,
     )
+    return result
