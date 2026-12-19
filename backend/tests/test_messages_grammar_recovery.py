@@ -8,12 +8,12 @@ from uuid import uuid4
 import httpx
 import pytest
 
+from podgen.runtime.editorial.accounting import attempt_usage, incoming
 from podgen.runtime.editorial.budgets import resume_current
 from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand, command_payload
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import create_profile
-from podgen.runtime.editorial.turns import attempt_usage, incoming
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
 from podgen.runtime.models.contracts import ProviderFault, WireReply
 from podgen.runtime.models.messages_tool_policy import KEY, NAVIGATION, VERSION
@@ -169,7 +169,7 @@ def test_real_database_retry_keeps_paid_turn_and_validates_non_strict_arguments(
         with pytest.raises(RunFailure, match="provider_http_400"):
             invoke(gateway, root, profile, limits)
         parent = journal.invocation(command.run_id, "draft")
-        from podgen.runtime.editorial.turns import failed_request
+        from podgen.runtime.editorial.attempts import failed_request
 
         old_body = journal.request(parent)
         failed_body = journal.request(failed_request(journal, parent))

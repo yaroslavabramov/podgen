@@ -3,6 +3,7 @@
 import json
 from types import SimpleNamespace
 
+import podgen.runtime.editorial.accounting as accounting
 import podgen.runtime.editorial.turns as model_turns
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
@@ -63,6 +64,6 @@ def test_restart_charges_known_usage_and_reserves_only_unresolved_calls():
         status="submitting", submitted=True, input_tokens=100, output_tokens=None, provider_response_id=None
     )
     refused = dict(pending, status="failed", failure_code="credit_refusal")
-    assert model_turns.summarize([completed, refused, pending], 1000) == dict(
+    assert accounting.summarize([completed, refused, pending], 1000) == dict(
         input=180, output=1020, known_output=20, unknown=True
     )

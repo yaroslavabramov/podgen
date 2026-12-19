@@ -13,8 +13,8 @@ from pydantic import ValidationError
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError, RunFailure
+from podgen.runtime.editorial.accounting import attempt_usage, prior_attempt_usage
 from podgen.runtime.editorial.profiles import stage_assignment
-from podgen.runtime.editorial.turns import attempt_usage, prior_attempt_usage
 from podgen.runtime.editorial.workflow import RoleOutputError
 
 INVALID = (RoleOutputError, ValidationError, ValueError, ContractError, RunFailure)

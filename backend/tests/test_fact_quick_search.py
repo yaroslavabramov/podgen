@@ -12,9 +12,9 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.research.materials.targeted import compact, parse
+from podgen.runtime.editorial.attempts import successful_read_passages
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.invocation.research import parse_tool_calls, structured_call
-from podgen.runtime.editorial.turns import successful_read_passages
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_binding import bind as bind_research
 from podgen.runtime.requests.source_tool_contract import bind, from_manifest, role_definitions
@@ -180,7 +180,7 @@ def test_search_window_rejects_oversized_request_before_generation(monkeypatch):
         journal.request(journal.root), "fact-review", profile, journal.snapshot["source_tool_contract"]
     )
     journal.root["request_record_id"] = journal.store_request(body)
-    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", lambda _: 128001)
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 128001)
     submitted = []
 
     def handler(request):

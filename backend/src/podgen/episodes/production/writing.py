@@ -5,9 +5,9 @@ from uuid import UUID, uuid5
 import podgen.runtime.editorial.workflow as episode_editorial_policy
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
+from podgen.runtime.editorial.attempts import MaterialPending
 from podgen.runtime.editorial.contracts import WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.turns import MaterialPending
 from podgen.runtime.editorial.workflow import REVISION_STAGES
 
 from . import material_requests

@@ -43,7 +43,7 @@ def prepare(monkeypatch, mode):
     server = Server(mode)
 
     monkeypatch.setattr(
-        "podgen.runtime.editorial.turns.estimate_input",
+        "podgen.runtime.editorial.accounting.estimate_input",
         lambda body: 350 if len(body["input"]) == 3 else 100,
     )
     return journal, profile, limits, corpus, server, server
@@ -56,6 +56,6 @@ def invoke(gateway, row, profile, limits, totals=None):
 
 
 def retry_refused(journal, row):
-    from podgen.runtime.editorial.turns import failed_request, prepare_retry
+    from podgen.runtime.editorial.attempts import failed_request, prepare_retry
 
     return prepare_retry(journal, row, failed_request(journal, row), "technical_retry")

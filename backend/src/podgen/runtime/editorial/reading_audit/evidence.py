@@ -7,7 +7,8 @@ import podgen.runtime.editorial.turns as model_turns
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.runtime.editorial.turns import lineage, original_invocation, request_payload
+from podgen.runtime.editorial.attempts import lineage, original_invocation
+from podgen.runtime.editorial.turns import request_payload
 from podgen.writing.model_references import context_references
 from podgen.writing.source_tools import SourceCorpus
 

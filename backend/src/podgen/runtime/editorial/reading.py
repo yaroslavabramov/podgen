@@ -6,6 +6,7 @@ from functools import cached_property
 import podgen.runtime.editorial.drafting as author_material
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.runtime.editorial.attempts import REVIEW_REPAIRS
 from podgen.runtime.editorial.continuation import split_usage
 from podgen.runtime.editorial.contracts import RunFailure, run_manifest_ref
 from podgen.runtime.editorial.drafting import (
@@ -28,9 +29,6 @@ from podgen.runtime.editorial.reading_audit.source import prepare as prepare_aud
 from podgen.runtime.editorial.recording import execute_recording
 from podgen.runtime.editorial.repairs import apply_review_repair, eligible, prepare_review_repair
 from podgen.runtime.editorial.revision import prepare as prepare_revision
-from podgen.runtime.editorial.turns import (
-    REVIEW_REPAIRS,
-)
 from podgen.runtime.editorial.workflow import (
     VERSION,
     base_stage,

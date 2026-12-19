@@ -21,7 +21,7 @@ def test_budget_stop_and_concurrent_paid_continuation(web, repo, scope, producer
     preset = Preset("budget", "Budget", production)
     config.presets[preset.id] = preset
     monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.85")
-    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", lambda _: 100)
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 100)
     monkeypatch.setattr(providers, "credentials", lambda *args: None)
     monkeypatch.setattr(providers, "research_provider", lambda _: research)
     monkeypatch.setattr(providers, "model_provider", lambda _: model)

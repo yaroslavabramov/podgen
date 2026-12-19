@@ -10,14 +10,14 @@ from uuid import uuid5
 
 from jsonschema import Draft202012Validator, ValidationError
 
-import podgen.runtime.editorial.turns as wire_budget
+import podgen.runtime.editorial.accounting as accounting
 from podgen.domain.canonical import digest, load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
 from podgen.persistence.private_journal.contracts import operation_id
+from podgen.runtime.editorial.attempts import MaterialPending, resume_lineage
 from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.editorial.journal import from_record, project
-from podgen.runtime.editorial.turns import MaterialPending, resume_lineage
 from podgen.runtime.models import research_window, web_search
 from podgen.runtime.models.research_binding import structured_call as structured_call
 from podgen.runtime.models.research_binding import structured_requests as structured_requests
@@ -63,7 +63,7 @@ class ResearchContext:
         return self.journal.publication(self.root)
 
     def request(self, body, index, segment_start, *, policy=None, prior_input_items=None):
-        size = wire_budget.estimate_input(body)
+        size = accounting.estimate_input(body)
         checkpoint = index > segment_start and research_window.needs_checkpoint(
             body, self.profile, size, policy
         )
@@ -71,7 +71,7 @@ class ResearchContext:
             research_window.checkpoint_request(body, instructions=self.runtime_texts) if checkpoint else body
         )
         if checkpoint:
-            size = wire_budget.estimate_input(result)
+            size = accounting.estimate_input(result)
         required = size + self.profile.output_limit
         if (
             required > context_limit(result, self.profile)
@@ -85,7 +85,7 @@ class ResearchContext:
                 body, prior_input_items=prior_input_items, instructions=self.runtime_texts
             )
             research_window.preserve_deferred(self, index, result, body["input"][prior_input_items:])
-            size = wire_budget.estimate_input(result)
+            size = accounting.estimate_input(result)
             required = size + self.profile.output_limit
         if required > context_limit(result, self.profile):
             phase = self.publication()
@@ -372,7 +372,7 @@ class ResearchHistory:
         self.entries = []
         self.returned_search_passages = {}
         self.shown_search_previews = {}
-        from podgen.runtime.editorial.turns import lineage
+        from podgen.runtime.editorial.attempts import lineage
 
         self.segments = {}
         self.web_search_turns = set()

@@ -7,12 +7,12 @@ from uuid import UUID
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef
 from podgen.domain.errors import Conflict
+from podgen.runtime.editorial.accounting import visible_sizes
 from podgen.runtime.editorial.contracts import command_payload
 from podgen.runtime.editorial.inputs import generation_repo, load_editorial_materials
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.outcome import build_command, create, verify
 from podgen.runtime.editorial.profiles import load_profile
-from podgen.runtime.editorial.turns import visible_sizes
 
 from ..export import export_run
 from ..preview import preview_request

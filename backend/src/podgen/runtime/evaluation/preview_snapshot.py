@@ -80,7 +80,8 @@ def load_preview_snapshot(journal, generation, run_id, stage, materials):
     if enabled(manifest.get("source_tool_contract"), stage):
         invocation = journal.invocation(run_id, stage)
         if invocation is not None:
-            from podgen.runtime.editorial.turns import commission_invocation, request_payload
+            from podgen.runtime.editorial.attempts import commission_invocation
+            from podgen.runtime.editorial.turns import request_payload
 
             view = request_payload(journal.request(commission_invocation(journal, invocation))).get(
                 "research_results"

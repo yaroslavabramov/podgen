@@ -5,6 +5,7 @@ from uuid import UUID
 
 from podgen.domain import cost_budget
 from podgen.domain.errors import Conflict
+from podgen.runtime.editorial.attempts import failed_request
 from podgen.runtime.editorial.budgets import (
     COST_FAILURE,
     attempt_snapshot,
@@ -13,7 +14,6 @@ from podgen.runtime.editorial.budgets import (
 )
 from podgen.runtime.editorial.contracts import WritingRunCommand
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.turns import failed_request
 from podgen.runtime.editorial.workflow import KEY as EPISODE_POLICY
 
 SUMMARY = "writing_budget_stop"

@@ -7,9 +7,9 @@ from uuid import uuid4
 import pytest
 
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
+from podgen.runtime.editorial.accounting import PRODUCTION_RUN_LIMITS
 from podgen.runtime.editorial.contracts import RunFailure, RunLimits, WritingRunCommand, command_payload
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.editorial.turns import PRODUCTION_RUN_LIMITS
 from podgen.runtime.models.contracts import WireReply
 from podgen.writing_cli import parser
 from tests.source_tool_runtime_support import MemoryJournal
@@ -100,7 +100,7 @@ class CountedProvider:
 
 
 def test_production_reserves_input_and_output_within_context_and_run_limits(monkeypatch):
-    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", lambda _: 35737)
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 35737)
     body = dict(
         model="synthetic",
         instructions="Exact retained instructions.",

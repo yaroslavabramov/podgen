@@ -166,7 +166,7 @@ def with_limit(config, limit):
 
 def test_local_repair_refusal_resumes_without_repeating_writing(repo, scope, producer, monkeypatch):
     runner, _, model, speech, _ = setup_local_repair(repo, scope, producer, monkeypatch, limit="1.00")
-    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", model.estimate)
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", model.estimate)
     with pytest.raises(RunFailure, match=COST_FAILURE):
         runner.run()
     row = runner.journal.read()
@@ -198,7 +198,7 @@ class ExpensiveMaterialProvider(MaterialProvider):
 
 def test_material_continuation_keeps_cumulative_authorization(repo, scope, producer, monkeypatch):
     model = ExpensiveMaterialProvider("draft")
-    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", model.estimate)
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", model.estimate)
     config, runner, _, _, _, _ = setup_episode(repo, scope, producer, monkeypatch, models=model)
     config = with_limit(config, "0.85")
     runner.research_provider = Provider(completed(), completed())

@@ -5,7 +5,7 @@ import httpx
 import httpx2
 import pytest
 
-import podgen.runtime.editorial.turns as model_turns
+import podgen.runtime.editorial.accounting as accounting
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
@@ -75,7 +75,7 @@ def test_openai_real_wire_final_turn_resume_usage_and_receipt_cache(monkeypatch)
         # Resume loads each immutable receipt once, instead of once per loop and tool call.
         assert journal.read_count - reads < 30
         reads = journal.read_count
-        assert model_turns.usage(journal, journal.root, profile.output_limit)["output"] == 30
+        assert accounting.usage(journal, journal.root, profile.output_limit)["output"] == 30
         assert journal.read_count == reads
 
 
@@ -144,7 +144,7 @@ def test_unknown_submission_never_retries_and_reserves_output(monkeypatch):
                     guard=lambda: None,
                 )
     assert len(sent) == 1 and journal.root["status"] == "outcome_unknown"
-    assert model_turns.usage(journal, journal.root, profile.output_limit) == dict(
+    assert accounting.usage(journal, journal.root, profile.output_limit) == dict(
         input=journal.turns[0]["input_tokens"], output=24576, known_output=0, unknown=True
     )
 
@@ -161,7 +161,7 @@ def test_document_contract_rejects_unknown_format_and_invalid_read_size():
 
 
 def test_budget_blocks_later_turn_before_submission_and_excludes_unsent_usage(monkeypatch):
-    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", lambda _: 100)
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 100)
     journal, profile, limits, corpus = setup(monkeypatch, turns=2)
     limits.max_total_input_tokens = 199
     sent = []
@@ -194,7 +194,7 @@ def test_budget_blocks_later_turn_before_submission_and_excludes_unsent_usage(mo
                 guard=lambda: None,
             )
     assert len(sent) == 1
-    assert model_turns.usage(journal, journal.root, profile.output_limit) == dict(
+    assert accounting.usage(journal, journal.root, profile.output_limit) == dict(
         input=100, output=10, known_output=10, unknown=False
     )
 

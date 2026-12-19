@@ -6,8 +6,8 @@ from dataclasses import replace
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
+from podgen.runtime.editorial.attempts import commission_invocation
 from podgen.runtime.editorial.planning import request
-from podgen.runtime.editorial.turns import commission_invocation
 from podgen.writing import plan_editing, story_planning
 from podgen.writing.model_references import preview_references, run_references
 from podgen.writing.plan_editing import contract

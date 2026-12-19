@@ -6,9 +6,10 @@ from types import SimpleNamespace
 import httpx2
 import pytest
 
+from podgen.runtime.editorial.accounting import attempt_usage
+from podgen.runtime.editorial.attempts import successful_read_passages
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.editorial.turns import attempt_usage, successful_read_passages
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from tests.support.research_runtime import answer, invoke, research_setup
 from tests.support.source_tool_recovery import retry_refused
@@ -48,7 +49,7 @@ def test_reading_exceeds_old_turn_and_call_limits_and_recovers_final_publication
 
 def test_full_window_rotates_full_transcript_and_compact_state_then_resumes(monkeypatch):
     monkeypatch.setattr(
-        "podgen.runtime.editorial.turns.estimate_input",
+        "podgen.runtime.editorial.accounting.estimate_input",
         lambda b: 20000 if any(it.get("type") == "function_call_output" for it in b["input"]) else 100,
     )
     journal, profile, limits, corpus = research_setup(monkeypatch)

@@ -1,5 +1,6 @@
 """Shared execution of model turns within one role."""
 
+import podgen.runtime.editorial.accounting as accounting
 import podgen.runtime.editorial.turns as model_turns
 from podgen.domain.errors import RunFailure
 from podgen.runtime.editorial.turns import final_response
@@ -32,7 +33,7 @@ class ModelTurns:
     def invoke(self, index, body, *, estimated_input=None, retained=None):
         # A replay may start at any saved turn. Include its predecessors once.
         if self.usage is None:
-            self.usage = model_turns.summarize(
+            self.usage = accounting.summarize(
                 (row for n, row in self.saved.items() if n < index), self.profile.output_limit
             )
         gateway = self.gateway.for_turn(self.root, index, saved=self.saved)
@@ -58,7 +59,7 @@ class ModelTurns:
             raise RunFailure(
                 error.code, run_id=self.root["run_id"], invocation_id=self.root["invocation_id"]
             ) from None
-        model_turns.accumulate(self.usage, self.last, self.profile.output_limit)
+        accounting.accumulate(self.usage, self.last, self.profile.output_limit)
         return response
 
     def finish(self):

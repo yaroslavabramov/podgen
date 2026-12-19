@@ -13,9 +13,9 @@ from podgen.persistence.database import query
 from podgen.persistence.read_authorization import read_connection
 from podgen.persistence.repository import timestamp
 from podgen.research.materials.contracts import same_story_input as same_story_input
+from podgen.runtime.editorial.attempts import lineage
 from podgen.runtime.editorial.contracts import RunFailure, WritingRunCommand, command_payload
 from podgen.runtime.editorial.journal import WritingJournal
-from podgen.runtime.editorial.turns import lineage
 from podgen.runtime.editorial.workflow import stages_for
 from podgen.runtime.requests.compiler import materials_hash
 from podgen.writing import plan_editing, story_planning

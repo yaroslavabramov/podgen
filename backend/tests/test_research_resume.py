@@ -43,7 +43,7 @@ def scenario(monkeypatch, *, structured, pause, checkpoint=False, prefix=4):
         large = '"status":"resolved"' in json.dumps(body).replace('\\"', '"').replace(" ", "")
         return 180000 if checkpoint and large and len(body["tools"]) > 1 else 100
 
-    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", size)
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", size)
 
     def handler(request):
         body = json.loads(request.content)
@@ -177,7 +177,7 @@ def test_retained_short_checkpoint_and_credit_retry_keep_continuous_wire(monkeyp
         failed = False
 
         monkeypatch.setattr(
-            "podgen.runtime.editorial.turns.estimate_input",
+            "podgen.runtime.editorial.accounting.estimate_input",
             lambda b: 190000 if any(i.get("type") == "function_call_output" for i in b["input"]) else 100,
         )
 

@@ -25,8 +25,9 @@ from podgen.persistence.read_authorization import read_connection, read_operatio
 from podgen.persistence.runtime_records import append_runtime
 from podgen.persistence.session_locks import session_locks
 from podgen.persistence.text_source import VerifiedText, text_projections, verified_text
+from podgen.runtime.editorial.attempts import attempt_identity, validate_preparation
 from podgen.runtime.editorial.contracts import command_payload, run_manifest_ref
-from podgen.runtime.editorial.turns import Publication, attempt_identity, complete, validate_preparation
+from podgen.runtime.editorial.turns import Publication, complete
 
 
 class WritingJournal:

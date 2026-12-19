@@ -6,13 +6,9 @@ from copy import deepcopy
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
+from podgen.runtime.editorial.attempts import REVIEW_REPAIRS, attempt_identity, rejected_output
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.turns import (
-    REVIEW_REPAIRS,
-    attempt_identity,
-    rejected_output,
-    request_payload,
-)
+from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.editorial.workflow import base_stage, is_reading, load_unique_json, output_model
 from podgen.runtime.models.reader_transport import temporary_background
 from podgen.runtime.requests.compiler import indexed_script

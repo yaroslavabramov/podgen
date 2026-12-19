@@ -8,9 +8,9 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import timestamp
+from podgen.runtime.editorial.accounting import attempt_usage
 from podgen.runtime.editorial.budgets import effective_cost_limit
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
-from podgen.runtime.editorial.turns import attempt_usage
 from podgen.runtime.editorial.workflow import STAGES
 from podgen.writing.author_reply import contract_pin, verify_pin
 from podgen.writing.revision import terminal_cut

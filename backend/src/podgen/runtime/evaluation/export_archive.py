@@ -143,7 +143,7 @@ def _turns(
         with journal.read_operation():
             records = journal.read_many(references)
             if account is not None:
-                from podgen.runtime.editorial.turns import charged
+                from podgen.runtime.editorial.accounting import charged
 
                 account([turn for turn in turns if charged(turn)])
             with staged_files(directory / base / "turns") as staged:

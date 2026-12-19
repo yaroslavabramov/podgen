@@ -93,7 +93,7 @@ def parser():
     run.add_argument("--max-script-revisions", type=int, choices=[0, 1, 2], default=2)
     run.add_argument("--initial-script-ref", help="Saved complete script RuntimeRef JSON or @file")
     run.add_argument("--repeat-index", type=int, default=0)
-    from podgen.runtime.editorial.turns import PRODUCTION_RUN_LIMITS
+    from podgen.runtime.editorial.accounting import PRODUCTION_RUN_LIMITS
 
     run.add_argument(
         "--max-total-input-tokens",

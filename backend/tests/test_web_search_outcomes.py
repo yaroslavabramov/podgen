@@ -5,9 +5,9 @@ import json
 import httpx2
 import pytest
 
+from podgen.runtime.editorial.attempts import successful_read_passages
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
-from podgen.runtime.editorial.turns import successful_read_passages
 from podgen.runtime.models import web_search
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.requests.source_tool_contract import bind

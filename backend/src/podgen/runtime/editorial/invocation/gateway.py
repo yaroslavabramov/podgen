@@ -5,15 +5,15 @@ import time
 from copy import deepcopy
 from uuid import uuid5
 
-import podgen.runtime.editorial.turns as call_usage
+import podgen.runtime.editorial.accounting as accounting
 import podgen.runtime.editorial.turns as model_turns
-import podgen.runtime.editorial.turns as wire_budget
 from podgen.domain import cost_budget
 from podgen.domain.dispatch import before_external, publishing
 from podgen.domain.errors import AccessDenied, ContractError, RunFailure
+from podgen.runtime.editorial.accounting import incoming
+from podgen.runtime.editorial.attempts import continuation
 from podgen.runtime.editorial.invocation.research import execute_tool, invoke, parse_tool_calls
 from podgen.runtime.editorial.invocation.turns import ModelTurns
-from podgen.runtime.editorial.turns import continuation, incoming
 from podgen.runtime.models import provider_contracts, reader_transport
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.reader_transport import temporary_background
@@ -68,7 +68,7 @@ class ModelGateway:
 
         reason = incoming(self.journal, invocation, fault, operation)
         if reason:
-            call_usage.rejected(phase)
+            accounting.rejected(phase)
         elif operation == "submit" and (
             fault.ambiguous
             or fault.code in ("provider_transport_error", "provider_http_408")
@@ -272,7 +272,7 @@ class ModelGateway:
             self.journal.event(invocation, "reconciliation_rejected", reply=reply, data=dict(code=error))
             raise RunFailure(error, run_id=invocation["run_id"], invocation_id=invocation["invocation_id"])
         phase = self.journal.publication(invocation)
-        call_usage.response(phase)
+        accounting.response(phase)
         provider_id = value.get("id") if error in (None, "provider_invalid_usage") else None
         phase.event("provider_response", reply=reply, data={"provider_response_id": provider_id})
         if not error:
@@ -286,7 +286,7 @@ class ModelGateway:
                         if manifest_snapshot is not None
                         else self.journal.manifest(invocation["run_id"])
                     )
-                    call_usage.settle(phase, body, value, manifest)
+                    accounting.settle(phase, body, value, manifest)
                 phase.transition(
                     "response_completed",
                     provider_id=provider_id,
@@ -308,7 +308,7 @@ def _prepare(phase, profile, manifest, request, estimated_input):
     stage = body["metadata"].get("podgen_stage", row.get("stage"))
     provider_contracts.validate(manifest, stage, profile)
     reader_transport.validate(body, manifest, row.get("stage"), profile, role=row["operation_kind"] == "role")
-    size = estimated_input if estimated_input is not None else wire_budget.estimate_input(body)
+    size = estimated_input if estimated_input is not None else accounting.estimate_input(body)
     if size + profile.output_limit > context_limit(body, profile):
         raise ContractError("context_capacity_exceeded")
     return size, stage
@@ -353,7 +353,7 @@ def submit(gateway, phase, profile, request, manifest, *, limits, totals, guard,
     identity = str(row["invocation_id"])
     try:
         with publishing("model_submit", identity, checkpoint=True):
-            call_usage.submit(dispatch, row, profile.output_limit, cost, size)
+            accounting.submit(dispatch, row, profile.output_limit, cost, size)
             sent = dispatch.commit(guard=guard)
     except RunFailure as error:
         if error.code != "run_cost_budget_exceeded":

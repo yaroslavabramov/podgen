@@ -5,6 +5,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 from uuid import UUID, uuid4, uuid5
 
+import podgen.runtime.editorial.accounting as accounting
 import podgen.runtime.editorial.turns as model_turns
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.persistence.private_journal import state
@@ -212,7 +213,7 @@ class MemoryPublication(Publication):
             callback()
         if isinstance(self.owner, model_turns.TurnJournal):
             if self.state is not None:
-                usage = model_turns.usage(journal, self.owner.root, 0)
+                usage = accounting.usage(journal, self.owner.root, 0)
                 journal.roots[self.owner.root["invocation_id"]].update(
                     status=result["status"]
                     if result["status"] in ("failed", "validation_failed", "outcome_unknown")

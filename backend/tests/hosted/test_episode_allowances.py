@@ -67,7 +67,7 @@ def test_hosted_duration_selects_effective_limits_and_binds_the_offer(platform, 
 @pytest.mark.parametrize("allowed", [False, True])
 def test_budget_retry_preserves_authorized_work(platform, issuer, database, repo, monkeypatch, allowed):
     monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.85")
-    monkeypatch.setattr("podgen.runtime.editorial.turns.estimate_input", lambda _: 100)
+    monkeypatch.setattr("podgen.runtime.editorial.accounting.estimate_input", lambda _: 100)
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
     research = Provider(
