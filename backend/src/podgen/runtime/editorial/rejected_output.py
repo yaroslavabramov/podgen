@@ -1,9 +1,9 @@
 """Read a complete rejected role response without changing its content or trusting a new model call."""
 
 from podgen.domain.contracts.common import BlobRef, RuntimeRef
+from podgen.domain.errors import RunFailure
 from podgen.runtime.models.response_content import binding_error, output_text
 
-from .contracts import RunFailure
 from .validation import load_unique_json
 
 

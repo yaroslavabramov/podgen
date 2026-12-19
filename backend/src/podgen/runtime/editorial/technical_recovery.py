@@ -3,7 +3,8 @@
 from itertools import groupby
 from operator import itemgetter
 
-from podgen.domain.technical_recovery_policy import KIND, MAX_STAGE_REPLACEMENTS, STATES, VERSION
+from podgen.domain.technical_recovery_policy import KIND as RECOVERY_KIND
+from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, STATES, VERSION
 from podgen.runtime.models.reader_transport import temporary_background
 from podgen.runtime.models.reconciliation import retrieve
 
@@ -66,13 +67,13 @@ def _recover(journal, rows, gateway, load_profile, guard):
                 run_id=target["run_id"],
                 invocation_id=target["invocation_id"],
             )
-    if sum(row["attempt_kind"] == KIND for row in rows) >= MAX_STAGE_REPLACEMENTS:
+    if sum(row["attempt_kind"] == RECOVERY_KIND for row in rows) >= MAX_STAGE_REPLACEMENTS:
         raise RunFailure(
             "technical_recovery_limit_exhausted",
             run_id=target["run_id"],
             invocation_id=target["invocation_id"],
         )
-    return prepare_retry(journal, target, request, KIND, metadata=metadata)
+    return prepare_retry(journal, target, request, RECOVERY_KIND, metadata=metadata)
 
 
 def resume_current(journal, command, *, gateway, load_profile, guard, attempts):

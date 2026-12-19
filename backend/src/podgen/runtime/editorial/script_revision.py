@@ -10,7 +10,8 @@ from podgen.writing.revision import terminal_cut
 from podgen.writing.revision.apply import materialize
 from podgen.writing.revision.assignment import required_readings
 from podgen.writing.revision.context import DIALOGUE_VERSION
-from podgen.writing.revision.contracts import VERSION, SequenceRevision, StructuralRevision, TargetedRevision
+from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
+from podgen.writing.revision.contracts import SequenceRevision, StructuralRevision, TargetedRevision
 from podgen.writing.revision.replies import offer_replies
 from podgen.writing.revision.sequences import sequence_catalog
 from podgen.writing.revision.targets import model_targets, target_catalog
@@ -24,7 +25,7 @@ def enabled(manifest):
     value = manifest.get("script_revision_contract")
     if value is None:
         return False
-    if value != VERSION:
+    if value != REVISION_VERSION:
         raise ContractError("unknown_script_revision_contract")
     return True
 
@@ -152,7 +153,7 @@ def apply(selection, wire, *, script, composition, speakers, expected_hash, unre
                 script,
                 composition,
                 dict(
-                    contract=VERSION,
+                    contract=REVISION_VERSION,
                     operation=deepcopy(selection),
                     wire_output=deepcopy(wire),
                     application=dict(base_script_hash=expected_hash, decline_reason=decision.decline_reason),
@@ -177,7 +178,10 @@ def apply(selection, wire, *, script, composition, speakers, expected_hash, unre
         )
         state["unresolved_questions"] = deepcopy(list(questions))
     record = dict(
-        contract=VERSION, operation=deepcopy(selection), wire_output=deepcopy(wire), application=proof
+        contract=REVISION_VERSION,
+        operation=deepcopy(selection),
+        wire_output=deepcopy(wire),
+        application=proof,
     )
     return output, state, record
 

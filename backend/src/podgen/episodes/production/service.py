@@ -232,7 +232,10 @@ class EpisodeProduction:
             self.progress.pop(budget_recovery.SUMMARY, None)
             with bind(self.journal, self.epoch):
                 try:
-                    if self.progress.get(episode_editorial_policy.KEY) != episode_editorial_policy.VERSION:
+                    if (
+                        self.progress.get(episode_editorial_policy.KEY)
+                        != episode_editorial_policy.POLICY_VERSION
+                    ):
                         raise ContractError("unsupported_episode_editorial_policy")
                     return self._produce(
                         wait=wait, poll_seconds=poll_seconds, recognition_retry=recognition_retry

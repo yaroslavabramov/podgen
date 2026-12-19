@@ -4,13 +4,15 @@ from uuid import UUID, uuid5
 
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
-from podgen.writing.plan_editing import BLIND, CANDIDATES, DIRECT, JUDGMENT, ORDINARY, POLISH, VERSION
+from podgen.writing.plan_editing import BLIND, CANDIDATES, DIRECT, JUDGMENT, ORDINARY, POLISH
+from podgen.writing.plan_editing import VERSION as PLAN_EDITING_VERSION
 from podgen.writing.plan_editing.readings import combine, direct
 
 
 def decision_ref(ordinary_ref):
     return RuntimeRef(
-        record_kind="tool_execution", record_id=uuid5(UUID(str(ordinary_ref["record_id"])), VERSION)
+        record_kind="tool_execution",
+        record_id=uuid5(UUID(str(ordinary_ref["record_id"])), PLAN_EDITING_VERSION),
     )
 
 

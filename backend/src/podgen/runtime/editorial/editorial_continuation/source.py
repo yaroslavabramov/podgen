@@ -13,7 +13,7 @@ from ..contracts import WritingRunCommand, command_payload
 from ..reading_outcome import read_outcome
 from ..total_input_recovery import effective_ceiling
 from .manifest import KEY as KEY
-from .manifest import VERSION as VERSION
+from .manifest import VERSION as CONTINUATION_VERSION
 from .manifest import assemble
 from .manifest import offset as offset
 from .manifest import previous_reader_source as previous_reader_source
@@ -23,7 +23,7 @@ MAX_WITH_TERMINAL_CUT = MAX_REVISIONS + 1
 
 
 def continuation_id(parent, *, final_cut=False):
-    return uuid5(parent, terminal_cut.VERSION if final_cut else VERSION)
+    return uuid5(parent, terminal_cut.VERSION if final_cut else CONTINUATION_VERSION)
 
 
 def _source(journal, parent, *, final_cut=False):
@@ -43,7 +43,7 @@ def _source(journal, parent, *, final_cut=False):
     if final_cut:
         if (
             consumed != MAX_REVISIONS
-            or manifest.get(KEY, {}).get("contract") != VERSION
+            or manifest.get(KEY, {}).get("contract") != CONTINUATION_VERSION
             or not manifest.get("script_revision_contract")
         ):
             raise ContractError("terminal_cut_requires_exhausted_third_revision")
@@ -167,7 +167,7 @@ def source_binding(journal, command, materials):
         raise ContractError("editorial_continuation_budget_insufficient")
 
     binding = dict(
-        contract=terminal_cut.VERSION if final_cut else VERSION,
+        contract=terminal_cut.VERSION if final_cut else CONTINUATION_VERSION,
         parent_run_id=str(parent),
         root_run_id=prior["root_run_id"] if prior else str(parent),
         parent_manifest_hash=digest(manifest),

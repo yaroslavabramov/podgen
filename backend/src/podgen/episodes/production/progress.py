@@ -65,7 +65,7 @@ def initial_checkpoint(config: ProductionConfig) -> Checkpoint:
         speech_parts.KEY: speech_parts.VERSION,
         "audio_join_policy": pauses.VERSION,
         plan_editing.KEY: plan_editing.DIRECT,
-        episode_editorial_policy.KEY: episode_editorial_policy.VERSION,
+        episode_editorial_policy.KEY: episode_editorial_policy.POLICY_VERSION,
         episode_editorial_policy.INITIAL_COST_KEY: (
             config.settings.writing_max_cost_usd or cost_budget.LIMIT_USD
         ),

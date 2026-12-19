@@ -2,7 +2,7 @@
 
 from podgen.writing.revision.assignment import required
 
-VERSION = "episode-editorial/1"
+POLICY_VERSION = "episode-editorial/1"
 KEY = "episode_editorial_policy"
 INITIAL_COST_KEY = "initial_writing_cost_usd"
 ORDINARY_PASSES = 2
@@ -11,7 +11,7 @@ LOCAL_REPAIR_REQUIRES_MATERIAL = "episode_final_local_repair_requires_material"
 
 
 def repair_round(command):
-    if command.get(KEY) == VERSION:
+    if command.get(KEY) == POLICY_VERSION:
         return command["max_script_revisions"] + 1
     return None
 

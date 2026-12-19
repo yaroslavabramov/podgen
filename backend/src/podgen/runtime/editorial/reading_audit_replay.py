@@ -8,7 +8,8 @@ from podgen.persistence.read_authorization import read_connection
 
 from .episode_editorial_policy import repair_round
 from .reading_decision import AuditedRecords, decide, verify_terminal
-from .reading_workflow import VERSION, outcome_ref, round_stage
+from .reading_workflow import VERSION as REVIEW_WORKFLOW
+from .reading_workflow import outcome_ref, round_stage
 
 
 def _load_round(journal, run_id, index, round_ref, previous):
@@ -37,7 +38,7 @@ def _load_round(journal, run_id, index, round_ref, previous):
     return record, script, commissions
 
 
-def audit_outcome(journal, run_id, read_parent):
+def replay_outcome(journal, run_id, read_parent):
     ref = outcome_ref(run_id)
     with journal.read_operation():
         with read_connection(journal.repo) as tx:
@@ -55,8 +56,8 @@ def audit_outcome(journal, run_id, read_parent):
         outcome, manifest = journal.read_many([ref, manifest_ref])
     if (
         outcome.get("contract") != "independent-reading-outcome/1"
-        or outcome.get("review_workflow") != VERSION
-        or manifest.get("review_workflow") != VERSION
+        or outcome.get("review_workflow") != REVIEW_WORKFLOW
+        or manifest.get("review_workflow") != REVIEW_WORKFLOW
         or outcome.get("run_id") != str(run_id)
     ):
         raise Conflict("invalid_independent_outcome")

@@ -12,7 +12,7 @@ def read_outcome(journal, run_id):
 
 def audit_outcome(journal, run_id):
     """Explicit full replay, independent of a previously persisted validation."""
-    from .reading_audit_replay import audit_outcome as replay
+    from .reading_audit_replay import replay_outcome as replay
 
     checked = replay(journal, run_id, read_outcome)
     return checked.outcome if checked is not None else None

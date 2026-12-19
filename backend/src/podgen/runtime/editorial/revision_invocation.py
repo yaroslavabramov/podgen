@@ -48,7 +48,7 @@ class RevisionInvocation:
     @property
     def context(self):
         return dict(
-            revision_contract=script_revision.VERSION,
+            revision_contract=script_revision.REVISION_VERSION,
             revision_operation_hash=digest(self.selection),
             revision_operation=deepcopy(self.selection),
             revision_schema_hash=digest(self.schema),
