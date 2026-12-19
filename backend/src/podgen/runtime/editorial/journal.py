@@ -451,7 +451,7 @@ class ExecutionSession:
         """Consume once. Resume, retries and subsequent commits read the archive.
 
         This transports content only. The dispatch checkpoint still checks
-        the request owner and withdrawals before sending.
+        the request owner before sending.
         """
         issued, self._issued = self._issued, None
         if issued is None or issued[0] != row:

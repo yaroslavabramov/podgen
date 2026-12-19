@@ -8,8 +8,7 @@ the general authorization walk. Membership belongs to the caller's transaction.
 
 from .database import json_text
 
-# An earlier dependency must exist with the exact kind. Blob checks include
-# withdrawals of aliases, even when the linked storage key itself is unchanged.
+# An earlier dependency must exist with the exact kind.
 CONTROL_SCOPE = """
 expected AS MATERIALIZED (
     SELECT record_id,record_kind,position

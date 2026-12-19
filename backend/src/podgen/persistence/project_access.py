@@ -8,8 +8,8 @@ from .database import one, query
 PRIVATE_ROLES = ("owner", "operator")
 WRITE_ROLES = (*PRIVATE_ROLES, "editor")
 
-# PostgreSQL creates a row version so a waiting repeatable-read writer
-# must retry rather than rely on a snapshot predating a withdrawal.
+# Writers of one project take this row lock in order. A repeatable-read writer that
+# waited behind another must retry on a fresh snapshot instead of overwriting it.
 _FENCE = "UPDATE projects SET project_id=project_id WHERE project_id=:p"
 
 
@@ -18,7 +18,7 @@ PIN_PROJECT = f"{_FENCE} RETURNING project_id"
 
 def member_sql(repo, project, *, pinned=False):
     """Only standalone actors have mutable project roles. The project lock
-    still orders source withdrawals and concurrent writes for both callers.
+    orders concurrent writes for both callers.
     """
     if repo.in_workspace(project):
         return "SELECT 'owner'::text AS role" + (" FROM pinned" if pinned else "")

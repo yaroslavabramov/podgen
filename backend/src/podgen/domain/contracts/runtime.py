@@ -112,15 +112,6 @@ class AcceptanceRecord(Contract):
         return self
 
 
-class RevocationRecord(Contract):
-    revocation_id: UUID
-    acceptance_record_id: UUID
-    reason_code: Text
-    basis_refs: list[ArtifactRef]
-    reviewer_ref: ProducerRef
-    created_at: Timestamp
-
-
 class PublishedAsset(Contract):
     blob_ref: BlobRef
     media_metadata: dict[str, JsonValue]

@@ -31,7 +31,7 @@ def request_inputs(request):
 
 
 def references(binding, ref, payload):
-    """Return inputs required to read or publish this record, and its withdrawal links."""
+    """Return inputs required to read or publish this record, and its dependency links."""
     if ref != binding.reference():
         raise ContractError("acquisition_journal_identity_mismatch")
     value = validate(binding, payload)

@@ -17,7 +17,7 @@ RETRY_WINDOW_SECONDS = 2
 
 
 def archive_write(repo, project, write, *, acquire=None):
-    """Publish after one full check; project/member locks serialize supported withdrawals.
+    """Publish after one full check under the project lock and the actor's locked membership.
 
     A combined write can acquire the same project lock in its own
     statement and pass the locked role and statement result to the finisher.
