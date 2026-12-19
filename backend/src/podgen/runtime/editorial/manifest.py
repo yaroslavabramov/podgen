@@ -6,16 +6,24 @@ from dataclasses import asdict
 from importlib.metadata import version
 from uuid import uuid5
 
+from podgen.domain import cost_budget
 from podgen.domain.contracts.common import CodeProducer
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.artifact_batch import publish
 from podgen.persistence.publication_plan import ArtifactNode, PublicationBatch
 from podgen.persistence.repository import timestamp
 from podgen.research.materials.contracts import is_research
+from podgen.runtime.editorial.budgets import material_continuation
 from podgen.runtime.editorial.contracts import command_payload
+from podgen.runtime.editorial.drafting import load_script
+from podgen.runtime.editorial.outcome import create as create_continuation
 from podgen.runtime.editorial.outcome import schemas as revision_schemas
 from podgen.runtime.editorial.outcome import supports as supports_revision
-from podgen.runtime.editorial.profiles import load_profiles
+from podgen.runtime.editorial.plans import create as create_planning_continuation
+from podgen.runtime.editorial.profiles import load_profiles, new_assignments
+from podgen.runtime.editorial.recording import KEY as RECORDING_KEY
+from podgen.runtime.editorial.recording import pin as recording_pin
+from podgen.runtime.editorial.recording import prompt_roles
 from podgen.runtime.editorial.workflow import (
     VERSION,
     base_stage,
@@ -35,12 +43,20 @@ from podgen.writing import (
 from podgen.writing.author_reply import contract_pin, offered
 from podgen.writing.behavior import resolve_behavior
 from podgen.writing.model_references import CATALOG_KEY, preview_references
+from podgen.writing.plan_editing import DEDICATED
+from podgen.writing.plan_editing import contract as plan_editor
+from podgen.writing.plan_editing import role as plan_role
 from podgen.writing.plan_review_descriptions import PRESERVE_KEY
 from podgen.writing.prompts import research_runtime
+from podgen.writing.prompts.composition import identity as prompt_identity
 from podgen.writing.prompts.composition import read as read_prompt
 from podgen.writing.prompts.snapshot import instruction_snapshot
+from podgen.writing.research_materials.pinning import KEY as RESEARCH_KEY
+from podgen.writing.research_materials.pinning import pin as research_pin
+from podgen.writing.research_materials.pinning import role_instructions
 from podgen.writing.research_materials.source_instruction_variant import KEY as SOURCE_INSTRUCTIONS_KEY
 from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
+from podgen.writing.revision.context import KEY as REVISION_CONTEXT_KEY
 from podgen.writing.revision.contracts import VERSION as REVISION_VERSION
 
 
@@ -89,18 +105,11 @@ def publish_prompts(repo, command, templates, versions, recording_roles):
 @instruction_snapshot()
 def create_manifest(repo, generation, command, journal, materials, *, assignments=None):
     if command.editorial_parent_run_id is not None:
-        from podgen.runtime.editorial.outcome import create
-
-        return create(command, journal, materials)
+        return create_continuation(command, journal, materials)
     if command.planning_parent_run_id is not None:
-        from podgen.runtime.editorial.plans import create
-
-        return create(command, journal, materials)
+        return create_planning_continuation(command, journal, materials)
     behavior = resolve_behavior(command.behavior_profile)
     editorial = command.input_contract == "editorial-role-packets/1"
-    from podgen.writing.plan_editing import DEDICATED
-    from podgen.writing.plan_editing import contract as plan_editor
-    from podgen.writing.plan_editing import role as plan_role
 
     story = behavior.story_planning if editorial and command.plan_mode == "own-plan" else None
     payload = materials.as_payload()
@@ -145,7 +154,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
                 role = "fact-verification"
         else:
             role = plan_role(prompt_stage(stage)) if command.plan_editorial_policy else prompt_stage(stage)
-        from podgen.writing.research_materials.pinning import role_instructions
 
         if command.plan_editorial_policy and stage in DEDICATED:
             instructions = plan_editor.instructions(stage, "")
@@ -156,7 +164,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             instructions = source_tool_contract.instructions(prompt.body, stage, tools)
             if command.plan_editorial_policy:
                 instructions = plan_editor.instructions(stage, instructions)
-        from podgen.writing.prompts.composition import identity as prompt_identity
 
         prompt_versions[stage] = prompt_identity(role, instructions)
         if (
@@ -176,8 +183,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         )
     recording_roles = ()
     if command.recording is not None:
-        from podgen.runtime.editorial.recording import prompt_roles
-
         recording_roles = tuple(prompt_roles())
     prompts, recording_prompts = publish_prompts(repo, command, templates, prompt_versions, recording_roles)
     blob = journal.blob(
@@ -217,12 +222,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         ],
     )
     if command.recording is not None:
-        from podgen.runtime.editorial.recording import KEY as RECORDING_KEY
-        from podgen.runtime.editorial.recording import pin as recording_pin
-
         manifest[RECORDING_KEY] = recording_pin(command.recording, recording_prompts)
-    from podgen.writing.research_materials.pinning import KEY as RESEARCH_KEY
-    from podgen.writing.research_materials.pinning import pin as research_pin
 
     research = research_pin(materials)
     if research is not None:
@@ -260,8 +260,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     if references is not None:
         manifest[CATALOG_KEY] = references.as_payload()
     if command.initial_script_ref is not None:
-        from podgen.runtime.editorial.drafting import load_script
-
         script = load_script(repo, command.project_id, command.initial_script_ref, materials.speaker_labels)
         manifest["initial_script_hash"] = materials_hash(script)
     manifest["reader_review_schema_version"] = reader_version
@@ -269,8 +267,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     if behavior.reading_audit:
         manifest["reading_audit_contract"] = behavior.reading_audit
     if editorial and behavior.name == "production/1":
-        from podgen.domain import cost_budget
-
         manifest[cost_budget.KEY] = run_cost_policy(profiles, journal, command)
         manifest["limitations"][1] = (
             "independent model readings; not evidence of human listening or production approval"
@@ -279,8 +275,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         if budget := duration_views.solo_budget(materials.packet.assignment):
             manifest["solo_word_budget"] = budget
     if revised:
-        from podgen.writing.revision.context import KEY as REVISION_CONTEXT_KEY
-
         if context := behavior.revision_context_for(materials.format):
             manifest[REVISION_CONTEXT_KEY] = context
         manifest["fact_review_schema_version"] = behavior.fact_schema
@@ -298,7 +292,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     if assignments is not None and saved is manifest:
         # Only a newly inserted manifest owns empty stages. A resumed run uses
         # the persisted attempt and its pinned configuration.
-        from podgen.runtime.editorial.profiles import new_assignments
 
         assignments.update(new_assignments(command, roles, profiles, prompts, templates))
     return saved
@@ -306,11 +299,8 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
 
 def run_cost_policy(profiles, journal, command):
     """Pin rates for every configured role model; material continuations share the parent's budget."""
-    from podgen.domain import cost_budget
 
     if command.episode_editorial_policy is not None and command.material_parent_run_id is not None:
-        from podgen.runtime.editorial.budgets import material_continuation
-
         return material_continuation(journal, command)
     refs = [
         command.writer_profile_ref,

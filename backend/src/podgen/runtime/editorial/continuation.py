@@ -8,9 +8,11 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.persistence.repository import timestamp
+from podgen.runtime.editorial.budgets import effective_cost_limit
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload
 from podgen.runtime.editorial.turns import attempt_usage
 from podgen.runtime.editorial.workflow import STAGES
+from podgen.writing.author_reply import contract_pin, verify_pin
 from podgen.writing.revision import terminal_cut
 
 
@@ -59,8 +61,6 @@ def split_usage(manifest, total):
 
 def terminal_cost_policy(journal, parent, manifest):
     """Keep the tightest existing USD ceiling after charging every subsequent ancestor."""
-    from podgen.domain import cost_budget
-    from podgen.runtime.editorial.budgets import effective_cost_limit
 
     policy = cost_budget.active(manifest)
     if policy is None:
@@ -140,8 +140,6 @@ def assemble(command, parent, binding):
         if binding["terminal_cut_cost_budget"] is not None:
             manifest[cost_budget.KEY] = deepcopy(binding["terminal_cut_cost_budget"])
     if "writer_response_contract" in parent:
-        from podgen.writing.author_reply import contract_pin, verify_pin
-
         labels = parent["writer_response_contract"]["speakers"]
         verify_pin(parent, labels)
         manifest["writer_response_contract"] = contract_pin(manifest, labels)

@@ -10,10 +10,13 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.editorial.contracts import RunFailure, run_manifest_ref
 from podgen.runtime.editorial.drafting import StageResult, script_view
+from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.editorial.profiles import load_assignment
 from podgen.runtime.editorial.turns import attempt_usage, lineage, prior_attempt_usage, resume_lineage
 from podgen.runtime.editorial.workflow import load_unique_json, validate_output
+from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION, validate_profile
+from podgen.runtime.requests.research_annex import attach as attach_annex
 from podgen.writing import story_planning
 from podgen.writing.model_references import run_references
 from podgen.writing.projection_versions import manifest_version
@@ -178,8 +181,6 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
     plan = own_plan["accepted_plan"] if own_plan else materials.fixed.plan.model_dump(mode="json")
     # The teller receives the writer's draft view of the research; it has no tools to page further.
     from podgen.runtime.editorial.plans import restore as restore_annex
-    from podgen.runtime.requests import source_tool_contract
-    from podgen.runtime.requests.research_annex import attach as attach_annex
 
     tools = manifest.get(source_tool_contract.KEY)
     navigation = source_tool_contract.catalog_view(tools, recording=True)
@@ -303,8 +304,6 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
 
 
 def _record(journal, gateway, command, profile, conversation, root, request, totals, guard, manifest):
-
-    from podgen.runtime.editorial.invocation.turns import ModelTurns
 
     original_record = journal.read(
         RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])

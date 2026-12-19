@@ -10,9 +10,17 @@ from podgen.runtime.editorial.contracts import PLANNING_STAGES
 from podgen.writing import ending_guidance, plan_editing
 from podgen.writing.model_policy import BASES as BASES
 from podgen.writing.model_policy import base_stage as base_stage
+from podgen.writing.model_references import bind_schema
+from podgen.writing.plan_editing import contract
 from podgen.writing.plan_review_descriptions import describe_plan_review, validate_schema_version
+from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_schema import planning_schema
+from podgen.writing.planning_v9 import describe_plan, describe_review
+from podgen.writing.planning_versions import planning_model
 from podgen.writing.projection_versions import CURRENT, validate_version
+from podgen.writing.reading_audit.registry import model as audit_model
+from podgen.writing.reading_audit.registry import schema as audit_schema
+from podgen.writing.research_materials.schemas import adapt
 from podgen.writing.revision.assignment import required
 from podgen.writing.roles import EditorialFeedback, WriteOutput
 
@@ -176,15 +184,11 @@ def output_model(
     *,
     projection_version=CURRENT,
 ):
-    from podgen.writing.reading_audit.registry import model as audit_model
 
     if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_model(stage)
     stage = base_stage(stage)
     if stage.startswith("plan"):
-        from podgen.writing.planning_roles import PlanReviewOutput
-        from podgen.writing.planning_versions import planning_model
-
         return PlanReviewOutput if stage.startswith("plan-review") else planning_model(projection_version)
     return WriteOutput
 
@@ -221,7 +225,6 @@ def response_schema(
     projection_version=CURRENT,
     plan_review_schema_version=None,
 ):
-    from podgen.writing.reading_audit.registry import schema as audit_schema
 
     if base_stage(stage) in ("reader-review", "fact-review"):
         return audit_schema(stage)
@@ -249,12 +252,9 @@ def response_schema(
             "Listener understanding this proposed reasoning would enable."
         )
     if stage in ("plan", "plan-revise"):
-        from podgen.writing.planning_v9 import describe_plan
-
         describe_plan(schema)
     if stage.startswith("plan-review"):
         describe_plan_review(schema, version=plan_review_schema_version)
-        from podgen.writing.planning_v9 import describe_review
 
         describe_review(schema)
     ending_guidance.describe(schema, stage)
@@ -263,10 +263,6 @@ def response_schema(
 
 def stage_schema(command, materials, stage, references, **options):
     """Manifest creation and recovery must compile identical schema templates."""
-    from podgen.writing import plan_editing
-    from podgen.writing.model_references import bind_schema
-    from podgen.writing.plan_editing import contract
-    from podgen.writing.research_materials.schemas import adapt
 
     if command.plan_editorial_policy and stage in plan_editing.DEDICATED:
         return contract.schema(stage, None)

@@ -7,10 +7,13 @@ from podgen.domain.canonical import digest
 from podgen.domain.errors import Conflict
 from podgen.runtime.editorial.drafting import previous_reading
 from podgen.runtime.editorial.workflow import base_stage
+from podgen.runtime.requests import source_tool_contract
 from podgen.writing.reading_audit import VERSION
 from podgen.writing.reading_audit.input import initial_context
+from podgen.writing.reading_audit.recheck_changes import attach
 from podgen.writing.reading_audit.recheck_evidence_budget import BUDGET_CHARS as EVIDENCE_BUDGET
 from podgen.writing.reading_audit.registry import from_manifest
+from podgen.writing.reading_audit.uncited import require_reassessment
 from podgen.writing.reading_audit.validation import decisions
 from podgen.writing.revision.context import DIALOGUE_VERSION
 from podgen.writing.revision.context import from_manifest as revision_context
@@ -132,12 +135,8 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
             revision_operation=compared["revision_operation"],
         )
         if fact:
-            from podgen.writing.reading_audit.recheck_changes import attach
-
             attach(view, before, script, stable_occurrences=True)
             if deferred := prior["reading_audit"].get("deferred_evidence_checks"):
-                from podgen.writing.reading_audit.uncited import require_reassessment
-
                 require_reassessment(view["previous_decisions"], deferred)
             complete_decisions = {row["decision_id"]: row for row in retained_decisions}
             for row in view["previous_decisions"]:
@@ -163,8 +162,6 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
             for alias, value in previous_evidence.items()
         ]
         if view["phase"] == "recheck":
-            from podgen.runtime.requests import source_tool_contract
-
             from .recheck_evidence import compact
 
             tools = manifest.get(source_tool_contract.KEY)

@@ -10,10 +10,11 @@ import podgen.runtime.editorial.run as run_validation
 from podgen.domain.errors import AccessDenied, ContractError
 from podgen.persistence.read_authorization import read_operation
 from podgen.runtime.editorial.budgets import RecoveryRequest
-from podgen.runtime.editorial.inputs import RunMaterials
+from podgen.runtime.editorial.inputs import ResearchMaterials, RunMaterials
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.planning import execute_planning
 from podgen.runtime.editorial.plans import result as plan_ready_result
+from podgen.runtime.editorial.run import OperationGuard
 from podgen.runtime.requests.compiler import COMPILER_VERSION
 
 from .contracts import RunFailure, WritingRunCommand
@@ -103,16 +104,12 @@ class WritingService:
                 now = datetime.now(timezone.utc)
                 elapsed_budget.check(checkpoint, now)
 
-            from podgen.runtime.editorial.run import OperationGuard
-
             guard = OperationGuard(
                 journal=journal,
                 command=command,
                 materials=materials,
                 checkpoint=checkpoint_guard,
             )
-
-            from podgen.runtime.editorial.inputs import ResearchMaterials
 
             if isinstance(materials, ResearchMaterials):
                 materials = materials.for_execution(journal.execution, command.run_id)

@@ -15,13 +15,19 @@ from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict
 from podgen.persistence.access_facts import access_facts
 from podgen.persistence.database import one, query
+from podgen.persistence.execution.live import verify_decision
+from podgen.persistence.execution.text import check_bindings, source_decision
 from podgen.persistence.read_authorization import authorized_read, read_connection, read_operation
 from podgen.persistence.session_locks import session_locks
 from podgen.persistence.source_access import resolved_inputs
+from podgen.persistence.text_source import VerifiedText
 from podgen.retrieval import RetrievalUnavailable
 from podgen.retrieval.chunks import Chunk
 from podgen.retrieval.config import storage_profile
 from podgen.retrieval.lexical import TOKEN, words
+from podgen.runtime.editorial.contracts import run_manifest_ref
+from podgen.runtime.requests.source_tool_contract import from_manifest
+from podgen.writing.source_catalog import Source
 
 
 def _acquire(repo):
@@ -31,7 +37,6 @@ def _acquire(repo):
 
 class IndexAccess:
     def __init__(self, journal, owner: UUID | RuntimeRef):
-        from podgen.runtime.editorial.contracts import run_manifest_ref
 
         self.journal = journal
         self.source_hashes = set()
@@ -65,8 +70,6 @@ class IndexAccess:
         """
 
         def load(tx):
-            from podgen.persistence.execution.live import verify_decision
-            from podgen.persistence.execution.text import source_decision
 
             if self.run_id is None:
                 # Line research can prepare documents before writing starts.
@@ -106,7 +109,6 @@ class IndexAccess:
         A remote cache miss releases every lock. Re-entering the operation then
         repeats both the action check and the binding check in a fresh transaction.
         """
-        from podgen.persistence.text_source import VerifiedText
 
         journal = self.journal
         bindings = [
@@ -151,8 +153,6 @@ class IndexAccess:
         # Read live denials after acquiring both locks. READ COMMITTED then
         # includes any withdrawal that previously held the project.
         if self.run_id is not None:
-            from podgen.persistence.execution.text import check_bindings
-
             hashes = set(self.source_hashes)
             bound = journal.execution.last_input[self.run_id]
             check_bindings(
@@ -522,7 +522,6 @@ class RunIndexer:
 
     @classmethod
     def for_run(cls, journal, materials, manifest):
-        from podgen.runtime.requests.source_tool_contract import from_manifest
 
         retrieval = (from_manifest(manifest) or {}).get("retrieval")
         if not retrieval or retrieval.get("version") != "hybrid-local/2":
@@ -544,7 +543,6 @@ class RunIndexer:
     def add(self, admission):
         if admission.source_id in self.seen or admission.catalog.get("kind") == "research_report":
             return
-        from podgen.writing.source_catalog import Source
 
         self.seen.add(admission.source_id)
         self.index.access.admission_references.append(admission.reference)
@@ -707,7 +705,6 @@ class StreamingSearchIndex:
     def restore_documents(self, documents):
         """Skip old language samples only for content-bound sources in this run."""
         from podgen.persistence.source_reading import read_sources
-        from podgen.persistence.text_source import VerifiedText
 
         if len(documents) > 64:
             raise Conflict("source_search_prepare_batch_too_large")

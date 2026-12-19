@@ -7,11 +7,19 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import Conflict, ContractError
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.turns import REVIEW_REPAIRS, attempt_identity, rejected_output, request_payload
+from podgen.runtime.editorial.turns import (
+    REVIEW_REPAIRS,
+    attempt_identity,
+    commission_invocation,
+    failed_request,
+    rejected_output,
+    request_payload,
+)
 from podgen.runtime.editorial.workflow import base_stage, is_reading, load_unique_json, output_model
 from podgen.runtime.models.reader_transport import temporary_background
 from podgen.runtime.requests.compiler import indexed_script
 from podgen.writing.anchor_selection import AnchorChoices, AnchorRepairPlan
+from podgen.writing.projections import validate_model_content
 from podgen.writing.reading_audit.consistency import LINK_ERRORS
 from podgen.writing.reading_audit.link_repair import LinkChoices, LinkRepairPlan
 from podgen.writing.revision import verification
@@ -20,8 +28,6 @@ from podgen.writing.roles import WriteOutput
 
 def replace_input(body, instructions, payload):
     import json
-
-    from podgen.writing.projections import validate_model_content
 
     validate_model_content(
         dict(instructions=instructions, input=payload, schema=body["text"]["format"]["schema"])
@@ -131,7 +137,6 @@ def semantic_request(journal, run_id, stage, invocation, context, script, output
             if child["operation_kind"] == "role" and "source_tool_resume" in saved.get("authorization", {}):
                 # A source retry starts at its exact refused/unsent physical turn,
                 # retaining paid tool history rather than repeating the first request.
-                from podgen.runtime.editorial.turns import failed_request
 
                 request = failed_request(journal, parent)
                 resume = saved["authorization"]["source_tool_resume"]
@@ -177,7 +182,6 @@ def semantic_request(journal, run_id, stage, invocation, context, script, output
 
 def _role_commission(journal, invocation):
     """Physical source recovery retains service messages, not a new commission."""
-    from podgen.runtime.editorial.turns import commission_invocation
 
     return journal.request(commission_invocation(journal, invocation))
 

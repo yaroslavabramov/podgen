@@ -14,8 +14,10 @@ import podgen.runtime.editorial.turns as wire_budget
 from podgen.domain.canonical import digest, load_unique_json
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
+from podgen.persistence.private_journal.contracts import operation_id
+from podgen.runtime.editorial.invocation.turns import ModelTurns
 from podgen.runtime.editorial.journal import from_record, project
-from podgen.runtime.editorial.turns import MaterialPending
+from podgen.runtime.editorial.turns import MaterialPending, resume_lineage
 from podgen.runtime.models import research_window, web_search
 from podgen.runtime.models.research_binding import structured_call as structured_call
 from podgen.runtime.models.research_binding import structured_requests as structured_requests
@@ -26,11 +28,14 @@ from podgen.runtime.models.search_argument_errors import KEY as SEARCH_ARGUMENT_
 from podgen.runtime.models.web_search import context_limit
 from podgen.runtime.requests.source_tool_contract import (
     anchored_research,
+    batched,
     quick_search,
     role_definitions,
     window_policy,
 )
+from podgen.writing.prompts.research_runtime import from_manifest as runtime_texts
 from podgen.writing.research_materials.fact_navigation import history_enabled as navigation_enabled
+from podgen.writing.research_materials.fact_source_mode import KEY
 
 
 class ResearchContext:
@@ -231,7 +236,6 @@ def execute_tool(journal, root, corpus, contract, call, index, step, guard, hist
     durable_intent = call["name"] in ("request_source", "request_research", "save_working_state")
     if not intents and durable_intent:
         phase = journal.publication(root)
-        from podgen.persistence.private_journal.contracts import operation_id
 
         phase.turn_index = turn
         phase.kind = "tool_intent"
@@ -564,17 +568,14 @@ def invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_
 
 
 def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest_snapshot=None):
-    from podgen.runtime.requests.source_tool_contract import batched
 
     journal = gateway.journal
     corpus = gateway.source_corpus
-    from podgen.writing.research_materials.fact_source_mode import KEY
 
     if contract.get(KEY) != getattr(corpus, "fact_input_mode", None):
         raise ContractError("fact_review_corpus_mode_mismatch")
     if contract.get(KEY) is not None and root["stage"] != "fact-review":
         raise ContractError("fact_source_only_requires_initial_fact_review")
-    from podgen.runtime.editorial.turns import resume_lineage
 
     # The first local start cannot have older receipts. After any interruption
     # restore from the journal. The database enforces one submission per turn.
@@ -588,7 +589,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         manifest_snapshot = (
             manifest_snapshot if manifest_snapshot is not None else journal.manifest(root["run_id"])
         )
-        from podgen.runtime.editorial.invocation.turns import ModelTurns
 
         search_enabled = quick_search(contract, root["stage"], profile.provider)
         original, original_record = fresh if first else journal.request_snapshot(root)
@@ -619,7 +619,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
         ),
         fact_navigation=navigation_enabled(contract, root["stage"]),
     )
-    from podgen.writing.prompts.research_runtime import from_manifest as runtime_texts
 
     context = ResearchContext(
         journal,

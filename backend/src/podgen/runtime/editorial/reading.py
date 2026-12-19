@@ -9,6 +9,7 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.contracts.configuration import ModelProfile
 from podgen.domain.errors import Conflict, ContractError
+from podgen.runtime.editorial.continuation import split_usage
 from podgen.runtime.editorial.contracts import RunFailure, run_manifest_ref
 from podgen.runtime.editorial.drafting import (
     ReviewedScript,
@@ -18,13 +19,30 @@ from podgen.runtime.editorial.drafting import (
     script_content,
     script_view,
 )
-from podgen.runtime.editorial.outcome import RevisionInvocation, decide, verify_terminal
+from podgen.runtime.editorial.outcome import (
+    KEY,
+    RevisionInvocation,
+    complete,
+    decide,
+    offset,
+    seed,
+    verify_terminal,
+)
 from podgen.runtime.editorial.outcome import prepare as prepare_revision
 from podgen.runtime.editorial.profiles import stage_assignment
+from podgen.runtime.editorial.reading_audit.lifecycle import finalize, verify_commission
+from podgen.runtime.editorial.reading_audit.lifecycle import verify_saved as verify_audit
 from podgen.runtime.editorial.reading_audit.source import AuditContext
 from podgen.runtime.editorial.reading_audit.source import prepare as prepare_audit
+from podgen.runtime.editorial.recording import execute_recording
 from podgen.runtime.editorial.repairs import apply_review_repair, eligible, prepare_review_repair
-from podgen.runtime.editorial.turns import REVIEW_REPAIRS, StageCompletion, prior_attempt_usage
+from podgen.runtime.editorial.turns import (
+    REVIEW_REPAIRS,
+    StageCompletion,
+    attempt_usage,
+    prior_attempt_usage,
+    successful_read_passages,
+)
 from podgen.runtime.editorial.workflow import (
     VERSION,
     base_stage,
@@ -42,12 +60,14 @@ from podgen.runtime.requests.role_request import compile_reading_request
 from podgen.writing import prompt_cache
 from podgen.writing.craft_reference import pinned_reference
 from podgen.writing.model_references import CATALOG_KEY, ModelReferences, run_references
+from podgen.writing.reading_audit.registry import admitted_model
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.fact_source_mode import (
     for_request as source_variant_for_request,
 )
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.roles import WriteOutput
+from podgen.writing.source_tools import resolve_review_reads
 
 
 @dataclass(frozen=True)
@@ -160,8 +180,6 @@ def prepare(journal, generation, command, manifest, materials, source):
     if any(saved["context"].get(key) != value for key, value in context.items()):
         raise Conflict("independent_reading_binding_mismatch")
     if audit is not None and issued:
-        from podgen.runtime.editorial.reading_audit.lifecycle import verify_commission
-
         verify_commission(issued[0], saved["context"], audit)
 
     return Commission(source, invocation, profile, model, references, audit, revision, context, issued, saved)
@@ -218,9 +236,6 @@ def _parse(journal, invocation, raw, manifest, materials, commission):
     if references is not None:
         parsed = model.model_validate(references.translate(wire_output, inbound=True))
     if audit is None and base == "fact-review" and manifest.get(source_tool_contract.KEY) is not None:
-        from podgen.runtime.editorial.turns import successful_read_passages
-        from podgen.writing.source_tools import resolve_review_reads
-
         parsed = model.model_validate(
             resolve_review_reads(
                 parsed.model_dump(mode="json"),
@@ -248,10 +263,7 @@ def _review(journal, invocation, parsed, materials, commission):
     if parsed.recommendation == "needs_material" and not parsed.research_requests:
         raise ValueError("needs_material_requires_anchored_question")
     if audit is not None:
-        from podgen.runtime.editorial.reading_audit.lifecycle import finalize
-
         normalized, audit_report = finalize(journal, invocation, parsed, audit, materials, script)
-        from podgen.writing.reading_audit.registry import admitted_model
 
         parsed = admitted_model(stage).model_validate(normalized)
 
@@ -326,8 +338,6 @@ def verify_record(journal, command, manifest, materials, commission, invocation,
         )
         issued = None
     if not issued and audit is not None:
-        from podgen.runtime.editorial.reading_audit.lifecycle import verify_saved as verify_audit
-
         verify_audit(
             journal,
             command.run_id,
@@ -439,7 +449,6 @@ def execute_reading_stage(
     issued = verify_record(
         journal, command, manifest, materials, assignment, invocation, record, recovered=replaying_completed
     )
-    from podgen.runtime.editorial.turns import attempt_usage
 
     used = attempt_usage(journal, invocation, profile.output_limit, manifest=manifest)
     result = StageResult(
@@ -489,7 +498,6 @@ def execute_reading_cycle(
         totals=totals,
         guard=guard,
     )
-    from podgen.runtime.editorial.outcome import KEY, offset, seed
 
     continuing = KEY in manifest
 
@@ -531,8 +539,6 @@ def execute_reading_cycle(
         outputs["draft"], records["draft"] = script, script_ref
     else:
         if command.recording is not None:
-            from podgen.runtime.editorial.recording import execute_recording
-
             initial = execute_recording(**common, own_plan=own_plan)
         else:
             initial = execute_stage("draft", **common, outputs=outputs, records=records, own_plan=own_plan)
@@ -596,14 +602,11 @@ def execute_reading_cycle(
             if gap := decision.get("shortfall"):
                 outcome["shortfall"] = gap
             if continuing:
-                from podgen.runtime.editorial.continuation import split_usage
-
                 outcome.update(
                     revisions_completed=offset(manifest) + index,
                     max_total_revisions=manifest[KEY]["max_total_revisions"],
                     usage_ledger=split_usage(manifest, totals),
                 )
-            from podgen.runtime.editorial.outcome import complete
 
             verify_terminal(manifest, index, round_record, outcome, script_record, status)
             return complete(journal, command.run_id, manifest, outcome, round_record)

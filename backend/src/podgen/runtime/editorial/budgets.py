@@ -6,16 +6,18 @@ from itertools import groupby
 from operator import itemgetter
 from uuid import UUID, uuid5
 
+from podgen.domain import cost_budget
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
+from podgen.domain.cost_budget import FIELD, active
 from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.technical_recovery_policy import KIND as RECOVERY_KIND
 from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, STATES, VERSION
 from podgen.persistence.database import query
 from podgen.persistence.read_authorization import read_connection
 from podgen.runtime.editorial.contracts import RunFailure
-from podgen.runtime.editorial.turns import failed_request, prepare_retry
-from podgen.runtime.editorial.workflow import stages_for
+from podgen.runtime.editorial.turns import attempt_usage, failed_request, prepare_retry
+from podgen.runtime.editorial.workflow import KEY, stages_for
 from podgen.runtime.models.reader_transport import temporary_background
 from podgen.runtime.models.reconciliation import retrieve
 
@@ -133,7 +135,6 @@ def attempt_snapshot(journal, run_id, *, manifest=None):
 
 
 def _charged_before(journal, manifest, target, rows):
-    from podgen.runtime.editorial.turns import attempt_usage
 
     total = manifest.get("editorial_continuation", {}).get("inherited_usage", {}).get("input", 0)
     for row in rows:
@@ -166,7 +167,6 @@ def effective_ceiling(journal, run_id, *, manifest=None, attempts=None):
 
 
 def effective_cost_limit(journal, run_id, *, manifest=None, attempts=None):
-    from podgen.domain import cost_budget
 
     manifest = manifest if manifest is not None else journal.manifest(run_id)
     budget = cost_budget.active(manifest)
@@ -178,7 +178,6 @@ def effective_cost_limit(journal, run_id, *, manifest=None, attempts=None):
 def authorize_total_input_retry(
     journal, command, target_id, ceiling, *, guard, allow_create=True, max_total_usd=None
 ):
-    from podgen.domain import cost_budget
 
     run = command.run_id
     manifest = journal.manifest(run)
@@ -234,9 +233,6 @@ def authorize_total_input_retry(
 
 def material_continuation(journal, command):
     """Carry the active parent's exact remaining authorization and cumulative receipts."""
-    from podgen.domain.cost_budget import FIELD, active
-    from podgen.domain.errors import ContractError
-    from podgen.runtime.editorial.workflow import KEY
 
     parent = command.material_parent_run_id
     with journal.read_operation():

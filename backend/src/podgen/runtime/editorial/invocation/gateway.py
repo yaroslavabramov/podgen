@@ -11,12 +11,16 @@ import podgen.runtime.editorial.turns as wire_budget
 from podgen.domain import cost_budget
 from podgen.domain.dispatch import before_external, publishing
 from podgen.domain.errors import AccessDenied, Conflict, ContractError, RunFailure
-from podgen.runtime.editorial.invocation.research import execute_tool, parse_tool_calls
+from podgen.runtime.editorial.invocation.research import execute_tool, invoke, parse_tool_calls
+from podgen.runtime.editorial.invocation.turns import ModelTurns
+from podgen.runtime.editorial.turns import continuation, incoming
 from podgen.runtime.models import provider_contracts, reader_transport
 from podgen.runtime.models.contracts import ProviderFault
 from podgen.runtime.models.reader_transport import temporary_background
 from podgen.runtime.models.response_content import decode_response, output_text
 from podgen.runtime.models.web_search import context_limit
+from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
+from podgen.runtime.requests.source_tool_contract import applies, quick_search
 from podgen.writing.projections import CONTRACT
 
 
@@ -62,7 +66,6 @@ class ModelGateway:
             reply=fault.reply,
             data=dict(code=fault.code, ambiguous=fault.ambiguous, operation=operation),
         )
-        from podgen.runtime.editorial.turns import incoming
 
         reason = incoming(self.journal, invocation, fault, operation)
         if reason:
@@ -84,8 +87,6 @@ class ModelGateway:
     def invoke(self, invocation, profile, *, limits, totals, guard, manifest_snapshot=None, completion=None):
         if invocation["status"] == "completed":
             return json.dumps(self.journal.output(invocation)["output"], ensure_ascii=False)
-        from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
-        from podgen.runtime.requests.source_tool_contract import applies
 
         manifest_snapshot = (
             manifest_snapshot
@@ -98,8 +99,6 @@ class ModelGateway:
             and invocation["operation_kind"] == "role"
             and applies(invocation["stage"], contract)
         ):
-            from podgen.domain.errors import ContractError
-
             try:
                 text, response = invoke_tools(
                     self,
@@ -372,8 +371,6 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
     if root["status"] in ("failed", "validation_failed", "outcome_unknown"):
         gateway._fail(root, "invocation_requires_new_attempt_or_reconciliation", status=root["status"])
     if root["status"] == "response_completed":
-        from podgen.runtime.requests.source_tool_contract import quick_search
-
         response = json.loads(journal.last_response(root))
         return gateway._output_text(
             root, response, web_search=quick_search(contract, root["stage"], profile.provider)
@@ -381,8 +378,6 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
     if gateway.source_corpus is None:
         raise ContractError("source_tool_corpus_missing")
     if contract["version"] == "frozen-corpus-tools/8":
-        from podgen.runtime.editorial.invocation.research import invoke
-
         return invoke(
             gateway,
             root,
@@ -393,7 +388,6 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
             guard=guard,
             manifest_snapshot=manifest_snapshot,
         )
-    from podgen.runtime.editorial.turns import continuation
 
     start_turn, prefix_receipts = continuation(journal, root)
     manifest_snapshot = (
@@ -410,7 +404,6 @@ def invoke_tools(gateway, root, profile, contract, *, limits, totals, guard, man
         raise Conflict("source_tool_request_contract_changed")
     conversation = deepcopy(original["input"])
     history = model_turns.EventHistory(journal, root)
-    from podgen.runtime.editorial.invocation.turns import ModelTurns
 
     turns = ModelTurns(
         gateway,

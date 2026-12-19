@@ -19,8 +19,10 @@ from podgen.runtime.editorial.turns import lineage
 from podgen.runtime.editorial.workflow import stages_for
 from podgen.runtime.requests.compiler import materials_hash
 from podgen.writing import plan_editing, story_planning
+from podgen.writing.author_reply import contract_pin, verify_pin
+from podgen.writing.card_catalog import catalog
 from podgen.writing.editorial_contract import EditorialPlan
-from podgen.writing.plan_editing import BLIND, CANDIDATES, DIRECT, JUDGMENT, ORDINARY, POLISH
+from podgen.writing.plan_editing import BLIND, CANDIDATES, DIRECT, JUDGMENT, ORDINARY, POLISH, VERSIONS
 from podgen.writing.plan_editing import VERSION as PLAN_EDITING_VERSION
 from podgen.writing.plan_editing.readings import combine, direct
 from podgen.writing.planning_roles import PlanReviewOutput
@@ -70,8 +72,6 @@ def clearance_records(journal, run_id):
         ]
     )
     if policy := proof.get("plan_editorial_policy"):
-        from podgen.writing.plan_editing import VERSIONS
-
         if policy not in VERSIONS or review["contract"] != policy:
             raise ContractError("invalid_planning_clearance")
         verify_approval(journal, review, proof["plan_review_ref"])
@@ -475,7 +475,6 @@ def load_approved_plan(repo, project, shared_ref, packet, clearance):
     material_ref = RuntimeRef.model_validate(record["candidate_plan_ref"])
     saved = journal.read(material_ref)["output"]
     plan = planning_snapshot(saved)
-    from podgen.writing.card_catalog import catalog
 
     speakers = story_planning.speaker_labels(
         [s.label for s in packet.assignment.speakers], story_planning.from_manifest(manifest)
@@ -621,8 +620,6 @@ def assemble(command, parent, binding):
     for field in ("prompt_refs", "role_instructions_versions", "response_schemas"):
         manifest[field] = {stage: manifest[field][stage] for stage in stages}
     if "writer_response_contract" in manifest:
-        from podgen.writing.author_reply import contract_pin, verify_pin
-
         labels = parent["writer_response_contract"]["speakers"]
         verify_pin(parent, labels)
         manifest["writer_response_contract"] = contract_pin(manifest, labels)

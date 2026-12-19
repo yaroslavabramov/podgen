@@ -7,23 +7,26 @@ from uuid import UUID, uuid4, uuid5
 
 from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import ArtifactRef, BlobRef, RuntimeRef
-from podgen.domain.errors import AccessDenied, Conflict
+from podgen.domain.errors import AccessDenied, Conflict, ContractError
 from podgen.domain.references import walk_values
 from podgen.persistence.archive_authorization import archive_write
+from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
+from podgen.persistence.execution.live import authorize
 from podgen.persistence.private_journal import access, metadata_access, state
+from podgen.persistence.private_journal.attempt_projection import project_attempts_many
 from podgen.persistence.private_journal.contracts import Step
 from podgen.persistence.private_journal.encoding import archive_value
 from podgen.persistence.private_journal.inputs import bind, latest
 from podgen.persistence.private_journal.objects import prepare as prepare_bytes
 from podgen.persistence.private_journal.store import save
 from podgen.persistence.project_access import require_private
-from podgen.persistence.read_authorization import read_connection
+from podgen.persistence.read_authorization import read_connection, read_operation
 from podgen.persistence.runtime_records import append_runtime
 from podgen.persistence.session_locks import session_locks
-from podgen.persistence.text_source import text_projections
+from podgen.persistence.text_source import VerifiedText, text_projections, verified_text
 from podgen.runtime.editorial.contracts import command_payload, run_manifest_ref
-from podgen.runtime.editorial.turns import attempt_identity, validate_preparation
+from podgen.runtime.editorial.turns import Publication, attempt_identity, complete, validate_preparation
 
 
 class WritingJournal:
@@ -37,7 +40,6 @@ class WritingJournal:
         self.archive = ExecutionArchiveAdapter(repo, project)
 
     def read_operation(self, *participants):
-        from podgen.persistence.read_authorization import read_operation
 
         return read_operation(self.repo, *participants)
 
@@ -63,13 +65,11 @@ class WritingJournal:
         return self.blob_many([(data, media)])[0]
 
     def blob_many(self, values):
-        from podgen.persistence.blob_batch import save_blobs
 
         return save_blobs(self.repo, self.project, values)
 
     def complete(self, payload, *, reference=None, response=None):
         """Return the descriptor committed atomically with this semantic output."""
-        from podgen.runtime.editorial.turns import complete
 
         if reference is None:
             reference = RuntimeRef(
@@ -107,13 +107,11 @@ class WritingJournal:
         return self.archive.read_blob(ref, blob)
 
     def text_blob(self, ref, blob):
-        from podgen.persistence.text_source import verified_text
 
         return verified_text(self.repo, self.project, ref, blob)
 
     def run(self, run_id):
         from podgen.persistence.private_journal.metadata_access import run
-        from podgen.persistence.read_authorization import read_connection
 
         with read_connection(self.repo) as tx:
             return run(self.repo, tx, self.project, run_id)
@@ -172,8 +170,6 @@ class WritingJournal:
         return self.attempts_many(run_id, [stage])[stage]
 
     def attempts_many(self, run_id, stages):
-        from podgen.domain.errors import ContractError
-        from podgen.persistence.private_journal.attempt_projection import project_attempts_many
 
         stages = tuple(dict.fromkeys(stages))
         if len(stages) > 64:
@@ -216,7 +212,6 @@ class WritingJournal:
             return json.loads(self.read_blob(ref, BlobRef.model_validate(record["request_blob"]))), record
 
     def publication(self, invocation):
-        from podgen.runtime.editorial.turns import Publication
 
         return Publication(self, invocation)
 
@@ -402,9 +397,6 @@ class ExecutionSession:
         return bound
 
     def admit_sources(self, run_id, admissions, *, documents=(), generation=(), evaluation=()):
-        from podgen.domain.contracts.common import RuntimeRef
-        from podgen.domain.errors import Conflict
-        from podgen.persistence.text_source import VerifiedText
 
         refs = list(evaluation)
         for admission in admissions:
@@ -474,8 +466,6 @@ class ExecutionSession:
         self._head_run, self._head = None, None
 
     def authorize_inputs(self, run_id):
-        from podgen.persistence.execution.live import authorize
-        from podgen.persistence.read_authorization import read_connection
 
         with read_connection(self.repo) as tx:
             return authorize(self.repo, tx, self.project, self.last_input[run_id])

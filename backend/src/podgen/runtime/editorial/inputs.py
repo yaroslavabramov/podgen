@@ -16,14 +16,20 @@ from podgen.domain.editorial_staging import AuthorDocument
 from podgen.domain.errors import ContractError
 from podgen.persistence.editorial_packets import peek_packet, publish
 from podgen.persistence.editorial_source_reader import SOURCE_REF, read_document, validate_bindings
+from podgen.persistence.read_authorization import read_operation
 from podgen.persistence.repository import Repository
+from podgen.persistence.text_source import verified_text
 from podgen.research.materials.catalog import AdmissionPrefix
 from podgen.research.materials.contracts import ResearchPacket
 from podgen.research.materials.directory import open_directory
 from podgen.research.materials.sections import partition, source_mapping
 from podgen.runtime.editorial.journal import WritingJournal
+from podgen.runtime.editorial.plans import load_approved_plan
+from podgen.runtime.editorial.workflow import load_unique_json
+from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
 from podgen.writing.card_catalog import catalog
 from podgen.writing.editorial_contract import EditorialInput, FixedEditorialInput
+from podgen.writing.projections import validate_editorial_content, validate_model_content
 
 
 def _parents(command):
@@ -55,7 +61,6 @@ class RunMaterials:
         journal = WritingJournal(self.repo, command.project_id)
         if manifest is not None:
             from podgen.research.materials.report_contract import KEY
-            from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
 
             contract = manifest.get(TOOL_KEY)
             options["report_delivery"] = contract.get(KEY) if contract else None
@@ -110,7 +115,6 @@ def import_shared(repo, project, data, source_map, *, original_bytes=None):
         )
         bindings[spec.key] = ref.model_dump(mode="json")
     validate_bindings(generation, project, packet, docs)
-    from podgen.writing.projections import validate_editorial_content
 
     validate_editorial_content(packet)
     content = packet.model_dump(mode="json")
@@ -157,7 +161,6 @@ def import_fixed(repo, project, data, source_map, shared_ref, *, original_bytes=
         sha256=fixed.document.sha256,
         purpose="fixed_plan",
     )
-    from podgen.writing.projections import validate_model_content
 
     validate_model_content(fixed.plan.model_dump(mode="json"))
     validate_bindings(
@@ -250,14 +253,11 @@ def load_editorial_materials(repo, project, shared_ref, *, case_id, fixed_ref=No
     validate_bindings(
         repo, project, packet, {spec.key: doc for spec, doc in zip(packet.documents, docs, strict=True)}
     )
-    from podgen.writing.projections import validate_editorial_content
 
     validate_editorial_content(packet)
     repo.get_runtime(project, shared_ref)
     fixed = None
     if fixed_ref is not None and fixed_ref.record_kind == "tool_execution":
-        from podgen.runtime.editorial.plans import load_approved_plan
-
         fixed = load_approved_plan(repo, project, shared_ref, packet, fixed_ref)
         return EditorialMaterials(packet, shared_ref, tuple(docs), fixed, fixed_ref)
     if fixed_ref is not None:
@@ -307,7 +307,6 @@ def generation_repo(repo):
 def save_original(repo, project, data, original_bytes):
     if original_bytes is None:
         original_bytes = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
-    from podgen.runtime.editorial.workflow import load_unique_json
 
     if load_unique_json(original_bytes.decode("utf-8")) != data:
         raise ContractError("editorial_original_bytes_mismatch")
@@ -385,7 +384,6 @@ class ResearchMaterials:
 
 
 def load_materials(repo, project, ref, *, case_id, fixed_ref=None):
-    from podgen.persistence.read_authorization import read_operation
 
     with read_operation(repo):
         materials = _load_materials(repo, project, ref, case_id=case_id, fixed_ref=fixed_ref)
@@ -433,7 +431,6 @@ def _load_materials(repo, project, ref, *, case_id, fixed_ref=None):
             raw = None if lazy else repo.read_runtime_blob(project, origin, blob)
         if (raw is not None and sha256(raw).hexdigest() != spec.sha256) or blob.sha256 != spec.sha256:
             raise ContractError("research_material_hash_mismatch")
-        from podgen.persistence.text_source import verified_text
 
         text = verified_text(repo, project, origin, blob) if lazy else raw.decode("utf-8")
         if spec.key == "report" and lazy:
@@ -477,8 +474,6 @@ def _load_materials(repo, project, ref, *, case_id, fixed_ref=None):
         preparation=directory.preparation,
     )
     if fixed_ref is not None:
-        from podgen.runtime.editorial.plans import load_approved_plan
-
         plan = load_approved_plan(repo, project, ref, packet, fixed_ref)
         materials = replace(materials, fixed=plan, fixed_ref=fixed_ref)
     return materials

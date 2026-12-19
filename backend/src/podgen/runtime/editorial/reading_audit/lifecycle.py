@@ -10,6 +10,10 @@ from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.editorial.workflow import base_stage
 from podgen.writing.model_references import context_references
 from podgen.writing.reading_audit import VERSION
+from podgen.writing.reading_audit.recheck_merge import expand
+from podgen.writing.reading_audit.registry import model
+from podgen.writing.reading_audit.schemas import AuditedFact
+from podgen.writing.reading_audit.uncited import defer_uncited
 from podgen.writing.reading_audit.validation import validate
 from podgen.writing.roles import WriteOutput
 from podgen.writing.source_tools import SourceCorpus
@@ -53,17 +57,12 @@ def _finalize(journal, invocation, parsed, audit, materials, script):
     output = parsed.model_dump(mode="json")
     delta = None
     if fact and audit.view["phase"] == "recheck":
-        from podgen.writing.reading_audit.recheck_merge import expand
-        from podgen.writing.reading_audit.schemas import AuditedFact
-
         output, delta = expand(output, audit.view, audit.retained_decisions)
         complete = AuditedFact.model_validate(output)
         complete.validate_against(WriteOutput.model_validate(script))
         output = complete.model_dump(mode="json")
     deferred = []
     if fact and audit.view["phase"] == "first":
-        from podgen.writing.reading_audit.uncited import defer_uncited
-
         deferred = defer_uncited(output)
     validate(output, script, audit.view, fact=fact)
     retained = {}
@@ -138,7 +137,6 @@ def _verify_saved(
     audit = prepare(journal, run_id, stage, manifest, materials, script, script_ref)
     body = semantic_request(journal, run_id, stage, invocation, context, script, record["output"])
     references = verify_commission(body, context, audit)
-    from podgen.writing.reading_audit.registry import model
 
     raw = record["wire_output"]
     parsed = model(stage).model_validate(references.translate(raw, inbound=True) if references else raw)

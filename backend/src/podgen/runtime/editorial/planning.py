@@ -10,16 +10,28 @@ from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.contracts import RunFailure, run_manifest_ref
 from podgen.runtime.editorial.drafting import StageResult
-from podgen.runtime.editorial.plans import clearance_ref, decision_ref, has_blocking_requests, record
+from podgen.runtime.editorial.plans import capture, clearance_ref, decision_ref, has_blocking_requests, record
 from podgen.runtime.editorial.profiles import stage_assignment
 from podgen.runtime.editorial.turns import StageCompletion, prior_attempt_usage
 from podgen.runtime.editorial.workflow import load_unique_json, output_model, profile_for
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import response_request
+from podgen.runtime.requests.role_request import compile_role_request
 from podgen.writing import prompt_cache, story_planning
 from podgen.writing.model_references import CATALOG_KEY, run_references
-from podgen.writing.plan_editing import BLIND, DIRECT, JUDGMENT, ORDINARY, POLISH, VERSION, polish
+from podgen.writing.plan_editing import (
+    BLIND,
+    DEDICATED,
+    DIRECT,
+    JUDGMENT,
+    ORDINARY,
+    POLISH,
+    VERSION,
+    contract,
+    polish,
+)
+from podgen.writing.plan_editing.polish import fields
 from podgen.writing.plan_editing.readings import (
     IndependentReading,
     RecheckedOrdinary,
@@ -29,7 +41,9 @@ from podgen.writing.plan_editing.readings import (
     qualify,
 )
 from podgen.writing.plan_editing.recheck import comparison, verify_review, wire_comparison
+from podgen.writing.plan_targets import allowed_review_targets
 from podgen.writing.plan_views import candidate_view
+from podgen.writing.planning_versions import planning_snapshot
 from podgen.writing.projection_versions import CURRENT, manifest_version
 
 
@@ -141,10 +155,6 @@ def assess(call, journal, run_id, index, candidate, candidate_ref, previous=None
 
 
 def run(call, journal, command, manifest, materials):
-    from podgen.runtime.editorial.contracts import RunFailure
-    from podgen.runtime.editorial.plans import has_blocking_requests
-    from podgen.writing.plan_editing import POLISH
-    from podgen.writing.plan_editing.polish import fields
 
     def ready(candidate):
         if has_blocking_requests(candidate):
@@ -226,8 +236,6 @@ def interpret_response(stage, reply, command, manifest, materials, references, c
 
 def validate_planning(parsed, stage, catalog, candidate, speakers, *, projection_version=CURRENT):
     if stage.startswith("plan-review"):
-        from podgen.writing.planning_versions import planning_snapshot
-
         parsed.validate_against(
             planning_snapshot(candidate_view(candidate, projection_version=projection_version)),
             material_locators=catalog,
@@ -255,8 +263,6 @@ def _legacy_payload(stage, materials, manifest, candidate, candidate_ref, candid
             stage.startswith("plan-review")
             and manifest.get("plan_review_target_catalog") == "planning-output-pointers-v1"
         ):
-            from podgen.writing.plan_targets import allowed_review_targets
-
             payload.update(
                 review_target_root="PlanningOutput inside candidate_plan; omit the enclosing /candidate_plan prefix.",
                 allowed_review_targets=allowed_review_targets(candidate),
@@ -285,7 +291,6 @@ def execute_planning_stage(
     dependencies=None,
     references=_LOAD_REFERENCES,
 ):
-    from podgen.writing.plan_editing import DEDICATED, POLISH, contract
 
     editorial_inputs = editorial_inputs or {}
     if references is _LOAD_REFERENCES:
@@ -334,8 +339,6 @@ def execute_planning_stage(
                 tool_policy(manifest, stage),
             )
         elif command.input_contract == "editorial-role-packets/1":
-            from podgen.runtime.requests.role_request import compile_role_request
-
             body = compile_role_request(
                 command.run_id,
                 stage,
@@ -476,7 +479,6 @@ def execute_planning(
     else:
         candidate, candidate_ref, review, review_ref = _original(call, journal, command, manifest, materials)
     proof = record(journal, command, records, candidate, candidate_ref, review, review_ref)
-    from podgen.runtime.editorial.plans import capture
 
     capture(journal, command.run_id, proof)
     return dict(

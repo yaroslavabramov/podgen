@@ -11,7 +11,9 @@ from podgen.domain.contracts.common import BlobRef, RuntimeRef
 from podgen.domain.errors import Conflict, ContractError, RunFailure
 from podgen.domain.technical_recovery_policy import MAX_STAGE_REPLACEMENTS, STATES
 from podgen.persistence.private_journal.contracts import SemanticResult, Step, operation_id
+from podgen.persistence.private_journal.current_state import identity_row
 from podgen.persistence.private_journal.objects import prepare
+from podgen.persistence.private_journal.state import turn
 from podgen.persistence.private_journal.store import save
 from podgen.runtime.editorial.workflow import base_stage, is_reading, load_unique_json
 from podgen.runtime.models.messages_tool_policy import KEY, NAVIGATION
@@ -92,7 +94,6 @@ def schema(response, request, native):
 def incoming(journal, invocation, fault, operation):
     if operation != "submit" or fault.ambiguous or fault.reply is None:
         return None
-    from podgen.runtime.editorial.workflow import load_unique_json
 
     try:
         response = load_unique_json(fault.reply.body)
@@ -249,10 +250,8 @@ class Publication:
         if guard is not None:
             # The step write checks its recorded inputs in the same transaction.
             getattr(guard, "checkpoint", guard)()
-        from podgen.persistence.private_journal.current_state import identity_row
 
         step = writing_step(self)
-        from podgen.domain.errors import RunFailure
 
         failure = None
         try:
@@ -335,7 +334,6 @@ class TurnJournal:
         return getattr(self.journal, name)
 
     def _row(self, tx=None):
-        from podgen.persistence.private_journal.state import turn
 
         value = turn(self.journal, self.root, self.index)
         if value is None:
@@ -790,8 +788,6 @@ def unsent_without_generation(row):
 
 
 def attempt_usage(journal, row, output_reservation, *, manifest=None):
-    from podgen.runtime.requests.source_tool_contract import KEY as TOOL_KEY
-    from podgen.runtime.requests.source_tool_contract import applies
 
     if row["status"] == "completed" and row["input_tokens"] is not None and row["output_tokens"] is not None:
         return dict(input=row["input_tokens"], output=row["output_tokens"])

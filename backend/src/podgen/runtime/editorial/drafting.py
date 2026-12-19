@@ -18,6 +18,7 @@ from podgen.runtime.editorial.profiles import stage_assignment
 from podgen.runtime.editorial.turns import (
     StageCompletion,
     attempt_usage,
+    commission_invocation,
     prior_attempt_usage,
     request_payload,
 )
@@ -25,6 +26,7 @@ from podgen.runtime.editorial.workflow import RoleOutputError, base_stage, load_
 from podgen.runtime.models.provider_contracts import tool_policy
 from podgen.runtime.requests import source_tool_contract
 from podgen.runtime.requests.compiler import COMPILER_VERSION
+from podgen.runtime.requests.role_request import compile_role_request
 from podgen.writing import prompt_cache, story_planning
 from podgen.writing.author_reply import MaterialRequest, offered
 from podgen.writing.craft_reference import pinned_reference
@@ -218,8 +220,6 @@ def previous_reading(journal, run_id, stage, script, script_ref, manifest, activ
     role = "fact" if base_stage(stage) == "fact-review" else "reader"
     rewrite_stage = "revise-" + stage.rsplit("-", 1)[1]
     if active is None:
-        from podgen.runtime.editorial.turns import commission_invocation
-
         revision = journal.invocation(run_id, rewrite_stage)
         if revision is None or revision["status"] != "completed":
             raise Conflict("audit_native_revision_missing")
@@ -345,7 +345,6 @@ def execute_stage(
     )
     instructions = prompts[stage]
     from podgen.runtime.editorial.plans import restore as restore_annex
-    from podgen.runtime.requests.role_request import compile_role_request
 
     contract = manifest.get(source_tool_contract.KEY)
     if source_tool_contract.catalog_view(contract):
@@ -468,7 +467,6 @@ def execute_stage(
             production_ready=False,
         )
         invocation = completion.accept(record)
-    from podgen.runtime.editorial.turns import attempt_usage
 
     used = attempt_usage(journal, invocation, profile.output_limit, manifest=manifest)
     return StageResult(

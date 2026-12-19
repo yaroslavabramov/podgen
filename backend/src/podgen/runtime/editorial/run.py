@@ -12,6 +12,7 @@ from podgen.runtime.editorial.budgets import (
     attempt_snapshot,
     effective_ceiling,
     effective_cost_limit,
+    resume_current,
 )
 from podgen.runtime.editorial.contracts import (
     RunFailure,
@@ -24,8 +25,10 @@ from podgen.runtime.editorial.inputs import ResearchMaterials
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.manifest import create_manifest
-from podgen.runtime.editorial.outcome import ValidatedOutcome, read_descriptor
+from podgen.runtime.editorial.outcome import ValidatedOutcome, outcome_result, read_descriptor
+from podgen.runtime.editorial.outcome import validate_manifest as validate_revision_manifest
 from podgen.runtime.editorial.plans import PlanningCheckpoint
+from podgen.runtime.editorial.profiles import load_profile
 from podgen.runtime.editorial.turns import PRODUCTION_RUN_LIMITS
 from podgen.runtime.editorial.workflow import VERSION, stage_schema, stages_for
 from podgen.runtime.requests import source_tool_contract
@@ -34,6 +37,7 @@ from podgen.writing import (
     plan_editing,
     prompt_cache,
 )
+from podgen.writing.author_reply import verify_pin
 from podgen.writing.behavior import PRODUCTION
 from podgen.writing.model_references import run_references
 from podgen.writing.plan_review_descriptions import schema_version_from_manifest
@@ -113,9 +117,6 @@ def _resume(journal, run, source, guard, recovery, gateway):
         return []
     attempts = attempt_snapshot(journal, command.run_id, manifest=manifest)
     if not recovery.requested:
-        from podgen.runtime.editorial.budgets import resume_current
-        from podgen.runtime.editorial.profiles import load_profile
-
         try:
             recovered = resume_current(
                 journal,
@@ -182,7 +183,6 @@ def validate(command, manifest, materials, *, compiler_version):
             plan_review_schema_version=plan_review_version,
         ):
             raise Conflict("role_output_contract_changed")
-    from podgen.runtime.editorial.outcome import validate_manifest as validate_revision_manifest
 
     validate_revision_manifest(manifest)
     return references
@@ -260,7 +260,6 @@ class FinishedRun:
 
     @classmethod
     def reviewed(cls, command, validated):
-        from podgen.runtime.editorial.outcome import outcome_result
 
         return cls(outcome_result(validated.outcome, command), validated)
 
@@ -268,8 +267,6 @@ class FinishedRun:
 def _terminal(journal, command, manifest, materials):
     terminal = None
     if author_material.offered("draft", manifest.get("role_projection_version")):
-        from podgen.writing.author_reply import verify_pin
-
         verify_pin(manifest, materials().speaker_labels)
         terminal = author_material.saved_result(journal, command)
     if command.planning_parent_run_id is not None:

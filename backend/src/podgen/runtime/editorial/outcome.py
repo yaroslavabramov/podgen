@@ -13,9 +13,20 @@ from podgen.persistence.database import one
 from podgen.persistence.read_authorization import read_connection
 from podgen.persistence.runtime_publication import append_evaluation_batch
 from podgen.runtime.editorial.budgets import effective_ceiling
-from podgen.runtime.editorial.continuation import KEY, assemble, offset
+from podgen.runtime.editorial.continuation import (
+    KEY,
+    assemble,
+    inherited_usage,
+    load_seed,
+    offset,
+    split_usage,
+    terminal_cost_policy,
+    verify_assembly,
+)
 from podgen.runtime.editorial.continuation import VERSION as CONTINUATION_VERSION
 from podgen.runtime.editorial.contracts import WritingRunCommand, command_payload, run_manifest_ref
+from podgen.runtime.editorial.plans import clearance_ref, verify_clearance
+from podgen.runtime.editorial.reading_audit.replay import load_materials, verify_outcome_reading
 from podgen.runtime.editorial.workflow import VERSION as REVIEW_WORKFLOW
 from podgen.runtime.editorial.workflow import (
     combine,
@@ -161,7 +172,6 @@ def decide(manifest, index, readings, script):
 
 
 def verify_terminal(manifest, index, record, outcome, script, expected_status):
-    from podgen.runtime.editorial.continuation import KEY, offset
 
     if expected_status is None:
         raise Conflict("independent_round_limit_mismatch")
@@ -175,8 +185,6 @@ def verify_terminal(manifest, index, record, outcome, script, expected_status):
     ):
         raise Conflict("independent_final_script_mismatch")
     if KEY in manifest:
-        from podgen.runtime.editorial.continuation import split_usage
-
         if (
             outcome.get("revisions_completed") != offset(manifest) + index
             or outcome.get("max_total_revisions") != manifest[KEY]["max_total_revisions"]
@@ -186,7 +194,6 @@ def verify_terminal(manifest, index, record, outcome, script, expected_status):
 
 
 def verify_rewrite(journal, run_id, index, previous, script, readings, reading_refs, manifest):
-    from podgen.runtime.editorial.continuation import offset
 
     rewrite = journal.invocation(run_id, round_stage("revise", index))
     decision, status = decide(manifest, index - 1, readings, script)
@@ -196,8 +203,6 @@ def verify_rewrite(journal, run_id, index, previous, script, readings, reading_r
     if rewritten["script_ref"] != previous or rewritten["reading_refs"] != reading_refs:
         raise Conflict("independent_round_rewrite_mismatch")
     if enabled(manifest):
-        from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
-
         verify_record(
             rewritten,
             script=script,
@@ -470,7 +475,6 @@ def _source(journal, parent, *, final_cut=False):
 
 
 def _admission_source(journal, parent, final_cut):
-    from podgen.runtime.editorial.continuation import terminal_cost_policy
 
     with journal.read_operation() if final_cut else nullcontext():
         manifest, command, outcome, consumed = _source(journal, parent, final_cut=final_cut)
@@ -541,8 +545,6 @@ def source_binding(journal, command, materials):
     prior = manifest.get(KEY)
     plan = prior.get("accepted_plan") if prior else None
     if command.plan_mode == "own-plan" and plan is None:
-        from podgen.runtime.editorial.plans import clearance_ref, verify_clearance
-
         proof = verify_clearance(journal, parent)
         plan = dict(
             clearance_ref=clearance_ref(parent).model_dump(mode="json"),
@@ -551,8 +553,6 @@ def source_binding(journal, command, materials):
             review_ref=proof["plan_review_ref"],
         )
     if plan is not None:
-        from podgen.runtime.editorial.plans import verify_clearance
-
         proof_record = journal.read(RuntimeRef.model_validate(plan["clearance_ref"]))
         proof = verify_clearance(journal, UUID(proof_record["run_id"]))
         if (proof["candidate_plan_ref"], proof["candidate_plan_hash"], proof["plan_review_ref"]) != (
@@ -561,8 +561,6 @@ def source_binding(journal, command, materials):
             plan["review_ref"],
         ):
             raise ContractError("editorial_continuation_plan_changed")
-    from podgen.runtime.editorial.continuation import inherited_usage
-    from podgen.runtime.editorial.workflow import outcome_ref
 
     usage, planning_usage = inherited_usage(journal, manifest, outcome)
     if (
@@ -602,7 +600,6 @@ def verify(journal, command, manifest, materials):
     binding, parent, outcome = source_binding(journal, command, materials)
     if manifest.get(KEY) != binding:
         raise ContractError("editorial_continuation_binding_changed")
-    from podgen.runtime.editorial.continuation import verify_assembly
 
     verify_assembly(command, parent, binding, manifest)
     return outcome
@@ -627,7 +624,6 @@ def create(command, journal, materials):
 
 
 def seed(journal, manifest):
-    from podgen.runtime.editorial.continuation import load_seed
 
     return load_seed(journal, manifest, read_outcome)
 
@@ -681,12 +677,9 @@ def replay_outcome(journal, run_id, read_parent):
         or outcome.get("run_id") != str(run_id)
     ):
         raise Conflict("invalid_independent_outcome")
-    from podgen.runtime.editorial.continuation import KEY, load_seed, offset
 
     audit_materials = None
     if manifest.get("reading_audit_contract") is not None:
-        from podgen.runtime.editorial.reading_audit.replay import load_materials
-
         audit_materials = load_materials(journal, manifest)
 
     start = 1 if KEY in manifest else 0
@@ -726,8 +719,6 @@ def replay_outcome(journal, run_id, read_parent):
                 ):
                     raise Conflict("independent_round_reading_mismatch")
                 if manifest.get("reading_audit_contract") is not None:
-                    from podgen.runtime.editorial.reading_audit.replay import verify_outcome_reading
-
                     verify_outcome_reading(
                         journal,
                         run_id,
@@ -861,7 +852,6 @@ def prepare(
             or record["script_hash"] != digest(script)
         ):
             raise Conflict("revision_readings_binding_mismatch")
-    from podgen.runtime.editorial.continuation import offset
 
     selection = operation(
         script,
