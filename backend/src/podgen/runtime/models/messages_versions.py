@@ -2,11 +2,9 @@
 
 from podgen.domain.errors import ContractError
 
-LEGACY_ADAPTER = "anthropic-messages-v1"
 CURRENT_ADAPTER = "anthropic-messages-v2"
-LEGACY_API = "2023-06-01"
 CURRENT_API = "2026-10-21"
-VERSIONS = {LEGACY_ADAPTER: LEGACY_API, CURRENT_ADAPTER: CURRENT_API}
+VERSIONS = {CURRENT_ADAPTER: CURRENT_API}
 
 
 def api_version(adapter):
@@ -16,8 +14,6 @@ def api_version(adapter):
 
 
 def validate_wire(body, version):
-    if version == LEGACY_API:
-        return
     if version != CURRENT_API:
         raise ContractError("unsupported_messages_api_version")
     if {"temperature", "top_p", "top_k"} & body.keys():

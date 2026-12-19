@@ -82,7 +82,7 @@ def test_complete_scene_can_be_cut_reordered_and_replayed_through_the_author_wir
     profile.model_revision_or_alias = "claude-opus-5-5"
     profile.provider = "anthropic"
     profile.api_family = "messages"
-    profile.adapter_version = "anthropic-messages-v1"
+    profile.adapter_version = "anthropic-messages-v2"
     request = preview_request(
         uuid4(),
         "revise-1",

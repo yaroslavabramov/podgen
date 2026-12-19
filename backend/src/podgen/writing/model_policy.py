@@ -25,7 +25,6 @@ def validate_profile(profile: ModelProfile, stage):
         (profile.provider, profile.api_family, profile.adapter_version)
         not in {
             ("openai", "responses", "openai-responses-v1"),
-            ("anthropic", "messages", "anthropic-messages-v1"),
             ("anthropic", "messages", "anthropic-messages-v2"),
         }
         or role not in profile.allowed_roles

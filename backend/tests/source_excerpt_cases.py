@@ -138,7 +138,7 @@ def data_and_profile():
         writer = name == "draft" or name.startswith("revise-")
         result.provider = "anthropic" if writer else "openai"
         result.api_family = "messages" if writer else "responses"
-        result.adapter_version = "anthropic-messages-v1" if writer else "openai-responses-v1"
+        result.adapter_version = "anthropic-messages-v2" if writer else "openai-responses-v1"
         result.model_revision_or_alias = (
             "claude-opus-5-5"
             if writer

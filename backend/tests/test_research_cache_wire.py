@@ -11,7 +11,7 @@ from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.invocation.gateway import ModelGateway
 from podgen.runtime.editorial.turns import request_payload
 from podgen.runtime.models.anthropic_provider import AnthropicProvider
-from podgen.runtime.models.messages_versions import CURRENT_API, LEGACY_API, api_version
+from podgen.runtime.models.messages_versions import CURRENT_API, api_version
 from podgen.runtime.models.openai_provider import OpenAIProvider
 from podgen.runtime.models.research_cache_layout import VERSION, content, mark_turn, validate_boundaries
 from podgen.runtime.models.responses_wire import responses_request
@@ -181,7 +181,6 @@ def test_v1_routing_is_identity_and_global_native_boundary_limit_includes_system
                 messages=[dict(content=[dict(cache_control=dict(type="ephemeral")) for _ in range(3)])],
             )
         )
-    assert api_version("anthropic-messages-v1") == LEGACY_API
     assert api_version("anthropic-messages-v2") == CURRENT_API
 
 
