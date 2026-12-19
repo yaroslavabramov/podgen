@@ -363,6 +363,10 @@ At `ab62392c` the archive replay reused the second reading above. A fresh fact c
 
 Both final readings used the same revised text. The fact checker accepted it. The reader accepted all five fixes and six joins but requested one local cut in Peru. The summary at turn 19 preempts Anna's image of the hinge. Turns 19–20 were unchanged since the draft. At join J5 the reader checked that Anna's reply still had a referent but missed a new near-verbatim repetition across turns 123–124 about others deciding for people. The description versus endorsement refrain at 58 and 60 also survived. The product permits one more local edit. No further rewrite or synthesis ran.
 
+### Final local dialogue edit, 19 December
+
+At `ab145628` the archive replay continued with the single requested cut in Peru. Opus removed the 59-word summary in turn 19 and replaced a pronoun in Anna's reply with its missing referent. All 132 other turns were identical. The reader accepted the cut and the join. Both independent checks returned `keep` with no findings on the same 7,383-word script. The repetition at turns 123–124 remained outside the assignment. The edit and both checks cost $0.418379. No synthesis ran.
+
 ### Other observations
 
 * The cable comparison uses an accepted solo plan with separate host turns. Some later cable listening cuts reused existing text. Label a new recording of a script separately from a new writing run.
