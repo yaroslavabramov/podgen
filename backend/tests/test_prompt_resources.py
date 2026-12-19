@@ -47,7 +47,7 @@ for fmt in ("solo", "dialogue"):
         for role, text in bodies.items():
             listener = role in ("reader-review", "revision-verification")
             assert text.count(judgment) == int(listener)
-            assert text.count(conversation) == int(listener and fmt == "dialogue")
+            assert text.count(conversation) == int(role == "reader-review" and fmt == "dialogue")
             assert text.count(claim_test) == int(role in ("fact-review", "fact-verification"))
         results.append([[role for role, text in bodies.items() if guidance in text]
                         for guidance in (detail, attribution)])

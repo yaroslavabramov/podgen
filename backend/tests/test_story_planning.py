@@ -7,6 +7,7 @@ from podgen.runtime.editorial.turns import request_payload
 from podgen.writing import story_planning
 from podgen.writing.hosts import ShowHosts
 from podgen.writing.prompts import composition
+from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.recording import TELLER
 from tests.episode_production_support import setup_episode
 from tests.support.dialogue_recording import HOSTS, Studio
@@ -27,7 +28,7 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
 
     reader = next(b for b in studio.requests if b["metadata"]["podgen_stage"] == "reader-review")
     listening = request_payload(reader)
-    assert listening["audience"] == config.audience
+    assert listening["audience"] == prompt_text("role-views", "audience.default")
     assert not {"assignment", "craft_reference", "research_contents", "story"} & listening.keys()
 
     planning = [b for b in studio.requests if b["metadata"]["podgen_stage"].startswith("plan")]

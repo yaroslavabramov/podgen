@@ -23,9 +23,6 @@ from .story_views import selected_labels
 def reading_audience(assignment, manifest=None):
     if manifest is not None and "reading_audience" in manifest:
         return manifest["reading_audience"]
-    if manifest is None:
-        return assignment.listener_profile or assignment.audience
-    # Older projections and runs without an audience pin used this exact default.
     return assignment.listener_profile or prompt_text("role-views", "audience.default")
 
 

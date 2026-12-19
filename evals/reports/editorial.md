@@ -527,3 +527,22 @@ No paid call, model override or manual script edit. Still open is whether
 the shorter instructions preserve quality on new output. Compare the same
 Louvre plan and draft, the Pisa detail cuts and the 140-turn dialogue with
 their existing reviews before making a quality claim.
+
+### Scope of the dialogue recheck, 19 December
+
+Reversed two changes from the cleanup above. Only the first reading inventories
+conversational habits. On the same hour recording, counting old, unassigned
+occurrences again exhausted three revisions. With the narrower scope in
+`3a022916` both reviewers accepted the second revision. Rechecks still inspect
+the named turns and errors introduced by editing, including a new echo at a
+join such as turns 123–124 above. The listener and rewrite again use the
+explicit listener profile or the general default. Existing pins take priority.
+
+Recompiled the 19 December dialogue requests offline with their saved scripts
+and audit contexts (140, 136, 134 and 134 turns). All four input arrays matched
+the archive exactly. Instructions and response descriptions still differ from
+that run. Compared with `b76ec64b`, only the audience and the dialogue recheck
+instructions changed. The first review with repaired links and all three
+rechecks passed audit validation, including 24 checks of edited exchanges.
+No model calls, overrides or manual edits. This verifies request composition.
+Whether the reader catches the new echo remains untested.

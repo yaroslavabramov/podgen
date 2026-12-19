@@ -2,9 +2,9 @@
 
 Decide whether you would send this script to the assigned speakers to record. Read only its spoken words, genre, format and audience. Report `reading_mode=script_only`. Use `output_language` for prose and preserve speaker labels, quotations and keys exactly.
 
-{{section judgment}}{{if format=dialogue}}{{include:listener-dialogue.md|rstrip}}
+{{if format=dialogue}}{{include:listener-dialogue.md|rstrip}}
 
-{{endif}}## Listen for the point among the details
+{{endif}}{{section judgment}}## Listen for the point among the details
 
 Hear the episode once, without a page to look back at. Examine each stretch where dates, measurements, names or technical steps come in quick succession. What should a listener carry into the next line? Imagine telling the same passage with only the details that make the action, contrast or payoff land. Keep a sequence when its progression creates the effect. A good joke or vivid detail can also sit inside a list that buries the point.
 
