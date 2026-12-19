@@ -423,9 +423,12 @@ the sources. The plan editor always receives the narrator block.
 Still open, because each changes a request or the runtime:
 
 * A dialogue manifest pins the single-author `draft` instruction although the
-  hosts record the draft.
+  hosts record the draft. No model receives it; dropping it means special
+  stage assignments for recordings.
 * `targeted-question.md` answers a bound question only when a run has no line
-  researcher, and every research manifest pins one.
+  researcher, and every research manifest pins one. It belongs to the hosted
+  answer path (`targeted.parse`, excerpt validation without report delivery),
+  which 22 resolver tests still exercise. Remove that path as one change.
 * The planner fills `host_functions`. The recording drops it.
 * The tool blocks of the system instructions repeat tool and schema
   descriptions. The planner and the writer receive tool guidance worded for a
