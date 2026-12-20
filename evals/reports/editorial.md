@@ -618,6 +618,27 @@ spoken repetitions. Source reads varied, A5 grew from 7:05 to 7:40 and
 both revisions inherited earlier conclusions. No fresh review or draft
 was requested. The accepted plan remains `d5ae3996`.
 
+Run `01a4c5fe` at `1c955f28` generated only a fresh first Louvre plan.
+The sent request matched the preview apart from IDs. The assignment,
+model, 4,360-word target and archived materials matched the first plan
+of `de1b376d`. Both runs used a fixed catalog. The planner selected X1
+and could not commission a new report on fingerprints and the police
+visit. No earlier plan or findings, prompt overrides or manual edits.
+Eleven calls took 4:22 and cost $0.369569.
+
+Neither of the two explicit recap requests returned. A2 ends at the
+door. The statuettes still illustrate the same point three times in the
+writer's input. A3 signals a separate theft before A4 begins, then A4
+states it at the start and rules out a connection to the portrait at
+the end. A5 gives the growth in fame its own scenes, including a film
+parody while the original sat hidden. The police visit now concerns
+lateness, as in S3. The approximate 77 by 53 cm remains.
+
+Keep the conditional instruction. The seven acts total 28:15–31:45
+on paper. The earlier first plan used different instructions, schema
+and tools, so this comparison cannot isolate the wording. No review or
+draft ran. This does not replace the approved plan.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
