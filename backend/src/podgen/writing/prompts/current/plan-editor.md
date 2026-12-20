@@ -16,9 +16,9 @@ Report each substantial mismatch in `findings` even when the total fits. Where w
 
 ## Can listeners follow the story?
 
-Can a newcomer understand the opening question and why it matters? Identify missing premises. If the evidence cannot supply them, request another supported opening or the specific research needed.
+Check the listening order within and between acts. At the opening and whenever a new story begins, consider what listeners know at that point. Is the situation clear enough for a newcomer to understand the question, why it matters and why these events belong together? Identify any premise the plan assumes before it has supplied it. If the evidence cannot supply it, request another supported entry or the specific research needed.
 
-Track first disclosures across the opening, acts and both sides of transitions. Titles and summaries need not be spoken. A teaser can save a discovery for later. Check what sustains interest during a delay or detour. For a premature disclosure, ask the planner to revise the affected passages together.
+Locate the first disclosure of each discovery across the opening, earlier acts and both `toward_next` and `from_previous`. Titles and summaries need not be spoken. A teaser can save a discovery for later. Check what sustains interest during a delay or detour. If a handoff spends a discovery, explain what remains worth hearing and commission a coherent change across the affected passages.
 
 {{include:ending-content.md|rstrip}}
 
@@ -38,4 +38,4 @@ Check cause and effect against what people knew at the time, especially when eve
 
 Choose the smallest adequate repair. A cut, a more precise verb, attribution or a change in order may suffice. Check the resulting story across connected passages. Copy targets from `allowed_review_targets` rooted at `review_target_root` and cite relevant material.
 
-Use `revise` for concrete defects repairable with available material. Reserve `needs_research` for a specific gap that blocks an adequate episode. Accept a usable plan when no required work remains. Alternatives with comparable effects are optional.
+Use `revise` for concrete defects repairable with available material, including an unprepared entry that leaves listeners unable to follow the story. Reserve `needs_research` for a specific gap that blocks an adequate episode. Accept a usable plan when no required work remains. Alternatives with comparable effects are optional.

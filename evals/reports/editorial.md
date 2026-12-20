@@ -412,6 +412,21 @@ the editor missed the dispute. The count helped flag two pacing risks in
 this sample. It does not establish reliable coverage or an actual change
 in timing. The plan remains unrevised.
 
+### Restore listening order in general plan review, 20 December
+
+The editor again checks what listeners know within and between acts,
+including both sides of a transition. Missing context that makes a new
+story hard to follow requires repair. Restored the `listener_answer`
+description from `173fc929`, which caught the missing link between
+Lewinsky and the Jones case. That run already lacked the explicit
+revision rule from `7518c280`, so its finding cannot be attributed to it.
+
+Rebuilt the same 30 requests against `c5c7fb3c`. Only the ten general
+readings changed, each in three passages and one field description.
+Both first readings for `b714dd8b` matched the previews. Nine archived
+reviews passed validation. No overrides, manual plan edits or model
+calls. Detection on a fresh reading remains untested.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

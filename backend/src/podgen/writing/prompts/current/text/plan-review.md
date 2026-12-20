@@ -1,5 +1,5 @@
 {{section listener_answer}}
-What listeners learn about the client's question and which developments get them there.
+The listening experience enabled by the selected plan: opening premises, developments, disclosures, chronology and ending.
 {{endsection}}
 
 {{section duration_note}}
