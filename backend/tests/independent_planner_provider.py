@@ -60,7 +60,6 @@ class IndependentPlannerProvider:
                 decision="accept",
                 decision_reason="Отдельная локальная проверка собственной версии.",
                 listener_answer="Проверен собственный маршрут.",
-                important_limits=[],
                 strengths=[],
                 findings=[],
                 research_requests=[],

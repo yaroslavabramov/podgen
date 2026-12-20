@@ -9,7 +9,6 @@ def review_payload():
         "decision": "accept",
         "decision_reason": "The supported answer matches the promise.",
         "listener_answer": "The procedure is explained without inventing a motive.",
-        "important_limits": ["The motive is unknown."],
         "strengths": [{"targets": ["/plan/route_summary"], "reason": "A connected explanatory route."}],
         "findings": [],
         "research_requests": [],

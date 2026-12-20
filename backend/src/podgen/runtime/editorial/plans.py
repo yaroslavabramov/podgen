@@ -16,7 +16,6 @@ from podgen.runtime.editorial.attempts import lineage
 from podgen.runtime.editorial.contracts import RunFailure
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.writing.plan_editing import CANDIDATES, POLISH
-from podgen.writing.planning_roles import PlanningOutput
 from podgen.writing.planning_v9 import PlanningOutputV9
 from podgen.writing.planning_versions import planning_snapshot
 
@@ -219,7 +218,7 @@ class ApprovedEditorialPlan(Contract):
     clearance_ref: RuntimeRef
     candidate_ref: RuntimeRef
     candidate_hash: str
-    plan: PlanningOutputV9 | PlanningOutput
+    plan: PlanningOutputV9
 
 
 def export_plan_ref(journal, run_id):

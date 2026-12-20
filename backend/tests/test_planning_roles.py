@@ -5,7 +5,8 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from podgen.writing.planning_roles import PlanningOutput, PlanReviewOutput
+from podgen.writing.planning_roles import PlanReviewOutput
+from podgen.writing.planning_v9 import PlanningOutputV9 as PlanningOutput
 from tests.support.planning_roles import review_payload as review_payload
 
 
@@ -32,7 +33,6 @@ def proposal_payload():
                     "intended_change_in_understanding": "Distinguish a required action from its possible motive.",
                     "prerequisite_concepts": [],
                     "material_refs": ["evidence-A"],
-                    "limitations_to_voice": ["The record does not explain the historical motive."],
                     "transitions": {
                         "from_previous": "Use the opening application to follow the recorded steps.",
                         "toward_next": "Carry the established sequence and its limit into the answer.",
@@ -44,8 +44,8 @@ def proposal_payload():
                 }
             ],
             "ending": {
-                "answer_to_deliver": "The sequence is documented; its historical motive remains unknown.",
-                "qualifications": ["Do not infer motive from sequence."],
+                "last_moment": "The sequence is documented; its historical motive remains unknown.",
+                "why_end_here": "The documented sequence answers the opening question.",
                 "promises_to_close": ["Explain the procedure."],
             },
             "duration_strategy": {
@@ -54,7 +54,6 @@ def proposal_payload():
                 "optional_material": [],
             },
         },
-        "limitations": ["The historical motive is outside the supported answer."],
         "research_requests": [],
     }
 
@@ -82,7 +81,6 @@ def test_empty_corpus_preserves_a_blocker_without_inventing_a_plan():
     proposal = PlanningOutput(
         status="needs_research",
         plan=None,
-        limitations=["No supporting material supplied."],
         research_requests=[request()],
     )
     proposal.validate_against(material_locators=set())
@@ -180,7 +178,7 @@ def test_research_decision_requires_a_preserved_blocking_question(review_payload
 
 def test_an_existing_blocked_proposal_cannot_receive_accept(review_payload):
     blocked = PlanningOutput(
-        status="needs_research", plan=None, limitations=[], research_requests=[request()]
+        status="needs_research", plan=None, research_requests=[request()]
     )
     review = PlanReviewOutput.model_validate(review_payload)
     review = review.model_copy(update={"strengths": []})

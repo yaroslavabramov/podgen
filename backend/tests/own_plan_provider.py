@@ -27,7 +27,6 @@ def proposal(materials, stage):
                     intended_change_in_understanding=text,
                     prerequisite_concepts=[],
                     material_refs=refs,
-                    limitations_to_voice=[text],
                     transitions=dict(from_previous=text, toward_next=text),
                     promises_opened=[],
                     promises_addressed=[],
@@ -35,10 +34,9 @@ def proposal(materials, stage):
                     priority="essential",
                 )
             ],
-            ending=dict(answer_to_deliver=text, qualifications=[text], promises_to_close=[]),
+            ending=dict(last_moment=text, why_end_here=text, promises_to_close=[]),
             duration_strategy=dict(estimated_seconds_range=seconds, assumptions=[text], optional_material=[]),
         ),
-        limitations=[text],
         research_requests=[],
     )
 
@@ -93,7 +91,6 @@ class OwnPlanProvider(FakeProvider):
                 decision=decision,
                 decision_reason="SYNTHETIC separate decision.",
                 listener_answer="SYNTHETIC inferred answer.",
-                important_limits=[],
                 strengths=[dict(targets=["/plan/route_summary"], reason="SYNTHETIC useful route.")],
                 findings=[
                     dict(

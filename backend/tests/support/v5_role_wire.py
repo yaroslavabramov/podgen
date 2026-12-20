@@ -64,7 +64,6 @@ def fixture():
         decision="revise",
         decision_reason="A specific missing connection.",
         listener_answer="A listener inference.",
-        important_limits=[],
         strengths=[],
         findings=[
             dict(

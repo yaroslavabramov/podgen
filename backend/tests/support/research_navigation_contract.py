@@ -130,9 +130,6 @@ def _tools(materials):
 def _plan(materials):
     selected = materials.packet.sections[0].material_id
     value = proposal(dict(material_catalog=[selected], speaker_labels=materials.speaker_labels), "navigation")
-    value.pop("limitations")
-    for act in value["plan"]["acts"]:
-        act.pop("limitations_to_voice")
     value["plan"]["ending"] = dict(
         last_moment="The recorded result.", why_end_here="The question is answered.", promises_to_close=[]
     )

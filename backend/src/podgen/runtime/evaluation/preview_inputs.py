@@ -4,7 +4,6 @@ from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.workflow import ALL_READING_STAGES, BASES, REVISION_STAGES, base_stage
 from podgen.writing import plan_editing
 from podgen.writing.model_policy import EXPANSIONS
-from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_roles import PlanReviewOutput
 from podgen.writing.planning_versions import planning_snapshot
 from podgen.writing.roles import WriteOutput
@@ -79,7 +78,7 @@ def validate_preview_snapshots(stage, materials, inputs):
             raise ContractError("preview_speaker_assignment_mismatch")
     if inputs.get("plan_review") is not None:
         review = PlanReviewOutput.model_validate(inputs["plan_review"])
-        candidate = planning_snapshot(candidate_view(inputs["candidate"]))
+        candidate = planning_snapshot(inputs["candidate"])
         review.validate_against(candidate, material_locators=materials.material_catalog)
         if review.decision != "revise":
             raise ContractError("preview_plan_revision_not_required")

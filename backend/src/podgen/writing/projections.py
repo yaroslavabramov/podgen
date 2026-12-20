@@ -10,7 +10,6 @@ from . import story_planning as story
 from .duration_views import duration_context, pace_acts
 from .packet_views import assignment_view as assignment_view
 from .packet_views import validate_model_content as validate_model_content
-from .plan_views import candidate_view
 from .story_views import selected_labels
 
 CONTRACT = "editorial-role-packets/1"
@@ -75,7 +74,7 @@ def role_payload(
 
         payload.update(planning_view(materials, navigation=research_navigation))
         if candidate is not None:
-            payload["candidate_plan"] = candidate_view(candidate)
+            payload["candidate_plan"] = deepcopy(candidate)
         if stage.startswith("plan-review"):
             from .plan_targets import allowed_review_targets
 

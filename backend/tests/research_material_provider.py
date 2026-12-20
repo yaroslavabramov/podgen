@@ -71,9 +71,6 @@ class ResearchProvider:
                     ),
                     stage,
                 )
-                value.pop("limitations", None)
-                for act in value["plan"]["acts"]:
-                    act.pop("limitations_to_voice", None)
                 value["plan"]["ending"] = dict(
                     last_moment="The investigation reaches its result.",
                     why_end_here="The promised account reaches its answer.",

@@ -18,7 +18,6 @@ from podgen.writing.plan_editing import BLIND, DECISION, DEDICATED, ORDINARY, PO
 from podgen.writing.plan_editing.polish import fields
 from podgen.writing.plan_editing.readings import IndependentReading, RecheckedOrdinary, combine, direct
 from podgen.writing.plan_editing.recheck import comparison, verify_review, wire_comparison
-from podgen.writing.plan_views import candidate_view
 from podgen.writing.planning_versions import planning_snapshot
 
 
@@ -174,7 +173,7 @@ def interpret_response(stage, reply, command, manifest, materials, references, c
 def validate_planning(parsed, stage, catalog, candidate):
     if stage.startswith("plan-review"):
         parsed.validate_against(
-            planning_snapshot(candidate_view(candidate)),
+            planning_snapshot(candidate),
             material_locators=catalog,
         )
     else:

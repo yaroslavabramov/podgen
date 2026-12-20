@@ -8,9 +8,8 @@ import re
 from collections.abc import Collection
 from typing import Annotated, Literal
 
-from pydantic import Field, model_serializer, model_validator
+from pydantic import Field, model_validator
 
-from podgen.domain.contracts.legacy_fields import omit_unsupplied
 from podgen.writing.prompts.text import text as prompt_text
 
 from .act_labels import ActLabel
@@ -48,26 +47,16 @@ class PlanningAct(RoleOutput):
     intended_change_in_understanding: FullText
     prerequisite_concepts: list[FullText]
     material_refs: list[FullText] = Field(description=prompt_text("planning", "PlanningAct.material_refs"))
-    limitations_to_voice: list[FullText] = Field(default_factory=list)
     transitions: PlanningTransitions
     promises_opened: list[FullText]
     promises_addressed: list[FullText]
     estimated_seconds_range: PlanningSecondsRange
     priority: Literal["essential", "optional"]
 
-    @model_serializer(mode="wrap")
-    def preserve_legacy_fields(self, handler):
-        return omit_unsupplied(self, handler, "limitations_to_voice")
-
 
 class PlanningEnding(RoleOutput):
     answer_to_deliver: FullText
-    qualifications: list[FullText] = Field(default_factory=list)
     promises_to_close: list[FullText]
-
-    @model_serializer(mode="wrap")
-    def preserve_legacy_fields(self, handler):
-        return omit_unsupplied(self, handler, "qualifications")
 
 
 class PlanningDurationStrategy(RoleOutput):
@@ -121,12 +110,7 @@ class PlanProposal(RoleOutput):
 class PlanningOutput(RoleOutput):
     status: Literal["ready", "needs_research"]
     plan: PlanProposal | None
-    limitations: list[FullText] = Field(default_factory=list)
     research_requests: list[PlanningResearchRequest]
-
-    @model_serializer(mode="wrap")
-    def preserve_legacy_fields(self, handler):
-        return omit_unsupplied(self, handler, "limitations")
 
     @model_validator(mode="after")
     def proposal_state(self):
@@ -187,15 +171,10 @@ class PlanReviewOutput(RoleOutput):
     decision: Literal["accept", "revise", "needs_research"]
     decision_reason: FullText
     listener_answer: FullText
-    important_limits: list[FullText] = Field(default_factory=list)
     strengths: list[PlanReviewStrength]
     findings: list[PlanReviewFinding]
     research_requests: list[PlanningResearchRequest]
     duration_note: FullText
-
-    @model_serializer(mode="wrap")
-    def preserve_legacy_fields(self, handler):
-        return omit_unsupplied(self, handler, "important_limits")
 
     @model_validator(mode="after")
     def decision_consistency(self):

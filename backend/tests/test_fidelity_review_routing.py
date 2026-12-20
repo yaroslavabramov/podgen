@@ -1,7 +1,7 @@
 import pymorphy3
 import pytest
 
-from podgen.audio.fidelity.routing import RULE, RULE_V1, RULE_V2, route
+from podgen.audio.fidelity.routing import RULE, route
 
 
 def tokens(text):
@@ -33,7 +33,6 @@ MORPH = pymorphy3.MorphAnalyzer(lang="ru")
 )
 def test_same_words_written_differently_are_recognizer_variants(expected, heard):
     assert route(candidate(expected, heard), MORPH, RULE, {}) == "recognition_variant"
-    assert route(candidate(expected, heard), MORPH, RULE_V1, {}) == "user_confirmation"
 
 
 @pytest.mark.parametrize(
@@ -59,10 +58,6 @@ def test_transliterations_match_in_both_directions(latin, russian):
         assert route(candidate(a, b), MORPH) == "recognition_variant"
 
 
-def test_unrelated_places_require_review_in_both_directions_and_old_versions_replay():
+def test_unrelated_places_require_review_in_both_directions():
     for a, b in [("Oxford", "Лондон"), ("Лондон", "Oxford")]:
-        difference = candidate(a, b)
-        assert route(difference, MORPH) == "user_confirmation"
-        assert route(difference, MORPH, RULE_V2) == "recognition_variant"
-        expected_v1 = "recognition_variant" if a == "Лондон" else "user_confirmation"
-        assert route(difference, MORPH, RULE_V1) == expected_v1
+        assert route(candidate(a, b), MORPH) == "user_confirmation"

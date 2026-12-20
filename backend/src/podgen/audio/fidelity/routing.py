@@ -17,8 +17,6 @@ import pymorphy3
 from .numbers import forms
 from .transliteration import matches
 
-RULE_V1 = "fidelity-review-routing/1"
-RULE_V2 = "fidelity-review-routing/2"
 RULE = "fidelity-review-routing/3"
 ENGLISH_RULE = "fidelity-review-routing-en/1"
 
@@ -128,17 +126,11 @@ def route(candidate, morph, rule=RULE, known=None):
     if rule == ENGLISH_RULE:
         return "user_confirmation"
     if expected and heard:
-        for latin, russian, legacy_match in (
-            (heard, expected, True),
-            (expected, heard, rule == RULE_V2),
-        ):
+        for latin, russian in ((heard, expected), (expected, heard)):
             if all(LATIN.fullmatch(w) for w in latin) and all(CYRILLIC.fullmatch(w) for w in russian):
-                if rule in (RULE_V1, RULE_V2):
-                    equivalent = legacy_match
-                else:
-                    equivalent = len(latin) == len(russian) and all(
-                        matches(a, b) for a, b in zip(latin, russian, strict=True)
-                    )
+                equivalent = len(latin) == len(russian) and all(
+                    matches(a, b) for a, b in zip(latin, russian, strict=True)
+                )
                 return "recognition_variant" if equivalent else "user_confirmation"
     if (
         expected
@@ -149,7 +141,7 @@ def route(candidate, morph, rule=RULE, known=None):
         )
     ):
         return "recognition_variant"
-    if rule == RULE_V1 or not expected or not heard:
+    if not expected or not heard:
         return "user_confirmation"
     if spelled_number(expected, heard, {} if known is None else known):
         return "recognition_variant"

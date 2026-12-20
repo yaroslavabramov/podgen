@@ -17,7 +17,6 @@ from podgen.writing.plan_editing import contract
 from podgen.writing.plan_review_descriptions import describe_plan_review
 from podgen.writing.planning_descriptions import describe_plan
 from podgen.writing.planning_roles import PlanReviewOutput
-from podgen.writing.planning_schema import planning_schema
 from podgen.writing.planning_versions import planning_model
 from podgen.writing.reading_audit.registry import model as audit_model
 from podgen.writing.reading_audit.registry import schema as audit_schema
@@ -207,7 +206,7 @@ def response_schema(stage, *, materials=None):
         return audit_schema(stage)
     if stage == "draft" and materials is not None and materials.format == "solo":
         return WriteSection.model_json_schema()
-    schema = planning_schema(output_model(stage).model_json_schema())
+    schema = output_model(stage).model_json_schema()
     if stage in ("plan", "plan-revise"):
         describe_plan(schema)
     if stage.startswith("plan-review"):

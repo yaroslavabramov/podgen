@@ -13,7 +13,6 @@ def documents():
         decision="accept",
         decision_reason="SYNTHETIC decision.",
         listener_answer="SYNTHETIC answer.",
-        important_limits=["SYNTHETIC full limit."],
         strengths=[
             dict(
                 targets=["/candidate_plan/plan/route_summary", "/plan/acts/0/title"],
