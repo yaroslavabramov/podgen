@@ -973,6 +973,38 @@ after a restart, with the original speech intact. The hosted test also
 confirmed the audio stop. No manual script edits or paid calls. The new
 model output, cost and listening quality remain untested.
 
+### Live minimum check on the second Louvre revision, 20 December
+
+Run `4c86c6bc` used production code at `ed50a2f7` for `revise-2` only.
+The initial Messages request matched `78945446` exactly, including 3,800
+words, six tasks and eight accepted judgments. Same Opus profile and
+archived research, with new acquisitions disabled as before. No prompt
+overrides, manual edits, subsequent reviews or audio. All eleven requests
+matched the provider serialization. Replaying the tool results produced
+the saved script exactly. The run took 97 seconds and cost $0.736855.
+
+Both runs reached 3,707 words after repairs, with differences in four
+paragraphs. The prior assignment yielded 49 more words. This time the
+writer searched the archive three times and added 219 words in five
+passages. The gap moved from 217 to 165, 120, 59, 29 and zero. The
+result was 3,926 words, an estimated 27:01 at Puck's calibrated rate.
+The premature-submission follow-up was never needed. This single run
+tests the instruction and live count together.
+
+Both attempted replacements in turn 6 targeted exact text and were
+rejected by the insertion-only rule. The writer then inserted the trunk
+reveal immediately after the original reveal, and moved the supporters'
+greeting after the hotel scene. Their collection of 4,500 lire weakens
+the surviving contrast between Peruggia and Geri. The arrests of the
+Lancellotti brothers still sit beside a denial about a different moment.
+The last 29-word gap elicited a 31-word addition about crowds in Rome
+including a qualified attendance figure. The return grew from 148 to
+179 words. None of the five new joins was read back after insertion.
+
+The minimum was reached. Whether to allow a local replacement to develop
+a scene while preserving accepted cuts remains open. The current output
+has no recording clearance.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
