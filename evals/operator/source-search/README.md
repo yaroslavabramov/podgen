@@ -2,14 +2,13 @@
 
 This operator runs the production PostgreSQL search adapters and local ONNX models. It makes no writing, research or speech requests. Use a **disposable migrated database** with pgvector in `PODGEN_TEST_DATABASE_URL`. Each run creates a test project with its own source projections. Discard the database after testing. See local model setup.
 
-From the repository root, run each command separately.
+From the repository root:
 
 ```sh
 backend/.venv/bin/python evals/operator/source-search/benchmark.py
-backend/.venv/bin/python evals/operator/source-search/benchmark.py --version v1
 ```
 
-The default set restores the 13 questions, source order and five reference answers from revision `78093823`. Its seven primary texts and their notices are in [sources](sources/). The current profile uses streaming windows and passage grouping. The v1 option selects the preserved original bounded profile using the installed runtime. It does not check out old code.
+The default set restores the 13 questions, source order and five reference answers from revision `78093823`. Its seven primary texts and their notices are in [sources](sources/). The profile uses streaming windows and passage grouping.
 
 The extended set tests 30 formulations against 11 passages. Run with `--retained DIRECTORY` to select this set. The directory must contain each original UTF-8 document named by its SHA-256 digest followed by `.txt`. The texts are excluded from Git. The extended set fixes the document so an incorrect choice of source cannot explain the ranking. The cable and Pisa pairs use the archived query then a manually written Russian question. The medicine set has three original planner queries, the editor's query, five manual questions and the later planner query, in that order.
 

@@ -12,7 +12,12 @@ import pytest
 
 from podgen.domain.errors import Conflict
 from podgen.persistence.database import query
-from podgen.retrieval.config import PASSAGE_POLICY, STREAMING_PROFILE, profile, streaming_profile
+from podgen.retrieval.config import (
+    DIVERSE_STREAMING_PROFILE,
+    PASSAGE_POLICY,
+    STREAMING_PROFILE,
+    streaming_profile,
+)
 from podgen.retrieval.diversity import group
 from podgen.retrieval.preview import page
 from podgen.retrieval.streaming import StreamingSearch
@@ -51,7 +56,7 @@ def test_similar_passages_do_not_suppress_distinct_numbers_negations_or_attribut
     rows = [row("S1", 0, len(original)), row("S2", 0, len(changed))]
     result = group(rows, docs)
     assert len(result) == 1
-    output = page(result, docs, "evidence", 0, profile())
+    output = page(result, docs, "evidence", 0, dict(DIVERSE_STREAMING_PROFILE))
     assert output["hits"][0]["support_relation"] == "overlapping_text_variants"
     versions = output["hits"][0]["variants"][0]["versions"]
     assert [v["text"] for v in versions] == [
@@ -121,13 +126,13 @@ def test_many_aliases_have_bounded_pages_and_preserve_every_original_selector(mo
             docs,
             query["query"],
             query["offset"],
-            profile(),
+            dict(DIVERSE_STREAMING_PROFILE),
             aliases_of=query.get("aliases_of"),
             metadata=dict(result_version=version),
         )
         assert (
             len(json.dumps(raw, ensure_ascii=False, separators=(",", ":")).encode())
-            <= profile()["max_response_bytes"]
+            <= dict(DIVERSE_STREAMING_PROFILE)["max_response_bytes"]
         )
         view, issued = project(
             "search_sources" if not turn else "continue_search", raw, turn, 9600, search=query
@@ -151,7 +156,7 @@ def test_many_aliases_have_bounded_pages_and_preserve_every_original_selector(mo
         query = links.resolve("continue_search", dict(ref=ref), turn + 1)
         assert query["within"] == "M2" and query["result_version"] == version
     assert seen == list(docs)
-    assert scopes[0] == 2 and max(scopes) <= profile()["page_hits"]
+    assert scopes[0] == 2 and max(scopes) <= dict(DIVERSE_STREAMING_PROFILE)["page_hits"]
 
 
 @pytest.mark.parametrize(
@@ -188,7 +193,7 @@ def test_every_parenthetical_difference_is_visible_with_both_original_contexts(a
         context = version["context"]
         assert docs[version["source_id"]].text[context["start"] : context["end"]] == context["text"]
         assert len(context["text"].split()) > 5
-    output = page(result, docs, "term150", 0, profile())
+    output = page(result, docs, "term150", 0, dict(DIVERSE_STREAMING_PROFILE))
     assert output["hits"][0]["variants"] == merged["variants"]
     assert output["hits"][0]["independent_confirmation"] is False
     assert output["hits"][0]["aliases"] == [r["aliases"][0] for r in rows]
@@ -229,7 +234,7 @@ def test_preview_checks_access_for_visible_variant_sources_beyond_inline_aliases
         support_relation="overlapping_text_variants",
         variants=[dict(versions=[dict(source_id="S2", start=0, end=8, text="original")])],
     )
-    output = page([selected], docs, "original", 0, profile())
+    output = page([selected], docs, "original", 0, dict(DIVERSE_STREAMING_PROFILE))
     assert scopes == [set(id(d) for d in docs.values())]
     assert set(output["sources"]) == set(docs)
 
@@ -245,7 +250,7 @@ def test_grouping_does_not_add_model_arguments():
 
 def test_exact_sql_groups_before_every_candidate_cap_and_keeps_all_aliases(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    index = StreamingSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, dict(DIVERSE_STREAMING_PROFILE))
     fragment = "needle precise original evidence. "
     raw = fragment * 100
     first = document(raw)
@@ -277,7 +282,7 @@ def test_exact_sql_groups_before_every_candidate_cap_and_keeps_all_aliases(repo,
 
 def test_aliases_use_all_allowed_copies_but_only_matches_break_score_ties(repo, scope):
     journal, ref = admitted(repo, scope[0])
-    index = StreamingSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, dict(DIVERSE_STREAMING_PROFILE))
     high, low = np.eye(2, 384, dtype=np.float32)
     # "the" is a stop word only in S1. Its copy belongs in the lexical
     # aliases, but S3 must tie-break against S2 without S1's lower ID.
@@ -371,7 +376,7 @@ def test_new_passages_always_have_original_content_fingerprints(repo, scope):
     from sqlalchemy.exc import IntegrityError
 
     journal, ref = admitted(repo, scope[0])
-    index = StreamingSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, dict(DIVERSE_STREAMING_PROFILE))
     doc = document("needle precise original evidence")
     vector = np.eye(1, 384, dtype=np.float32)
     index.add_document("S1", doc, [(0, len(doc.text))], "en", vector)

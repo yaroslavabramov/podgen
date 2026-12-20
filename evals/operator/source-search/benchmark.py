@@ -11,12 +11,11 @@ from uuid import uuid4
 from podgen.persistence.database import Database, query
 from podgen.persistence.objects import FileObjectStore
 from podgen.persistence.repository import Repository
-from podgen.retrieval.config import PROFILE, streaming_profile
-from podgen.retrieval.hybrid import HybridSearch
+from podgen.retrieval.config import streaming_profile
 from podgen.retrieval.streaming import StreamingSearch
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.search import StreamingSearchIndex
-from podgen.writing.source_arguments import Search
+from podgen.writing.retrieval_policy import Search
 from podgen.writing.source_tools.corpus import PAGE_CHARS
 
 
@@ -92,18 +91,16 @@ def measure(engine, check, question):
     )
 
 
-def evaluate(journal, case, docs, version):
+def evaluate(journal, case, docs):
     ref = journal.record(dict(contract="search-evaluation/1", sources=case["sources"]))
-    search, profile = (HybridSearch, PROFILE) if version == "v1" else (StreamingSearch, streaming_profile())
-    index = StreamingSearchIndex(journal, ref, profile)
-    engine = search(docs, {}, profile, index=index)
+    profile = streaming_profile()
+    engine = StreamingSearch(docs, {}, profile, index=StreamingSearchIndex(journal, ref, profile))
     return [measure(engine, check, question) for check in case["checks"] for question in check["queries"]]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--retained", type=Path, help="Run the extended set from SHA-256 named text files")
-    parser.add_argument("--version", choices=("v1", "current"), default="current")
     args = parser.parse_args()
     suite = "retained" if args.retained else "november"
     cases = json.loads((HERE / f"{suite}.json").read_text())
@@ -121,14 +118,14 @@ def main():
         results = {}
         for case in cases:
             docs = documents(case, args.retained)
-            rows = evaluate(journal, case, docs, args.version)
+            rows = evaluate(journal, case, docs)
             results[case["case"]] = rows
             counts = {
                 key: sum(row[key] is not None for row in rows)
                 for key in ("preview", "first_page_window", "opened")
             }
             print(case["case"], len(rows), counts, flush=True)
-        summary = dict(version=args.version, suite=suite, results=results)
+        summary = dict(suite=suite, results=results)
         (folder / "results.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
     finally:
         db.engine.dispose()

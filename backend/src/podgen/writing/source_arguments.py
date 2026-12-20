@@ -5,7 +5,6 @@ from pydantic import Field
 from podgen.domain.errors import ContractError
 from podgen.writing.prompts.text import text as prompt_text
 from podgen.writing.retrieval_policy import Arguments as Arguments
-from podgen.writing.retrieval_policy import Search as Search
 
 
 class Read(Arguments):

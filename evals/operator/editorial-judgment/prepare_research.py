@@ -23,7 +23,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     args = parser.parse_args()
-    config = ResearchConfig.model_validate(
-        json.loads(args.manifest.read_text())["config"]
-    )
+    config = ResearchConfig.model_validate(json.loads(args.manifest.read_text())["config"])
     print(json.dumps(requests(config), ensure_ascii=False, indent=2))

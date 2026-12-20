@@ -26,9 +26,7 @@ def request(baseline, *, role, before, after, tasks, prior_review):
     if len(result["input"]) != 1 or message["role"] != "user":
         raise ValueError("expected the original first request for this plan")
     if role == "ordinary":
-        (block,) = (
-            x for x in message["content"] if "candidate_plan" in json.loads(x["text"])
-        )
+        (block,) = (x for x in message["content"] if "candidate_plan" in json.loads(x["text"]))
         payload = json.loads(block["text"])
         if payload["candidate_plan"] != after:
             raise ValueError("ordinary request does not contain the revised plan")

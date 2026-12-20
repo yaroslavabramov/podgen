@@ -16,23 +16,11 @@ from podgen.writing.source_tools import SourceCorpus
 from .evidence import current_catalog, resolve, validate_retained
 
 
-def _locator(value, materials, snapshot_index, corpus, *, require_unique=False):
+def _locator(value, materials, snapshot_index, corpus):
     validate_retained(value, materials, snapshot_index)
-    if "locator" in value:
-        if corpus.locate(value["locator"]) != value["content"]:
-            raise ContractError("audit_source_read_binding_changed")
-        return value["locator"]
-    if require_unique and len(value["source_selectors"]) != 1:
-        raise ContractError("audit_finding_read_ambiguous")
-    primary = [source.key for source in materials.packet.documents if source.purpose == "primary"]
-    for selector in value["source_selectors"]:
-        if selector["key"] in primary:
-            source = f"S{primary.index(selector['key']) + 1}"
-            locator = f"{source}:{selector['sha256']}:{selector['start']}:{selector['end']}"
-            if corpus.locate(locator)["text"] != value["content"]["text"]:
-                raise ContractError("audit_source_passage_mismatch")
-            return locator
-    raise ContractError("audit_finding_read_requires_primary_source")
+    if corpus.locate(value["locator"]) != value["content"]:
+        raise ContractError("audit_source_read_binding_changed")
+    return value["locator"]
 
 
 def finalize(journal, invocation, parsed, audit, materials, script):
@@ -63,11 +51,6 @@ def _finalize(journal, invocation, parsed, audit, materials, script):
     if fact:
         corpus = SourceCorpus(materials)
         current = current_catalog(journal, invocation, materials, audit.snapshot_index, corpus)
-        if "packet_evidence_hash" in audit.binding:
-            from .memory import fingerprint
-
-            if fingerprint(current) != audit.binding["packet_evidence_hash"]:
-                raise ContractError("audit_shared_packet_binding_mismatch")
         retained = resolve(output, current, audit.previous_evidence, materials, audit.snapshot_index)
         for finding in output["findings"]:
             aliases = finding["source_read_ids"]
@@ -80,15 +63,7 @@ def _finalize(journal, invocation, parsed, audit, materials, script):
                 if alias not in table:
                     raise ContractError("audit_finding_source_not_delivered")
                 value = table[alias]
-                locators.append(
-                    _locator(
-                        value,
-                        materials,
-                        audit.snapshot_index,
-                        corpus,
-                        require_unique=True,
-                    )
-                )
+                locators.append(_locator(value, materials, audit.snapshot_index, corpus))
                 retained[("previous:" if old else "current:") + alias] = deepcopy(value)
             finding["source_read_ids"] = locators
     report = dict(contract=VERSION, binding=deepcopy(audit.binding), resolved_evidence=retained)

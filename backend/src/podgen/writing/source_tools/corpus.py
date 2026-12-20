@@ -3,11 +3,10 @@
 from pydantic import ValidationError
 
 from podgen.domain.errors import ContractError
-from podgen.writing.source_arguments import Search, SourceRange
+from podgen.writing.source_arguments import SourceRange
 from podgen.writing.source_catalog import SourceCatalog
 
 from .reading import PAGE_CHARS, read_source
-from .search import search
 
 
 class SourceCorpus(SourceCatalog):
@@ -16,18 +15,13 @@ class SourceCorpus(SourceCatalog):
         self.retrieval = None
         self.last_search_diagnostics = None
         if retrieval is not None:
-            from podgen.retrieval.hybrid import HybridSearch
+            from podgen.retrieval.streaming import StreamingSearch
 
             if index is None:
                 raise ContractError("source_search_index_required")
-            if retrieval.get("version") == "hybrid-local/2":
-                from podgen.retrieval.streaming import StreamingSearch
-
-                self.retrieval = StreamingSearch(
-                    self.documents, self.cards, retrieval, index=index, defer_indexing=defer_indexing
-                )
-            else:
-                self.retrieval = HybridSearch(self.documents, self.cards, retrieval, index=index)
+            self.retrieval = StreamingSearch(
+                self.documents, self.cards, retrieval, index=index, defer_indexing=defer_indexing
+            )
 
     def admit(self, admission):
         self._include(admission)
@@ -114,15 +108,14 @@ class SourceCorpus(SourceCatalog):
         if name not in ("search_sources", "read_source"):
             return {"error": "unknown_source_tool"}
         try:
-            model = SourceRange if name == "read_source" else Search
-            if name == "search_sources" and self.retrieval is not None:
+            if name == "read_source":
+                model = SourceRange
+            elif self.retrieval is None:
+                raise ContractError("source_search_index_required")
+            else:
                 from podgen.writing.retrieval_policy import search_model
 
-                profile = self.retrieval.profile
-                model = search_model(
-                    persistent=profile["version"] == "hybrid-local/2",
-                    policy=profile.get("retrieval_policy"),
-                )
+                model = search_model(policy=self.retrieval.profile.get("retrieval_policy"))
             args = model.model_validate(arguments)
         except ValidationError as error:
             return {
@@ -140,13 +133,11 @@ class SourceCorpus(SourceCatalog):
                     )
                 return {"error": "unknown_source_id"}
             return read_source(doc, args, read_id, max_read_chars, default_read_chars)
-        if self.retrieval is not None:
-            from podgen.retrieval import QueryRejected
+        from podgen.retrieval import QueryRejected
 
-            try:
-                result = self.retrieval.search(args)
-                self.last_search_diagnostics = self.retrieval.diagnostics(args)
-                return result
-            except QueryRejected as error:
-                return dict(error=str(error))
-        return search(self.documents, self.cards, args)
+        try:
+            result = self.retrieval.search(args)
+            self.last_search_diagnostics = self.retrieval.diagnostics(args)
+            return result
+        except QueryRejected as error:
+            return dict(error=str(error))

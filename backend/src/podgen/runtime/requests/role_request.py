@@ -164,7 +164,7 @@ def compile_reading_request(
         from podgen.writing.reading_audit.input import attach
         from podgen.writing.revision.verification import bind_assignments
 
-        payload = attach(payload, reading_audit_context, fact=base_stage(stage) == "fact-review")
+        payload = attach(payload, reading_audit_context)
         schema = bind_assignments(
             schema,
             reading_audit_context,

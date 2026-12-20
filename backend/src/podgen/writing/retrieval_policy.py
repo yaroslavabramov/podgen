@@ -27,11 +27,9 @@ class DiversePersistentSearch(PersistentSearch, DiverseSearch):
     pass
 
 
-def search_model(*, persistent, policy):
+def search_model(*, policy):
     from podgen.domain.errors import ContractError
 
     if policy not in (None, PASSAGE_POLICY):
         raise ContractError("unsupported_search_retrieval_policy")
-    if persistent:
-        return DiversePersistentSearch if policy else PersistentSearch
-    return DiverseSearch if policy else Search
+    return DiversePersistentSearch if policy else PersistentSearch

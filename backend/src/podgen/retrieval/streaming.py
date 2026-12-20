@@ -1,14 +1,16 @@
-"""Persistent full-corpus retrieval with bounded tokenization, inference and result pages."""
+"""Persistent full-corpus retrieval: scoped dense and lexical candidates, RRF and cross-encoder reranking."""
 
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 from itertools import islice
 
-from podgen.domain.canonical import digest
+import numpy as np
 
-from . import QueryRejected
+from podgen.domain.canonical import digest
+from podgen.persistence.source_reading import read_sources
+
+from . import QueryRejected, RetrievalUnavailable
 from .assets import cache_root
 from .config import diverse, validate
-from .hybrid import HybridSearch
 from .lexical import words
 from .onnx_models import models
 from .preview import page
@@ -19,7 +21,7 @@ def revision(documents, count=None):
     return digest(sorted([key, doc.digest] for key, doc in islice(documents.items(), count)))
 
 
-class StreamingSearch(HybridSearch):
+class StreamingSearch:
     def __init__(self, documents, cards, profile, *, index, network=None, defer_indexing=False):
         self.profile = validate(profile)
         self.documents, self.cards, self.index = documents, cards, index
@@ -94,8 +96,6 @@ class StreamingSearch(HybridSearch):
             try:
                 self._prepare()
             except ImportError as error:
-                from . import RetrievalUnavailable
-
                 raise RetrievalUnavailable("source_search_dependencies_missing") from error
             self._deferred = False
         request = dict(
@@ -139,3 +139,84 @@ class StreamingSearch(HybridSearch):
             returned_candidates=len(rows),
         )
         return result
+
+    def _scope(self, within):
+        if within is None:
+            return set(self.documents)
+        if within in self.documents:
+            return {within}
+        if within in self.cards:
+            return {key for key, _, _ in self.cards[within]}
+        raise QueryRejected("unknown_source_or_material")
+
+    def diagnostics(self, args):
+        return dict(
+            retrieval_profile=self.profile,
+            query=args.query,
+            within=args.within,
+            ranked=self.results.get((args.query, args.within), []),
+        )
+
+    def _rank(self, query, allowed):
+        grouping = diverse(self.profile)
+        branches = self.index.candidates(
+            query,
+            self.models.query(query),
+            allowed,
+            self.profile["candidate_pool"],
+            **({"group_exact": True} if grouping else {}),
+        )
+        reciprocal = defaultdict(float)
+        diagnostics = defaultdict(dict)
+        branch_ranks = defaultdict(dict)
+        aliases = {}
+        for name, branch in branches.items():
+            for position, candidate in enumerate(branch, 1):
+                chunk, score = candidate[:2]
+                members = candidate[2] if grouping else (chunk,)
+                if any(not self._valid_chunk(member, allowed) for member in members):
+                    raise RetrievalUnavailable("source_search_index_selector_mismatch")
+                aliases[chunk] = members
+                if not self._valid_chunk(chunk, allowed):
+                    raise RetrievalUnavailable("source_search_index_selector_mismatch")
+                reciprocal[chunk] += 1 / (60 + position)
+                diagnostics[chunk][name] = float(score)
+                branch_ranks[chunk][name] = position
+        candidates = sorted(reciprocal, key=lambda chunk: (-reciprocal[chunk], chunk.source_id, chunk.start))
+        fusion_ranks = {chunk: rank for rank, chunk in enumerate(candidates, 1)}
+        with read_sources([self.documents[c.source_id] for c in candidates]):
+            texts = [self.documents[c.source_id].text[c.start : c.end] for c in candidates]
+        relevance = self.models.rerank(query, texts)
+        if len(relevance) != len(candidates) or not np.isfinite(relevance).all():
+            raise RetrievalUnavailable("source_search_reranker_shape_mismatch")
+        ranked = sorted(
+            zip(candidates, texts, relevance, strict=True),
+            key=lambda row: (-row[2], -reciprocal[row[0]], row[0].source_id, row[0].start),
+        )
+        rows = []
+        for chunk, _text, score in ranked:
+            scores = {key: round(value, 8) for key, value in diagnostics[chunk].items()}
+            scores.update(reranker=round(float(score), 8), rrf=round(reciprocal[chunk], 8))
+            rows.append(
+                dict(
+                    rank=len(rows) + 1,
+                    source_id=chunk.source_id,
+                    start=chunk.start,
+                    end=chunk.end,
+                    read_start=max(0, chunk.start - 200),
+                    scores=scores,
+                    branch_ranks=branch_ranks[chunk],
+                    fusion_rank=fusion_ranks[chunk],
+                )
+            )
+            if grouping:
+                from .diversity import selector
+
+                rows[-1]["aliases"] = [
+                    selector(dict(source_id=a.source_id, start=a.start, end=a.end)) for a in aliases[chunk]
+                ]
+        if grouping:
+            from .diversity import group
+
+            return group(rows, self.documents)
+        return rows

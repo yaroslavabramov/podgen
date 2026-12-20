@@ -440,7 +440,7 @@ class RunIndexer:
     def for_run(cls, journal, materials, manifest):
 
         retrieval = (from_manifest(manifest) or {}).get("retrieval")
-        if not retrieval or retrieval.get("version") != "hybrid-local/2":
+        if not retrieval:
             return None
         index = StreamingSearchIndex(
             journal, materials.shared_ref, retrieval, reopen=bool(materials.runtime_admissions)

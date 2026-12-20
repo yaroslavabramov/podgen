@@ -7,8 +7,7 @@ from pathlib import Path
 
 from artifacts import save, save_bytes, sha
 
-from podgen.runtime.editorial.workflow import load_unique_json
-from podgen.runtime.editorial.workflow import validate_output
+from podgen.runtime.editorial.workflow import load_unique_json, validate_output
 
 TASK = {
     "scope": "opening_excerpt_only",

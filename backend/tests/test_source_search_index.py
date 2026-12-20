@@ -7,7 +7,7 @@ import pytest
 
 from podgen.persistence.database import one, query
 from podgen.retrieval import RetrievalUnavailable
-from podgen.retrieval.config import profile
+from podgen.retrieval.config import DIVERSE_STREAMING_PROFILE
 from podgen.runtime.editorial.search import StreamingSearchIndex
 from tests.support.source_search_index import admitted
 
@@ -15,7 +15,7 @@ from tests.support.source_search_index import admitted
 def test_scope_filters_all_branches_before_ranking_and_fts_handles_language(repo, scope):
     project, _ = scope
     journal, ref = admitted(repo, project)
-    index = StreamingSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, dict(DIVERSE_STREAMING_PROFILE))
     vector = np.zeros((1, 384), dtype=np.float32)
     vector[0, 0] = 1
     for source_id, text, language in (
@@ -43,7 +43,7 @@ def test_scope_filters_all_branches_before_ranking_and_fts_handles_language(repo
 def test_failed_publication_is_atomic_and_project_delete_removes_projection(repo, scope, monkeypatch):
     project, _ = scope
     journal, ref = admitted(repo, project)
-    index = StreamingSearchIndex(journal, ref, profile())
+    index = StreamingSearchIndex(journal, ref, dict(DIVERSE_STREAMING_PROFILE))
     doc = SimpleNamespace(text="First passage. Second passage.", digest="a" * 64)
     vectors = np.zeros((2, 384), dtype=np.float32)
     vectors[:, 0] = 1

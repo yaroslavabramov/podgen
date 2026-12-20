@@ -160,20 +160,6 @@ def test_unavailable_source_in_current_tool_scope_stays_inline(monkeypatch):
     assert context["previous_evidence"][0]["content"] == value["content"]
 
 
-def test_new_contract_does_not_turn_ambiguous_packet_h_into_a_source_read(monkeypatch):
-    from podgen.domain.errors import ContractError
-    from podgen.runtime.editorial.reading_audit import evidence
-    from podgen.runtime.editorial.reading_audit.lifecycle import _locator
-    from tests.support.reading_audit_evidence import catalog
-
-    materials, corpus, root, _, _, journal, index = catalog(monkeypatch)
-    value = deepcopy(evidence.current_catalog(journal, root, materials, index, corpus)["B1"])
-    value["source_selectors"].append(deepcopy(value["source_selectors"][0]))
-    with pytest.raises(ContractError, match="audit_finding_read_ambiguous"):
-        _locator(value, materials, index, corpus, require_unique=True)
-    assert _locator(value, materials, index, corpus).startswith("S1:")  # Historical replay unchanged.
-
-
 def test_bounded_recheck_keeps_contested_text_within_budget_and_sends_each_passage_once(monkeypatch):
     import json
 

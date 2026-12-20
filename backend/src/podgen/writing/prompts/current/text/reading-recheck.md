@@ -1,9 +1,9 @@
 {{section EvidenceRef.from_review}}
-Use current for B and E aliases or previous for retained H evidence.
+Use current for E aliases or previous for retained H evidence.
 {{endsection}}
 
 {{section EvidenceRef.evidence_id}}
-Exact B alias for supplied evidence, E for a successful current read or H for retained evidence.
+Exact E alias for a successful current read or H for retained evidence.
 {{endsection}}
 
 {{section RetainedConfirmation.confirmed}}

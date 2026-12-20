@@ -8,8 +8,6 @@ from podgen.domain.canonical import digest
 from podgen.domain.contracts.common import RuntimeRef
 from podgen.domain.errors import ContractError
 from podgen.runtime.editorial.attempts import lineage, original_invocation
-from podgen.runtime.editorial.turns import request_payload
-from podgen.writing.model_references import context_references
 from podgen.writing.source_tools import SourceCorpus
 
 
@@ -80,73 +78,20 @@ def validate_retained(value, materials, snapshot_index=None):
 
 
 def _selectors(content, materials, snapshot_index=None):
-    result = []
     available = available_snapshots(materials, snapshot_index)
-    if all(key in content for key in ("source_id", "start", "end")):
-        source_id = content["source_id"]
-        source = next((row for row in materials.packet.sources if row.source_id == source_id), None)
-        key = source.document if source is not None and source.document else "admission:" + source_id
-        doc = available.get(key)
-        start, end = content["start"], content["end"]
-        if (
-            doc is None
-            or not 0 <= start < end <= len(doc["text"])
-            or doc["text"][start:end] != content["text"]
-        ):
-            raise ContractError("audit_exact_source_selector_mismatch")
-        return [dict(key=key, sha256=doc["sha256"], ref=doc["ref"], start=start, end=end)]
-    for doc in available.values():
-        if doc["source"] != content["source"]:
-            continue
-        start = doc["text"].find(content["text"])
-        while start >= 0:
-            result.append(
-                dict(
-                    key=doc["key"],
-                    sha256=doc["sha256"],
-                    ref=doc["ref"],
-                    start=start,
-                    end=start + len(content["text"]),
-                )
-            )
-            start = doc["text"].find(content["text"], start + 1)
-    if not result:
-        raise ContractError("audit_evidence_not_in_frozen_sources")
-    return result
-
-
-def packet_catalog(payload, materials, snapshot_index=None, references=None):
-    result = {}
-    for item in payload["audit_context"].get("packet_evidence_index", []):
-        field, index = item["path"].strip("/").split("/")
-        if field not in ("evidence", "context_excerpts"):
-            raise ContractError("audit_packet_evidence_path_invalid")
-        value = payload[field][int(index)]
-        content = references.translate(value, inbound=True) if references else deepcopy(value)
-        result[item["evidence_id"]] = dict(
-            original_id=item["evidence_id"],
-            kind="packet_evidence",
-            content=content,
-            content_hash=digest(content),
-            source_selectors=_selectors(content, materials, snapshot_index),
-        )
-    return result
+    source_id = content["source_id"]
+    source = next((row for row in materials.packet.sources if row.source_id == source_id), None)
+    key = source.document if source is not None and source.document else "admission:" + source_id
+    doc = available.get(key)
+    start, end = content["start"], content["end"]
+    if doc is None or not 0 <= start < end <= len(doc["text"]) or doc["text"][start:end] != content["text"]:
+        raise ContractError("audit_exact_source_selector_mismatch")
+    return [dict(key=key, sha256=doc["sha256"], ref=doc["ref"], start=start, end=end)]
 
 
 def current_catalog(journal, invocation, materials, snapshot_index=None, corpus=None):
     ancestors = lineage(journal, original_invocation(journal, invocation))
-    # Recovery requests contain the exact continued conversation, including extra
-    # user messages with material results. Only the first attempt is the commission.
-    root = ancestors[0]
-    request_ref = RuntimeRef(record_kind="tool_execution", record_id=root["request_record_id"])
-    request = journal.read(request_ref)
-    payload = request_payload(journal.request(root))
-    references = context_references(request["context"])
-    result = packet_catalog(payload, materials, snapshot_index, references)
-    for value in result.values():
-        value.update(
-            request_ref=request_ref.model_dump(mode="json"), origin_invocation_id=str(root["invocation_id"])
-        )
+    result = {}
     corpus = corpus or SourceCorpus(materials)
     for ancestor in ancestors:
         turns = {row["turn_index"]: row for row in model_turns.rows(journal, ancestor)}

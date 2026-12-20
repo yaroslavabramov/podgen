@@ -1,4 +1,4 @@
-"""A fact-only index refers to evidence already present in the actual delivered packet."""
+"""Reading-audit context attached to a reader or fact-check request."""
 
 from copy import deepcopy
 
@@ -19,25 +19,7 @@ def initial_context(*, fact):
     return value
 
 
-def packet_index(payload):
-    result = []
-    for field in ("evidence", "context_excerpts"):
-        for index, row in enumerate(payload.get(field, [])):
-            result.append(
-                dict(
-                    evidence_id=f"B{len(result) + 1}",
-                    path=f"/{field}/{index}",
-                    source=row["source"],
-                    kind="primary" if field == "evidence" else "context",
-                )
-            )
-    return result
-
-
-def attach(payload, context, *, fact):
+def attach(payload, context):
     # The validator also needs the empty history on a first reading. The reader does not.
-    view = dict(phase="first") if context["phase"] == "first" else deepcopy(context)
-    if fact and (index := packet_index(payload)):
-        view["packet_evidence_index"] = index
-    payload["audit_context"] = view
+    payload["audit_context"] = dict(phase="first") if context["phase"] == "first" else deepcopy(context)
     return payload

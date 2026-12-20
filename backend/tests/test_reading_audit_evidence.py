@@ -15,19 +15,18 @@ from tests.support.frozen_source_tools import finding
 from tests.support.reading_audit_evidence import catalog
 
 
-def test_actual_packet_and_read_have_distinct_provenance_and_previous_alias(monkeypatch):
+def test_read_keeps_its_provenance_and_resolves_against_previous_alias(monkeypatch):
     m, corpus, root, turn, event, journal, index = catalog(monkeypatch)
     current = evidence.current_catalog(journal, root, m, index, corpus)
     assert current["E1"]["request_ref"]["record_id"] == str(turn["request_record_id"])
     assert current["E1"]["root_request_ref"]["record_id"] == str(root["request_record_id"])
     assert current["E1"]["provider_response_id"] == "resp_read"
-    assert current["B1"]["content"]["text"] == "Old card."
     output = dict(
         audit=dict(
             claim_checks=[
                 dict(
                     source_refs=[
-                        dict(from_review="current", evidence_id="B1"),
+                        dict(from_review="current", evidence_id="E1"),
                         dict(from_review="previous", evidence_id="H1"),
                     ]
                 )
@@ -36,7 +35,7 @@ def test_actual_packet_and_read_have_distinct_provenance_and_previous_alias(monk
     )
     resolved = evidence.resolve(output, current, dict(H1=current["E1"]), m, index)
     assert resolved["previous:H1"]["original_id"] == "E1"
-    assert resolved["current:B1"]["content"] != resolved["previous:H1"]["content"]
+    assert resolved["current:E1"]["content"] == resolved["previous:H1"]["content"]
     output["audit"]["claim_checks"][0]["source_refs"][0]["evidence_id"] = "invented"
     with pytest.raises(ContractError, match="audit_evidence_not_delivered"):
         evidence.resolve(output, current, {}, m, index)
@@ -82,7 +81,7 @@ def test_read_receipt_requires_its_actual_completed_turn(monkeypatch):
         evidence.current_catalog(journal, root, m, index, corpus)
 
 
-def test_retry_uses_initial_commission_and_all_ancestor_read_receipts(monkeypatch):
+def test_retry_keeps_read_receipts_from_all_ancestors(monkeypatch):
     m, corpus, root, turn, event, journal, index = catalog(monkeypatch)
     retry = dict(root, invocation_id=uuid4(), request_record_id=uuid4())
     retry_turn = dict(turn, turn_index=1, invocation_id=uuid4(), request_record_id=uuid4())
@@ -96,20 +95,12 @@ def test_retry_uses_initial_commission_and_all_ancestor_read_receipts(monkeypatc
     )
     retry_event["data"]["turn_index"] = 1
     retry_event["data"]["result"]["passage"]["read_id"] = "E2"
-    original_request = journal.request
-
-    def commission(row):
-        assert row is root  # The retry contains an extra service user message.
-        return original_request(row)
-
-    journal.request = commission
     monkeypatch.setattr(evidence, "lineage", lambda journal, invocation: [root, retry])
     monkeypatch.setattr(evidence.model_turns, "rows", lambda j, row: [turn if row is root else retry_turn])
     monkeypatch.setattr(
         evidence.model_turns, "events", lambda j, row, **kw: [event if row is root else retry_event]
     )
     current = evidence.current_catalog(journal, retry, m, index, corpus)
-    assert set(current) == {"B1", "E1", "E2"}
-    assert current["B1"]["origin_invocation_id"] == str(root["invocation_id"])
+    assert set(current) == {"E1", "E2"}
     assert current["E1"]["origin_invocation_id"] == str(root["invocation_id"])
     assert current["E2"]["origin_invocation_id"] == str(retry["invocation_id"])

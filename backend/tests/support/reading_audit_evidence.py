@@ -31,12 +31,7 @@ def catalog(monkeypatch):
         request_ref=ref,
         data=dict(name="read_source", turn_index=0, result=dict(passage=passage)),
     )
-    payload = dict(
-        evidence=[dict(source="Book", text="Old card.", supports=[])],
-        audit_context=dict(packet_evidence_index=[dict(evidence_id="B1", path="/evidence/0")]),
-    )
-    journal = NS(read=lambda ref: dict(context={}), request=lambda row: payload)
-    monkeypatch.setattr(evidence, "request_payload", lambda body: body)
+    journal = NS()
     monkeypatch.setattr(evidence, "lineage", lambda journal, root: [root])
     monkeypatch.setattr(evidence.model_turns, "rows", lambda journal, root: [turn])
     monkeypatch.setattr(evidence.model_turns, "events", lambda *a, **k: [event])

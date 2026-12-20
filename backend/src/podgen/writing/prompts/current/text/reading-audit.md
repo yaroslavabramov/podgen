@@ -147,7 +147,7 @@ Use current for all evidence on this first reading.
 {{endsection}}
 
 {{section EvidenceRef.evidence_id}}
-Exact B alias for supplied evidence or E alias for a successful source read.
+Exact E alias for a successful source read.
 {{endsection}}
 
 {{section listener_answer.fact}}

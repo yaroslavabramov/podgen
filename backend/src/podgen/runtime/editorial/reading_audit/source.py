@@ -19,7 +19,7 @@ from podgen.writing.revision.task_verification import comparison
 from podgen.writing.source_handoff import passage_view
 
 from .evidence import snapshots
-from .memory import current_packet, fingerprint, project
+from .memory import project
 from .reference_text import alias_number, fields, text_aliases
 
 
@@ -48,10 +48,6 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
         binding["source_snapshots"] = [
             {k: v for k, v in row.items() if k != "text"} for row in snapshot_index.values()
         ]
-    packet = {}
-    if fact:
-        packet = current_packet(materials, manifest, snapshot_index)
-        binding["packet_evidence_hash"] = fingerprint(packet)
     view = initial_context(fact=fact)
     previous_evidence = {}
     retained_decisions = []
@@ -70,19 +66,16 @@ def prepare(journal, run_id, stage, manifest, materials, script, script_ref, *, 
         text_references = None
         if fact:
             binding["evidence_reference_max"] = bound.get("evidence_reference_max", 0)
-            aliases, previous_evidence, reused = project(
+            aliases, previous_evidence = project(
                 prior["reading_audit"]["resolved_evidence"],
-                packet,
                 materials,
                 snapshot_index,
-                shared=True,
                 previous_max=binding.get("evidence_reference_max"),
             )
             text_references = text_aliases(prior["reading_audit"]["resolved_evidence"], aliases)
             binding["evidence_reference_max"] = max(
                 [binding["evidence_reference_max"], *(alias_number(key) for key in previous_evidence)]
             )
-            binding["reused_packet_evidence"] = reused
         prior_decisions = []
         for native in decisions(prior["output"]):
             row = fields(native, text_references) if fact else dict(native)
