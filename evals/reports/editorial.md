@@ -473,11 +473,36 @@ Six GPT-6.1 Sol calls cost $0.254922.
 
 The planner updated both acts and the ending to promise Peruggia's
 statement and the outcome of the trial. It corrected absence to lateness,
-dropped the unsupported storage sequence and shortened the fourth act
+dropped the disputed storage sequence and shortened the fourth act
 from 3:45 to 2:20 at the midpoint. The earlier revision had already fixed
 the court question without receiving the suggestion. Its instructions,
 schema and tools also differed. This verifies delivery and uptake in one
-case. It does not establish a quality gain. No new acceptance reading ran.
+case. It does not establish a quality gain. That run stopped after revision.
+
+### General recheck of the revised Louvre plan, 20 December
+
+Run `27c59dbd` ran only `plan-review-revised` at `64184816` on the saved
+output of `2fe5dd51`. It reused both first readings and the same sources
+and report X1 from `de1b376d`. The first request matched the preview apart
+from metadata. No prompt overrides, manual edits or new research. Five
+GPT-6.1 Terra calls cost $0.088974. The general editor accepted G1 and
+G2 with no findings. The independent qualification reading remains open.
+
+The editor counted the opening and ending once and explained the shorter
+police visit. It justified 7:20 in Florence by listing six events. The
+arrest was already in the old 6:30 act. The review did not distinguish that
+renumbering from the added detail about Poggi postponing the deal pending
+consultation with Ricci. This leaves the extra 50 seconds weakly assessed.
+
+G1 correctly distinguished lateness from absence but also challenged a
+supported attribution. In S60, Joe Medeiros describes a table followed
+months later by a false-bottomed crate. The original planner read that
+passage. The first editor read the first 2,900 characters of the interview
+and the revising planner read the first 9,600. The passage starts after
+11,000. The recheck repeated the objection without opening S60. Keep this
+case for testing whether an editor verifies a disputed passage before
+asking to remove it. The attribution is supported even if cutting the
+detail for pacing is reasonable.
 
 ## Long form
 
