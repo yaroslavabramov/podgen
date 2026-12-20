@@ -1031,6 +1031,37 @@ manual script edits or paid calls. This verifies execution and recovery.
 How a fresh writer finishes the passage and whether the reviewers accept
 it remain untested.
 
+### Live expansion with replacements, Louvre, 20 December
+
+Run `6dd83920` used `ddf4f354` for `revise-2` alone. Against `4c86c6bc`,
+the first provider request changed only the finish_edits description.
+Same Opus profile, 3,800 words, six tasks, eight accepted judgments and
+archived research. New acquisitions were disabled as before. The new
+expansion assignment arrived at handoff. No prompt overrides, manual
+edits, subsequent reviews or audio. All 13 requests matched the provider
+serialization and local replay reproduced the saved text. First submission
+to completion took 68 seconds and cost $0.687318.
+
+During repairs the writer tried an empty replacement, then used delete_text
+successfully. After repairs it needed 210 more words. All seven expansion
+replacements succeeded. Six added 213 words and one smoothed a transition
+after the writer reached zero and reread the ending. No new paragraphs or
+source searches. The result was 3,927 words, an estimated 27:02 with Puck,
+against 3,926 and 27:01 previously.
+
+The trunk opens once. The mandolin and Geri's suspicion now precede the
+reveal (+55 words). The return grew from 148 to 243 words, bringing back
+the exact date and hall decorations alongside more attendance figures.
+The trial and aftermath gained 63 words, including the previously cut
+“It could have been worse.” Passage P6 supplied the line verbatim.
+The accepted judgment said only that a doubtful remark had been removed.
+The earlier instruction to omit the muttered line and the specific cuts
+to the itinerary were absent from the writer's request.
+
+Keep in-place editing. Preserving approved cuts during expansion remains
+unresolved. Check how the original decisions reach the next revision
+before treating the timing result as editorial success.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.
