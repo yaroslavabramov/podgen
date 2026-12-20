@@ -540,11 +540,17 @@ motives. Both constraints became statements in the story.
 
 The product combined the saved general acceptance with this reading and
 requested a local edit of A4 and A6. We stopped before that call. The old
-reader also targeted the repeated qualification in `working_answer`.
-This one missed it. The draft preview includes that field as
-`story.episode_answer`, outside the allowed edits. Check for this copy
-before declaring the plan clean. The plans differ across runs, so this
-does not isolate the effect of the shorter instructions.
+reader also targeted the qualification in `working_answer`. The current
+reader left it there. The revision request defines this field as guidance
+and the reader may keep guidance the writer can follow silently. A6
+explicitly asks the narrator to draw the conclusion. The distinction
+matters because the draft preview includes both fields.
+
+Keep the current instructions for the local edit. Check that A6 compares
+Peruggia's statement with the payment he sought without asking the
+narrator to quantify his motives. Whether the summary alone prompts a
+spoken caveat remains untested. The plans differ across runs, so this
+comparison cannot isolate the effect of the shorter instructions.
 
 ## Long form
 
