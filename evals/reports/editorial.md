@@ -370,8 +370,23 @@ Its explicit scene count and rough 90-second benchmark are a plausible
 reason to check those allocations. A count alone cannot establish how much
 time to cut. Neither editor offered a concrete alternative for the 16-minute
 US ending. One reading per version cannot isolate individual instructions.
-Keep the current prompts unchanged pending a decision on restoring the
-per-act check. No independent reading or revision was run in this replay.
+No independent reading or revision was run in this replay.
+
+### Scene counts in general plan review, 20 December
+
+Restored the per-act scene count in the shared editor prompt for the
+first reading and both rechecks. The editor now uses the planner's rough
+guide of one scene per 90 seconds, distinguishes explanation and reflection
+from scenes, and checks how the scenes connect. A sustained scene can still
+earn extra time. Kept the current selection and evidence instructions.
+
+Rebuilt the 30 requests above against `d60e36f0` with the same saved
+inputs. Only the added paragraph differed in the ten general reviews.
+The other 20 requests were identical. The nine-act input and tools matched
+both live readings. All eight archived reviews still parsed to their
+saved outputs. No provider calls, overrides or manual plan edits. Whether
+the combined instructions catch the pacing problems and the unsupported
+dispute in the same reading remains untested.
 
 ## Long form
 

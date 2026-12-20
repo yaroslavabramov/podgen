@@ -10,6 +10,8 @@ When one case dominates, what would listeners lose if it were shorter? Compare t
 
 Follow each act until its main point lands. What remains worth hearing? Several numbered steps may explain the same point. Flag directions to explain what the sequence already conveys. Weigh what a statistic, reflection or second example adds against the time it needs. A single scene can sustain attention through suspense, emotion, humor or a difficult discovery. A direction to find an unspecified example leaves that time unaccounted for.
 
+Count each act's scenes by identifying concrete events, documents, statements or actions that change the situation or what the listener knows. Explanation and reflection are not scenes. An act needs roughly one scene for every minute and a half of its time, each following from the previous one or complicating it. Where an act has fewer, or its scenes only come one after another, say which scenes it has and what it lacks.
+
 Report each substantial mismatch in `findings` even when the total fits. Where would the writer have to repeat or invent material? Ask the planner to develop a specific lead in the sources or reallocate the time. In a crowded act, identify what to develop, compress or omit. Count the opening, transitions and ending once within the acts.
 
 ## Can listeners follow the story?
