@@ -158,6 +158,8 @@ requires operator review. Keep outstanding amounts visible until reconciled.
 `GET /casting` returns suggestions. Use `GET /voices?preset={id}` with
 `search` and `cursor`, or `GET /voices/{voice_id}?preset={id}`. Play the
 returned `sample_url` when available. These samples are prepublished.
+A preview synthesizes a fixed text with the chosen cast's voices; no model
+writes it.
 
 1. POST `/auditions/prepare` with `preset_id`, `preset_hash`, `audience`,
    `cast` and optionally `context_id` for a draft. Preparation can return a
@@ -167,7 +169,7 @@ returned `sample_url` when available. These samples are prepublished.
 2. For `prepared`, `cancelled` or `interrupted` under `/auditions/{id}`,
    POST `{"confirmation":"…"}` to `/start` with the latest confirmation. A preview uses its own slot.
    If synthesis already returned a complete recording, the worker can finish
-   local processing without calling the models again. Stop on
+   local processing without calling the provider again. Stop on
    `preview_charge_unresolved` and request operator review.
 3. Read the preview by ID or list `GET /auditions` using `context_id` and
    `before`. Play `/audio` when ready. To cancel queued work, POST the

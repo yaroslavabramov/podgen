@@ -8,7 +8,7 @@ import pytest
 from podgen.domain.canonical import digest
 from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.database import one
-from podgen.web.auditions.preview_preparation import VERSION
+from podgen.web.auditions.preview import VERSION
 from podgen.web.auditions.store import Auditions, confirmation
 from podgen.web.config import Preset, WorkspaceSettings
 from podgen.web.identity import memberships, sessions

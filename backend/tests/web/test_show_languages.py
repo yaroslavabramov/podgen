@@ -6,12 +6,9 @@ from podgen.audio.fidelity.routing import ENGLISH_RULE, assign
 from podgen.audio.recognition.contracts import RecognitionProfile
 from podgen.audio.recognition.fish import prepare as recognition_request
 from podgen.audio.synthesis.contracts import MODELS, SynthesisInput
-from podgen.runtime.models.contracts import WireReply
 from podgen.web.casting.samples import specification
 from podgen.web.config import Preset
 from podgen.web.languages import localize, variants
-from podgen.writing.recording import TELLER
-from tests.support.casting import ConversationProvider
 
 
 def test_language_variants_preserve_existing_pins_and_recognition_settings(web):
@@ -43,45 +40,6 @@ def test_language_variants_preserve_existing_pins_and_recognition_settings(web):
     )
     # Default Russian serialization remains identical and does not acquire language variants.
     assert SynthesisInput.model_validate(ru[2].source.model_dump(mode="json")).output_language == "ru"
-
-
-class EnglishProvider(ConversationProvider):
-    def submit(self, body, *, client_request_id):
-        role = body["metadata"].get("podgen_recording_role")
-        if not role:
-            return super().submit(body, client_request_id=client_request_id)
-        self.requests.append(body)
-        own = [m for m in body["input"] if m.get("role") == "assistant"]
-        brief = json.loads(body["input"][0]["content"][0]["text"])
-        assert brief["output_language"] == "en"
-        if role == TELLER:
-            clock = json.loads(body["input"][-1]["content"][-1]["text"].removeprefix("[Studio clock] "))
-            act = clock["current_act"]
-            text = (
-                f"[{act}]\nLena wanted to leave early.\n\nSasha stopped for coffee."
-                if not any("Lena wanted" in str(m) for m in own)
-                else "They missed the last train. Next time they left earlier.\n[END]"
-            )
-        else:
-            text = (
-                "[SILENT]"
-                if any("Why did they miss" in str(m) for m in own)
-                else "Why did they miss the train?"
-            )
-        return WireReply(
-            json.dumps(
-                dict(
-                    id="resp_en_" + str(len(self.requests)),
-                    status="completed",
-                    model=body["model"],
-                    metadata=body["metadata"],
-                    output=[
-                        dict(type="message", role="assistant", content=[dict(type="output_text", text=text)])
-                    ],
-                    usage=dict(input_tokens=100, output_tokens=100),
-                )
-            ).encode()
-        )
 
 
 def test_english_audio_review_never_applies_russian_phonetic_equivalence():

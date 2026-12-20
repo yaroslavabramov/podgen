@@ -41,7 +41,7 @@ uv run --project backend python -m podgen.web_worker_cli \
 ```
 
 Generation and repair are off by default. To allow them, add `--enable-paid-actions`
-to **both** commands. For explicitly confirmed conversation auditions, add
+to **both** commands. For explicitly confirmed voice previews, add
 `--enable-paid-previews` on both sides. The API and worker must share the same
 configuration, PostgreSQL database and object store. Put provider credentials in
 the worker environment. Enabling a paid worker allows it to pick up previously

@@ -49,3 +49,15 @@ The hosts get to know each other through the conversation and do not assume they
 {{section sample.en}}
 Hello! This is a short voice sample. Listen to a calm explanation, a question, and a brief pause. Shall we begin our story?
 {{endsection}}
+
+{{section preview.ru}}
+Привет! Это короткая проба голоса.
+Послушайте, как звучат спокойное объяснение, вопрос и небольшая пауза.
+Ну что, начнём нашу историю?
+{{endsection}}
+
+{{section preview.en}}
+Hello! This is a short voice sample.
+Listen to a calm explanation, a question, and a brief pause.
+Shall we begin our story?
+{{endsection}}

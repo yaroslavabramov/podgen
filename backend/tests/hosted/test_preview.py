@@ -1,27 +1,23 @@
-"""The hosted API stores orders. Only the confirmed worker runs native production."""
+"""The hosted API stores preview orders. Only the confirmed worker synthesizes audio."""
 
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
-from uuid import UUID, uuid4, uuid5
+from uuid import UUID, uuid4
 
 import pytest
 
 from podgen.audio.synthesis.contracts import MODELS, HttpReceipt
-from podgen.domain import cost_budget
 from podgen.domain.errors import ContractError
 from podgen.episodes.production import providers
 from podgen.persistence.database import one
-from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.recording import results
-from podgen.web.auditions import story
+from podgen.web.auditions import preview as voice_preview
 from podgen.web.config import Preset
 from podgen.web.jobs import AUDITIONS
 from podgen.web.worker import Worker
 from tests.episode_production_support import Speech
-from tests.support.casting import ConversationProvider
 from tests.support.delivery import DeliveryDriver
 from tests.support.dialogue_recording import HOSTS
-from tests.support.independent_readings import ReadingProvider
 from tests.support.web_worker import expire
 
 from .browser import client, login, prefix
@@ -52,9 +48,7 @@ def preview(platform, issuer, database, repo, monkeypatch):
             audience="Interested listeners",
             cast=preset["default_cast"],
         )
-        models = ConversationProvider() if preset["format"] == "dialogue" else ReadingProvider()
         speech = Speech()
-        monkeypatch.setattr(providers, "model_provider", lambda _: models)
         monkeypatch.setattr(providers, "audio_transport", lambda: speech)
         yield SimpleNamespace(
             browser=browser,
@@ -64,7 +58,6 @@ def preview(platform, issuer, database, repo, monkeypatch):
             objects=repo.objects,
             url=root + "/auditions",
             queue=queue,
-            models=models,
             speech=speech,
         )
 
@@ -108,17 +101,15 @@ def test_hosted_preview_prepare_and_worker_replay(preview, monkeypatch):
         assert changed.status_code == 200 and changed.json()["id"] != saved["id"]
         job, url, consent = start(preview, saved)
     assert native_rows(preview) == initial
-    assert not preview.models.requests and not preview.speech.calls
-    assert job["prepared"]["version"] == "host-recording-preview/3" and "command" not in job["prepared"]
+    assert not preview.speech.calls
+    assert job["prepared"]["version"] == voice_preview.VERSION
     result = Worker(preview.queue).execute(job)
     assert result["status"] == "completed", result["error_code"]
-    assert preview.models.requests and len(preview.speech.calls) == 1
-    journal = WritingJournal(preview.queue.repository(job), preview.project)
-    manifest = journal.manifest(uuid5(job["audition_id"], "writing"))
-    budget = cost_budget.active(manifest)
-    assert budget["limit_microusd"] + cost_budget.microusd(
-        job["prepared"]["production"]["settings"]["audio_profile"]["reservation_usd"]
-    ) == cost_budget.microusd(job["prepared"]["max_cost_usd"])
+    assert len(preview.speech.calls) == 1
+    assert (
+        job["prepared"]["max_cost_usd"]
+        == job["prepared"]["production"]["settings"]["audio_profile"]["reservation_usd"]
+    )
     assert browser.get(url + "/audio").status_code == 200
     assert browser.post(url + "/start", **consent).json()["status"] == "completed"
     assert preview.queue.claim(AUDITIONS) is None
@@ -135,42 +126,28 @@ def test_preview_allows_literal_identifiers_in_the_audience(preview, audience):
     assert native_rows(preview) == initial
 
 
-@pytest.mark.parametrize("change", ["story", "price"])
-def test_drift_after_consent_cannot_write_or_charge(preview, monkeypatch, change):
+def test_changed_text_after_consent_cannot_charge(preview, monkeypatch):
     prepare = preview.url + "/prepare"
     saved = preview.browser.post(prepare, json=preview.body).json()
     job, _, _ = start(preview, saved)
-    if change == "story":
-        monkeypatch.setattr(story, "TEXT", story.TEXT + " Changed.")
-    else:
-        monkeypatch.setattr(cost_budget, "LIMIT_USD", "6")
+    original = voice_preview.lines
+    monkeypatch.setattr(voice_preview, "lines", lambda language: [*original(language), "Changed."])
     initial = native_rows(preview)
     failed = Worker(preview.queue).execute(job)
     assert failed["status"] == "failed" and failed["error_code"] == "audition_preview_inputs_changed"
     assert native_rows(preview) == initial
-    assert not preview.models.requests and not preview.speech.calls
+    assert not preview.speech.calls
     assert preview.browser.post(prepare, json=preview.body).json()["id"] != saved["id"]
 
 
-def test_preview_budget_refusal_stops_before_dispatch(preview, monkeypatch):
-    monkeypatch.setattr(cost_budget, "LIMIT_USD", "0.001")
-    saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
-    job, url, consent = start(preview, saved)
-    failed = Worker(preview.queue).execute(job)
-    assert failed["status"] == "failed" and failed["error_code"] == "run_cost_budget_exceeded"
-    assert native_rows(preview)["dispatches"] == 0
-    assert not preview.models.requests and not preview.speech.calls
-    assert preview.browser.post(url + "/start", **consent).status_code == 409
-
-
-def test_missing_synthesis_credentials_stop_preview_before_writing(preview, monkeypatch):
+def test_missing_synthesis_credentials_stop_preview_before_synthesis(preview, monkeypatch):
     browser = preview.browser
     prepared = browser.post(preview.url + "/prepare", json=preview.body).json()
     job, url, _ = start(preview, prepared)
     with monkeypatch.context() as offline:
         offline.delenv(job["prepared"]["production"]["settings"]["audio_profile"]["credential_env"])
         stopped = Worker(preview.queue).execute(job)
-    assert not preview.models.requests and not preview.speech.calls
+    assert not preview.speech.calls
     assert native_rows(preview)["dispatches"] == 0
     assert stopped["status"] == "interrupted"
     current = browser.get(url).json()
@@ -221,8 +198,6 @@ def test_interrupted_preview_can_only_process_the_original_complete_receipt(
             stop.setattr(results, "adapter" if interruption == "before_decode" else "decode", interrupt)
         assert Worker(queue).execute(job)["status"] == "interrupted"
     current = browser.get(url).json()
-
-    requests = len(preview.models.requests)
     resumed, _, _ = start(preview, current)
     monkeypatch.delenv(job["prepared"]["production"]["settings"]["audio_profile"]["credential_env"])
     completed = Worker(queue).execute(resumed)
@@ -230,18 +205,18 @@ def test_interrupted_preview_can_only_process_the_original_complete_receipt(
         assert completed["status"] != "completed"
     else:
         assert completed["status"] == "completed"
-    assert len(preview.models.requests) == requests and len(preview.speech.calls) == 1
+    assert len(preview.speech.calls) == 1
 
 
 def test_worker_rejects_mismatched_approval_and_altered_body(preview):
     saved = preview.browser.post(preview.url + "/prepare", json=preview.body).json()
     job, _, _ = start(preview, saved)
     initial = native_rows(preview)
-    job["prepared"]["scene"]["plan"]["main_question"] = "Different question"
+    job["prepared"]["configuration"]["source"]["utterances"][0]["text"] = "Different text"
     failed = Worker(preview.queue).execute(job)
     assert failed["status"] == "failed" and failed["error_code"] == "audition_preview_inputs_changed"
     assert native_rows(preview) == initial
-    assert not preview.models.requests and not preview.speech.calls
+    assert not preview.speech.calls
 
 
 def test_restart_after_render_reuses_manifest_and_paid_receipts(preview, monkeypatch):
@@ -257,7 +232,6 @@ def test_restart_after_render_reuses_manifest_and_paid_receipts(preview, monkeyp
         stop.setattr(queue, "finish", lose_result)
         Worker(queue).execute(job)
     prior = native_rows(preview)
-    requests = len(preview.models.requests)
     expire(queue, job)
     queue.recover()
     assert browser.post(url + "/start", **consent).status_code == 409
@@ -265,7 +239,7 @@ def test_restart_after_render_reuses_manifest_and_paid_receipts(preview, monkeyp
     result = Worker(queue).execute(restart)
     assert result["status"] == "completed", result["error_code"]
     assert native_rows(preview) == prior
-    assert len(preview.models.requests) == requests and len(preview.speech.calls) == 1
+    assert len(preview.speech.calls) == 1
 
 
 def test_concurrent_preparation_retains_each_context_on_one_order(preview):

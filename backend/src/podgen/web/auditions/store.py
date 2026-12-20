@@ -7,7 +7,7 @@ from podgen.persistence.database import json_text, one, query
 from .. import control, limits
 from ..identity import audit
 from ..jobs import AUDITIONS, transitions
-from .preview_native import SUPPORTED
+from .preview import VERSION
 
 
 class Auditions:
@@ -158,7 +158,7 @@ class Auditions:
                 raise Conflict("paid_previews_disabled")
             if self.web.hosted:
                 prepared = row["prepared"]
-                if prepared.get("version") not in SUPPORTED:
+                if prepared.get("version") != VERSION:
                     raise ContractError("unsupported_paid_preview")
                 if (
                     digest({k: v for k, v in prepared.items() if k != "manifest_hash"})

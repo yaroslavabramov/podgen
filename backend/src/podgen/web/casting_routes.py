@@ -8,7 +8,7 @@ from pydantic import Field
 from podgen.domain.errors import ContractError
 
 from . import playback, views
-from .auditions.preview_preparation import prepare
+from .auditions.preview import prepare
 from .auditions.store import public
 from .casting.contracts import CastInput
 from .casting.presets import MANNERS, RELATIONSHIPS, VERSION

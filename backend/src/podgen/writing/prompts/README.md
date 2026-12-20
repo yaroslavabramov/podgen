@@ -10,7 +10,7 @@ revises the resulting conversation.
   and `{{if sources=…}}` variants. Recording prompts and dedicated plan
   readings are read as complete files.
 - `current/text/<name>.md` contains field descriptions, tool wording, cast
-  defaults, conversation cues and the audition. Read a named block with
+  defaults, conversation cues and the voice preview text. Read a named block with
   `prompt_text("<name>", "<key>")`. Templates use `{placeholders}`.
 
       {{section Model.field}}
