@@ -346,8 +346,32 @@ that revision drops that framing while keeping the evidentiary limits.
 The editor justified keeping Lewinsky's changing account but compared it
 only with cutting it to one quotation. It named no competing case for
 the last 16 minutes and gave no specific reason why the Catullus sequence
-sustains its share of the 7:30 Roman act. The time allocation remains an
-open question. No earlier editor reviewed this exact candidate.
+sustains its share of the 7:30 Roman act.
+
+### Previous general editor on the same plan, 20 December
+
+Run `173fc929` replayed only the first general reading from `f5361078`
+against `31b2450c`. Both used the same unedited `b714dd8b` candidate,
+Gemini dossier, three Exa reports, source documents, 14 tools and
+GPT-6.1-terra at medium reasoning effort. The submitted opening requests
+differed only in instructions, 11 field descriptions and run identifiers.
+No prompt overrides, manual edits or new research. The earlier editor
+cost $0.179766 over seven calls. The current general reading cost $0.157562
+over six. Both requested revision and read 19 passages, 13 identical.
+
+| Issue | Previous editor | Current editor |
+| --- | --- | --- |
+| Time for Rome, penance and Kinsey | Challenged three parts of one poem, an introduction to a document and a sampling caveat counted as separate scenes | Accepted all three allocations |
+| Opening the Clinton testimony | Asked how Lewinsky entered the Jones case before discussing legal terms | No finding |
+| Moche interpretation | Praised the supposed disagreement | Correctly identified compatible readings of the same S4 passage |
+
+The earlier editor gave more actionable guidance on pacing and context.
+Its explicit scene count and rough 90-second benchmark are a plausible
+reason to check those allocations. A count alone cannot establish how much
+time to cut. Neither editor offered a concrete alternative for the 16-minute
+US ending. One reading per version cannot isolate individual instructions.
+Keep the current prompts unchanged pending a decision on restoring the
+per-act check. No independent reading or revision was run in this replay.
 
 ## Long form
 
