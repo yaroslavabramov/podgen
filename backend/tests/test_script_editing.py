@@ -49,7 +49,6 @@ def test_writing_tools_operate_in_speech_order_and_commit_by_version():
     with pytest.raises(ValueError, match="repairs_unfinished"):
         finish(4, receipts)
     assert edit("finish_edits", version=4) == dict(version=4, words_missing=0)
-    assert "error" in edit("insert_text", before_index=None, utterances=[dict(speaker="A", text="Excess.")])
     assert SOURCE["utterances"][1]["text"] == "One two three."
     output, _, proof = finish(4, receipts)
     assert output == working.script()
@@ -86,38 +85,45 @@ def test_short_script_can_still_be_saved_after_ending_the_length_only_turn():
         finish(0, [])
 
 
-def test_expansion_is_based_on_repaired_text_and_cannot_rewrite_it():
+def test_repair_handoff_checks_the_version_and_can_be_retried():
     session = RevisionSession(SOURCE, minimum=7)
+    assert "error" in session.execute("finish_edits", dict(version=0), turn=0)
+    session.execute("delete_text", dict(index=1, quote="two"), turn=1)
+    assert "error" in session.execute("finish_edits", dict(version=0), turn=2)
+    handoff = session.execute("finish_edits", dict(version=1), turn=3)
+    assert handoff == dict(version=1, words_missing=3)
+    assert "error" in session.execute("delete_text", dict(index=0, quote=None), turn=3)
+    assert session.execute("finish_edits", dict(version=1), turn=4) == handoff
+
+
+@pytest.mark.parametrize("timing_only", [True, False])
+def test_expand_a_scene_in_place_and_edit_the_join_even_after_reaching_minimum(timing_only):
+    session = RevisionSession(SOURCE, minimum=7, timing_only=timing_only)
     receipts = []
 
-    def edit(turn, name, **arguments):
+    def edit(name, **arguments):
+        turn = len(receipts)
         result = session.execute(name, arguments, turn=turn)
-        receipts.append(
-            dict(turn_index=turn, call_index=len(receipts), name=name, arguments=arguments, result=result)
-        )
+        receipts.append(dict(turn_index=turn, call_index=turn, name=name, arguments=arguments, result=result))
         return result
 
-    assert "error" in edit(0, "finish_edits", version=0)
-    assert edit(1, "delete_text", index=1, quote="two") == dict(updated=1, version=1)
-    assert "error" in edit(2, "finish_edits", version=0)
-    assert edit(3, "finish_edits", version=1) == dict(version=1, words_missing=3)
-    passage = dict(before_index=1, utterances=[dict(speaker="A", text="New event here.")])
-    assert "error" in edit(3, "insert_text", **passage)
-    assert "error" in edit(4, "replace_text", index=1, quote=None, replacement="Undo.")
-    assert "error" in edit(4, "finish_edits", version=1)
-    assert edit(5, "insert_text", **passage) == dict(inserted=[2], version=2, words_missing=0)
-    output, _, proof = finish(2, receipts)
-    assert [row["text"] for row in output["utterances"]] == ["First words.", "New event here.", "One three."]
-    assert proof["application"]["edit_calls"] == [1, 7]
+    if not timing_only:
+        edit("replace_text", index=0, quote="First", replacement="Last")
+        assert edit("finish_edits", version=1)["words_missing"] == 2
 
-
-def test_timing_only_starts_with_insertions_and_never_reopens_the_source():
-    session = RevisionSession(SOURCE, minimum=7, timing_only=True)
-    assert "error" in session.execute("delete_text", dict(index=1, quote=None), turn=0)
-    passage = dict(before_index=None, utterances=[dict(speaker="A", text="Two words.")])
-    assert session.execute("insert_text", passage, turn=1) == dict(inserted=[2], version=1, words_missing=0)
-    assert "error" in session.execute("insert_text", passage, turn=2)
-    assert session.script()["utterances"][:2] == SOURCE["utterances"]
+    assert edit("replace_text", index=0, quote="words.", replacement="words from home.")["words_missing"] == 0
+    assert edit("delete_text", index=1, quote="two")["words_missing"] == 1
+    added = edit("insert_text", before_index=None, utterances=[dict(speaker="B", text="One more.")])
+    assert added["words_missing"] == 0
+    (index,) = added["inserted"]
+    assert edit("replace_text", index=index, quote="One more.", replacement="Next.")["words_missing"] == 0
+    assert edit("move_text", first_index=index, last_index=index, before_index=1)["words_missing"] == 0
+    page = edit("read_script", first_index=0, last_index=1)
+    output, _, proof = finish(session.version, receipts, required=not timing_only)
+    expected = ["First words from home." if timing_only else "Last words from home.", "Next.", "One three."]
+    assert [row["text"] for row in page["utterances"]] == expected
+    assert [row["text"] for row in output["utterances"]] == expected
+    assert len(proof["application"]["edit_calls"]) == session.version
 
 
 def test_short_insert_recounts_the_gap_and_resumes_without_reopening_repairs():

@@ -1005,6 +1005,32 @@ The minimum was reached. Whether to allow a local replacement to develop
 a scene while preserving accepted cuts remains open. The current output
 has no recording clearance.
 
+### Editing existing scenes during expansion, 20 December
+
+Keep the timing handoff and one editable document. Both expansion
+paths offer the same read, replace, insert, delete and move tools.
+The writer can edit existing lines and new passages together, including
+after crossing the minimum. Each result reports the current gap.
+Preserving accepted edits is part of the assignment and the subsequent
+review. Finishing the repair phase no longer freezes the wording.
+
+Replayed turns 0–6 of `4c86c6bc` offline through WritingService with
+the same script, reviews, archived answers and three saved search
+results. The seven provider requests matched after accounting for the
+new finish_edits description and expansion assignment. In the original
+batch the two replacements added 52 and 21 words net. Both applied
+in place, so the trunk opens once and the supporters greet Peruggia
+before his hotel visit. The two intervening insertions also applied.
+After an interruption the saved version still had 3,877 words, a gap
+of 47. Synthetic early submissions exercised the remaining-word
+follow-up and persistence of that version.
+
+The replay stopped at the first changed tool results. Subsequent live
+answers had reacted to rejected replacements and were excluded. No
+manual script edits or paid calls. This verifies execution and recovery.
+How a fresh writer finishes the passage and whether the reviewers accept
+it remain untested.
+
 ## Long form
 
 The 30- and 60-minute plans repeatedly used the same eight major topics in the same order. Combining dossiers did not guarantee a different selection. A separate shortlist and a fragment-based approach did not establish a reliable advantage on the hour-long task. The fragment approach won three of four paired readings but lost the hour comparison. Smaller scene descriptions can still sit inside a long act.

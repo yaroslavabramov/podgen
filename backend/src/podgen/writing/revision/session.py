@@ -1,4 +1,4 @@
-"""Keep required repairs and optional new material on opposite sides of a saved version."""
+"""Keep one editable script. Reveal the length assignment only after required repairs."""
 
 from podgen.writing.duration_views import word_count
 
@@ -7,15 +7,10 @@ from .document import CHANGES, TOOLS, ScriptDocument
 FINISH = "finish_edits"
 RECEIPTS = CHANGES | {FINISH}
 SESSION_TOOLS = TOOLS | {FINISH}
-EXPANSION_TOOLS = {"read_script", "insert_text"}
 
 
 def offered_tools(operation):
-    if operation.get("phase") == "expand":
-        return EXPANSION_TOOLS
-    if operation.get("phase") == "repair":
-        return SESSION_TOOLS
-    return TOOLS
+    return SESSION_TOOLS if operation.get("phase") == "repair" else TOOLS
 
 
 class RevisionSession:
@@ -24,7 +19,7 @@ class RevisionSession:
         self.minimum = minimum
         self.repair_pending = minimum is not None and not timing_only
         self.expansion_assignment = expansion_assignment
-        self.closed_turn = None
+        self.handoff_turn = None
         self.original = script
 
     @property
@@ -49,31 +44,25 @@ class RevisionSession:
         return self.feedback(FINISH, dict(version=self.version, words_missing=self.remaining()))
 
     def execute(self, name, arguments, *, turn):
-        if self.minimum is not None and not self.repair_pending:
-            return self._expand(name, arguments, turn)
         if name == FINISH:
-            if not self.repair_pending:
-                return dict(error="repairs_closed", version=self.version)
+            if not self.repair_pending and self.handoff_turn is None:
+                return dict(error="unknown_script_tool", version=self.version)
             if arguments["version"] != self.version:
                 return dict(error="script_edit_version_mismatch", version=self.version)
-            if self.script() == self.original:
-                return dict(error="revision_is_noop", version=self.version)
-            self.repair_pending = False
-            self.closed_turn = turn
+            if self.repair_pending:
+                if self.script() == self.original:
+                    return dict(error="revision_is_noop", version=self.version)
+                self.repair_pending = False
+                self.handoff_turn = turn
             return dict(version=self.version, words_missing=self.remaining())
+        if self.handoff_turn == turn and name in CHANGES:
+            return dict(error="wait_for_finish_edits_result", version=self.version)
         result = self.document.execute(name, arguments)
         if self.minimum is None:
             result["word_count"] = word_count(self.script())
+        elif not self.repair_pending:
+            result["words_missing"] = self.remaining()
         return result
-
-    def _expand(self, name, arguments, turn):
-        missing = self.remaining()
-        if name == FINISH:
-            return dict(error="repairs_closed", version=self.version, words_missing=missing)
-        if name in CHANGES and (self.closed_turn == turn or name != "insert_text" or not missing):
-            return dict(error="script_edit_not_permitted", version=self.version, words_missing=missing)
-        result = self.document.execute(name, arguments)
-        return dict(result, words_missing=self.remaining() if "inserted" in result else missing)
 
     def replay(self, receipts):
         for data in receipts:

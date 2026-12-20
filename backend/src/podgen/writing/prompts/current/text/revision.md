@@ -11,11 +11,11 @@ A text target with reply_to covers a reply opening. Change it only to repair a d
 {{endsection}}
 
 {{section finish_edits}}
-In the repair phase, change only what the assigned problems and their joins require. After checking the results, call finish_edits once with the latest successful version. Wait for its result before returning your final version. The corrected text will be locked. Follow any new assignment in the result.
+First solve the assigned problems and check the joins. Call finish_edits with the latest successful version as the last call in its batch. Wait for the result before any further edits. Follow the assignment it returns, if any. All script editing tools remain available.
 {{endsection}}
 
 {{section shortfall}}
-Bring the script to its minimum length. words_missing is the number of additional spoken words required. Use the available sources to develop one or more moments that advance the story. Look for what someone tried, how it worked or what changed as a result. Insert the new passages where they belong, keeping the approved cuts and existing speech intact. Check the joins with read_script. Each insert_text result updates words_missing. Continue until it reaches zero, then return the latest version directly. Do not call finish_edits again.
+Bring the script to its minimum length. words_missing is the number of additional spoken words required. Use the sources to develop what someone tried, how it worked or what changed as a result. Use replace_text to develop an existing moment in place so listeners hear it once. Use insert_text for a new passage. Read across the joins with read_script and edit either side, including your own additions. Preserve the editorial decisions and factual corrections. Every edit updates words_missing. Return the latest version when the joins work and words_missing is zero.
 {{endsection}}
 
 {{section constraint}}

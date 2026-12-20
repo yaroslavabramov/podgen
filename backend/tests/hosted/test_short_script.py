@@ -85,6 +85,11 @@ def test_short_solo_is_saved_and_only_the_approved_version_can_run(
         ]
         assert [item["words_missing"] for item in followups] == [expansion["words_missing"]] * 2
         assert all(item["assignment"] for item in followups)
+        for body in models.writer.requests:
+            if not body["metadata"]["podgen_stage"].startswith("revise-"):
+                continue
+            offered = {tool.get("name") for tool in body["tools"]}
+            assert {"read_script", "insert_text", "replace_text", "delete_text", "move_text"} <= offered
         writing_id = UUID(journal.read()["progress"]["writing_run_id"])
         outcome = read_outcome(WritingJournal(native, project), writing_id)
         assert outcome["shortfall"] == shortfall
