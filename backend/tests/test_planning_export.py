@@ -1,6 +1,6 @@
 """The readable companion is a plan, not a machine-key dump or a false clearance."""
 
-from podgen.runtime.evaluation.planning_export import render_plan
+from podgen.runtime.exports.plan import render_plan
 from tests.own_plan_provider import proposal, question
 
 

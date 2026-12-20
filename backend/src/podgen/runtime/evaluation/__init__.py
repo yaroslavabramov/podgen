@@ -1,1 +1,1 @@
-"""Offline previews, comparisons, diagnostics and operator exports."""
+"""Offline request previews and source-result recovery."""

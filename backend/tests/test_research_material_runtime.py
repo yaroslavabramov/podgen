@@ -161,7 +161,7 @@ def test_full_research_workflow_preserves_report_and_only_original_source_eviden
     evaluation.run(command)
     assert len(provider.requests) == count
 
-    from podgen.runtime.evaluation.export import export_run
+    from podgen.runtime.exports.run import export_run
 
     destination = tmp_path / "export"
     export_run(repo, project, command.run_id, destination)

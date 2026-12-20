@@ -13,7 +13,7 @@ def export_inputs(repo, project, manifest, *, write_json, write_bytes, files):
     files.check(lambda: repo.authorize_runtime(project, shared_ref))
     if shared.get("contract") != "persisted-research-editorial-input/1":
         raise ContractError("editorial_input_projection_required")
-    from podgen.runtime.evaluation.research_export import export_materials
+    from podgen.runtime.exports.research import export_materials
 
     packet = export_materials(
         repo,

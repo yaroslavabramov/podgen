@@ -10,7 +10,7 @@ from podgen.runtime.editorial.contracts import WritingRunCommand, command_payloa
 from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import create_profile
 from podgen.runtime.editorial.turns import TurnJournal
-from podgen.runtime.evaluation.export import export_run
+from podgen.runtime.exports.run import export_run
 from podgen.runtime.models.contracts import WireReply
 from podgen.runtime.requests.source_tool_contract import create as create_tools
 
@@ -55,12 +55,10 @@ def archive(repo, scope):
 def test_final_check_rejects_late_local_withdrawal_and_preserves_previous_export(
     archive, tmp_path, monkeypatch
 ):
-    from podgen.runtime.evaluation import export as writing_export
+    from podgen.runtime.exports import run as writing_export
 
     # The synthetic run has no imported editorial input to export.
-    monkeypatch.setattr(
-        "podgen.runtime.evaluation.editorial_input_export.export_inputs", lambda *a, **k: None
-    )
+    monkeypatch.setattr("podgen.runtime.exports.inputs.export_inputs", lambda *a, **k: None)
     journal, run_id = archive
     folder = tmp_path / "export"
     export_run(journal.repo, journal.project, run_id, folder)

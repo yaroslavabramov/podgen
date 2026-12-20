@@ -10,10 +10,10 @@ from podgen.persistence.private_journal.archive_pages import snapshot
 from podgen.persistence.text_projections import text_projections
 from podgen.runtime.editorial.journal import WritingJournal
 
-from .export_files import write as _write
-from .export_selection import ExportSelection
-from .export_stages import export_stages
+from .files import write as _write
 from .material_names import names_from_materials
+from .selection import ExportSelection
+from .stages import export_stages
 
 
 def _claim_directory(directory, project, run_id):
@@ -100,7 +100,7 @@ def _render(journal, row, directory, archive):
         names = names_from_materials(manifest, raw)
     del raw
     export_stages(journal, archive, result, write_json, directory)
-    from .editorial_input_export import export_inputs
+    from .inputs import export_inputs
 
     export_inputs(
         repo,
@@ -117,7 +117,7 @@ def _render(journal, row, directory, archive):
     ):
         from podgen.runtime.editorial.outcome import read_outcome
 
-        from .reading_export import export_readings
+        from .readings import export_readings
 
         result.update(
             export_readings(
@@ -131,7 +131,7 @@ def _render(journal, row, directory, archive):
             )
         )
     if manifest.get("plan_mode") == "own-plan":
-        from .planning_export import export_planning
+        from .plan import export_planning
 
         readable, proof = export_planning(journal, run_id, language=manifest["output_language"], names=names)
         if readable is not None:

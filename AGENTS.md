@@ -30,9 +30,9 @@ Never run paid generation without the user's authorization.
   `deploy/privileges.sql`.
 - A writing manifest pins its prompts and schemas. Editing a prompt affects new
   runs only; resume uses the pinned text.
-- `runtime/evaluation` is offline tooling (previews, exports). API and worker
-  code must not import it; `tests/test_architecture.py` enforces the module
-  boundaries.
+- `runtime/evaluation` (request previews) and `runtime/exports` (operator
+  exports) are offline tooling. API and worker code must not import them;
+  `tests/test_architecture.py` enforces the module boundaries.
 - `writing_inputs` records what a run admitted. It is not an access check.
 
 ## Product rules

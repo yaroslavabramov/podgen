@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import podgen.runtime.editorial.turns as model_turns
-from podgen.runtime.evaluation import export as exporting
-from podgen.runtime.evaluation import export_archive
-from podgen.runtime.evaluation.export import export_run
+from podgen.runtime.exports import archive as export_archive
+from podgen.runtime.exports import run as exporting
+from podgen.runtime.exports.run import export_run
 
 
 def export_saved(journal, directory, monkeypatch):
@@ -28,7 +28,7 @@ def export_saved(journal, directory, monkeypatch):
     journal.authorize_many = lambda refs: None
     monkeypatch.setattr(exporting, "WritingJournal", lambda *args: journal)
     monkeypatch.setattr(
-        "podgen.runtime.evaluation.export_selection.ExecutionArchiveAdapter",
+        "podgen.runtime.exports.selection.ExecutionArchiveAdapter",
         lambda repo, project, *, prefetch_bytes: journal,
     )
     monkeypatch.setattr(
@@ -37,15 +37,13 @@ def export_saved(journal, directory, monkeypatch):
     )
     monkeypatch.setattr("podgen.runtime.editorial.budgets.effective_ceiling", lambda *args, **kwargs: 1000000)
     # These cases have no editorial file graph; source accounting retains its actual manifest.
-    monkeypatch.setattr(
-        "podgen.runtime.evaluation.editorial_input_export.export_inputs", lambda *args, **kwargs: None
-    )
+    monkeypatch.setattr("podgen.runtime.exports.inputs.export_inputs", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         exporting,
         "snapshot",
         lambda j, run, roots, **kwargs: nullcontext({r["invocation_id"]: None for r in roots}),
     )
-    monkeypatch.setattr("podgen.runtime.evaluation.export_selection.authorize_attempts", lambda *args: None)
+    monkeypatch.setattr("podgen.runtime.exports.selection.authorize_attempts", lambda *args: None)
     monkeypatch.setattr(export_archive, "event_pages", lambda j, root: iter([j.events(root)]))
     monkeypatch.setattr(
         export_archive, "turn_pages", lambda j, root, selection: iter([model_turns.rows(j, root)])

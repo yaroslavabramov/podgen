@@ -9,8 +9,8 @@ from podgen.persistence.read_authorization import read_connection
 from podgen.research.export import export as export_research
 from podgen.research.hosted.journal import ResearchJournal
 from podgen.runtime.editorial.workflow import ORDINARY_PASSES
-from podgen.runtime.evaluation.audio.assembly.export import export_saved as export_assembly
-from podgen.runtime.evaluation.export import export_run
+from podgen.runtime.exports.assembly import export_saved as export_assembly
+from podgen.runtime.exports.run import export_run
 from podgen.runtime.recording.export_directory import bind_directory, write_json
 from podgen.runtime.recording.journal import AudioJournal
 

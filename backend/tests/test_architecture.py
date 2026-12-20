@@ -87,14 +87,14 @@ def test_production_dependency_boundaries():
             if module.startswith("podgen.runtime.editorial."):
                 assert target != "podgen.runtime.editorial.service", edge
             graph.add(module, target)
-    # Track indirect imports too. The operator CLI may export an episode through
-    # the lab, while every API and worker entry point must stay independent.
+    # Track indirect imports too. The operator CLI may preview requests and export
+    # runs, while every API and worker entry point must stay independent.
     uses_storage, uses_lab = set(), set()
     for module in graph.static_order():
         direct = dependencies[module]
         if package_name(module) == "persistence" or direct & uses_storage:
             uses_storage.add(module)
-        if module.startswith("podgen.runtime.evaluation") or direct & uses_lab:
+        if module.startswith(("podgen.runtime.evaluation", "podgen.runtime.exports")) or direct & uses_lab:
             uses_lab.add(module)
         if module.startswith("podgen.runtime.requests."):
             assert module not in uses_storage, (module, direct & uses_storage)
