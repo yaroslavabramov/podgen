@@ -31,8 +31,7 @@ from podgen.runtime.requests.source_tool_contract import (
     window_policy,
 )
 from podgen.writing.prompts.research_runtime import from_manifest as runtime_texts
-from podgen.writing.research_materials.fact_navigation import history_enabled as navigation_enabled
-from podgen.writing.research_materials.fact_source_mode import KEY
+from podgen.writing.research_materials.fact_navigation import enabled as navigation_enabled
 
 
 class ResearchContext:
@@ -445,11 +444,6 @@ def _invoke(gateway, root, profile, contract, *, limits, totals, guard, manifest
 
     journal = gateway.journal
     corpus = gateway.source_corpus
-
-    if contract.get(KEY) != getattr(corpus, "fact_input_mode", None):
-        raise ContractError("fact_review_corpus_mode_mismatch")
-    if contract.get(KEY) is not None and root["stage"] != "fact-review":
-        raise ContractError("fact_source_only_requires_initial_fact_review")
 
     # The first local start cannot have older receipts. After any interruption
     # restore from the journal. The database enforces one submission per turn.

@@ -44,8 +44,6 @@ from podgen.writing.prompts.snapshot import instruction_snapshot
 from podgen.writing.reading_views import reading_audience
 from podgen.writing.research_materials.pinning import KEY as RESEARCH_KEY
 from podgen.writing.research_materials.pinning import pin as research_pin
-from podgen.writing.research_materials.source_instruction_variant import KEY as SOURCE_INSTRUCTIONS_KEY
-from podgen.writing.research_materials.source_instruction_variant import pin as pin_source_instructions
 from podgen.writing.revision.context import KEY as REVISION_CONTEXT_KEY
 
 
@@ -111,7 +109,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
     templates = {}
     schemas = {}
     prompt_versions = {}
-    source_variants = {}
     reader_response_transport = None
     budget = (
         duration_views.solo_budget(materials.packet.assignment) if command.episode_editorial_policy else None
@@ -130,8 +127,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
             continue  # The hosts record the draft with their own pinned prompts.
         prompt = stage_prompt(stage, materials, tools, story)
         prompt_versions[stage] = prompt.version
-        if stage == "fact-review":
-            source_variants[stage] = pin_source_instructions(stage, materials.format, prompt.body)
         templates[stage] = prompt.body
     recording_roles = ()
     if command.recording is not None:
@@ -153,7 +148,6 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         materials_hash=materials_hash(payload),
         prompt_refs=prompts,
         **{research_runtime.KEY: research_runtime.pin()},
-        **({SOURCE_INSTRUCTIONS_KEY: source_variants} if source_variants else {}),
         anchor_repair_instructions=asdict(behavior.instructions("anchor-repair", materials.format)),
         link_repair_instructions=asdict(behavior.instructions("reader-link-repair", materials.format)),
         response_schemas=schemas,

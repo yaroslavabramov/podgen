@@ -16,7 +16,6 @@ from podgen.runtime.models.research_window import checkpoint_request
 from podgen.runtime.requests import source_tool_contract as contract
 from podgen.writing.projections import role_payload
 from podgen.writing.prompts import research_runtime
-from podgen.writing.research_materials import fact_source_mode
 from tests.support.research_navigation_contract import _plan, _profile
 from tests.support.research_navigation_contract import research_materials as materials_fixture
 
@@ -154,20 +153,6 @@ def test_each_role_has_only_its_tools_across_concurrent_turns(current, materials
     assert current == frozen
     for stage in ("reader-review", "plan-qualifications", "plan-judgment", "plan-polish", "anchor-repair"):
         assert not contract.applies(stage, current)
-
-
-def test_source_only_keeps_multilingual_search_without_report_actions(current):
-    restricted = contract.source_only(current)
-    manifest = dict(
-        source_tool_contract=restricted,
-        stages=["fact-review"],
-        fact_review_input_mode=fact_source_mode.VERSION,
-    )
-    tools = by_name(contract.role_definitions(contract.from_manifest(manifest), "fact-review", "openai"))
-    assert set(tools) == fact_source_mode.ALLOWED_TOOLS | {"web_search"}
-    assert_search(tools, fact=True, reports=False)
-    for fragment in ("research_contents", "M identifier", "E/R", "read_material", "request_research"):
-        assert fragment not in json.dumps(tools)
 
 
 def test_recording_keeps_selected_text_without_offering_an_unavailable_tool(materials, current):

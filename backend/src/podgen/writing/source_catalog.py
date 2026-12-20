@@ -26,11 +26,8 @@ def _same_document(left, right):
 
 
 class SourceCatalog:
-    def __init__(self, materials, *, fact_input_mode=None):
-        from podgen.writing.research_materials.fact_source_mode import validate
-
+    def __init__(self, materials):
         self._execution = None
-        self.fact_input_mode = validate(fact_input_mode)
         self.documents = {}
         # Excerpts have exact offsets. A whole source has an open end until
         # the requested page needs its verified Unicode length.
@@ -42,8 +39,6 @@ class SourceCatalog:
         self._materials = materials
         from podgen.writing.research_materials.tools import initialize
 
-        if self.fact_input_mode is not None:
-            from podgen.writing.research_materials.fact_source_mode import initialize
         initialize(self, materials, Source)
 
         for admission in getattr(materials, "runtime_admissions", ()):
@@ -52,8 +47,6 @@ class SourceCatalog:
     def _include(self, admission):
         admission.check_identity()
         report = admission.catalog.get("kind") == "research_report"
-        if report and self.fact_input_mode is not None:
-            return
         target = self.supplemental_reports if report else self.documents
         import re
 

@@ -52,7 +52,7 @@ def test_dialogue_episode_plans_the_story_without_its_hosts(repo, scope, produce
             dict(label="ПАВЕЛ", function=story_planning.NARRATOR, speech_register="Conversational")
         ]
     review = next(b for b in planning if b["metadata"]["podgen_stage"] == "plan-review")
-    assert composition.body("plan-review", "solo", sources="research") in review["instructions"]
+    assert composition.body("plan-review", "solo") in review["instructions"]
     assert composition.read("dialogue.md") not in review["instructions"]
 
     teller = next(b for b in studio.requests if b["metadata"].get("podgen_recording_role") == TELLER)

@@ -7,7 +7,7 @@ revises the resulting conversation.
 
 - `current/<role>.md` contains each role's instructions. `composition.py`
   expands `{{include:file.md}}`, `{{section name}}…{{endsection}}` blocks
-  and `{{if sources=…}}` variants. Recording prompts and dedicated plan
+  and `{{if format=…}}` variants. Recording prompts and dedicated plan
   readings are read as complete files.
 - `current/text/<name>.md` contains field descriptions, tool wording, cast
   defaults, conversation cues and the voice preview text. Read a named block with

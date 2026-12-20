@@ -35,9 +35,6 @@ from podgen.writing import prompt_cache
 from podgen.writing.model_references import CATALOG_KEY, run_references
 from podgen.writing.reading_audit.registry import admitted_model
 from podgen.writing.reading_views import reading_audience
-from podgen.writing.research_materials.fact_source_mode import (
-    for_request as source_variant_for_request,
-)
 from podgen.writing.revision.context import from_manifest as revision_context_from_manifest
 from podgen.writing.roles import WriteOutput
 
@@ -173,7 +170,6 @@ class Commission:
             reference_catalog=self.references,
             prompt_cache_layout=prompt_cache.from_manifest(manifest),
             source_tool_contract=contract,
-            source_instruction_variant=source_variant_for_request(manifest, source.stage),
             messages_tool_policy=tool_policy(manifest, source.stage),
             reader_response_transport=reader_transport.for_stage(manifest, source.stage),
             revision_context_contract=revision_context_from_manifest(manifest),

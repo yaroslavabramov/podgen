@@ -6,8 +6,8 @@ from podgen.writing.prompts import load_role
 from podgen.writing.prompts.composition import read
 
 
-def instructions(role, format, *, sources="research"):
-    return load_role(role, format, sources=sources)
+def instructions(role, format):
+    return load_role(role, format)
 
 
 def craft(language):

@@ -12,7 +12,7 @@ from podgen.runtime.editorial.journal import WritingJournal
 from podgen.runtime.editorial.profiles import load_profile
 from podgen.runtime.models.tool_result_publication import prepare_result
 from podgen.runtime.requests.source_tool_contract import from_manifest
-from podgen.writing.research_materials.fact_navigation import history_enabled as navigation_enabled
+from podgen.writing.research_materials.fact_navigation import enabled as navigation_enabled
 
 from .source_result_evidence import FAILURE, VERSION, load
 from .source_result_replay import existing

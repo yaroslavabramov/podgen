@@ -31,11 +31,11 @@ def test_planner_and_revision_have_no_implicit_format_or_common_dependencies(mon
 
 def test_only_first_research_plan_explores_alternatives_before_choosing_the_story():
     brief, exploration, evidence, task, selection = (
-        composition.render(f"planner.md#{section}", sources="research")
+        composition.render(f"planner.md#{section}")
         for section in ("brief", "exploration", "evidence", "task", "selection")
     )
-    initial = composition.body("plan", sources="research")
-    revision = composition.body("plan-revise", sources="research")
+    initial = composition.body("plan")
+    revision = composition.body("plan-revise")
     assert initial.startswith(brief + exploration + task)
     assert initial.count(exploration) == 1
     assert "request_research" in exploration

@@ -205,8 +205,6 @@ def admit(journal, command, source, recovery, *, stop_after_plan, max_elapsed_se
     if max_elapsed_seconds is not None and not existing:
         raise ContractError("elapsed_extension_requires_existing_run")
     manifest = journal.manifest(command.run_id) if existing else None
-    if manifest and ("fact_review_experiment" in manifest or "fact_scope_comparison" in manifest):
-        raise ContractError("standalone_fact_experiment_requires_its_runner")
     checkpoint = PlanningCheckpoint(command.run_id)
 
     # Validate one material set for this invocation, including on resume.

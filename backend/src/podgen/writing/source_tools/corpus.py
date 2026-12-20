@@ -10,8 +10,8 @@ from .reading import PAGE_CHARS, read_source
 
 
 class SourceCorpus(SourceCatalog):
-    def __init__(self, materials, *, retrieval=None, index=None, fact_input_mode=None, defer_indexing=False):
-        super().__init__(materials, fact_input_mode=fact_input_mode)
+    def __init__(self, materials, *, retrieval=None, index=None, defer_indexing=False):
+        super().__init__(materials)
         self.retrieval = None
         self.last_search_diagnostics = None
         if retrieval is not None:
@@ -92,8 +92,6 @@ class SourceCorpus(SourceCatalog):
             return result
 
     def _execute(self, name, arguments, *, read_id, max_read_chars, default_read_chars):
-        if self.fact_input_mode is not None and name not in {"search_sources", "read_source"}:
-            return dict(error="unknown_source_tool")
         self.last_search_diagnostics = None
         if name == "read_material" and self.research_materials is not None:
             from podgen.writing.research_materials.tools import read

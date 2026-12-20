@@ -8,11 +8,10 @@ from podgen.research.materials.report_contract import KEY as REPORT_DELIVERY_KEY
 from podgen.research.materials.report_contract import VERSION as REPORT_DELIVERY_VERSION
 from podgen.runtime.models import research_window, web_search
 from podgen.writing.model_policy import base_stage
-from podgen.writing.research_materials import fact_source_mode, tool_catalog
+from podgen.writing.research_materials import tool_catalog
 from podgen.writing.research_materials.fact_navigation import KEY as NAVIGATION_KEY
 from podgen.writing.research_materials.fact_navigation import VERSION as NAVIGATION_VERSION
 from podgen.writing.research_materials.fact_navigation import enabled as navigation_enabled
-from podgen.writing.research_materials.fact_navigation import history_enabled
 from podgen.writing.research_materials.runtime_tools import (
     REPORT_SELECTION_STAGES,
     ROLE_TOOL_KEY,
@@ -42,7 +41,7 @@ def batched(contract):
     return bool(contract) and contract.get(BATCH_KEY) == BATCH_VERSION
 
 
-def _research_tools(retrieval, *, sources_only=False):
+def _research_tools(retrieval):
     from podgen.runtime.models.research_history_view import VERSION as history_view
 
     tools = {
@@ -62,12 +61,8 @@ def _research_tools(retrieval, *, sources_only=False):
         "history_view": history_view,
     }
     tools.update(
-        tool_catalog.declarations(
-            policy=retrieval.get("retrieval_policy"), reports=not sources_only, batched=True
-        )
+        tool_catalog.declarations(policy=retrieval.get("retrieval_policy"), reports=True, batched=True)
     )
-    if sources_only:
-        tools[fact_source_mode.KEY] = fact_source_mode.VERSION
     return tools
 
 
@@ -88,13 +83,7 @@ def from_manifest(manifest):
 
     if value.get("retrieval") not in streaming_profiles():
         raise ContractError("unsupported_durable_source_tool_contract")
-    restricted = fact_source_mode.KEY in value
-    if restricted and (
-        manifest.get(fact_source_mode.KEY) != fact_source_mode.VERSION
-        or manifest.get("stages") != ["fact-review"]
-    ):
-        raise ContractError("invalid_fact_review_input_mode")
-    expected = _research_tools(value["retrieval"], sources_only=restricted)
+    expected = _research_tools(value["retrieval"])
     if value.get("web_search_definition") != expected["web_search_definition"] or value.get(
         "fact_request_research"
     ) != expected.get("fact_request_research"):
@@ -164,17 +153,12 @@ def quick_search(contract, stage, provider):
     return provider == "openai" and anchored_research(contract, stage)
 
 
-def source_only(contract):
-    """Derive an independent experiment contract. Never edit a bound request's tools."""
-    return _research_tools(deepcopy(contract["retrieval"]), sources_only=True)
-
-
 def role_definitions(contract, stage, provider):
     fact = anchored_research(contract, stage)
     replacements = {}
     if fact:
         replacements["request_research"] = contract["fact_request_research"]
-        if history_enabled(contract, stage):
+        if navigation_enabled(contract, stage):
             replacements["search_sources"] = contract["fact_search_sources"]
     result = deepcopy(
         [

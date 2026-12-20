@@ -11,6 +11,6 @@ class RoleInstructions:
     body: str
 
 
-def load_role(role, format="solo", *, sources="research"):
-    text = composition.body(role, format, sources=sources)
+def load_role(role, format="solo"):
+    text = composition.body(role, format)
     return RoleInstructions(composition.identity(role, text), text)

@@ -176,15 +176,12 @@ def test_rewrite_guidance_follows_the_actual_offer_even_with_the_same_pinned_for
     assert "reply_to" not in whole and "shortfall" not in whole
 
 
-@pytest.mark.parametrize("sources", ["sources", "research"])
-def test_only_dialogue_reviews_receive_exchange_instructions(sources):
+def test_only_dialogue_reviews_receive_exchange_instructions():
     for role, marker in [
         ("reader-review", "revision_scope.dependent_passages"),
         ("fact-review", "revision_scope.dependent_passages"),
         ("fact-verification", "revision_scope.dependent_passages"),
         ("revision-verification", "every J check"),
     ]:
-        if sources == "sources" and role != "fact-review":
-            continue
-        assert marker in load_role(role, "dialogue", sources=sources).body
-        assert marker not in load_role(role, "solo", sources=sources).body
+        assert marker in load_role(role, "dialogue").body
+        assert marker not in load_role(role, "solo").body

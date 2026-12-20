@@ -109,7 +109,6 @@ def compile_reading_request(
     expansion_instructions=None,
     prompt_cache_layout=None,
     source_tool_contract=None,
-    source_instruction_variant=None,
     messages_tool_policy=None,
     reader_response_transport=None,
     **inputs,
@@ -198,7 +197,6 @@ def compile_reading_request(
         messages_tool_policy=messages_tool_policy,
     )
     from podgen.runtime.models.reader_transport import compile_body
-    from podgen.writing.research_materials.fact_source_mode import KEY, request
 
     body = bind(
         compile_body(body, stage, profile, reader_response_transport), stage, profile, source_tool_contract
@@ -211,8 +209,4 @@ def compile_reading_request(
         tools = revision_tools or definitions(materials.speaker_labels)
         body["tools"] = [*body.get("tools", []), *(tool for tool in tools if tool["name"] in allowed)]
         body["tool_choice"] = "auto"
-    return request(
-        body,
-        (source_tool_contract or {}).get(KEY),
-        source_instruction_variant=source_instruction_variant,
-    )
+    return body

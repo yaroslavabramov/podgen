@@ -114,10 +114,6 @@ M identifier from research_contents or a next reference returned by read_materia
 {{section ReadMaterial.context}}
 Also read separately labelled report context around the returned page. This does not select adjacent materials for the writer.
 {{endsection}}
-{{section support_labels.sources_only}}
-Return [] because no report material is supplied. Factual support remains in source_read_ids and the audit source_refs.
-{{endsection}}
-
 {{section notice}}
 A hosted web action failed or was incomplete. Continue this assessment using the available evidence or inspect another source.
 {{endsection}}
@@ -135,8 +131,4 @@ List archived results and conversation segments by kind and index. Original {rec
 
 {{section read_work_history}}
 Reopen messages, actions, working notes and results by kind and index from list_work_history. Transport metadata is omitted. Reopening creates no new {receipts} receipt.
-{{endsection}}
-
-{{section source_read_ids.sources_only}}
-Exact E aliases supporting the finding and correction. Leave empty only if the supplied evidence suffices.
 {{endsection}}

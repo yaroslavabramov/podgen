@@ -38,12 +38,12 @@ def read(path):
     return text
 
 
-def render(path, *, format="solo", sources="research", **options):
+def render(path, *, format="solo", **options):
     from .markdown import render as compose
 
-    if format not in ("solo", "dialogue") or sources not in ("research", "sources"):
+    if format not in ("solo", "dialogue"):
         raise ContractError("unsupported_writing_prompt_context")
-    context = dict(format=format, sources=sources, sectioned=format == "solo" and sources == "research")
+    context = dict(format=format, sectioned=format == "solo")
     return compose(path, dict(context, **options), read)
 
 
@@ -52,9 +52,7 @@ def identity(role, body):
     return prefix + "/sha256:" + hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
-def body(role, format="solo", *, sources="research"):
+def body(role, format="solo"):
     if role not in ROLES:
         raise ValueError("unknown_writing_prompt_role")
-    if sources == "sources" and role != "fact-review":
-        raise ContractError("unsupported_source_only_prompt_role")
-    return render(ROLES[role] + ".md", format=format, sources=sources)
+    return render(ROLES[role] + ".md", format=format)

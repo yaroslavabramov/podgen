@@ -43,10 +43,7 @@ def _render_text(text, context, include):
         key, equal, value = expression.partition("=")
         if key not in context:
             raise ContractError("unknown_writing_prompt_condition")
-        if equal and value not in {
-            "sources": ("research", "sources"),
-            "format": ("solo", "dialogue"),
-        }.get(key, ()):
+        if equal and value not in {"format": ("solo", "dialogue")}.get(key, ()):
             raise ContractError("unknown_writing_prompt_condition_value")
         if not equal and not isinstance(context[key], bool):
             raise ContractError("unknown_writing_prompt_condition_value")

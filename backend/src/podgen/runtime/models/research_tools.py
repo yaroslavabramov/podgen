@@ -60,13 +60,6 @@ class ResearchTools:
 
     def execute(self, name, args, *, read_id, source_guard=None, **options):
         self.last_search_delivery = None
-        if getattr(self.corpus, "fact_input_mode", None) is not None:
-            from podgen.writing.research_materials.fact_source_mode import ALLOWED_TOOLS
-
-            if name not in ALLOWED_TOOLS:
-                if source_guard is not None:
-                    source_guard()
-                return dict(error="unknown_source_tool")
         index = int(read_id[1:]) - 1
         if name in {"request_source", "request_research"}:
             resolver = self.corpus.material_resolver
