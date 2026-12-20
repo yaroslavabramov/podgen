@@ -25,7 +25,7 @@ def head(repo, project, run_id):
                    FROM (SELECT k AS metric,sum(v::bigint) AS total
                      FROM writing_usage u CROSS JOIN LATERAL jsonb_each_text(u.amounts) f(k,v)
                      WHERE u.project_id=:p AND u.run_id=:r GROUP BY k) totals) AS accounting
-            FROM evaluation_writing_runs w
+            FROM writing_runs w
             CROSS JOIN ({member_sql(repo, project)}) m
             LEFT JOIN LATERAL (SELECT * FROM execution_entries
                 WHERE project_id=w.project_id AND run_id=w.run_id ORDER BY revision DESC LIMIT 1) e ON true

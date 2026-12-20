@@ -73,7 +73,7 @@ def recover(repo, project, run_id, *, stage, invocation_id, call_id):
         # The material cache is a generic immutable owner. Its entire closure,
         # including unavailable acquisitions, must be admitted before publication.
         journal.execution.prepare(run_id)
-        journal.execution.prepare(run_id, evaluation=[evidence.request_ref, evidence.result_ref])
+        journal.execution.prepare(run_id, inputs=[evidence.request_ref, evidence.result_ref])
         phase, result_ref = prepare_result(journal, evidence.root, evidence.call, evidence.result)
         request_ref = phase.record(
             dict(

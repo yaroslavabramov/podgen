@@ -90,7 +90,7 @@ def test_full_private_submit_tool_cold_resume_and_semantic_completion(repo, scop
 
     assert rows(fresh, restored)[0]["status"] == "response_completed"
     payload = dict(
-        contract="writing-evaluation-output-v1",
+        contract="writing-output/1",
         run_id=str(root["run_id"]),
         stage="draft",
         invocation_id=str(root["invocation_id"]),

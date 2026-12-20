@@ -137,8 +137,6 @@ def apply(journal, proposal_ids, *, parent_subject=None):
             joins=joins,
             auditions=auditions,
             error_source="human",
-            listening_status="not_reviewed",
-            production_ready=False,
         )
         journal.put(key, result)
         return journal.ref(key).model_dump(mode="json")

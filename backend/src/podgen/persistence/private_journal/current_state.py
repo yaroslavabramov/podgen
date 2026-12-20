@@ -56,10 +56,10 @@ def _descriptors(repo, tx, project, run_id, selection, *, owned, **params):
             f"""WITH selected AS MATERIALIZED ({selection}),
         authorized AS MATERIALIZED (
             SELECT m.role AS reader_role
-            FROM evaluation_writing_runs w
+            FROM writing_runs w
             CROSS JOIN ({member_sql(repo, project)}) m
             WHERE w.project_id=:p AND w.run_id=:r AND (NOT :owned OR w.actor_id=:actor)
-              AND m.role=ANY(:evaluation_roles)
+              AND m.role=ANY(:private_roles)
         )
         SELECT d.descriptor,a.* FROM authorized a LEFT JOIN selected d ON true""",
             **live.principal(repo, project),

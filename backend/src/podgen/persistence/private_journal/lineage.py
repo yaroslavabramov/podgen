@@ -13,7 +13,7 @@ def lineage(tx, project, run_id):
     while pending:
         row = one(
             tx,
-            """SELECT r.payload FROM evaluation_writing_runs w
+            """SELECT r.payload FROM writing_runs w
             JOIN runtime_records r ON r.project_id=w.project_id AND r.record_id=w.manifest_id
             WHERE w.project_id=:p AND w.run_id=:r""",
             p=project,

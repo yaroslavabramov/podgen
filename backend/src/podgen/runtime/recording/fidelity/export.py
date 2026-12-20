@@ -101,8 +101,6 @@ def export(journal, config, folder):
         checked_audio_variant=manifest["audio_variant"],
         checked_audio_sha256=manifest["audio_blob"]["sha256"],
         playback_audio_sha256=manifest["playback_audio_blob"]["sha256"],
-        audio_review_status="pending",
-        production_ready=False,
     )
     write_json(folder / "status.json", status)
     return status

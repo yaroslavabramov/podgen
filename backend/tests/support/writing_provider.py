@@ -1,4 +1,4 @@
-"""Shared writing evaluation test inputs and helpers."""
+"""Scripted model provider for writing tests."""
 
 import json
 

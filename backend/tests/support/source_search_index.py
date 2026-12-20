@@ -15,5 +15,5 @@ def writing_run(journal, ref):
     from tests.support.model_step_publication import create_run
 
     _, command, _ = create_run(journal.repo, (journal.project,))
-    journal.execution.prepare(command.run_id, evaluation=[ref])
+    journal.execution.prepare(command.run_id, inputs=[ref])
     return command.run_id

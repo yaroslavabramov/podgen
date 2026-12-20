@@ -80,7 +80,7 @@ def test_writing_runs_share_vectors_but_each_manifest_owns_its_pages(repo, scope
             query(
                 tx,
                 """SELECT count(*) FROM source_search_results r
-            JOIN evaluation_writing_runs w ON w.project_id=r.project_id AND w.manifest_id=r.shared_input_record_id
+            JOIN writing_runs w ON w.project_id=r.project_id AND w.manifest_id=r.shared_input_record_id
             WHERE r.project_id=:p""",
                 p=scope[0],
             ).scalar_one()

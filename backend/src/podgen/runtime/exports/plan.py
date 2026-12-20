@@ -1,4 +1,4 @@
-"""Compact readable evaluation plan; exact machine output remains in the adjacent JSON archives."""
+"""Compact readable plan; exact machine output remains in the adjacent JSON archives."""
 
 from podgen.persistence.database import one
 from podgen.persistence.read_authorization import read_connection
@@ -11,7 +11,6 @@ RU = {
     "unaccepted": "План-кандидат: редакционная проверка не пройдена",
     "research": "Для плана нужен материал",
     "accepted": "Редактор плана допустил эту версию к автору.",
-    "evaluation": "Оценочный кандидат; не является принятым производственным StoryPlan.",
     "story_selection": "Выбор рассказа",
     "first": "Первый замысел",
     "second": "Второй замысел",
@@ -71,7 +70,6 @@ EN = {key: key.replace("_", " ").capitalize() for key in RU} | {
     "unaccepted": "Plan candidate: planning review has not passed",
     "research": "Material needed for the plan",
     "accepted": "The plan editor cleared this version for writing.",
-    "evaluation": "Evaluation candidate; not an accepted production StoryPlan.",
     "seconds": "seconds",
     "change": "Intended change in understanding",
     "previous": "Transition from previous act",
@@ -98,7 +96,7 @@ def render_plan(candidate, review, accepted, language, *, material_titles=None):
         if blocked or plan is None
         else labels["unaccepted"]
     )
-    lines = ["# " + title, "", labels["accepted"] if accepted else labels["unaccepted"], labels["evaluation"]]
+    lines = ["# " + title, "", labels["accepted"] if accepted else labels["unaccepted"]]
 
     def section(key):
         lines.extend(["", "## " + labels[key]])

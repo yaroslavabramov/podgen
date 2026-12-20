@@ -18,7 +18,7 @@ GRANT SELECT ON
   revision_links, artifact_blobs, blobs, media_block_hashes,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   semantic_execution_links, episode_production_runs, episode_production_events,
-  episode_milestones, hosted_research_heads, evaluation_writing_runs,
+  episode_milestones, hosted_research_heads, writing_runs,
   execution_entries, writing_usage, execution_attempt_states, execution_step_states,
   writing_inputs,
   web_workspaces, web_episodes, web_commands, web_auditions,
@@ -67,10 +67,10 @@ GRANT INSERT ON web_security_events TO podgen_api, podgen_operator;
 -- Generation has no browser credentials, subject identifiers or membership management.
 GRANT INSERT ON blobs, artifact_blobs, media_block_hashes, runtime_records, runtime_links,
   runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, semantic_execution_links,
-  hosted_research_heads, evaluation_writing_runs, execution_entries, writing_usage,
+  hosted_research_heads, writing_runs, execution_entries, writing_usage,
   execution_objects, writing_records, execution_attempt_states, execution_step_states,
   writing_inputs TO podgen_worker;
-GRANT UPDATE ON hosted_research_heads, evaluation_writing_runs, writing_usage, execution_attempt_states,
+GRANT UPDATE ON hosted_research_heads, writing_runs, writing_usage, execution_attempt_states,
   execution_step_states TO podgen_worker;
 GRANT SELECT, INSERT ON source_search_documents, source_search_document_chunks,
   source_search_results TO podgen_worker;
@@ -88,7 +88,7 @@ GRANT SELECT ON web_voice_samples TO podgen_operator;
 -- Optional offline sample preparation uses its own trusted credential. No browser,
 -- queue, customer account, credit or provider billing privileges are required.
 GRANT SELECT (project_id) ON web_workspaces TO podgen_catalog;
-GRANT SELECT (project_id,run_id,actor_id) ON evaluation_writing_runs TO podgen_catalog;
+GRANT SELECT (project_id,run_id,actor_id) ON writing_runs TO podgen_catalog;
 GRANT SELECT ON projects, project_members, blobs, media_block_hashes,
   runtime_records, runtime_artifact_refs, runtime_blob_refs, runtime_runtime_refs, runtime_links,
   semantic_execution_links,

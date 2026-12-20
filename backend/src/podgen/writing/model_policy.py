@@ -27,7 +27,7 @@ def validate_profile(profile: ModelProfile, stage):
         or profile.structured_output_mode != "json_schema"
         or profile.fallback_profile_refs
     ):
-        raise ContractError("unsupported_evaluation_profile")
+        raise ContractError("unsupported_writing_profile")
     if profile.output_limit >= profile.context_limit:
         raise ContractError("profile_output_exceeds_context")
     if profile.model_revision_or_alias == "gpt-5.4-2026-03-05" and (

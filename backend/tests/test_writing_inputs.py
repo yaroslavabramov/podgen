@@ -53,12 +53,12 @@ def test_concurrent_additions_keep_both_inputs_and_retry_without_duplicates(priv
 
     def add(ref):
         ready.wait(timeout=5)
-        return bind(repo, project, command.run_id, evaluation=[ref])
+        return bind(repo, project, command.run_id, inputs=[ref])
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         inputs = dict(zip(pool.map(add, refs), refs, strict=True))
     assert len(inputs) == 2
-    assert bind(repo, project, command.run_id, evaluation=refs) == max(inputs)
+    assert bind(repo, project, command.run_id, inputs=refs) == max(inputs)
     with repo.database.read_transaction() as tx:
         rows = query(
             tx,

@@ -30,7 +30,7 @@ def prepare_private(repo, project):
         reviewer_profile_ref=profile,
     )
     journal.create_run(run, dict(command=command_payload(run)))
-    bound = bind(repo, project, run.run_id, evaluation=[author])
+    bound = bind(repo, project, run.run_id, inputs=[author])
     root = dict(run_id=run.run_id, invocation_id=uuid4())
     command = Step(
         run_id=root["run_id"],

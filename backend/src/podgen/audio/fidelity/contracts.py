@@ -59,8 +59,6 @@ class CandidateReportV7(Contract):
     localization_status: Literal["uncertain", "mapped"] = "uncertain"
     edit_distance_diagnostic: int = Field(ge=0)
     expected_token_count: int = Field(ge=0)
-    audio_review_status: Literal["pending"]
-    production_ready: Literal[False]
     decision: Literal["candidates_generated"]
     review_routing: Literal["fidelity-review-routing/3", "fidelity-review-routing-en/1"]
     alignment: AlignmentProvenance

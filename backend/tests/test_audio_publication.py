@@ -7,7 +7,7 @@ import pytest
 from podgen.persistence.database import one
 from podgen.runtime.recording import journal as storage
 from podgen.runtime.recording.attempts import OperationLedger, execute_sample, prefix
-from tests.support.audio_evaluation import Transport, fixture
+from tests.support.audio_render import Transport, fixture
 
 
 def test_processing_commit_rolls_back_as_a_unit_and_ack_loss_recovers_without_redelivery(
@@ -21,7 +21,7 @@ def test_processing_commit_rolls_back_as_a_unit_and_ack_loss_recovers_without_re
     transport = Transport()
     key = prefix(cell["cell_id"], 1)
     outputs = [key + suffix for suffix in (":decoded", ":result")]
-    append = storage.append_evaluation_batch
+    append = storage.append_private_batch
     derived = []
 
     def interrupt(repo, tx, project, records):
@@ -36,7 +36,7 @@ def test_processing_commit_rolls_back_as_a_unit_and_ack_loss_recovers_without_re
         return execute_sample(journal, manifest, cell, config, transport, operation_ledger=operation)
 
     with monkeypatch.context() as fault:
-        fault.setattr(storage, "append_evaluation_batch", interrupt)
+        fault.setattr(storage, "append_private_batch", interrupt)
         with pytest.raises(InterruptedError, match="before commit"):
             run()
     receipt = journal.get(key + ":receipt")

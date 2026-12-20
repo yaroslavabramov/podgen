@@ -1,4 +1,4 @@
-"""Shared audio evaluation test inputs and helpers."""
+"""Shared audio render test inputs and helpers."""
 
 from uuid import uuid4
 

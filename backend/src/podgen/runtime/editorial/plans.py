@@ -41,8 +41,6 @@ def record(journal, command, records, candidate, candidate_ref, review, review_r
         plan_review_ref=review_ref,
         executed_stages=list(records),
         decision="accept",
-        semantic_acceptance=False,
-        production_ready=False,
     )
     journal.record(proof, record_id=clearance_ref(command.run_id).record_id)
     return proof
@@ -225,7 +223,6 @@ def export_plan_ref(journal, run_id):
 
 
 def load_approved_plan(repo, project, shared_ref, packet, clearance):
-    # Only evaluation-capable actors may reuse evaluation-only clearances.
     scoped = repo
     journal = WritingJournal(scoped, project)
     with scoped.database.read_transaction() as tx:
@@ -335,8 +332,6 @@ def result(command, plan, totals):
         plan_review_ref=plan["plan_review_ref"],
         planning_clearance_ref=plan["planning_clearance_ref"],
         token_usage_or_reservation=totals,
-        semantic_acceptance=False,
-        production_ready=False,
     )
 
 

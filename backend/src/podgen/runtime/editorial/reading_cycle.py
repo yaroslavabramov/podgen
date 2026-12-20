@@ -131,8 +131,6 @@ def execute_reading_cycle(
                 output_refs=dict(records),
                 token_usage_or_reservation=dict(totals),
                 output=script,
-                semantic_acceptance=False,
-                production_ready=False,
             )
             if gap := decision.get("shortfall"):
                 outcome["shortfall"] = gap

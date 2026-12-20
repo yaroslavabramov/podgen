@@ -25,7 +25,7 @@ def selection(repo, project, command, references):
         )"""
     sql = f"""member AS MATERIALIZED ({member_sql(repo, project, pinned=True)}), basis AS (
         SELECT m.role AS member_role, {bound} AS bound
-        FROM evaluation_writing_runs r
+        FROM writing_runs r
         JOIN writing_inputs s USING(project_id,run_id)
         CROSS JOIN member m
         WHERE r.project_id=:p AND r.run_id=:r AND r.actor_id=:actor AND s.id=:last_input_id

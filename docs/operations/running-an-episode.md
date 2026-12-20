@@ -130,7 +130,7 @@ The playback frame map excludes padding from each source span. Recognition
 uses the new master, and retakes recalculate spacing from the new recordings.
 Existing checkpoints without a join policy keep their original timing.
 
-`assembled` means the master exists and acoustic review is pending. `production_ready` remains false until the product’s release requirements have been satisfied.
+`assembled` means the master exists and still needs the user's listening decision.
 
 ## Assembled audio verification
 

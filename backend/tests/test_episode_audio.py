@@ -117,7 +117,6 @@ def test_full_native_render_has_more_than_two_parts_and_exact_assembly_coverage(
     assert assembled["pcm_assembly"]["inserted_silence"]
     assert assembled["frame_map"][1]["master_start_frame"] > assembled["frame_map"][0]["master_end_frame"]
     assert assembled["coverage"]["full_script"] and assembled["coverage"]["utterances"] == 32
-    assert not assembled["production_ready"] and assembled["acoustic_verdict"] == "pending"
     assert assembled["pcm_assembly"]["tempo_changed"] is False
     assert runner.run() == result and len(speech.calls) == len(assembled["frame_map"])
 

@@ -38,7 +38,7 @@ class FidelityConfigBase(Contract):
 
 
 class FidelityConfigV2(FidelityConfigBase):
-    contract: Literal["audio-fidelity-evaluation/2"] = "audio-fidelity-evaluation/2"
+    contract: Literal["audio-fidelity-audit/2"] = "audio-fidelity-audit/2"
     subject: AudioSubject
 
     @property
@@ -53,7 +53,7 @@ class FidelityConfigV2(FidelityConfigBase):
 class FidelityConfigV3(FidelityConfigV2):
     """An audit whose deliveries reserve their duration-based cost against one render budget."""
 
-    contract: Literal["audio-fidelity-evaluation/3"] = "audio-fidelity-evaluation/3"
+    contract: Literal["audio-fidelity-audit/3"] = "audio-fidelity-audit/3"
     delivery_budget_ref: RuntimeRef
 
 

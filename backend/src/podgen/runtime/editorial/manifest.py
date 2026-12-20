@@ -48,7 +48,7 @@ from podgen.writing.revision.context import KEY as REVISION_CONTEXT_KEY
 def publish_prompts(repo, command, templates, versions, recording_roles):
     producer = CodeProducer(
         kind="code",
-        component="whole-episode-evaluation",
+        component="writing-run",
         build_id=COMPILER_VERSION,
         operation_id=command.run_id,
     )
@@ -129,7 +129,7 @@ def create_manifest(repo, generation, command, journal, materials, *, assignment
         json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
     )
     manifest = dict(
-        contract="writing-evaluation-run-v1",
+        contract="writing-run/1",
         output_language=materials.output_language,
         reading_audience=reading_audience(materials.packet.assignment),
         stages=list(roles),

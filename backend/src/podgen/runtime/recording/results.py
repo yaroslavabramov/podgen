@@ -88,7 +88,6 @@ def process_result(
                 cost=_cost(profile, audio, response),
                 receipt_ref=receipt_ref,
                 decoded_ref=journal.ref(output_key + ":decoded").model_dump(mode="json"),
-                production_ready=False,
             )
         return records
 

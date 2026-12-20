@@ -93,7 +93,7 @@ def test_resume_never_submits_a_second_reader_generation(repo, scope, result):
             with reopened.lock(command.run_id):
                 if result == "completed":
                     with (
-                        pytest.raises(Conflict, match="evaluation_run_busy"),
+                        pytest.raises(Conflict, match="writing_run_busy"),
                         WritingJournal(repo, project).lock(command.run_id),
                     ):
                         pytest.fail("A second worker took the same run")

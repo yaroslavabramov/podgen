@@ -19,7 +19,7 @@ from .stages import export_stages
 def _claim_directory(directory, project, run_id):
     directory.mkdir(parents=True, exist_ok=True)
     marker = directory / ".podgen-writing-export.json"
-    expected = dict(contract="writing-evaluation-export-v1", project_id=str(project), run_id=str(run_id))
+    expected = dict(contract="writing-export/1", project_id=str(project), run_id=str(run_id))
     if marker.is_symlink() or directory.is_symlink():
         raise Conflict("unsafe_export_directory")
     if marker.exists():
@@ -63,8 +63,6 @@ def _render(journal, row, directory, archive):
         case_id=manifest["command"]["case_id"],
         status=row["status"],
         failure_code=row["failure_code"],
-        semantic_acceptance=False,
-        production_ready=False,
         invocations={},
         additional_conditions=[],
         input_tokens=0,

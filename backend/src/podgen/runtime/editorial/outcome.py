@@ -7,7 +7,7 @@ from podgen.domain.errors import AccessDenied, Conflict
 from podgen.persistence.archive_authorization import archive_write
 from podgen.persistence.database import one
 from podgen.persistence.read_authorization import read_connection
-from podgen.persistence.runtime_publication import append_evaluation_batch
+from podgen.persistence.runtime_publication import append_private_batch
 from podgen.runtime.editorial.contracts import run_manifest_ref
 from podgen.runtime.editorial.workflow import (
     combine,
@@ -36,8 +36,6 @@ def outcome_result(outcome, command):
         final_script_ref=outcome["script_ref"],
         outcome_ref=outcome_ref(command.run_id).model_dump(mode="json"),
         token_usage_or_reservation=outcome["token_usage_or_reservation"],
-        semantic_acceptance=False,
-        production_ready=False,
     )
     return result
 
@@ -58,7 +56,7 @@ def complete(journal, run_id, manifest, outcome, terminal_round):
     archive_write(
         journal.repo,
         journal.project,
-        lambda tx: append_evaluation_batch(journal.repo, tx, journal.project, records),
+        lambda tx: append_private_batch(journal.repo, tx, journal.project, records),
     )
     return ValidatedOutcome(run_id, outcome, manifest.get("output_language", "ru"))
 
@@ -71,7 +69,7 @@ def read_descriptor(journal, run_id, *, outcome=None):
         journal.authorize(tx)
         row = one(
             tx,
-            """SELECT w.actor_id,w.manifest_id,r.record_id FROM evaluation_writing_runs w
+            """SELECT w.actor_id,w.manifest_id,r.record_id FROM writing_runs w
              LEFT JOIN runtime_records r ON r.project_id=w.project_id AND r.record_id=:record
              WHERE w.project_id=:project AND w.run_id=:run""",
             project=journal.project,

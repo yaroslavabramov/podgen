@@ -1,1 +1,1 @@
-"""Shared execution ports and evaluation adapters."""
+"""Writing, recording and model execution."""

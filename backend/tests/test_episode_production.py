@@ -59,15 +59,14 @@ def test_real_topic_to_native_reviews_audio_assembly_and_idempotent_export(
         "reader-review-1",
         "fact-review-1",
     } == set(stages)
-    assert status(result)["production_ready"] is False
     before = (len(hosted.calls), len(models.requests), len(speech.calls), result["epoch"], result["revision"])
     assert runner.run() == result
     assert runner.journal.request("running") == result
     assert runner.journal.request("paused") == result
     exported = export(runner.journal, tmp_path / "episode")
-    assert exported["state"] == "assembled" and exported["acoustic_review"] == "pending"
+    assert exported["state"] == "assembled"
     assert (tmp_path / "episode/audio/master.wav").stat().st_size > 1000
-    assert json.loads((tmp_path / "episode/status.json").read_text())["production_ready"] is False
+    assert json.loads((tmp_path / "episode/status.json").read_text())["state"] == "assembled"
     assert before == (
         len(hosted.calls),
         len(models.requests),

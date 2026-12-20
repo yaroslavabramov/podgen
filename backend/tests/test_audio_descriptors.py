@@ -5,7 +5,7 @@ from copy import deepcopy
 import pytest
 
 from podgen.runtime.recording.attempts import OperationLedger, execute_sample, prefix
-from tests.support.audio_evaluation import Transport, prepared
+from tests.support.audio_render import Transport, prepared
 
 
 def test_success_transfers_result_and_charge_without_rereading_receipt_or_history(monkeypatch):

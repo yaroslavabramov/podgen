@@ -121,7 +121,6 @@ def _draft(master, config, versions):
         render_policy="source_global_gain_capped_to_parent_true_peak_no_fades",
         boundary_precision="recognizer_hypothesis_or_exact_prior_replacement_group",
         tool_versions=versions,
-        production_ready=False,
     )
     if finding is not None:
         value["finding"] = finding

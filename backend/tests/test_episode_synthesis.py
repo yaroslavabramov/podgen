@@ -11,7 +11,7 @@ from podgen.domain.errors import ContractError
 from podgen.episodes.production.synthesis import synthesize
 from podgen.runtime.recording.accounting import OperationLedger
 from podgen.runtime.recording.sample_delivery import prefix
-from tests.support.audio_evaluation import Transport, prepared
+from tests.support.audio_render import Transport, prepared
 
 
 def parts(monkeypatch):

@@ -6,7 +6,7 @@ from podgen.domain.source_tools import SEARCH_ACTIONS
 
 def bind_material_result(journal, root, name, result):
     if name in ("request_source", "request_research"):
-        journal.execution.prepare(root["run_id"], evaluation=[ref for _, _, ref in walk_values(result)])
+        journal.execution.prepare(root["run_id"], inputs=[ref for _, _, ref in walk_values(result)])
 
 
 def prepare_result(

@@ -216,7 +216,7 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             manifest,
         )
         record = dict(
-            contract="writing-evaluation-output-v1",
+            contract="writing-output/1",
             run_id=str(command.run_id),
             stage="draft",
             invocation_id=str(root["invocation_id"]),
@@ -231,8 +231,6 @@ def execute_recording(*, journal, gateway, generation, command, manifest, materi
             spoken_view=script_view(root["invocation_id"], output, None),
             accepted_plan_ref=own_plan["accepted_plan_ref"] if own_plan is not None else None,
             recording=dict(contract=spec.contract, hosts_revision_id=str(spec.hosts.revision_id)),
-            semantic_acceptance=False,
-            production_ready=False,
         )
         root = journal.complete(record, response=response)
     else:

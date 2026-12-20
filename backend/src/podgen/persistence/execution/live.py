@@ -10,7 +10,7 @@ def authorize(repo, tx, project, last_input_id):
 def principal(repo, project):
     from podgen.persistence.project_access import PRIVATE_ROLES
 
-    return dict(p=project, actor=repo.actor_id, evaluation_roles=list(PRIVATE_ROLES))
+    return dict(p=project, actor=repo.actor_id, private_roles=list(PRIVATE_ROLES))
 
 
 def authorize_many(repo, tx, project, requests):

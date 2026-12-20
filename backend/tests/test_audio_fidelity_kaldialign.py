@@ -8,8 +8,8 @@ from podgen.audio.fidelity.contracts import CandidateReportV7
 from podgen.audio.fidelity.tokens import expected_tokens, tokens
 from podgen.runtime.recording.fidelity.processing import revisions
 from podgen.runtime.recording.fidelity.service import reprocess, run
+from tests.support.audio_fidelity import ASR, setup
 from tests.support.audio_fidelity_candidates import recognition, report
-from tests.support.audio_fidelity_evaluation import ASR, setup
 
 
 @pytest.mark.parametrize(

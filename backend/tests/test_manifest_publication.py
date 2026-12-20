@@ -24,7 +24,7 @@ def test_roles_sharing_a_profile_still_require_each_permission(repo, scope):
 
     event.listen(repo.database.engine, "begin", opened)
     try:
-        with pytest.raises(ContractError, match="unsupported_evaluation_profile"):
+        with pytest.raises(ContractError, match="unsupported_writing_profile"):
             load_profiles(generation, project, {"draft": ref, "revise-1": ref, "fact-review": ref})
     finally:
         event.remove(repo.database.engine, "begin", opened)

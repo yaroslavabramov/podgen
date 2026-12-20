@@ -260,7 +260,7 @@ def execute_planning_stage(
             stage, reply, command, manifest, materials, references, candidate, editorial_inputs
         )
         record = dict(
-            contract="writing-evaluation-output-v1",
+            contract="writing-output/1",
             run_id=str(command.run_id),
             stage=stage,
             invocation_id=str(invocation["invocation_id"]),
@@ -274,8 +274,6 @@ def execute_planning_stage(
             candidate_id=str(uuid5(invocation["invocation_id"], "plan-candidate"))
             if stage in ("plan", "plan-revise", POLISH)
             else None,
-            semantic_acceptance=False,
-            production_ready=False,
         )
         if dependencies:
             record["review_dependencies"] = dependencies

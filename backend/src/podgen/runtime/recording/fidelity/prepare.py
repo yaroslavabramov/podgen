@@ -69,7 +69,6 @@ def prepare_delivery(journal, config):
             usd=str(estimated),
             price=config.price.model_dump(mode="json"),
         ),
-        production_ready=False,
     )
     # The multipart boundary belongs to the request. Store the wire body as opaque bytes.
     files = {

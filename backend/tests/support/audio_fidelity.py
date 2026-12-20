@@ -1,4 +1,4 @@
-"""Shared audio fidelity evaluation test inputs and helpers."""
+"""Shared audio fidelity test inputs and helpers."""
 
 import json
 from uuid import uuid4
@@ -8,8 +8,8 @@ from podgen.audio.http import HttpReceipt
 from podgen.runtime.recording.attempts import execute
 from podgen.runtime.recording.attempts import prefix as sample_prefix
 from podgen.runtime.recording.fidelity.contracts import FidelityConfigV2
-from tests.support.audio_evaluation import Transport as SpeechTransport
-from tests.support.audio_evaluation import fixture
+from tests.support.audio_render import Transport as SpeechTransport
+from tests.support.audio_render import fixture
 
 
 def setup(monkeypatch):

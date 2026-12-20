@@ -9,7 +9,7 @@ def run_access(repo, tx, project, run_id, *, write=False):
     role = repo.authorize_project(tx, project, write=write)
     row = one(
         tx,
-        "SELECT actor_id FROM evaluation_writing_runs WHERE project_id=:p AND run_id=:r",
+        "SELECT actor_id FROM writing_runs WHERE project_id=:p AND run_id=:r",
         p=project,
         r=run_id,
     )

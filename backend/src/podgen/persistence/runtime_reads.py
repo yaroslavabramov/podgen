@@ -28,10 +28,10 @@ def authorize_many(repo, project, references):
         require_in_snapshot(repo, tx, project, references)
 
 
-def read_many(repo, project, references, *, existing_only=False, evaluation=False):
+def read_many(repo, project, references, *, existing_only=False, private=False):
     if not existing_only and len(references) > 64:
         raise ContractError("runtime_read_batch_too_large")
-    if not references and not existing_only and not evaluation:
+    if not references and not existing_only and not private:
         return {}
     with read_connection(repo) as tx:
         if not references:
@@ -41,7 +41,7 @@ def read_many(repo, project, references, *, existing_only=False, evaluation=Fals
             batch = references[offset : offset + 64]
             checked = require_in_snapshot(repo, tx, project, batch, existing_only=existing_only)
             selected.update((ref.record_id, ref) for ref in checked)
-        if evaluation:
+        if private:
             # Use the role already returned with the root metadata in this snapshot.
             from .project_access import require_private
 

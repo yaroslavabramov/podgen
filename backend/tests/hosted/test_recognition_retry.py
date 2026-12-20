@@ -15,7 +15,7 @@ from podgen.web.worker import Worker
 from tests.episode_production_support import REPORT, ScriptRecognizer, Speech
 from tests.hosted_research_support import Provider, response
 from tests.research_material_provider import ResearchProvider
-from tests.support.audio_fidelity_evaluation import ASR, setup
+from tests.support.audio_fidelity import ASR, setup
 from tests.support.delivery import DeliveryDriver
 from tests.support.web_worker import expire, saved
 

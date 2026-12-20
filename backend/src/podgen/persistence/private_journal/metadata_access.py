@@ -32,7 +32,7 @@ def _load_run(repo, tx, project, run_id):
     row = one(
         tx,
         f"""SELECT r.*,m.role AS reader_role FROM ({member_sql(repo, project)}) m
-        LEFT JOIN evaluation_writing_runs r ON r.project_id=:p AND r.run_id=:r""",
+        LEFT JOIN writing_runs r ON r.project_id=:p AND r.run_id=:r""",
         p=project,
         r=run_id,
         actor=repo.actor_id,
@@ -101,7 +101,7 @@ def read_entries(repo, tx, project, columns, selector, **params):
             f"""SELECT {columns},w.actor_id AS run_actor,
         m.role AS reader_role
         FROM execution_entries e JOIN writing_records c USING(project_id,entry_id)
-        JOIN evaluation_writing_runs w USING(project_id,run_id)
+        JOIN writing_runs w USING(project_id,run_id)
         LEFT JOIN ({member_sql(repo, project)}) m ON true
         WHERE e.project_id=:p AND {selector}""",
             p=project,

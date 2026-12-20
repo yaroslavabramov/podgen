@@ -45,7 +45,6 @@ def process(journal, proposal, attempt_key, reason=None):
             provider_alignment=audio.alignment,
             cost=estimate(VoiceCandidate.model_validate(payload["profile"]), audio.usage, audio.usage_basis),
             receipt_ref=journal.ref(attempt_key + ":receipt").model_dump(mode="json"),
-            production_ready=False,
         )
         journal.put(key + ":result", result)
         return "synthesized"

@@ -41,7 +41,7 @@ def _public_inputs(repo, tx, project, run_id, refs):
     return set(refs) - {RuntimeRef(record_id=r["record_id"], record_kind=r["record_kind"]) for r in rows}
 
 
-def bind(repo, project, run_id, *, generation=(), evaluation=()):
+def bind(repo, project, run_id, *, generation=(), inputs=()):
     """The publication fence serializes admissions before PostgreSQL allocates IDs."""
 
     def acquire(tx):
@@ -50,7 +50,7 @@ def bind(repo, project, run_id, *, generation=(), evaluation=()):
             f"""WITH {locked_member(repo, project)}
             SELECT member.role,w.manifest_id,
                 (SELECT max(id) FROM writing_inputs WHERE project_id=:p AND run_id=:r) AS last_id
-            FROM member CROSS JOIN evaluation_writing_runs w
+            FROM member CROSS JOIN writing_runs w
             WHERE w.project_id=:p AND w.run_id=:r AND w.actor_id=:actor""",
             p=project,
             r=run_id,
@@ -65,7 +65,7 @@ def bind(repo, project, run_id, *, generation=(), evaluation=()):
         last = row["last_id"]
         if last is not None:
             authorize(repo, tx, project, last)
-        refs = _public_inputs(repo, tx, project, run_id, evaluation)
+        refs = _public_inputs(repo, tx, project, run_id, inputs)
         if not refs and not generation and last is None:
             refs = (RuntimeRef(record_kind="context_assembly", record_id=row["manifest_id"]),)
         roots = (*generation, *refs)

@@ -61,7 +61,7 @@ def _write(journal, assembly_id, manifest, result, target, folder):
     )
     status = dict(
         binding,
-        contract="audio-evaluation-assembly-export/1",
+        contract="audio-assembly-export/1",
         source_script_hash=result["source_script_hash"],
         parts=len(result["frame_map"]),
         sample_frames=result["metrics"]["sample_frames"],
@@ -69,8 +69,6 @@ def _write(journal, assembly_id, manifest, result, target, folder):
         duration_seconds=result["metrics"]["duration_seconds"],
         coverage=result["coverage"],
         normalization=result["normalization"],
-        acoustic_verdict="pending",
-        production_ready=False,
     )
     write_json(folder / "status.json", status)
     return status

@@ -52,7 +52,6 @@ def prepare(journal, config, *, samples=None, outcomes=()):
             basis="source_selections_and_complete_pcm_parts",
             spoken_word_fidelity="pending",
         ),
-        production_ready=False,
     )
 
     if config.join_policy == pauses.VERSION:

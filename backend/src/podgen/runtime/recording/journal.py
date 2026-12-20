@@ -10,7 +10,7 @@ from podgen.persistence.blob_batch import save_blobs
 from podgen.persistence.database import query
 from podgen.persistence.project_access import require_private
 from podgen.persistence.read_authorization import read_connection, read_operation
-from podgen.persistence.runtime_publication import MAX_RECORDS, append_evaluation_batch
+from podgen.persistence.runtime_publication import MAX_RECORDS, append_private_batch
 from podgen.persistence.runtime_reads import read_many
 from podgen.persistence.session_locks import session_locks
 
@@ -43,14 +43,14 @@ class AudioJournal:
     def read_many(self, refs):
         """Audio records are immutable runtime roots, never private writing aliases."""
         refs = tuple(refs)
-        values = read_many(self.repo, self.project, refs, evaluation=True)
+        values = read_many(self.repo, self.project, refs, private=True)
         return [values[ref] for ref in refs]
 
     def get_many(self, keys):
         references = tuple(self.ref(key) for key in keys)
         if len(references) > self.batch_size:
             raise ContractError("audio_read_batch_too_large")
-        found = read_many(self.repo, self.project, references, existing_only=True, evaluation=True)
+        found = read_many(self.repo, self.project, references, existing_only=True, private=True)
         return [found.get(ref) for ref in references]
 
     def record(self, value, *, ref=None):
@@ -72,7 +72,7 @@ class AudioJournal:
         def write(tx):
             records = [(self.ref(name), item, True) for name, item in preceding.items()]
             records.append((self.ref(key), value, False))
-            append_evaluation_batch(self.repo, tx, self.project, records)
+            append_private_batch(self.repo, tx, self.project, records)
             record_intent_insert(tx)
 
         archive_write(self.repo, self.project, write)
@@ -89,7 +89,7 @@ class AudioJournal:
 
     def _append(self, tx, entries):
         records = [(self.ref(key), value, True) for key, value in entries.items()]
-        append_evaluation_batch(self.repo, tx, self.project, records)
+        append_private_batch(self.repo, tx, self.project, records)
 
     def attempt_keys(self, cells):
         from .sample_delivery import prefix

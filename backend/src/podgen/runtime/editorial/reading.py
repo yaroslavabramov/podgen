@@ -241,8 +241,6 @@ class Commission:
             if revision
             else [],
             repair_choices=repair_choices,
-            semantic_acceptance=False,
-            production_ready=False,
         )
         if self.references is not None or audit_report is not None:
             record["wire_output"] = wire_output

@@ -1,4 +1,4 @@
-"""Import exact evaluation-approved speech with both final reviews and stable source IDs."""
+"""Import exact approved speech with both final reviews and stable source IDs."""
 
 from uuid import UUID, uuid5
 
@@ -22,7 +22,7 @@ def approved_source(journal, ref, outcomes):
             raise ContractError("audio_source_is_not_native_outcome")
         descriptor = read_descriptor(journal, run_id, outcome=result)
     if descriptor is None or descriptor.outcome["status"] != "keep":
-        raise ContractError("audio_source_not_evaluation_approved")
+        raise ContractError("audio_source_not_approved")
     if digest(descriptor.outcome["output"]) != descriptor.outcome["script_hash"]:
         raise ContractError("audio_source_script_hash_mismatch")
     return descriptor

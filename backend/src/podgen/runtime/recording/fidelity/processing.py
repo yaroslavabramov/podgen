@@ -133,8 +133,6 @@ def _result(journal, config, manifest, output_key, parsed, routing):
             playback_audio_sha256=manifest["playback_audio_blob"]["sha256"],
             playback_normalization=manifest["playback_normalization"],
         ),
-        audio_review_status="pending",
-        production_ready=False,
     )
 
 

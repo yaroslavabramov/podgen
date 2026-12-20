@@ -118,17 +118,17 @@ class OperationGuard:
             for assignment in journal.open_stages.values()
             for ref in (assignment.model, assignment.prompt)
         )
-        evaluation = [run_manifest_ref(self.run_id)]
+        inputs = [run_manifest_ref(self.run_id)]
         fixed = getattr(materials, "fixed_ref", None)
         if fixed is not None:
             # Accepted plan clearances are private to the editorial run.
-            (evaluation if fixed.record_kind == "tool_execution" else references).append(fixed)
+            (inputs if fixed.record_kind == "tool_execution" else references).append(fixed)
         self.store.admit_sources(
             self.run_id,
             getattr(materials, "runtime_admissions", ()),
             documents=materials.documents,
             generation=references,
-            evaluation=evaluation,
+            inputs=inputs,
         )
 
     def prepare_tool(self, store, run_id):

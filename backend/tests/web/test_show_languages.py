@@ -69,7 +69,7 @@ def test_english_verification_persists_validated_report_and_reuses_receipt(monke
     from podgen.audio.http import HttpReceipt
     from podgen.runtime.recording.fidelity.contracts import prefix
     from podgen.runtime.recording.fidelity.service import reprocess, run
-    from tests.support.audio_fidelity_evaluation import ASR, setup
+    from tests.support.audio_fidelity import ASR, setup
 
     journal, original = setup(monkeypatch)
     config = original.model_copy(update=dict(recognition=RecognitionProfile(language="en")))

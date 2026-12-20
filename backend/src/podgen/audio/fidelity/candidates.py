@@ -91,7 +91,5 @@ def generate(
             max(i2 - i1, j2 - j1) for tag, i1, i2, j1, j2 in opcodes if tag not in ("equal", "equivalent")
         ),
         expected_token_count=len(expected),
-        audio_review_status="pending",
-        production_ready=False,
         decision="candidates_generated",
     )

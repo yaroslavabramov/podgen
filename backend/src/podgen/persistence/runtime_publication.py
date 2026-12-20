@@ -13,7 +13,7 @@ from .runtime_records import validate_runtime_inputs
 MAX_RECORDS = 64
 
 
-def append_evaluation_batch(repo, tx, project, records):
+def append_private_batch(repo, tx, project, records):
     append_runtime_batch(repo, tx, project, records, audience="private")
 
 

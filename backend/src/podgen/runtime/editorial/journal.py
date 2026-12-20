@@ -53,7 +53,7 @@ class WritingJournal:
         with session_locks(
             self.repo.database,
             [f"writing:{self.project}:{run_id}"],
-            busy=Conflict("evaluation_run_busy"),
+            busy=Conflict("writing_run_busy"),
             authorize=self.authorize,
         ):
             try:
@@ -83,7 +83,7 @@ class WritingJournal:
         ref = RuntimeRef(record_kind=kind, record_id=record_id or uuid4())
 
         if payload.get("contract") in (
-            "writing-evaluation-output-v1",
+            "writing-output/1",
             "independent-reading-output/1",
             "writer-material-request/1",
         ):
@@ -141,7 +141,7 @@ class WritingJournal:
             append_runtime(self.repo, tx, self.project, ref, manifest, "private", replay=True)
             query(
                 tx,
-                """INSERT INTO evaluation_writing_runs(project_id,run_id,actor_id,input_fingerprint,manifest_id,status)
+                """INSERT INTO writing_runs(project_id,run_id,actor_id,input_fingerprint,manifest_id,status)
                         VALUES(:p,:r,:a,:fp,:m,'prepared')""",
                 p=self.project,
                 r=command.run_id,
@@ -161,7 +161,7 @@ class WritingJournal:
             self.authorize(tx)
             query(
                 tx,
-                "UPDATE evaluation_writing_runs SET status=:s,failure_code=:f WHERE project_id=:p AND run_id=:r",
+                "UPDATE writing_runs SET status=:s,failure_code=:f WHERE project_id=:p AND run_id=:r",
                 p=self.project,
                 r=run_id,
                 s=status,
@@ -366,11 +366,11 @@ class ExecutionSession:
         self._inputs = {}
         self._head_run, self._head = None, None
 
-    def prepare(self, run_id, *, evaluation=(), generation=()):
+    def prepare(self, run_id, *, inputs=(), generation=()):
         seen = self._inputs.setdefault(run_id, set())
         additions = {
             (purpose, ref)
-            for purpose, refs in (("evaluation", evaluation), ("generation", generation))
+            for purpose, refs in (("input", inputs), ("generation", generation))
             for ref in refs
         } - seen
         if not additions:
@@ -387,21 +387,21 @@ class ExecutionSession:
             self.project,
             run_id,
             generation={ref for purpose, ref in additions if purpose == "generation"},
-            evaluation={ref for purpose, ref in additions if purpose == "evaluation"},
+            inputs={ref for purpose, ref in additions if purpose == "input"},
         )
         self.last_input[run_id] = bound
         seen.update(additions)
         return bound
 
-    def admit_sources(self, run_id, admissions, *, documents=(), generation=(), evaluation=()):
+    def admit_sources(self, run_id, admissions, *, documents=(), generation=(), inputs=()):
 
-        refs = list(evaluation)
+        refs = list(inputs)
         for admission in admissions:
             ref = admission.catalog.get("admission_ref")
             if ref is None:
                 raise Conflict("runtime_admission_reference_missing")
             refs.append(RuntimeRef.model_validate(ref))
-        self.prepare(run_id, generation=generation, evaluation=refs)
+        self.prepare(run_id, generation=generation, inputs=refs)
         for item in (*documents, *admissions):
             if isinstance(item.text, VerifiedText):
                 item.text.bind_execution(self, run_id)
@@ -416,7 +416,7 @@ class ExecutionSession:
                 for ref in refs
                 if not isinstance(ref, ArtifactRef) or ref.kind not in {"ModelProfile", "PromptDefinition"}
             ]
-        return self.prepare(run_id, evaluation=refs)
+        return self.prepare(run_id, inputs=refs)
 
     def current_head(self, run_id):
         if self._head_run != run_id:

@@ -12,7 +12,6 @@ def excerpts(journal, master, rate, frames, start, end, seconds, proposal_id):
             proposal_id=proposal_id,
             audio_blob=journal.blob(body, "audio/wav"),
             extraction=extraction,
-            listening_status="not_reviewed",
         )
 
     audition = excerpt(start, end)

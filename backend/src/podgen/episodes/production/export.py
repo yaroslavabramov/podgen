@@ -34,8 +34,6 @@ def status(row):
         error_code=progress.get("error_code") if row["status"] == "needs_attention" else None,
         shortfall=progress.get("shortfall"),
         assembly_ref=progress.get("assembly_ref"),
-        acoustic_review="pending",
-        production_ready=False,
     )
 
 

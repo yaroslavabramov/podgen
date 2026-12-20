@@ -37,7 +37,6 @@ def test_segments_normalizing_decimal_create_uncertainty_even_if_transcript_matc
     assert all(c["kind"] == "recognition_uncertainty" for c in result["candidates"])
     issue = result["recognition_uncertainties"][0]
     assert issue["transcript_tokens"][0]["text"] == "3.5" and issue["segment_tokens"][0]["text"] == "35"
-    assert result["audio_review_status"] == "pending"
 
 
 def test_missing_timestamps_and_long_unknown_ranges_are_explicitly_inconclusive():

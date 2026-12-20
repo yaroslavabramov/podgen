@@ -82,8 +82,6 @@ def result(record):
         "material_request_ref": outcome_ref(UUID(record["run_id"])).model_dump(mode="json"),
         "last_script_ref": record["last_script_ref"],
         "token_usage_or_reservation": record["token_usage_or_reservation"],
-        "semantic_acceptance": False,
-        "production_ready": False,
     }
 
 
@@ -224,7 +222,7 @@ def load_script(generation, project, ref, speaker_labels):
 def script_content(record, speaker_labels):
     if record.get("contract") not in (
         "imported-writing-script/1",
-        "writing-evaluation-output-v1",
+        "writing-output/1",
         "writing-finalization-v1",
         "independent-reading-output/1",
         "independent-reading-outcome/1",
@@ -331,7 +329,7 @@ def execute_stage(
     def parse(invocation, raw):
         output = validate_output(stage, raw, speaker_labels=materials.speaker_labels)
         return dict(
-            contract="writing-evaluation-output-v1",
+            contract="writing-output/1",
             run_id=str(command.run_id),
             stage=stage,
             invocation_id=str(invocation["invocation_id"]),
@@ -347,8 +345,6 @@ def execute_stage(
             parent_script_ref=None,
             spoken_view=script_view(invocation["invocation_id"], output, None),
             accepted_plan_ref=own_plan["accepted_plan_ref"] if own_plan is not None else None,
-            semantic_acceptance=False,
-            production_ready=False,
         )
 
     result, _, _ = step.run(

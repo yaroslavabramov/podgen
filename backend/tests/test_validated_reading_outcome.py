@@ -11,14 +11,14 @@ def test_interrupted_publication_rolls_back_both_result_and_terminal_review(
     repo, scope, producer, monkeypatch
 ):
     recorded = []
-    publish = reading_validation.append_evaluation_batch
+    publish = reading_validation.append_private_batch
 
     def interrupt(repo, tx, project, records):
         publish(repo, tx, project, records)
         recorded.extend(ref.record_id for ref, _, _ in records)
         raise RuntimeError("after publishing result")
 
-    monkeypatch.setattr(reading_validation, "append_evaluation_batch", interrupt)
+    monkeypatch.setattr(reading_validation, "append_private_batch", interrupt)
     with pytest.raises(RuntimeError, match="after publishing result"):
         native(repo, scope, producer, monkeypatch)
     assert len(recorded) == 2

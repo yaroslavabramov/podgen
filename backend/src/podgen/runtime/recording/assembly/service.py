@@ -81,8 +81,6 @@ def build(journal, config, *, samples=None, outcomes=()):
                 boundary_rounding="nearest_frame",
             ),
             coverage=manifest["coverage"],
-            acoustic_verdict="pending",
-            production_ready=False,
         )
         publish_assembly(journal, key + ":result", result, master, playback, config.join_context_seconds)
         return journal.ref(key + ":result").model_dump(mode="json")

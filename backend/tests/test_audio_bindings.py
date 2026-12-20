@@ -28,7 +28,7 @@ def _source(private, producer, *, extra=False):
     repo, project, command = private
     leaf = _policy(repo, project, producer)
     root = _policy(repo, project, producer, _policy(repo, project, producer, leaf))
-    bound = bind(repo, project, command.run_id, evaluation=[root])
+    bound = bind(repo, project, command.run_id, inputs=[root])
     checkpoint = replace(command, last_input_id=bound, kind="observation")
     save(WritingJournal(repo, project), checkpoint)
     journal = AudioJournal(repo, project, uuid4())
